@@ -103,7 +103,7 @@ function Install-Game($folders) {
         if ([IO.Directory]::Exists($game)) {
             $managed = @('Hazelett Village.exe','Hazelett Village.pck','Play 4 Local.bat','Play 2 Local.bat','Join Local.bat','Open Logs.bat','LocalSession.ps1','Update Game.bat','UpdateGame.ps1','How to play.txt','version.txt')
             $prior = Join-Path $game $receipt
-            if ([IO.File]::Exists($prior)) { $managed = @(Get-Content -LiteralPath $prior -Raw | ConvertFrom-Json) }
+            if ([IO.File]::Exists($prior)) { $managed = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($prior)) }
             Assert-ChildPath $work $old
             Move-Folder $game $old
             foreach ($entry in (Get-ChildItem -LiteralPath $old -Force)) {

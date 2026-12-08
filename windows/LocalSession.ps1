@@ -92,6 +92,23 @@ function Save-LatestLogs {
     }
 }
 
+function Wait-HostReady($process, $session) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        foreach ($root in $roots) {
+            $path = Join-Path $root "$session\instance-1.log"
+            if (![IO.File]::Exists($path)) { continue }
+            $reader = [IO.StreamReader]::new((Open-SharedRead $path))
+            try { $log = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($log -match '\[INFO\] \[instance=1\] Hosted on ') { return }
+            if ($log -match '\[WARN\] \[instance=1\] (Could not host[^\r\n]*|.*newer than supported[^\r\n]*)') { throw $Matches[1] }
+        }
+        if ($process.HasExited) { throw 'Player 1 closed before the world opened.' }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'Player 1 could not open the world. Check its window or use Open Logs.'
+}
+
 function Start-Players {
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Extract the whole Windows build together. Missing $exe" }
     $session = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH-mm-ss-fffZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)
@@ -115,6 +132,7 @@ function Start-Players {
         if ($Headless) { $start.WindowStyle = 'Hidden' }
         $process = Start-Process @start
         $children[$slot] = @{ Process = $process; Session = $session }
+        if ($slot -eq 1 -and $slots.Count -gt 1) { Wait-HostReady $process $session }
     }
     # Hold the launch mutex until another Join can identify every new process.
     $deadline = [DateTime]::UtcNow.AddSeconds(30)

@@ -137,7 +137,7 @@ jobs:
           }
 
       - name: Exercise first install and upgrade
-        shell: pwsh
+        shell: powershell
         run: |
           ./tests/windows/update_game.ps1 -Build (Resolve-Path build).Path | Tee-Object -FilePath build/logs/updater-test.txt
 
