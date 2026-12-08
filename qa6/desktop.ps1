@@ -1,0 +1,60 @@
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Runtime.InteropServices;
+public class VillageDesktop {
+    delegate bool Visit(IntPtr h,IntPtr d);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Visit v,IntPtr d);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr host,Visit v,IntPtr d);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr w,StringBuilder s,int n);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr w,int msg,IntPtr n,StringBuilder s,int flags,int time,out IntPtr result);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w,int msg,IntPtr wParam,IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out uint p);
+    public static IntPtr Window(string title) {
+        IntPtr found=IntPtr.Zero;
+        EnumWindows(delegate(IntPtr h,IntPtr d) {
+            var s=new StringBuilder(512); GetWindowText(h,s,512);
+            if(IsWindowVisible(h) && s.ToString()==title){found=h; return false;} return true;
+        },IntPtr.Zero);
+        return found;
+    }
+    public static string Text(IntPtr w) {
+        var items=new List<string>();
+        EnumChildWindows(w,delegate(IntPtr h,IntPtr d) {
+            var s=new StringBuilder(2048);IntPtr result;
+            SendMessageTimeout(h,13,(IntPtr)2048,s,2,1000,out result);
+            if(s.Length>0)items.Add(s.ToString());return true;
+        },IntPtr.Zero);
+        return String.Join("\n",items);
+    }
+}
+'@
+function Check($ok, $message) { if (!$ok) { throw $message } }
+function Wait-For([scriptblock]$test, $label, [int]$seconds=65) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($seconds)
+    do { $v = & $test; if ($v) {return $v}; Start-Sleep -Milliseconds 150 } while ([DateTime]::UtcNow -lt $deadline)
+    throw "Timed out waiting for $label"
+}
+function Shell-Open($path) { Invoke-Item -LiteralPath $path }
+function Game-Window($slot) {
+    $title = "Hazelett Village - Player $slot"
+    Get-Process -Name 'Hazelett Village' -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq $title | Select-Object -First 1
+}
+function Close-Player($slot) {
+    $process = Game-Window $slot
+    Check ($process -and $process.CloseMainWindow()) "Could not close Player $slot"
+    Check ($process.WaitForExit(12000)) "Player $slot stayed open"
+}
+function Click-Dialog($title,$match,[int]$button) {
+    $handle = Wait-For { $h=[VillageDesktop]::Window($title); if ($h -ne [IntPtr]::Zero) {$h} } $title 35
+    $caption = [VillageDesktop]::Text($handle)
+    Check ($caption -match $match) "Unexpected dialog text [$caption] wanted [$match]"
+    Write-Output "Windows dialog [$title] $caption"
+    Check ([VillageDesktop]::PostMessage($handle,273,[IntPtr]$button,[IntPtr]::Zero)) 'Dialog did not receive click'
+    Wait-For { [VillageDesktop]::Window($title) -ne $handle } 'dialog dismissal' | Out-Null
+}

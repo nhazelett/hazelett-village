@@ -1,0 +1,79 @@
+name: Windows acceptance evidence
+on:
+  push:
+    branches: [evidence/m1-6-windows-run]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observed-export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: true
+      - name: Export the normal main scene with the test observer attached
+        run: |
+          mkdir -p game/acceptance stage
+          cp qa6/observe.* game/acceptance/
+          sed -i 's@run/main_scene="res://main.tscn"@run/main_scene="res://acceptance/observe.tscn"@' game/project.godot
+          godot --headless --path game --import 2>&1 | tee import.txt
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' import.txt; then exit 1; fi
+          godot --headless --path game --export-release "Windows Desktop" "$GITHUB_WORKSPACE/stage/Hazelett Village.exe"
+          cp windows/* stage/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-windows-export
+          path: stage/
+  six-steps:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    needs: observed-export
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: instrumented-windows-export
+          path: stage
+      - name: Walk through the six Windows steps
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          ./qa6/accept.ps1 | Tee-Object -FilePath evidence/walkthrough.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Six-step-Windows-logs-and-screenshots
+          path: evidence/
+  true-upgrade:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hazelett-Village-Windows-x64
+          run-id: 48176804092
+          github-token: ${{ github.token }}
+          path: old
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hazelett-Village-Windows-x64
+          run-id: 48182137629
+          github-token: ${{ github.token }}
+          path: release
+      - name: Exercise BAT, desktop shortcuts, real older build and Windows prompts
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          ./qa6/upgrade.ps1 | Tee-Object -FilePath evidence/upgrade.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Native-upgrade-results
+          path: |
+            evidence/*.txt
+            evidence/upgrade/*.log
