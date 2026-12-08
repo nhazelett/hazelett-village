@@ -42,7 +42,8 @@ func configure(data: Dictionary) -> void:
 
 
 func _ready() -> void:
-	$Footstep.stream = Sounds.footstep()
+	if DisplayServer.get_name() != "headless":
+		$Footstep.stream = Sounds.footstep()
 	if NetTransport.is_local_player(peer_id):
 		add_to_group("local_player")
 		orbit = Orbit.new()
@@ -81,6 +82,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _footfalls(local: bool) -> void:
+	if not $Footstep.stream:
+		return
 	var stride := Vector2(position.x - last_step_position.x, position.z - last_step_position.z).length()
 	last_step_position = position
 	step_distance += minf(stride, 0.25)

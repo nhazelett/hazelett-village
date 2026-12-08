@@ -54,9 +54,10 @@ func _ready() -> void:
 	spark_mesh.material = _material(Color("#ffb852"), true)
 	for i in 15:
 		sparks.append(_piece(spark_mesh, Vector3.ZERO))
-	crackle.stream = Sounds.crackle()
-	visibility_changed.connect(_audibility)
-	_audibility()
+	if DisplayServer.get_name() != "headless":
+		crackle.stream = Sounds.crackle()
+		visibility_changed.connect(_audibility)
+		_audibility()
 
 
 func _piece(mesh: Mesh, at: Vector3) -> MeshInstance3D:

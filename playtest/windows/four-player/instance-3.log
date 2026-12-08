@@ -1,30 +1,30 @@
-2026-12-08T22:06:13.213Z [INFO] [instance=3] Startup pid=49380 game=0.1.4 godot=4.6.1-stable (official) os=Windows 10.0.26300
-2026-12-08T22:06:13.213Z [INFO] [instance=3] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
-2026-12-08T22:06:13.213Z [INFO] [instance=3] Command line: engine=[] user=["--instance=3","--autojoin","--session=2026-12-08T22-06-10-326Z-67ef85f2"]
-2026-12-08T22:06:13.213Z [INFO] [instance=3] Launcher command line: --max-fps 60 --quit-after 3500 -- --instance=3 --autojoin --session=2026-12-08T22-06-10-326Z-67ef85f2
-2026-12-08T22:06:13.213Z [INFO] [instance=3] Parsed instance=3 autojoin=true session=2026-12-08T22-06-10-326Z-67ef85f2
-2026-12-08T22:06:13.213Z [INFO] [instance=3] Window title: Hazelett Village - Player 3
-2026-12-08T22:06:13.263Z [INFO] [instance=3] Connecting to 127.0.0.1:27463 instance=3
-2026-12-08T22:06:13.275Z [INFO] [instance=3] Window bounds: position=(0, 570) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
-2026-12-08T22:06:13.316Z [INFO] [instance=3] Connected peer=477472693 host=1
-2026-12-08T22:06:13.316Z [INFO] [instance=3] RPC register_player send peer=1
-2026-12-08T22:06:13.316Z [INFO] [instance=3] Peer connected id=1
-2026-12-08T22:06:13.318Z [INFO] [instance=3] Spawn local-1 peer=1 name=Player 1
-2026-12-08T22:06:13.319Z [INFO] [instance=3] Spawn local-2 peer=793837382 name=Player 2
-2026-12-08T22:06:13.319Z [INFO] [instance=3] Spawn local-4 peer=1961780365 name=Player 4
-2026-12-08T22:06:13.349Z [INFO] [instance=3] Spawn local-3 peer=477472693 name=Player 3
-2026-12-08T22:06:13.349Z [INFO] [instance=3] RPC registration_accepted receive peer=1
-2026-12-08T22:06:13.349Z [INFO] [instance=3] Joined world peer=477472693
-2026-12-08T22:06:13.588Z [INFO] [instance=3] Probe ready {"local-1":[1.72863078117371,1.02596580982208,3.88256812095642,0.41887903213501],"local-2":[3.88256812095642,1.07165455818176,-1.72863078117371,1.9896754026413],"local-3":[-1.72863078117371,0.933680653572083,-3.88256812095642,-2.72271370887756],"local-4":[-3.88256812095642,0.912821888923645,1.72863078117371,-1.15191733837128]}
-2026-12-08T22:06:14.601Z [INFO] [instance=3] Probe target [-0.302370816469193,0.9151451587677,-2.62679576873779,-2.29310584068298]
-2026-12-08T22:06:14.703Z [INFO] [instance=3] Probe converged {"local-1":[0.472864747047424,0.983915150165558,5.30881452560425,2.41785097122192],"local-2":[2.45629239082336,0.994024872779846,-2.9844172000885,0.849919319152832],"local-3":[-0.302370816469193,0.9151451587677,-2.62679576873779,-2.29310584068298],"local-4":[-6.06353569030762,0.536041796207428,4.20568323135376,-3.8610372543335]}
-2026-12-08T22:06:14.832Z [INFO] [instance=3] Probe done "dropping client"
-2026-12-08T22:06:14.845Z [INFO] [instance=3] Despawn local-3 peer=477472693 name=Player 3
-2026-12-08T22:06:14.845Z [INFO] [instance=3] Player 3 left
-2026-12-08T22:06:14.845Z [INFO] [instance=3] Despawn local-4 peer=1961780365 name=Player 4
-2026-12-08T22:06:14.845Z [INFO] [instance=3] Player 4 left
-2026-12-08T22:06:14.846Z [INFO] [instance=3] Despawn local-2 peer=793837382 name=Player 2
-2026-12-08T22:06:14.846Z [INFO] [instance=3] Player 2 left
-2026-12-08T22:06:14.846Z [INFO] [instance=3] Despawn local-1 peer=1 name=Player 1
-2026-12-08T22:06:14.846Z [INFO] [instance=3] Player 1 left
-2026-12-08T22:06:14.846Z [INFO] [instance=3] Shutdown
+2026-12-08T22:13:37.565Z [INFO] [instance=3] Startup pid=48624 game=0.1.4 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:13:37.565Z [INFO] [instance=3] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-08T22:13:37.565Z [INFO] [instance=3] Command line: engine=[] user=["--instance=3","--autojoin","--session=2026-12-08T22-13-34-518Z-8d065d15"]
+2026-12-08T22:13:37.565Z [INFO] [instance=3] Launcher command line: --max-fps 60 --quit-after 3500 -- --instance=3 --autojoin --session=2026-12-08T22-13-34-518Z-8d065d15
+2026-12-08T22:13:37.565Z [INFO] [instance=3] Parsed instance=3 autojoin=true session=2026-12-08T22-13-34-518Z-8d065d15
+2026-12-08T22:13:37.565Z [INFO] [instance=3] Window title: Hazelett Village - Player 3
+2026-12-08T22:13:37.612Z [INFO] [instance=3] Connecting to 127.0.0.1:27463 instance=3
+2026-12-08T22:13:37.621Z [INFO] [instance=3] Window bounds: position=(0, 570) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-08T22:13:37.657Z [INFO] [instance=3] Connected peer=1698341637 host=1
+2026-12-08T22:13:37.657Z [INFO] [instance=3] RPC register_player send peer=1
+2026-12-08T22:13:37.657Z [INFO] [instance=3] Peer connected id=1
+2026-12-08T22:13:37.674Z [INFO] [instance=3] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:13:37.677Z [INFO] [instance=3] Spawn local-2 peer=2069993843 name=Player 2
+2026-12-08T22:13:37.690Z [INFO] [instance=3] Spawn local-3 peer=1698341637 name=Player 3
+2026-12-08T22:13:37.691Z [INFO] [instance=3] RPC registration_accepted receive peer=1
+2026-12-08T22:13:37.691Z [INFO] [instance=3] Joined world peer=1698341637
+2026-12-08T22:13:38.250Z [INFO] [instance=3] Spawn local-4 peer=865548465 name=Player 4
+2026-12-08T22:13:38.269Z [INFO] [instance=3] Probe ready {"local-1":[1.72863078117371,0.996833860874176,3.88256812095642,0.41887903213501],"local-2":[3.88256812095642,1.0425226688385,-1.72863078117371,1.9896754026413],"local-3":[-1.72863078117371,0.933680653572083,-3.88256812095642,-2.72271370887756],"local-4":[-3.88256812095642,0.912821888923645,1.72863078117371,-1.15191733837128]}
+2026-12-08T22:13:39.513Z [INFO] [instance=3] Probe target [-0.302370816469193,0.9151451587677,-2.62679576873779,-2.29310584068298]
+2026-12-08T22:13:39.532Z [INFO] [instance=3] Probe converged {"local-1":[0.472864747047424,0.983915150165558,5.30881452560425,2.41785097122192],"local-2":[2.45629239082336,0.994024872779846,-2.9844172000885,0.849919319152832],"local-3":[-0.302370816469193,0.9151451587677,-2.62679576873779,-2.29310584068298],"local-4":[-6.06353569030762,0.536041796207428,4.20568323135376,-3.8610372543335]}
+2026-12-08T22:13:39.654Z [INFO] [instance=3] Probe done "dropping client"
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Despawn local-4 peer=865548465 name=Player 4
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Player 4 left
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Despawn local-3 peer=1698341637 name=Player 3
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Player 3 left
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Despawn local-2 peer=2069993843 name=Player 2
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Player 2 left
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:13:39.670Z [INFO] [instance=3] Player 1 left
+2026-12-08T22:13:39.671Z [INFO] [instance=3] Shutdown

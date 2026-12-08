@@ -4,4 +4,4 @@ Player 1: converged=true finished=true clean_log=true
 Player 2: converged=true finished=true clean_log=true
 Player 3: converged=true finished=true clean_log=true
 Player 4: converged=true finished=true clean_log=true
-Network verification files: C:\Users\nickh\Documents\Codex\2026-12-08\new-chat\work\village-m14\checks/2000-net-test-23816-597
+Network verification files: C:\Users\nickh\Documents\Codex\2026-12-08\new-chat\work\village-m14\checks/2000-net-test-45916-344
