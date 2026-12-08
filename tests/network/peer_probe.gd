@@ -25,7 +25,9 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	directory = OS.get_environment("HV_TEST_DIR")
-	if OS.get_environment("HV_VERIFY_RESTART") == "1":
+	if OS.get_cmdline_user_args().has("--verify-rejoin"):
+		phase = "rejoin"
+	elif OS.get_environment("HV_VERIFY_RESTART") == "1":
 		phase = "restore"
 	slot = SessionLog.arguments.instance
 	bodies = get_parent().get_node("World/Players")
@@ -157,9 +159,20 @@ func _physics_process(_delta: float) -> void:
 		"removed":
 			if bodies.get_child_count() == 3 and not bodies.has_node("local-3") and get_parent().get_node("%Notice").text == third_name + " left":
 				record("removed", positions())
-				phase = "close"
+				phase = "rejoin"
+		"rejoin":
+			var returned := bodies.get_node_or_null("local-3") as CharacterBody3D
+			if not returned or bodies.get_child_count() != 4 or not get_parent().get_node("World").visible:
+				return
+			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-3.json")))
+			if returned.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(returned.rotation.y, target[3])) > 0.05:
+				return
+			if get_parent().get_node("%Notice").text == returned.player_name + " left":
+				return
+			record("rejoined", positions())
+			phase = "close"
 		"close":
-			if slot == 1 and all_recorded("removed", [1, 2, 4]):
+			if slot == 1 and all_recorded("rejoined"):
 				phase = "done"
 				record("done", "closing host")
 				get_parent().get_node("%Leave").pressed.emit()

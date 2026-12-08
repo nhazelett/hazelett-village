@@ -1,6 +1,9 @@
 name: Test and build
 
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -62,7 +65,9 @@ jobs:
           test -s "build/Hazelett Village.exe"
           file "build/Hazelett Village.exe" | tee logs/windows-format.txt
           grep -q 'PE32+.*x86-64' logs/windows-format.txt
-          cp windows/*.bat windows/LocalSession.ps1 build/
+          cp windows/*.bat windows/*.ps1 "windows/How to play.txt" build/
+          sed -n 's/^config\/version="\([^"]*\)"/v\1/p' game/project.godot > build/version.txt
+          grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' build/version.txt
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
@@ -82,8 +87,9 @@ jobs:
     name: Launch two exported copies on Windows
     needs: test-and-export
     runs-on: windows-2022
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Hazelett-Village-Windows-x64
@@ -99,13 +105,15 @@ jobs:
           $session = $sessions[0]
           $logs = @(Get-ChildItem -LiteralPath $session.FullName -Filter 'instance-*.log')
           if ($logs.Count -ne 2) { throw "Expected two instance logs, found $($logs.Count)" }
+          $version = (Get-Content -LiteralPath build/version.txt -Raw).Trim()
+          if (!(Test-Path -LiteralPath 'build/How to play.txt')) { throw 'Missing player guide' }
           foreach ($n in 1..2) {
             $lines = Get-Content -LiteralPath (Join-Path $session.FullName "instance-$n.log")
             $lines
             if (!$lines) { throw "Empty log for Player $n" }
             $prefix = "^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z \[(INFO|WARN|ERROR)\] \[instance=$n\] "
             if ($lines -notmatch $prefix) { throw "Malformed log line for Player $n" }
-            foreach ($required in @('godot=4\.6\.1-stable', "Parsed instance=$n autojoin=true session=$($session.Name)$", "Window title: Hazelett Village - Player $n$", 'FPS=\d+$', 'Movement RPCs peer=\d+ submit_move=[1-9]\d* world_poses=[1-9]\d*', 'Shutdown$')) {
+            foreach ($required in @("game=$([regex]::Escape($version)) ", 'godot=4\.6\.1-stable', "Parsed instance=$n autojoin=true session=$($session.Name)$", "Window title: Hazelett Village - Player $n$", 'FPS=\d+$', 'Movement RPCs peer=\d+ submit_move=[1-9]\d* world_poses=[1-9]\d*', 'Shutdown$')) {
               if (!($lines -match $required)) { throw "Player $n log missing $required" }
             }
             if ($lines -match 'RPC (submit_move|world_poses) (send|receive) peer=') { throw "Player $n logged individual movement packets" }
@@ -116,11 +124,22 @@ jobs:
           Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath unpacked
           $events = Get-Item (Join-Path $session.FullName 'events.jsonl')
           if ((Get-FileHash $events.FullName).Hash -ne (Get-FileHash unpacked/events.jsonl).Hash) { throw 'ZIP event log differs' }
+          $world = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett'
+          foreach ($name in 'events.jsonl','world.json') {
+            $expected = (Get-FileHash (Join-Path $world $name)).Hash
+            if ((Get-FileHash (Join-Path $session.FullName $name)).Hash -ne $expected -or (Get-FileHash (Join-Path unpacked $name)).Hash -ne $expected) { throw "Wrong snapshot of $name" }
+          }
+          if ((Get-FileHash (Join-Path $session.FullName 'latest-session.zip')).Hash -ne (Get-FileHash build/logs/latest-session.zip).Hash) { throw 'Session ZIP differs' }
           $rows = Get-Content $events.FullName | ForEach-Object { $_ | ConvertFrom-Json }
           if (@($rows | Where-Object verb -eq player_joined).Count -ne 2) { throw 'Expected two host-recorded joins' }
           foreach ($log in $logs) {
             if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked $log.Name)).Hash) { throw 'ZIP contents differ' }
           }
+
+      - name: Exercise first install and upgrade
+        shell: powershell
+        run: |
+          ./tests/windows/update_game.ps1 -Build (Resolve-Path build).Path | Tee-Object -FilePath build/logs/updater-test.txt
 
       - name: Attach Windows launch log
         if: always()

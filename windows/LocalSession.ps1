@@ -55,9 +55,12 @@ function Get-ActiveSession {
 function Save-LatestLogs {
     $directory = Get-Sessions | Sort-Object Name -Descending | Select-Object -First 1
     if (!$directory) { throw 'No game session has written logs yet.' }
-    $worldEvents = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett\events.jsonl'
-    if ([IO.File]::Exists($worldEvents)) {
-        Copy-Item -LiteralPath $worldEvents -Destination (Join-Path $directory.FullName 'events.jsonl') -Force
+    $world = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett'
+    foreach ($name in 'world.json', 'events.jsonl') {
+        $sourcePath = Join-Path $world $name
+        if ([IO.File]::Exists($sourcePath)) {
+            Copy-Item -LiteralPath $sourcePath -Destination (Join-Path $directory.FullName $name) -Force
+        }
     }
     $root = $directory.Parent.FullName
     $zipPath = Join-Path $root 'latest-session.zip'
@@ -68,7 +71,7 @@ function Save-LatestLogs {
         try {
             $zip = [IO.Compression.ZipArchive]::new($stream, 'Create')
             try {
-                foreach ($file in (Get-ChildItem -LiteralPath $directory.FullName -File -Recurse)) {
+                foreach ($file in (Get-ChildItem -LiteralPath $directory.FullName -File | Where-Object { $_.Name -match '^instance-[1-4]\.log$' -or $_.Name -in 'events.jsonl','world.json' })) {
                     $name = $file.FullName.Substring($directory.FullName.Length + 1).Replace('\','/')
                     $source = Open-SharedRead $file.FullName
                     try {
@@ -81,10 +84,64 @@ function Save-LatestLogs {
         if ([IO.File]::Exists($zipPath)) { [IO.File]::Replace($tempZip, $zipPath, [NullString]::Value) }
         else { [IO.File]::Move($tempZip, $zipPath) }
     } finally { if ([IO.File]::Exists($tempZip)) { [IO.File]::Delete($tempZip) } }
-    Write-Output "Saved $zipPath from $($directory.Name)"
-    if (!$NoOpen) {
-        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $root + '"')
+    $sessionZip = Join-Path $directory.FullName 'latest-session.zip'
+    Copy-Item -LiteralPath $zipPath -Destination $sessionZip -Force
+    return $sessionZip
+}
+
+function Show-SessionFolder($zipPath) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class VillageLogFolder {
+    [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
+    static extern int SHParseDisplayName(string name, IntPtr context, out IntPtr item, uint flags, IntPtr attributes);
+    [DllImport("shell32.dll")]
+    static extern int SHOpenFolderAndSelectItems(IntPtr item, uint count, IntPtr children, uint flags);
+    public static bool Show(string path) {
+        IntPtr item;
+        if (SHParseDisplayName(path, IntPtr.Zero, out item, 0, IntPtr.Zero) < 0) return false;
+        try { return SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0) >= 0; }
+        finally { Marshal.FreeCoTaskMem(item); }
     }
+}
+'@
+    if ([VillageLogFolder]::Show($zipPath)) { return }
+
+    # Windows can deny an Explorer window on managed desktops. Open the same folder in a file browser.
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog = New-Object Windows.Forms.OpenFileDialog
+    try {
+        $dialog.Title = 'Hazelett Village - Session logs'
+        $dialog.AutoUpgradeEnabled = $false
+        $dialog.InitialDirectory = [IO.Path]::GetDirectoryName($zipPath)
+        $dialog.FileName = [IO.Path]::GetFileName($zipPath)
+        $dialog.Filter = 'All files (*.*)|*.*'
+        if ($dialog.ShowDialog() -eq 'OK') {
+            if ([IO.Path]::GetExtension($dialog.FileName) -in '.log','.jsonl','.json') {
+                Start-Process notepad.exe -ArgumentList ('"' + $dialog.FileName + '"')
+            } elseif ([IO.Path]::GetExtension($dialog.FileName) -eq '.zip') {
+                Invoke-Item -LiteralPath $dialog.FileName
+            }
+        }
+    } finally { $dialog.Dispose() }
+}
+
+function Wait-HostReady($process, $session) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        foreach ($root in $roots) {
+            $path = Join-Path $root "$session\instance-1.log"
+            if (![IO.File]::Exists($path)) { continue }
+            $reader = [IO.StreamReader]::new((Open-SharedRead $path))
+            try { $log = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($log -match '\[INFO\] \[instance=1\] Hosted on ') { return }
+            if ($log -match '\[WARN\] \[instance=1\] (Could not host[^\r\n]*|.*newer than supported[^\r\n]*)') { throw $Matches[1] }
+        }
+        if ($process.HasExited) { throw 'Player 1 closed before the world opened.' }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'Player 1 could not open the world. Check its window or use Open Logs.'
 }
 
 function Start-Players {
@@ -110,6 +167,7 @@ function Start-Players {
         if ($Headless) { $start.WindowStyle = 'Hidden' }
         $process = Start-Process @start
         $children[$slot] = @{ Process = $process; Session = $session }
+        if ($slot -eq 1 -and $slots.Count -gt 1) { Wait-HostReady $process $session }
     }
     # Hold the launch mutex until another Join can identify every new process.
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
@@ -179,11 +237,15 @@ try {
         try { $locked = $mutex.WaitOne(60000) } catch [Threading.AbandonedMutexException] { $locked = $true }
         if (!$locked) { throw 'Another launcher is still starting a session.' }
         try {
-            if ($Action -eq 'Logs') { Save-LatestLogs } else { Start-Players }
+            if ($Action -eq 'Logs') { $sessionZip = Save-LatestLogs } else { Start-Players }
         } finally { $mutex.ReleaseMutex() }
     } finally {
         $mutex.Dispose()
         Watch-Players
+    }
+    if ($Action -eq 'Logs') {
+        Write-Output "Saved $sessionZip"
+        if (!$NoOpen) { Show-SessionFolder $sessionZip }
     }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
