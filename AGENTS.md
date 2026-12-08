@@ -1,6 +1,6 @@
 # Agent guide: Hazelett Village
 
-Family co-op survival and village-building game for up to 4 players. Not for sale.
+Family co-op survival and village-building game for up to 8 players. Not for sale.
 
 ## Roles
 - **Nick** directs and playtests. He is not a coder and never reads GitHub. Anything he needs goes to him in chat, in plain language.

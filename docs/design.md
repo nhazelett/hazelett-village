@@ -1,5 +1,7 @@
 # Design pillars and roadmap
 
+Up to **8 players** (6 minimum). Small-group co-op, never massive.
+
 ## Pillars
 1. **Better together.** Every system is more fun with 2 to 4 people. Jobs overlap so people need each other.
 2. **The village is the save file.** What you build stays built. Nothing important resets.
