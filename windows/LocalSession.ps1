@@ -1,0 +1,165 @@
+param(
+    [Parameter(Mandatory)][ValidateSet('Play2','Play4','Join','Logs')][string]$Action,
+    [switch]$Interactive, [switch]$Headless, [switch]$NoOpen,
+    [ValidateRange(0, 1000000)][int]$QuitAfter = 0
+)
+$ErrorActionPreference = 'Stop'
+$exe = Join-Path $PSScriptRoot 'Hazelett Village.exe'
+$roots = @((Join-Path $PSScriptRoot 'logs'), (Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\logs'))
+$children = @{}
+
+function Get-Sessions {
+    foreach ($root in $roots) {
+        if (Test-Path -LiteralPath $root -PathType Container) {
+            Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}T' }
+        }
+    }
+}
+
+function Open-SharedRead($path) {
+    return ,([IO.File]::Open($path, 'Open', 'Read', [IO.FileShare]::ReadWrite))
+}
+
+function Get-LastStartup($path) {
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $reader = [IO.StreamReader]::new((Open-SharedRead $path))
+    try {
+        $last = $null
+        while ($null -ne ($line = $reader.ReadLine())) {
+            if ($line -match '^(\S+) \[INFO\] \[instance=\d+\] Startup pid=(\d+) ') {
+                $last = @{ Time = [DateTimeOffset]::Parse($Matches[1]).UtcDateTime; Pid = [int]$Matches[2] }
+            }
+        }
+        return $last
+    } finally { $reader.Dispose() }
+}
+
+function Get-ActiveSession {
+    $processes = @(Get-Process -Name 'Hazelett Village' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
+    if (!$processes.Count) { return }
+    foreach ($directory in (Get-Sessions | Sort-Object Name -Descending)) {
+        $occupied = @()
+        foreach ($slot in 1..4) {
+            $record = Get-LastStartup (Join-Path $directory.FullName "instance-$slot.log")
+            if ($record -and ($processes | Where-Object { $_.Id -eq $record.Pid -and $_.StartTime.ToUniversalTime() -le $record.Time })) {
+                $occupied += $slot
+            }
+        }
+        if ($occupied.Count) { return @{ Name = $directory.Name; Occupied = $occupied } }
+    }
+}
+
+function Save-LatestLogs {
+    $directory = Get-Sessions | Sort-Object Name -Descending | Select-Object -First 1
+    if (!$directory) { throw 'No game session has written logs yet.' }
+    $root = $directory.Parent.FullName
+    $zipPath = Join-Path $root 'latest-session.zip'
+    $tempZip = Join-Path $root ([Guid]::NewGuid().ToString('N') + '.tmp')
+    Add-Type -AssemblyName System.IO.Compression
+    try {
+        $stream = [IO.File]::Create($tempZip)
+        try {
+            $zip = [IO.Compression.ZipArchive]::new($stream, 'Create')
+            try {
+                foreach ($file in (Get-ChildItem -LiteralPath $directory.FullName -File -Recurse)) {
+                    $name = $file.FullName.Substring($directory.FullName.Length + 1).Replace('\','/')
+                    $source = Open-SharedRead $file.FullName
+                    try {
+                        $entry = $zip.CreateEntry($name).Open()
+                        try { $source.CopyTo($entry) } finally { $entry.Dispose() }
+                    } finally { $source.Dispose() }
+                }
+            } finally { $zip.Dispose() }
+        } finally { $stream.Dispose() }
+        if ([IO.File]::Exists($zipPath)) { [IO.File]::Replace($tempZip, $zipPath, [NullString]::Value) }
+        else { [IO.File]::Move($tempZip, $zipPath) }
+    } finally { if ([IO.File]::Exists($tempZip)) { [IO.File]::Delete($tempZip) } }
+    Write-Output "Saved $zipPath from $($directory.Name)"
+    if (!$NoOpen) { Invoke-Item -LiteralPath $root }
+}
+
+function Start-Players {
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Extract the whole Windows build together. Missing $exe" }
+    $session = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH-mm-ss-fffZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)
+    if ($Action -eq 'Join') {
+        $current = Get-ActiveSession
+        $slots = @(1)
+        if ($current) {
+            $session = $current.Name
+            $slots = @(1..4 | Where-Object { $_ -notin $current.Occupied } | Select-Object -First 1)
+            if (!$slots.Count) { throw 'All four player windows are already open.' }
+        }
+    } elseif ($Action -eq 'Play2') { $slots = 1..2 } else { $slots = 1..4 }
+
+    foreach ($slot in $slots) {
+        $options = @()
+        if ($Headless) { $options += '--headless' }
+        if ($QuitAfter) { $options += @('--max-fps', '60', '--quit-after', $QuitAfter) }
+        $options += @('--', "--instance=$slot", '--autojoin', "--session=$session")
+        $start = @{ FilePath = $exe; WorkingDirectory = $PSScriptRoot; ArgumentList = $options; PassThru = $true }
+        if ($Headless) { $start.WindowStyle = 'Hidden' }
+        $process = Start-Process @start
+        $children[$slot] = @{ Process = $process; Session = $session }
+    }
+    # Hold the launch mutex until another Join can identify every new process.
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    foreach ($slot in $slots) {
+        $child = $children[$slot]
+        do {
+            foreach ($root in $roots) {
+                $path = Join-Path $root "$session\instance-$slot.log"
+                $record = Get-LastStartup $path
+                if ($record -and $record.Pid -eq $child.Process.Id) { $child.Path = $path; break }
+            }
+            if ($child.Path) { break }
+            if ($child.Process.HasExited -or [DateTime]::UtcNow -ge $deadline) {
+                throw "Player $slot did not write a startup record."
+            }
+            Start-Sleep -Milliseconds 75
+        } while ($true)
+    }
+}
+
+function Watch-Players {
+    $failed = $false
+    while ($children.Count) {
+        foreach ($slot in @($children.Keys)) {
+            $child = $children[$slot]
+            if (!$child.Process.HasExited) { continue }
+            $exitCode = $child.Process.ExitCode
+            if ($exitCode -ne 0) {
+                $failed = $true
+                $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+                $message = "$stamp [ERROR] [instance=$slot] Process exited with code $exitCode."
+                if ($child.Path) {
+                    [IO.File]::AppendAllText($child.Path, $message + [Environment]::NewLine)
+                }
+                [Console]::Error.WriteLine($message)
+            }
+            $child.Process.Dispose()
+            $children.Remove($slot)
+        }
+        if ($children.Count) { Start-Sleep -Milliseconds 200 }
+    }
+    if ($failed) { throw 'A game process ended unexpectedly. See the session logs.' }
+}
+
+try {
+    # Simultaneous double-clicks must allocate distinct live slots.
+    $mutex = [Threading.Mutex]::new($false, 'Local\HazelettVillageLocalLaunch')
+    try {
+        try { $locked = $mutex.WaitOne(60000) } catch [Threading.AbandonedMutexException] { $locked = $true }
+        if (!$locked) { throw 'Another launcher is still starting a session.' }
+        try {
+            if ($Action -eq 'Logs') { Save-LatestLogs } else { Start-Players }
+        } finally { $mutex.ReleaseMutex() }
+    } finally { $mutex.Dispose() }
+    Watch-Players
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    if ($Interactive) {
+        Add-Type -AssemblyName PresentationFramework
+        [void][System.Windows.MessageBox]::Show($_.Exception.Message, 'Hazelett Village')
+    }
+    exit 1
+}

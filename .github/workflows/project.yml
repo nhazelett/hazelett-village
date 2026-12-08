@@ -57,6 +57,7 @@ jobs:
           test -s "build/Hazelett Village.exe"
           file "build/Hazelett Village.exe" | tee logs/windows-format.txt
           grep -q 'PE32+.*x86-64' logs/windows-format.txt
+          cp windows/*.bat windows/LocalSession.ps1 build/
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
@@ -73,7 +74,7 @@ jobs:
           path: logs/
 
   windows-smoke:
-    name: Launch the exported file
+    name: Launch two exported copies on Windows
     needs: test-and-export
     runs-on: windows-2022
     timeout-minutes: 5
@@ -83,16 +84,32 @@ jobs:
           name: Hazelett-Village-Windows-x64
           path: build
 
-      - name: Run three frames on Windows
+      - name: Run Play 2 Local and check the session
         shell: pwsh
         run: |
-          $logPath = Join-Path $PWD 'windows-launch.log'
-          $game = Start-Process -FilePath ".\build\Hazelett Village.exe" -ArgumentList "--headless --quit-after 3 --log-file `"$logPath`"" -WindowStyle Hidden -PassThru -Wait
-          if ($game.ExitCode -ne 0) { throw "Game exited with code $($game.ExitCode)" }
-          $log = Get-Content -LiteralPath $logPath -Raw -ErrorAction Stop
-          Write-Output $log
-          if ($log -notmatch 'Godot Engine v4\.6\.1\.stable' -or $log -match '(?m)^\s*(SCRIPT ERROR|ERROR):') {
-            throw "Expected a clean startup with the pinned Godot engine."
+          & ".\build\Play 2 Local.bat" -Headless -QuitAfter 800
+          if ($LASTEXITCODE -ne 0) { throw "Play 2 Local exited with $LASTEXITCODE" }
+          $sessions = @(Get-ChildItem -LiteralPath build/logs -Directory)
+          if ($sessions.Count -ne 1) { throw "Expected one shared session, found $($sessions.Count)" }
+          $session = $sessions[0]
+          $logs = @(Get-ChildItem -LiteralPath $session.FullName -Filter 'instance-*.log')
+          if ($logs.Count -ne 2) { throw "Expected two instance logs, found $($logs.Count)" }
+          foreach ($n in 1..2) {
+            $lines = Get-Content -LiteralPath (Join-Path $session.FullName "instance-$n.log")
+            $lines
+            if (!$lines) { throw "Empty log for Player $n" }
+            $prefix = "^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z \[(INFO|WARN|ERROR)\] \[instance=$n\] "
+            if ($lines -notmatch $prefix) { throw "Malformed log line for Player $n" }
+            foreach ($required in @('godot=4\.6\.1-stable', "Parsed instance=$n autojoin=true session=$($session.Name)$", "Window title: Hazelett Village - Player $n$", 'FPS=\d+$', 'Shutdown$')) {
+              if (!($lines -match $required)) { throw "Player $n log missing $required" }
+            }
+            if ($lines -match '\[ERROR\]') { throw "Player $n logged an error" }
+          }
+          & ".\build\Open Logs.bat" -NoOpen
+          if ($LASTEXITCODE -ne 0) { throw "Open Logs exited with $LASTEXITCODE" }
+          Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath unpacked
+          foreach ($log in $logs) {
+            if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked $log.Name)).Hash) { throw 'ZIP contents differ' }
           }
 
       - name: Attach Windows launch log
@@ -100,4 +117,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Windows-launch-log
-          path: windows-launch.log
+          path: build/logs/
