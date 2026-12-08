@@ -78,7 +78,9 @@ function Save-LatestLogs {
         else { [IO.File]::Move($tempZip, $zipPath) }
     } finally { if ([IO.File]::Exists($tempZip)) { [IO.File]::Delete($tempZip) } }
     Write-Output "Saved $zipPath from $($directory.Name)"
-    if (!$NoOpen) { Invoke-Item -LiteralPath $root }
+    if (!$NoOpen) {
+        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $root + '"')
+    }
 }
 
 function Start-Players {
