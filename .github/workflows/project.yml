@@ -145,6 +145,12 @@ jobs:
             if (!$hostLog.Contains("Spawn local-$n ")) { throw "Host never spawned Player $n" }
           }
           if ($hostLog -notmatch 'Host cost players=8 .*upload_bytes_s=[1-9]') { throw 'Missing full-session upload measurement' }
+          & ".\build\Open Logs.bat" -NoOpen
+          if ($LASTEXITCODE -ne 0) { throw "Open Logs exited with $LASTEXITCODE" }
+          Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath unpacked-eight
+          foreach ($log in $logs) {
+            if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked-eight $log.Name)).Hash) { throw "Missing or altered log for $($log.Name)" }
+          }
 
       - name: Attach Windows launch log
         if: always()
