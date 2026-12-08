@@ -1,0 +1,71 @@
+2026-12-08T23:23:57.569Z [INFO] [instance=1] Startup pid=28352 game=0.1.7 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T23:23:57.571Z [INFO] [instance=1] GPU=headless
+2026-12-08T23:23:57.571Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=2026-12-08T23-23-56-938Z-53811ccc"]
+2026-12-08T23:23:57.571Z [INFO] [instance=1] Launcher command line: --headless --max-fps 60 --quit-after 720 -- --instance=1 --autojoin --session=2026-12-08T23-23-56-938Z-53811ccc
+2026-12-08T23:23:57.571Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2026-12-08T23-23-56-938Z-53811ccc
+2026-12-08T23:23:57.571Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T23:23:57.634Z [INFO] [instance=1] World load loaded world.json bytes=949 elapsed_ms=24.788
+2026-12-08T23:23:57.634Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-08T23:23:57.634Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-08T23:23:57.645Z [INFO] [instance=1] Peer connected id=1073084549
+2026-12-08T23:23:57.645Z [INFO] [instance=1] RPC register_player receive peer=1073084549
+2026-12-08T23:23:57.645Z [INFO] [instance=1] Spawn local-2 peer=1073084549 name=Player 2
+2026-12-08T23:23:57.645Z [INFO] [instance=1] RPC registration_accepted send peer=1073084549
+2026-12-08T23:23:57.696Z [INFO] [instance=1] Peer connected id=1449157719
+2026-12-08T23:23:57.713Z [INFO] [instance=1] Peer connected id=354170170
+2026-12-08T23:23:57.713Z [INFO] [instance=1] RPC register_player receive peer=1449157719
+2026-12-08T23:23:57.713Z [INFO] [instance=1] Spawn local-3 peer=1449157719 name=Player 3
+2026-12-08T23:23:57.713Z [INFO] [instance=1] RPC registration_accepted send peer=1449157719
+2026-12-08T23:23:57.729Z [INFO] [instance=1] RPC register_player receive peer=354170170
+2026-12-08T23:23:57.729Z [INFO] [instance=1] Spawn local-4 peer=354170170 name=Player 4
+2026-12-08T23:23:57.729Z [INFO] [instance=1] RPC registration_accepted send peer=354170170
+2026-12-08T23:23:57.744Z [INFO] [instance=1] Peer connected id=432926053
+2026-12-08T23:23:57.762Z [INFO] [instance=1] Peer connected id=914579230
+2026-12-08T23:23:57.762Z [INFO] [instance=1] RPC register_player receive peer=432926053
+2026-12-08T23:23:57.762Z [INFO] [instance=1] Spawn local-7 peer=432926053 name=Player 7
+2026-12-08T23:23:57.762Z [INFO] [instance=1] RPC registration_accepted send peer=432926053
+2026-12-08T23:23:57.779Z [INFO] [instance=1] Peer connected id=666292073
+2026-12-08T23:23:57.779Z [INFO] [instance=1] RPC register_player receive peer=914579230
+2026-12-08T23:23:57.779Z [INFO] [instance=1] Spawn local-5 peer=914579230 name=Player 5
+2026-12-08T23:23:57.779Z [INFO] [instance=1] RPC registration_accepted send peer=914579230
+2026-12-08T23:23:57.796Z [INFO] [instance=1] Peer connected id=699972240
+2026-12-08T23:23:57.796Z [INFO] [instance=1] RPC register_player receive peer=666292073
+2026-12-08T23:23:57.796Z [INFO] [instance=1] Spawn local-6 peer=666292073 name=Player 6
+2026-12-08T23:23:57.796Z [INFO] [instance=1] RPC registration_accepted send peer=666292073
+2026-12-08T23:23:57.812Z [INFO] [instance=1] RPC register_player receive peer=699972240
+2026-12-08T23:23:57.812Z [INFO] [instance=1] Spawn local-8 peer=699972240 name=Player 8
+2026-12-08T23:23:57.812Z [INFO] [instance=1] RPC registration_accepted send peer=699972240
+2026-12-08T23:24:07.578Z [INFO] [instance=1] FPS=60
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Movement RPCs peer=1073084549 submit_move=199 world_poses=200 (received/sent, 10s)
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Movement RPCs peer=1449157719 submit_move=198 world_poses=199 (received/sent, 10s)
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Movement RPCs peer=354170170 submit_move=198 world_poses=199 (received/sent, 10s)
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Movement RPCs peer=432926053 submit_move=192 world_poses=198 (received/sent, 10s)
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Movement RPCs peer=914579230 submit_move=197 world_poses=198 (received/sent, 10s)
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Movement RPCs peer=666292073 submit_move=196 world_poses=197 (received/sent, 10s)
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Movement RPCs peer=699972240 submit_move=196 world_poses=197 (received/sent, 10s)
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Ping peer=1073084549 rtt=21ms
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Ping peer=1449157719 rtt=23ms
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Ping peer=354170170 rtt=23ms
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Ping peer=432926053 rtt=23ms
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Ping peer=914579230 rtt=23ms
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Ping peer=666292073 rtt=23ms
+2026-12-08T23:24:07.644Z [INFO] [instance=1] Ping peer=699972240 rtt=23ms
+2026-12-08T23:24:07.828Z [INFO] [instance=1] Host cost players=8 seconds=10.016 frames=601 cpu_frame_peak_ms=1.108 sent_bytes=320286 upload_bytes_s=31978.0
+2026-12-08T23:24:09.611Z [INFO] [instance=1] Despawn local-8 peer=699972240 name=Player 8
+2026-12-08T23:24:09.611Z [INFO] [instance=1] Player 8 left
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Despawn local-6 peer=666292073 name=Player 6
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Player 6 left
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Despawn local-5 peer=914579230 name=Player 5
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Player 5 left
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Despawn local-7 peer=432926053 name=Player 7
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Player 7 left
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Despawn local-4 peer=354170170 name=Player 4
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Player 4 left
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Despawn local-3 peer=1449157719 name=Player 3
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Player 3 left
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Despawn local-2 peer=1073084549 name=Player 2
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Player 2 left
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-08T23:24:09.612Z [INFO] [instance=1] Player 1 left
+2026-12-08T23:24:09.618Z [INFO] [instance=1] World save saved shutdown bytes=1762 elapsed_ms=6.052
+2026-12-08T23:24:09.618Z [INFO] [instance=1] Shutdown
