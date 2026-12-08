@@ -71,15 +71,18 @@ func _physics_process(_delta: float) -> void:
 		"start":
 			if all_recorded("ready"):
 				Input.action_press(ACTIONS[slot - 1])
+				if slot == 4:
+					Input.action_press("run")
 				Input.action_press("jump")
 				phase = "move"
 		"move":
 			frames += 1
 			if frames == 2:
 				Input.action_release("jump")
-			jumped = jumped or own.position.y > 1.2
+			jumped = jumped or own.position.y > start_positions[own.stable_id].y + 0.3
 			if frames == 30:
 				Input.action_release(ACTIONS[slot - 1])
+				Input.action_release("run")
 			if frames >= 65 and own.is_on_floor() and jumped:
 				record("target", positions()[own.name])
 				phase = "converge"
@@ -102,7 +105,7 @@ func _physics_process(_delta: float) -> void:
 		"check_correction":
 			if all_recorded("converged"):
 				if slot == 4:
-					own.position.x += 3.25
+					own.position.x += 14.0
 				phase = "corrected"
 		"corrected":
 			var distance: float = bodies.get_node("local-4").position.distance_to(fourth_target)

@@ -12,6 +12,7 @@ const LOOPBACK := "127.0.0.1"
 const SERVER := 1
 const SEND_INTERVAL := 1.0 / 20.0
 const AUTOJOIN_MS := 20000
+const Movement = preload("res://world/movement.gd")
 const MotionState = preload("res://network/motion_state.gd")
 const PLAYER = preload("res://world/player.tscn")
 
@@ -27,6 +28,7 @@ var _retry: bool
 var _deadline: int
 var _next_attempt: int
 var _next_ping: int
+var _movement_counts: Dictionary[int, Vector2i] = {}
 var _elapsed := 0.0
 var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
 var _bodies: Dictionary = {}
@@ -59,6 +61,19 @@ func _log(message: String, level := "INFO") -> void:
 
 func _rpc_log(method: String, direction: String, remote: int) -> void:
 	_log("RPC %s %s peer=%d" % [method, direction, remote])
+
+
+func _count_movement(id: int, submits: int, snapshots: int) -> void:
+	var counts: Vector2i = _movement_counts.get(id, Vector2i.ZERO)
+	_movement_counts[id] = counts + Vector2i(submits, snapshots)
+
+
+func _report_movement() -> void:
+	for id: int in _movement_counts:
+		var counts := _movement_counts[id]
+		var direction := "received/sent" if state == State.HOST else "sent/received"
+		_log("Movement RPCs peer=%d submit_move=%d world_poses=%d (%s, 10s)" % [id, counts.x, counts.y, direction])
+	_movement_counts.clear()
 
 
 func host(display_name: String, slot: int) -> void:
@@ -114,6 +129,7 @@ func _process(_delta: float) -> void:
 		_start_attempt()
 	if state in [State.HOST, State.CLIENT] and now >= _next_ping:
 		_next_ping = now + 10000
+		_report_movement()
 		var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		for id in multiplayer.get_peers():
 			var link := transport.get_peer(id)
@@ -186,8 +202,9 @@ func _spawn_player(id: int, slot: int, display_name: String) -> void:
 	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 	if label.is_empty():
 		label = "Player %d" % slot
-	var start := Vector3(-3 if slot % 2 == 1 else 3, 0.91, -2 if slot <= 2 else 2)
+	var start := Movement.spawn_position(slot)
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
+	_motion[id].yaw = atan2(start.x, start.z)
 	_spawner.spawn({"peer": id, "slot": slot, "display_name": label, "start": start})
 
 
@@ -218,7 +235,7 @@ func _physics_process(delta: float) -> void:
 	_elapsed = maxf(0.0, _elapsed - SEND_INTERVAL)
 	var own: CharacterBody3D = _bodies[_local_peer]
 	if state == State.CLIENT:
-		_rpc_log("submit_move", "send", SERVER)
+		_count_movement(SERVER, 1, 0)
 		submit_move.rpc_id(SERVER, own.position, own.rotation.y)
 		return
 	var own_state: MotionState = _motion[SERVER]
@@ -230,14 +247,14 @@ func _physics_process(delta: float) -> void:
 		poses[id] = Vector4(motion.position.x, motion.position.y, motion.position.z, motion.yaw)
 	for id: int in _motion:
 		if id != SERVER:
-			_rpc_log("world_poses", "send", id)
+			_count_movement(id, 0, 1)
 			world_poses.rpc_id(id, poses)
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
 func submit_move(next: Vector3, yaw: float) -> void:
 	var sender := multiplayer.get_remote_sender_id()
-	_rpc_log("submit_move", "receive", sender)
+	_count_movement(sender, 1, 0)
 	if state != State.HOST or not _motion.has(sender):
 		return
 	var motion: MotionState = _motion[sender]
@@ -251,7 +268,7 @@ func submit_move(next: Vector3, yaw: float) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func world_poses(poses: Dictionary) -> void:
-	_rpc_log("world_poses", "receive", SERVER)
+	_count_movement(SERVER, 0, 1)
 	for id: int in poses:
 		if id != _local_peer and _bodies.has(id):
 			var pose: Vector4 = poses[id]
@@ -308,6 +325,7 @@ func leave() -> void:
 	_local_peer = 0
 	_elapsed = 0.0
 	_drop_peer()
+	_movement_counts.clear()
 	_motion.clear()
 	if is_instance_valid(_players):
 		for body in _players.get_children():

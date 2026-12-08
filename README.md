@@ -13,11 +13,11 @@ Import `game/project.godot` in the editor and press F5. On Windows, extract the 
 | Join Local.bat | Opens the lowest free player number in the newest active session. With no active session, it starts Player 1. |
 | Open Logs.bat | Opens the logs folder and saves the newest session as `latest-session.zip`. You can do this while the game is running. |
 
-Play 4 Local starts one host and three clients on this PC. Walk with WASD and jump with Space. Every window has the same temporary overview of the floor. Leave World returns to the menu. Closing the host returns the other players to their menus.
+Play 4 Local starts one host and three clients on this PC. Each player looks over their own shoulder at the campfire. Move the mouse to look around, use WASD to walk relative to the camera, hold Shift to run, and press Space to jump. Esc releases the mouse and opens Resume and Quit to menu. The other players can keep playing while your menu is open. Closing the host returns the other players to their menus.
 
 For manual play, start one copy per player with a distinct `--instance=1` through `--instance=4` and omit `--autojoin`. Enter a name, then choose Host in one window and Join in the others. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
 
-Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, remote calls, movement corrections, and ten-second FPS and ping samples.
+Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Movement updates are counted per peer every ten seconds alongside FPS and ping. Other remote calls are logged individually.
 
 ## Run the headless test
 
