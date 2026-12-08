@@ -96,6 +96,10 @@ func run_round(stage: String) -> bool:
 		if stage == "move" and slot == player_count:
 			clean = clean and log_text.contains("RPC correct_move receive")
 		print("%s Player %d: %s=%s finished=%s clean_log=%s" % [stage, slot, check, seen, done, clean])
+		var failure := round_dir.path_join("failure-%d.json" % slot)
+		if FileAccess.file_exists(failure):
+			print("Player %d failure: %s" % [slot, FileAccess.get_file_as_string(failure)])
+			passed = false
 		passed = passed and done and seen and clean
 	return passed
 

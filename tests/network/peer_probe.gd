@@ -8,7 +8,7 @@ var slot: int
 var bodies: Node
 var phase := "roster"
 var frames := 0
-var start_positions := {}
+var move_origin: Vector3
 var jumped := false
 var departed_name: String
 var corrected_target: Vector3
@@ -129,7 +129,6 @@ func _physics_process(_delta: float) -> void:
 					colors[actual] = true
 					if body.get_multiplayer_authority() != body.peer_id or body.get_node("Name").text != body.player_name:
 						return
-					start_positions[body.stable_id] = body.position
 				screenshot("before")
 				departed_name = bodies.get_node("local-%d" % drop_slot).player_name
 				record("ready", positions())
@@ -146,9 +145,9 @@ func _physics_process(_delta: float) -> void:
 			else:
 				phase = "begin_move"
 		"circuit":
-			# Walk out and back while a fully occupied host sends its usual 20 Hz updates.
+			# Strafe back and forth while a fully occupied host sends its usual 20 Hz updates.
 			var age := Time.get_ticks_msec() - circuit_start
-			var direction := "walk_back" if (age % 1200) < 600 else "walk_forward"
+			var direction := "walk_left" if (age % 1200) < 600 else "walk_right"
 			if direction != circuit_direction:
 				if not circuit_direction.is_empty():
 					Input.action_release(circuit_direction)
@@ -168,6 +167,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "begin_move"
 		"begin_move":
 			if own.is_on_floor():
+				move_origin = own.position
 				Input.action_press(action)
 				if slot == player_count:
 					Input.action_press("run")
@@ -177,11 +177,15 @@ func _physics_process(_delta: float) -> void:
 			frames += 1
 			if frames == 2:
 				Input.action_release("jump")
-			jumped = jumped or own.position.y > start_positions[own.stable_id].y + 0.3
+			jumped = jumped or own.position.y > move_origin.y + 0.3
 			if frames == 30:
 				Input.action_release(action)
 				Input.action_release("run")
 			if frames >= 65 and own.is_on_floor() and jumped:
+				if own.position.distance_to(move_origin) < 1.25:
+					record("failure", {"phase": "move", "from": str(move_origin), "to": str(own.position)})
+					get_tree().quit(1)
+					return
 				record("target", positions()[own.name])
 				phase = "converge"
 		"converge":
@@ -192,8 +196,6 @@ func _physics_process(_delta: float) -> void:
 				var target: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
 				var point := Vector3(target[0], target[1], target[2])
 				if body.position.distance_to(point) > 0.08 or absf(angle_difference(body.rotation.y, target[3])) > 0.05:
-					return
-				if body.position.distance_to(start_positions[body.stable_id]) < 1.25:
 					return
 			if bodies.get_child_count() == player_count:
 				screenshot("after")
