@@ -1,0 +1,103 @@
+name: Test and build
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-export:
+    name: Headless tests and Windows x64 export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and matching export templates
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: true
+
+      - name: Get GUT 9.6.1
+        uses: actions/checkout@v4
+        with:
+          repository: bitwes/Gut
+          ref: c80954f47bed74a0a2c471d472c0389f98e0a8f6
+          path: .gut
+          persist-credentials: false
+
+      - name: Import the project and test suite
+        run: |
+          mkdir -p logs game/addons
+          cp -R .gut/addons/gut game/addons/
+          cp -R tests game/tests
+          godot --version | tee logs/version.txt
+          grep -Eq '^4\.6\.1\.stable(\.|$)' logs/version.txt
+          godot --headless --path game --import 2>&1 | tee logs/import.log
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/import.log; then exit 1; fi
+
+      - name: Run headless GUT tests
+        run: |
+          godot --headless --path game -s res://addons/gut/gut_cmdln.gd \
+            -gdir=res://tests -ginclude_subdirs -gexit \
+            -gjunit_xml_file="$GITHUB_WORKSPACE/logs/gut.xml" \
+            2>&1 | tee logs/tests.log
+          grep -q '<testcase ' logs/gut.xml
+
+      - name: Export Windows x64
+        run: |
+          mkdir -p build
+          godot --headless --path game --export-release "Windows Desktop" \
+            "$GITHUB_WORKSPACE/build/Hazelett Village.exe" 2>&1 | tee logs/export.log
+          test -s "build/Hazelett Village.exe"
+          file "build/Hazelett Village.exe" | tee logs/windows-format.txt
+          grep -q 'PE32+.*x86-64' logs/windows-format.txt
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hazelett-Village-Windows-x64
+          path: build/
+          if-no-files-found: error
+
+      - name: Attach Linux test and export logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Linux-verification-logs
+          path: logs/
+
+  windows-smoke:
+    name: Launch the exported file
+    needs: test-and-export
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hazelett-Village-Windows-x64
+          path: build
+
+      - name: Run three frames on Windows
+        shell: pwsh
+        run: |
+          $logPath = Join-Path $PWD 'windows-launch.log'
+          $game = Start-Process -FilePath ".\build\Hazelett Village.exe" -ArgumentList "--headless --quit-after 3 --log-file `"$logPath`"" -WindowStyle Hidden -PassThru -Wait
+          if ($game.ExitCode -ne 0) { throw "Game exited with code $($game.ExitCode)" }
+          $log = Get-Content -LiteralPath $logPath -Raw -ErrorAction Stop
+          Write-Output $log
+          if ($log -notmatch 'Godot Engine v4\.6\.1\.stable' -or $log -match '(?m)^\s*(SCRIPT ERROR|ERROR):') {
+            throw "Expected a clean startup with the pinned Godot engine."
+          }
+
+      - name: Attach Windows launch log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows-launch-log
+          path: windows-launch.log
