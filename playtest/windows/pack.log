@@ -1,0 +1,77 @@
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+
+ERROR: .NET Sdk not found. The required version is '8.0.34'.
+   at: void GodotTools.GodotSharpEditor._EnablePlugin() (/root/godot/modules/mono/editor/GodotTools/GodotTools/GodotSharpEditor.cs:484)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void GodotTools.GodotSharpEditor._EnablePlugin() (/root/godot/modules/mono/editor/GodotTools/GodotTools/GodotSharpEditor.cs:484)
+       [2] bool Godot.EditorPlugin.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharpEditor/Generated/GodotObjects/EditorPlugin.cs:1444)
+       [3] bool GodotTools.GodotSharpEditor.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/editor/GodotTools/GodotTools/Godot.SourceGenerators/Godot.SourceGenerators.ScriptMethodsGenerator/GodotTools.GodotSharpEditor_ScriptMethods.generated.cs:210)
+       [4] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+ERROR: Safe save failed. This may be a permissions problem, but also may happen because you are running a paranoid antivirus. If this is the case, please switch to Windows Defender or disable the 'safe save' option in editor settings. This makes it work, but increases the risk of file corruption in a crash.
+   at: _close (drivers/windows/file_access_windows.cpp:276)
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Scanning file structure...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Loading global class names...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verifying GDExtensions...[39m[0m
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creating autoload scripts...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (14 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   6% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  13% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  20% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  26% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  40% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  46% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  53% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  60% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  73% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  80% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  86% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1msavepack[22m | Started Packing (102 steps)[39m[0m
+[   1% ] [90m[1msavepack[22m | Storing File: res://logging/instance_log.gdc[39m[0m
+[   6% ] [90m[1msavepack[22m | Storing File: res://logging/session_args.gdc[39m[0m
+[  12% ] [90m[1msavepack[22m | Storing File: res://logging/session_log.gdc[39m[0m
+[  18% ] [90m[1msavepack[22m | Storing File: res://network/motion_state.gdc[39m[0m
+[  24% ] [90m[1msavepack[22m | Storing File: res://network/net_transport.gdc[39m[0m
+[  30% ] [90m[1msavepack[22m | Storing File: res://world/campfire.gdc[39m[0m
+[  35% ] [90m[1msavepack[22m | Storing File: res://world/camp_sounds.gdc[39m[0m
+[  41% ] [90m[1msavepack[22m | Storing File: res://world/dusk.gdshader[39m[0m
+[  47% ] [90m[1msavepack[22m | Storing File: res://world/forest.gdc[39m[0m
+[  52% ] [90m[1msavepack[22m | Storing File: res://world/forest_meshes.gdc[39m[0m
+[  58% ] [90m[1msavepack[22m | Storing File: res://world/ground.gdc[39m[0m
+[  64% ] [90m[1msavepack[22m | Storing File: res://world/movement.gdc[39m[0m
+[  69% ] [90m[1msavepack[22m | Storing File: res://world/orbit_camera.gdc[39m[0m
+[  75% ] [90m[1msavepack[22m | Storing File: res://world/player.gdc[39m[0m
+[  81% ] [90m[1msavepack[22m | Storing File: res://.godot/exported/133200997/export-f0685ca1e3e3488eade67d347ee4000f-player.scn[39m[0m
+[  87% ] [90m[1msavepack[22m | Storing File: res://world/session_ui.gdc[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://.godot/exported/133200997/export-3070c538c03ee49b7677ff960a3f5195-main.scn[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://logging/instance_log.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://logging/session_args.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://logging/session_log.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://network/motion_state.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://network/net_transport.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/campfire.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/camp_sounds.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/forest.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/forest_meshes.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/ground.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/movement.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/orbit_camera.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/player.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/player.tscn.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://world/session_ui.gd.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://main.tscn.remap[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://.godot/global_script_class_cache.cfg[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://.godot/uid_cache.bin[39m[0m
+[  93% ] [90m[1msavepack[22m | Storing File: res://project.binary[39m[0m
+[92m[ DONE ][39m [1msavepack[22m
+[0m

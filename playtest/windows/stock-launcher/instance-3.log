@@ -1,0 +1,32 @@
+2026-12-08T22:06:28.482Z [INFO] [instance=3] Startup pid=43076 game=0.1.4 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:06:28.483Z [INFO] [instance=3] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-08T22:06:28.483Z [INFO] [instance=3] Command line: engine=[] user=["--instance=3","--autojoin","--session=2026-12-08T22-06-26-785Z-f2fae021"]
+2026-12-08T22:06:28.483Z [INFO] [instance=3] Launcher command line: --max-fps 60 --quit-after 1000 -- --instance=3 --autojoin --session=2026-12-08T22-06-26-785Z-f2fae021
+2026-12-08T22:06:28.483Z [INFO] [instance=3] Parsed instance=3 autojoin=true session=2026-12-08T22-06-26-785Z-f2fae021
+2026-12-08T22:06:28.483Z [INFO] [instance=3] Window title: Hazelett Village - Player 3
+2026-12-08T22:06:28.539Z [INFO] [instance=3] Connecting to 127.0.0.1:27463 instance=3
+2026-12-08T22:06:28.546Z [INFO] [instance=3] Window bounds: position=(0, 570) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-08T22:06:28.627Z [INFO] [instance=3] Connected peer=1782018003 host=1
+2026-12-08T22:06:28.627Z [INFO] [instance=3] RPC register_player send peer=1
+2026-12-08T22:06:28.628Z [INFO] [instance=3] Peer connected id=1
+2026-12-08T22:06:28.644Z [INFO] [instance=3] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:06:28.661Z [INFO] [instance=3] Spawn local-3 peer=1782018003 name=Player 3
+2026-12-08T22:06:28.661Z [INFO] [instance=3] RPC registration_accepted receive peer=1
+2026-12-08T22:06:28.661Z [INFO] [instance=3] Joined world peer=1782018003
+2026-12-08T22:06:29.207Z [INFO] [instance=3] Spawn local-4 peer=1947107796 name=Player 4
+2026-12-08T22:06:29.773Z [INFO] [instance=3] Spawn local-2 peer=2044950410 name=Player 2
+2026-12-08T22:06:38.490Z [INFO] [instance=3] FPS=60
+2026-12-08T22:06:38.673Z [INFO] [instance=3] Movement RPCs peer=1 submit_move=199 world_poses=200 (sent/received, 10s)
+2026-12-08T22:06:38.673Z [INFO] [instance=3] Ping peer=1 rtt=23ms
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Player 1 left
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Despawn local-3 peer=1782018003 name=Player 3
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Player 3 left
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Despawn local-4 peer=1947107796 name=Player 4
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Player 4 left
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Despawn local-2 peer=2044950410 name=Player 2
+2026-12-08T22:06:45.256Z [INFO] [instance=3] Player 2 left
+2026-12-08T22:06:45.273Z [INFO] [instance=3] Peer disconnected id=1
+2026-12-08T22:06:45.273Z [INFO] [instance=3] Host closed the world.
+2026-12-08T22:06:45.273Z [INFO] [instance=3] Disconnect local peer=1782018003
+2026-12-08T22:06:45.374Z [INFO] [instance=3] Shutdown

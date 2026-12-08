@@ -1,0 +1,37 @@
+2026-12-08T22:08:51.696Z [INFO] [instance=1] Startup pid=39784 game=0.1.4 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:08:51.696Z [INFO] [instance=1] GPU=headless
+2026-12-08T22:08:51.696Z [INFO] [instance=1] Command line: engine=["res://tests/network/peer_probe.tscn"] user=["--instance=1","--autojoin","--session=2000-net-test-23816-597"]
+2026-12-08T22:08:51.696Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2000-net-test-23816-597
+2026-12-08T22:08:51.696Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T22:08:51.744Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-08T22:08:51.744Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:08:51.763Z [INFO] [instance=1] Peer connected id=1651562763
+2026-12-08T22:08:51.769Z [INFO] [instance=1] RPC register_player receive peer=1651562763
+2026-12-08T22:08:51.769Z [INFO] [instance=1] Spawn local-3 peer=1651562763 name=Player 3
+2026-12-08T22:08:51.769Z [INFO] [instance=1] RPC registration_accepted send peer=1651562763
+2026-12-08T22:08:51.963Z [INFO] [instance=1] Peer connected id=394671579
+2026-12-08T22:08:51.969Z [INFO] [instance=1] RPC register_player receive peer=394671579
+2026-12-08T22:08:51.969Z [INFO] [instance=1] Spawn local-2 peer=394671579 name=Player 2
+2026-12-08T22:08:51.969Z [INFO] [instance=1] RPC registration_accepted send peer=394671579
+2026-12-08T22:08:53.371Z [INFO] [instance=1] Peer connected id=744256527
+2026-12-08T22:08:53.377Z [INFO] [instance=1] RPC register_player receive peer=744256527
+2026-12-08T22:08:53.377Z [INFO] [instance=1] Spawn local-4 peer=744256527 name=Player 4
+2026-12-08T22:08:53.377Z [INFO] [instance=1] RPC registration_accepted send peer=744256527
+2026-12-08T22:08:53.387Z [INFO] [instance=1] Probe ready {"local-1":[1.72863078117371,0.996833860874176,3.88256812095642,0.41887903213501],"local-2":[3.88256812095642,1.0425226688385,-1.72863078117371,1.9896754026413],"local-3":[-1.72863078117371,0.933680653572083,-3.88256812095642,-2.72271370887756],"local-4":[-3.88256812095642,0.912821888923645,1.72863078117371,-1.15191733837128]}
+2026-12-08T22:08:54.539Z [INFO] [instance=1] Probe target [0.472864747047424,0.983915150165558,5.30881452560425,2.41785097122192]
+2026-12-08T22:08:54.561Z [INFO] [instance=1] Probe converged {"local-1":[0.472864747047424,0.983915150165558,5.30881452560425,2.41785097122192],"local-2":[2.45629239082336,0.994024872779846,-2.9844172000885,0.849919319152832],"local-3":[-0.302370816469193,0.9151451587677,-2.62679576873779,-2.29310584068298],"local-4":[-6.06353569030762,0.536041796207428,4.20568323135376,-3.8610372543335]}
+2026-12-08T22:08:54.634Z [WARN] [instance=1] Rejected move local-4 peer=744256527 proposed=(7.936464, 0.522708, 4.205683) accepted=(-6.063536, 0.536042, 4.205683)
+2026-12-08T22:08:54.634Z [INFO] [instance=1] RPC correct_move send peer=744256527
+2026-12-08T22:08:54.681Z [INFO] [instance=1] Peer disconnected id=1651562763
+2026-12-08T22:08:54.681Z [INFO] [instance=1] Despawn local-3 peer=1651562763 name=Player 3
+2026-12-08T22:08:54.681Z [INFO] [instance=1] Player 3 left
+2026-12-08T22:08:54.690Z [INFO] [instance=1] Probe removed {"local-1":[0.472864747047424,0.983915150165558,5.30881452560425,2.41785097122192],"local-2":[2.45629239082336,0.994024872779846,-2.9844172000885,0.849919319152832],"local-4":[-6.06353569030762,0.536041796207428,4.20568323135376,-3.8610372543335]}
+2026-12-08T22:08:54.704Z [INFO] [instance=1] Probe done "closing host"
+2026-12-08T22:08:54.704Z [INFO] [instance=1] Disconnect local peer=1
+2026-12-08T22:08:54.706Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:08:54.706Z [INFO] [instance=1] Player 1 left
+2026-12-08T22:08:54.706Z [INFO] [instance=1] Despawn local-2 peer=394671579 name=Player 2
+2026-12-08T22:08:54.706Z [INFO] [instance=1] Player 2 left
+2026-12-08T22:08:54.706Z [INFO] [instance=1] Despawn local-4 peer=744256527 name=Player 4
+2026-12-08T22:08:54.706Z [INFO] [instance=1] Player 4 left
+2026-12-08T22:08:54.709Z [INFO] [instance=1] Shutdown

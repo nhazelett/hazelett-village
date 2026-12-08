@@ -1,0 +1,37 @@
+2026-12-08T22:06:12.703Z [INFO] [instance=4] Startup pid=47192 game=0.1.4 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:06:12.703Z [INFO] [instance=4] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-08T22:06:12.703Z [INFO] [instance=4] Command line: engine=[] user=["--instance=4","--autojoin","--session=2026-12-08T22-06-10-326Z-67ef85f2"]
+2026-12-08T22:06:12.703Z [INFO] [instance=4] Launcher command line: --max-fps 60 --quit-after 3500 -- --instance=4 --autojoin --session=2026-12-08T22-06-10-326Z-67ef85f2
+2026-12-08T22:06:12.703Z [INFO] [instance=4] Parsed instance=4 autojoin=true session=2026-12-08T22-06-10-326Z-67ef85f2
+2026-12-08T22:06:12.704Z [INFO] [instance=4] Window title: Hazelett Village - Player 4
+2026-12-08T22:06:12.762Z [INFO] [instance=4] Connecting to 127.0.0.1:27463 instance=4
+2026-12-08T22:06:12.769Z [INFO] [instance=4] Window bounds: position=(960, 570) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-08T22:06:12.801Z [INFO] [instance=4] Connected peer=1961780365 host=1
+2026-12-08T22:06:12.801Z [INFO] [instance=4] RPC register_player send peer=1
+2026-12-08T22:06:12.801Z [INFO] [instance=4] Peer connected id=1
+2026-12-08T22:06:12.835Z [INFO] [instance=4] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:06:12.835Z [INFO] [instance=4] Spawn local-2 peer=793837382 name=Player 2
+2026-12-08T22:06:12.851Z [INFO] [instance=4] Spawn local-4 peer=1961780365 name=Player 4
+2026-12-08T22:06:12.851Z [INFO] [instance=4] RPC registration_accepted receive peer=1
+2026-12-08T22:06:12.851Z [INFO] [instance=4] Joined world peer=1961780365
+2026-12-08T22:06:13.338Z [INFO] [instance=4] Spawn local-3 peer=477472693 name=Player 3
+2026-12-08T22:06:13.358Z [INFO] [instance=4] Probe ready {"local-1":[1.72863078117371,0.996833860874176,3.88256812095642,0.41887903213501],"local-2":[3.88256812095642,1.0425226688385,-1.72863078117371,1.9896754026413],"local-3":[-1.72863078117371,0.963437557220459,-3.88256812095642,-2.72271370887756],"local-4":[-3.88256812095642,0.882960796356201,1.72863078117371,-1.15191733837128]}
+2026-12-08T22:06:14.674Z [INFO] [instance=4] Probe target [-6.06353569030762,0.536041796207428,4.20568323135376,2.42214798927307]
+2026-12-08T22:06:14.694Z [INFO] [instance=4] Probe converged {"local-1":[0.472864747047424,0.983915150165558,5.30881452560425,2.41785097122192],"local-2":[2.45629239082336,0.994024872779846,-2.9844172000885,0.849919319152832],"local-3":[-0.302370816469193,0.9151451587677,-2.62679576873779,-2.29310584068298],"local-4":[-6.06353569030762,0.536041796207428,4.20568323135376,2.42214798927307]}
+2026-12-08T22:06:14.780Z [INFO] [instance=4] RPC correct_move receive peer=1
+2026-12-08T22:06:14.799Z [INFO] [instance=4] Probe corrected [-6.06353569030762,0.536041796207428,4.20568323135376,2.42214798927307]
+2026-12-08T22:06:14.799Z [INFO] [instance=4] RPC correct_move receive peer=1
+2026-12-08T22:06:14.881Z [INFO] [instance=4] Despawn local-3 peer=477472693 name=Player 3
+2026-12-08T22:06:14.881Z [INFO] [instance=4] Player 3 left
+2026-12-08T22:06:14.900Z [INFO] [instance=4] Probe removed {"local-1":[0.472864747047424,0.983915150165558,5.30881452560425,2.41785097122192],"local-2":[2.45629239082336,0.994024872779846,-2.9844172000885,0.849919319152832],"local-4":[-6.06353569030762,0.536041796207428,4.20568323135376,2.42214798927307]}
+2026-12-08T22:06:14.921Z [INFO] [instance=4] Peer disconnected id=1
+2026-12-08T22:06:14.921Z [INFO] [instance=4] Host closed the world.
+2026-12-08T22:06:14.921Z [INFO] [instance=4] Disconnect local peer=1961780365
+2026-12-08T22:06:14.923Z [INFO] [instance=4] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:06:14.923Z [INFO] [instance=4] Player 1 left
+2026-12-08T22:06:14.923Z [INFO] [instance=4] Despawn local-2 peer=793837382 name=Player 2
+2026-12-08T22:06:14.923Z [INFO] [instance=4] Player 2 left
+2026-12-08T22:06:14.923Z [INFO] [instance=4] Despawn local-4 peer=1961780365 name=Player 4
+2026-12-08T22:06:14.923Z [INFO] [instance=4] Player 4 left
+2026-12-08T22:06:14.934Z [INFO] [instance=4] Probe done "Host closed the world."
+2026-12-08T22:06:14.947Z [INFO] [instance=4] Shutdown

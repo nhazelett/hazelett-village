@@ -1,0 +1,31 @@
+{
+	"checks": {
+		"arm_extends_in_open": true,
+		"camera_relative_walk_and_shift_run": true,
+		"escape_releases_mouse_and_opens_pause": true,
+		"footsteps_and_fire_on_separate_audio_buses": true,
+		"mouse_captured_in_world": true,
+		"mouse_orbits": true,
+		"nose_follows_motion": true,
+		"paused_local_body_stays_put": true,
+		"pine_blocks_arm_and_view_stops_before_tree": true,
+		"quit_to_menu_leaves_world_and_releases_mouse": true,
+		"resume_recaptures": true
+	},
+	"measurements": {
+		"arm_metres_at_pine_and_in_open": [
+			1.31484377384186,
+			5.09999990463257
+		],
+		"mouse_yaw_change_degrees": -41.7113274855239,
+		"peak_amplitudes_footstep_fire": [
+			0.0437350435321035,
+			0.0581200272808581
+		],
+		"pine_camera_hit": "PineTrunk",
+		"walk_then_run_metres_24_ticks_each": [
+			1.52017688751221,
+			2.64030480384827
+		]
+	}
+}
