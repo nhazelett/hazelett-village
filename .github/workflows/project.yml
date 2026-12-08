@@ -49,6 +49,11 @@ jobs:
             2>&1 | tee logs/tests.log
           grep -q '<testcase ' logs/gut.xml
 
+      - name: Run one host and three clients on loopback
+        run: |
+          export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/multiplayer"
+          godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/multiplayer.log
+
       - name: Export Windows x64
         run: |
           mkdir -p build

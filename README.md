@@ -13,7 +13,11 @@ Import `game/project.godot` in the editor and press F5. On Windows, extract the 
 | Join Local.bat | Opens the lowest free player number in the newest active session. With no active session, it starts Player 1. |
 | Open Logs.bat | Opens the logs folder and saves the newest session as `latest-session.zip`. You can do this while the game is running. |
 
-Each Play starts a new session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. Each line uses UTC and identifies the level and player number. The launcher passes `--instance=N` and `--autojoin` to each copy. Networking is scheduled for M1.3.
+Play 4 Local starts one host and three clients on this PC. Walk with WASD and jump with Space. Every window has the same temporary overview of the floor. Leave World returns to the menu. Closing the host returns the other players to their menus.
+
+For manual play, start one copy per player with a distinct `--instance=1` through `--instance=4` and omit `--autojoin`. Enter a name, then choose Host in one window and Join in the others. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
+
+Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, remote calls, movement corrections, and ten-second FPS and ping samples.
 
 ## Run the headless test
 
@@ -27,6 +31,7 @@ mkdir -p game/tests
 cp -R tests/. game/tests/
 godot --headless --path game --import
 godot --headless --path game -s res://addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+godot --headless --path game --script res://tests/network/run_session.gd
 ```
 
 Repeat the test copy after editing a test. On each pull request, GitHub runs the suite on Linux, exports the Windows x64 release, and runs Play 2 Local headlessly on Windows. The Actions run holds the build, both instance logs, and their ZIP.

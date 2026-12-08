@@ -3,17 +3,41 @@ config_version=5
 [application]
 
 config/name="Hazelett Village"
-config/version="0.1.2"
+config/version="0.1.3"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 
 [autoload]
 
 SessionLog="*res://logging/session_log.gd"
+NetTransport="*res://network/net_transport.gd"
 
 [debug]
 
 file_logging/enable_file_logging.pc=false
+
+[input]
+
+walk_left={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":65)]
+}
+walk_right={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":68)]
+}
+walk_forward={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":87)]
+}
+walk_back={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":83)]
+}
+jump={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":32)]
+}
 
 [rendering]
 

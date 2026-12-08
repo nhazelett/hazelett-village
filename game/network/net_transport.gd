@@ -1,0 +1,316 @@
+extends Node
+
+signal hosted
+signal joined
+signal player_connected(peer_id: int, stable_id: String, display_name: String)
+signal player_disconnected(peer_id: int, stable_id: String, display_name: String)
+signal host_closed
+signal connect_failed(reason: String)
+
+const PORT := 27463
+const LOOPBACK := "127.0.0.1"
+const SERVER := 1
+const SEND_INTERVAL := 1.0 / 20.0
+const AUTOJOIN_MS := 20000
+const MotionState = preload("res://network/motion_state.gd")
+const PLAYER = preload("res://world/player.tscn")
+
+enum State { IDLE, CONNECTING, REGISTERING, HOST, CLIENT }
+var state := State.IDLE
+var _spawner: MultiplayerSpawner
+var _players: Node3D
+var _local_peer := 0
+var _slot: int
+var _display_name: String
+var _address: String
+var _retry: bool
+var _deadline: int
+var _next_attempt: int
+var _next_ping: int
+var _elapsed := 0.0
+var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
+var _bodies: Dictionary = {}
+
+
+func _ready() -> void:
+	multiplayer.server_relay = false
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(_on_attempt_failed)
+	multiplayer.server_disconnected.connect(_on_server_lost)
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+
+
+func bind_world(spawner: MultiplayerSpawner, players: Node3D) -> void:
+	_spawner = spawner
+	_players = players
+	_spawner.spawn_function = _make_body
+	_players.child_entered_tree.connect(_body_entered)
+	_players.child_exiting_tree.connect(_body_exiting)
+
+
+func is_local_player(peer_id: int) -> bool:
+	return peer_id == _local_peer
+
+
+func _log(message: String, level := "INFO") -> void:
+	SessionLog.sink.write_line(level, message)
+
+
+func _rpc_log(method: String, direction: String, remote: int) -> void:
+	_log("RPC %s %s peer=%d" % [method, direction, remote])
+
+
+func host(display_name: String, slot: int) -> void:
+	if state != State.IDLE:
+		return
+	var peer := ENetMultiplayerPeer.new()
+	peer.set_bind_ip(LOOPBACK)
+	var err := peer.create_server(PORT, 3)
+	if err != OK:
+		_fail("Could not host on %s:%d (%s)." % [LOOPBACK, PORT, error_string(err)])
+		return
+	_local_peer = SERVER
+	state = State.HOST
+	multiplayer.multiplayer_peer = peer
+	_next_ping = Time.get_ticks_msec() + 10000
+	_log("Hosted on %s:%d peer=1" % [LOOPBACK, PORT])
+	_spawn_player(SERVER, slot, display_name)
+	hosted.emit()
+
+
+func join(address: String, display_name: String, slot: int, retry := false) -> void:
+	if state != State.IDLE:
+		return
+	if address.strip_edges().to_lower() not in [LOOPBACK, "localhost"]:
+		_fail("Local play uses 127.0.0.1 or localhost.")
+		return
+	_slot = slot
+	_display_name = display_name
+	_address = LOOPBACK
+	_retry = retry
+	state = State.CONNECTING
+	_deadline = Time.get_ticks_msec() + AUTOJOIN_MS
+	_start_attempt()
+
+
+func _start_attempt() -> void:
+	_drop_peer()
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(_address, PORT)
+	_next_attempt = Time.get_ticks_msec() + 2000
+	_log("Connecting to %s:%d instance=%d" % [_address, PORT, _slot])
+	if err == OK:
+		multiplayer.multiplayer_peer = peer
+	elif not _retry:
+		_fail("Could not join (%s)." % error_string(err))
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if state in [State.CONNECTING, State.REGISTERING] and now >= _deadline:
+		_fail("Could not join the host within 20 seconds.")
+	elif state == State.CONNECTING and _retry and now >= _next_attempt:
+		_start_attempt()
+	if state in [State.HOST, State.CLIENT] and now >= _next_ping:
+		_next_ping = now + 10000
+		var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		for id in multiplayer.get_peers():
+			var link := transport.get_peer(id)
+			if link:
+				_log("Ping peer=%d rtt=%dms" % [id, link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)])
+
+
+func _on_attempt_failed() -> void:
+	if state != State.CONNECTING:
+		return
+	_log("Connection attempt failed")
+	if not _retry:
+		_fail.call_deferred("Could not connect to the host.")
+	else:
+		_next_attempt = Time.get_ticks_msec() + 250
+
+
+func _on_connected() -> void:
+	if state != State.CONNECTING:
+		return
+	state = State.REGISTERING
+	_local_peer = multiplayer.get_unique_id()
+	_log("Connected peer=%d host=1" % _local_peer)
+	_rpc_log("register_player", "send", SERVER)
+	register_player.rpc_id(SERVER, _slot, _display_name)
+
+
+func _on_peer_connected(id: int) -> void:
+	_log("Peer connected id=%d" % id)
+	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if transport:
+		var link := transport.get_peer(id)
+		if link:
+			link.set_timeout(8, 1500, 4500)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func register_player(slot: int, display_name: String) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	_rpc_log("register_player", "receive", sender)
+	if state != State.HOST or _bodies.has(sender):
+		return
+	if slot not in range(1, 5) or _players.has_node("local-%d" % slot):
+		_rpc_log("registration_denied", "send", sender)
+		registration_denied.rpc_id(sender, "That player number is in use. Use Join Local for the next free player.")
+		return
+	_spawn_player(sender, slot, display_name)
+	_rpc_log("registration_accepted", "send", sender)
+	registration_accepted.rpc_id(sender)
+
+
+@rpc("authority", "call_remote", "reliable")
+func registration_accepted() -> void:
+	_rpc_log("registration_accepted", "receive", SERVER)
+	if state == State.REGISTERING:
+		state = State.CLIENT
+		_next_ping = Time.get_ticks_msec() + 10000
+		_log("Joined world peer=%d" % _local_peer)
+		joined.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func registration_denied(reason: String) -> void:
+	_rpc_log("registration_denied", "receive", SERVER)
+	if state == State.REGISTERING:
+		_fail.call_deferred(reason)
+
+
+func _spawn_player(id: int, slot: int, display_name: String) -> void:
+	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
+	if label.is_empty():
+		label = "Player %d" % slot
+	var start := Vector3(-3 if slot % 2 == 1 else 3, 0.91, -2 if slot <= 2 else 2)
+	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
+	_spawner.spawn({"peer": id, "slot": slot, "display_name": label, "start": start})
+
+
+func _make_body(data: Variant) -> Node:
+	var body := PLAYER.instantiate()
+	body.configure(data)
+	return body
+
+
+func _body_entered(body: Node) -> void:
+	_bodies[body.peer_id] = body
+	_log("Spawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
+	player_connected.emit(body.peer_id, body.stable_id, body.player_name)
+
+
+func _body_exiting(body: Node) -> void:
+	_bodies.erase(body.peer_id)
+	_log("Despawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
+	player_disconnected.emit(body.peer_id, body.stable_id, body.player_name)
+
+
+func _physics_process(delta: float) -> void:
+	if state not in [State.HOST, State.CLIENT] or not _bodies.has(_local_peer):
+		return
+	_elapsed += delta
+	if _elapsed + 0.000001 < SEND_INTERVAL:
+		return
+	_elapsed = maxf(0.0, _elapsed - SEND_INTERVAL)
+	var own: CharacterBody3D = _bodies[_local_peer]
+	if state == State.CLIENT:
+		_rpc_log("submit_move", "send", SERVER)
+		submit_move.rpc_id(SERVER, own.position, own.rotation.y)
+		return
+	var own_state: MotionState = _motion[SERVER]
+	own_state.position = own.position
+	own_state.yaw = own.rotation.y
+	var poses := {}
+	for id: int in _motion:
+		var motion: MotionState = _motion[id]
+		poses[id] = Vector4(motion.position.x, motion.position.y, motion.position.z, motion.yaw)
+	for id: int in _motion:
+		if id != SERVER:
+			_rpc_log("world_poses", "send", id)
+			world_poses.rpc_id(id, poses)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func submit_move(next: Vector3, yaw: float) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	_rpc_log("submit_move", "receive", sender)
+	if state != State.HOST or not _motion.has(sender):
+		return
+	var motion: MotionState = _motion[sender]
+	if motion.accept(next, yaw, Time.get_ticks_msec()):
+		_bodies[sender].receive_pose(next, motion.yaw)
+	else:
+		_log("Rejected move %s peer=%d proposed=%s accepted=%s" % [_bodies[sender].stable_id, sender, next, motion.position], "WARN")
+		_rpc_log("correct_move", "send", sender)
+		correct_move.rpc_id(sender, motion.position, motion.yaw)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func world_poses(poses: Dictionary) -> void:
+	_rpc_log("world_poses", "receive", SERVER)
+	for id: int in poses:
+		if id != _local_peer and _bodies.has(id):
+			var pose: Vector4 = poses[id]
+			_bodies[id].receive_pose(Vector3(pose.x, pose.y, pose.z), pose.w)
+
+
+@rpc("authority", "call_remote", "reliable")
+func correct_move(next: Vector3, yaw: float) -> void:
+	_rpc_log("correct_move", "receive", SERVER)
+	if _bodies.has(_local_peer):
+		_bodies[_local_peer].correct_pose(next, yaw)
+
+
+func _on_peer_disconnected(id: int) -> void:
+	_log("Peer disconnected id=%d" % id)
+	if state == State.HOST:
+		_motion.erase(id)
+		if _bodies.has(id):
+			_bodies[id].queue_free()
+
+
+func _on_server_lost() -> void:
+	if state == State.CLIENT:
+		_host_gone.call_deferred()
+	elif state == State.REGISTERING:
+		_fail.call_deferred("The host disconnected while joining.")
+
+
+func _host_gone() -> void:
+	if state != State.CLIENT:
+		return
+	_log("Host closed the world.")
+	leave()
+	host_closed.emit()
+
+
+func _fail(reason: String) -> void:
+	_log(reason, "WARN")
+	leave()
+	connect_failed.emit(reason)
+
+
+func _drop_peer() -> void:
+	var old := multiplayer.multiplayer_peer
+	if old is ENetMultiplayerPeer:
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		old.close()
+
+
+func leave() -> void:
+	if state != State.IDLE:
+		_log("Disconnect local peer=%d" % _local_peer)
+	state = State.IDLE
+	_local_peer = 0
+	_elapsed = 0.0
+	_drop_peer()
+	_motion.clear()
+	if is_instance_valid(_players):
+		for body in _players.get_children():
+			_players.remove_child(body)
+			body.queue_free()
+	_bodies.clear()
