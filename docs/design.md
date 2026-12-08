@@ -1,0 +1,26 @@
+# Design pillars and roadmap
+
+## Pillars
+1. **Better together.** Every system is more fun with 2 to 4 people. Jobs overlap so people need each other.
+2. **The village is the save file.** What you build stays built. Nothing important resets.
+3. **The world remembers.** Meaningful actions go in the event log (who, what, where, when). Between sessions, content is added that traces back to real player actions. The in-game town chronicle shows that history.
+4. **Grounded frontier, warm hearth.** Dangerous, slightly serious wilderness; safe, cozy, lit village.
+5. **Get better by doing.** Jobs level from use. No grind walls, no punished chores.
+6. **Easy to pick up.** A non-gamer learns the controls in 5 minutes. Forgiving death.
+
+Out of scope: PvP, selling, live LLM/API calls in game, procedural endless worlds, always-on servers.
+
+## Roadmap (each milestone playable in 5 minutes; next starts only after the current works with the family from M2 on)
+1. M1 Campfire: 2-4 local copies in one block clearing, movement, save/reload, logs, event log stub.
+2. M2 Family online: Steam lobbies (GodotSteam), private Steam app, auto-updating builds.
+3. M3 Gather: chop trees, mine rocks, shared stockpile, persistent.
+4. M4 Build: block floors, walls, doors, roofs from the stockpile.
+5. M5 Night falls: day/night, one monster, health, weapon, campfire respawn.
+6. M6 First harvest: till, plant, water, harvest; growth across days and sessions.
+7. M7 Jobs: woodcutting, building, farming level by doing.
+8. M8 Town chronicle: in-game history from the event log; first between-session content drop.
+9. M9 Animals: chickens, goats, feeding, produce.
+10. M10 Hunter and smith: bow, hunting, forge, tool tiers.
+
+## Visual standard
+See `docs/concept.png`. Stylized low-poly, chunky shapes, no realistic textures. Timber-frame and stone cottages, forge, palisade, fenced garden, dog companion. Dusk palette: warm lantern/fire orange inside the village vs cool purple sky and misty dark pines outside. Protect the warm-inside, cold-outside contrast. Placeholder block art should already use this palette and lighting.
