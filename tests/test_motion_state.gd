@@ -14,6 +14,33 @@ func test_host_limits_distance_using_elapsed_time() -> void:
 
 func test_repeated_packets_do_not_refill_movement_allowance() -> void:
 	var motion := MotionState.new(Vector3(0, 1, 0), 1000)
+	var increment := MotionState.HORIZONTAL_LIMIT * MotionState.JITTER_WINDOW / 6.1
 	for step in range(1, 7):
-		assert_true(motion.accept(Vector3(step * 0.2, 1, 0), 0.0, 1000))
-	assert_false(motion.accept(Vector3(1.4, 1, 0), 0.0, 1000))
+		assert_true(motion.accept(Vector3(step * increment, 1, 0), 0.0, 1000))
+	assert_false(motion.accept(Vector3(7 * increment, 1, 0), 0.0, 1000))
+
+
+func test_run_speed_client_crosses_uneven_ground_after_half_second_gap() -> void:
+	var start := Vector3(-18, 0, 5)
+	start.y = MotionState.Ground.height_at(start.x, start.z) + MotionState.Movement.HALF_HEIGHT
+	var motion := MotionState.new(start, 0)
+	var now := 0
+	for interval: int in [50, 50, 500, 50, 50]:
+		now += interval
+		var x := start.x + now * 0.001 * MotionState.Movement.RUN
+		var y := MotionState.Ground.height_at(x, start.z) + MotionState.Movement.HALF_HEIGHT
+		assert_true(motion.accept(Vector3(x, y, start.z), 0.0, now))
+
+
+func test_teleporting_client_is_rejected_even_after_idle() -> void:
+	var start := MotionState.Movement.spawn_position(2)
+	var motion := MotionState.new(start, 0)
+	assert_false(motion.accept(start + Vector3.RIGHT * 14.0, 0.0, 20000))
+	assert_eq(motion.position, start)
+
+
+func test_ground_height_and_clearing_edges_bound_positions() -> void:
+	var start := Vector3(29.4, MotionState.Ground.height_at(29.4, 2.0) + 0.9, 2)
+	var motion := MotionState.new(start, 0)
+	assert_false(motion.accept(start + Vector3.RIGHT * 0.5, 0.0, 1000))
+	assert_false(motion.accept(start - Vector3.UP * 0.6, 0.0, 1000))

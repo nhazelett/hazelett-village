@@ -28,6 +28,9 @@ func _ready() -> void:
 	%Join.pressed.connect(_join.bind(false))
 	%Quit.pressed.connect(_quit)
 	%Leave.pressed.connect(_leave)
+	%Resume.pressed.connect(_set_paused.bind(false))
+	get_window().focus_entered.connect(_update_mouse)
+	get_window().focus_exited.connect(_release_mouse)
 	if SessionLog.arguments.autojoin:
 		if _slot == 1:
 			_host()
@@ -63,6 +66,7 @@ func _enter_world() -> void:
 	menu.hide()
 	$World.show()
 	$HUD.show()
+	_set_paused(false)
 	notice.text = ""
 
 
@@ -74,11 +78,40 @@ func _player_left(_peer: int, _id: String, display_name: String) -> void:
 
 func _show_menu(message: String) -> void:
 	$World.hide()
+	$Pause.hide()
+	_release_mouse()
 	$HUD.hide()
 	menu.show()
 	%Host.disabled = false
 	%Join.disabled = false
 	status.text = message
+
+
+func _input(event: InputEvent) -> void:
+	if is_node_ready() and $World.visible and event.is_action_pressed("ui_cancel"):
+		_set_paused(not $Pause.visible)
+		get_viewport().set_input_as_handled()
+
+
+func _set_paused(paused: bool) -> void:
+	$Pause.visible = paused
+	var body := get_tree().get_first_node_in_group("local_player")
+	if body:
+		body.controls_enabled = not paused
+	if paused:
+		%Resume.grab_focus()
+	_update_mouse()
+
+
+func _release_mouse() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _update_mouse() -> void:
+	if $World.visible and not $Pause.visible and get_window().has_focus():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_release_mouse()
 
 
 func _leave() -> void:

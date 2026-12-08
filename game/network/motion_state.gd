@@ -1,9 +1,12 @@
 extends RefCounted
 
 # Credit accrues on the host clock, so sending extra packets cannot buy distance.
-const HORIZONTAL_LIMIT := 6.0
-const VERTICAL_LIMIT := 12.0
-const JITTER_WINDOW := 0.22
+const Movement = preload("res://world/movement.gd")
+const Ground = preload("res://world/ground.gd")
+const HORIZONTAL_LIMIT := maxf(Movement.WALK, Movement.RUN) * 1.18
+const VERTICAL_LIMIT := maxf(Movement.JUMP, Movement.FALL_LIMIT) * 1.18
+const JITTER_WINDOW := 0.5
+const FLOOR_SKIN := 0.15
 
 var position: Vector3
 var yaw := 0.0
@@ -29,7 +32,11 @@ func accept(next: Vector3, angle: float, now_ms: int) -> bool:
 	var vertical := absf(offset.y)
 	if horizontal > _horizontal_credit or vertical > _vertical_credit:
 		return false
-	if absf(next.x) > 11.1 or absf(next.z) > 11.1 or next.y < 0.85 or next.y > 3.1:
+	if absf(next.x) > Movement.EDGE + 0.01 or absf(next.z) > Movement.EDGE + 0.01:
+		return false
+	var standing := Ground.height_at(next.x, next.z) + Movement.HALF_HEIGHT
+	# A player may jump from a boulder or fall from its edge. Pine crowns only block cameras.
+	if next.y < standing - FLOOR_SKIN or next.y > standing + Ground.MAX_BOULDER_HEIGHT + Movement.JUMP_HEIGHT + FLOOR_SKIN:
 		return false
 	_horizontal_credit -= horizontal
 	_vertical_credit -= vertical

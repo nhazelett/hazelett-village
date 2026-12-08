@@ -54,7 +54,13 @@ func run() -> void:
 		var log_text := FileAccess.get_file_as_string(output.path_join(log_name))
 		var clean := not log_text.is_empty() and not log_text.contains("[ERROR]")
 		if slot == 1:
-			clean = clean and log_text.contains("Rejected move local-4 ") and log_text.contains("RPC correct_move send")
+			# A correction is expected only after all four real controllers have finished moving.
+			var converged := log_text.find("Probe converged")
+			var rejected := log_text.find("Rejected move")
+			clean = clean and converged >= 0 and rejected > converged and log_text.contains("RPC correct_move send")
+			for line in log_text.split("\n"):
+				if line.contains("Rejected move") and not line.contains("Rejected move local-4 "):
+					clean = false
 		if slot == 4:
 			clean = clean and log_text.contains("RPC correct_move receive")
 		print("Player %d: converged=%s finished=%s clean_log=%s" % [slot, seen, done, clean])
