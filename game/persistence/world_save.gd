@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Slots = preload("res://network/player_slots.gd")
-
 const Events = preload("res://persistence/event_log.gd")
 const Movement = preload("res://world/movement.gd")
 const VERSION := 1

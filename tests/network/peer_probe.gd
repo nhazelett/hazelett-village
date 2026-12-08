@@ -2,7 +2,6 @@ extends Node
 
 # This scene adds an observer to the real main scene and drives its normal input actions.
 const Slots = preload("res://network/player_slots.gd")
-const DROP_SLOT := 3
 const ACTIONS := ["walk_left", "walk_right", "walk_forward", "walk_back"]
 var directory: String
 var slot: int
@@ -13,6 +12,7 @@ var start_positions := {}
 var jumped := false
 var departed_name: String
 var corrected_target: Vector3
+var drop_slot: int
 var player_count: int
 var all_slots: Array
 var remaining_slots: Array
@@ -39,9 +39,10 @@ func _ready() -> void:
 	if OS.get_environment("HV_VERIFY_RESTART") == "1":
 		phase = "restore"
 	player_count = OS.get_environment("HV_TEST_PLAYERS").to_int()
+	drop_slot = player_count - 1
 	all_slots = range(1, player_count + 1)
 	remaining_slots = all_slots.duplicate()
-	remaining_slots.erase(DROP_SLOT)
+	remaining_slots.erase(drop_slot)
 	slot = SessionLog.arguments.instance
 	action = ACTIONS[(slot - 1) % ACTIONS.size()]
 	if slot == 1 and OS.get_name() == "Linux" and player_count == Slots.count():
@@ -130,7 +131,7 @@ func _physics_process(_delta: float) -> void:
 						return
 					start_positions[body.stable_id] = body.position
 				screenshot("before")
-				departed_name = bodies.get_node("local-%d" % DROP_SLOT).player_name
+				departed_name = bodies.get_node("local-%d" % drop_slot).player_name
 				record("ready", positions())
 				phase = "start"
 		"start":
@@ -217,14 +218,14 @@ func _physics_process(_delta: float) -> void:
 				phase = "drop"
 		"drop":
 			if all_recorded("converged"):
-				if slot == DROP_SLOT:
+				if slot == drop_slot:
 					phase = "done"
 					record("done", "dropping client")
 					get_tree().quit()
 				else:
 					phase = "removed"
 		"removed":
-			if bodies.get_child_count() == player_count - 1 and not bodies.has_node("local-%d" % DROP_SLOT) and get_parent().get_node("%Notice").text == departed_name + " left":
+			if bodies.get_child_count() == player_count - 1 and not bodies.has_node("local-%d" % drop_slot) and get_parent().get_node("%Notice").text == departed_name + " left":
 				record("removed", positions())
 				phase = "close"
 		"close":

@@ -86,6 +86,9 @@ func _report_movement() -> void:
 func host(display_name: String, slot: int) -> void:
 	if state != State.IDLE:
 		return
+	if not Slots.contains_slot(slot):
+		_fail("Choose a player number between 1 and %d." % Slots.count())
+		return
 	var peer := ENetMultiplayerPeer.new()
 	peer.set_bind_ip(LOOPBACK)
 	var err := peer.create_server(PORT, Slots.count() - 1)
@@ -110,6 +113,9 @@ func host(display_name: String, slot: int) -> void:
 
 func join(address: String, display_name: String, slot: int, retry := false) -> void:
 	if state != State.IDLE:
+		return
+	if not Slots.contains_slot(slot):
+		_fail("Choose a player number between 1 and %d." % Slots.count())
 		return
 	if address.strip_edges().to_lower() not in [LOOPBACK, "localhost"]:
 		_fail("Local play uses 127.0.0.1 or localhost.")
@@ -218,7 +224,7 @@ func register_player(slot: int, display_name: String) -> void:
 		return
 	if not Slots.contains_slot(slot) or _players.has_node("local-%d" % slot):
 		_rpc_log("registration_denied", "send", sender)
-		registration_denied.rpc_id(sender, "That player number is in use. Use Join Local for the next free player.")
+		registration_denied.rpc_id(sender, "That player number is unavailable. Use Join Local for the next free player.")
 		return
 	_spawn_player(sender, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)

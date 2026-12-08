@@ -21,7 +21,7 @@ func run() -> void:
 	var requested := OS.get_environment("HV_TEST_PLAYERS")
 	player_count = Slots.count() if requested.is_empty() else requested.to_int()
 	# One test player leaves and another attempts an invalid move.
-	if player_count < 4 or not Slots.contains_slot(player_count):
+	if player_count < 3 or not Slots.contains_slot(player_count):
 		push_error("Unsupported network test size: " + requested)
 		quit(1)
 		return
@@ -92,19 +92,25 @@ func run_round(stage: String) -> bool:
 				if line.contains("Rejected move") and not line.contains("Rejected move local-%d " % player_count):
 					clean = false
 			if player_count == Slots.count():
-				var metric := RegEx.create_from_string(r"Host cost players=(\d+) seconds=([\d.]+) frames=(\d+) cpu_frame_peak_ms=([\d.]+) sent_bytes=(\d+) upload_bytes_s=([\d.]+)").search(log_text)
-				if metric:
-					print(metric.get_string())
-					clean = clean and metric.get_string(1).to_int() == player_count and metric.get_string(2).to_float() >= 10.0 and metric.get_string(3).to_int() > 0 and metric.get_string(4).to_float() > 0 and metric.get_string(6).to_float() > 0
-				else:
-					clean = false
-				if OS.get_name() == "Linux":
-					var measured := round_dir.path_join("host-cpu-1.json")
-					clean = clean and FileAccess.file_exists(measured)
-					if FileAccess.file_exists(measured):
-						print("Host process CPU: ", FileAccess.get_file_as_string(measured))
+				clean = check_host_cost(log_text, round_dir) and clean
 		if stage == "move" and slot == player_count:
 			clean = clean and log_text.contains("RPC correct_move receive")
 		print("%s Player %d: %s=%s finished=%s clean_log=%s" % [stage, slot, check, seen, done, clean])
 		passed = passed and done and seen and clean
 	return passed
+
+
+func check_host_cost(log_text: String, round_dir: String) -> bool:
+	var pattern := r"Host cost players=(\d+) seconds=([\d.]+) frames=(\d+) cpu_frame_peak_ms=([\d.]+) sent_bytes=(\d+) upload_bytes_s=([\d.]+)"
+	var metric := RegEx.create_from_string(pattern).search(log_text)
+	if not metric:
+		return false
+	print(metric.get_string())
+	if OS.get_name() == "Linux":
+		var measured := round_dir.path_join("host-cpu-1.json")
+		if not FileAccess.file_exists(measured):
+			return false
+		print("Host process CPU: ", FileAccess.get_file_as_string(measured))
+	return (metric.get_string(1).to_int() == player_count and metric.get_string(2).to_float() >= 10.0
+		and metric.get_string(3).to_int() > 0 and metric.get_string(4).to_float() > 0
+		and metric.get_string(5).to_int() > 0 and metric.get_string(6).to_float() > 0)
