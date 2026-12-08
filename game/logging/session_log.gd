@@ -3,6 +3,7 @@ extends Node
 const SessionArgs = preload("res://logging/session_args.gd")
 const InstanceLog = preload("res://logging/instance_log.gd")
 
+var build_label := "v%s" % ProjectSettings.get_setting("application/config/version")
 var arguments: SessionArgs
 var sink := InstanceLog.new()
 var _next_fps_ms: int
@@ -23,7 +24,7 @@ func _enter_tree() -> void:
 		return
 	OS.add_logger(sink)
 	sink.write_line("INFO", "Startup pid=%d game=%s godot=%s os=%s %s" % [
-		OS.get_process_id(), ProjectSettings.get_setting("application/config/version"),
+		OS.get_process_id(), build_label,
 		Engine.get_version_info().string, OS.get_name(), OS.get_version()])
 	var headless := DisplayServer.get_name() == "headless"
 	var gpu := "headless" if headless else RenderingServer.get_video_adapter_name()

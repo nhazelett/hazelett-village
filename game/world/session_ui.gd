@@ -1,15 +1,17 @@
 extends Node
 
-@onready var menu: CenterContainer = $Menu
+@onready var menu: Control = $Menu
 @onready var name_field: LineEdit = %PlayerName
 @onready var address_field: LineEdit = %Address
 @onready var status: Label = %Status
 @onready var notice: Label = %Notice
 var _slot: int
 var _prefs_path: String
+var _last_departure := ""
 
 
 func _ready() -> void:
+	%Version.text = SessionLog.build_label
 	_slot = SessionLog.arguments.instance
 	_prefs_path = "user://player-%d.cfg" % _slot
 	var config := ConfigFile.new()
@@ -24,13 +26,14 @@ func _ready() -> void:
 	NetTransport.connect_failed.connect(_show_menu)
 	NetTransport.host_closed.connect(_show_menu.bind("Host closed the world."))
 	NetTransport.player_disconnected.connect(_player_left)
+	NetTransport.player_connected.connect(_player_returned)
 	%Host.pressed.connect(_host)
 	%Join.pressed.connect(_join.bind(false))
 	%Quit.pressed.connect(_quit)
 	%Leave.pressed.connect(_leave)
 	%Resume.pressed.connect(_set_paused.bind(false))
 	get_window().focus_entered.connect(_update_mouse)
-	get_window().focus_exited.connect(_release_mouse)
+	get_window().focus_exited.connect(_lose_focus)
 	if SessionLog.arguments.autojoin:
 		if _slot == 1:
 			_host()
@@ -67,13 +70,21 @@ func _enter_world() -> void:
 	$World.show()
 	$HUD.show()
 	_set_paused(false)
+	_last_departure = ""
 	notice.text = ""
 
 
-func _player_left(_peer: int, _id: String, display_name: String) -> void:
+func _player_left(_peer: int, id: String, display_name: String) -> void:
 	if not menu.visible:
+		_last_departure = id
 		notice.text = "%s left" % display_name
 		SessionLog.sink.write_line("INFO", notice.text)
+
+
+func _player_returned(_peer: int, id: String, _display_name: String) -> void:
+	if id == _last_departure:
+		_last_departure = ""
+		notice.text = ""
 
 
 func _show_menu(message: String) -> void:
@@ -101,6 +112,12 @@ func _set_paused(paused: bool) -> void:
 	if paused:
 		%Resume.grab_focus()
 	_update_mouse()
+
+
+func _lose_focus() -> void:
+	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump"]:
+		Input.action_release(action)
+	_release_mouse()
 
 
 func _release_mouse() -> void:

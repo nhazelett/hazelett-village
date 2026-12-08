@@ -15,7 +15,6 @@ var corrected_target: Vector3
 var drop_slot: int
 var player_count: int
 var all_slots: Array
-var remaining_slots: Array
 var action: String
 var clock_ticks := 0
 var cpu_ticks_before := 0
@@ -36,13 +35,13 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	directory = OS.get_environment("HV_TEST_DIR")
-	if OS.get_environment("HV_VERIFY_RESTART") == "1":
+	if OS.get_cmdline_user_args().has("--verify-rejoin"):
+		phase = "rejoin"
+	elif OS.get_environment("HV_VERIFY_RESTART") == "1":
 		phase = "restore"
 	player_count = OS.get_environment("HV_TEST_PLAYERS").to_int()
 	drop_slot = player_count - 1
 	all_slots = range(1, player_count + 1)
-	remaining_slots = all_slots.duplicate()
-	remaining_slots.erase(drop_slot)
 	slot = SessionLog.arguments.instance
 	action = ACTIONS[(slot - 1) % ACTIONS.size()]
 	if slot == 1 and OS.get_name() == "Linux" and player_count == Slots.count():
@@ -229,14 +228,30 @@ func _physics_process(_delta: float) -> void:
 		"removed":
 			if bodies.get_child_count() == player_count - 1 and not bodies.has_node("local-%d" % drop_slot) and get_parent().get_node("%Notice").text == departed_name + " left":
 				record("removed", positions())
-				phase = "close"
+				phase = "rejoin"
+		"rejoin":
+			var returned := bodies.get_node_or_null("local-%d" % drop_slot) as CharacterBody3D
+			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible:
+				return
+			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % drop_slot)))
+			if returned.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(returned.rotation.y, target[3])) > 0.05:
+				return
+			if get_parent().get_node("%Notice").text == returned.player_name + " left":
+				return
+			record("rejoined", positions())
+			phase = "close"
 		"close":
-			if slot == 1 and all_recorded("removed", remaining_slots):
+			if slot == 1 and all_recorded("rejoined"):
 				phase = "done"
 				record("done", "closing host")
 				get_parent().get_node("%Leave").pressed.emit()
 				get_tree().quit()
 			elif slot != 1 and get_parent().get_node("Menu").visible and get_parent().get_node("%Status").text == "Host closed the world.":
 				phase = "done"
-				record("done", "Host closed the world.")
+				var version: Label = get_parent().get_node("%Version")
+				if not version.is_visible_in_tree() or version.text != SessionLog.build_label:
+					record("failure", "Wrong menu version after host shutdown")
+					get_tree().quit(1)
+					return
+				record("done", "Host closed the world. " + version.text)
 				get_tree().quit()

@@ -11,7 +11,8 @@ Import `game/project.godot` in the editor and press F5. On Windows, extract the 
 | Play 4 Local.bat | Opens four numbered windows in a 2x2 grid on the main screen. |
 | Play 2 Local.bat | Opens Players 1 and 2 in the top two spaces. |
 | Join Local.bat | Opens the lowest free player number in the newest active session. With no active session, it starts Player 1. |
-| Open Logs.bat | Opens the logs folder and saves the newest session as `latest-session.zip`. You can do this while the game is running. |
+| Open Logs.bat | Opens the latest session folder and selects the ZIP to send to Claude. |
+| Update Game.bat | Installs the newest Windows build in Downloads into Documents\Hazelett Village\Game and refreshes the four desktop shortcuts. |
 
 Play 4 Local starts one host and three clients on this PC. Each player looks over their own shoulder at the campfire. Move the mouse to look around, use WASD to walk relative to the camera, hold Shift to run, and press Space to jump. Esc releases the mouse and opens Resume and Quit to menu. The other players can keep playing while your menu is open. Closing the host returns the other players to their menus.
 
@@ -23,7 +24,7 @@ Each Play starts a new log session. Rejoining appends to that player's existing 
 
 The host saves everyone's position and facing direction every minute and when it closes the world. Returning players use the same numbered window to resume. The name entered in the menu is the name recorded for that visit.
 
-On Windows the save is in `%APPDATA%\Godot\app_userdata\Hazelett Village\worlds\hazelett`. The previous good snapshot is `world.json.bak`. Open Logs copies the world's event history into the latest session and its ZIP. [Event log format](docs/event-log.md)
+On Windows the save is in `%APPDATA%\Godot\app_userdata\Hazelett Village\worlds\hazelett`. The previous good snapshot is `world.json.bak`. Open Logs copies the world save and its event history into the latest session and its ZIP. Open `How to play.txt` beside the game for the controls and the one-file troubleshooting instructions. [Event log format](docs/event-log.md)
 
 ## Run the headless test
 
@@ -40,6 +41,6 @@ godot --headless --path game -s res://addons/gut/gut_cmdln.gd -gdir=res://tests 
 godot --headless --path game --script res://tests/network/run_session.gd
 ```
 
-Repeat the test copy after editing a test. On each pull request, GitHub runs the suite on Linux, exports the Windows x64 release, and runs Play 2 Local headlessly on Windows. CI exercises both four and eight players across a host restart. The eight-player host log records the peak CPU-side frame time and total outgoing ENet bytes per second over ten seconds at full occupancy. The Linux network test also measures average host process CPU milliseconds per frame from user and kernel CPU time during twelve seconds of movement. The Actions run holds the build and verification logs.
+Repeat the test copy after editing a test. On each pull request and each push to main, GitHub runs the suite on Linux, exports the Windows x64 release, and checks two- and eight-player launches, the support ZIP and Update Game on Windows. CI exercises both four and eight players across a host restart. The eight-player host log records the peak CPU-side frame time and total outgoing ENet bytes per second over ten seconds at full occupancy. The Linux network test also measures average host process CPU milliseconds per frame from user and kernel CPU time during twelve seconds of movement. The Actions run holds the build and verification logs.
 
 For an exported Windows build, `tests/windows/Play 8 Local.bat "path to build"` starts eight headless copies for a smoke test. The family launcher stays at four windows.

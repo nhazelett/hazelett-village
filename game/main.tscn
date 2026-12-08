@@ -66,44 +66,60 @@ shape = SubResource("hearth_shape")
 [node name="Spawner" type="MultiplayerSpawner" parent="World"]
 spawn_path = NodePath("../Players")
 
-[node name="Menu" type="CenterContainer" parent="."]
+[node name="Menu" type="Control" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-[node name="Fields" type="VBoxContainer" parent="Menu"]
+[node name="Center" type="CenterContainer" parent="Menu"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+[node name="Fields" type="VBoxContainer" parent="Menu/Center"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(260, 0)
 theme_override_constants/separation = 6
 
-[node name="Heading" type="Label" parent="Menu/Fields"]
+[node name="Heading" type="Label" parent="Menu/Center/Fields"]
 text = "Hazelett Village"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 28
-[node name="NameLabel" type="Label" parent="Menu/Fields"]
+[node name="NameLabel" type="Label" parent="Menu/Center/Fields"]
 text = "Player name"
-[node name="PlayerName" type="LineEdit" parent="Menu/Fields"]
+[node name="PlayerName" type="LineEdit" parent="Menu/Center/Fields"]
 unique_name_in_owner = true
 max_length = 24
-[node name="AddressLabel" type="Label" parent="Menu/Fields"]
+[node name="AddressLabel" type="Label" parent="Menu/Center/Fields"]
 text = "Host address"
-[node name="Address" type="LineEdit" parent="Menu/Fields"]
+[node name="Address" type="LineEdit" parent="Menu/Center/Fields"]
 unique_name_in_owner = true
 text = "127.0.0.1"
-[node name="Actions" type="HBoxContainer" parent="Menu/Fields"]
-[node name="Host" type="Button" parent="Menu/Fields/Actions"]
+[node name="Actions" type="HBoxContainer" parent="Menu/Center/Fields"]
+[node name="Host" type="Button" parent="Menu/Center/Fields/Actions"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "Host"
-[node name="Join" type="Button" parent="Menu/Fields/Actions"]
+[node name="Join" type="Button" parent="Menu/Center/Fields/Actions"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "Join"
-[node name="Quit" type="Button" parent="Menu/Fields/Actions"]
+[node name="Quit" type="Button" parent="Menu/Center/Fields/Actions"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "Quit"
-[node name="Status" type="Label" parent="Menu/Fields"]
+[node name="Status" type="Label" parent="Menu/Center/Fields"]
 unique_name_in_owner = true
 autowrap_mode = 3
+
+[node name="Version" type="Label" parent="Menu"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -110.0
+offset_top = -32.0
+offset_right = -12.0
+offset_bottom = -8.0
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 14
 
 [node name="HUD" type="MarginContainer" parent="."]
 visible = false

@@ -11,9 +11,11 @@ func _initialize() -> void:
 	run.call_deferred()
 
 
-func launch(slot: int) -> void:
+func launch(slot: int, rejoin := false) -> void:
 	var args := PackedStringArray(["--headless", "--max-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
 		"res://tests/network/peer_probe.tscn", "--", "--instance=%d" % slot, "--autojoin", "--session=" + session])
+	if rejoin:
+		args.append("--verify-rejoin")
 	children.append(OS.create_process(OS.get_executable_path(), args))
 
 
@@ -61,7 +63,14 @@ func run_round(stage: String) -> bool:
 	await create_timer(1.5).timeout
 	launch(player_count)
 	var deadline := Time.get_ticks_msec() + 85000
+	var needs_rejoin := stage == "move"
+	var drop_slot := player_count - 1
+	var remaining := range(1, player_count + 1)
+	remaining.erase(drop_slot)
 	while Time.get_ticks_msec() < deadline:
+		if needs_rejoin and remaining.all(func(n: int) -> bool: return FileAccess.file_exists(round_dir.path_join("removed-%d.json" % n))):
+			launch(drop_slot, true)
+			needs_rejoin = false
 		if children.all(func(pid: int) -> bool: return pid <= 0 or not OS.is_process_running(pid)):
 			break
 		await create_timer(0.2).timeout
@@ -81,8 +90,10 @@ func run_round(stage: String) -> bool:
 		var done := FileAccess.file_exists(round_dir.path_join("done-%d.json" % slot))
 		var check := "restored" if stage == "restart" else "converged"
 		var seen := FileAccess.file_exists(round_dir.path_join("%s-%d.json" % [check, slot]))
+		if stage == "move":
+			seen = seen and FileAccess.file_exists(round_dir.path_join("rejoined-%d.json" % slot))
 		var log_text := FileAccess.get_file_as_string(round_dir.path_join(log_name))
-		var clean := not log_text.is_empty() and not log_text.contains("[ERROR]")
+		var clean := log_text.contains("game=v%s " % ProjectSettings.get_setting("application/config/version")) and not log_text.contains("[ERROR]")
 		if stage == "move" and slot == 1:
 			# A correction is expected only after all real controllers have finished moving.
 			var converged := log_text.find("Probe converged")

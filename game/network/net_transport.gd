@@ -133,11 +133,15 @@ func _start_attempt() -> void:
 	_drop_peer()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(_address, PORT)
-	_next_attempt = Time.get_ticks_msec() + 2000
+	_next_attempt = 0
 	_log("Connecting to %s:%d instance=%d" % [_address, PORT, _slot])
 	if err == OK:
+		# ENet retransmits the handshake. Replacing a live attempt leaves half-open peers on the host.
+		peer.get_peer(SERVER).set_timeout(4, 1000, 4000)
 		multiplayer.multiplayer_peer = peer
-	elif not _retry:
+	elif _retry:
+		_next_attempt = Time.get_ticks_msec() + 250
+	else:
 		_fail("Could not join (%s)." % error_string(err))
 
 
@@ -145,7 +149,7 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if state in [State.CONNECTING, State.REGISTERING] and now >= _deadline:
 		_fail("Could not join the host within 20 seconds.")
-	elif state == State.CONNECTING and _retry and now >= _next_attempt:
+	elif state == State.CONNECTING and _retry and _next_attempt > 0 and now >= _next_attempt:
 		_start_attempt()
 	if state == State.HOST:
 		_sample_host_cost()
