@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Build, [string]$PreviousBuild, [string]$Output)
+param([Parameter(Mandatory)][string]$Build, [string]$PreviousBuild, [string]$Output, [string]$Session)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (!$Output) { $Output = Join-Path ([IO.Path]::GetTempPath()) ('village-update-test-' + [Guid]::NewGuid().ToString('N')) }
@@ -18,7 +18,7 @@ if ($PreviousBuild) {
     # Exercise the old GDScript pack when a previous local build is supplied.
     Copy-Item -LiteralPath (Join-Path $PreviousBuild 'Hazelett Village.pck') -Destination $oldBuild -Force
 }
-[IO.File]::WriteAllText((Join-Path $oldBuild 'version.txt'), 'v0.1.5')
+[IO.File]::WriteAllText((Join-Path $oldBuild 'version.txt'), 'v0.1.7')
 [IO.File]::WriteAllText((Join-Path $oldBuild 'obsolete-build-file.txt'), 'old package')
 $zip = Join-Path $folders.Downloads 'Hazelett-Village-Windows-x64.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($oldBuild,$zip)
@@ -39,7 +39,7 @@ function Verify-Links {
     }
 }
 Check (!(Get-Process -Name 'Hazelett Village' -ErrorAction SilentlyContinue)) 'This test needs its own Windows game session.'
-Check ((Install-Game $folders) -eq 'Updated to v0.1.5') 'First install failed'
+Check ((Install-Game $folders) -eq 'Updated to v0.1.7') 'First install failed'
 Verify-Links
 Check ([IO.File]::ReadAllText((Join-Path $game 'logs\first-evening\instance-1.log')) -eq 'first evening') 'First-install logs missing'
 Check (!(Test-Path $zip)) 'Used ZIP survived first install'
@@ -50,6 +50,7 @@ $script:answer = $false
 $script:asked = 0
 function Confirm-GameClose($copies) {
     if (@($copies | Where-Object Path -ne (Join-Path $game 'Hazelett Village.exe')).Count) { throw 'Unexpected game process' }
+    Check (@($copies).Count -eq $playerCount) "Prompt did not cover all $playerCount game copies"
     $script:asked++
     return $script:answer
 }
@@ -68,33 +69,64 @@ foreach ($path in $zip,$olderOther) { [IO.File]::SetLastWriteTimeUtc($path,$stam
 $note = Join-Path $game 'family-note.txt'
 [IO.File]::WriteAllText($note,'keep this note')
 $logs = (New-Item -ItemType Directory -Force (Join-Path $game 'logs\old-session')).FullName
-[IO.File]::WriteAllText((Join-Path $logs 'instance-1.log'),'keep old session')
+$playerCount = (ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $Build 'player_colors.json')))).Count
+$oldHashes = @{}
+foreach ($n in 1..$playerCount) {
+    $name = "instance-$n.log"
+    $path = Join-Path $logs $name
+    if ($Session) { Copy-Item -LiteralPath (Join-Path $Session $name) -Destination $path }
+    else { [IO.File]::WriteAllText($path, "Previous session for Player $n") }
+    $oldHashes[$name] = (Get-FileHash $path).Hash
+}
 $save = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett'
 [void][IO.Directory]::CreateDirectory($save)
 $sentinel = Join-Path $save 'world.json'
-[IO.File]::WriteAllText($sentinel,'{"unchanged":"existing save"}')
+$events = Join-Path $save 'events.jsonl'
+if ($Session) {
+    foreach ($name in 'world.json','events.jsonl') { Copy-Item -LiteralPath (Join-Path $Session $name) -Destination $save }
+    $world = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($sentinel))
+    foreach ($n in 1..$playerCount) { Check ($world.players."local-$n".slot -eq $n) "Missing saved Player $n" }
+} else {
+    [IO.File]::WriteAllText($sentinel,'{"unchanged":"existing save"}')
+    [IO.File]::WriteAllText($events,'{"unchanged":"existing event"}')
+}
 $saveHash = (Get-FileHash $sentinel).Hash
-$process = Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -ArgumentList '--','--instance=1','--session=2026-updater-test' -WorkingDirectory $game -PassThru
+$eventHash = (Get-FileHash $events).Hash
+$processes = @()
 try {
-    $deadline = [DateTime]::UtcNow.AddSeconds(20)
-    do { Start-Sleep -Milliseconds 120; $process.Refresh() } while ($process.MainWindowHandle -eq 0 -and !$process.HasExited -and [DateTime]::UtcNow -lt $deadline)
-    Check (!$process.HasExited -and $process.MainWindowHandle -ne 0) 'The installed game did not open'
+    # Keep the eight windows at the main menu so only the updater could change the saved bytes.
+    foreach ($n in 1..$playerCount) {
+        $processes += Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -WorkingDirectory $game -PassThru -ArgumentList '--max-fps','12','--resolution','320x240','--',"--instance=$n",'--session=2026-updater-test'
+    }
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    foreach ($process in $processes) {
+        do { Start-Sleep -Milliseconds 120; $process.Refresh() } while ($process.MainWindowHandle -eq 0 -and !$process.HasExited -and [DateTime]::UtcNow -lt $deadline)
+        Check (!$process.HasExited -and $process.MainWindowHandle -ne 0) 'An installed game window did not open'
+    }
     $result = Install-Game $folders
-    Check (!$result -and $script:asked -eq 1 -and !$process.HasExited -and (Test-Path $installZip) -and (Test-Path $zip)) 'Declining changed the installation'
+    Check (!$result -and $script:asked -eq 1 -and (Test-Path $installZip) -and (Test-Path $zip)) 'Declining changed the installation'
+    foreach ($process in $processes) { Check (!$process.HasExited) 'A game closed without consent' }
     $script:answer = $true
     $result = Install-Game $folders
     Check ($result -eq (('Updated to ') + [IO.File]::ReadAllText((Join-Path $Build 'version.txt')).Trim())) "Unexpected result $result"
-    Check ($script:asked -eq 2 -and $process.HasExited) 'Game did not close after consent'
+    Check ($script:asked -eq 2) 'Missing confirmation'
+    foreach ($process in $processes) { Check $process.HasExited 'A game stayed open after consent' }
 } finally {
-    if (!$process.HasExited) { [void]$process.CloseMainWindow(); [void]$process.WaitForExit(8000) }
+    foreach ($process in $processes) {
+        if (!$process.HasExited) { [void]$process.CloseMainWindow(); [void]$process.WaitForExit(8000) }
+        $process.Dispose()
+    }
 }
-Check ((Get-FileHash $sentinel).Hash -eq $saveHash) 'The updater changed the AppData save'
-Check ([IO.File]::ReadAllText((Join-Path $game 'logs\old-session\instance-1.log')) -eq 'keep old session') 'Lost log'
+Check ((Get-FileHash $sentinel).Hash -eq $saveHash -and (Get-FileHash $events).Hash -eq $eventHash) 'The updater changed the AppData world or event log'
+foreach ($name in $oldHashes.Keys) {
+    Check ((Get-FileHash (Join-Path $logs $name)).Hash -eq $oldHashes[$name]) "Lost or changed $name"
+}
+Check ((Get-FileHash (Join-Path $game 'player_colors.json')).Hash -eq (Get-FileHash (Join-Path $Build 'player_colors.json')).Hash) 'Installed palette differs'
 Check ((Test-Path $note) -and !(Test-Path (Join-Path $game 'obsolete-build-file.txt'))) 'Incorrect file replacement'
 foreach ($path in $zip,$olderOther,$installZip) { Check (!(Test-Path $path)) "Left old ZIP $path" }
 foreach ($path in $unrelated,$newerOther,$otherGame) { Check (Test-Path $path) "Removed other download $path" }
 Verify-Links
-Write-Output "$result. Decline, close after consent, upgrade, logs, save, four shortcuts and selective cleanup passed."
+Write-Output "$result. Decline kept $playerCount windows open. Approval closed all $playerCount. Player logs, world and events matched byte-for-byte. Palette, shortcuts and download cleanup passed."
 
 # An incomplete download must leave the installed copy and downloads available to retry.
 [IO.File]::WriteAllText($installZip,'unfinished download')

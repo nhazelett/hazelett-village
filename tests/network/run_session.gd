@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Slots = preload("res://network/player_slots.gd")
+var player_count: int
 var children: Array[int] = []
 var output: String
 var session: String
@@ -10,7 +12,7 @@ func _initialize() -> void:
 
 
 func launch(slot: int, rejoin := false) -> void:
-	var args := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"),
+	var args := PackedStringArray(["--headless", "--max-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
 		"res://tests/network/peer_probe.tscn", "--", "--instance=%d" % slot, "--autojoin", "--session=" + session])
 	if rejoin:
 		args.append("--verify-rejoin")
@@ -18,13 +20,21 @@ func launch(slot: int, rejoin := false) -> void:
 
 
 func run() -> void:
+	var requested := OS.get_environment("HV_TEST_PLAYERS")
+	player_count = Slots.count() if requested.is_empty() else requested.to_int()
+	# One test player leaves and another attempts an invalid move.
+	if player_count < 3 or not Slots.contains_slot(player_count):
+		push_error("Unsupported network test size: " + requested)
+		quit(1)
+		return
+	OS.set_environment("HV_TEST_PLAYERS", str(player_count))
 	session = "2000-net-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_msec()]
 	var target := OS.get_environment("HV_TEST_OUTPUT")
 	if target.is_empty():
 		target = ProjectSettings.globalize_path("user://network-tests")
 	output = target.path_join(session)
 	DirAccess.make_dir_recursive_absolute(output)
-	# Isolate the four processes from the developer's own world.
+	# Isolate the game processes from the developer's own world.
 	var test_home := output.path_join("user-data")
 	DirAccess.make_dir_recursive_absolute(test_home)
 	OS.set_environment("APPDATA", test_home)
@@ -47,14 +57,19 @@ func run_round(stage: String) -> bool:
 	launch(2) # Client before host, and another client after a session is running.
 	await create_timer(2.5).timeout
 	launch(1)
-	launch(3)
+	for slot in range(3, player_count):
+		launch(slot)
+		await create_timer(0.2).timeout
 	await create_timer(1.5).timeout
-	launch(4)
-	var deadline := Time.get_ticks_msec() + 55000
+	launch(player_count)
+	var deadline := Time.get_ticks_msec() + 85000
 	var needs_rejoin := stage == "move"
+	var drop_slot := player_count - 1
+	var remaining := range(1, player_count + 1)
+	remaining.erase(drop_slot)
 	while Time.get_ticks_msec() < deadline:
-		if needs_rejoin and [1, 2, 4].all(func(n: int) -> bool: return FileAccess.file_exists(round_dir.path_join("removed-%d.json" % n))):
-			launch(3, true)
+		if needs_rejoin and remaining.all(func(n: int) -> bool: return FileAccess.file_exists(round_dir.path_join("removed-%d.json" % n))):
+			launch(drop_slot, true)
 			needs_rejoin = false
 		if children.all(func(pid: int) -> bool: return pid <= 0 or not OS.is_process_running(pid)):
 			break
@@ -66,7 +81,7 @@ func run_round(stage: String) -> bool:
 			passed = false
 		elif pid <= 0 or OS.get_process_exit_code(pid) != 0:
 			passed = false
-	for slot in range(1, 5):
+	for slot in range(1, player_count + 1):
 		var log_name := "instance-%d.log" % slot
 		var marker := round_dir.path_join("log-path-%d.txt" % slot)
 		if FileAccess.file_exists(marker):
@@ -78,17 +93,39 @@ func run_round(stage: String) -> bool:
 		if stage == "move":
 			seen = seen and FileAccess.file_exists(round_dir.path_join("rejoined-%d.json" % slot))
 		var log_text := FileAccess.get_file_as_string(round_dir.path_join(log_name))
-		var clean := not log_text.is_empty() and not log_text.contains("[ERROR]")
+		var clean := log_text.contains("game=v%s " % ProjectSettings.get_setting("application/config/version")) and not log_text.contains("[ERROR]")
 		if stage == "move" and slot == 1:
-			# A correction is expected only after all four real controllers have finished moving.
+			# A correction is expected only after all real controllers have finished moving.
 			var converged := log_text.find("Probe converged")
 			var rejected := log_text.find("Rejected move")
 			clean = clean and converged >= 0 and rejected > converged and log_text.contains("RPC correct_move send")
 			for line in log_text.split("\n"):
-				if line.contains("Rejected move") and not line.contains("Rejected move local-4 "):
+				if line.contains("Rejected move") and not line.contains("Rejected move local-%d " % player_count):
 					clean = false
-		if stage == "move" and slot == 4:
+			if player_count == Slots.count():
+				clean = check_host_cost(log_text, round_dir) and clean
+		if stage == "move" and slot == player_count:
 			clean = clean and log_text.contains("RPC correct_move receive")
 		print("%s Player %d: %s=%s finished=%s clean_log=%s" % [stage, slot, check, seen, done, clean])
+		var failure := round_dir.path_join("failure-%d.json" % slot)
+		if FileAccess.file_exists(failure):
+			print("Player %d failure: %s" % [slot, FileAccess.get_file_as_string(failure)])
+			passed = false
 		passed = passed and done and seen and clean
 	return passed
+
+
+func check_host_cost(log_text: String, round_dir: String) -> bool:
+	var pattern := r"Host cost players=(\d+) seconds=([\d.]+) frames=(\d+) cpu_frame_peak_ms=([\d.]+) sent_bytes=(\d+) upload_bytes_s=([\d.]+)"
+	var metric := RegEx.create_from_string(pattern).search(log_text)
+	if not metric:
+		return false
+	print(metric.get_string())
+	if OS.get_name() == "Linux":
+		var measured := round_dir.path_join("host-cpu-1.json")
+		if not FileAccess.file_exists(measured):
+			return false
+		print("Host process CPU: ", FileAccess.get_file_as_string(measured))
+	return (metric.get_string(1).to_int() == player_count and metric.get_string(2).to_float() >= 10.0
+		and metric.get_string(3).to_int() > 0 and metric.get_string(4).to_float() > 0
+		and metric.get_string(5).to_int() > 0 and metric.get_string(6).to_float() > 0)

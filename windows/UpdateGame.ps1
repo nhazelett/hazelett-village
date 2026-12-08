@@ -80,7 +80,7 @@ function Install-Game($folders) {
     try {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $new)
-        foreach ($file in 'Hazelett Village.exe','Play 4 Local.bat','Play 2 Local.bat','Join Local.bat','Open Logs.bat','Update Game.bat','LocalSession.ps1','UpdateGame.ps1','How to play.txt','version.txt') {
+        foreach ($file in 'Hazelett Village.exe','Play 4 Local.bat','Play 2 Local.bat','Join Local.bat','Open Logs.bat','Update Game.bat','LocalSession.ps1','UpdateGame.ps1','How to play.txt','version.txt','player_colors.json') {
             $item = Get-Item -LiteralPath (Join-Path $new $file) -ErrorAction SilentlyContinue
             if (!$item -or $item.PSIsContainer -or !$item.Length) { throw "This ZIP is missing $file. Download a fresh Windows build." }
         }
@@ -101,7 +101,7 @@ function Install-Game($folders) {
             }
         }
         if ([IO.Directory]::Exists($game)) {
-            $managed = @('Hazelett Village.exe','Hazelett Village.pck','Play 4 Local.bat','Play 2 Local.bat','Join Local.bat','Open Logs.bat','LocalSession.ps1','Update Game.bat','UpdateGame.ps1','How to play.txt','version.txt')
+            $managed = @('Hazelett Village.exe','Hazelett Village.pck','Play 4 Local.bat','Play 2 Local.bat','Join Local.bat','Open Logs.bat','LocalSession.ps1','Update Game.bat','UpdateGame.ps1','How to play.txt','version.txt','player_colors.json')
             $prior = Join-Path $game $receipt
             if ([IO.File]::Exists($prior)) { $managed = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($prior)) }
             Assert-ChildPath $work $old

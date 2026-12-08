@@ -7,6 +7,7 @@ signal player_disconnected(peer_id: int, stable_id: String, display_name: String
 signal host_closed
 signal connect_failed(reason: String)
 
+const Slots = preload("res://network/player_slots.gd")
 const PORT := 27463
 const LOOPBACK := "127.0.0.1"
 const SERVER := 1
@@ -22,6 +23,9 @@ var _spawner: MultiplayerSpawner
 var _players: Node3D
 var _world: WorldSave
 var _next_save: int
+var _cost_start_us := 0
+var _cost_start_frame := 0
+var _cost_peak_ms := 0.0
 var _local_peer := 0
 var _slot: int
 var _display_name: String
@@ -48,6 +52,7 @@ func _ready() -> void:
 func bind_world(spawner: MultiplayerSpawner, players: Node3D) -> void:
 	_spawner = spawner
 	_players = players
+	_spawner.spawn_limit = Slots.count()
 	_spawner.spawn_function = _make_body
 	_players.child_entered_tree.connect(_body_entered)
 	_players.child_exiting_tree.connect(_body_exiting)
@@ -81,9 +86,12 @@ func _report_movement() -> void:
 func host(display_name: String, slot: int) -> void:
 	if state != State.IDLE:
 		return
+	if not Slots.contains_slot(slot):
+		_fail("Choose a player number between 1 and %d." % Slots.count())
+		return
 	var peer := ENetMultiplayerPeer.new()
 	peer.set_bind_ip(LOOPBACK)
-	var err := peer.create_server(PORT, 3)
+	var err := peer.create_server(PORT, Slots.count() - 1)
 	if err != OK:
 		_fail("Could not host on %s:%d (%s)." % [LOOPBACK, PORT, error_string(err)])
 		return
@@ -105,6 +113,9 @@ func host(display_name: String, slot: int) -> void:
 
 func join(address: String, display_name: String, slot: int, retry := false) -> void:
 	if state != State.IDLE:
+		return
+	if not Slots.contains_slot(slot):
+		_fail("Choose a player number between 1 and %d." % Slots.count())
 		return
 	if address.strip_edges().to_lower() not in [LOOPBACK, "localhost"]:
 		_fail("Local play uses 127.0.0.1 or localhost.")
@@ -140,6 +151,8 @@ func _process(_delta: float) -> void:
 		_fail("Could not join the host within 20 seconds.")
 	elif state == State.CONNECTING and _retry and _next_attempt > 0 and now >= _next_attempt:
 		_start_attempt()
+	if state == State.HOST:
+		_sample_host_cost()
 	if _world and now >= _next_save:
 		_next_save = now + WorldSave.INTERVAL_MS
 		for body in _bodies.values():
@@ -153,6 +166,29 @@ func _process(_delta: float) -> void:
 			var link := transport.get_peer(id)
 			if link:
 				_log("Ping peer=%d rtt=%dms" % [id, link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)])
+
+
+# Measure a complete ten seconds with the full roster. ENet counts actual bytes sent to all clients.
+func _sample_host_cost() -> void:
+	if _bodies.size() != Slots.count():
+		_cost_start_us = 0
+		return
+	var host_peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var now := Time.get_ticks_usec()
+	if _cost_start_us == 0:
+		host_peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+		_cost_start_us = now
+		_cost_start_frame = Engine.get_process_frames()
+		_cost_peak_ms = 0.0
+	var frame_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_cost_peak_ms = maxf(_cost_peak_ms, frame_ms)
+	var elapsed := (now - _cost_start_us) / 1000000.0
+	if elapsed >= 10.0:
+		var sent := int(host_peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA))
+		var frames := Engine.get_process_frames() - _cost_start_frame
+		_log("Host cost players=%d seconds=%.3f frames=%d cpu_frame_peak_ms=%.3f sent_bytes=%d upload_bytes_s=%.1f" %
+			[_bodies.size(), elapsed, frames, _cost_peak_ms, sent, sent / elapsed])
+		_cost_start_us = 0
 
 
 func _on_attempt_failed() -> void:
@@ -190,9 +226,9 @@ func register_player(slot: int, display_name: String) -> void:
 	_rpc_log("register_player", "receive", sender)
 	if state != State.HOST or _bodies.has(sender):
 		return
-	if slot not in range(1, 5) or _players.has_node("local-%d" % slot):
+	if not Slots.contains_slot(slot) or _players.has_node("local-%d" % slot):
 		_rpc_log("registration_denied", "send", sender)
-		registration_denied.rpc_id(sender, "That player number is in use. Use Join Local for the next free player.")
+		registration_denied.rpc_id(sender, "That player number is unavailable. Use Join Local for the next free player.")
 		return
 	_spawn_player(sender, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
@@ -246,6 +282,7 @@ func _body_entered(body: Node) -> void:
 
 
 func _body_exiting(body: Node) -> void:
+	_cost_start_us = 0
 	_finish_player(body)
 	_bodies.erase(body.peer_id)
 	_log("Despawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])

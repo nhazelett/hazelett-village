@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Slots = preload("res://network/player_slots.gd")
 const Events = preload("res://persistence/event_log.gd")
 const Movement = preload("res://world/movement.gd")
 const VERSION := 1
@@ -28,6 +29,10 @@ func _refuse(message: String, bytes: int, start: int) -> bool:
 	failure = message
 	_report("load", message, bytes, start, "ERROR")
 	return false
+
+
+static func _valid_slot(value: Variant) -> bool:
+	return _number(value) and value == int(value) and Slots.contains_slot(int(value))
 
 
 static func _number(value: Variant) -> bool:
@@ -78,7 +83,7 @@ func _read(path: String) -> Dictionary:
 		return result
 	for id in data.players:
 		var record: Variant = data.players[id]
-		if not record is Dictionary or not record.get("name") is String or not _number(record.get("slot")) or not record.get("color") is String:
+		if not record is Dictionary or not record.get("name") is String or not _valid_slot(record.get("slot")) or not record.get("color") is String:
 			result.error = "invalid player record for %s" % id
 			return result
 	result.data = data

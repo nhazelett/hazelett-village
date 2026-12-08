@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('Play2','Play4','Join','Logs')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Play2','Play4','PlayAllHeadless','Join','Logs')][string]$Action,
     [switch]$Interactive, [switch]$Headless, [switch]$NoOpen,
     [ValidateRange(0, 1000000)][int]$QuitAfter = 0
 )
@@ -7,6 +7,8 @@ $ErrorActionPreference = 'Stop'
 $exe = Join-Path $PSScriptRoot 'Hazelett Village.exe'
 $roots = @((Join-Path $PSScriptRoot 'logs'), (Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\logs'))
 $children = @{}
+$maxPlayers = (ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'player_colors.json')))).Count
+if ($Action -eq 'PlayAllHeadless') { $Headless = $true }
 
 function Get-Sessions {
     foreach ($root in $roots) {
@@ -42,7 +44,7 @@ function Get-ActiveSession {
     if (!$processes.Count) { return }
     foreach ($directory in (Get-Sessions | Sort-Object Name -Descending)) {
         $occupied = @()
-        foreach ($slot in 1..4) {
+        foreach ($slot in 1..$maxPlayers) {
             $record = Get-LastStartup (Join-Path $directory.FullName "instance-$slot.log")
             if ($record -and ($processes | Where-Object { $_.Id -eq $record.Pid -and $_.StartTime.ToUniversalTime() -le $record.Time })) {
                 $occupied += $slot
@@ -71,7 +73,8 @@ function Save-LatestLogs {
         try {
             $zip = [IO.Compression.ZipArchive]::new($stream, 'Create')
             try {
-                foreach ($file in (Get-ChildItem -LiteralPath $directory.FullName -File | Where-Object { $_.Name -match '^instance-[1-4]\.log$' -or $_.Name -in 'events.jsonl','world.json' })) {
+                $supportNames = @('events.jsonl', 'world.json') + @(1..$maxPlayers | ForEach-Object { "instance-$_.log" })
+                foreach ($file in (Get-ChildItem -LiteralPath $directory.FullName -File | Where-Object { $_.Name -in $supportNames })) {
                     $name = $file.FullName.Substring($directory.FullName.Length + 1).Replace('\','/')
                     $source = Open-SharedRead $file.FullName
                     try {
@@ -152,10 +155,11 @@ function Start-Players {
         $slots = @(1)
         if ($current) {
             $session = $current.Name
-            $slots = @(1..4 | Where-Object { $_ -notin $current.Occupied } | Select-Object -First 1)
-            if (!$slots.Count) { throw 'All four player windows are already open.' }
+            $slots = @(1..$maxPlayers | Where-Object { $_ -notin $current.Occupied } | Select-Object -First 1)
+            if (!$slots.Count) { throw "All $maxPlayers player slots are already in use." }
         }
-    } elseif ($Action -eq 'Play2') { $slots = 1..2 } else { $slots = 1..4 }
+    } elseif ($Action -eq 'PlayAllHeadless') { $slots = 1..$maxPlayers }
+    elseif ($Action -eq 'Play2') { $slots = 1..2 } else { $slots = 1..4 }
 
     foreach ($slot in $slots) {
         $options = @()

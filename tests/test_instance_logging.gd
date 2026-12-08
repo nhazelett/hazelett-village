@@ -1,5 +1,6 @@
 extends GutTest
 
+const Slots = preload("res://network/player_slots.gd")
 const SessionArgs = preload("res://logging/session_args.gd")
 const InstanceLog = preload("res://logging/instance_log.gd")
 const SESSION := "2026-01-01T00-00-00-000Z-test"
@@ -31,8 +32,15 @@ func test_parses_instance_autojoin_and_session() -> void:
 	assert_eq(args.session, SESSION)
 
 
+func test_every_player_slot_can_autojoin() -> void:
+	for slot in range(1, Slots.count() + 1):
+		var parsed := SessionArgs.new(["--instance=%d" % slot, "--autojoin"])
+		assert_eq(parsed.instance, slot)
+		assert_true(parsed.autojoin)
+
+
 func test_defaults_and_invalid_arguments() -> void:
-	for value in ["", "zero", "-1", "0", "5"]:
+	for value in ["", "zero", "-1", "0", str(Slots.count() + 1)]:
 		var args := SessionArgs.new(["--instance=" + value, "--session=2/../escape", "--other"])
 		assert_eq(args.instance, 1)
 		assert_false(args.autojoin)
