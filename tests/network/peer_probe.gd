@@ -1,6 +1,8 @@
 extends Node
 
 # This scene adds an observer to the real main scene and drives its normal input actions.
+const Slots = preload("res://network/player_slots.gd")
+const DROP_SLOT := 3
 const ACTIONS := ["walk_left", "walk_right", "walk_forward", "walk_back"]
 var directory: String
 var slot: int
@@ -9,8 +11,17 @@ var phase := "roster"
 var frames := 0
 var start_positions := {}
 var jumped := false
-var third_name: String
-var fourth_target: Vector3
+var departed_name: String
+var corrected_target: Vector3
+var player_count: int
+var all_slots: Array
+var remaining_slots: Array
+var action: String
+var clock_ticks := 0
+var cpu_ticks_before := 0
+var frame_before := 0
+var circuit_start := 0
+var circuit_direction := ""
 var deadline: int
 
 
@@ -27,9 +38,18 @@ func _ready() -> void:
 	directory = OS.get_environment("HV_TEST_DIR")
 	if OS.get_environment("HV_VERIFY_RESTART") == "1":
 		phase = "restore"
+	player_count = OS.get_environment("HV_TEST_PLAYERS").to_int()
+	all_slots = range(1, player_count + 1)
+	remaining_slots = all_slots.duplicate()
+	remaining_slots.erase(DROP_SLOT)
 	slot = SessionLog.arguments.instance
+	action = ACTIONS[(slot - 1) % ACTIONS.size()]
+	if slot == 1 and OS.get_name() == "Linux" and player_count == Slots.count():
+		var result := []
+		if OS.execute("getconf", ["CLK_TCK"], result) == 0:
+			clock_ticks = str(result[0]).strip_edges().to_int()
 	bodies = get_parent().get_node("World/Players")
-	deadline = Time.get_ticks_msec() + 50000
+	deadline = Time.get_ticks_msec() + 80000
 	var location := FileAccess.open(directory.path_join("log-path-%d.txt" % slot), FileAccess.WRITE)
 	location.store_string(SessionLog.sink.path)
 
@@ -43,11 +63,23 @@ func record(kind: String, data: Variant = true) -> void:
 	SessionLog.sink.write_line("INFO", "Probe %s %s" % [kind, JSON.stringify(data)])
 
 
-func all_recorded(kind: String, slots: Array = [1, 2, 3, 4]) -> bool:
-	for n in slots:
+func all_recorded(kind: String, slots: Array = []) -> bool:
+	for n in (all_slots if slots.is_empty() else slots):
 		if not FileAccess.file_exists(directory.path_join("%s-%d.json" % [kind, n])):
 			return false
 	return true
+
+
+# Linux CI exposes the host process's user + kernel CPU ticks, including its worker threads.
+func process_cpu_ticks() -> int:
+	var stat := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if not stat:
+		return 0
+	var line := stat.get_line()
+	var fields := line.substr(line.rfind(")") + 2).split(" ", false)
+	if fields.size() < 13:
+		return 0
+	return fields[11].to_int() + fields[12].to_int()
 
 
 func positions() -> Dictionary:
@@ -72,7 +104,7 @@ func _physics_process(_delta: float) -> void:
 	var own := bodies.get_node_or_null("local-%d" % slot) as CharacterBody3D
 	match phase:
 		"restore":
-			if bodies.get_child_count() != 4 or not own or not own.is_on_floor():
+			if bodies.get_child_count() != player_count or not own or not own.is_on_floor():
 				return
 			for body in bodies.get_children():
 				var path := directory.get_base_dir().path_join("move/target-%d.json" % body.slot)
@@ -87,19 +119,56 @@ func _physics_process(_delta: float) -> void:
 				record("done", "verified restart")
 				get_tree().quit()
 		"roster":
-			if bodies.get_child_count() == 4 and own and own.is_on_floor():
+			if bodies.get_child_count() == player_count and own and own.is_on_floor():
+				var colors := {}
 				for body in bodies.get_children():
+					var actual: Color = body.get_node("Capsule").material_override.albedo_color
+					if actual != Slots.color_for(body.slot) or colors.has(actual):
+						return
+					colors[actual] = true
 					if body.get_multiplayer_authority() != body.peer_id or body.get_node("Name").text != body.player_name:
 						return
 					start_positions[body.stable_id] = body.position
 				screenshot("before")
-				third_name = bodies.get_node("local-3").player_name
+				departed_name = bodies.get_node("local-%d" % DROP_SLOT).player_name
 				record("ready", positions())
 				phase = "start"
 		"start":
-			if all_recorded("ready"):
-				Input.action_press(ACTIONS[slot - 1])
-				if slot == 4:
+			if not all_recorded("ready"):
+				return
+			if player_count == Slots.count():
+				circuit_start = Time.get_ticks_msec()
+				if clock_ticks > 0:
+					cpu_ticks_before = process_cpu_ticks()
+					frame_before = Engine.get_process_frames()
+				phase = "circuit"
+			else:
+				phase = "begin_move"
+		"circuit":
+			# Walk out and back while a fully occupied host sends its usual 20 Hz updates.
+			var age := Time.get_ticks_msec() - circuit_start
+			var direction := "walk_back" if (age % 1200) < 600 else "walk_forward"
+			if direction != circuit_direction:
+				if not circuit_direction.is_empty():
+					Input.action_release(circuit_direction)
+				Input.action_press(direction)
+				circuit_direction = direction
+			if age >= 12000:
+				Input.action_release(circuit_direction)
+				if slot == 1 and OS.get_name() == "Linux":
+					var ticks := process_cpu_ticks() - cpu_ticks_before
+					var count := Engine.get_process_frames() - frame_before
+					if ticks <= 0 or count <= 0 or clock_ticks <= 0:
+						record("failure", "Missing host CPU measurement")
+						get_tree().quit(1)
+						return
+					record("host-cpu", {"cpu_ms_per_frame": 1000.0 * ticks / clock_ticks / count,
+						"process_ticks": ticks, "ticks_per_second": clock_ticks, "frames": count, "elapsed_ms": age})
+				phase = "begin_move"
+		"begin_move":
+			if own.is_on_floor():
+				Input.action_press(action)
+				if slot == player_count:
 					Input.action_press("run")
 				Input.action_press("jump")
 				phase = "move"
@@ -109,7 +178,7 @@ func _physics_process(_delta: float) -> void:
 				Input.action_release("jump")
 			jumped = jumped or own.position.y > start_positions[own.stable_id].y + 0.3
 			if frames == 30:
-				Input.action_release(ACTIONS[slot - 1])
+				Input.action_release(action)
 				Input.action_release("run")
 			if frames >= 65 and own.is_on_floor() and jumped:
 				record("target", positions()[own.name])
@@ -125,41 +194,41 @@ func _physics_process(_delta: float) -> void:
 					return
 				if body.position.distance_to(start_positions[body.stable_id]) < 1.25:
 					return
-			if bodies.get_child_count() == 4:
+			if bodies.get_child_count() == player_count:
 				screenshot("after")
 				record("converged", positions())
-				fourth_target = bodies.get_node("local-4").position
+				corrected_target = bodies.get_node("local-%d" % player_count).position
 				phase = "check_correction"
 		"check_correction":
 			if all_recorded("converged"):
-				if slot == 4:
+				if slot == player_count:
 					own.position.x += 14.0
 				phase = "corrected"
 		"corrected":
-			var distance: float = bodies.get_node("local-4").position.distance_to(fourth_target)
-			if slot == 4:
+			var distance: float = bodies.get_node("local-%d" % player_count).position.distance_to(corrected_target)
+			if slot == player_count:
 				if distance < 0.08:
 					record("corrected", positions()[own.name])
 					phase = "drop"
 			elif distance > 0.1:
 				record("failure", "An unapproved move was displayed")
 				get_tree().quit(1)
-			elif all_recorded("corrected", [4]):
+			elif all_recorded("corrected", [player_count]):
 				phase = "drop"
 		"drop":
 			if all_recorded("converged"):
-				if slot == 3:
+				if slot == DROP_SLOT:
 					phase = "done"
 					record("done", "dropping client")
 					get_tree().quit()
 				else:
 					phase = "removed"
 		"removed":
-			if bodies.get_child_count() == 3 and not bodies.has_node("local-3") and get_parent().get_node("%Notice").text == third_name + " left":
+			if bodies.get_child_count() == player_count - 1 and not bodies.has_node("local-%d" % DROP_SLOT) and get_parent().get_node("%Notice").text == departed_name + " left":
 				record("removed", positions())
 				phase = "close"
 		"close":
-			if slot == 1 and all_recorded("removed", [1, 2, 4]):
+			if slot == 1 and all_recorded("removed", remaining_slots):
 				phase = "done"
 				record("done", "closing host")
 				get_parent().get_node("%Leave").pressed.emit()

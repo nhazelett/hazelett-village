@@ -1,6 +1,6 @@
 # Hazelett Village
 
-A family co-op game built with **Godot 4.6.1 stable** and GDScript. Use the standard editor and matching 4.6.1 export templates. The version is pinned for the project.
+A family co-op game for up to eight players built with **Godot 4.6.1 stable** and GDScript. Use the standard editor and matching 4.6.1 export templates. The version is pinned for the project.
 
 ## Open the project
 
@@ -15,7 +15,7 @@ Import `game/project.godot` in the editor and press F5. On Windows, extract the 
 
 Play 4 Local starts one host and three clients on this PC. Each player looks over their own shoulder at the campfire. Move the mouse to look around, use WASD to walk relative to the camera, hold Shift to run, and press Space to jump. Esc releases the mouse and opens Resume and Quit to menu. The other players can keep playing while your menu is open. Closing the host returns the other players to their menus.
 
-For manual play, start one copy per player with a distinct `--instance=1` through `--instance=4` and omit `--autojoin`. Enter a name, then choose Host in one window and Join in the others. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
+For manual play, start one copy per player with a distinct `--instance=1` through `--instance=8` and omit `--autojoin`. Enter a name, then choose Host in one window and Join in the others. Join Local fills the lowest free slot through Player 8. Extra windows reuse the same four screen positions. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
 
 Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Movement updates are counted per peer every ten seconds alongside FPS and ping. Other remote calls are logged individually.
 
@@ -40,4 +40,6 @@ godot --headless --path game -s res://addons/gut/gut_cmdln.gd -gdir=res://tests 
 godot --headless --path game --script res://tests/network/run_session.gd
 ```
 
-Repeat the test copy after editing a test. On each pull request, GitHub runs the suite on Linux, exports the Windows x64 release, and runs Play 2 Local headlessly on Windows. The Actions run holds the build, both instance logs, and their ZIP.
+Repeat the test copy after editing a test. On each pull request, GitHub runs the suite on Linux, exports the Windows x64 release, and runs Play 2 Local headlessly on Windows. CI exercises both four and eight players across a host restart. The eight-player host log records the peak CPU-side frame time and total outgoing ENet bytes per second over ten seconds at full occupancy. The Linux network test also measures average host process CPU milliseconds per frame from user and kernel CPU time during twelve seconds of movement. The Actions run holds the build and verification logs.
+
+For an exported Windows build, `tests/windows/Play 8 Local.bat "path to build"` starts eight headless copies for a smoke test. The family launcher stays at four windows.

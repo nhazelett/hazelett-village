@@ -42,11 +42,13 @@ func _enter_tree() -> void:
 
 func _tile_window(window: Window) -> void:
 	var desktop := DisplayServer.screen_get_usable_rect(DisplayServer.SCREEN_PRIMARY)
+	# Extra local windows use the next page of the same family 2-by-2 layout.
+	var grid := Vector2i(2, 2)
 	@warning_ignore("integer_division")
-	var half := desktop.size / 2
-	var index := arguments.instance - 1
+	var half := desktop.size / grid
+	var index := (arguments.instance - 1) % (grid.x * grid.y)
 	@warning_ignore("integer_division")
-	var cell := Vector2i(index % 2, index / 2)
+	var cell := Vector2i(index % grid.x, index / grid.x)
 	var frame := window.get_size_with_decorations() - window.size
 	var inset := window.position - window.get_position_with_decorations()
 	window.size = (half - frame).max(Vector2i.ONE)

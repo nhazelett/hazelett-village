@@ -65,7 +65,6 @@ shape = SubResource("hearth_shape")
 [node name="Players" type="Node3D" parent="World"]
 [node name="Spawner" type="MultiplayerSpawner" parent="World"]
 spawn_path = NodePath("../Players")
-spawn_limit = 4
 
 [node name="Menu" type="CenterContainer" parent="."]
 anchor_right = 1.0

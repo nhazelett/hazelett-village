@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Slots = preload("res://network/player_slots.gd")
+
 var instance: int = 1
 var autojoin: bool = false
 var session: String = ""
@@ -11,7 +13,7 @@ func _init(arguments: PackedStringArray) -> void:
 			autojoin = true
 		elif argument.begins_with("--instance="):
 			var value := argument.trim_prefix("--instance=")
-			if value.is_valid_int() and value.to_int() in range(1, 5):
+			if value.is_valid_int() and Slots.contains_slot(value.to_int()):
 				instance = value.to_int()
 		elif argument.begins_with("--session="):
 			var value := argument.trim_prefix("--session=")

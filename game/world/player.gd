@@ -3,7 +3,7 @@ extends CharacterBody3D
 const Movement = preload("res://world/movement.gd")
 const Sounds = preload("res://world/camp_sounds.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
-const COLORS := [Color("#cf674d"), Color("#5598cc"), Color("#80ae71"), Color("#dfb95a")]
+const Slots = preload("res://network/player_slots.gd")
 
 var color: Color
 var stable_id: String
@@ -37,7 +37,7 @@ func configure(data: Dictionary) -> void:
 	_from_position = position
 	_to_position = position
 	var material := StandardMaterial3D.new()
-	color = Color.from_string(data.color, COLORS[slot - 1])
+	color = Color.from_string(data.color, Slots.color_for(slot))
 	material.albedo_color = color
 	$Capsule.material_override = material
 	$Name.text = player_name
