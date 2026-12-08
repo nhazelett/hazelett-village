@@ -1,0 +1,100 @@
+2026-12-08T21:46:49.131Z [INFO] [instance=4] Startup pid=36500 game=0.1.3 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T21:46:49.131Z [INFO] [instance=4] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-08T21:46:49.131Z [INFO] [instance=4] Command line: engine=[] user=["--instance=4","--autojoin","--session=2026-12-08T21-46-46-929Z-d3d9e994"]
+2026-12-08T21:46:49.131Z [INFO] [instance=4] Launcher command line: --max-fps 60 --quit-after 3500 -- --instance=4 --autojoin --session=2026-12-08T21-46-46-929Z-d3d9e994
+2026-12-08T21:46:49.131Z [INFO] [instance=4] Parsed instance=4 autojoin=true session=2026-12-08T21-46-46-929Z-d3d9e994
+2026-12-08T21:46:49.131Z [INFO] [instance=4] Window title: Hazelett Village - Player 4
+2026-12-08T21:46:49.138Z [INFO] [instance=4] Connecting to 127.0.0.1:27463 instance=4
+2026-12-08T21:46:49.151Z [INFO] [instance=4] Window bounds: position=(960, 570) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-08T21:46:50.678Z [INFO] [instance=4] Connected peer=1074313484 host=1
+2026-12-08T21:46:50.678Z [INFO] [instance=4] RPC register_player send peer=1
+2026-12-08T21:46:50.680Z [INFO] [instance=4] Peer connected id=1
+2026-12-08T21:46:50.697Z [INFO] [instance=4] Spawn local-1 peer=1 name=Player 1
+2026-12-08T21:46:50.729Z [INFO] [instance=4] Spawn local-3 peer=89338772 name=Player 3
+2026-12-08T21:46:50.729Z [INFO] [instance=4] Spawn local-4 peer=1074313484 name=Player 4
+2026-12-08T21:46:50.729Z [INFO] [instance=4] RPC registration_accepted receive peer=1
+2026-12-08T21:46:50.729Z [INFO] [instance=4] Joined world peer=1074313484
+2026-12-08T21:46:50.799Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:50.801Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:50.801Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:50.816Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:50.832Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:50.865Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:50.882Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:50.917Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:50.933Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:50.950Z [INFO] [instance=4] Spawn local-2 peer=1300523483 name=Player 2
+2026-12-08T21:46:50.966Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:50.971Z [INFO] [instance=4] Probe ready {"local-1":[-3.0,0.90006947517395,-2.0,0.0],"local-2":[3.0,0.910000026226044,-2.0,0.0],"local-3":[-3.0,0.90006947517395,2.0,0.0],"local-4":[3.0,0.90006947517395,2.0,0.0]}
+2026-12-08T21:46:51.016Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.017Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.051Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.066Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.099Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.115Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.150Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.167Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.200Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.217Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.250Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.266Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.299Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.315Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.349Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.367Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.398Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.415Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.450Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.467Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.500Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.516Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.549Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.565Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.599Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.615Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.650Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.665Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.698Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.716Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.750Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.766Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.799Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.815Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.849Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.867Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.900Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.915Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:51.950Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:51.967Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.000Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:52.016Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.049Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:52.065Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.099Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:52.115Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.134Z [INFO] [instance=4] Probe target [3.0,0.899782180786133,4.00036287307739,3.14159250259399]
+2026-12-08T21:46:52.154Z [INFO] [instance=4] Probe converged {"local-1":[-5.00036287307739,0.900153279304504,-2.0,1.57079637050629],"local-2":[5.00036287307739,0.900153279304504,-2.0,-1.57079637050629],"local-3":[-3.0,0.900153279304504,-0.000364802777767181,0.0],"local-4":[3.0,0.899782180786133,4.00036287307739,3.14159250259399]}
+2026-12-08T21:46:52.154Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:52.167Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.200Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:52.216Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.233Z [INFO] [instance=4] RPC correct_move receive peer=1
+2026-12-08T21:46:52.253Z [INFO] [instance=4] Probe corrected [3.0,0.899782180786133,4.00036287307739,3.14159250259399]
+2026-12-08T21:46:52.253Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:52.266Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.299Z [INFO] [instance=4] RPC world_poses receive peer=1
+2026-12-08T21:46:52.315Z [INFO] [instance=4] RPC submit_move send peer=1
+2026-12-08T21:46:52.316Z [INFO] [instance=4] Despawn local-3 peer=89338772 name=Player 3
+2026-12-08T21:46:52.316Z [INFO] [instance=4] Player 3 left
+2026-12-08T21:46:52.335Z [INFO] [instance=4] Probe removed {"local-1":[-5.00036287307739,0.900153279304504,-2.0,1.57079637050629],"local-2":[5.00036287307739,0.900153279304504,-2.0,-1.57079637050629],"local-4":[3.0,0.899782180786133,4.00036287307739,3.14159250259399]}
+2026-12-08T21:46:52.349Z [INFO] [instance=4] Peer disconnected id=1
+2026-12-08T21:46:52.349Z [INFO] [instance=4] Host closed the world.
+2026-12-08T21:46:52.349Z [INFO] [instance=4] Disconnect local peer=1074313484
+2026-12-08T21:46:52.349Z [INFO] [instance=4] Despawn local-1 peer=1 name=Player 1
+2026-12-08T21:46:52.349Z [INFO] [instance=4] Player 1 left
+2026-12-08T21:46:52.349Z [INFO] [instance=4] Despawn local-4 peer=1074313484 name=Player 4
+2026-12-08T21:46:52.349Z [INFO] [instance=4] Player 4 left
+2026-12-08T21:46:52.351Z [INFO] [instance=4] Despawn local-2 peer=1300523483 name=Player 2
+2026-12-08T21:46:52.351Z [INFO] [instance=4] Player 2 left
+2026-12-08T21:46:52.368Z [INFO] [instance=4] Probe done "Host closed the world."
+2026-12-08T21:46:52.382Z [INFO] [instance=4] Shutdown

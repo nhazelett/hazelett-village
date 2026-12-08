@@ -1,0 +1,216 @@
+2026-12-08T21:46:49.969Z [INFO] [instance=1] Startup pid=43988 game=0.1.3 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T21:46:49.969Z [INFO] [instance=1] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-08T21:46:49.969Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=2026-12-08T21-46-46-929Z-d3d9e994"]
+2026-12-08T21:46:49.969Z [INFO] [instance=1] Launcher command line: --max-fps 60 --quit-after 3500 -- --instance=1 --autojoin --session=2026-12-08T21-46-46-929Z-d3d9e994
+2026-12-08T21:46:49.969Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2026-12-08T21-46-46-929Z-d3d9e994
+2026-12-08T21:46:49.970Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T21:46:49.976Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-08T21:46:49.980Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-08T21:46:49.993Z [INFO] [instance=1] Window bounds: position=(0, 0) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-08T21:46:50.681Z [INFO] [instance=1] Peer connected id=1074313484
+2026-12-08T21:46:50.697Z [INFO] [instance=1] Peer connected id=89338772
+2026-12-08T21:46:50.714Z [INFO] [instance=1] RPC register_player receive peer=89338772
+2026-12-08T21:46:50.714Z [INFO] [instance=1] Spawn local-3 peer=89338772 name=Player 3
+2026-12-08T21:46:50.714Z [INFO] [instance=1] RPC registration_accepted send peer=89338772
+2026-12-08T21:46:50.714Z [INFO] [instance=1] RPC register_player receive peer=1074313484
+2026-12-08T21:46:50.716Z [INFO] [instance=1] Spawn local-4 peer=1074313484 name=Player 4
+2026-12-08T21:46:50.716Z [INFO] [instance=1] RPC registration_accepted send peer=1074313484
+2026-12-08T21:46:50.730Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:50.730Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:50.780Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:50.780Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:50.815Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:50.815Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:50.831Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:50.831Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:50.831Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:50.831Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:50.881Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:50.881Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:50.881Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:50.881Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:50.930Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:50.930Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:50.931Z [INFO] [instance=1] Peer connected id=1300523483
+2026-12-08T21:46:50.931Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:50.947Z [INFO] [instance=1] RPC register_player receive peer=1300523483
+2026-12-08T21:46:50.947Z [INFO] [instance=1] Spawn local-2 peer=1300523483 name=Player 2
+2026-12-08T21:46:50.947Z [INFO] [instance=1] RPC registration_accepted send peer=1300523483
+2026-12-08T21:46:50.970Z [INFO] [instance=1] Probe ready {"local-1":[-3.0,0.90006947517395,-2.0,0.0],"local-2":[3.0,0.910000026226044,-2.0,0.0],"local-3":[-3.0,0.90006947517395,2.0,0.0],"local-4":[3.0,0.90006947517395,2.0,0.0]}
+2026-12-08T21:46:50.971Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:50.971Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.003Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.003Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.003Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.019Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.036Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.036Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.036Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.038Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.055Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.069Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.069Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.069Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.086Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.086Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.086Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.119Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.119Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.119Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.135Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.137Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.137Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.170Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.187Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.187Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.187Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.220Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.220Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.220Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.236Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.236Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.236Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.269Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.269Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.269Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.286Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.286Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.286Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.319Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.319Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.319Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.335Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.335Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.335Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.369Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.385Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.385Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.387Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.387Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.418Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.418Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.436Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.436Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.436Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.437Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.470Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.470Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.486Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.486Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.486Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.486Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.519Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.519Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.519Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.536Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.536Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.536Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.569Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.569Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.569Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.586Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.586Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.586Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.619Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.619Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.635Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.635Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.635Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.670Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.670Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.670Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.687Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.687Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.687Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.720Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.720Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.720Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.736Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.736Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.736Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.769Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.769Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.769Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.786Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.786Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.786Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.819Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.819Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.819Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.835Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.835Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.835Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.869Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.869Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.869Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.885Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.887Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.887Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.920Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.920Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.920Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.936Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.936Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.936Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:51.970Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:51.970Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:51.970Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:51.986Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:51.986Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:51.986Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.019Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:52.019Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:52.019Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:52.036Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:52.036Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:52.036Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.069Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:52.069Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:52.085Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:52.085Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:52.085Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.119Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:52.119Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:52.119Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:52.135Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:52.135Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:52.137Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.138Z [INFO] [instance=1] Probe target [-5.00036287307739,0.900153279304504,-2.0,1.57079637050629]
+2026-12-08T21:46:52.158Z [INFO] [instance=1] Probe converged {"local-1":[-5.00036287307739,0.900153279304504,-2.0,1.57079637050629],"local-2":[5.00036287307739,0.900153279304504,-2.0,-1.57079637050629],"local-3":[-3.0,0.900153279304504,-0.000364802777767181,0.0],"local-4":[3.0,0.899782180786133,4.00036287307739,3.14159274101257]}
+2026-12-08T21:46:52.177Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:52.177Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:52.177Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:52.187Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:52.187Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:52.187Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.220Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:52.220Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:52.220Z [WARN] [instance=1] Rejected move local-4 peer=1074313484 proposed=(6.25, 0.899782, 4.000363) accepted=(3.0, 0.899782, 4.000363)
+2026-12-08T21:46:52.220Z [INFO] [instance=1] RPC correct_move send peer=1074313484
+2026-12-08T21:46:52.220Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:52.236Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:52.236Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:52.236Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.270Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:52.270Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:52.270Z [INFO] [instance=1] RPC submit_move receive peer=89338772
+2026-12-08T21:46:52.286Z [INFO] [instance=1] RPC world_poses send peer=89338772
+2026-12-08T21:46:52.286Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:52.286Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.303Z [INFO] [instance=1] Peer disconnected id=89338772
+2026-12-08T21:46:52.303Z [INFO] [instance=1] Despawn local-3 peer=89338772 name=Player 3
+2026-12-08T21:46:52.303Z [INFO] [instance=1] Player 3 left
+2026-12-08T21:46:52.322Z [INFO] [instance=1] Probe removed {"local-1":[-5.00036287307739,0.900153279304504,-2.0,1.57079637050629],"local-2":[5.00036287307739,0.900153279304504,-2.0,-1.57079637050629],"local-4":[3.0,0.899782180786133,4.00036287307739,3.14159274101257]}
+2026-12-08T21:46:52.322Z [INFO] [instance=1] RPC submit_move receive peer=1300523483
+2026-12-08T21:46:52.322Z [INFO] [instance=1] RPC submit_move receive peer=1074313484
+2026-12-08T21:46:52.336Z [INFO] [instance=1] RPC world_poses send peer=1074313484
+2026-12-08T21:46:52.336Z [INFO] [instance=1] RPC world_poses send peer=1300523483
+2026-12-08T21:46:52.338Z [INFO] [instance=1] Probe done "closing host"
+2026-12-08T21:46:52.338Z [INFO] [instance=1] Disconnect local peer=1
+2026-12-08T21:46:52.338Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-08T21:46:52.339Z [INFO] [instance=1] Player 1 left
+2026-12-08T21:46:52.339Z [INFO] [instance=1] Despawn local-4 peer=1074313484 name=Player 4
+2026-12-08T21:46:52.339Z [INFO] [instance=1] Player 4 left
+2026-12-08T21:46:52.339Z [INFO] [instance=1] Despawn local-2 peer=1300523483 name=Player 2
+2026-12-08T21:46:52.339Z [INFO] [instance=1] Player 2 left
+2026-12-08T21:46:52.352Z [INFO] [instance=1] Shutdown
