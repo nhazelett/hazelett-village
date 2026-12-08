@@ -1,0 +1,12 @@
+{"v":1,"ts":"2026-12-08T22:31:10Z","game_day":0,"actor":"world","verb":"world_created","target":"hazelett","pos":null,"details":{}}
+{"v":1,"ts":"2026-12-08T22:31:10Z","game_day":0,"actor":"world","verb":"world_saved","target":"hazelett","pos":null,"details":{"reason":"created","bytes":147}}
+{"v":1,"ts":"2026-12-08T22:31:10Z","game_day":0,"actor":"local-1","verb":"player_joined","target":"hazelett","pos":[1.728630781173706,1.0259658098220825,3.882568120956421],"details":{"name":"Player 1","slot":1}}
+{"v":1,"ts":"2026-12-08T22:31:12Z","game_day":0,"actor":"local-3","verb":"player_joined","target":"hazelett","pos":[-1.728630781173706,0.963437557220459,-3.882568120956421],"details":{"name":"Player 3","slot":3}}
+{"v":1,"ts":"2026-12-08T22:31:12Z","game_day":0,"actor":"local-2","verb":"player_joined","target":"hazelett","pos":[3.882568120956421,1.0716545581817627,-1.728630781173706],"details":{"name":"Player 2","slot":2}}
+{"v":1,"ts":"2026-12-08T22:31:12Z","game_day":0,"actor":"local-4","verb":"player_joined","target":"hazelett","pos":[-3.882568120956421,0.912821888923645,1.728630781173706],"details":{"name":"Player 4","slot":4}}
+{"v":1,"ts":"2026-12-08T22:32:10Z","game_day":0,"actor":"world","verb":"world_saved","target":"hazelett","pos":null,"details":{"reason":"autosave","bytes":954}}
+{"v":1,"ts":"2026-12-08T22:32:10Z","game_day":0,"actor":"local-1","verb":"player_left","target":"hazelett","pos":[0.17750906944274902,0.9802937507629395,5.640408992767334],"details":{"name":"Player 1","slot":1}}
+{"v":1,"ts":"2026-12-08T22:32:10Z","game_day":0,"actor":"local-3","verb":"player_left","target":"hazelett","pos":[0.07803703099489212,0.9096642732620239,-2.290508270263672],"details":{"name":"Player 3","slot":3}}
+{"v":1,"ts":"2026-12-08T22:32:10Z","game_day":0,"actor":"local-2","verb":"player_left","target":"hazelett","pos":[2.0709080696105957,0.9782025218009949,-3.3168210983276367],"details":{"name":"Player 2","slot":2}}
+{"v":1,"ts":"2026-12-08T22:32:10Z","game_day":0,"actor":"local-4","verb":"player_left","target":"hazelett","pos":[7.772109031677246,1.688602089881897,9.986358642578125],"details":{"name":"Player 4","slot":4}}
+{"v":1,"ts":"2026-12-08T22:32:10Z","game_day":0,"actor":"world","verb":"world_saved","target":"hazelett","pos":null,"details":{"reason":"host_quit","bytes":951}}

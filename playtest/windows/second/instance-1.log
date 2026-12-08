@@ -1,0 +1,33 @@
+2026-12-08T22:32:13.428Z [INFO] [instance=1] Startup pid=39660 game=0.1.5 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:32:13.428Z [INFO] [instance=1] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-08T22:32:13.428Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=2026-12-08T22-32-12-029Z-e955a0cb"]
+2026-12-08T22:32:13.428Z [INFO] [instance=1] Launcher command line: --max-fps 60 --quit-after 7000 -- --instance=1 --autojoin --session=2026-12-08T22-32-12-029Z-e955a0cb
+2026-12-08T22:32:13.428Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2026-12-08T22-32-12-029Z-e955a0cb
+2026-12-08T22:32:13.428Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T22:32:13.483Z [INFO] [instance=1] World load loaded world.json bytes=951 elapsed_ms=3.110
+2026-12-08T22:32:13.483Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-08T22:32:13.483Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:32:13.493Z [INFO] [instance=1] Window bounds: position=(0, 0) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-08T22:32:13.805Z [INFO] [instance=1] Peer connected id=1413953839
+2026-12-08T22:32:13.821Z [INFO] [instance=1] RPC register_player receive peer=1413953839
+2026-12-08T22:32:13.821Z [INFO] [instance=1] Spawn local-3 peer=1413953839 name=Player 3
+2026-12-08T22:32:13.821Z [INFO] [instance=1] RPC registration_accepted send peer=1413953839
+2026-12-08T22:32:14.336Z [INFO] [instance=1] Peer connected id=337540566
+2026-12-08T22:32:14.354Z [INFO] [instance=1] RPC register_player receive peer=337540566
+2026-12-08T22:32:14.354Z [INFO] [instance=1] Spawn local-4 peer=337540566 name=Player 4
+2026-12-08T22:32:14.355Z [INFO] [instance=1] RPC registration_accepted send peer=337540566
+2026-12-08T22:32:14.954Z [INFO] [instance=1] Peer connected id=1414481859
+2026-12-08T22:32:14.970Z [INFO] [instance=1] RPC register_player receive peer=1414481859
+2026-12-08T22:32:14.971Z [INFO] [instance=1] Spawn local-2 peer=1414481859 name=Player 2
+2026-12-08T22:32:14.971Z [INFO] [instance=1] RPC registration_accepted send peer=1414481859
+2026-12-08T22:32:15.760Z [INFO] [instance=1] World save saved host_quit bytes=951 elapsed_ms=6.594
+2026-12-08T22:32:15.760Z [INFO] [instance=1] Disconnect local peer=1
+2026-12-08T22:32:15.760Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:32:15.760Z [INFO] [instance=1] Player 1 left
+2026-12-08T22:32:15.760Z [INFO] [instance=1] Despawn local-3 peer=1413953839 name=Player 3
+2026-12-08T22:32:15.760Z [INFO] [instance=1] Player 3 left
+2026-12-08T22:32:15.760Z [INFO] [instance=1] Despawn local-4 peer=337540566 name=Player 4
+2026-12-08T22:32:15.760Z [INFO] [instance=1] Player 4 left
+2026-12-08T22:32:15.762Z [INFO] [instance=1] Despawn local-2 peer=1414481859 name=Player 2
+2026-12-08T22:32:15.762Z [INFO] [instance=1] Player 2 left
+2026-12-08T22:32:15.770Z [INFO] [instance=1] Shutdown

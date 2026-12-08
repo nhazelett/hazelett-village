@@ -1,0 +1,8 @@
+2026-12-08T22:32:52.265Z [INFO] [instance=1] Startup pid=26076 game=0.1.5 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:32:52.265Z [INFO] [instance=1] GPU=headless
+2026-12-08T22:32:52.265Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=2026-qa-newer-157238b3"]
+2026-12-08T22:32:52.265Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2026-qa-newer-157238b3
+2026-12-08T22:32:52.265Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T22:32:52.303Z [ERROR] [instance=1] World load world.json: Save schema 17.0 is newer than supported schema 1. Update the game to open this world. bytes=21 elapsed_ms=10.752
+2026-12-08T22:32:52.303Z [WARN] [instance=1] world.json: Save schema 17.0 is newer than supported schema 1. Update the game to open this world.
+2026-12-08T22:32:54.775Z [INFO] [instance=1] Shutdown

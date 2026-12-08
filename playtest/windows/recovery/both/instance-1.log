@@ -1,0 +1,17 @@
+2026-12-08T22:32:49.176Z [INFO] [instance=1] Startup pid=6728 game=0.1.5 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:32:49.176Z [INFO] [instance=1] GPU=headless
+2026-12-08T22:32:49.176Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=2026-qa-both-26aed3d9"]
+2026-12-08T22:32:49.176Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2026-qa-both-26aed3d9
+2026-12-08T22:32:49.177Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T22:32:49.209Z [ERROR] [instance=1] World load world.json failed: invalid world JSON bytes=14 elapsed_ms=3.354
+2026-12-08T22:32:49.213Z [ERROR] [instance=1] World load world.json.bak failed: invalid world JSON bytes=13 elapsed_ms=8.712
+2026-12-08T22:32:49.217Z [WARN] [instance=1] Preserved unreadable save at C:/Users/nickh/Documents/Codex/2026-12-08/new-chat/work/village-m15/qa/recovery-5562b117/both/data/Godot/app_userdata/Hazelett Village/worlds/hazelett/world.json.bad-6728-457496
+2026-12-08T22:32:49.219Z [WARN] [instance=1] Preserved unreadable save at C:/Users/nickh/Documents/Codex/2026-12-08/new-chat/work/village-m15/qa/recovery-5562b117/both/data/Godot/app_userdata/Hazelett Village/worlds/hazelett/world.json.bak.bad-6728-459855
+2026-12-08T22:32:49.219Z [INFO] [instance=1] World load starting fresh bytes=0 elapsed_ms=13.796
+2026-12-08T22:32:49.223Z [INFO] [instance=1] World save saved created bytes=147 elapsed_ms=2.878
+2026-12-08T22:32:49.223Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-08T22:32:49.223Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:32:51.697Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:32:51.697Z [INFO] [instance=1] Player 1 left
+2026-12-08T22:32:51.703Z [INFO] [instance=1] World save saved shutdown bytes=345 elapsed_ms=5.272
+2026-12-08T22:32:51.703Z [INFO] [instance=1] Shutdown

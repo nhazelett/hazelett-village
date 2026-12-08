@@ -1,0 +1,13 @@
+2026-12-08T22:32:58.286Z [INFO] [instance=1] Startup pid=8380 game=0.1.5 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:32:58.286Z [INFO] [instance=1] GPU=headless
+2026-12-08T22:32:58.286Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=2026-qa-under-18e095f3"]
+2026-12-08T22:32:58.286Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2026-qa-under-18e095f3
+2026-12-08T22:32:58.286Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T22:32:58.326Z [INFO] [instance=1] World load loaded world.json bytes=1093 elapsed_ms=14.867
+2026-12-08T22:32:58.328Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-08T22:32:58.328Z [WARN] [instance=1] Invalid saved pose for local-1; using campfire spawn.
+2026-12-08T22:32:58.328Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:33:00.802Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:33:00.802Z [INFO] [instance=1] Player 1 left
+2026-12-08T22:33:00.811Z [INFO] [instance=1] World save saved shutdown bytes=954 elapsed_ms=7.828
+2026-12-08T22:33:00.812Z [INFO] [instance=1] Shutdown

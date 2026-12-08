@@ -1,0 +1,36 @@
+{
+  "world_loaded": 1,
+  "restore_error": {
+    "local-2": {
+      "metres": 0.0,
+      "yaw_radians": 0.0,
+      "join_metres": 0.0
+    },
+    "local-1": {
+      "metres": 0.0,
+      "yaw_radians": 0.0,
+      "join_metres": 0.0
+    },
+    "local-4": {
+      "metres": 0.0,
+      "yaw_radians": 0.0,
+      "join_metres": 0.0
+    },
+    "local-3": {
+      "metres": 0.0,
+      "yaw_radians": 0.0,
+      "join_metres": 0.0
+    }
+  },
+  "walked_metres": {
+    "local-2": 2.4110565958200927,
+    "local-1": 2.3447961600511946,
+    "local-4": 13.744978894057152,
+    "local-3": 2.408649978262006
+  },
+  "joins": 8,
+  "event_count": 22,
+  "archive_matches": true,
+  "leaves": 8,
+  "autosave": true
+}

@@ -1,0 +1,14 @@
+2026-12-08T22:32:42.671Z [INFO] [instance=1] Startup pid=26104 game=0.1.5 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:32:42.671Z [INFO] [instance=1] GPU=headless
+2026-12-08T22:32:42.671Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=2026-qa-locked-81f722b1"]
+2026-12-08T22:32:42.671Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=2026-qa-locked-81f722b1
+2026-12-08T22:32:42.671Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-08T22:32:42.707Z [ERROR] [instance=1] World load world.json failed: Can't open file bytes=0 elapsed_ms=2.691
+2026-12-08T22:32:42.710Z [ERROR] [instance=1] World load Using backup; could not move unreadable primary: Failed bytes=951 elapsed_ms=4.652
+2026-12-08T22:32:42.710Z [INFO] [instance=1] World load loaded world.json.bak bytes=951 elapsed_ms=5.255
+2026-12-08T22:32:42.710Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-08T22:32:42.713Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:32:45.190Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:32:45.190Z [INFO] [instance=1] Player 1 left
+2026-12-08T22:32:45.194Z [INFO] [instance=1] World save saved shutdown bytes=956 elapsed_ms=3.846
+2026-12-08T22:32:45.194Z [INFO] [instance=1] Shutdown

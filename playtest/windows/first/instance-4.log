@@ -1,0 +1,44 @@
+2026-12-08T22:31:11.572Z [INFO] [instance=4] Startup pid=35012 game=0.1.5 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-08T22:31:11.572Z [INFO] [instance=4] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-08T22:31:11.572Z [INFO] [instance=4] Command line: engine=[] user=["--instance=4","--autojoin","--session=2026-12-08T22-31-08-532Z-b89dbe01"]
+2026-12-08T22:31:11.572Z [INFO] [instance=4] Launcher command line: --max-fps 60 --quit-after 7000 -- --instance=4 --autojoin --session=2026-12-08T22-31-08-532Z-b89dbe01
+2026-12-08T22:31:11.572Z [INFO] [instance=4] Parsed instance=4 autojoin=true session=2026-12-08T22-31-08-532Z-b89dbe01
+2026-12-08T22:31:11.572Z [INFO] [instance=4] Window title: Hazelett Village - Player 4
+2026-12-08T22:31:11.621Z [INFO] [instance=4] Connecting to 127.0.0.1:27463 instance=4
+2026-12-08T22:31:11.631Z [INFO] [instance=4] Window bounds: position=(960, 570) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-08T22:31:12.108Z [INFO] [instance=4] Connected peer=1702590448 host=1
+2026-12-08T22:31:12.108Z [INFO] [instance=4] RPC register_player send peer=1
+2026-12-08T22:31:12.108Z [INFO] [instance=4] Peer connected id=1
+2026-12-08T22:31:12.142Z [INFO] [instance=4] Spawn local-1 peer=1 name=Player 1
+2026-12-08T22:31:12.144Z [INFO] [instance=4] Spawn local-3 peer=749748081 name=Player 3
+2026-12-08T22:31:12.177Z [INFO] [instance=4] Spawn local-2 peer=191018421 name=Player 2
+2026-12-08T22:31:12.177Z [INFO] [instance=4] Spawn local-4 peer=1702590448 name=Player 4
+2026-12-08T22:31:12.177Z [INFO] [instance=4] RPC registration_accepted receive peer=1
+2026-12-08T22:31:12.177Z [INFO] [instance=4] Joined world peer=1702590448
+2026-12-08T22:31:21.575Z [INFO] [instance=4] FPS=60
+2026-12-08T22:31:22.191Z [INFO] [instance=4] Movement RPCs peer=1 submit_move=199 world_poses=200 (sent/received, 10s)
+2026-12-08T22:31:22.191Z [INFO] [instance=4] Ping peer=1 rtt=23ms
+2026-12-08T22:31:31.592Z [INFO] [instance=4] FPS=60
+2026-12-08T22:31:32.191Z [INFO] [instance=4] Movement RPCs peer=1 submit_move=200 world_poses=200 (sent/received, 10s)
+2026-12-08T22:31:32.191Z [INFO] [instance=4] Ping peer=1 rtt=23ms
+2026-12-08T22:31:41.608Z [INFO] [instance=4] FPS=60
+2026-12-08T22:31:42.191Z [INFO] [instance=4] Movement RPCs peer=1 submit_move=200 world_poses=200 (sent/received, 10s)
+2026-12-08T22:31:42.191Z [INFO] [instance=4] Ping peer=1 rtt=23ms
+2026-12-08T22:31:51.608Z [INFO] [instance=4] FPS=60
+2026-12-08T22:31:52.207Z [INFO] [instance=4] Movement RPCs peer=1 submit_move=201 world_poses=200 (sent/received, 10s)
+2026-12-08T22:31:52.207Z [INFO] [instance=4] Ping peer=1 rtt=23ms
+2026-12-08T22:32:01.624Z [INFO] [instance=4] FPS=60
+2026-12-08T22:32:02.209Z [INFO] [instance=4] Movement RPCs peer=1 submit_move=200 world_poses=200 (sent/received, 10s)
+2026-12-08T22:32:02.209Z [INFO] [instance=4] Ping peer=1 rtt=23ms
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Peer disconnected id=1
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Host closed the world.
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Disconnect local peer=1702590448
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Despawn local-1 peer=1 name=Player 1
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Player 1 left
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Despawn local-3 peer=749748081 name=Player 3
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Player 3 left
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Despawn local-2 peer=191018421 name=Player 2
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Player 2 left
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Despawn local-4 peer=1702590448 name=Player 4
+2026-12-08T22:32:10.891Z [INFO] [instance=4] Player 4 left
+2026-12-08T22:32:11.108Z [INFO] [instance=4] Shutdown
