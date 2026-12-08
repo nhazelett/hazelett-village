@@ -14,7 +14,9 @@ func _enter_tree() -> void:
 	var user_args := OS.get_cmdline_user_args()
 	arguments = SessionArgs.new(engine_args + user_args)
 	if arguments.session.is_empty():
-		arguments.session = "%sZ-%d" % [Time.get_datetime_string_from_system(true).replace(":", "-"), OS.get_process_id()]
+		var now := Time.get_unix_time_from_system()
+		var stamp := Time.get_datetime_string_from_unix_time(int(now)).replace(":", "-")
+		arguments.session = "%s-%03dZ-%d" % [stamp, int(fmod(now, 1.0) * 1000), OS.get_process_id()]
 	var primary := OS.get_executable_path().get_base_dir().path_join("logs")
 	if not sink.open_session(primary, ProjectSettings.globalize_path("user://logs"), arguments.session, arguments.instance):
 		push_error("Cannot open an instance log beside the executable or in user://logs.")
@@ -27,6 +29,8 @@ func _enter_tree() -> void:
 	var gpu := "headless" if headless else RenderingServer.get_video_adapter_name()
 	sink.write_line("INFO", "GPU=%s" % gpu)
 	sink.write_line("INFO", "Command line: engine=%s user=%s" % [JSON.stringify(engine_args), JSON.stringify(user_args)])
+	if OS.has_environment("HAZELETT_LAUNCH_ARGS"):
+		sink.write_line("INFO", "Launcher command line: %s" % OS.get_environment("HAZELETT_LAUNCH_ARGS"))
 	sink.write_line("INFO", "Parsed instance=%d autojoin=%s session=%s" % [arguments.instance, arguments.autojoin, arguments.session])
 	var window := get_window()
 	window.title = "Hazelett Village - Player %d" % arguments.instance

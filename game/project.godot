@@ -13,7 +13,7 @@ SessionLog="*res://logging/session_log.gd"
 
 [debug]
 
-file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false
 
 [rendering]
 

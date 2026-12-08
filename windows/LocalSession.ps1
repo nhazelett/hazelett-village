@@ -11,7 +11,10 @@ $children = @{}
 function Get-Sessions {
     foreach ($root in $roots) {
         if (Test-Path -LiteralPath $root -PathType Container) {
-            Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}T' }
+            Get-ChildItem -LiteralPath $root -Directory | Where-Object {
+                $_.Name -match '^\d{4}-\d{2}-\d{2}T' -and
+                    (Get-ChildItem -LiteralPath $_.FullName -Filter 'instance-*.log' -File -ErrorAction SilentlyContinue | Select-Object -First 1)
+            }
         }
     }
 }
@@ -96,6 +99,7 @@ function Start-Players {
         if ($Headless) { $options += '--headless' }
         if ($QuitAfter) { $options += @('--max-fps', '60', '--quit-after', $QuitAfter) }
         $options += @('--', "--instance=$slot", '--autojoin', "--session=$session")
+        $env:HAZELETT_LAUNCH_ARGS = $options -join ' '
         $start = @{ FilePath = $exe; WorkingDirectory = $PSScriptRoot; ArgumentList = $options; PassThru = $true }
         if ($Headless) { $start.WindowStyle = 'Hidden' }
         $process = Start-Process @start
@@ -120,6 +124,29 @@ function Start-Players {
     }
 }
 
+function Write-AbnormalExit($child, $slot, $exitCode) {
+    $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+    $prefix = "[instance=$slot] "
+    $message = "$stamp [ERROR] " + $prefix + "Process exited with code $exitCode."
+    [Console]::Error.WriteLine($message)
+    # Native faults can happen before the autoload opens its file.
+    foreach ($root in $roots) {
+        $directory = Join-Path $root $child.Session
+        $path = Join-Path $directory "instance-$slot.log"
+        if (Test-Path -LiteralPath $root -PathType Leaf) { continue }
+        try {
+            [void][IO.Directory]::CreateDirectory($directory)
+            $text = $message + [Environment]::NewLine
+            if ($root -eq $roots[1] -and ![IO.File]::Exists($path)) {
+                $text = "$stamp [WARN] " + $prefix + "Using user://logs because the executable folder is not writable." + [Environment]::NewLine + $text
+            }
+            [IO.File]::AppendAllText($path, $text)
+            return
+        } catch [IO.IOException] { continue } catch [UnauthorizedAccessException] { continue }
+    }
+    [Console]::Error.WriteLine("Could not append crash status to either log folder.")
+}
+
 function Watch-Players {
     $failed = $false
     while ($children.Count) {
@@ -129,12 +156,7 @@ function Watch-Players {
             $exitCode = $child.Process.ExitCode
             if ($exitCode -ne 0) {
                 $failed = $true
-                $stamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
-                $message = "$stamp [ERROR] [instance=$slot] Process exited with code $exitCode."
-                if ($child.Path) {
-                    [IO.File]::AppendAllText($child.Path, $message + [Environment]::NewLine)
-                }
-                [Console]::Error.WriteLine($message)
+                Write-AbnormalExit $child $slot $exitCode
             }
             $child.Process.Dispose()
             $children.Remove($slot)
@@ -153,8 +175,10 @@ try {
         try {
             if ($Action -eq 'Logs') { Save-LatestLogs } else { Start-Players }
         } finally { $mutex.ReleaseMutex() }
-    } finally { $mutex.Dispose() }
-    Watch-Players
+    } finally {
+        $mutex.Dispose()
+        Watch-Players
+    }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     if ($Interactive) {
