@@ -18,12 +18,32 @@ public class VillageDesktop {
     [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h,int id);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
     [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendClick(IntPtr w,int msg,IntPtr wp,IntPtr lp,int flags,int ms,out IntPtr result);
+    [StructLayout(LayoutKind.Sequential)] struct Rect {public int Left,Top,Right,Bottom;}
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w,out Rect r);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint dx,uint dy,uint data,UIntPtr extra);
     public static void Click(IntPtr dialog,int id) {
         IntPtr result, child=GetDlgItem(dialog,id);
-        if(child==IntPtr.Zero) throw new InvalidOperationException("Missing button "+id);
+        if(child==IntPtr.Zero) {
+            string label=id==6?"Yes":id==7?"No":"OK";
+            EnumChildWindows(dialog,delegate(IntPtr item,IntPtr data) {
+                var s=new StringBuilder(256);IntPtr ignored;
+                SendMessageTimeout(item,13,(IntPtr)256,s,2,500,out ignored);
+                if(String.Equals(s.ToString().Replace("&","").Trim(),label,StringComparison.OrdinalIgnoreCase)) {child=item;return false;}
+                return true;
+            },IntPtr.Zero);
+        }
+        if(child==IntPtr.Zero) throw new InvalidOperationException("No matching button control; descendants: "+Text(dialog));
         SetForegroundWindow(dialog);
         // Click the actual push-button so its control handle and notification reach the dialog.
-        SendClick(child,0x00f5,IntPtr.Zero,IntPtr.Zero,2,1200,out result);
+        Rect box;
+        if(GetWindowRect(child,out box) && box.Right>box.Left && box.Bottom>box.Top) {
+            SetCursorPos((box.Left+box.Right)/2,(box.Top+box.Bottom)/2);
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            mouse_event(4,0,0,0,UIntPtr.Zero);
+        } else {
+            SendClick(child,0x00f5,IntPtr.Zero,IntPtr.Zero,2,1200,out result);
+        }
     }
     public static IntPtr Window(string title) {
         IntPtr found=IntPtr.Zero;
