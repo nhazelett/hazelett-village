@@ -1,0 +1,23 @@
+name: Inspect the eight-player verification logs
+on:
+  push:
+    branches: [evidence/m1-7-eight-players]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Linux-verification-logs
+          run-id: 48185230769
+          github-token: ${{ github.token }}
+          path: result
+      - name: Read recorded peer state at timeout
+        run: |
+          cd result/multiplayer/*/move
+          ls *.json
+          for f in failure-*.json target-*.json ready-1.json; do echo "$f $(cat "$f")"; done
+          grep -hE 'Rejected move|Probe failure|Probe target' instance-*.log | tail -30
