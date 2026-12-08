@@ -114,6 +114,10 @@ jobs:
           & ".\build\Open Logs.bat" -NoOpen
           if ($LASTEXITCODE -ne 0) { throw "Open Logs exited with $LASTEXITCODE" }
           Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath unpacked
+          $events = Get-Item (Join-Path $session.FullName 'events.jsonl')
+          if ((Get-FileHash $events.FullName).Hash -ne (Get-FileHash unpacked/events.jsonl).Hash) { throw 'ZIP event log differs' }
+          $rows = Get-Content $events.FullName | ForEach-Object { $_ | ConvertFrom-Json }
+          if (@($rows | Where-Object verb -eq player_joined).Count -ne 2) { throw 'Expected two host-recorded joins' }
           foreach ($log in $logs) {
             if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked $log.Name)).Hash) { throw 'ZIP contents differ' }
           }

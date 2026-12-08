@@ -19,6 +19,12 @@ For manual play, start one copy per player with a distinct `--instance=1` throug
 
 Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Movement updates are counted per peer every ten seconds alongside FPS and ping. Other remote calls are logged individually.
 
+## The family world
+
+The host saves everyone's position and facing direction every minute and when it closes the world. Returning players use the same numbered window to resume. The name entered in the menu is the name recorded for that visit.
+
+On Windows the save is in `%APPDATA%\Godot\app_userdata\Hazelett Village\worlds\hazelett`. The previous good snapshot is `world.json.bak`. Open Logs copies the world's event history into the latest session and its ZIP. [Event log format](docs/event-log.md)
+
 ## Run the headless test
 
 The tests live in `tests/`. GUT 9.6.1 is a development dependency. From the repository root, with Godot 4.6.1 on your PATH, run these commands in Bash (Git Bash on Windows).

@@ -55,6 +55,10 @@ function Get-ActiveSession {
 function Save-LatestLogs {
     $directory = Get-Sessions | Sort-Object Name -Descending | Select-Object -First 1
     if (!$directory) { throw 'No game session has written logs yet.' }
+    $worldEvents = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett\events.jsonl'
+    if ([IO.File]::Exists($worldEvents)) {
+        Copy-Item -LiteralPath $worldEvents -Destination (Join-Path $directory.FullName 'events.jsonl') -Force
+    }
     $root = $directory.Parent.FullName
     $zipPath = Join-Path $root 'latest-session.zip'
     $tempZip = Join-Path $root ([Guid]::NewGuid().ToString('N') + '.tmp')

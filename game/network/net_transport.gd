@@ -12,7 +12,7 @@ const LOOPBACK := "127.0.0.1"
 const SERVER := 1
 const SEND_INTERVAL := 1.0 / 20.0
 const AUTOJOIN_MS := 20000
-const Movement = preload("res://world/movement.gd")
+const WorldSave = preload("res://persistence/world_save.gd")
 const MotionState = preload("res://network/motion_state.gd")
 const PLAYER = preload("res://world/player.tscn")
 
@@ -20,6 +20,8 @@ enum State { IDLE, CONNECTING, REGISTERING, HOST, CLIENT }
 var state := State.IDLE
 var _spawner: MultiplayerSpawner
 var _players: Node3D
+var _world: WorldSave
+var _next_save: int
 var _local_peer := 0
 var _slot: int
 var _display_name: String
@@ -85,6 +87,13 @@ func host(display_name: String, slot: int) -> void:
 	if err != OK:
 		_fail("Could not host on %s:%d (%s)." % [LOOPBACK, PORT, error_string(err)])
 		return
+	var world := WorldSave.new()
+	if not world.open_world():
+		peer.close()
+		_fail(world.failure)
+		return
+	_world = world
+	_next_save = Time.get_ticks_msec() + WorldSave.INTERVAL_MS
 	_local_peer = SERVER
 	state = State.HOST
 	multiplayer.multiplayer_peer = peer
@@ -127,6 +136,11 @@ func _process(_delta: float) -> void:
 		_fail("Could not join the host within 20 seconds.")
 	elif state == State.CONNECTING and _retry and now >= _next_attempt:
 		_start_attempt()
+	if _world and now >= _next_save:
+		_next_save = now + WorldSave.INTERVAL_MS
+		for body in _bodies.values():
+			_capture(body)
+		_world.save("autosave")
 	if state in [State.HOST, State.CLIENT] and now >= _next_ping:
 		_next_ping = now + 10000
 		_report_movement()
@@ -202,10 +216,14 @@ func _spawn_player(id: int, slot: int, display_name: String) -> void:
 	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 	if label.is_empty():
 		label = "Player %d" % slot
-	var start := Movement.spawn_position(slot)
+	var stable_id := "local-%d" % slot
+	var pose := _world.spawn_pose(stable_id, slot)
+	var start := Vector3(pose.x, pose.y, pose.z)
+	var saved: Dictionary = _world.players.get(stable_id, {})
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
-	_motion[id].yaw = atan2(start.x, start.z)
-	_spawner.spawn({"peer": id, "slot": slot, "display_name": label, "start": start})
+	_motion[id].yaw = pose.w
+	_spawner.spawn({"peer": id, "slot": slot, "display_name": label, "start": start,
+		"yaw": pose.w, "color": saved.get("color", "")})
 
 
 func _make_body(data: Variant) -> Node:
@@ -217,10 +235,14 @@ func _make_body(data: Variant) -> Node:
 func _body_entered(body: Node) -> void:
 	_bodies[body.peer_id] = body
 	_log("Spawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
+	if _world:
+		_capture(body)
+		_player_event(body, "player_joined")
 	player_connected.emit(body.peer_id, body.stable_id, body.player_name)
 
 
 func _body_exiting(body: Node) -> void:
+	_finish_player(body)
 	_bodies.erase(body.peer_id)
 	_log("Despawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	player_disconnected.emit(body.peer_id, body.stable_id, body.player_name)
@@ -285,8 +307,8 @@ func correct_move(next: Vector3, yaw: float) -> void:
 func _on_peer_disconnected(id: int) -> void:
 	_log("Peer disconnected id=%d" % id)
 	if state == State.HOST:
-		_motion.erase(id)
 		if _bodies.has(id):
+			_finish_player(_bodies[id])
 			_bodies[id].queue_free()
 
 
@@ -318,7 +340,44 @@ func _drop_peer() -> void:
 		old.close()
 
 
+# Remote bodies interpolate on the host. Persist the validated network pose, not the rendering pose.
+func _capture(body: Node) -> void:
+	if not _motion.has(body.peer_id):
+		return
+	var motion: MotionState = _motion[body.peer_id]
+	var pos: Vector3 = body.position if body.peer_id == SERVER else motion.position
+	var yaw: float = body.rotation.y if body.peer_id == SERVER else motion.yaw
+	_world.players[body.stable_id] = {"name": body.player_name, "slot": body.slot, "color": body.color.to_html(false),
+		"position": [pos.x, pos.y, pos.z], "yaw": yaw}
+
+
+func _player_event(body: Node, verb: String) -> void:
+	var record: Dictionary = _world.players[body.stable_id]
+	_world.events.append(body.stable_id, verb, WorldSave.WORLD, record.position, {"name": record.name, "slot": record.slot})
+
+
+func _finish_player(body: Node) -> void:
+	if _world and _motion.has(body.peer_id):
+		_capture(body)
+		_player_event(body, "player_left")
+		_motion.erase(body.peer_id)
+
+
+func _close_world(reason: String) -> void:
+	if _world:
+		for body in _bodies.values():
+			_finish_player(body)
+		_world.save(reason)
+		_world.events.close()
+		_world = null
+
+
+func _exit_tree() -> void:
+	_close_world("shutdown")
+
+
 func leave() -> void:
+	_close_world("host_quit")
 	if state != State.IDLE:
 		_log("Disconnect local peer=%d" % _local_peer)
 	state = State.IDLE

@@ -14,11 +14,24 @@ var fourth_target: Vector3
 var deadline: int
 
 
+func _enter_tree() -> void:
+	var expected := OS.get_environment("HV_TEST_USER_ROOT").replace("\\", "/").simplify_path()
+	var actual := ProjectSettings.globalize_path("user://").replace("\\", "/").simplify_path()
+	if not expected.is_empty() and not actual.begins_with(expected + "/"):
+		SessionLog.arguments.autojoin = false
+		push_error("Test user directory is not isolated: " + actual)
+		get_tree().quit(1)
+
+
 func _ready() -> void:
 	directory = OS.get_environment("HV_TEST_DIR")
+	if OS.get_environment("HV_VERIFY_RESTART") == "1":
+		phase = "restore"
 	slot = SessionLog.arguments.instance
 	bodies = get_parent().get_node("World/Players")
 	deadline = Time.get_ticks_msec() + 50000
+	var location := FileAccess.open(directory.path_join("log-path-%d.txt" % slot), FileAccess.WRITE)
+	location.store_string(SessionLog.sink.path)
 
 
 func record(kind: String, data: Variant = true) -> void:
@@ -58,6 +71,21 @@ func _physics_process(_delta: float) -> void:
 		return
 	var own := bodies.get_node_or_null("local-%d" % slot) as CharacterBody3D
 	match phase:
+		"restore":
+			if bodies.get_child_count() != 4 or not own or not own.is_on_floor():
+				return
+			for body in bodies.get_children():
+				var path := directory.get_base_dir().path_join("move/target-%d.json" % body.slot)
+				var target: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+				if body.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(body.rotation.y, target[3])) > 0.05:
+					return
+			record("restored", positions())
+			phase = "finish_restart"
+		"finish_restart":
+			if all_recorded("restored"):
+				phase = "done"
+				record("done", "verified restart")
+				get_tree().quit()
 		"roster":
 			if bodies.get_child_count() == 4 and own and own.is_on_floor():
 				for body in bodies.get_children():
