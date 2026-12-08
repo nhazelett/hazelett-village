@@ -1,0 +1,189 @@
+extends RefCounted
+
+const Events = preload("res://persistence/event_log.gd")
+const Movement = preload("res://world/movement.gd")
+const VERSION := 1
+const WORLD := "hazelett"
+const DIRECTORY := "user://worlds/hazelett"
+const INTERVAL_MS := 60000
+
+var directory: String
+var failure := ""
+var players: Dictionary = {}
+var created_at := ""
+var events := Events.new()
+var _previous := "" # Exact validated primary. Never back up a corrupt or unsupported file.
+
+
+func _init(folder := DIRECTORY) -> void:
+	directory = ProjectSettings.globalize_path(folder)
+
+
+func _report(action: String, result: String, bytes: int, start: int, level := "INFO") -> void:
+	SessionLog.sink.write_line(level, "World %s %s bytes=%d elapsed_ms=%.3f" %
+		[action, result, bytes, (Time.get_ticks_usec() - start) / 1000.0])
+
+
+func _refuse(message: String, bytes: int, start: int) -> bool:
+	failure = message
+	_report("load", message, bytes, start, "ERROR")
+	return false
+
+
+static func _number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
+
+# Dispatch older versions here when a migration is introduced.
+static func migrate(from_version: int, document: Dictionary) -> Dictionary:
+	match from_version:
+		VERSION:
+			return document
+		_:
+			return {}
+
+
+func _read(path: String) -> Dictionary:
+	var result := {"data": {}, "text": "", "bytes": 0, "error": "", "newer": false}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		result.error = error_string(FileAccess.get_open_error())
+		return result
+	result.bytes = file.get_length()
+	var raw := file.get_buffer(result.bytes)
+	file.close()
+	if raw.size() != result.bytes:
+		result.error = "incomplete read"
+		return result
+	result.text = raw.get_string_from_utf8()
+	var parser := JSON.new()
+	if parser.parse(result.text) != OK or not parser.data is Dictionary:
+		result.error = "invalid world JSON"
+		return result
+	var data: Dictionary = parser.data
+	var version: Variant = data.get("schema_version")
+	if not _number(version) or floorf(float(version)) != float(version):
+		result.error = "invalid schema_version"
+		return result
+	if version > VERSION:
+		result.newer = true
+		result.error = "Save schema %s is newer than supported schema %d. Update the game to open this world." % [version, VERSION]
+		return result
+	data = migrate(int(version), data)
+	if data.get("world") != WORLD or not data.get("players") is Dictionary or not data.get("created_at") is String or not data.get("last_saved_at") is String:
+		result.error = "unsupported or incomplete world record"
+		return result
+	if data.created_at.is_empty() or data.last_saved_at.is_empty():
+		result.error = "missing world timestamps"
+		return result
+	for id in data.players:
+		var record: Variant = data.players[id]
+		if not record is Dictionary or not record.get("name") is String or not _number(record.get("slot")) or not record.get("color") is String:
+			result.error = "invalid player record for %s" % id
+			return result
+	result.data = data
+	return result
+
+
+func open_world() -> bool:
+	var start := Time.get_ticks_usec()
+	var err := DirAccess.make_dir_recursive_absolute(directory)
+	if err != OK:
+		return _refuse("Cannot open world directory: " + error_string(err), 0, start)
+	var bad: Array[String] = []
+	var source := ""
+	var bytes := 0
+	for name in ["world.json", "world.json.bak"]:
+		var path := directory.path_join(name)
+		if not FileAccess.file_exists(path) and not DirAccess.dir_exists_absolute(path) and not DirAccess.get_files_at(directory).has(name):
+			continue
+		var candidate := _read(path)
+		bytes = candidate.bytes
+		if candidate.newer:
+			return _refuse("%s: %s" % [name, candidate.error], bytes, start)
+		if not candidate.error.is_empty():
+			_report("load", "%s failed: %s" % [name, candidate.error], bytes, start, "ERROR")
+			bad.append(path)
+			continue
+		source = name
+		players = candidate.data.players
+		created_at = candidate.data.created_at
+		if name == "world.json":
+			_previous = candidate.text
+		break
+	for path in bad:
+		var aside := "%s.bad-%d-%d" % [path, OS.get_process_id(), Time.get_ticks_usec()]
+		err = DirAccess.rename_absolute(path, aside)
+		if err != OK:
+			if source.is_empty():
+				return _refuse("Could not preserve %s: %s" % [path, error_string(err)], bytes, start)
+			_report("load", "Using backup; could not move unreadable primary: " + error_string(err), bytes, start, "ERROR")
+			continue
+		SessionLog.sink.write_line("WARN", "Preserved unreadable save at " + aside)
+	err = events.open(directory.path_join("events.jsonl"))
+	if err != OK:
+		return _refuse("Cannot open event log: " + error_string(err), bytes, start)
+	if source.is_empty():
+		created_at = Events.utc()
+		_report("load", "starting fresh", 0, start)
+		events.append("world", "world_created", WORLD, null, {})
+		if not save("created"):
+			failure = "Could not create world.json. See the instance log."
+			events.close()
+			return false
+	else:
+		_report("load", "loaded " + source, bytes, start)
+		events.append("world", "world_loaded", WORLD, null, {"source": source, "bytes": bytes})
+	return true
+
+
+func _stage(path: String, content: String) -> Error:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not file:
+		return FileAccess.get_open_error()
+	var written := file.store_string(content)
+	file.flush()
+	var err := file.get_error()
+	if not written or file.get_length() != content.to_utf8_buffer().size():
+		err = ERR_FILE_CANT_WRITE
+	file.close()
+	return err
+
+
+func save(reason: String) -> bool:
+	var start := Time.get_ticks_usec()
+	var doc := {"schema_version": VERSION, "world": WORLD, "created_at": created_at,
+		"last_saved_at": Events.utc(), "players": players}
+	var content := JSON.stringify(doc, "\t", true, true) + "\n"
+	var bytes := content.to_utf8_buffer().size()
+	var path := directory.path_join("world.json")
+	var err := _stage(path + ".tmp", content)
+	if err == OK and not _previous.is_empty():
+		err = _stage(path + ".bak.tmp", _previous)
+		if err == OK:
+			err = DirAccess.rename_absolute(path + ".bak.tmp", path + ".bak")
+	if err == OK:
+		err = DirAccess.rename_absolute(path + ".tmp", path)
+	if err != OK:
+		_report("save", "%s failed: %s (attempted)" % [reason, error_string(err)], bytes, start, "ERROR")
+		return false
+	_previous = content
+	_report("save", "saved " + reason, bytes, start)
+	events.append("world", "world_saved", WORLD, null, {"reason": reason, "bytes": bytes})
+	return true
+
+
+func spawn_pose(id: String, slot: int) -> Vector4:
+	var spawn := Movement.spawn_position(slot)
+	var facing := atan2(spawn.x, spawn.z)
+	if players.has(id):
+		var saved: Dictionary = players[id]
+		var p: Variant = saved.get("position")
+		if p is Array and p.size() == 3 and _number(p[0]) and _number(p[1]) and _number(p[2]) and _number(saved.get("yaw")):
+			var point := Vector3(p[0], p[1], p[2])
+			if point.is_finite() and absf(point.x) <= Movement.EDGE and absf(point.z) <= Movement.EDGE:
+				var floor_y := Movement.Ground.height_at(point.x, point.z) + Movement.HALF_HEIGHT
+				if point.y >= floor_y - 0.05 and point.y <= floor_y + Movement.Ground.MAX_BOULDER_HEIGHT + Movement.JUMP_HEIGHT + 0.15:
+					return Vector4(point.x, point.y, point.z, saved.yaw)
+		SessionLog.sink.write_line("WARN", "Invalid saved pose for %s; using campfire spawn." % id)
+	return Vector4(spawn.x, spawn.y, spawn.z, facing)

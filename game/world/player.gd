@@ -5,6 +5,7 @@ const Sounds = preload("res://world/camp_sounds.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
 const COLORS := [Color("#cf674d"), Color("#5598cc"), Color("#80ae71"), Color("#dfb95a")]
 
+var color: Color
 var stable_id: String
 var player_name: String
 var slot: int
@@ -29,14 +30,15 @@ func configure(data: Dictionary) -> void:
 	name = stable_id
 	set_multiplayer_authority(peer_id)
 	position = data.start
-	rotation.y = atan2(position.x, position.z)
+	rotation.y = data.yaw
 	_from_yaw = rotation.y
 	_to_yaw = rotation.y
 	last_step_position = position
 	_from_position = position
 	_to_position = position
 	var material := StandardMaterial3D.new()
-	material.albedo_color = COLORS[slot - 1]
+	color = Color.from_string(data.color, COLORS[slot - 1])
+	material.albedo_color = color
 	$Capsule.material_override = material
 	$Name.text = player_name
 
