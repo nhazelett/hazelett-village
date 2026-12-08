@@ -15,6 +15,16 @@ public class VillageDesktop {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w,int msg,IntPtr wParam,IntPtr lParam);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w,out uint p);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h,int id);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendClick(IntPtr w,int msg,IntPtr wp,IntPtr lp,int flags,int ms,out IntPtr result);
+    public static void Click(IntPtr dialog,int id) {
+        IntPtr result, child=GetDlgItem(dialog,id);
+        if(child==IntPtr.Zero) throw new InvalidOperationException("Missing button "+id);
+        SetForegroundWindow(dialog);
+        // Click the actual push-button so its control handle and notification reach the dialog.
+        SendClick(child,0x00f5,IntPtr.Zero,IntPtr.Zero,2,1200,out result);
+    }
     public static IntPtr Window(string title) {
         IntPtr found=IntPtr.Zero;
         EnumWindows(delegate(IntPtr h,IntPtr d) {
@@ -55,6 +65,15 @@ function Click-Dialog($title,$match,[int]$button) {
     $caption = [VillageDesktop]::Text($handle)
     Check ($caption -match $match) "Unexpected dialog text [$caption] wanted [$match]"
     Write-Output "Windows dialog [$title] $caption"
-    Check ([VillageDesktop]::PostMessage($handle,273,[IntPtr]$button,[IntPtr]::Zero)) 'Dialog did not receive click'
-    Wait-For { [VillageDesktop]::Window($title) -ne $handle } 'dialog dismissal' | Out-Null
+    [VillageDesktop]::Click($handle,$button)
+    Start-Sleep -Milliseconds 300
+    if ([VillageDesktop]::Window($title) -eq $handle -and [VillageDesktop]::Text($handle) -match $match) {
+        $action = if ($button -eq 6) {'%y'} elseif ($button -eq 7) {'%n'} else {'{ENTER}'}
+        $wsh = New-Object -ComObject WScript.Shell
+        if ($wsh.AppActivate($title)) { $wsh.SendKeys($action) }
+    }
+    Wait-For {
+        $current = [VillageDesktop]::Window($title)
+        $current -eq [IntPtr]::Zero -or $current -ne $handle -or [VillageDesktop]::Text($current) -notmatch $match
+    } 'dialog dismissal' 8 | Out-Null
 }

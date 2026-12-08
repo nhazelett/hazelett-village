@@ -89,5 +89,11 @@ try {
     foreach ($n in 2,3,4) {Close-Player $n}
     Write-Output 'Menu displayed v0.1.6 after host closed.'
 } finally {
-    if (Test-Path "$build\logs") { Copy-Item -LiteralPath "$build\logs" -Destination "$out\sessions" -Recurse -Force }
+    Write-Output "Observed stages: $((Get-ChildItem $out -Filter '*.json').Name -join ', ')"
+    if (Test-Path "$build\logs") {
+        foreach ($path in (Get-ChildItem "$build\logs\*\instance-*.log")) {
+            Write-Output "$($path.Directory.Name)/$($path.Name)"
+            Get-Content -LiteralPath $path.FullName | Select-String 'Acceptance |ERROR|WARN|GPU=|FPS=' | Select-Object -Last 12 | ForEach-Object {Write-Output $_.Line}
+        }
+        Copy-Item -LiteralPath "$build\logs" -Destination "$out\sessions" -Recurse -Force }
 }
