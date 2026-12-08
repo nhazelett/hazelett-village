@@ -1,0 +1,17 @@
+Hazelett Village
+
+Unzip the download first. Keep the files together. Double-click Play 4 Local to start.
+
+Play 4 Local.bat opens four windows. Player 1 hosts the family world.
+Play 2 Local.bat opens two windows for a smaller game.
+Join Local.bat opens the next free player window. If Player 3 leaves a full game, this brings Player 3 back where they stood.
+Open Logs.bat opens the newest session folder and selects latest-session.zip.
+Update Game.bat installs the newest Windows build from Downloads. The first time, extract the ZIP and run Update Game from the extracted folder. Leave the ZIP in Downloads. Next time, just download the new ZIP and use the Update Game desktop shortcut. It keeps your game in Documents\Hazelett Village\Game.
+
+Click the window you want to play. Move the mouse to look around.
+W walks forward, S walks back, and A and D step left and right.
+Hold Shift while moving to run. Press Space to jump.
+Press Esc to free the mouse and switch windows. Click Resume to play again.
+Close Player 1's window to save and end the session. Close the other windows, then use Play 4 Local again to pick up where you left off.
+
+If something breaks, double-click Open Logs and send Claude the selected latest-session.zip. Tell Claude which player you were and what you did just before the problem.

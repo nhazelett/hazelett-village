@@ -55,9 +55,12 @@ function Get-ActiveSession {
 function Save-LatestLogs {
     $directory = Get-Sessions | Sort-Object Name -Descending | Select-Object -First 1
     if (!$directory) { throw 'No game session has written logs yet.' }
-    $worldEvents = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett\events.jsonl'
-    if ([IO.File]::Exists($worldEvents)) {
-        Copy-Item -LiteralPath $worldEvents -Destination (Join-Path $directory.FullName 'events.jsonl') -Force
+    $world = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett'
+    foreach ($name in 'world.json', 'events.jsonl') {
+        $sourcePath = Join-Path $world $name
+        if ([IO.File]::Exists($sourcePath)) {
+            Copy-Item -LiteralPath $sourcePath -Destination (Join-Path $directory.FullName $name) -Force
+        }
     }
     $root = $directory.Parent.FullName
     $zipPath = Join-Path $root 'latest-session.zip'
@@ -68,7 +71,7 @@ function Save-LatestLogs {
         try {
             $zip = [IO.Compression.ZipArchive]::new($stream, 'Create')
             try {
-                foreach ($file in (Get-ChildItem -LiteralPath $directory.FullName -File -Recurse)) {
+                foreach ($file in (Get-ChildItem -LiteralPath $directory.FullName -File | Where-Object { $_.Name -match '^instance-[1-4]\.log$' -or $_.Name -in 'events.jsonl','world.json' })) {
                     $name = $file.FullName.Substring($directory.FullName.Length + 1).Replace('\','/')
                     $source = Open-SharedRead $file.FullName
                     try {
@@ -81,9 +84,11 @@ function Save-LatestLogs {
         if ([IO.File]::Exists($zipPath)) { [IO.File]::Replace($tempZip, $zipPath, [NullString]::Value) }
         else { [IO.File]::Move($tempZip, $zipPath) }
     } finally { if ([IO.File]::Exists($tempZip)) { [IO.File]::Delete($tempZip) } }
-    Write-Output "Saved $zipPath from $($directory.Name)"
+    $sessionZip = Join-Path $directory.FullName 'latest-session.zip'
+    Copy-Item -LiteralPath $zipPath -Destination $sessionZip -Force
+    Write-Output "Saved $sessionZip"
     if (!$NoOpen) {
-        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $root + '"')
+        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('/select,"' + $sessionZip + '"')
     }
 }
 

@@ -9,9 +9,11 @@ func _initialize() -> void:
 	run.call_deferred()
 
 
-func launch(slot: int) -> void:
+func launch(slot: int, rejoin := false) -> void:
 	var args := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"res://tests/network/peer_probe.tscn", "--", "--instance=%d" % slot, "--autojoin", "--session=" + session])
+	if rejoin:
+		args.append("--verify-rejoin")
 	children.append(OS.create_process(OS.get_executable_path(), args))
 
 
@@ -49,7 +51,11 @@ func run_round(stage: String) -> bool:
 	await create_timer(1.5).timeout
 	launch(4)
 	var deadline := Time.get_ticks_msec() + 55000
+	var needs_rejoin := stage == "move"
 	while Time.get_ticks_msec() < deadline:
+		if needs_rejoin and [1, 2, 4].all(func(n: int) -> bool: return FileAccess.file_exists(round_dir.path_join("removed-%d.json" % n))):
+			launch(3, true)
+			needs_rejoin = false
 		if children.all(func(pid: int) -> bool: return pid <= 0 or not OS.is_process_running(pid)):
 			break
 		await create_timer(0.2).timeout
@@ -69,6 +75,8 @@ func run_round(stage: String) -> bool:
 		var done := FileAccess.file_exists(round_dir.path_join("done-%d.json" % slot))
 		var check := "restored" if stage == "restart" else "converged"
 		var seen := FileAccess.file_exists(round_dir.path_join("%s-%d.json" % [check, slot]))
+		if stage == "move":
+			seen = seen and FileAccess.file_exists(round_dir.path_join("rejoined-%d.json" % slot))
 		var log_text := FileAccess.get_file_as_string(round_dir.path_join(log_name))
 		var clean := not log_text.is_empty() and not log_text.contains("[ERROR]")
 		if stage == "move" and slot == 1:
