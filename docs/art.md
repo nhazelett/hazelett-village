@@ -1,10 +1,10 @@
 # Art track
 
-Runs alongside the gameplay milestones. Visual standard: `docs/concept.png`. Original assets only (no ripped or third-party packs unless Nick approves).
+Runs alongside the gameplay milestones. Visual standard: `docs/concept.png`. No ripping from other games. Free public-domain (CC0) packs are allowed. Every asset, tool and library must allow commercial use (the game may be sold someday). Record the source and license of every third-party asset in `art/CREDITS.md`.
 
 ## Sources
 - **Buildings, props, nature:** scripted Blender (Python). Chunky low-poly, flat colors. Scripts live in the repo so sets can be rebuilt.
-- **Characters, animals, monsters:** AI 3D generation (Meshy or Tripo, chosen after a test) from our own concept art and prompts, cleaned up in Blender to the style.
+- **Characters, animals, monsters:** start with CC0 packs that match the chunky low-poly look (e.g. Quaternius characters + Universal Animation Library, CC0, Godot-tested). A paid AI 3D tool (Meshy front-runner, ~$20/mo approved in principle) only for custom pieces like the beast, and only after M1 proves movement and controls.
 - **Style kit:** one shared palette texture, flat shading, warm point lights, dusk sky and fog in Godot. Everything uses it.
 
 ## Characters

@@ -12,7 +12,7 @@ Family co-op survival and village-building game for up to 4 players. Not for sal
 2. Never call something working unless it was run. Every PR says what was run and attaches the logs.
 3. Host-authoritative multiplayer and save/load are not optional for any feature. A feature isn't done until it syncs to 4 players and survives a save/reload.
 4. Every meaningful player action writes to the event log (`events.jsonl`). Its format is a versioned contract.
-5. Original assets only. Placeholder block art until the art track delivers.
+5. No assets ripped from other games. CC0 packs are fine; everything must allow commercial use. Log third-party sources in `art/CREDITS.md`. Placeholder block art until the art track delivers.
 6. Godot version is pinned (see `docs/milestones/M1.md`). Don't upgrade without Fable.
 7. Tests run headless in CI on every PR. Don't skip or disable tests to get green.
 
