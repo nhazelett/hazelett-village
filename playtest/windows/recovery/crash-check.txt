@@ -1,0 +1,2 @@
+Interrupted at the flushed temp file; primary and backup hashes unchanged. Stock host loaded the primary and backed up the same bytes.
+Crash evidence: C:\Users\nickh\Documents\Codex\2026-12-08\new-chat\work\village-m15\qa\crash-c6fd93c1
