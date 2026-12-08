@@ -86,10 +86,45 @@ function Save-LatestLogs {
     } finally { if ([IO.File]::Exists($tempZip)) { [IO.File]::Delete($tempZip) } }
     $sessionZip = Join-Path $directory.FullName 'latest-session.zip'
     Copy-Item -LiteralPath $zipPath -Destination $sessionZip -Force
-    Write-Output "Saved $sessionZip"
-    if (!$NoOpen) {
-        Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('/select,"' + $sessionZip + '"')
+    return $sessionZip
+}
+
+function Show-SessionFolder($zipPath) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class VillageLogFolder {
+    [DllImport("shell32.dll", CharSet=CharSet.Unicode)]
+    static extern int SHParseDisplayName(string name, IntPtr context, out IntPtr item, uint flags, IntPtr attributes);
+    [DllImport("shell32.dll")]
+    static extern int SHOpenFolderAndSelectItems(IntPtr item, uint count, IntPtr children, uint flags);
+    public static bool Show(string path) {
+        IntPtr item;
+        if (SHParseDisplayName(path, IntPtr.Zero, out item, 0, IntPtr.Zero) < 0) return false;
+        try { return SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0) >= 0; }
+        finally { Marshal.FreeCoTaskMem(item); }
     }
+}
+'@
+    if ([VillageLogFolder]::Show($zipPath)) { return }
+
+    # Windows can deny an Explorer window on managed desktops. Open the same folder in a file browser.
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog = New-Object Windows.Forms.OpenFileDialog
+    try {
+        $dialog.Title = 'Hazelett Village - Session logs'
+        $dialog.AutoUpgradeEnabled = $false
+        $dialog.InitialDirectory = [IO.Path]::GetDirectoryName($zipPath)
+        $dialog.FileName = [IO.Path]::GetFileName($zipPath)
+        $dialog.Filter = 'All files (*.*)|*.*'
+        if ($dialog.ShowDialog() -eq 'OK') {
+            if ([IO.Path]::GetExtension($dialog.FileName) -in '.log','.jsonl','.json') {
+                Start-Process notepad.exe -ArgumentList ('"' + $dialog.FileName + '"')
+            } elseif ([IO.Path]::GetExtension($dialog.FileName) -eq '.zip') {
+                Invoke-Item -LiteralPath $dialog.FileName
+            }
+        }
+    } finally { $dialog.Dispose() }
 }
 
 function Wait-HostReady($process, $session) {
@@ -202,11 +237,15 @@ try {
         try { $locked = $mutex.WaitOne(60000) } catch [Threading.AbandonedMutexException] { $locked = $true }
         if (!$locked) { throw 'Another launcher is still starting a session.' }
         try {
-            if ($Action -eq 'Logs') { Save-LatestLogs } else { Start-Players }
+            if ($Action -eq 'Logs') { $sessionZip = Save-LatestLogs } else { Start-Players }
         } finally { $mutex.ReleaseMutex() }
     } finally {
         $mutex.Dispose()
         Watch-Players
+    }
+    if ($Action -eq 'Logs') {
+        Write-Output "Saved $sessionZip"
+        if (!$NoOpen) { Show-SessionFolder $sessionZip }
     }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)

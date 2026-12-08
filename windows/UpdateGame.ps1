@@ -116,6 +116,13 @@ function Install-Game($folders) {
                 $moved += $entry.Name
             }
         }
+        if (![IO.Directory]::Exists($old)) {
+            # The family may have already played from their first extracted copy.
+            $looseLogs = Join-Path $PSScriptRoot 'logs'
+            if (Test-Path -LiteralPath $looseLogs -PathType Container) {
+                Copy-Item -LiteralPath $looseLogs -Destination (Join-Path $new 'logs') -Recurse
+            }
+        }
         Move-Folder $new $game
         $published = $true
         Write-GameShortcuts $folders.Desktop $game

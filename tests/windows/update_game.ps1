@@ -23,6 +23,8 @@ if ($PreviousBuild) {
 $zip = Join-Path $folders.Downloads 'Hazelett-Village-Windows-x64.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($oldBuild,$zip)
 [IO.Compression.ZipFile]::ExtractToDirectory($zip,$unpacked)
+$looseSession = (New-Item -ItemType Directory -Force (Join-Path $unpacked 'logs\first-evening')).FullName
+[IO.File]::WriteAllText((Join-Path $looseSession 'instance-1.log'),'first evening')
 . (Join-Path $unpacked 'UpdateGame.ps1')
 
 function Check($ok,$message) { if (!$ok) { throw $message } }
@@ -39,6 +41,7 @@ function Verify-Links {
 Check (!(Get-Process -Name 'Hazelett Village' -ErrorAction SilentlyContinue)) 'This test needs its own Windows game session.'
 Check ((Install-Game $folders) -eq 'Updated to v0.1.5') 'First install failed'
 Verify-Links
+Check ([IO.File]::ReadAllText((Join-Path $game 'logs\first-evening\instance-1.log')) -eq 'first evening') 'First-install logs missing'
 Check (!(Test-Path $zip)) 'Used ZIP survived first install'
 Write-Output 'First install from an extracted copy and all four shortcut targets passed.'
 
