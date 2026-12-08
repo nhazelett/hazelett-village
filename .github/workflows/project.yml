@@ -105,28 +105,10 @@ jobs:
             if (!$lines) { throw "Empty log for Player $n" }
             $prefix = "^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z \[(INFO|WARN|ERROR)\] \[instance=$n\] "
             if ($lines -notmatch $prefix) { throw "Malformed log line for Player $n" }
-            foreach ($required in @('godot=4\.6\.1-stable', "Parsed instance=$n autojoin=true session=$($session.Name)$", "Window title: Hazelett Village - Player $n$", 'FPS=\d+ 'Shutdown$')) {
+            foreach ($required in @('godot=4\.6\.1-stable', "Parsed instance=$n autojoin=true session=$($session.Name)$", "Window title: Hazelett Village - Player $n$", 'FPS=\d+$', 'Movement RPCs peer=\d+ submit_move=[1-9]\d* world_poses=[1-9]\d*', 'Shutdown$')) {
               if (!($lines -match $required)) { throw "Player $n log missing $required" }
             }
             if ($lines -match 'RPC (submit_move|world_poses) (send|receive) peer=') { throw "Player $n logged individual movement packets" }
-            if ($lines -match '\[ERROR\]') { throw "Player $n logged an error" }
-          }
-          & ".\build\Open Logs.bat" -NoOpen
-          if ($LASTEXITCODE -ne 0) { throw "Open Logs exited with $LASTEXITCODE" }
-          Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath unpacked
-          foreach ($log in $logs) {
-            if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked $log.Name)).Hash) { throw 'ZIP contents differ' }
-          }
-
-      - name: Attach Windows launch log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Windows-launch-log
-          path: build/logs/
-, 'Movement RPCs peer=\d+ submit_move=[1-9]\d* world_poses=[1-9]\d*', 'Shutdown$')) {
-              if (!($lines -match $required)) { throw "Player $n log missing $required" }
-            }
             if ($lines -match '\[ERROR\]') { throw "Player $n logged an error" }
           }
           & ".\build\Open Logs.bat" -NoOpen
