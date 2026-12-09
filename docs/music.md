@@ -14,5 +14,6 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Village - Day | Morning in Hazelett | draft | 1958cec0-34f4-4399-91b5-f3c36f34390c, 7880ec1b-60b9-4a22-9de1-2b857a12c50a |
 | Run - Whisperwood Boss | The Old Stump Wakes | draft | 3e14f8d3-6b55-40d5-8af2-0cf8206235ad, 28fe467c-58c7-4bb9-963f-834640c67d42 |
 | Moment - Ceremony (Mayor's welcome, homestead) | A Place to Call Your Own | draft | 75f62ae7-1fea-42a5-9eb5-ba6a397bdb26, a587fee0-f895-414d-8a22-b2d1eac6c963 |
+| Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | draft | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
 
 Music layers: village day (mostly ambience + occasional soft cues), village night (campfire band, positional, ~150 m), exploring (sparse, swells on discovery), runs (adaptive explore/combat + boss themes), moments (ceremonies, wagon, magic moments, run complete). Same instrument family everywhere; quote "Hearth of Hazelett" melodies.
