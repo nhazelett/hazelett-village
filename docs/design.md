@@ -38,3 +38,10 @@ Magic moments will later be recorded and re-watched at the campfire as in-engine
 - World changes and effects are host events with a timestamp (tree felled, rock mined, effect spawned), never hidden local-only state.
 - Player pose and animation state stay compact and serializable (they already sync at 20 Hz), so the host can later keep a rolling 30 s buffer.
 No replay code is needed yet; just don't build systems that can't be replayed from events plus poses.
+
+## Village layout (Nick, 2026-12-09) - input for M4 building
+- Building is allowed only inside the village area (one named place, about 120-150 m across at start, spanning several 32 m grid sectors).
+- Rings around the campfire: town center with reserved lots only the game or DM drops fill; market street lots for player storefronts; homestead plots (one claim per player); village edge for fields, pens, workshops.
+- Boundary stones, earned at milestones, widen the buildable area outward.
+- Snap pieces paid from the shared stockpile, full refund on pickup, no collapse. Height by material tier (wood ~2 floors, timber ~3, stone higher). Optional naming of buildings with a crafted tool.
+- Villagers (later) move into player-built homes, run storefronts, path on player roads and step aside from build ghosts. Keep the village area data-driven so it can grow.
