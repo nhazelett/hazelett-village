@@ -26,6 +26,9 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Install pinned GodotSteam GDExtension
+        run: python3 tools/install_godotsteam.py
+
       - name: Get GUT 9.6.1
         uses: actions/checkout@v4
         with:
