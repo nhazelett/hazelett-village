@@ -3,7 +3,8 @@ extends RefCounted
 const Slots = preload("res://network/player_slots.gd")
 const Events = preload("res://persistence/event_log.gd")
 const Movement = preload("res://world/movement.gd")
-const VERSION := 2
+const Registry = preload("res://world/world_registry.gd")
+const VERSION := 3
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -11,6 +12,7 @@ const INTERVAL_MS := 60000
 var directory: String
 var failure := ""
 var players: Dictionary = {}
+var object_changes: Dictionary = {}
 var created_at := ""
 var events := Events.new()
 var _previous := "" # Exact validated primary. Never back up a corrupt or unsupported file.
@@ -41,14 +43,13 @@ static func _number(value: Variant) -> bool:
 
 # v1 seat records have no Steam account information. Preserve their original keys.
 static func migrate(from_version: int, document: Dictionary) -> Dictionary:
-	match from_version:
-		1:
-			document["schema_version"] = VERSION
-			return document
-		VERSION:
-			return document
-		_:
-			return {}
+	if from_version not in [1, 2, VERSION]:
+		return {}
+	if from_version < 3:
+		document["object_changes"] = {}
+		document["schema_version"] = VERSION
+	return document
+
 
 
 func _read(path: String) -> Dictionary:
@@ -90,6 +91,9 @@ func _read(path: String) -> Dictionary:
 		if not record is Dictionary or not record.get("name") is String or not _valid_slot(record.get("slot")) or not record.get("color") is String:
 			result.error = "invalid player record for %s" % id
 			return result
+	if not Registry.valid_changes(data.get("object_changes")):
+		result.error = "invalid player world layer"
+		return result
 	result.data = data
 	return result
 
@@ -117,6 +121,7 @@ func open_world() -> bool:
 			continue
 		source = name
 		source_version = candidate.source_version
+		object_changes = candidate.data.object_changes
 		players = candidate.data.players
 		created_at = candidate.data.created_at
 		if name == "world.json":
@@ -168,7 +173,7 @@ func _stage(path: String, content: String) -> Error:
 func save(reason: String) -> bool:
 	var start := Time.get_ticks_usec()
 	var doc := {"schema_version": VERSION, "world": WORLD, "created_at": created_at,
-		"last_saved_at": Events.utc(), "players": players}
+		"last_saved_at": Events.utc(), "players": players, "object_changes": object_changes}
 	var content := JSON.stringify(doc, "\t", true, true) + "\n"
 	var bytes := content.to_utf8_buffer().size()
 	var path := directory.path_join("world.json")

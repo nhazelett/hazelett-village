@@ -49,7 +49,7 @@ func test_round_trip_includes_identity_pose_times_and_previous_good_bytes() -> v
 	assert_eq(int(store.players["local-2"].slot), 2)
 	assert_eq(store.spawn_pose("local-2", 2), Vector4(1, 1.2, 0, -1.25))
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(primary))
-	assert_eq(int(doc.schema_version), 2)
+	assert_eq(int(doc.schema_version), Store.VERSION)
 	assert_eq(doc.world, "hazelett")
 	assert_true(doc.last_saved_at.ends_with("Z"))
 
@@ -110,7 +110,7 @@ func test_newer_schema_refused_without_changing_either_file_or_events() -> void:
 	var backup := FileAccess.get_file_as_string(primary)
 	put(primary + ".bak", backup)
 	var history := FileAccess.get_file_as_string(folder.path_join("events.jsonl"))
-	var future := '{"schema_version":3,"future_field":true}'
+	var future := '{"schema_version":4,"future_field":true}'
 	put(primary, future)
 	assert_false(restart())
 	assert_true(store.failure.contains("newer than supported"))
@@ -143,7 +143,7 @@ func test_event_lines_are_flushed_append_only_and_conform_to_v1() -> void:
 	var history := FileAccess.get_file_as_string(path)
 	assert_true(history.begins_with(prefix))
 	var verbs := []
-	var iso := RegEx.create_from_string("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
+	var iso := RegEx.create_from_string("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$")
 	for line in history.split("\n", false):
 		var row: Variant = JSON.parse_string(line)
 		assert_true(row is Dictionary)
@@ -171,7 +171,7 @@ func test_v1_migration_preserves_local_and_unidentified_online_records_and_origi
 	put(primary, old)
 	assert_true(store.open_world())
 	var updated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(primary))
-	assert_eq(int(updated.schema_version), 2)
+	assert_eq(int(updated.schema_version), Store.VERSION)
 	assert_eq(updated.created_at, "2026-12-01T10:00:00Z")
 	var original: Dictionary = JSON.parse_string(old)
 	assert_eq(updated.players, original.players)
@@ -196,5 +196,19 @@ func test_migrate_v1_backup_after_corrupt_primary_keeps_good_v1_backup() -> void
 	assert_true(store.open_world())
 	assert_eq(FileAccess.get_file_as_string(primary + ".bak"), good)
 	var updated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(primary))
-	assert_eq(int(updated.schema_version), 2)
+	assert_eq(int(updated.schema_version), Store.VERSION)
 	assert_eq(store.spawn_pose("local-2", 2), Vector4(1, 1.2, 0, -1.25))
+
+
+func test_v2_upgrades_with_empty_world_changes_and_keeps_v2_backup() -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	var old := JSON.stringify({"schema_version": 2, "world": Store.WORLD, "created_at": "original",
+		"last_saved_at": "previous", "players": {"local-2": player(), "76561198000000002": player()}})
+	put(primary, old)
+	assert_true(store.open_world())
+	var updated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(primary))
+	assert_eq(int(updated.schema_version), 3)
+	assert_eq(updated.object_changes, {})
+	assert_eq(updated.players, JSON.parse_string(old).players)
+	assert_eq(updated.created_at, "original")
+	assert_eq(FileAccess.get_file_as_string(primary + ".bak"), old)

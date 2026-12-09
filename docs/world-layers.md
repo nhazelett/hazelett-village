@@ -1,0 +1,58 @@
+# World layers and sectors
+
+The origin of Hazelett Village is the campfire. Sector 1, **Campfire Clearing**, spans `[-16, 16)` metres on both X and Z. The HUD shows the sector under the local player. North is negative Z. Walking just north of Z = −16 takes you to Pinehollow.
+
+## How a world opens
+
+| Order | Source | Contents |
+| --- | --- | --- |
+| 1 | `game/world/data/sectors.json` and `clearing.json` | The fixed grid and the original placed objects for this build. |
+| 2 | `game/world/data/drops/*.json` | The host's authored additions, changes and removals. Files run in case-sensitive filename order, then in array order. Use zero-padded prefixes such as `010-` and `020-`. |
+| 3 | `user://worlds/hazelett/world.json` → `object_changes` | The player's edits by stable ID. The host keeps character records separately in `players`. |
+
+The shipped drops folder starts empty of JSON files. The host validates the layers before opening the world. A malformed placement, unknown sector, duplicate addition or edit to a missing ID in a drop stops loading and identifies the problem. A joining guest uses the base data in the same game build and receives the host's ordered drop operations and sparse player layer in its reliable registration reply. Later edits arrive as host events on that same channel.
+
+## Sector and placement data
+
+Each sector row has a unique positive `number`, a display `name`, and a unique integer `cell` in `[x,z]` order. Each cell is 32 m wide. Find its coordinates with `floor((x + 16) / 32)` and `floor((z + 16) / 32)`. Y has no effect. A point beyond the named grid has no sector. The grid covers the playable ground and the outer trees.
+
+Each base placement has a permanent `id`, a `kind` and a three-number world-space `pos` in metres, in X, Y, Z order. IDs use up to 80 lowercase ASCII letters, digits, hyphens or underscores. Keep an ID when moving an object or changing its appearance. Save files, collision hits and events all use that ID. Sector membership comes from the resolved position, including after a move.
+
+| Field | Values |
+| --- | --- |
+| `kind` | `pine`, `boulder`, `campfire` or `crate` |
+| `pos` | `[x,y,z]` at the object's base |
+| `yaw` | Rotation about Y in radians. Default 0. |
+| `scale` | Positive uniform scale. Default 1. |
+| `variant` | Pine silhouette 0, 1 or 2. Default 0. |
+
+Grass, path gravel, hills and the stones in the fire ring are scenery. The complete campfire has one ID. Pines and boulders retain individual IDs and collision shapes while sharing mesh batches.
+
+## Example DM drop
+
+Save the following as `game/world/data/drops/010-trail-marker.json` before building. It places a crate, removes one pine and moves a boulder. Use unique IDs for new objects and keep filenames unchanged once a world depends on their order.
+
+```json
+{
+  "format": 1,
+  "ops": [
+    {"op": "add", "id": "trail-crate", "fields": {"kind": "crate", "pos": [2, 0, -2]}},
+    {"op": "remove", "id": "pine-001"},
+    {"op": "change", "id": "stone-01", "fields": {"pos": [1, 0, -1], "yaw": 0.5}}
+  ]
+}
+```
+
+`add` requires an unused ID and a complete placement. `change` overlays only the supplied fields onto an existing placement. `remove` takes an existing ID and no fields. Drops address stable IDs directly even when an earlier drop moved the object to another sector.
+
+## Saved changes and replay
+
+Save schema 3 adds `object_changes`. A v2 world upgrades with an empty object layer and retains all character records. The existing atomic save path keeps the previous good file as a backup. A save after removing one pine contains this layer:
+
+```json
+{"object_changes":{"pine-001":{"op":"remove"}}}
+```
+
+Player additions store their complete placement. Changes to authored objects store only fields that differ from the resolved base plus drops. Reverting the last difference clears that ID's edit. Adding and then removing a new object also clears its edit. If later content retires an authored ID, its saved change or removal stays dormant. A player addition takes precedence if a later drop uses its ID.
+
+Gameplay calls the host's `NetTransport.change_world_object(actor, id, edit)` after validating the action. The host prepares a single UTC-timestamped row, flushes it to `events.jsonl`, applies it to the registry and delivers the same row to connected guests. A rejected edit produces no event. `target` is the permanent ID, `pos` and `details.sector` identify the location, and `details.object` holds the resolved placement after the edit or an empty object for a removal. An observer can apply these rows in file order to the same starting world. A late join or restart reconstructs the current world directly from its layers. [Event log contract](event-log.md)

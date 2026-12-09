@@ -153,7 +153,7 @@ jobs:
             if (!$lines) { throw "Empty log for Player $n" }
             $prefix = "^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z \[(INFO|WARN|ERROR)\] \[instance=$n\] "
             if ($lines -notmatch $prefix) { throw "Malformed log line for Player $n" }
-            foreach ($required in @("game=$([regex]::Escape($version)) ", 'godot=4\.6\.1-stable', "Parsed instance=$n autojoin=true session=$($session.Name)$", "Window title: Hazelett Village - Player $n$", 'FPS=\d+$', 'Movement RPCs peer=\d+ submit_move=[1-9]\d* world_poses=[1-9]\d*', 'Shutdown$')) {
+            foreach ($required in @("game=$([regex]::Escape($version)) ", 'godot=4\.6\.1-stable', "Parsed instance=$n autojoin=true session=$($session.Name)$", "Window title: Hazelett Village - Player $n$", 'FPS=\d+$', 'World registry (loaded|joined) objects=[1-9]\d* drops=\d+ changes=\d+', 'Movement RPCs peer=\d+ submit_move=[1-9]\d* world_poses=[1-9]\d*', 'Shutdown$')) {
               if (!($lines -match $required)) { throw "Player $n log missing $required" }
             }
             if ($lines -match 'RPC (submit_move|world_poses) (send|receive) peer=') { throw "Player $n logged individual movement packets" }

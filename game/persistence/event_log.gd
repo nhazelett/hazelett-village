@@ -17,13 +17,23 @@ func open(path: String) -> Error:
 	return OK
 
 
-func append(actor: String, verb: String, target: String, pos: Variant, details: Dictionary) -> void:
-	var row := {"v": VERSION, "ts": utc(), "game_day": 0, "actor": actor, "verb": verb,
+static func row(actor: String, verb: String, target: String, pos: Variant, details: Dictionary) -> Dictionary:
+	var ms := floori(Time.get_unix_time_from_system() * 1000.0)
+	var stamp := "%s.%03dZ" % [Time.get_datetime_string_from_unix_time(floori(ms / 1000.0)), ms % 1000]
+	return {"v": VERSION, "ts": stamp, "game_day": 0, "actor": actor, "verb": verb,
 		"target": target, "pos": pos, "details": details}
-	var written := _file.store_line(JSON.stringify(row, "", false, true))
+	
+func append(actor: String, verb: String, target: String, pos: Variant, details: Dictionary) -> void:
+	write(row(actor, verb, target, pos, details))
+
+
+func write(event: Dictionary) -> bool:
+	var written := _file.store_line(JSON.stringify(event, "", false, true))
 	_file.flush()
 	if not written or _file.get_error() != OK:
-		SessionLog.sink.write_line("ERROR", "Could not append event %s to %s." % [verb, _file.get_path()])
+		SessionLog.sink.write_line("ERROR", "Could not append event %s to %s." % [event.verb, _file.get_path()])
+		return false
+	return true
 
 
 func close() -> void:
