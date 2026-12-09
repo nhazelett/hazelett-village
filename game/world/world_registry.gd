@@ -3,7 +3,7 @@ extends RefCounted
 const ROOT := "res://world/data"
 const CELL_METRES := 32
 const KINDS := ["pine", "boulder", "campfire", "crate", "fallen_stick", "loose_stone", "building"]
-const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open","builder","paid"]
+const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open","builder","paid","up","supports"]
 const VERBS := {"add": "object_added", "change": "object_changed", "remove": "object_removed"}
 const Events = preload("res://persistence/event_log.gd")
 
@@ -89,6 +89,14 @@ static func _fields_ok(fields: Variant, full: bool) -> bool:
 					return false
 			"piece":
 				if not value is String or not Build.catalog.pieces.has(value):
+					return false
+			"up":
+				if not value is Array or value.size() != 3 or not value.all(_number):
+					return false
+				if absf(Vector3(value[0], value[1], value[2]).length_squared() - 1.0) > 0.01 or value[1] < 0.49:
+					return false
+			"supports":
+				if not value is Array or value.size() > 8 or not value.all(_valid_id):
 					return false
 			"builder":
 				if not value is String or value.is_empty() or value.length() > 80:

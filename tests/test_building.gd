@@ -24,8 +24,8 @@ func placed(plan: Dictionary, id: String) -> Dictionary:
 	world.apply_event(row)
 	return world.objects[id]
 
-func test_all_eleven_prices_and_exact_original_refund() -> void:
-	assert_eq(Rules.catalog.pieces.size(), 11)
+func test_catalog_prices_and_exact_original_refund() -> void:
+	assert_eq(Rules.catalog.pieces.size(), 15)
 	var pile := {"wood":38,"stone":9}
 	for name: String in Rules.catalog.pieces:
 		var receipt: Dictionary = Rules.catalog.pieces[name].cost
@@ -37,7 +37,7 @@ func test_all_eleven_prices_and_exact_original_refund() -> void:
 func test_rotated_sockets_and_clearance_in_a_two_floor_cabin() -> void:
 	var tile := placed(Rules.snap("floor", origin, 0, {}),"tile")
 	var p := Rules.point(tile)
-	for name: String in ["wall","doorway","window","fence"]:
+	for name: String in ["wall","doorway","window"]:
 		var plan := Rules.snap(name, p + Vector3.BACK, 1, tile)
 		assert_almost_eq(Rules.point(plan), p + Vector3.RIGHT, Vector3.ONE * 0.001, name)
 		assert_eq(Rules.validate(plan, world, harvest, origin, []),"", name)
@@ -64,13 +64,13 @@ func test_rotated_sockets_and_clearance_in_a_two_floor_cabin() -> void:
 	assert_almost_eq(absf(angle_difference(opposite.yaw, slope.yaw)), PI, 0.001)
 	var stairs := Rules.snap("stairs", p + Vector3.RIGHT, 0, tile)
 	assert_eq(Rules.validate(stairs, world, harvest, origin, []),"")
-	var landing := Rules.snap("floor", Rules.point(stairs), 0, stairs)
+	var landing := Rules.snap("floor", Rules.point(stairs) + Vector3.RIGHT * 2 + Vector3.UP * Rules.STORY, 0, stairs)
 	assert_eq(landing.level, 1)
 	assert_almost_eq(Rules.point(landing), p + 6 * Vector3.RIGHT + Rules.STORY * Vector3.UP, Vector3.ONE * 0.001)
-	var upper := Rules.snap("floor", Rules.point(edge), 0, edge)
+	var upper := Rules.snap("floor", Rules.point(edge) + Vector3.UP * Rules.STORY, 0, edge)
 	assert_almost_eq(Rules.point(upper), p + Vector3.UP * Rules.STORY, Vector3.ONE * 0.001)
-	assert_eq(Rules.snap("floor", p, 0, Rules.snap("wall", p, 0, upper)).error,"Wood supports two floors")
-	for name: String in ["pillar","lantern"]:
+	assert_eq(Rules.snap("floor", p + Vector3.UP * Rules.STORY * 2, 0, Rules.snap("wall", p, 0, upper)).error,"Wood supports two floors")
+	for name: String in ["pillar"]:
 		var socket := Rules.snap(name, p, 0, tile)
 		assert_eq(Rules.validate(socket, world, harvest, origin, []),"", name)
 	assert_eq(Rules.point(Rules.snap("floor", p + Vector3.LEFT, 0, tile)), p + 2 * Vector3.LEFT)
@@ -87,7 +87,7 @@ func test_whole_footprint_zones_budget_overlap_and_players() -> void:
 	harvest.stockpile.wood = 2
 	placed(plan,"wall")
 	assert_eq(Rules.validate(plan, world, harvest, origin, []),"Space occupied")
-	var across := Rules.snap("fence", origin, 1, {})
+	var across := Rules.snap("window", origin, 1, {})
 	assert_eq(Rules.validate(across, world, harvest, origin, []),"Space occupied")
 
 func test_saved_open_door_and_floating_upper_floor_refund_after_restart() -> void:
@@ -98,7 +98,7 @@ func test_saved_open_door_and_floating_upper_floor_refund_after_restart() -> voi
 	var floor_record := placed(floor_plan,"lower")
 	var frame := placed(Rules.snap("doorway", origin + Vector3.BACK, 0, floor_record),"frame")
 	var door := placed(Rules.snap("door", Rules.point(frame), 0, frame),"door")
-	var upper := placed(Rules.snap("floor", Rules.point(frame), 0, frame),"upper")
+	var upper := placed(Rules.snap("floor", Rules.point(frame) + Vector3.UP * Rules.STORY, 0, frame),"upper")
 	world.apply_event(world.event_for("local-2","door", {"op":"change","fields":{"open":true}}))
 	world.apply_event(world.event_for("local-1","lower", {"op":"remove"}))
 	store.object_changes = world.changes
@@ -159,3 +159,102 @@ func test_saved_capsule_beside_a_floor_corner_is_clear() -> void:
 	var saved := Vector3(-1.331336, 0.779995, 7.327189)
 	assert_false(Rules.touches_player(tile, saved), "Preserve the host-accepted eight-player restart position")
 	assert_true(Rules.touches_player(tile, saved + Vector3(0.3, 0, -0.3)))
+
+const Placement = preload("res://world/build_placement.gd")
+
+func mount_fixture(record: Dictionary, id: String) -> StaticBody3D:
+	var body := Meshes.body(record)
+	add_child_autofree(body)
+	body.set_meta("world_id", id)
+	body.transform = Transform3D(Rules.basis_for(record), Rules.point(record))
+	return body
+
+func test_ground_aim_connects_panels_at_the_same_elevation() -> void:
+	var tile := placed(Rules.snap("floor", Vector3(8, 0, 10), 0, {}), "tile")
+	var p := Rules.point(tile)
+	for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		for distance: float in [1.03, 1.62, 2.81]:
+			var aim := p + side * distance
+			aim.y = Rules.Ground.height_at(aim.x, aim.z)
+			var extension := Rules.snap("floor", aim, 1, {}, world)
+			assert_eq(Rules.point(extension), p + side * 2)
+	var frame := placed(Rules.snap("wall", p + Vector3.BACK, 0, tile), "frame")
+	assert_eq(Rules.snap("floor", Rules.point(frame) + Vector3.UP * 0.85, 0, frame, world).level, 0)
+	assert_eq(Rules.snap("floor", Rules.point(frame) + Vector3.UP * 2.36, 0, frame, world).level, 1)
+	var stairs := Rules.snap("stairs", p + Vector3.RIGHT, 0, tile)
+	assert_eq(Rules.snap("floor", Rules.point(stairs), 0, stairs, world).level, 0)
+	assert_eq(Rules.snap("floor", Rules.point(stairs) + Vector3(1.9, 2.35, 0), 0, stairs, world).level, 1)
+
+func test_free_items_use_the_hit_surface_and_keep_their_continuous_rotation() -> void:
+	var ground := Rules.Ground.new()
+	add_child_autofree(ground)
+	var tile := placed(Rules.snap("floor", origin, 0, {}), "tile")
+	var tile_node := mount_fixture(tile, "tile")
+	var p := Rules.point(tile)
+	var yaw := 0.37
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := tile_node.get_world_3d().direct_space_state
+	for kind: String in ["lantern", "bench", "wood_crate", "gate", "fence"]:
+		var aim := p + Vector3(0.057, 0, -0.116)
+		var result := Placement.resolve(kind, aim, yaw, "tile", Vector3.UP, world, space)
+		assert_eq(result.error, "", kind)
+		assert_almost_eq(Rules.point(result), aim, Vector3.ONE * 0.002, kind)
+		assert_almost_eq(result.yaw, yaw, 0.00001)
+		assert_eq(result.supports, ["tile"])
+	var soil := Vector3(8.37, 0, 11.63)
+	soil.y = Rules.Ground.height_at(soil.x, soil.z)
+	var lamp := Placement.resolve("lantern", soil, yaw, "", Vector3.UP, world, space)
+	assert_eq(lamp.error, "")
+	assert_almost_eq(Rules.point(lamp), soil, Vector3.ONE * 0.002)
+	assert_gt((Rules.basis_for(lamp).y - Vector3.UP).length(), 0.02)
+	assert_ne(Placement.resolve("lantern", soil + Vector3.UP, yaw, "", Vector3.UP, world, space).error, "")
+	assert_ne(Placement.resolve("lantern", p, yaw, "", Vector3.UP, world, space).error, "")
+	assert_ne(Rules.validate(lamp, world, harvest, soil, [soil + Vector3.UP]), "")
+	var overhang := Placement.resolve("bench", p + Vector3.RIGHT * 0.85, 0, "tile", Vector3.UP, world, space)
+	assert_ne(overhang.error, "")
+	var record := placed(lamp, "light")
+	mount_fixture(record, "light")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	assert_ne(Placement.resolve("wood_crate", soil, 0, "", Vector3.UP, world, space).error, "")
+
+func test_hanging_lantern_requires_a_real_wall_or_beam_contact() -> void:
+	var wall := placed(Rules.snap("wall", origin, 0, {}), "wall")
+	var node := mount_fixture(wall, "wall")
+	var p := Rules.point(wall)
+	var ridge := placed({"piece":"ridge", "pos":[p.x + 3, p.y + 3, p.z], "yaw":0.0, "level":1, "error":""}, "beam")
+	mount_fixture(ridge, "beam")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := node.get_world_3d().direct_space_state
+	var nail := p + Vector3(0.35, 1.7, 0.07)
+	var lamp := Placement.resolve("hanging_lantern", nail, 0, "wall", Vector3.BACK, world, space)
+	assert_eq(lamp.error, "")
+	assert_almost_eq(Rules.point(lamp), nail, Vector3.ONE * 0.002)
+	assert_eq(lamp.supports, ["wall"])
+	assert_ne(Placement.resolve("hanging_lantern", nail + Vector3.BACK * 0.3, 0, "wall", Vector3.BACK, world, space).error, "")
+	var underside := Rules.point(ridge) + Vector3.DOWN * 0.02
+	var hanging := Placement.resolve("hanging_lantern", underside, 0.25, "beam", Vector3.DOWN, world, space)
+	assert_eq(hanging.error, "")
+	assert_eq(hanging.supports, ["beam"])
+
+func test_old_ground_and_wall_lanterns_bind_to_their_actual_supports() -> void:
+	var ground := Rules.Ground.new()
+	add_child_autofree(ground)
+	var wall := placed(Rules.snap("wall", origin, 0, {}), "old-wall")
+	mount_fixture(wall, "old-wall")
+	var p := Rules.point(wall)
+	var old := placed({"piece":"lantern", "pos":[p.x + 3, p.y, p.z], "yaw":0.0, "level":0}, "old-post")
+	var old_body := mount_fixture(old, "old-post")
+	var mounted := placed({"piece":"lantern", "pos":[p.x, p.y + 1.7, p.z + 0.32], "yaw":0.0, "level":0}, "old-hanging")
+	var mount_body := mount_fixture(mounted, "old-hanging")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := old_body.get_world_3d().direct_space_state
+	var standing := Placement.restore_item(old, old_body, world, space)
+	assert_false(standing.is_empty())
+	assert_almost_eq(Rules.point(standing).y, Rules.Ground.height_at(p.x + 3, p.z), 0.002)
+	var hanging := Placement.restore_item(mounted, mount_body, world, space)
+	assert_eq(hanging.get("piece"), "hanging_lantern")
+	assert_eq(hanging.get("supports"), ["old-wall"])

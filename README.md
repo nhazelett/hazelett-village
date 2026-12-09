@@ -20,7 +20,7 @@ For manual play, start one copy per player with a distinct `--instance=1` throug
 
 Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Every ten seconds, each connected copy logs per-peer round-trip ping, incoming movement packet loss and host corrections. Ping uses echoed timestamps and excludes the time spent waiting to send the echo. Loss counts missing sequence numbers in the incoming 20 Hz movement stream. Other remote calls are logged individually.
 
-## Play online with Steam friends (v0.3.0)
+## Play online with Steam friends (v0.3.1)
 
 Sign in to Steam and open Hazelett Village. Choose **Host Online** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
 

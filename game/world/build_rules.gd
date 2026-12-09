@@ -3,7 +3,7 @@ extends RefCounted
 const Ground = preload("res://world/ground.gd")
 const STORY := 2.4
 const REACH := 11.0
-const WALLS := ["wall", "doorway", "window", "fence"]
+const WALLS := ["wall", "doorway", "window"]
 static var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/building.json"))
 
 static func point(record: Dictionary) -> Vector3:
@@ -13,7 +13,42 @@ static func point(record: Dictionary) -> Vector3:
 static func direction(angle: float) -> Vector3:
 	return Vector3(roundf(sin(angle)), 0, roundf(cos(angle)))
 
-static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> Dictionary:
+static func is_item(piece: String) -> bool:
+	return catalog.pieces.has(piece) and catalog.pieces[piece].get("placement", "grounded") != "structural"
+
+static func basis_for(record: Dictionary) -> Basis:
+	var spin := Basis(Vector3.UP, record.yaw)
+	if not record.has("up"):
+		return spin
+	var up: Array = record.up
+	return Basis(Quaternion(Vector3.UP, Vector3(up[0], up[1], up[2]).normalized())) * spin
+
+# Look across the whole adjoining tile, including terrain hit just beyond a seam.
+static func adjoining_floor(aim: Vector3, registry) -> Dictionary:
+	var best := {}
+	var best_distance := INF
+	var best_id := ""
+	for id: String in registry.nearby(aim):
+		var tile: Dictionary = registry.objects[id]
+		if tile.get("piece") != "floor":
+			continue
+		var center := point(tile)
+		var dy := absf(center.y - aim.y)
+		if int(tile.level) > 0 and dy > STORY * 0.58:
+			continue
+		for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var socket := center + side * 2.0
+			var offset := aim - socket
+			if maxf(absf(offset.x), absf(offset.z)) > 1.12:
+				continue
+			var distance := offset.length_squared()
+			if distance < best_distance or (is_equal_approx(distance, best_distance) and id < best_id):
+				best_distance = distance
+				best_id = id
+				best = {"point":socket, "level":int(tile.level)}
+	return best
+
+static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary, registry = null) -> Dictionary:
 	var yaw := posmod(turn, 4) * PI / 2
 	var p := Vector3(snappedf(aim.x, 2), 0, snappedf(aim.z, 2))
 	p.y = Ground.height_at(p.x, p.z) + 0.18
@@ -26,10 +61,33 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> 
 	var edge := Vector3(signf(delta.x), 0, 0) if absf(delta.x) > absf(delta.z) else Vector3(0, 0, signf(delta.z))
 	if edge == Vector3.ZERO:
 		edge = Vector3.BACK
-	edge = edge.rotated(Vector3.UP, yaw).round()
+	if piece != "floor":
+		edge = edge.rotated(Vector3.UP, yaw).round()
 	if parent != "":
 		level = int(anchor.level)
-	if anchor.is_empty() and piece in ["door","ridge","roof"]:
+	if is_item(piece):
+		error = "Aim at a supporting surface"
+	elif piece == "floor":
+		var wall_top := parent in WALLS and delta.y >= STORY - 0.35
+		var landing := parent == "stairs" and delta.dot(outward) >= 1.45 and delta.y >= STORY - 0.4
+		if parent == "floor":
+			p = a + edge * 2.0
+		elif wall_top:
+			p = a + Vector3.UP * STORY - outward.rotated(Vector3.UP, yaw).round()
+			level += 1
+		elif landing:
+			p = a + outward * 3 + Vector3.UP * STORY
+			level += 1
+		else:
+			level = 0
+			var neighbor := adjoining_floor(aim, registry) if registry else {}
+			if not neighbor.is_empty():
+				p = neighbor.point
+				level = neighbor.level
+			elif parent in WALLS:
+				p = a + outward * (1 if delta.dot(outward) >= 0 else -1)
+				level = int(anchor.level)
+	elif anchor.is_empty() and piece in ["door","ridge","roof"]:
 		error = "Aim at a doorway" if piece == "door" else "Aim at a wall top or roof edge"
 	elif piece == "door":
 		if parent == "doorway":
@@ -48,9 +106,7 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> 
 			error = "Aim at a sloped roof"
 	elif parent == "floor":
 		p = a
-		if piece == "floor":
-			p += edge * 2
-		elif piece in WALLS or piece == "stairs":
+		if piece in WALLS or piece == "stairs":
 			p += edge * (3 if piece == "stairs" else 1)
 			yaw = atan2(edge.x, edge.z)
 		elif piece == "pillar":
@@ -63,16 +119,8 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> 
 			outward = -outward.rotated(Vector3.UP, yaw).round()
 			p += outward
 			yaw = atan2(outward.x, outward.z)
-		elif piece == "floor":
-			p -= outward.rotated(Vector3.UP, yaw).round()
-			level += 1
-		elif piece == "lantern":
-			p += outward * 0.32 - Vector3.UP * 0.7
 		else:
 			level += 1
-	elif parent == "stairs" and piece == "floor":
-		p = a + outward * 3 + Vector3.UP * STORY
-		level += 1
 	elif parent != "":
 		error = "Aim at the ground or a matching socket"
 	if level > 1 or (piece == "stairs" and level >= 1):
@@ -95,12 +143,24 @@ static func boxes(piece: String, opened := false) -> Array:
 		"stairs": return [[Vector3(0, 1.10, 0), Vector3(1.92, 0.17, sqrt(16 + STORY * STORY)), -atan(STORY / 4)]]
 		"roof": return [[Vector3(0, 0.5, 0), Vector3(2, 0.12, sqrt(5.0)), -atan(0.5)]]
 		"ridge": return [[Vector3(0, 0.07, 0), Vector3(2, 0.18, 0.23), 0.0]]
-		"lantern": return [[Vector3(0, 0.28, 0), Vector3(0.3, 0.56, 0.3), 0.0]]
+		"lantern": return [[Vector3(0, 0.55, 0), Vector3(0.17, 1.1, 0.17), 0.0], [Vector3(0, 1.36, 0), Vector3(0.36, 0.56, 0.36), 0.0]]
+		"hanging_lantern":
+			return [[Vector3(0, -0.035, 0.15), Vector3(0.07, 0.07, 0.3), 0.0],
+				[Vector3(0, -0.45, 0.29), Vector3(0.36, 0.56, 0.36), 0.0]]
+		"gate":
+			var leaf := [Vector3(-0.74, 0.48, 0.74), Vector3(0.1, 0.78, 1.48), 0.0] if opened else [Vector3(0, 0.48, 0), Vector3(1.48, 0.78, 0.1), 0.0]
+			return [[Vector3(-0.86, 0.5, 0), Vector3(0.16, 1, 0.16), 0.0],
+				[Vector3(0.86, 0.5, 0), Vector3(0.16, 1, 0.16), 0.0], leaf]
+		"bench":
+			return [[Vector3(0, 0.46, 0), Vector3(1.64, 0.14, 0.48), 0.0],
+				[Vector3(-0.6, 0.2, 0), Vector3(0.2, 0.4, 0.42), 0.0],
+				[Vector3(0.6, 0.2, 0), Vector3(0.2, 0.4, 0.42), 0.0]]
+		"wood_crate": return [[Vector3(0, 0.39, 0), Vector3(0.96, 0.78, 0.76), 0.0]]
 	return []
 
 static func bounds(record: Dictionary) -> Array[AABB]:
 	var result: Array[AABB] = []
-	var root := Transform3D(Basis(Vector3.UP, record.yaw), point(record))
+	var root := Transform3D(basis_for(record), point(record))
 	for box: Array in boxes(record.piece, record.get("open", false)):
 		var tf := root * Transform3D(Basis(Vector3.RIGHT, box[2]), box[0])
 		result.append(tf * AABB(-box[1] / 2, box[1]))
@@ -122,19 +182,21 @@ static func zone(box: AABB) -> String:
 # The player is a vertical capsule. Its rounded ends and corners matter when
 # restoring a character standing next to a floor tile on uneven ground.
 static func touches_player(record: Dictionary, body: Vector3) -> bool:
-	var local := (body - point(record)).rotated(Vector3.UP, -float(record.yaw))
+	var inverse := basis_for(record).transposed()
+	var local := inverse * (body - point(record))
+	var vertical := inverse * Vector3.UP
 	for box: Array in boxes(record.piece, record.get("open", false)):
 		var half_size: Vector3 = box[1] / 2
 		var middle: Vector3 = local - box[0]
 		var pitch: float = box[2]
-		if is_zero_approx(pitch):
+		if is_zero_approx(pitch) and vertical.is_equal_approx(Vector3.UP):
 			var outside := (middle.abs() - half_size - Vector3.UP * 0.5).max(Vector3.ZERO)
 			if outside.length_squared() < 0.375 * 0.375:
 				return true
 		else:
 			# Distance from the capsule centerline to the pitched box is convex.
-			var start := (middle - Vector3.UP * 0.5).rotated(Vector3.RIGHT, -pitch)
-			var axis := Vector3.UP.rotated(Vector3.RIGHT, -pitch)
+			var start := (middle - vertical * 0.5).rotated(Vector3.RIGHT, -pitch)
+			var axis := vertical.rotated(Vector3.RIGHT, -pitch)
 			var lo := 0.0
 			var hi := 1.0
 			for i in 14:
@@ -151,12 +213,14 @@ static func touches_player(record: Dictionary, body: Vector3) -> bool:
 	return false
 
 # Inset the joint ends, then use the separating axes of each oriented pair.
-static func solids(record: Dictionary) -> Array:
+static func solids(record: Dictionary, tight := false) -> Array:
 	var result := []
-	var root := Transform3D(Basis(Vector3.UP, record.yaw), point(record))
+	var root := Transform3D(basis_for(record), point(record))
 	for box: Array in boxes(record.piece, record.get("open", false)):
 		var size: Vector3 = box[1]
 		var trim := Vector3(minf(0.145, size.x * 0.12), minf(0.09, size.y * 0.12), minf(0.145, size.z * 0.12))
+		if tight:
+			trim = Vector3.ONE * 0.003
 		var tf := root * Transform3D(Basis(Vector3.RIGHT, box[2]), box[0])
 		result.append([tf, size / 2 - trim])
 	return result
@@ -198,6 +262,7 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 		return "Move closer"
 	var volumes := bounds(plan)
 	var proposed := solids(plan)
+	var close_fit := solids(plan, true)
 	for box in volumes:
 		var error := zone(box)
 		if error != "":
@@ -207,15 +272,20 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 		if other.kind == "building":
 			if point(other).distance_to(p) < 0.15 and (other.piece == plan.piece or (other.piece in WALLS and plan.piece in WALLS)):
 				return "Space occupied"
+			if other.piece == "stairs" and plan.get("supports", []).has(id):
+				continue
 			if _wall_corner(plan, other) or _post_joint(plan, other) or _post_joint(other, plan):
 				continue
 			if p.distance_squared_to(point(other)) > 36:
 				continue
-			for b in solids(other):
-				for a in proposed:
+			var tight := is_item(plan.piece) or is_item(other.piece)
+			for b in solids(other, tight):
+				for a in (close_fit if tight else proposed):
 					if intersect_solids(a, b):
 						return "Space occupied"
 		elif other.kind in ["pine","boulder","crate","campfire"] and not gather.site_for(id, other).has("regrow_at"):
+			if plan.get("supports", []).has(id):
+				continue
 			var span := Vector3(0.56, 5.0, 0.56) if other.kind == "pine" else Vector3(1.5, 1.4, 1.5)
 			span *= float(other.scale)
 			var obstacle := AABB(point(other) - Vector3(span.x, 0, span.z) / 2, span)
