@@ -32,6 +32,7 @@ func connectP2P(_id: int, _port: int, _options: Dictionary) -> int:
 	_wire.peer_disconnected.connect(_disconnected)
 	if _wire.create_client("127.0.0.1", PORT) != OK:
 		return 0
+	_wire.get_peer(1).set_timeout(8, 1000, 4000)
 	_write(_wire.get_unique_id(), "socket", {"id": str(account)})
 	return 1
 

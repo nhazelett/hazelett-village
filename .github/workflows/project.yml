@@ -80,6 +80,15 @@ jobs:
             if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' "logs/steam-lobbies-$count.log"; then exit 1; fi
           done
 
+      - name: Four players on an impaired Steam test connection
+        env:
+          HV_TEST_PLAYERS: "4"
+          HV_TEST_STEAM_WIRE: "1"
+        run: |
+          export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/internet-shim"
+          godot --headless --path game --script res://tests/network/run_session.gd -- --internet-shim=150 2>&1 | tee logs/internet-shim.log
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/internet-shim.log; then exit 1; fi
+
       - name: Run a full eight-player world and measure the host
         env:
           HV_TEST_PLAYERS: "8"

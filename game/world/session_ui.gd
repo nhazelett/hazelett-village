@@ -10,9 +10,12 @@ var _prefs_path := ""
 var _default_name := ""
 var _last_departure := ""
 var _invite_id := 0
+signal leave_finished
+var _leaving := false
 
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	%Version.text = SessionLog.build_label
 	_slot = SessionLog.arguments.instance
 	name_field.focus_exited.connect(_remember_name)
@@ -20,7 +23,7 @@ func _ready() -> void:
 	NetTransport.hosted.connect(_enter_world)
 	NetTransport.joined.connect(_enter_world)
 	NetTransport.connect_failed.connect(_show_menu)
-	NetTransport.host_closed.connect(_show_menu.bind("Host closed the world."))
+	NetTransport.host_closed.connect(_show_menu)
 	NetTransport.player_disconnected.connect(_player_left)
 	NetTransport.player_connected.connect(_player_returned)
 	NetTransport.online_worlds.connect(_show_worlds)
@@ -163,7 +166,7 @@ func _invited(id: int) -> void:
 
 
 func _switch_world() -> void:
-	_leave()
+	await _leave()
 	_enter_lobby(_invite_id)
 
 
@@ -247,13 +250,20 @@ func _update_mouse() -> void:
 
 
 func _leave() -> void:
+	if _leaving:
+		await leave_finished
+		return
+	_leaving = true
+	await NetTransport.announce_close()
 	NetTransport.leave()
 	_show_menu("")
+	_leaving = false
+	leave_finished.emit()
 
 
 func _quit() -> void:
 	_remember_name()
-	NetTransport.leave()
+	await _leave()
 	get_tree().quit()
 
 

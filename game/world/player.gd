@@ -10,11 +10,8 @@ var stable_id: String
 var player_name: String
 var slot: int
 var peer_id: int
-var _from_position: Vector3
-var _to_position: Vector3
-var _from_yaw := 0.0
-var _to_yaw := 0.0
-var _blend := 1.0
+const PoseBuffer = preload("res://network/pose_buffer.gd")
+var _poses := PoseBuffer.new()
 var orbit: Orbit
 var controls_enabled := true
 var step_distance := 0.0
@@ -33,11 +30,7 @@ func configure(data: Dictionary) -> void:
 	set_multiplayer_authority(peer_id)
 	position = data.start
 	rotation.y = data.yaw
-	_from_yaw = rotation.y
-	_to_yaw = rotation.y
 	last_step_position = position
-	_from_position = position
-	_to_position = position
 	color = Color.from_string(data.color, Slots.color_for(slot))
 	$Name.text = player_name
 
@@ -111,20 +104,16 @@ func _process(delta: float) -> void:
 	if orbit or delta <= 0.0:
 		return
 	var previous := position
-	if _blend < 1.0:
-		_blend = minf(_blend + delta / NetTransport.SEND_INTERVAL, 1.0)
-		position = _from_position.lerp(_to_position, _blend)
-		rotation.y = lerp_angle(_from_yaw, _to_yaw, _blend)
+	if _poses.has_pose():
+		var pose := _poses.sample(Time.get_ticks_msec())
+		position = Vector3(pose.x, pose.y, pose.z)
+		rotation.y = pose.w
 	# Smooth frame-to-frame displacement across the existing 20 Hz pose stream.
 	_remote_velocity = _remote_velocity.lerp((position - previous) / delta, 1.0 - exp(-16.0 * delta))
 
 
-func receive_pose(next: Vector3, angle: float) -> void:
-	_from_position = position
-	_from_yaw = rotation.y
-	_to_position = next
-	_to_yaw = angle
-	_blend = 0.0
+func receive_pose(next: Vector3, angle: float, stamp: int, arrival: int) -> void:
+	_poses.push(stamp, arrival, next, angle)
 
 
 func correct_pose(next: Vector3, angle: float) -> void:
