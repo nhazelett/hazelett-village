@@ -5,6 +5,7 @@ const Movement = preload("res://world/movement.gd")
 const Ground = preload("res://world/ground.gd")
 const HORIZONTAL_LIMIT := maxf(Movement.WALK, Movement.RUN) * 1.18
 const VERTICAL_LIMIT := maxf(Movement.JUMP, Movement.FALL_LIMIT) * 1.18
+const SEND_INTERVAL := 1.0 / 20.0
 const JITTER_WINDOW := 0.5
 const FLOOR_SKIN := 0.15
 
@@ -13,6 +14,8 @@ var yaw := 0.0
 var _horizontal_credit := HORIZONTAL_LIMIT * JITTER_WINDOW
 var _vertical_credit := VERTICAL_LIMIT * JITTER_WINDOW
 var _last_ms: int
+var _clock_offset := 0
+var _clock_started := false
 
 
 func _init(start: Vector3, now_ms: int) -> void:
@@ -20,11 +23,18 @@ func _init(start: Vector3, now_ms: int) -> void:
 	_last_ms = now_ms
 
 
-func accept(next: Vector3, angle: float, now_ms: int, missed := 0) -> bool:
+func accept(next: Vector3, angle: float, now_ms: int, missed := 0, sent_ms := -1) -> bool:
+	# A delayed batch can reach the host in one frame. Space its samples on the sender's
+	# clock, anchored to the earliest transit observed. It can never advance past host time.
+	if sent_ms >= 0:
+		var offset := now_ms - sent_ms
+		_clock_offset = mini(_clock_offset, offset) if _clock_started else offset
+		_clock_started = true
+		now_ms = clampi(sent_ms + _clock_offset, _last_ms, now_ms)
 	var elapsed := maxf(0.0, (now_ms - _last_ms) / 1000.0)
 	_last_ms = now_ms
 	# Credit longer silences only when the movement stream skipped updates and host time elapsed.
-	var window := JITTER_WINDOW + minf(elapsed, missed * 0.05)
+	var window := JITTER_WINDOW + minf(elapsed, missed * SEND_INTERVAL)
 	_horizontal_credit = minf(_horizontal_credit + elapsed * HORIZONTAL_LIMIT, HORIZONTAL_LIMIT * window)
 	_vertical_credit = minf(_vertical_credit + elapsed * VERTICAL_LIMIT, VERTICAL_LIMIT * window)
 	if not next.is_finite() or not is_finite(angle):

@@ -20,10 +20,10 @@ const STEAM_APP_ID := 480
 const PORT := 27463
 const LOOPBACK := "127.0.0.1"
 const SERVER := 1
-const SEND_INTERVAL := 1.0 / 20.0
 const AUTOJOIN_MS := 20000
 const WorldSave = preload("res://persistence/world_save.gd")
 const MotionState = preload("res://network/motion_state.gd")
+const SEND_INTERVAL := MotionState.SEND_INTERVAL
 const PLAYER = preload("res://world/player.tscn")
 
 enum State { IDLE, LOBBY, CONNECTING, REGISTERING, HOST, CLIENT }
@@ -508,7 +508,7 @@ func submit_move(next: Vector3, yaw: float, timing: PackedInt64Array) -> void:
 	var link := _links[sender]
 	if not link.observe(timing, now):
 		return
-	if motion.accept(next, yaw, now, link.gap):
+	if motion.accept(next, yaw, now, link.gap, timing[1]):
 		_bodies[sender].receive_pose(next, motion.yaw, timing[1], now)
 	else:
 		link.corrections += 1

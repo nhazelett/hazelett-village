@@ -53,3 +53,13 @@ func test_lost_updates_allow_elapsed_run_distance_only_on_the_host_clock() -> vo
 	end.y = MotionState.Ground.height_at(end.x, end.z) + MotionState.Movement.HALF_HEIGHT
 	assert_false(motion.accept(end, 0, 1, 16))
 	assert_true(motion.accept(end, 0, 851, 16))
+
+
+func test_honest_movement_in_a_one_second_packet_burst_is_never_corrected() -> void:
+	var start := MotionState.Movement.spawn_position(2)
+	var motion := MotionState.new(start, 1000)
+	assert_true(motion.accept(start, 0, 1000, 0, 7000))
+	for step in range(1, 22):
+		var point := start + Vector3.LEFT * MotionState.Movement.RUN * step * MotionState.SEND_INTERVAL
+		point.y = MotionState.Ground.height_at(point.x, point.z) + MotionState.Movement.HALF_HEIGHT
+		assert_true(motion.accept(point, 0, 2100, 0, 7000 + step * 50))
