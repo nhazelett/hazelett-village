@@ -50,6 +50,7 @@ jobs:
       - name: Exercise offline Steam and local fallback
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/steam-offline-profile"
+          export HV_STEAM_PROBE_PROFILE="$XDG_DATA_HOME"
           godot --headless --path game --script res://tests/network/steam_offline.gd 2>&1 | tee logs/steam-offline.log
           grep -Fq 'PASS: native GodotSteam' logs/steam-offline.log
 
@@ -67,6 +68,14 @@ jobs:
         run: |
           export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/multiplayer-4"
           godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/multiplayer-4.log
+
+      - name: Run four players and a host restart through the Steam peer with simulated sockets
+        env:
+          HV_TEST_PLAYERS: "4"
+          HV_TEST_STEAM_WIRE: "1"
+        run: |
+          export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/steam-peer-loopback"
+          godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/steam-peer-loopback.log
 
       - name: Run a full eight-player world and measure the host
         env:
@@ -193,6 +202,7 @@ jobs:
         shell: pwsh
         run: |
           $env:APPDATA = Join-Path $env:RUNNER_TEMP steam-offline-profile
+          $env:HV_STEAM_PROBE_PROFILE = $env:APPDATA
           $probe = (Resolve-Path tests/network/steam_offline.gd).Path
           $out = (Resolve-Path build/logs).Path
           $env:HV_STEAM_PROBE_RESULT = Join-Path $out steam-export-result.txt

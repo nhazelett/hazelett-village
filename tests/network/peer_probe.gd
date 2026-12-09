@@ -3,6 +3,8 @@ extends Node
 # This scene adds an observer to the real main scene and drives its normal input actions.
 const Slots = preload("res://network/player_slots.gd")
 const ACTIONS := ["walk_left", "walk_right", "walk_forward", "walk_back"]
+const TestSteam = preload("res://tests/network/loopback_steam.gd")
+var key_format := "local-%d"
 var directory: String
 var slot: int
 var bodies: Node
@@ -25,12 +27,30 @@ var deadline: int
 
 
 func _enter_tree() -> void:
+	if OS.get_environment("HV_TEST_STEAM_WIRE") == "1":
+		SessionLog.arguments.autojoin = false
+		key_format = "online-slot-%d"
+		NetTransport._steam = TestSteam.new()
+		_start_online.call_deferred()
 	var expected := OS.get_environment("HV_TEST_USER_ROOT").replace("\\", "/").simplify_path()
 	var actual := ProjectSettings.globalize_path("user://").replace("\\", "/").simplify_path()
 	if not expected.is_empty() and not actual.begins_with(expected + "/"):
 		SessionLog.arguments.autojoin = false
 		push_error("Test user directory is not isolated: " + actual)
 		get_tree().quit(1)
+
+
+func _start_online() -> void:
+	NetTransport.hosted.connect(record.bind("entered"), CONNECT_ONE_SHOT)
+	NetTransport.joined.connect(record.bind("entered"), CONNECT_ONE_SHOT)
+	var menu := get_parent()
+	var select: OptionButton = menu.get_node("%Transport")
+	select.select(1)
+	select.item_selected.emit(1)
+	menu.get_node("%Address").text = str(TestSteam.HOST_ID)
+	# Separate family PCs all default to instance 1. Let the server allocate each guest's seat.
+	menu._slot = 1
+	menu.get_node("%Host" if slot == 1 else "%Join").pressed.emit()
 
 
 func _ready() -> void:
@@ -109,7 +129,7 @@ func _physics_process(_delta: float) -> void:
 		set_physics_process(false)
 		get_tree().quit(1)
 		return
-	var own := bodies.get_node_or_null("local-%d" % slot) as CharacterBody3D
+	var own := bodies.get_node_or_null(key_format % slot) as CharacterBody3D
 	match phase:
 		"restore":
 			if bodies.get_child_count() != player_count or not own or not own.is_on_floor():
@@ -137,7 +157,7 @@ func _physics_process(_delta: float) -> void:
 					if body.get_multiplayer_authority() != body.peer_id or body.get_node("Name").text != body.player_name:
 						return
 				screenshot("before")
-				departed_name = bodies.get_node("local-%d" % drop_slot).player_name
+				departed_name = bodies.get_node(key_format % drop_slot).player_name
 				record("ready", positions())
 				phase = "start"
 		"start":
@@ -207,7 +227,7 @@ func _physics_process(_delta: float) -> void:
 			if bodies.get_child_count() == player_count:
 				screenshot("after")
 				record("converged", positions())
-				corrected_target = bodies.get_node("local-%d" % player_count).position
+				corrected_target = bodies.get_node(key_format % player_count).position
 				phase = "check_correction"
 		"check_correction":
 			if all_recorded("converged"):
@@ -215,7 +235,7 @@ func _physics_process(_delta: float) -> void:
 					own.position.x += 14.0
 				phase = "corrected"
 		"corrected":
-			var distance: float = bodies.get_node("local-%d" % player_count).position.distance_to(corrected_target)
+			var distance: float = bodies.get_node(key_format % player_count).position.distance_to(corrected_target)
 			if slot == player_count:
 				if distance < 0.08:
 					record("corrected", positions()[own.name])
@@ -234,11 +254,11 @@ func _physics_process(_delta: float) -> void:
 				else:
 					phase = "removed"
 		"removed":
-			if bodies.get_child_count() == player_count - 1 and not bodies.has_node("local-%d" % drop_slot) and get_parent().get_node("%Notice").text == departed_name + " left":
+			if bodies.get_child_count() == player_count - 1 and not bodies.has_node(key_format % drop_slot) and get_parent().get_node("%Notice").text == departed_name + " left":
 				record("removed", positions())
 				phase = "rejoin"
 		"rejoin":
-			var returned := bodies.get_node_or_null("local-%d" % drop_slot) as CharacterBody3D
+			var returned := bodies.get_node_or_null(key_format % drop_slot) as CharacterBody3D
 			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible:
 				return
 			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % drop_slot)))

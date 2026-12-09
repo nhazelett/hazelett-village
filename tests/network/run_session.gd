@@ -54,14 +54,24 @@ func run_round(stage: String) -> bool:
 	OS.set_environment("HV_VERIFY_RESTART", "1" if stage == "restart" else "0")
 	session += "-" + stage
 	children.clear()
-	launch(2) # Client before host, and another client after a session is running.
-	await create_timer(2.5).timeout
-	launch(1)
-	for slot in range(3, player_count):
-		launch(slot)
-		await create_timer(0.2).timeout
-	await create_timer(1.5).timeout
-	launch(player_count)
+	var steam_wire := OS.get_environment("HV_TEST_STEAM_WIRE") == "1"
+	var key_format := "online-slot-%d" if steam_wire else "local-%d"
+	if steam_wire:
+		# The temporary online saves follow seat order. Wait for admission before starting the next PC.
+		for n in range(1, player_count + 1):
+			launch(n)
+			var limit := Time.get_ticks_msec() + 10000
+			while not FileAccess.file_exists(round_dir.path_join("entered-%d.json" % n)) and Time.get_ticks_msec() < limit:
+				await create_timer(0.1).timeout
+	else:
+		launch(2) # Verify the local client's before-host retry.
+		await create_timer(2.5).timeout
+		launch(1)
+		for slot in range(3, player_count):
+			launch(slot)
+			await create_timer(0.2).timeout
+		await create_timer(1.5).timeout
+		launch(player_count)
 	var deadline := Time.get_ticks_msec() + 85000
 	var needs_rejoin := stage == "move"
 	var drop_slot := player_count - 1
@@ -100,7 +110,7 @@ func run_round(stage: String) -> bool:
 			var rejected := log_text.find("Rejected move")
 			clean = clean and converged >= 0 and rejected > converged and log_text.contains("RPC correct_move send")
 			for line in log_text.split("\n"):
-				if line.contains("Rejected move") and not line.contains("Rejected move local-%d " % player_count):
+				if line.contains("Rejected move") and not line.contains("Rejected move %s " % (key_format % player_count)):
 					clean = false
 			if player_count == Slots.count():
 				clean = check_host_cost(log_text, round_dir) and clean

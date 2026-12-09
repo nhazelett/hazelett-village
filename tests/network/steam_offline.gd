@@ -6,6 +6,12 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	var expected := OS.get_environment("HV_STEAM_PROBE_PROFILE").replace("\\", "/").simplify_path()
+	var actual := ProjectSettings.globalize_path("user://").replace("\\", "/").simplify_path()
+	if expected.is_empty() or not actual.begins_with(expected + "/"):
+		push_error("Run the offline probe with an isolated profile.")
+		quit(1)
+		return
 	if not Engine.has_singleton("Steam"):
 		push_error("GodotSteam is missing from this build.")
 		quit(1)

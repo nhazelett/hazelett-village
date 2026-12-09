@@ -90,10 +90,11 @@ func _report_movement() -> void:
 
 
 func _prepare_steam() -> bool:
-	if not Engine.has_singleton("Steam"):
-		_fail("Steam support is missing from this build. Local play is available.")
-		return false
-	_steam = Engine.get_singleton("Steam")
+	if not _steam:
+		if not Engine.has_singleton("Steam"):
+			_fail("Steam support is missing from this build. Local play is available.")
+			return false
+		_steam = Engine.get_singleton("Steam")
 	if not _steam_initialized:
 		var result: Dictionary = _steam.steamInitEx(STEAM_APP_ID, false)
 		_steam_initialized = result.get("status", -1) == 0
