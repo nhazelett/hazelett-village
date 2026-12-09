@@ -47,6 +47,14 @@ func populate(count: int) -> void:
 func run() -> void:
 	for count: int in [500, 2000]:
 		populate(count)
+		var placed := 0
+		for child in view.get_children():
+			if str(child.get_meta("world_id", "")).begins_with("budget-") and child is StaticBody3D:
+				placed += 1
+		if placed != count:
+			push_error("Expected %d wood pieces, found %d" % [count, placed])
+			get_tree().quit(1)
+			return
 		for i in 80:
 			await RenderingServer.frame_post_draw
 		var samples := []

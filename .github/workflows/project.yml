@@ -96,6 +96,16 @@ jobs:
           export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/multiplayer"
           godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/multiplayer.log
 
+      - name: Measure rendered wood construction budgets
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          xvfb-run -a -s "-screen 0 960x540x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --resolution 960x540 --path game res://tests/performance/build_budget.tscn \
+            2>&1 | tee logs/wood-budget.log
+          grep -Eq '^BUILD_BUDGET .*"pieces":500[,}]' logs/wood-budget.log
+          grep -Eq '^BUILD_BUDGET .*"pieces":2000[,}]' logs/wood-budget.log
+
       - name: Export Windows x64
         run: |
           mkdir -p build
