@@ -77,6 +77,7 @@ jobs:
             export HV_TEST_PLAYERS="$count"
             export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/steam-lobbies-$count"
             godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee "logs/steam-lobbies-$count.log"
+            if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' "logs/steam-lobbies-$count.log"; then exit 1; fi
           done
 
       - name: Run a full eight-player world and measure the host
@@ -205,9 +206,12 @@ jobs:
         run: |
           $env:APPDATA = Join-Path $env:RUNNER_TEMP steam-offline-profile
           $game = (Resolve-Path 'build/Hazelett Village.exe').Path
-          foreach ($case in @(@('host','--steam-host'), @('join','--steam-join=76561198000000001'))) {
+          foreach ($case in @(@('host','--steam-host'), @('join','--steam-join=76561198000000001'), @('invite','+connect_lobby'))) {
             $session = "2000-offline-steam-$($case[0])"
             $arguments = @('--headless','--max-fps','60','--quit-after','100','--',"--session=$session",$case[1])
+            if ($case[0] -eq 'invite') {
+              $arguments = @('--headless','--max-fps','60','--quit-after','100','+connect_lobby','109775240000000001','--',"--session=$session")
+            }
             $process = Start-Process -FilePath $game -WorkingDirectory (Resolve-Path build).Path -ArgumentList $arguments -PassThru -WindowStyle Hidden
             if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Steam $($case[0]) timed out" }
             $log = Get-Content -LiteralPath "build/logs/$session/instance-1.log" -Raw
