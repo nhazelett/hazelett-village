@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Hazelett Village"
-config/version="0.1.8"
+config/version="0.1.9"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 
@@ -43,7 +43,20 @@ jump={
 "events": [Object(InputEventKey,"physical_keycode":32)]
 }
 
+[layer_names]
+
+3d_physics/layer_1="Walkable solids"
+3d_physics/layer_2="Players"
+3d_physics/layer_3="Camera blockers"
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[shader_globals]
+
+orbit_pivot={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

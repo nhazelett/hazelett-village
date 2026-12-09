@@ -2,14 +2,17 @@ extends Node3D
 
 const Ground = preload("res://world/ground.gd")
 const Shapes = preload("res://world/forest_meshes.gd")
+const PINE_FADE = preload("res://world/pine_fade.gdshader")
 var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	rng.seed = 140173
+	var pine_material := ShaderMaterial.new()
+	pine_material.shader = PINE_FADE
 	for variant in 3:
 		var pine := Shapes.pine(711 + variant * 57)
-		var shape := pine.create_trimesh_shape()
+		pine.surface_set_material(0, pine_material)
 		var trunk := CylinderShape3D.new()
 		trunk.height = 6.9
 		trunk.radius = 0.32
@@ -25,7 +28,6 @@ func _ready() -> void:
 				var tree := _placement(p, size_factor)
 				transforms.append(tree)
 				if maxf(absf(p.x), absf(p.y)) < Ground.HALF_SIZE + 5.0:
-					_collide(shape, tree, "PineCrown", 4)
 					_collide(trunk, tree.translated_local(Vector3.UP * 3.45), "PineTrunk")
 		_batch(pine, transforms)
 	var rock := Shapes.boulder()
@@ -37,7 +39,7 @@ func _ready() -> void:
 			var s := rng.randf_range(0.65, Ground.MAX_BOULDER_HEIGHT)
 			var t := _placement(p, s)
 			rocks.append(t)
-			_collide(rock_shape, t, "Boulder")
+			_collide(rock_shape, t, "Boulder", 1 | 4)
 	_batch(rock, rocks)
 	var grass: Array[Transform3D] = []
 	var gravel: Array[Transform3D] = []

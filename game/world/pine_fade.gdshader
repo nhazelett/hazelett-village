@@ -1,0 +1,31 @@
+shader_type spatial;
+
+// The local orbit camera publishes its aim point. Each batched pine computes
+// one opacity from its own scale and distance to the finite sightline.
+global uniform vec3 orbit_pivot;
+varying flat float coverage;
+
+void vertex() {
+	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+	vec3 sight = orbit_pivot - eye;
+	vec3 base = MODEL_MATRIX[3].xyz;
+	float size = length(MODEL_MATRIX[1].xyz);
+	float t = clamp(dot(base.xz - eye.xz, sight.xz) / max(dot(sight.xz, sight.xz), 0.0001), 0.0, 1.0);
+	vec3 nearest = eye + t * sight;
+	float height = (nearest.y - base.y) / size;
+	// Match the tapered crown, with a soft border around the player's silhouette.
+	float radius = size * clamp(2.4 - 0.31 * max(height - 1.3, 0.0), 0.32, 2.4);
+	float outside = max(distance(nearest.xz, base.xz) - radius, size * max(-height, height - 8.9));
+	coverage = smoothstep(-0.1, 0.65, outside);
+}
+
+void fragment() {
+	// Ordered coverage keeps opaque depth and fog in GL Compatibility.
+	const float bayer[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+	ivec2 pixel = ivec2(FRAGCOORD.xy) % 4;
+	if (coverage < (bayer[pixel.y * 4 + pixel.x] + 0.5) / 16.0) {
+		discard;
+	}
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 1.0;
+}
