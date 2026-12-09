@@ -1,28 +1,34 @@
 extends Node3D
 
 const LENGTH := 5.1
+const MIN_DISTANCE := 1.15
+const CAMERA_BLOCKERS := 4
+const RADIUS := 0.23
+const LOOK_AHEAD := 0.85
+const RETRACT_RATE := 12.0
+const EXTEND_RATE := 5.0
+
 var yaw := 0.0
 var pitch := -0.13
-var arm := SpringArm3D.new()
 var camera := Camera3D.new()
+var _distance := LENGTH
+var _sweep := PhysicsShapeQueryParameters3D.new()
 
 
 func setup(body: CharacterBody3D) -> void:
 	top_level = true
 	yaw = body.rotation.y + 0.43
-	arm.spring_length = LENGTH
-	arm.margin = 0.08
-	arm.collision_mask = 1 | 4
-	var sweep := SphereShape3D.new()
-	sweep.radius = 0.25
-	arm.shape = sweep
-	arm.add_excluded_object(body.get_rid())
-	add_child(arm)
+	var sphere := SphereShape3D.new()
+	sphere.radius = RADIUS
+	_sweep.shape = sphere
+	_sweep.collision_mask = CAMERA_BLOCKERS
 	camera.near = 0.07
 	camera.fov = 66.0
-	arm.add_child(camera)
+	add_child(camera)
 	camera.make_current()
-	follow(body)
+	global_position = body.global_position + Vector3.UP * 0.58
+	rotation.y = yaw
+	_place_camera(Vector3.BACK.rotated(Vector3.RIGHT, pitch) * LENGTH)
 
 
 func rotate_view(motion: Vector2) -> void:
@@ -30,8 +36,50 @@ func rotate_view(motion: Vector2) -> void:
 	pitch = clampf(pitch - motion.y * 0.0028, -1.12, 0.54)
 
 
-func follow(body: CharacterBody3D) -> void:
-	# The pivot stays on the body so the camera sweep starts inside its clearance.
+func follow(body: CharacterBody3D, delta: float) -> void:
 	global_position = body.global_position + Vector3.UP * 0.58
-	rotation = Vector3(0, yaw, 0)
-	arm.rotation.x = pitch
+	rotation.y = yaw
+	var direction := Vector3.BACK.rotated(Vector3.RIGHT, pitch)
+	var reach := LENGTH + LOOK_AHEAD
+	var clearance := _clear_distance(direction * reach)
+	# Start pulling in before contact. Only the physical sphere is a hard limit
+	# if a sudden turn would put this frame's camera inside solid geometry.
+	var target := clampf(clearance - LOOK_AHEAD, 0.0, LENGTH)
+	var rate := RETRACT_RATE if target < _distance else EXTEND_RATE
+	_distance = minf(lerpf(_distance, target, 1.0 - exp(-rate * delta)), clearance)
+	var offset := direction * _distance
+	if _distance < MIN_DISTANCE * 3.0:
+		# Rise gradually as the boom retracts, even when the mouse is aimed up.
+		# In a tight corner, finish the orbit above the capsule at its minimum radius.
+		offset.y += MIN_DISTANCE * (1.0 - smoothstep(0.0, MIN_DISTANCE * 3.0, _distance))
+		if offset.z < MIN_DISTANCE:
+			var min_y := sqrt(MIN_DISTANCE * MIN_DISTANCE - offset.z * offset.z)
+			offset.y = maxf(offset.y, min_y)
+		var available := _clear_distance(offset)
+		if available < offset.length() - 0.001:
+			offset = offset.normalized() * available
+			if available < MIN_DISTANCE:
+				# A lip can obstruct the raised position. Check the previous
+				# viewing direction and open sides before placing the camera.
+				offset = Vector3.UP * MIN_DISTANCE
+				for axis: Vector3 in [camera.position.normalized(), Vector3.UP, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]:
+					var alternate := axis * MIN_DISTANCE
+					if _clear_distance(alternate) >= MIN_DISTANCE - 0.001:
+						offset = alternate
+						break
+	_place_camera(offset)
+
+
+func _clear_distance(local_offset: Vector3) -> float:
+	_sweep.transform = Transform3D(Basis.IDENTITY, global_position)
+	_sweep.motion = global_basis * local_offset
+	var fractions := get_world_3d().direct_space_state.cast_motion(_sweep)
+	return local_offset.length() * fractions[0]
+
+
+func _place_camera(offset: Vector3) -> void:
+	camera.position = offset
+	var horizontal := Vector2(offset.x, offset.z).length()
+	camera.rotation = Vector3(-atan2(offset.y, horizontal), atan2(offset.x, offset.z), 0)
+	if camera.current:
+		RenderingServer.global_shader_parameter_set("orbit_pivot", global_position)

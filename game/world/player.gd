@@ -79,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	position.x = clampf(position.x, -Movement.EDGE, Movement.EDGE)
 	position.z = clampf(position.z, -Movement.EDGE, Movement.EDGE)
-	orbit.follow(self)
+	orbit.follow(self, delta)
 	_footfalls(true)
 
 
