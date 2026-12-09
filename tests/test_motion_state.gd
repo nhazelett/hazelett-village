@@ -40,7 +40,8 @@ func test_teleporting_client_is_rejected_even_after_idle() -> void:
 
 
 func test_ground_height_and_clearing_edges_bound_positions() -> void:
-	var start := Vector3(29.4, MotionState.Ground.height_at(29.4, 2.0) + 0.9, 2)
+	var x := MotionState.Movement.EDGE - 0.2
+	var start := Vector3(x, MotionState.Ground.height_at(x, 2.0) + 0.9, 2)
 	var motion := MotionState.new(start, 0)
 	assert_false(motion.accept(start + Vector3.RIGHT * 0.5, 0.0, 1000))
 	assert_false(motion.accept(start - Vector3.UP * 0.6, 0.0, 1000))
@@ -63,3 +64,19 @@ func test_honest_movement_in_a_one_second_packet_burst_is_never_corrected() -> v
 		var point := start + Vector3.LEFT * MotionState.Movement.RUN * step * MotionState.SEND_INTERVAL
 		point.y = MotionState.Ground.height_at(point.x, point.z) + MotionState.Movement.HALF_HEIGHT
 		assert_true(motion.accept(point, 0, 2100, 0, 7000 + step * 50))
+
+func test_jump_from_a_roof_can_clear_the_footprint_before_landing() -> void:
+	var start := Vector3(10,6,0)
+	var motion := MotionState.new(start,0)
+	assert_true(motion.accept(start,0,50,0,-1,5.1))
+	var point := start+Vector3(1.0,0.6,0)
+	assert_true(motion.accept(point,0,250,0,-1,-1.0))
+	assert_false(motion.accept(point,0,2500,0,-1,-1.0),"Air time cannot permanently raise the ceiling")
+
+func test_a_long_hole_in_updates_cannot_buy_the_archived_four_player_jump() -> void:
+	var start := Vector3(1.313694, 1.022908, -7.261410)
+	var motion := MotionState.new(start, 1000)
+	assert_true(motion.accept(start, 0, 1000, 0, 1000))
+	var bad := Vector3(15.554229, 1.460565, -7.099272)
+	assert_false(motion.accept(bad, 0, 3250, 44, 3250))
+	assert_eq(motion.position, start)

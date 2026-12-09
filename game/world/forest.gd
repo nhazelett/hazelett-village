@@ -51,9 +51,9 @@ func _backdrop() -> void:
 		for i in 72:
 			var a := TAU * i / 72.0
 			var dir := Vector3(sin(a), 0, cos(a))
-			var radius := 62.0 + layer * 42.0
+			var radius := 115.0 + layer * 42.0
 			var h := 9.0 + layer * 7.0 + 6.0 * sin(a * 5.0 + layer) + 3.0 * cos(a * 11.0) + rng.randf_range(-2,2)
-			bases.append(dir * 30.0 - Vector3.UP * 3)
+			bases.append(dir * 82.0 - Vector3.UP * 3)
 			slopes.append(dir * (radius - 8.0) + Vector3.UP * h * 0.36)
 			peaks.append(dir * radius + Vector3.UP * h)
 		var tint := Color("#464859") if layer == 0 else Color("#66647a")

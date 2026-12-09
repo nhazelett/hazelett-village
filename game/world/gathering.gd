@@ -38,10 +38,10 @@ func can_swing_at(origin: Vector3, id: String, record: Dictionary) -> bool:
 	return STARTER_TOOLS.has(record.get("kind")) and within_reach(origin, record) and not site_for(id, record).has("regrow_at")
 
 
-func closest(objects: Dictionary, origin: Vector3) -> String:
+func closest(objects: Dictionary, origin: Vector3, candidates: Variant = null) -> String:
 	var selected := ""
 	var best := REACH * REACH
-	for id: String in objects:
+	for id: String in (objects if candidates == null else candidates):
 		var record: Dictionary = objects[id]
 		if not (STARTER_TOOLS.has(record.kind) or PICKUPS.has(record.kind)):
 			continue

@@ -23,6 +23,9 @@ The host appends one UTF-8 JSON object followed by a newline to `user://worlds/h
 | `object_added` | Host places an object. | `sector` number and resolved placement in `object`. |
 | `object_changed` | Host changes a placement. | Destination sector and complete resulting placement. |
 | `object_removed` | Host removes a placement. | Previous sector and an empty `object`. |
+| `piece_placed` | A player builds a wood piece. | `piece`, sector, complete `object` including builder ID and original `paid` price, and resulting shared `stockpile`. |
+| `piece_removed` | A player picks up a built piece. | `piece`, previous sector and position, empty `object`, original `paid` refund and resulting `stockpile`. |
+| `door_opened`, `door_closed` | A player operates a door. | `piece`, sector and complete resulting door object with its new `open` state. |
 | `gather_hit` | An axe or pick damages a standing resource. | `tool`, `strength`, accepted `actor_pos`, and resulting `site` with cumulative damage. |
 | `tree_felled` | The final axe hit fells a pine and deposits wood. | Hit fields plus `material: "wood"`, `amount` awarded, resulting wood `total`, and `site.regrow_at`. |
 | `rock_mined` | The final pick hit breaks a boulder and deposits stone. | Same fields as a felled pine, with `material: "stone"` and the resulting stone total. |

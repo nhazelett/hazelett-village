@@ -19,6 +19,8 @@ Hold Shift while moving to run. Press Space to jump.
 Stand beside a pine or boulder and look for the pale gold outline. Click once or tap E once, then let go. You keep swinging until that object falls or breaks. Move, jump, click or tap E again to stop. Your stone axe and pick are ready from the start. The right tool comes out automatically.
 Press E beside an outlined fallen stick or loose stone to pick it up. Each adds one wood or stone. The item returns after about 10 minutes of village play.
 Wood and stone go straight into the village stockpile. Check the corner of your screen or the crate by the campfire. You can work the same tree together. Stumps and mined spots regrow after about 20 minutes with the world open.
+Press B and choose a wood piece. Aim at open ground for the first floor or at an existing floor edge, wall or roof to snap. R rotates. Click a green preview to build. Red previews show why the placement is blocked. The dashed lines mark the village edge and reserved town lots.
+While building, hold F on a piece to put its full cost back into the shared stockpile. B opens the pieces again. Esc leaves building. Aim at a door or its frame and tap E to open or close it.
 Press Esc to free the mouse and switch windows. Click Resume to play again.
 Close Player 1's window to save and end the session. Close the other windows, then use Play 4 Local again to pick up where you left off.
 

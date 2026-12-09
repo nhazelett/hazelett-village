@@ -1,8 +1,8 @@
 extends StaticBody3D
 
-const HALF_SIZE := 30.0
+const HALF_SIZE := 78.0
 const GRID := 2.0
-const CELL_COUNT := 30
+const CELL_COUNT := 78
 const MAX_BOULDER_HEIGHT := 1.85
 
 
@@ -10,7 +10,7 @@ static func vertex_height(x: float, z: float) -> float:
 	# Broad rolling relief leaves a small, nearly level hearth at the center.
 	var relief := 0.86 * sin(x * 0.16 + z * 0.055) + 0.68 * cos(z * 0.19 - x * 0.08)
 	relief += 0.45 * sin(x * 0.08 - z * 0.12)
-	return relief * smoothstep(2.0, 13.0, Vector2(x, z).length())
+	return lerpf(relief * smoothstep(2.0, 13.0, Vector2(x, z).length()), -1.5, smoothstep(30,34,maxf(absf(x),absf(z))))
 
 
 static func height_at(x: float, z: float) -> float:

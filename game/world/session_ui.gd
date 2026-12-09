@@ -7,6 +7,7 @@ const PICKUP_HINTS := {"fallen_stick":"E · Pick up fallen stick", "loose_stone"
 @onready var address_field: LineEdit = %Address
 @onready var status: Label = %Status
 @onready var notice: Label = %Notice
+var construction := preload("res://world/build_controls.gd").new()
 var _sector_number := -1
 var _slot: int
 var _prefs_path := ""
@@ -18,12 +19,16 @@ var _leaving := false
 
 
 func _ready() -> void:
+	add_child(construction)
 	get_tree().auto_accept_quit = false
 	%Version.text = SessionLog.build_label
 	_slot = SessionLog.arguments.instance
 	name_field.focus_exited.connect(_remember_name)
 	NetTransport.bind_world($World/Spawner, $World/Players)
 	NetTransport.object_event.connect($World/Objects.on_event)
+	NetTransport.object_event.connect(func(row: Dictionary):
+		if row.details.has("stockpile"):
+			_show_stockpile())
 	NetTransport.gather_event.connect(_gathered)
 	NetTransport.hosted.connect(_enter_world)
 	NetTransport.joined.connect(_enter_world)
@@ -243,6 +248,7 @@ func _player_returned(_peer: int, id: String, _display_name: String) -> void:
 
 
 func _show_menu(message: String) -> void:
+	construction.close()
 	$World.hide()
 	$Pause.hide()
 	_release_mouse()
@@ -258,6 +264,9 @@ func _show_menu(message: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_node_ready() and $World.visible and not $Pause.visible and construction.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if is_node_ready() and $World.visible and event.is_action_pressed("ui_cancel"):
 		_set_paused(not $Pause.visible)
 		get_viewport().set_input_as_handled()
@@ -271,6 +280,7 @@ func _set_paused(paused: bool) -> void:
 		if paused:
 			body.cancel_gather()
 	if paused:
+		construction.close()
 		%Resume.grab_focus()
 	_update_mouse()
 
@@ -279,7 +289,7 @@ func _lose_focus() -> void:
 	var body := get_tree().get_first_node_in_group("local_player")
 	if body:
 		body.cancel_gather()
-	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump", "gather_once", "gather_click"]:
+	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump", "gather_once", "gather_click", "build_pickup"]:
 		Input.action_release(action)
 	_release_mouse()
 
@@ -289,7 +299,7 @@ func _release_mouse() -> void:
 
 
 func _update_mouse() -> void:
-	if $World.visible and not $Pause.visible and get_window().has_focus():
+	if $World.visible and not $Pause.visible and not construction.palette.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()

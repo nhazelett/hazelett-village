@@ -84,6 +84,8 @@ func _place(id: String, record: Dictionary) -> void:
 	var node: Node3D
 	var site := _gathering.site_for(id, record)
 	match record.kind:
+		"building":
+			node = preload("res://world/build_mesh.gd").body(record)
 		"campfire":
 			node = Fire.instantiate()
 			node.get_node("Logs").set_meta("world_id", id)

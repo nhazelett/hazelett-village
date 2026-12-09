@@ -1,5 +1,7 @@
 # Hazelett Village art credits
 
+The wood building pieces, lantern and construction materials are original procedural meshes and colors created for Hazelett Village.
+
 ## Clearing
 
 The clearing geometry, pine and rock meshes, ground cover, fire and sky were authored for Hazelett Village with Godot primitives and GDScript. Their source is in `game/world/`.
