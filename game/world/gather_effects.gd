@@ -1,0 +1,137 @@
+extends RefCounted
+## Geometry and audio are reconstructed from a host event. Nothing here awards materials.
+const Sounds = preload("res://world/camp_sounds.gd")
+const Gather = preload("res://world/gathering.gd")
+const CRACK = preload("res://world/rock_cracks.gdshader")
+static var _meshes := {}
+
+
+static func piece(key: String) -> Mesh:
+	if _meshes.has(key):
+		return _meshes[key]
+	var mesh: PrimitiveMesh
+	var tint: Color
+	match key:
+		"stump", "wood", "handle":
+			var log_mesh := CylinderMesh.new()
+			log_mesh.radial_segments = 7
+			log_mesh.rings = 0
+			log_mesh.height = 0.48
+			log_mesh.top_radius = 0.31 if key == "stump" else 0.10
+			if key == "handle":
+				log_mesh.top_radius = 0.035
+				log_mesh.height = 0.63
+			log_mesh.bottom_radius = log_mesh.top_radius * 1.08
+			mesh = log_mesh
+			tint = Color("#a0754b") if key == "wood" else Color("#795337")
+		_:
+			var stone := SphereMesh.new()
+			stone.radial_segments = 5
+			stone.rings = 2
+			stone.radius = 0.17
+			stone.height = 0.24
+			mesh = stone
+			tint = Color("#898796")
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 1.0
+	mesh.material = mat
+	_meshes[key] = mesh
+	return mesh
+
+
+static func instance(parent: Node3D, mesh: Mesh, at := Vector3.ZERO) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.position = at
+	parent.add_child(view)
+	return view
+
+
+static func stump() -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var hit := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.height = 0.48
+	shape.radius = 0.32
+	hit.shape = shape
+	hit.position.y = 0.24
+	body.add_child(hit)
+	instance(body, piece("stump"), hit.position)
+	return body
+
+
+static func damaged_rock(view: MeshInstance3D, damage: float) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = CRACK
+	mat.set_shader_parameter("damage", damage)
+	view.material_override = mat
+
+
+static func sound(parent: Node3D, at: Vector3, key: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var player := AudioStreamPlayer3D.new()
+	player.stream = Sounds.harvest(key)
+	player.position = at
+	player.unit_size = 4.5
+	player.max_distance = 36.0
+	parent.add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+static func swing(parent: Node3D, event: Dictionary) -> void:
+	var from := Gather.point(event.details.actor_pos)
+	var aim := Gather.point(event.pos) - from
+	aim.y = 0
+	if aim.length_squared() < 0.001:
+		aim = Vector3.FORWARD
+	var pivot := Node3D.new()
+	parent.add_child(pivot)
+	pivot.position = from + Vector3.UP * 0.28
+	pivot.rotation.y = atan2(-aim.x, -aim.z)
+	var arm := Node3D.new()
+	pivot.add_child(arm)
+	arm.position = Vector3(0.29, 0.02, -0.15)
+	instance(arm, piece("handle"), Vector3(0, 0.27, 0))
+	var head := instance(arm, piece("stone"), Vector3(0, 0.55, -0.04))
+	head.scale = Vector3(0.5, 1.25, 1.25) if event.details.tool == "stone_axe" else Vector3(0.48, 0.65, 1.95)
+	arm.rotation.x = 0.38
+	var stroke := pivot.create_tween()
+	stroke.tween_property(arm, "rotation:x", -1.55, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	stroke.tween_property(arm, "rotation:x", -0.55, 0.16)
+	stroke.tween_callback(pivot.queue_free)
+
+
+static func pop(parent: Node3D, event: Dictionary, delay: float) -> void:
+	var start := Gather.point(event.pos) + Vector3.UP * 0.65
+	var finish := Gather.point(event.details.actor_pos)
+	var item := instance(parent, piece(event.details.material), start)
+	if event.details.material == "wood":
+		item.rotation.z = 1.25
+	item.visible = false
+	var fly := item.create_tween()
+	fly.tween_interval(delay)
+	fly.tween_callback(item.show)
+	fly.tween_property(item, "position", start + Vector3.UP * 0.62, 0.17).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	fly.tween_property(item, "position", finish, 0.29).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fly.parallel().tween_property(item, "scale", Vector3.ONE * 0.18, 0.29)
+	fly.tween_callback(item.queue_free)
+
+
+static func fall(parent: Node3D, mesh: Mesh, placement: Transform3D, event: Dictionary) -> void:
+	var tree := instance(parent, mesh)
+	tree.transform = placement
+	var away := placement.origin - Gather.point(event.details.actor_pos)
+	away.y = 0
+	var axis := Vector3.UP.cross(away.normalized()).normalized()
+	if axis.length_squared() < 0.2:
+		axis = Vector3.RIGHT
+	var tip := tree.create_tween()
+	tip.tween_method(func(angle: float) -> void:
+		tree.basis = placement.basis.rotated(axis, angle), 0.0, 1.47, 0.60).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tip.tween_callback(sound.bind(parent, placement.origin, "fall"))
+	tip.tween_interval(0.15)
+	tip.tween_property(tree, "scale", Vector3.ONE * 0.001, 0.30)
+	tip.tween_callback(tree.queue_free)

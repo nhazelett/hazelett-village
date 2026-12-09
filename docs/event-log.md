@@ -23,6 +23,12 @@ The host appends one UTF-8 JSON object followed by a newline to `user://worlds/h
 | `object_added` | Host places an object. | `sector` number and resolved placement in `object`. |
 | `object_changed` | Host changes a placement. | Destination sector and complete resulting placement. |
 | `object_removed` | Host removes a placement. | Previous sector and an empty `object`. |
+| `gather_hit` | An axe or pick damages a standing resource. | `tool`, `strength`, accepted `actor_pos`, and resulting `site` with cumulative damage. |
+| `tree_felled` | The final axe hit fells a pine and deposits wood. | Hit fields plus `material: "wood"`, `amount` awarded, resulting wood `total`, and `site.regrow_at`. |
+| `rock_mined` | The final pick hit breaks a boulder and deposits stone. | Same fields as a felled pine, with `material: "stone"` and the resulting stone total. |
+| `resource_regrown` | The host restores a depleted resource. | `actor` is `world`. `kind` identifies the returning resource and the empty `site` clears its saved harvest state. |
+
+Every gathering row names the stable object ID in `target`, its base position in `pos`, and its sector number in `details.sector`. The host supplies both the UTC timestamp and `details.play_seconds`, the elapsed time in this village. A finishing swing writes one completion row, which drives the fall or break, sound, material pop, and stockpile display on every peer. The pop travels toward the recorded actor position. Replaying the row sets the saved material total directly.
 
 New rows include milliseconds in their UTC timestamps. Existing second-resolution rows remain valid. Placement events are delivered to guests exactly as logged. [World layer format](world-layers.md)
 

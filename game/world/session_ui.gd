@@ -22,6 +22,7 @@ func _ready() -> void:
 	name_field.focus_exited.connect(_remember_name)
 	NetTransport.bind_world($World/Spawner, $World/Players)
 	NetTransport.object_event.connect($World/Objects.on_event)
+	NetTransport.gather_event.connect(_gathered)
 	NetTransport.hosted.connect(_enter_world)
 	NetTransport.joined.connect(_enter_world)
 	NetTransport.connect_failed.connect(_show_menu)
@@ -181,7 +182,8 @@ func _online_notice(message: String) -> void:
 
 
 func _enter_world() -> void:
-	$World/Objects.display(NetTransport.registry)
+	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
+	_show_stockpile()
 	_sector_number = -1
 	%Sector.text = ""
 	%InviteFriends.visible = NetTransport.online and NetTransport.state == NetTransport.State.HOST
@@ -191,6 +193,18 @@ func _enter_world() -> void:
 	_set_paused(false)
 	_last_departure = ""
 	notice.text = ""
+
+
+func _gathered(event: Dictionary) -> void:
+	$World/Objects.on_gather(event)
+	if event.details.has("material"):
+		_show_stockpile()
+
+
+func _show_stockpile() -> void:
+	var pile := NetTransport.gathering.stockpile
+	%Stockpile.text = "Village stockpile   Wood %d   Stone %d" % [pile.wood, pile.stone]
+	$World/Objects.show_stockpile(pile)
 
 
 func _process(_delta: float) -> void:
@@ -250,7 +264,7 @@ func _set_paused(paused: bool) -> void:
 
 
 func _lose_focus() -> void:
-	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump"]:
+	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump", "gather_once", "gather_hold"]:
 		Input.action_release(action)
 	_release_mouse()
 

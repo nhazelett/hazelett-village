@@ -1,4 +1,6 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://world/stockpile_display.gd" id="pile"]
 
 [sub_resource type="StandardMaterial3D" id="wood"]
 albedo_color = Color(0.36, 0.23, 0.14, 1)
@@ -17,6 +19,7 @@ size = Vector3(0.07, 0.035, 0.86)
 size = Vector3(1.16, 0.86, 0.9)
 
 [node name="Stockpile" type="StaticBody3D"]
+script = ExtResource("pile")
 collision_layer = 5
 [node name="Body" type="MeshInstance3D" parent="."]
 mesh = SubResource("box")
