@@ -20,6 +20,7 @@ func _ready() -> void:
 	_slot = SessionLog.arguments.instance
 	name_field.focus_exited.connect(_remember_name)
 	NetTransport.bind_world($World/Spawner, $World/Players)
+	NetTransport.object_event.connect($World/Objects.on_event)
 	NetTransport.hosted.connect(_enter_world)
 	NetTransport.joined.connect(_enter_world)
 	NetTransport.connect_failed.connect(_show_menu)
@@ -179,6 +180,8 @@ func _online_notice(message: String) -> void:
 
 
 func _enter_world() -> void:
+	$World/Objects.display(NetTransport.registry)
+	%Sector.text = ""
 	%InviteFriends.visible = NetTransport.online and NetTransport.state == NetTransport.State.HOST
 	menu.hide()
 	$World.show()
@@ -186,6 +189,15 @@ func _enter_world() -> void:
 	_set_paused(false)
 	_last_departure = ""
 	notice.text = ""
+
+
+func _process(_delta: float) -> void:
+	if not $HUD.visible or not NetTransport.registry:
+		return
+	var body := get_tree().get_first_node_in_group("local_player") as Node3D
+	if body:
+		var sector := NetTransport.registry.sector_at(body.global_position)
+		%Sector.text = "Sector %d · %s" % [sector.number, sector.name] if not sector.is_empty() else ""
 
 
 func _player_left(_peer: int, id: String, display_name: String) -> void:

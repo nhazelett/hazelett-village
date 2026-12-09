@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "sectors": [
+    {"number":1,"name":"Campfire Clearing","cell":[0,0]},
+    {"number":2,"name":"Bracken Hollow","cell":[-1,-1]},
+    {"number":3,"name":"Pinehollow","cell":[0,-1]},
+    {"number":4,"name":"Foxglove Bend","cell":[1,-1]},
+    {"number":5,"name":"Mossy Crossing","cell":[-1,0]},
+    {"number":6,"name":"Emberbrook","cell":[1,0]},
+    {"number":7,"name":"Willow Nook","cell":[-1,1]},
+    {"number":8,"name":"Hearthmeadow","cell":[0,1]},
+    {"number":9,"name":"Hazelbank","cell":[1,1]},
+    {"number":10,"name":"Frostfern Ridge","cell":[-2,-2]},
+    {"number":11,"name":"North Lantern","cell":[-1,-2]},
+    {"number":12,"name":"Silvercap Rise","cell":[0,-2]},
+    {"number":13,"name":"Birchwatch","cell":[1,-2]},
+    {"number":14,"name":"Foxglove Bluff","cell":[2,-2]},
+    {"number":15,"name":"Mossbell Wood","cell":[-2,-1]},
+    {"number":16,"name":"Alder Shelf","cell":[2,-1]},
+    {"number":17,"name":"Wrenwood","cell":[-2,0]},
+    {"number":18,"name":"Copperleaf Wood","cell":[2,0]},
+    {"number":19,"name":"Clover Glen","cell":[-2,1]},
+    {"number":20,"name":"Bramble Dell","cell":[2,1]},
+    {"number":21,"name":"Aldercrest","cell":[-2,2]},
+    {"number":22,"name":"Robin's Rest","cell":[-1,2]},
+    {"number":23,"name":"Oakneedle Vale","cell":[0,2]},
+    {"number":24,"name":"Warmstone Ridge","cell":[1,2]},
+    {"number":25,"name":"Fernwick","cell":[2,2]}
+  ]
+}

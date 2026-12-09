@@ -2,45 +2,14 @@ extends Node3D
 
 const Ground = preload("res://world/ground.gd")
 const Shapes = preload("res://world/forest_meshes.gd")
-const PINE_FADE = preload("res://world/pine_fade.gdshader")
 var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	# Resume the decorative sequence after the original M1 pine and boulder placements.
 	rng.seed = 140173
-	var pine_material := ShaderMaterial.new()
-	pine_material.shader = PINE_FADE
-	for variant in 3:
-		var pine := Shapes.pine(711 + variant * 57)
-		pine.surface_set_material(0, pine_material)
-		var trunk := CylinderShape3D.new()
-		trunk.height = 6.9
-		trunk.radius = 0.32
-		var transforms: Array[Transform3D] = []
-		# Broken inner edge and overlapping outer groves give the mist successive silhouettes.
-		for ring in 3:
-			var count: int = [20, 24, 28][ring]
-			for i in count:
-				var angle := TAU * (i + rng.randf_range(-0.36, 0.36) + variant / 3.0) / count
-				var radius := 25.0 + ring * 11.0 + rng.randf_range(-3.5, 4.0)
-				var p := Vector2(cos(angle), sin(angle)) * radius
-				var size_factor := rng.randf_range(0.80, 1.42) + ring * 0.13
-				var tree := _placement(p, size_factor)
-				transforms.append(tree)
-				if maxf(absf(p.x), absf(p.y)) < Ground.HALF_SIZE + 5.0:
-					_collide(trunk, tree.translated_local(Vector3.UP * 3.45), "PineTrunk")
-		_batch(pine, transforms)
+	rng.state = -3578249051863976533
 	var rock := Shapes.boulder()
-	var rock_shape := rock.create_convex_shape()
-	var rocks: Array[Transform3D] = []
-	for center: Vector2 in [Vector2(-7,-5), Vector2(8,-9), Vector2(13,5), Vector2(-14,8), Vector2(4,18), Vector2(-5,-19)]:
-		for i in 3:
-			var p := center + Vector2(rng.randf_range(-2.2, 2.2), rng.randf_range(-1.6, 1.6))
-			var s := rng.randf_range(0.65, Ground.MAX_BOULDER_HEIGHT)
-			var t := _placement(p, s)
-			rocks.append(t)
-			_collide(rock_shape, t, "Boulder", 1 | 4)
-	_batch(rock, rocks)
 	var grass: Array[Transform3D] = []
 	var gravel: Array[Transform3D] = []
 	for i in 2700:
@@ -71,17 +40,6 @@ func _batch(mesh: Mesh, transforms: Array[Transform3D]) -> void:
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = instances
 	add_child(batch)
-
-
-func _collide(shape: Shape3D, t: Transform3D, kind: String, layer := 1) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = layer
-	body.name = kind
-	body.transform = t
-	var hit := CollisionShape3D.new()
-	hit.shape = shape
-	body.add_child(hit)
-	add_child(body, true)
 
 
 func _backdrop() -> void:

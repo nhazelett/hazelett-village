@@ -9,6 +9,7 @@ var steam_wire := false
 var directory: String
 var slot: int
 var bodies: Node
+const REMOVED_PINE := "pine-001"
 var phase := "roster"
 var frames := 0
 var move_origin: Vector3
@@ -90,6 +91,7 @@ func _start_online() -> void:
 
 func _ready() -> void:
 	directory = OS.get_environment("HV_TEST_DIR")
+	NetTransport.object_event.connect(_observe_world_event)
 	internet_test = OS.get_cmdline_user_args().has("--internet-shim=150")
 	if OS.get_cmdline_user_args().has("--verify-rejoin"):
 		phase = "rejoin"
@@ -119,6 +121,19 @@ func record(kind: String, data: Variant = true) -> void:
 	file.close()
 	DirAccess.rename_absolute(path + ".tmp", path)
 	SessionLog.sink.write_line("INFO", "Probe %s %s" % [kind, JSON.stringify(data)])
+
+
+func _observe_world_event(event: Dictionary) -> void:
+	if event.target == REMOVED_PINE:
+		record("object-event", event)
+
+
+func _registry_matches(removed: bool) -> bool:
+	var registry = NetTransport.registry
+	var view := get_parent().get_node("World/Objects")
+	if not registry or not view.has_node("stockpile-01") or not view.has_node("hearth-01"):
+		return false
+	return registry.objects.has(REMOVED_PINE) != removed and view.has_node(NodePath(REMOVED_PINE)) != removed
 
 
 func visible_tunic_color(body: CharacterBody3D) -> Color:
@@ -197,7 +212,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "done"
 				get_tree().quit()
 		"restore":
-			if bodies.get_child_count() != player_count or not own or not own.is_on_floor():
+			if bodies.get_child_count() != player_count or not own or not own.is_on_floor() or not _registry_matches(true):
 				return
 			for n in all_slots:
 				var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
@@ -215,7 +230,9 @@ func _physics_process(_delta: float) -> void:
 				record("done", "verified restart")
 				get_tree().quit()
 		"roster":
-			if bodies.get_child_count() == player_count and own and own.is_on_floor():
+			if bodies.get_child_count() == player_count and own and own.is_on_floor() and _registry_matches(false):
+				if get_parent().get_node("%Sector").text != "Sector 1 · Campfire Clearing":
+					return
 				var colors := {}
 				for n in all_slots:
 					var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
@@ -233,6 +250,21 @@ func _physics_process(_delta: float) -> void:
 				phase = "start"
 		"start":
 			if not all_recorded("ready"):
+				return
+			if not _registry_matches(true):
+				if slot == 1 and not NetTransport.change_world_object(own.stable_id, REMOVED_PINE, {"op":"remove"}):
+					record("failure", "Host could not remove a pine")
+					get_tree().quit(1)
+				elif slot != 1 and NetTransport.change_world_object(own.stable_id, REMOVED_PINE, {"op":"remove"}):
+					record("failure", "A guest changed the registry")
+					get_tree().quit(1)
+				return
+			if not all_recorded("object-event"):
+				return
+			var host_row := FileAccess.get_file_as_string(directory.path_join("object-event-1.json"))
+			if FileAccess.get_file_as_string(directory.path_join("object-event-%d.json" % slot)) != host_row:
+				record("failure", "Different world event on a guest")
+				get_tree().quit(1)
 				return
 			if internet_test or player_count == Slots.count():
 				circuit_start = Time.get_ticks_msec()
@@ -336,7 +368,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "rejoin"
 		"rejoin":
 			var returned := bodies.get_node_or_null(player_key(drop_slot)) as CharacterBody3D
-			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible:
+			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible or not _registry_matches(true):
 				return
 			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % drop_slot)))
 			if returned.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(returned.rotation.y, target[3])) > 0.05:

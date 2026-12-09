@@ -20,7 +20,7 @@ For manual play, start one copy per player with a distinct `--instance=1` throug
 
 Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Every ten seconds, each connected copy logs per-peer round-trip ping, incoming movement packet loss and host corrections. Ping uses echoed timestamps and excludes the time spent waiting to send the echo. Loss counts missing sequence numbers in the incoming 20 Hz movement stream. Other remote calls are logged individually.
 
-## Play online with Steam friends (v0.2.3)
+## Play online with Steam friends (v0.2.4)
 
 Sign in to Steam and open Hazelett Village. Choose **Host Online** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
 
@@ -40,7 +40,9 @@ Remote characters draw 100 ms behind the incoming snapshots. Your own character 
 
 The host saves everyone's position and facing direction every minute and when it closes the world. Online players resume with the same Steam account, even after a rename or a change in join order. Local players resume with the same numbered window. Returning online players get their previous color when its slot is free.
 
-On Windows the save is in `%APPDATA%\Godot\app_userdata\Hazelett Village\worlds\hazelett`. On first opening an older world, the host upgrades the save to version 2 and keeps a good version 1 backup. Local characters keep their `local-N` records. The old `online-slot-N` records stay in the file for reference. Those seats had no account information, so each Steam account starts at the campfire on its first visit after the upgrade. Later saves keep the previous good snapshot in `world.json.bak`. Open Logs copies the world save and its event history into the latest session and its ZIP. Open `How to play.txt` beside the game for the controls and the one-file troubleshooting instructions. [Event log format](docs/event-log.md)
+On Windows the save is in `%APPDATA%\Godot\app_userdata\Hazelett Village\worlds\hazelett`. On first opening an older world, the host upgrades the save to version 3 and backs up the previous good save. The new world layer records changes to placed objects by permanent ID. Local characters keep their `local-N` records. The old `online-slot-N` records stay in the file for reference. Those seats had no account information, so each Steam account starts at the campfire on its first visit after the upgrade. Later saves keep the previous good snapshot in `world.json.bak`. Open Logs copies the world save and its event history into the latest session and its ZIP. Open `How to play.txt` beside the game for the controls and the one-file troubleshooting instructions. [Event log format](docs/event-log.md)
+
+The HUD shows the number and name of the sector under your feet. The campfire sits in Sector 1, Campfire Clearing. [World layers and DM drops](docs/world-layers.md)
 
 ## Run the headless test
 

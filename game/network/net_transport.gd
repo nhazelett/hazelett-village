@@ -3,6 +3,7 @@ extends Node
 signal online_worlds(worlds: Dictionary, message: String)
 signal online_invite(lobby: int)
 signal online_notice(message: String)
+signal object_event(event: Dictionary)
 signal hosted
 signal joined
 signal player_connected(peer_id: int, stable_id: String, display_name: String)
@@ -21,6 +22,7 @@ const PORT := 27463
 const LOOPBACK := "127.0.0.1"
 const SERVER := 1
 const AUTOJOIN_MS := 20000
+const WorldRegistry = preload("res://world/world_registry.gd")
 const WorldSave = preload("res://persistence/world_save.gd")
 const MotionState = preload("res://network/motion_state.gd")
 const SEND_INTERVAL := MotionState.SEND_INTERVAL
@@ -35,6 +37,7 @@ var _steam: Object
 var _steam_initialized := false
 var _spawner: MultiplayerSpawner
 var _players: Node3D
+var registry: WorldRegistry
 var _world: WorldSave
 var _next_save: int
 var _cost_start_us := 0
@@ -230,11 +233,24 @@ func _start_host() -> void:
 		peer.close()
 		_fail("Could not host on %s (%s)." % [endpoint, error_string(err)])
 		return
+	var loaded := WorldRegistry.new()
+	if not loaded.load_layers():
+		peer.close()
+		_fail(loaded.failure)
+		return
 	var world := WorldSave.new()
 	if not world.open_world():
 		peer.close()
 		_fail(world.failure)
 		return
+	if not loaded.restore(world.object_changes):
+		peer.close()
+		world.events.close()
+		_fail(loaded.failure)
+		return
+	registry = loaded
+	world.object_changes = registry.changes
+	_log("World registry loaded objects=%d drops=%d changes=%d" % [registry.objects.size(), registry.drop_ops.size(), registry.changes.size()])
 	_world = world
 	_next_save = Time.get_ticks_msec() + WorldSave.INTERVAL_MS
 	_local_peer = SERVER
@@ -406,17 +422,47 @@ func register_player(slot: int, display_name: String) -> void:
 	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender)
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes)
 
 
 @rpc("authority", "call_remote", "reliable")
-func registration_accepted() -> void:
+func registration_accepted(drops: Array, changes: Dictionary) -> void:
 	_rpc_log("registration_accepted", "receive", SERVER)
 	if state == State.REGISTERING:
+		var loaded := WorldRegistry.new()
+		if not loaded.load_layers(WorldRegistry.ROOT, drops) or not loaded.restore(changes):
+			_fail.call_deferred(loaded.failure)
+			return
+		registry = loaded
+		_log("World registry joined objects=%d drops=%d changes=%d" % [registry.objects.size(), drops.size(), changes.size()])
 		state = State.CLIENT
 		_next_ping = Time.get_ticks_msec() + 10000
 		_log("Joined world peer=%d" % _local_peer)
 		joined.emit()
+
+
+# Host-only entry point for validated gameplay actions. Every observer receives the
+# same timestamped row that was flushed to the world's event log.
+func change_world_object(actor: String, id: String, edit: Dictionary) -> bool:
+	if state != State.HOST or (actor != "world" and not _world.players.has(actor)):
+		return false
+	var event := registry.event_for(actor, id, edit)
+	if event.is_empty() or not _world.events.write(event):
+		return false
+	registry.apply_event(event)
+	for peer_id: int in _links:
+		_rpc_log("world_object_changed", "send", peer_id)
+		world_object_changed.rpc_id(peer_id, event)
+	object_event.emit(event)
+	return true
+
+
+@rpc("authority", "call_remote", "reliable")
+func world_object_changed(event: Dictionary) -> void:
+	if state == State.CLIENT:
+		_rpc_log("world_object_changed", "receive", SERVER)
+		registry.apply_event(event)
+		object_event.emit(event)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -640,6 +686,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	registry = null
 	if _lobbies:
 		_lobbies.reset()
 	if state != State.IDLE:

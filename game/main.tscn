@@ -1,9 +1,9 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://world/session_ui.gd" id="1"]
 [ext_resource type="Script" path="res://world/ground.gd" id="2"]
 [ext_resource type="Script" path="res://world/forest.gd" id="3"]
-[ext_resource type="Script" path="res://world/campfire.gd" id="4"]
+[ext_resource type="Script" path="res://world/placed_objects.gd" id="4"]
 [ext_resource type="Shader" path="res://world/dusk.gdshader" id="5"]
 
 [sub_resource type="ShaderMaterial" id="sky_mat"]
@@ -24,9 +24,6 @@ fog_sky_affect = 0.04
 fog_depth_begin = 14.0
 fog_depth_end = 77.0
 fog_depth_curve = 1.2
-[sub_resource type="CylinderShape3D" id="hearth_shape"]
-height = 0.5
-radius = 1.10
 
 [node name="Village" type="Node"]
 script = ExtResource("1")
@@ -46,22 +43,8 @@ light_energy = 0.56
 shadow_enabled = true
 shadow_opacity = 0.74
 directional_shadow_max_distance = 46.0
-[node name="Campfire" type="Node3D" parent="World"]
+[node name="Objects" type="Node3D" parent="World"]
 script = ExtResource("4")
-[node name="Firelight" type="OmniLight3D" parent="World/Campfire"]
-position = Vector3(0, 1.0, 0)
-light_color = Color(1, 0.64, 0.38, 1)
-light_energy = 5.1
-omni_range = 12.0
-omni_attenuation = 1.1
-[node name="Crackle" type="AudioStreamPlayer3D" parent="World/Campfire"]
-unit_size = 2.8
-max_distance = 22.0
-volume_db = -3.0
-[node name="Logs" type="StaticBody3D" parent="World/Campfire"]
-[node name="Collider" type="CollisionShape3D" parent="World/Campfire/Logs"]
-position = Vector3(0, 0.22, 0)
-shape = SubResource("hearth_shape")
 
 [node name="Players" type="Node3D" parent="World"]
 [node name="Spawner" type="MultiplayerSpawner" parent="World"]
@@ -149,6 +132,11 @@ visible = false
 offset_left = 12.0
 offset_top = 10.0
 [node name="Messages" type="VBoxContainer" parent="HUD"]
+[node name="Sector" type="Label" parent="HUD/Messages"]
+unique_name_in_owner = true
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_outline_color = Color(0.12, 0.1, 0.13, 0.92)
+theme_override_constants/outline_size = 3
 [node name="Notice" type="Label" parent="HUD/Messages"]
 unique_name_in_owner = true
 
