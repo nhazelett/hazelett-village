@@ -32,3 +32,9 @@ See `docs/concept.png`. Stylized low-poly, chunky shapes, no realistic textures.
 - Building is forgiving like Palworld: no structural collapse, beasts never damage the village. The village is always safe.
 - Everyone starts with crude stone tools.
 - Full design bible lives in a Claude Doc; Claude keeps docs/ in sync.
+
+## Replay-friendly from M3 on (planned "Smoke memories")
+Magic moments will later be recorded and re-watched at the campfire as in-engine replays (not video). To keep that cheap, from M3 onward:
+- World changes and effects are host events with a timestamp (tree felled, rock mined, effect spawned), never hidden local-only state.
+- Player pose and animation state stay compact and serializable (they already sync at 20 Hz), so the host can later keep a rolling 30 s buffer.
+No replay code is needed yet; just don't build systems that can't be replayed from events plus poses.
