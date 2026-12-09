@@ -1,0 +1,31 @@
+name: Inspect archived movement and restart evidence
+on: pull_request
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Compare saved positions with the same players' published test targets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in 16340525370 16341912908; do gh api repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip > "$RUNNER_TEMP/$id.zip"; done
+          python3 - <<'PY'
+          import os,zipfile,json,math
+          for id,folder in [(16340525370,'steam-lobbies-4/'),(16341912908,'multiplayer/')]:
+              z=zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'],f'{id}.zip'))
+              paths=[f for f in z.namelist() if f.startswith(folder)]
+              print(id,[f for f in paths if 'world.json' in f or 'events.jsonl' in f][:15])
+              for f in paths:
+                  if f.endswith('.json') and ('/move/target-' in f or '/move/rejoined-1.' in f or '/restart/failure-2.' in f):
+                      print(f,z.read(f).decode()[:1800])
+                  if 'world.json' in f and not f.endswith('.json.tmp'):
+                      try: print(f, {k:v['position'] for k,v in json.loads(z.read(f))['players'].items()})
+                      except: pass
+                  if f.endswith('instance-1.log') and ('/restart/' in f or id==16340525370):
+                      print(f)
+                      for ln in z.read(f).decode(errors='replace').splitlines():
+                          if any(s in ln for s in ['Invalid saved','Probe target','Rejected move','Probe converged','world.json','Object layer','registry loaded','Probe failure']): print(ln)
+          PY
