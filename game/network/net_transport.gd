@@ -292,10 +292,10 @@ func register_player(slot: int, display_name: String) -> void:
 	if online:
 		slot = 0
 		for candidate in range(1, Slots.count() + 1):
-			if not _players.has_node("local-%d" % candidate):
+			if not _players.has_node(_player_key(candidate)):
 				slot = candidate
 				break
-	if not Slots.contains_slot(slot) or _players.has_node("local-%d" % slot):
+	if not Slots.contains_slot(slot) or _players.has_node(_player_key(slot)):
 		_rpc_log("registration_denied", "send", sender)
 		registration_denied.rpc_id(sender, "The world is full." if online else "That player number is unavailable. Use Join Local for the next free player.")
 		return
@@ -321,17 +321,22 @@ func registration_denied(reason: String) -> void:
 		_fail.call_deferred(reason)
 
 
+func _player_key(slot: int) -> String:
+	# Keep temporary online seats separate from the family's existing local saves.
+	return ("online-slot-%d" if online else "local-%d") % slot
+
+
 func _spawn_player(id: int, slot: int, display_name: String) -> void:
 	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 	if label.is_empty():
 		label = "Player %d" % slot
-	var stable_id := "local-%d" % slot
+	var stable_id := _player_key(slot)
 	var pose := _world.spawn_pose(stable_id, slot)
 	var start := Vector3(pose.x, pose.y, pose.z)
 	var saved: Dictionary = _world.players.get(stable_id, {})
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
 	_motion[id].yaw = pose.w
-	_spawner.spawn({"peer": id, "slot": slot, "display_name": label, "start": start,
+	_spawner.spawn({"peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
 		"yaw": pose.w, "color": saved.get("color", "")})
 
 

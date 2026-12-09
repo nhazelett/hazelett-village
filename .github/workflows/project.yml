@@ -83,6 +83,7 @@ jobs:
           test -s "build/Hazelett Village.exe"
           file "build/Hazelett Village.exe" | tee logs/windows-format.txt
           grep -q 'PE32+.*x86-64' logs/windows-format.txt
+          cp game/addons/godotsteam/GodotSteam-LICENSE.txt build/
           cp windows/*.bat windows/*.ps1 "windows/How to play.txt" game/network/player_colors.json build/
           sed -n 's/^config\/version="\([^"]*\)"/v\1/p' game/project.godot > build/version.txt
           grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' build/version.txt

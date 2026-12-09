@@ -74,6 +74,8 @@ func after_each():
 func test_godot_handshake_reliable_control_and_ordered_movement():
 	var server_scene := SceneMultiplayer.new()
 	var client_scene := SceneMultiplayer.new()
+	server_scene.root_path = get_path()
+	client_scene.root_path = get_path()
 	server_scene.server_relay = false
 	client_scene.server_relay = false
 	server_scene.multiplayer_peer = host

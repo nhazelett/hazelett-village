@@ -33,6 +33,12 @@ def main():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with package.open(item) as src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
+            notices = [PurePosixPath(name) for name in package.namelist()
+                       if PurePosixPath(name).name.lower() in {"license", "license.txt", "license.md"}]
+            if not notices:
+                raise ValueError("Missing upstream license in the official GodotSteam archive")
+            notice = min(notices, key=lambda path: len(path.parts))
+            (destination / "GodotSteam-LICENSE.txt").write_bytes(package.read(str(notice)))
             print(f"Installed GodotSteam 4.24 ({REVISION}) into {destination}")
 
 
