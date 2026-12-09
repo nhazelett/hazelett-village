@@ -23,6 +23,10 @@ pickup_respawn_seconds=600.0
 
 [input]
 
+build_pickup={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":70)]
+}
 gather_click={
 "deadzone": 0.2,
 "events": [Object(InputEventMouseButton,"button_index":1)]

@@ -14,7 +14,7 @@ static func block(st: SurfaceTool, center: Vector3, size: Vector3, tint: Color, 
 	var arrays := cube.get_mesh_arrays()
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var rotation := Basis(Vector3.RIGHT,pitch)
+	var rotation := Basis(Vector3.RIGHT, pitch)
 	for i: int in arrays[Mesh.ARRAY_INDEX]:
 		st.set_color(tint)
 		st.set_normal(rotation * normals[i])
@@ -35,35 +35,35 @@ static func mesh(piece: String, opened := false) -> ArrayMesh:
 		"floor","roof":
 			var pitch := -atan(0.5) if piece == "roof" else 0.0
 			for i in 8:
-				block(st,Vector3((i-3.5)*0.25,0.5 if pitch else -0.09,0),Vector3(0.247,0.13 if pitch else 0.18,sqrt(5.0) if pitch else 2.0),WOOD.lightened((i%3)*0.04),pitch)
+				block(st, Vector3((i - 3.5) * 0.25, 0.5 if pitch else -0.09, 0), Vector3(0.247, 0.13 if pitch else 0.18, sqrt(5.0) if pitch else 2.0), WOOD.lightened((i%3) * 0.04), pitch)
 		"stairs":
 			for i in 12:
-				block(st,Vector3(0,(i+0.5)*0.2-0.08,(i+0.5)/3.0-2),Vector3(1.92,0.22,0.339),WOOD.lightened((i%3)*0.04))
-			for x: float in [-0.81,0.81]:
-				block(st,Vector3(x,0.99,0), Vector3(0.15,0.23,4.66),EDGE,-atan(0.6))
+				block(st, Vector3(0, (i + 0.5) * 0.2 - 0.08, (i + 0.5) / 3.0 - 2), Vector3(1.92, 0.22, 0.339), WOOD.lightened((i%3) * 0.04))
+			for x: float in [-0.81, 0.81]:
+				block(st, Vector3(x, 0.99, 0), Vector3(0.15, 0.23, 4.66), EDGE, -atan(0.6))
 		"fence":
-			for x: float in [-0.91,0.91]:
-				block(st,Vector3(x,0.48,0),Vector3(0.17,0.96,0.16),EDGE)
-			for y: float in [0.32,0.76]:
-				block(st,Vector3(0,y,0),Vector3(1.84,0.18,0.1),WOOD)
+			for x: float in [-0.91, 0.91]:
+				block(st, Vector3(x, 0.48, 0), Vector3(0.17, 0.96, 0.16), EDGE)
+			for y: float in [0.32, 0.76]:
+				block(st, Vector3(0, y, 0), Vector3(1.84, 0.18, 0.1), WOOD)
 		"lantern":
-			block(st,Vector3(0,0.05,0),Vector3(0.35,0.1,0.35),METAL)
-			block(st,Vector3(0,0.52,0),Vector3(0.36,0.08,0.36),METAL)
-			for x: float in [-0.14,0.14]:
-				for z: float in [-0.14,0.14]:
-					block(st,Vector3(x,0.28,z),Vector3(0.035,0.44,0.035),METAL)
+			block(st, Vector3(0, 0.05, 0), Vector3(0.35, 0.1, 0.35), METAL)
+			block(st, Vector3(0, 0.52, 0), Vector3(0.36, 0.08, 0.36), METAL)
+			for x: float in [-0.14, 0.14]:
+				for z: float in [-0.14, 0.14]:
+					block(st, Vector3(x, 0.28, z), Vector3(0.035, 0.44, 0.035), METAL)
 		_:
-			for box: Array in Rules.boxes(piece,opened):
+			for box: Array in Rules.boxes(piece, opened):
 				var size: Vector3 = box[1]
 				var tall := size.y > 0.32 and piece != "pillar"
-				var n := maxi(1,roundi(size.y/0.25)) if tall else 1
+				var n := maxi(1, roundi(size.y / 0.25)) if tall else 1
 				for i in n:
-					var plank := Vector3(size.x,size.y/n-0.003,size.z)
-					var p: Vector3 = box[0] + Vector3.UP*((i+0.5)*size.y/n-size.y/2)
-					block(st,p,plank,WOOD.lightened((i%3)*0.045))
+					var plank := Vector3(size.x, size.y / n - 0.003, size.z)
+					var p: Vector3 = box[0] + Vector3.UP * ((i + 0.5) * size.y / n - size.y / 2)
+					block(st, p, plank, WOOD.lightened((i%3) * 0.045))
 			if piece == "door":
-				for y: float in [0.32,1.62]:
-					block(st,Vector3(-0.6,y,0.6) if opened else Vector3(0,y,0),Vector3(0.13,0.1,1.16) if opened else Vector3(1.16,0.1,0.13),EDGE)
+				for y: float in [0.32, 1.62]:
+					block(st, Vector3(-0.6, y, 0.6) if opened else Vector3(0, y, 0), Vector3(0.13, 0.1, 1.16) if opened else Vector3(1.16, 0.1, 0.13), EDGE)
 	st.index()
 	var made := st.commit()
 	if piece == "lantern":
@@ -75,7 +75,7 @@ static func mesh(piece: String, opened := false) -> ArrayMesh:
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_material(glass)
-		block(st,Vector3(0,0.28,0),Vector3(0.25,0.42,0.25),Color.WHITE)
+		block(st, Vector3(0, 0.28, 0), Vector3(0.25, 0.42, 0.25), Color.WHITE)
 		st.commit(made)
 	meshes[key] = made
 	return made
@@ -84,9 +84,9 @@ static func body(record: Dictionary) -> StaticBody3D:
 	var node := StaticBody3D.new()
 	node.collision_layer = 13
 	var view := MeshInstance3D.new()
-	view.mesh = mesh(record.piece,record.open)
+	view.mesh = mesh(record.piece, record.open)
 	node.add_child(view)
-	for box: Array in Rules.boxes(record.piece,record.open):
+	for box: Array in Rules.boxes(record.piece, record.open):
 		var hit := CollisionShape3D.new()
 		var size: Vector3 = box[1]
 		if not shapes.has(size):

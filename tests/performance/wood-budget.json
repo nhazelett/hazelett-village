@@ -1,0 +1,30 @@
+{
+  "version": "0.3.0",
+  "godot": "4.6.1",
+  "platform": "Windows x64",
+  "workload": "Fixed camera in a rendered village. Each group of 20 pieces uses all 11 piece types, one lantern, shared meshes and solid collisions.",
+  "warmup_frames": 80,
+  "vsync": false,
+  "samples": [
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "draw_calls": 1995.0,
+      "frames": 300,
+      "median_ms": 2.935,
+      "p95_ms": 3.926,
+      "pieces": 500,
+      "renderer": "gl_compatibility",
+      "viewport": "(960, 540)"
+    },
+    {
+      "adapter": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "draw_calls": 6507.0,
+      "frames": 300,
+      "median_ms": 4.112,
+      "p95_ms": 8.723,
+      "pieces": 2000,
+      "renderer": "gl_compatibility",
+      "viewport": "(960, 540)"
+    }
+  ]
+}

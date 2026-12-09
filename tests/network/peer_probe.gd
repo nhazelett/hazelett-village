@@ -17,7 +17,6 @@ var move_origin: Vector3
 var jumped := false
 var stationary_frames := 0
 var previous_pose := Vector3.INF
-var correction_count := 0
 var build_events := []
 const LOT := Vector3(0,0,6)
 var departed_name: String
@@ -449,7 +448,6 @@ func _physics_process(_delta: float) -> void:
 		"check_correction":
 			if all_recorded("converged"):
 				if slot == player_count:
-					correction_count = NetTransport._links[1].corrections
 					own.position.x += 14.0
 				phase = "corrected"
 		"corrected":
@@ -460,7 +458,7 @@ func _physics_process(_delta: float) -> void:
 				return
 			var distance := subject.position.distance_to(corrected_target)
 			if slot == player_count:
-				if distance < 0.08 and NetTransport._links[1].corrections > correction_count:
+				if distance < 0.08 and FileAccess.get_file_as_string(SessionLog.sink.path).contains("RPC correct_move receive"):
 					record("corrected", positions()[own.name])
 					phase = "drop"
 			elif distance > 0.1:

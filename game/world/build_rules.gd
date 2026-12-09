@@ -23,7 +23,7 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> 
 	var a := point(anchor) if parent != "" else p
 	var outward := direction(anchor.get("yaw", 0.0))
 	var delta := aim - a
-	var edge := Vector3(signf(delta.x),0,0) if absf(delta.x) > absf(delta.z) else Vector3(0,0,signf(delta.z))
+	var edge := Vector3(signf(delta.x), 0, 0) if absf(delta.x) > absf(delta.z) else Vector3(0, 0, signf(delta.z))
 	if edge == Vector3.ZERO:
 		edge = Vector3.BACK
 	edge = edge.rotated(Vector3.UP, yaw).round()
@@ -52,9 +52,9 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> 
 			p += edge * 2
 		elif piece in WALLS or piece == "stairs":
 			p += edge * (3 if piece == "stairs" else 1)
-			yaw = atan2(edge.x,edge.z)
+			yaw = atan2(edge.x, edge.z)
 		elif piece == "pillar":
-			p += edge + edge.rotated(Vector3.UP,PI/2).round()
+			p += edge + edge.rotated(Vector3.UP, PI / 2).round()
 		elif piece == "roof":
 			error = "Aim at a wall top or roof edge"
 	elif parent in WALLS or parent == "pillar":
@@ -62,7 +62,7 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> 
 		if piece == "roof":
 			outward = -outward.rotated(Vector3.UP, yaw).round()
 			p += outward
-			yaw = atan2(outward.x,outward.z)
+			yaw = atan2(outward.x, outward.z)
 		elif piece == "floor":
 			p -= outward.rotated(Vector3.UP, yaw).round()
 			level += 1
@@ -77,41 +77,41 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary) -> 
 		error = "Aim at the ground or a matching socket"
 	if level > 1 or (piece == "stairs" and level >= 1):
 		error = "Wood supports two floors"
-	return {"piece":piece, "pos":[p.x,p.y,p.z], "yaw":wrapf(yaw,-PI,PI), "level":level, "error":error}
+	return {"piece":piece, "pos":[p.x, p.y, p.z], "yaw":wrapf(yaw, -PI, PI), "level":level, "error":error}
 
 
 # Local collision boxes (center, size, pitch). The preview, solids and safety tests
 # share these dimensions; the ramp collider gives stairs a continuous walking surface.
 static func boxes(piece: String, opened := false) -> Array:
 	match piece:
-		"floor": return [[Vector3(0,-0.09,0), Vector3(2,0.18,2),0.0]]
-		"wall": return [[Vector3(0,1.2,0),Vector3(2,2.4,0.14),0.0]]
-		"doorway": return [[Vector3(-0.82,1.2,0),Vector3(0.36,2.4,0.18),0.0],[Vector3(0.82,1.2,0),Vector3(0.36,2.4,0.18),0.0],[Vector3(0,2.24,0),Vector3(1.28,0.32,0.18),0.0]]
+		"floor": return [[Vector3(0, -0.09, 0), Vector3(2, 0.18, 2), 0.0]]
+		"wall": return [[Vector3(0, 1.2, 0), Vector3(2, 2.4, 0.14), 0.0]]
+		"doorway": return [[Vector3(-0.82, 1.2, 0), Vector3(0.36, 2.4, 0.18), 0.0], [Vector3(0.82, 1.2, 0), Vector3(0.36, 2.4, 0.18), 0.0], [Vector3(0, 2.24, 0), Vector3(1.28, 0.32, 0.18), 0.0]]
 		"door":
-			return [[Vector3(-0.6,1.01,0.6),Vector3(0.1,2.02,1.2),0.0]] if opened else [[Vector3(0,1.01,0),Vector3(1.2,2.02,0.1),0.0]]
-		"window": return [[Vector3(0,0.43,0),Vector3(2,0.86,0.16),0.0],[Vector3(0,2.14,0),Vector3(2,0.52,0.16),0.0],[Vector3(-0.81,1.36,0),Vector3(0.38,1.0,0.16),0.0],[Vector3(0.81,1.36,0),Vector3(0.38,1.0,0.16),0.0]]
-		"fence": return [[Vector3(0,0.48,0),Vector3(2,0.96,0.12),0.0]]
-		"pillar": return [[Vector3(0,1.2,0),Vector3(0.24,2.4,0.24),0.0]]
-		"stairs": return [[Vector3(0,1.10,0),Vector3(1.92,0.17,sqrt(16+STORY*STORY)),-atan(STORY/4)]]
-		"roof": return [[Vector3(0,0.5,0),Vector3(2,0.12,sqrt(5.0)),-atan(0.5)]]
-		"ridge": return [[Vector3(0,0.07,0),Vector3(2,0.18,0.23),0.0]]
-		"lantern": return [[Vector3(0,0.28,0),Vector3(0.3,0.56,0.3),0.0]]
+			return [[Vector3(-0.6, 1.01, 0.6), Vector3(0.1, 2.02, 1.2), 0.0]] if opened else [[Vector3(0, 1.01, 0), Vector3(1.2, 2.02, 0.1), 0.0]]
+		"window": return [[Vector3(0, 0.43, 0), Vector3(2, 0.86, 0.16), 0.0], [Vector3(0, 2.14, 0), Vector3(2, 0.52, 0.16), 0.0], [Vector3(-0.81, 1.36, 0), Vector3(0.38, 1.0, 0.16), 0.0], [Vector3(0.81, 1.36, 0), Vector3(0.38, 1.0, 0.16), 0.0]]
+		"fence": return [[Vector3(0, 0.48, 0), Vector3(2, 0.96, 0.12), 0.0]]
+		"pillar": return [[Vector3(0, 1.2, 0), Vector3(0.24, 2.4, 0.24), 0.0]]
+		"stairs": return [[Vector3(0, 1.10, 0), Vector3(1.92, 0.17, sqrt(16 + STORY * STORY)), -atan(STORY / 4)]]
+		"roof": return [[Vector3(0, 0.5, 0), Vector3(2, 0.12, sqrt(5.0)), -atan(0.5)]]
+		"ridge": return [[Vector3(0, 0.07, 0), Vector3(2, 0.18, 0.23), 0.0]]
+		"lantern": return [[Vector3(0, 0.28, 0), Vector3(0.3, 0.56, 0.3), 0.0]]
 	return []
 
 static func bounds(record: Dictionary) -> Array[AABB]:
 	var result: Array[AABB] = []
-	var root := Transform3D(Basis(Vector3.UP,record.yaw),point(record))
-	for box: Array in boxes(record.piece,record.get("open",false)):
-		var tf := root * Transform3D(Basis(Vector3.RIGHT,box[2]),box[0])
-		result.append(tf * AABB(-box[1]/2,box[1]))
+	var root := Transform3D(Basis(Vector3.UP, record.yaw), point(record))
+	for box: Array in boxes(record.piece, record.get("open", false)):
+		var tf := root * Transform3D(Basis(Vector3.RIGHT, box[2]), box[0])
+		result.append(tf * AABB(-box[1] / 2, box[1]))
 	return result
 
 static func zone(box: AABB) -> String:
 	var data: Dictionary = catalog.village
 	var center := Vector2(data.center[0], data.center[1])
-	for x: float in [box.position.x,box.end.x]:
-		for z: float in [box.position.z,box.end.z]:
-			if center.distance_to(Vector2(x,z)) > data.radius:
+	for x: float in [box.position.x, box.end.x]:
+		for z: float in [box.position.z, box.end.z]:
+			if center.distance_to(Vector2(x, z)) > data.radius:
 				return "Build in the village"
 	for lot: Dictionary in data.lots:
 		var r: Array = lot.bounds
@@ -119,55 +119,76 @@ static func zone(box: AABB) -> String:
 			return "Reserved for the town"
 	return ""
 
+# The player is a vertical capsule. Its rounded ends and corners matter when
+# restoring a character standing next to a floor tile on uneven ground.
 static func touches_player(record: Dictionary, body: Vector3) -> bool:
-	var local := (body-point(record)).rotated(Vector3.UP,-float(record.yaw))
-	for box: Array in boxes(record.piece,record.get("open",false)):
-		var size: Vector3 = box[1]
-		var off: Vector3 = local-box[0]
-		if absf(off.x) >= size.x/2+0.36:
-			continue
+	var local := (body - point(record)).rotated(Vector3.UP, -float(record.yaw))
+	for box: Array in boxes(record.piece, record.get("open", false)):
+		var half_size: Vector3 = box[1] / 2
+		var middle: Vector3 = local - box[0]
 		var pitch: float = box[2]
-		var along := size.z*cos(pitch)/2
-		if absf(off.z) >= along+0.36:
-			continue
-		var surface := -tan(pitch)*clampf(off.z,-along,along)
-		if absf(off.y-surface) < size.y/(2*cos(pitch))+0.85:
-			return true
+		if is_zero_approx(pitch):
+			var outside := (middle.abs() - half_size - Vector3.UP * 0.5).max(Vector3.ZERO)
+			if outside.length_squared() < 0.375 * 0.375:
+				return true
+		else:
+			# Distance from the capsule centerline to the pitched box is convex.
+			var start := (middle - Vector3.UP * 0.5).rotated(Vector3.RIGHT, -pitch)
+			var axis := Vector3.UP.rotated(Vector3.RIGHT, -pitch)
+			var lo := 0.0
+			var hi := 1.0
+			for i in 14:
+				var t := (lo + hi) / 2
+				var sample := start + axis * t
+				var nearest := sample.clamp(-half_size, half_size)
+				if (sample - nearest).dot(axis) > 0:
+					hi = t
+				else:
+					lo = t
+			var close := start + axis * ((lo + hi) / 2)
+			if close.distance_squared_to(close.clamp(-half_size, half_size)) < 0.375 * 0.375:
+				return true
 	return false
 
 # Inset the joint ends, then use the separating axes of each oriented pair.
 static func solids(record: Dictionary) -> Array:
 	var result := []
-	var root := Transform3D(Basis(Vector3.UP,record.yaw),point(record))
-	for box: Array in boxes(record.piece,record.get("open",false)):
+	var root := Transform3D(Basis(Vector3.UP, record.yaw), point(record))
+	for box: Array in boxes(record.piece, record.get("open", false)):
 		var size: Vector3 = box[1]
-		var trim := Vector3(minf(0.145,size.x*0.12),minf(0.09,size.y*0.12),minf(0.145,size.z*0.12))
-		var tf := root * Transform3D(Basis(Vector3.RIGHT,box[2]),box[0])
-		result.append([tf,size/2-trim])
+		var trim := Vector3(minf(0.145, size.x * 0.12), minf(0.09, size.y * 0.12), minf(0.145, size.z * 0.12))
+		var tf := root * Transform3D(Basis(Vector3.RIGHT, box[2]), box[0])
+		result.append([tf, size / 2 - trim])
 	return result
 
 static func intersect_solids(a: Array, b: Array) -> bool:
 	var ta: Transform3D = a[0]
 	var tb: Transform3D = b[0]
-	var axes := [ta.basis.x,ta.basis.y,ta.basis.z,tb.basis.x,tb.basis.y,tb.basis.z]
+	var axes := [ta.basis.x, ta.basis.y, ta.basis.z, tb.basis.x, tb.basis.y, tb.basis.z]
 	for i in 3:
 		for j in 3:
 			axes.append(ta.basis[i].cross(tb.basis[j]))
 	for axis: Vector3 in axes:
-		if axis.length_squared()<0.00001:
+		if axis.length_squared() < 0.00001:
 			continue
 		var radius := 0.0
 		for i in 3:
-			radius += absf(axis.dot(ta.basis[i]))*a[1][i]+absf(axis.dot(tb.basis[i]))*b[1][i]
-		if absf((tb.origin-ta.origin).dot(axis)) >= radius:
+			radius += absf(axis.dot(ta.basis[i])) * a[1][i] + absf(axis.dot(tb.basis[i])) * b[1][i]
+		if absf((tb.origin - ta.origin).dot(axis)) >= radius:
 			return false
 	return true
+
+static func _wall_corner(a: Dictionary, b: Dictionary) -> bool:
+	if a.piece not in WALLS or b.piece not in WALLS or absf(direction(a.yaw).dot(direction(b.yaw))) > 0.01:
+		return false
+	var delta := point(a) - point(b)
+	return absf(absf(delta.x) - 1) < 0.01 and absf(absf(delta.z) - 1) < 0.01 and absf(delta.y) < 0.01
 
 static func _post_joint(post: Dictionary, wall: Dictionary) -> bool:
 	if post.piece != "pillar" or wall.piece not in WALLS:
 		return false
-	var offset := (point(post)-point(wall)).rotated(Vector3.UP,-float(wall.yaw))
-	return absf(absf(offset.x)-1)<0.01 and absf(offset.y)<0.01 and absf(offset.z)<0.01
+	var offset := (point(post) - point(wall)).rotated(Vector3.UP, -float(wall.yaw))
+	return absf(absf(offset.x) - 1) < 0.01 and absf(offset.y) < 0.01 and absf(offset.z) < 0.01
 
 static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array) -> String:
 	if plan.error != "":
@@ -186,23 +207,23 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 		if other.kind == "building":
 			if point(other).distance_to(p) < 0.15 and (other.piece == plan.piece or (other.piece in WALLS and plan.piece in WALLS)):
 				return "Space occupied"
-			if _post_joint(plan,other) or _post_joint(other,plan):
+			if _wall_corner(plan, other) or _post_joint(plan, other) or _post_joint(other, plan):
 				continue
 			if p.distance_squared_to(point(other)) > 36:
 				continue
 			for b in solids(other):
 				for a in proposed:
-					if intersect_solids(a,b):
+					if intersect_solids(a, b):
 						return "Space occupied"
-		elif other.kind in ["pine","boulder","crate","campfire"] and not gather.site_for(id,other).has("regrow_at"):
-			var span := Vector3(0.56,5.0,0.56) if other.kind == "pine" else Vector3(1.5,1.4,1.5)
+		elif other.kind in ["pine","boulder","crate","campfire"] and not gather.site_for(id, other).has("regrow_at"):
+			var span := Vector3(0.56, 5.0, 0.56) if other.kind == "pine" else Vector3(1.5, 1.4, 1.5)
 			span *= float(other.scale)
-			var obstacle := AABB(point(other)-Vector3(span.x,0,span.z)/2,span)
+			var obstacle := AABB(point(other) - Vector3(span.x, 0, span.z) / 2, span)
 			for box in volumes:
 				if obstacle.intersects(box):
 					return "Space occupied"
 	for body: Vector3 in players:
-		if touches_player(plan,body):
+		if touches_player(plan, body):
 			return "Player in the way"
 	for key: String in catalog.pieces[plan.piece].cost:
 		if gather.stockpile[key] < catalog.pieces[plan.piece].cost[key]:
@@ -210,14 +231,14 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	return ""
 
 static func ceiling_at(registry, p: Vector3) -> float:
-	var highest := Ground.height_at(p.x,p.z) + Ground.MAX_BOULDER_HEIGHT
+	var highest := Ground.height_at(p.x, p.z) + Ground.MAX_BOULDER_HEIGHT
 	if registry:
 		for id: String in registry.nearby(p):
 			var r: Dictionary = registry.objects[id]
 			if r.kind == "building":
 				for b in bounds(r):
-					if absf(b.get_center().x-p.x) < b.size.x/2+1 and absf(b.get_center().z-p.z) < b.size.z/2+1:
-						highest = maxf(highest,b.end.y)
+					if absf(b.get_center().x - p.x) < b.size.x / 2 + 1 and absf(b.get_center().z - p.z) < b.size.z / 2 + 1:
+						highest = maxf(highest, b.end.y)
 	return highest
 
 static func balance(pile: Dictionary, paid: Dictionary, refund: bool) -> Dictionary:

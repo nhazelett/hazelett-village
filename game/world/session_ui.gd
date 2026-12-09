@@ -289,7 +289,7 @@ func _lose_focus() -> void:
 	var body := get_tree().get_first_node_in_group("local_player")
 	if body:
 		body.cancel_gather()
-	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump", "gather_once", "gather_click"]:
+	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump", "gather_once", "gather_click", "build_pickup"]:
 		Input.action_release(action)
 	_release_mouse()
 
