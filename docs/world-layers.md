@@ -21,7 +21,7 @@ Each base placement has a permanent `id`, a `kind` and a three-number world-spac
 
 | Field | Values |
 | --- | --- |
-| `kind` | `pine`, `boulder`, `campfire` or `crate` |
+| `kind` | `pine`, `boulder`, `campfire`, `crate`, `fallen_stick` or `loose_stone` |
 | `pos` | `[x,y,z]` at the object's base |
 | `yaw` | Rotation about Y in radians. Default 0. |
 | `scale` | Positive uniform scale. Default 1. |
@@ -47,6 +47,8 @@ Save the following as `game/world/data/drops/010-trail-marker.json` before build
 `add` requires an unused ID and a complete placement. `change` overlays only the supplied fields onto an existing placement. `remove` takes an existing ID and no fields. Drops address stable IDs directly even when an earlier drop moved the object to another sector.
 
 ## Saved changes and replay
+
+Save schema 5 extends harvest sites to loose items. Each authored stick or stone has its own permanent ID and stores a play-time respawn deadline when collected. The host setting `gathering/pickup_respawn_seconds` defaults to 600 seconds. A version 4 world keeps its existing deadlines, stockpile and character records.
 
 Save schema 4 adds `gathering`. A v0.2.4 world keeps its placement edits and characters and starts with an empty stockpile. Each damaged site records its kind and accumulated damage. A depleted site records its kind and the village play time when it will regrow. The host advances this clock while the world is open. The default delay is 1,200 seconds and can be changed in the project's `gathering/regrow_seconds` setting for future harvests. Regrowth clears the site's harvest entry and preserves the stockpile. Joining players receive the current gathering layer alongside the placement edits.
 

@@ -274,7 +274,7 @@ func _physics_process(_delta: float) -> void:
 			phase = "harvest"
 		"harvest":
 			harvest.work(own.slot)
-			if not harvest.matches(get_parent(), player_count) or harvest.contributors.size() != player_count:
+			if not harvest.matches(get_parent(), player_count, false) or harvest.contributors.size() != player_count:
 				return
 			if harvest.finishes.size() != player_count - 1 or harvest.finishes.values().any(func(n: int) -> bool: return n != 1):
 				record("failure", "A gatherable paid out more than once")
@@ -284,6 +284,18 @@ func _physics_process(_delta: float) -> void:
 			phase = "harvest_complete"
 		"harvest_complete":
 			if not all_recorded("harvest"):
+				return
+			if slot == 1:
+				harvest.place_pickups()
+			phase = "pickup"
+		"pickup":
+			harvest.pick_up(own.slot)
+			if not harvest.matches(get_parent(), player_count):
+				return
+			record("picked-up", NetTransport.gathering.stockpile)
+			phase = "pickup_complete"
+		"pickup_complete":
+			if not all_recorded("picked-up"):
 				return
 			if internet_test or player_count == Slots.count():
 				circuit_start = Time.get_ticks_msec()

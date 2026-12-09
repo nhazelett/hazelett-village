@@ -49,7 +49,10 @@ static func pine(seed_value: int) -> ArrayMesh:
 		var dir := Vector3(sin(TAU * i / 7.0), 0, cos(TAU * i / 7.0))
 		trunk_bottom.append(dir * 0.32)
 		trunk_top.append(dir * 0.13 + Vector3.UP * 6.9)
+	# The camera fade uses UV.x as a crown mask. Trunk and canopy share a draw call.
+	st.set_uv(Vector2.ZERO)
 	band(st, trunk_bottom, trunk_top, Color("#685247"), Vector3.ZERO)
+	st.set_uv(Vector2.RIGHT)
 	for tier in 5:
 		var base := 1.3 + tier * 1.27
 		var radius := 2.15 - tier * 0.345

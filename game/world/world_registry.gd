@@ -2,7 +2,7 @@ extends RefCounted
 ## Resolves authored content and sparse player edits. All records use JSON-compatible values.
 const ROOT := "res://world/data"
 const CELL_METRES := 32
-const KINDS := ["pine", "boulder", "campfire", "crate"]
+const KINDS := ["pine", "boulder", "campfire", "crate", "fallen_stick", "loose_stone"]
 const FIELDS := ["kind", "pos", "yaw", "scale", "variant"]
 const VERBS := {"add": "object_added", "change": "object_changed", "remove": "object_removed"}
 const Events = preload("res://persistence/event_log.gd")

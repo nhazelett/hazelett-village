@@ -5,8 +5,9 @@ var contributors := {}
 var finishes := {}
 var targets := {}
 var expected := {"wood":0, "stone":0}
-var next_tap := 0
-var last_press := false
+var started := false
+var pickup_sent := false
+const PICKUP_SEATS := {"probe-stick":1, "probe-pebble":3}
 
 
 func prepare(count: int, host: bool) -> void:
@@ -40,25 +41,45 @@ func work(seat: int) -> void:
 	var id: String = targets[seat]
 	if not NetTransport.registry.objects.has(id):
 		return
-	if NetTransport.gathering.sites.get(id, {}).has("regrow_at"):
-		Input.action_release("gather_hold")
-		Input.action_release("gather_once")
-	elif seat % 2 == 0:
-		Input.action_press("gather_hold")
-	elif last_press:
-		Input.action_release("gather_once")
-		last_press = false
-	elif Time.get_ticks_msec() >= next_tap:
-		Input.action_press("gather_once")
-		last_press = true
-		next_tap = Time.get_ticks_msec() + 740
+	var action := "gather_click" if seat % 2 == 0 else "gather_once"
+	if started:
+		Input.action_release(action)
+	else:
+		Input.action_press(action)
+		started = true
 
 
-func matches(root: Node, count: int) -> bool:
+func place_pickups() -> void:
+	for id: String in PICKUP_SEATS:
+		var pos := Movement.spawn_position(PICKUP_SEATS[id])
+		pos.y = Movement.Ground.height_at(pos.x, pos.z)
+		NetTransport.change_world_object("world", id, {"op":"add", "fields":{
+			"kind":"fallen_stick" if id == "probe-stick" else "loose_stone", "pos":[pos.x,pos.y,pos.z]}})
+
+
+func pick_up(seat: int) -> void:
+	if pickup_sent:
+		Input.action_release("gather_once")
+		return
+	for id: String in PICKUP_SEATS:
+		if seat == PICKUP_SEATS[id] and NetTransport.registry.objects.has(id):
+			Input.action_press("gather_once")
+			pickup_sent = true
+
+
+func matches(root: Node, count: int, with_pickups := true) -> bool:
 	var gathering = NetTransport.gathering
-	if not gathering or gathering.stockpile != expected:
+	var pile := expected.duplicate()
+	if with_pickups:
+		for id: String in PICKUP_SEATS:
+			var spot := root.get_node_or_null("World/Objects/" + id)
+			if not gathering or not gathering.sites.get(id, {}).has("regrow_at") or not spot or spot.has_node("HarvestMesh"):
+				return false
+		pile.wood += 1
+		pile.stone += 1
+	if not gathering or gathering.stockpile != pile:
 		return false
-	var label := "Wood %d   Stone %d" % [expected.wood, expected.stone]
+	var label := "Wood %d   Stone %d" % [pile.wood, pile.stone]
 	if not root.get_node("%Stockpile").text.ends_with(label) or root.get_node("World/Objects/stockpile-01").label.text != label:
 		return false
 	for n in range(2, count + 1):

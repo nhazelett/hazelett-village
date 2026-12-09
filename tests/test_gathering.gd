@@ -117,3 +117,107 @@ func test_v3_migration_retains_world_edits_and_rejects_corrupt_v4_gather_layer()
 	migrated.gathering.sites.clear()
 	migrated.gathering.stockpile.wood = 0.5
 	assert_false(Gather.valid(migrated.gathering))
+
+
+func test_one_press_repeats_only_on_the_locked_target_and_cancel_requires_a_new_press() -> void:
+	var input := preload("res://world/gather_input.gd").new()
+	assert_true(input.swing_due("pine", true, false, 0))
+	assert_true(input.swing_due("pine", false, false, 650))
+	assert_false(input.swing_due("pine", true, false, 1300), "second press cancels")
+	assert_false(input.swing_due("pine", false, false, 1950))
+	assert_true(input.swing_due("pine", true, false, 2000))
+	assert_false(input.swing_due("pine", false, true, 2650), "movement or jump takes priority")
+	assert_false(input.swing_due("pine", false, false, 3300))
+	assert_true(input.swing_due("pine", true, false, 4000))
+	assert_false(input.swing_due("rock", false, false, 4650), "a depleted or out-of-range target cannot chain to its neighbor")
+	assert_eq(input.locked, "")
+	assert_false(input.swing_due("rock", true, true, 4700))
+
+
+func test_target_stays_solid_and_highlighted_across_hits_and_trunk_has_no_fade_mask() -> void:
+	var registry := Registry.new()
+	assert_true(registry.load_layers())
+	var view := preload("res://world/placed_objects.gd").new()
+	add_child_autofree(view)
+	view.display(registry, gather)
+	var id := "pine-001"
+	var batch: MultiMesh = view._batches[view._object_batch[id]]
+	var count := batch.instance_count
+	view.set_target(id)
+	assert_eq(batch.instance_count, count - 1)
+	var selected := view.get_node(id + "/HarvestMesh") as MeshInstance3D
+	assert_true(selected.material_override is StandardMaterial3D)
+	assert_not_null(selected.material_overlay)
+	var arrays := selected.mesh.surface_get_arrays(0)
+	var mask: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	# Seven trunk quads extend through the full height of the tree.
+	assert_eq(mask.count(Vector2.ZERO), 7 * 6)
+	assert_eq(mask.count(Vector2.RIGHT), mask.size() - 42)
+	var tree: Dictionary = registry.objects[id]
+	var row := gather.hit_event("nick", Gather.point(tree.pos), id, tree, 0)
+	gather.apply_event(row, 0)
+	view.on_gather(row)
+	selected = view.get_node(id + "/HarvestMesh")
+	assert_true(selected.material_override is StandardMaterial3D)
+	assert_not_null(selected.material_overlay)
+	view.set_target("stone-01")
+	assert_null(selected.material_overlay)
+	assert_true(selected.material_override is StandardMaterial3D, "a neighboring player's strike also keeps the pine solid")
+	assert_not_null(view.get_node("stone-01/HarvestMesh").material_overlay)
+	view.set_target("")
+	assert_false(view.has_node("stone-01/HarvestMesh"))
+
+
+func test_instant_pickup_race_and_saved_respawn_deadlines() -> void:
+	var registry := Registry.new()
+	assert_true(registry.load_layers())
+	var dir := ProjectSettings.globalize_path("user://loose-test-%d" % Time.get_ticks_usec())
+	var store := Store.new(dir)
+	assert_true(store.open_world())
+	var picker := store.gathering
+	picker.play_seconds = 30.0
+	for id: String in ["stick-01", "pebble-01"]:
+		var item: Dictionary = registry.objects[id]
+		var pos := Gather.point(item.pos)
+		assert_eq(picker.pickup_event("nick", pos + Vector3.UP * 3.0, id, item), {})
+		assert_eq(picker.hit_event("nick", pos, id, item, 0), {})
+		var row := picker.pickup_event("nick", pos, id, item)
+		assert_eq(row.verb, "item_picked_up")
+		assert_eq(row.target, id)
+		assert_eq(row.details.sector, item.sector)
+		assert_eq(row.details.amount, 1)
+		assert_true(store.events.write(row))
+		picker.apply_event(row, 0)
+		assert_eq(picker.pickup_event("ezgi", pos, id, item), {})
+	picker.play_seconds += 90.0
+	assert_true(store.save("host_quit"))
+	store.events.close()
+	var back := Store.new(dir)
+	assert_true(back.open_world())
+	picker = back.gathering
+	assert_eq(picker.stockpile, {"wood":1,"stone":1})
+	assert_eq(picker.sites["pebble-01"].regrow_at - picker.play_seconds, 510.0)
+	var pebble: Dictionary = registry.objects["pebble-01"]
+	assert_eq(picker.regrow_event("pebble-01", pebble), {})
+	picker.play_seconds += 510.0
+	var growth := picker.regrow_event("pebble-01", pebble)
+	assert_eq(growth.verb, "resource_regrown")
+	picker.apply_event(growth)
+	assert_eq(picker.stockpile.stone, 1)
+	assert_eq(picker.pickup_event("ezgi", Gather.point(pebble.pos), "pebble-01", pebble).details.total, 2)
+	back.events.close()
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	DirAccess.remove_absolute(dir)
+
+
+func test_v025_world_keeps_its_gathering_layer_on_upgrade() -> void:
+	gather.play_seconds = 84.0
+	for i in 4:
+		hit("nick", "pine", pine, i * Gather.SWING_MS)
+	var layer := gather.snapshot()
+	var old := {"schema_version":4, "gathering":layer.duplicate(true), "object_changes":{"retired":{"op":"remove"}}}
+	var upgraded := Store.migrate(4, old)
+	assert_eq(upgraded.schema_version, Store.VERSION)
+	assert_eq(upgraded.gathering, layer)
+	assert_eq(upgraded.object_changes, {"retired":{"op":"remove"}})

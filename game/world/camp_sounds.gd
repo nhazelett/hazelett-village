@@ -23,6 +23,8 @@ static func harvest(key: String) -> AudioStreamWAV:
 		low = lerpf(low, noise, 0.18)
 		var sample: float
 		match key:
+			"pickup":
+				sample = 0.42 * sin(TAU * (530.0 * t + 950.0 * t * t)) * exp(-36.0 * t)
 			"fall":
 				sample = 0.72 * sin(TAU * (58.0 * t - 21.0 * t * t)) * exp(-9.5 * t) + low * exp(-6.5 * t)
 			"stone_pick":

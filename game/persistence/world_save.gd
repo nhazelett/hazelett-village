@@ -5,7 +5,7 @@ const Events = preload("res://persistence/event_log.gd")
 const Movement = preload("res://world/movement.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Gathering = preload("res://world/gathering.gd")
-const VERSION := 4
+const VERSION := 5
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -51,7 +51,7 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 		document["object_changes"] = {}
 	if from_version < 4:
 		document["gathering"] = Gathering.new().snapshot()
-		document["schema_version"] = VERSION
+	document["schema_version"] = VERSION
 	return document
 
 

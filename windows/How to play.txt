@@ -16,7 +16,8 @@ If you see “Update your game,” make sure everyone has the same build.
 Click the window you want to play. Move the mouse to look around.
 W walks forward, S walks back, and A and D step left and right.
 Hold Shift while moving to run. Press Space to jump.
-Stand beside a pine or boulder. Hold the left mouse button to keep swinging, or tap E for each swing. Your stone axe and pick are ready from the start. The right tool comes out automatically.
+Stand beside a pine or boulder and look for the pale gold outline. Click once or tap E once, then let go. You keep swinging until that object falls or breaks. Move, jump, click or tap E again to stop. Your stone axe and pick are ready from the start. The right tool comes out automatically.
+Press E beside an outlined fallen stick or loose stone to pick it up. Each adds one wood or stone. The item returns after about 10 minutes of village play.
 Wood and stone go straight into the village stockpile. Check the corner of your screen or the crate by the campfire. You can work the same tree together. Stumps and mined spots regrow after about 20 minutes with the world open.
 Press Esc to free the mouse and switch windows. Click Resume to play again.
 Close Player 1's window to save and end the session. Close the other windows, then use Play 4 Local again to pick up where you left off.

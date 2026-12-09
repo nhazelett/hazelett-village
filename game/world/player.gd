@@ -14,7 +14,9 @@ const PoseBuffer = preload("res://network/pose_buffer.gd")
 var _poses := PoseBuffer.new()
 var orbit: Orbit
 var controls_enabled := true
-var _last_gather_try := -1000
+var gather_input := preload("res://world/gather_input.gd").new()
+var gather_target := ""
+var _next_target_scan := 0
 var step_distance := 0.0
 var last_step_position: Vector3
 var step_index := 0
@@ -63,16 +65,10 @@ func _physics_process(delta: float) -> void:
 		$Settler.update_motion(_remote_velocity, grounded)
 		_footfalls(grounded)
 		return
-	if controls_enabled and NetTransport.gathering:
-		var now := Time.get_ticks_msec()
-		if Input.is_action_just_pressed("gather_once") or (Input.is_action_pressed("gather_hold") and now - _last_gather_try >= 100):
-			_last_gather_try = now
-			var target := NetTransport.gathering.closest(NetTransport.registry.objects, position)
-			if not target.is_empty():
-				NetTransport.gather(target)
 	var direction := Vector2.ZERO
 	if controls_enabled:
 		direction = Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
+		_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
 	var speed := Movement.RUN if Input.is_action_pressed("run") else Movement.WALK
 	velocity.x = heading.x * speed
@@ -90,6 +86,34 @@ func _physics_process(delta: float) -> void:
 	orbit.follow(self, delta)
 	$Settler.update_motion(get_real_velocity(), is_on_floor())
 	_footfalls(is_on_floor())
+
+
+func cancel_gather() -> void:
+	gather_input.locked = ""
+	gather_target = ""
+	_next_target_scan = 0
+
+
+func _gather_input(interrupted: bool) -> void:
+	var gather := NetTransport.gathering
+	if not gather:
+		return
+	var objects := NetTransport.registry.objects
+	var now := Time.get_ticks_msec()
+	var interact := Input.is_action_just_pressed("gather_once")
+	var pressed := interact or Input.is_action_just_pressed("gather_click")
+	if not gather_input.locked.is_empty():
+		var id := gather_input.locked
+		gather_target = id if gather.can_swing_at(position, id, objects.get(id, {})) else ""
+	elif pressed or now >= _next_target_scan:
+		gather_target = gather.closest(objects, position)
+		_next_target_scan = now + 100
+	var loose := gather.PICKUPS.has(objects.get(gather_target, {}).get("kind"))
+	if loose:
+		if interact:
+			NetTransport.gather(gather_target, true)
+	elif gather_input.swing_due(gather_target, pressed, interrupted, now):
+		NetTransport.gather(gather_input.locked)
 
 
 func _footfalls(grounded: bool) -> void:
