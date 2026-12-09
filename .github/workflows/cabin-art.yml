@@ -1,0 +1,32 @@
+name: Rebuild cabin art
+on:
+  pull_request:
+    paths:
+      - 'art/cabin/**'
+      - 'game/art/cabin/**'
+      - '.github/workflows/cabin-art.yml'
+permissions:
+  contents: read
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender
+      - name: Rebuild the kit and check every triangle count
+        run: blender -b --python-exit-code 1 --python art/cabin/generate.py -- "$RUNNER_TEMP/cabin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cabin-Blender-source-and-export
+          path: ${{ runner.temp }}/cabin
+      - name: Transfer the initial authored assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import zlib, base64, os
+          for path in sorted((Path(os.environ['RUNNER_TEMP'])/'cabin').glob('*')):
+              data=base64.b64encode(zlib.compress(path.read_bytes(),9)).decode()
+              for i in range(0,len(data),1000):
+                  print('KIT_DATA',path.name,i,data[i:i+1000])
+          PY
