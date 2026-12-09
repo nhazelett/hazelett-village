@@ -222,7 +222,7 @@ func _start_host() -> void:
 	_next_ping = Time.get_ticks_msec() + 10000
 	_log("Hosted on %s peer=1" % endpoint)
 	var key := str(steam_id) if online else "local-%d" % _slot
-	var slot := _online_slot(key) if online else _slot
+	var slot := _online_slot(key, _slot) if online else _slot
 	_spawn_player(SERVER, key, slot, _display_name)
 	hosted.emit()
 
@@ -411,11 +411,11 @@ func registration_denied(reason: String) -> void:
 		_fail.call_deferred(reason)
 
 
-func _online_slot(key: String) -> int:
+func _online_slot(key: String, default_slot := 0) -> int:
 	var free := range(1, Slots.count() + 1)
 	for body in _bodies.values():
 		free.erase(body.slot)
-	var preferred := int(_world.players.get(key, {}).get("slot", 0))
+	var preferred := int(_world.players.get(key, {}).get("slot", default_slot))
 	if free.has(preferred):
 		return preferred
 	return 0 if free.is_empty() else free[0]

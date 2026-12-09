@@ -84,17 +84,25 @@ func run_round(stage: String) -> bool:
 		launch(player_count)
 	var deadline := Time.get_ticks_msec() + 85000
 	var needs_rejoin := stage == "move"
+	var exercise_seat_change := needs_rejoin and steam_wire and player_count < Slots.count()
+	var launch_newcomer := exercise_seat_change
 	var drop_slot := player_count - 1
 	var remaining := range(1, player_count + 1)
 	remaining.erase(drop_slot)
 	while Time.get_ticks_msec() < deadline:
 		if needs_rejoin and remaining.all(func(n: int) -> bool: return FileAccess.file_exists(round_dir.path_join("removed-%d.json" % n))):
-			launch(drop_slot, true)
-			needs_rejoin = false
+			if launch_newcomer:
+				# A new account takes the absent guest's seat. The original guest must
+				# recover their character on a different free seat.
+				launch(player_count + 1)
+				launch_newcomer = false
+			elif not exercise_seat_change or FileAccess.file_exists(round_dir.path_join("occupied-%d.json" % (player_count + 1))):
+				launch(drop_slot, true)
+				needs_rejoin = false
 		if children.all(func(pid: int) -> bool: return pid <= 0 or not OS.is_process_running(pid)):
 			break
 		await create_timer(0.2).timeout
-	var passed := true
+	var passed := not exercise_seat_change or FileAccess.file_exists(round_dir.path_join("distinct-seats-%d.json" % (player_count + 1)))
 	for pid in children:
 		if pid > 0 and OS.is_process_running(pid):
 			OS.kill(pid)

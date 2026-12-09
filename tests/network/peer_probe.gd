@@ -45,6 +45,8 @@ func player_key(instance: int) -> String:
 
 
 func online_name(instance: int) -> String:
+	if instance == 4 and OS.get_environment("HV_VERIFY_RESTART") == "1":
+		return "Renamed on Steam"
 	return "Village Guest" if instance in [2, 3] else "Steam Camper %d" % instance
 
 
@@ -95,6 +97,8 @@ func _ready() -> void:
 	drop_slot = player_count - 1
 	all_slots = range(1, player_count + 1)
 	slot = SessionLog.arguments.instance
+	if slot > player_count and steam_wire:
+		phase = "borrow_seat"
 	action = ACTIONS[(slot - 1) % ACTIONS.size()]
 	if slot == 1 and OS.get_name() == "Linux" and player_count == Slots.count():
 		var result := []
@@ -167,6 +171,25 @@ func _physics_process(_delta: float) -> void:
 		get_tree().quit(1)
 		return
 	match phase:
+		"borrow_seat":
+			if not own:
+				return
+			if own.slot != drop_slot:
+				record("failure", "The newcomer did not take the vacant seat.")
+				get_tree().quit(1)
+				return
+			record("occupied", own.slot)
+			phase = "wait_for_return"
+		"wait_for_return":
+			var returning := bodies.get_node_or_null(player_key(drop_slot)) as CharacterBody3D
+			if returning and own:
+				if returning.slot == own.slot or returning.color == own.color:
+					record("failure", "The returning account reused the occupied seat or color.")
+					get_tree().quit(1)
+					return
+				record("distinct-seats", [own.slot, returning.slot])
+				phase = "done"
+				get_tree().quit()
 		"restore":
 			if bodies.get_child_count() != player_count or not own or not own.is_on_floor():
 				return

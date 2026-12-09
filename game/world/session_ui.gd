@@ -76,7 +76,7 @@ func _load_name(use_steam: bool) -> void:
 	var config := ConfigFile.new()
 	if not path.is_empty() and config.load(path) == OK:
 		preferred = config.get_value("player", "name", "")
-	if keep_edit and not edited.is_empty():
+	if keep_edit:
 		preferred = edited
 	name_field.text = preferred if not preferred.is_empty() else fallback
 
