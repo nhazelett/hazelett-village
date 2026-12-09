@@ -121,7 +121,7 @@ func _read_grid(rows: Array) -> bool:
 # Use a fresh registry for each session. Only the host discovers drop files; guests
 # receive its operations. Both start from the base shipped in this game version.
 func load_layers(root := ROOT, host_drops: Variant = null) -> bool:
-	var next := new() as RefCounted
+	var next := new()
 	if not next._read_layers(root, host_drops):
 		return _bad(next.failure)
 	_cells = next._cells

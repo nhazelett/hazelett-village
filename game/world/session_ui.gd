@@ -5,6 +5,7 @@ extends Node
 @onready var address_field: LineEdit = %Address
 @onready var status: Label = %Status
 @onready var notice: Label = %Notice
+var _sector_number := -1
 var _slot: int
 var _prefs_path := ""
 var _default_name := ""
@@ -181,6 +182,7 @@ func _online_notice(message: String) -> void:
 
 func _enter_world() -> void:
 	$World/Objects.display(NetTransport.registry)
+	_sector_number = -1
 	%Sector.text = ""
 	%InviteFriends.visible = NetTransport.online and NetTransport.state == NetTransport.State.HOST
 	menu.hide()
@@ -197,7 +199,10 @@ func _process(_delta: float) -> void:
 	var body := get_tree().get_first_node_in_group("local_player") as Node3D
 	if body:
 		var sector := NetTransport.registry.sector_at(body.global_position)
-		%Sector.text = "Sector %d · %s" % [sector.number, sector.name] if not sector.is_empty() else ""
+		var number: int = sector.get("number", 0)
+		if number != _sector_number:
+			_sector_number = number
+			%Sector.text = "Sector %d · %s" % [number, sector.name] if number else ""
 
 
 func _player_left(_peer: int, id: String, display_name: String) -> void:
