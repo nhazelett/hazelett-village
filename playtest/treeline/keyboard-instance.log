@@ -1,0 +1,14 @@
+2026-12-09T00:08:54.082Z [INFO] [instance=1] Startup pid=4024 game=v0.1.9 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-09T00:08:54.082Z [INFO] [instance=1] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-09T00:08:54.082Z [INFO] [instance=1] Command line: engine=[] user=["--instance=1","--autojoin","--session=18-keyboard-3d88411f"]
+2026-12-09T00:08:54.082Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=18-keyboard-3d88411f
+2026-12-09T00:08:54.082Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-09T00:08:54.144Z [INFO] [instance=1] World load loaded world.json bytes=370 elapsed_ms=6.796
+2026-12-09T00:08:54.144Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-09T00:08:54.145Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-09T00:08:54.167Z [INFO] [instance=1] Window bounds: position=(0, 0) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-09T00:09:01.224Z [INFO] [instance=1] World save saved host_quit bytes=346 elapsed_ms=9.060
+2026-12-09T00:09:01.224Z [INFO] [instance=1] Disconnect local peer=1
+2026-12-09T00:09:01.226Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-09T00:09:01.226Z [INFO] [instance=1] Player 1 left
+2026-12-09T00:09:01.249Z [INFO] [instance=1] Shutdown
