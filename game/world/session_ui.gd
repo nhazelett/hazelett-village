@@ -8,6 +8,7 @@ extends Node
 var _slot: int
 var _prefs_path: String
 var _last_departure := ""
+var _invite_id := 0
 
 
 func _ready() -> void:
@@ -27,6 +28,11 @@ func _ready() -> void:
 	NetTransport.host_closed.connect(_show_menu.bind("Host closed the world."))
 	NetTransport.player_disconnected.connect(_player_left)
 	NetTransport.player_connected.connect(_player_returned)
+	NetTransport.online_worlds.connect(_show_worlds)
+	NetTransport.online_invite.connect(_invited)
+	NetTransport.online_notice.connect(_online_notice)
+	%InviteFriends.pressed.connect(NetTransport.invite_friends)
+	%SwitchWorld.confirmed.connect(_switch_world)
 	%Transport.item_selected.connect(_select_transport)
 	%Host.pressed.connect(_host)
 	%Join.pressed.connect(_join.bind(false))
@@ -40,14 +46,19 @@ func _ready() -> void:
 			_host()
 		else:
 			_join(true)
-	elif SessionLog.arguments.steam_host or not SessionLog.arguments.steam_join.is_empty():
+	else:
 		%Transport.select(1)
 		_select_transport(1)
 		if SessionLog.arguments.steam_host:
 			_host()
+		elif SessionLog.arguments.invite_lobby:
+			_enter_lobby(SessionLog.arguments.invite_lobby)
+		elif not SessionLog.arguments.steam_join.is_empty():
+			_remember_name()
+			_busy("Checking your friend’s world…")
+			NetTransport.join(SessionLog.arguments.steam_join, name_field.text, _slot, false, true)
 		else:
-			address_field.text = SessionLog.arguments.steam_join
-			_join(false)
+			NetTransport.listen_for_invites()
 
 
 func _remember_name() -> void:
@@ -63,29 +74,87 @@ func _remember_name() -> void:
 
 func _select_transport(index: int) -> void:
 	var online := index == 1
-	%AddressLabel.text = "Host’s 17-digit Steam ID (to join)" if online else "Host address"
-	address_field.text = "" if online else NetTransport.LOOPBACK
+	%AddressLabel.visible = not online
+	address_field.visible = not online
+	%WorldScroll.hide()
+	%Join.text = "Join"
 	%Host.text = "Host Online" if online else "Host"
 	status.text = ""
 
 
+func _busy(message: String) -> void:
+	%Transport.disabled = true
+	%Host.disabled = true
+	%Join.disabled = true
+	%WorldScroll.hide()
+	status.text = message
+
+
 func _host() -> void:
 	_remember_name()
+	_busy("Opening your world…")
 	NetTransport.host(name_field.text, _slot, %Transport.selected == 1)
 
 
 func _join(retry: bool) -> void:
 	_remember_name()
-	%Transport.disabled = true
-	%Host.disabled = true
-	%Join.disabled = true
-	status.text = "Connecting to host."
-	NetTransport.join(address_field.text, name_field.text, _slot, retry, %Transport.selected == 1)
+	if %Transport.selected == 1:
+		%WorldScroll.hide()
+		status.text = "Looking for friends’ worlds…"
+		NetTransport.browse_worlds()
+	else:
+		_busy("Connecting to host.")
+		NetTransport.join(address_field.text, name_field.text, _slot, retry)
+
+
+func _show_worlds(worlds: Dictionary, message: String) -> void:
+	if not menu.visible or %Transport.selected != 1 or %Host.disabled:
+		return
+	for child in %WorldList.get_children():
+		%WorldList.remove_child(child)
+		child.queue_free()
+	for id: int in worlds:
+		var button := Button.new()
+		button.text = worlds[id]
+		button.pressed.connect(_enter_lobby.bind(id))
+		%WorldList.add_child(button)
+	%WorldScroll.visible = not worlds.is_empty()
+	%Join.text = "Refresh"
+	status.text = "Choose a world." if not worlds.is_empty() else message
+
+
+func _enter_lobby(id: int) -> void:
+	%Transport.select(1)
+	_select_transport(1)
+	_remember_name()
+	_busy("Joining your friend’s world…")
+	NetTransport.join_lobby(id, name_field.text, _slot)
+
+
+func _invited(id: int) -> void:
+	if NetTransport.state == NetTransport.State.IDLE:
+		_enter_lobby(id)
+	elif NetTransport.state in [NetTransport.State.HOST, NetTransport.State.CLIENT]:
+		_invite_id = id
+		_set_paused(true)
+		%SwitchWorld.popup_centered()
+
+
+func _switch_world() -> void:
+	_leave()
+	_enter_lobby(_invite_id)
+
+
+func _online_notice(message: String) -> void:
+	SessionLog.sink.write_line("WARN", message)
+	if menu.visible:
+		status.text = message
+	else:
+		notice.text = message
 
 
 func _enter_world() -> void:
-	%SteamAddress.visible = NetTransport.online and NetTransport.state == NetTransport.State.HOST
-	%SteamAddress.text = str(NetTransport.steam_id)
+	%InviteFriends.visible = NetTransport.online and NetTransport.state == NetTransport.State.HOST
 	menu.hide()
 	$World.show()
 	$HUD.show()
@@ -113,6 +182,9 @@ func _show_menu(message: String) -> void:
 	_release_mouse()
 	$HUD.hide()
 	menu.show()
+	%SwitchWorld.hide()
+	%WorldScroll.hide()
+	%Join.text = "Join"
 	%Transport.disabled = false
 	%Host.disabled = false
 	%Join.disabled = false

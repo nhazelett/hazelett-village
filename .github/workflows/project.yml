@@ -69,13 +69,15 @@ jobs:
           export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/multiplayer-4"
           godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/multiplayer-4.log
 
-      - name: Run four players and a host restart through the Steam peer with simulated sockets
+      - name: Exercise the lobby browser, invites and host restart with simulated Steam accounts
         env:
-          HV_TEST_PLAYERS: "4"
           HV_TEST_STEAM_WIRE: "1"
         run: |
-          export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/steam-peer-loopback"
-          godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/steam-peer-loopback.log
+          for count in 4 8; do
+            export HV_TEST_PLAYERS="$count"
+            export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/steam-lobbies-$count"
+            godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee "logs/steam-lobbies-$count.log"
+          done
 
       - name: Run a full eight-player world and measure the host
         env:

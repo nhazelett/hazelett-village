@@ -112,7 +112,7 @@ func run_round(stage: String) -> bool:
 			for line in log_text.split("\n"):
 				if line.contains("Rejected move") and not line.contains("Rejected move %s " % (key_format % player_count)):
 					clean = false
-			if player_count == Slots.count():
+			if player_count == Slots.count() and not steam_wire:
 				clean = check_host_cost(log_text, round_dir) and clean
 		if stage == "move" and slot == player_count:
 			clean = clean and log_text.contains("RPC correct_move receive")

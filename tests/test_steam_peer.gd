@@ -60,7 +60,7 @@ func before_each():
 	client_api.other = server_api
 	host = Peer.new(server_api)
 	client = Peer.new(client_api)
-	assert_eq(host.listen(), OK)
+	assert_eq(host.listen(func(_id: int) -> bool: return true), OK)
 	assert_eq(client.dial(123), OK)
 
 

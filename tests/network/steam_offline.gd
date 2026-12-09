@@ -19,15 +19,20 @@ func run() -> void:
 	var sdk := Engine.get_singleton("Steam")
 	for method in ["steamInitEx", "loggedOn", "getSteamID", "initRelayNetworkAccess", "run_callbacks",
 			"createListenSocketP2P", "connectP2P", "hasFriend", "acceptConnection", "closeConnection",
-			"closeListenSocket", "sendMessageToConnection", "receiveMessagesOnConnection", "getConnectionRealTimeStatus"]:
+			"createLobby", "joinLobby", "leaveLobby", "setLobbyData", "getLobbyData", "requestLobbyData",
+			"getLobbyOwner", "getFriendByIndex", "getFriendCount", "getFriendGamePlayed", "getNumLobbyMembers",
+			"getLobbyMemberByIndex", "getLobbyMemberData", "setLobbyMemberData", "activateGameOverlayInviteDialog",
+			"getFriendRichPresence", "isOverlayEnabled", "getLaunchCommandLine", "setRichPresence", "clearRichPresence", "setLobbyJoinable", "closeListenSocket", "sendMessageToConnection", "receiveMessagesOnConnection", "getConnectionRealTimeStatus"]:
 		if not sdk.has_method(method):
 			push_error("Pinned GodotSteam is missing " + method)
 			quit(1)
 			return
-	if not sdk.has_signal("network_connection_status_changed"):
-		push_error("Missing Steam socket callback.")
-		quit(1)
-		return
+	for callback in ["network_connection_status_changed", "join_requested", "join_game_requested",
+			"lobby_created", "lobby_joined", "lobby_data_update"]:
+		if not sdk.has_signal(callback):
+			push_error("Missing Steam callback " + callback)
+			quit(1)
+			return
 	var scene := (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	var select: OptionButton = scene.get_node("%Transport")

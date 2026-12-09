@@ -17,6 +17,9 @@ const HEADER := 3 # uint8 mode (or WELCOME), uint16 logical channel.
 const MAX_PACKET := 512 * 1024 - HEADER
 
 var _steam: Object
+var _member_check: Callable
+var _identities: Dictionary[int, int] = {}
+var _waiting: Dictionary[int, int] = {}
 var _listener := 0
 var _server_socket := 0
 var _id := 0
@@ -37,7 +40,8 @@ func _init(api: Object) -> void:
 	_steam.connect("network_connection_status_changed", _status_changed)
 
 
-func listen() -> Error:
+func listen(member_check: Callable) -> Error:
+	_member_check = member_check
 	_listener = _steam.createListenSocketP2P(PORT, {})
 	if not _listener:
 		return ERR_CANT_CREATE
@@ -62,6 +66,7 @@ func _status_changed(socket: int, info: Dictionary, _old: int) -> void:
 			_steam.closeConnection(socket, 1000, "Unavailable", false)
 		elif _steam.acceptConnection(socket) == RESULT_OK:
 			_links[socket] = 0
+			_identities[socket] = info.identity
 		else:
 			_steam.closeConnection(socket, 1000, "Could not accept", false)
 		return
@@ -70,14 +75,25 @@ func _status_changed(socket: int, info: Dictionary, _old: int) -> void:
 	if state in [CLOSED, PROBLEM]:
 		_remove(socket)
 	elif state == CONNECTED and _listener and _links[socket] == 0:
-		var assigned := _next_id
-		_next_id += 1
-		var hello := PackedByteArray([WELCOME, 0, 0, 0, 0])
-		hello.encode_u32(1, assigned)
-		if _send(socket, hello, RELIABLE) != OK:
+		# Lobby membership and member data can reach the host after the socket connects.
+		_waiting[socket] = Time.get_ticks_msec() + 8000
+		_check_member(socket)
+
+
+func _check_member(socket: int) -> void:
+	if not _member_check.call(_identities[socket]):
+		if Time.get_ticks_msec() >= _waiting[socket]:
 			_remove(socket)
-			return
-		_admit(socket, assigned)
+		return
+	_waiting.erase(socket)
+	var assigned := _next_id
+	_next_id += 1
+	var hello := PackedByteArray([WELCOME, 0, 0, 0, 0])
+	hello.encode_u32(1, assigned)
+	if _send(socket, hello, RELIABLE) != OK:
+		_remove(socket)
+		return
+	_admit(socket, assigned)
 
 
 func _admit(socket: int, remote: int) -> void:
@@ -89,6 +105,8 @@ func _admit(socket: int, remote: int) -> void:
 func _remove(socket: int, notify := true) -> void:
 	var remote := _links.get(socket, 0) as int
 	_links.erase(socket)
+	_identities.erase(socket)
+	_waiting.erase(socket)
 	_sockets.erase(remote)
 	_steam.closeConnection(socket, 1000, "Session closed", false)
 	if socket == _server_socket:
@@ -103,7 +121,8 @@ func _remove(socket: int, notify := true) -> void:
 
 
 func _poll() -> void:
-	_steam.run_callbacks()
+	for socket: int in _waiting.keys():
+		_check_member(socket)
 	for socket: int in _links.keys():
 		for message: Dictionary in _steam.receiveMessagesOnConnection(socket, 64):
 			_receive(socket, message)

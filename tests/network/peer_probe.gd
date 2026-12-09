@@ -47,10 +47,23 @@ func _start_online() -> void:
 	var select: OptionButton = menu.get_node("%Transport")
 	select.select(1)
 	select.item_selected.emit(1)
-	menu.get_node("%Address").text = str(TestSteam.HOST_ID)
 	# Separate family PCs all default to instance 1. Let the server allocate each guest's seat.
 	menu._slot = 1
-	menu.get_node("%Host" if slot == 1 else "%Join").pressed.emit()
+	if slot == 1:
+		menu.get_node("%Host").pressed.emit()
+	elif slot == 2:
+		menu.get_node("%Join").pressed.emit()
+		await NetTransport.online_worlds
+		var list := menu.get_node("%WorldList")
+		if list.get_child_count() != 1 or list.get_child(0).text != "Player 1's world":
+			record("failure", "Expected exactly the host's named world")
+			get_tree().quit(1)
+			return
+		list.get_child(0).pressed.emit()
+	elif slot == 3:
+		NetTransport._steam.join_requested.emit(TestSteam.LOBBY, TestSteam.HOST_ID)
+	else:
+		NetTransport._steam.join_game_requested.emit(TestSteam.HOST_ID, "+connect_lobby %d" % TestSteam.LOBBY)
 
 
 func _ready() -> void:

@@ -1,5 +1,8 @@
 extends Node
 
+signal online_worlds(worlds: Dictionary, message: String)
+signal online_invite(lobby: int)
+signal online_notice(message: String)
 signal hosted
 signal joined
 signal player_connected(peer_id: int, stable_id: String, display_name: String)
@@ -8,6 +11,8 @@ signal host_closed
 signal connect_failed(reason: String)
 
 const Slots = preload("res://network/player_slots.gd")
+const SteamLobbies = preload("res://network/steam_lobbies.gd")
+const SessionArgs = preload("res://logging/session_args.gd")
 const SteamPeer = preload("res://network/steam_peer.gd")
 const STEAM_APP_ID := 480
 const PORT := 27463
@@ -19,10 +24,11 @@ const WorldSave = preload("res://persistence/world_save.gd")
 const MotionState = preload("res://network/motion_state.gd")
 const PLAYER = preload("res://world/player.tscn")
 
-enum State { IDLE, CONNECTING, REGISTERING, HOST, CLIENT }
+enum State { IDLE, LOBBY, CONNECTING, REGISTERING, HOST, CLIENT }
 var state := State.IDLE
 var online := false
 var steam_id := 0
+var _lobbies: SteamLobbies
 var _steam: Object
 var _steam_initialized := false
 var _spawner: MultiplayerSpawner
@@ -89,23 +95,71 @@ func _report_movement() -> void:
 	_movement_counts.clear()
 
 
-func _prepare_steam() -> bool:
+func _prepare_steam(report := true) -> bool:
 	if not _steam:
 		if not Engine.has_singleton("Steam"):
-			_fail("Steam support is missing from this build. Local play is available.")
+			if report:
+				_fail("Steam support is missing from this build. Local play is available.")
 			return false
 		_steam = Engine.get_singleton("Steam")
 	if not _steam_initialized:
 		var result: Dictionary = _steam.steamInitEx(STEAM_APP_ID, false)
 		_steam_initialized = result.get("status", -1) == 0
-		if not _steam_initialized:
+		if not _steam_initialized and report:
 			_log("Steam initialization failed: %s" % result.get("verbal", "unknown"), "WARN")
 	if not _steam_initialized or not _steam.loggedOn():
-		_fail("Open Steam, sign in, and try again. You can also play locally.")
+		if report:
+			_fail("Open Steam, sign in, and try again. You can also play locally.")
 		return false
 	steam_id = _steam.getSteamID()
-	_steam.initRelayNetworkAccess()
+	if not _lobbies:
+		_steam.initRelayNetworkAccess()
+		_lobbies = SteamLobbies.new(_steam, STEAM_APP_ID, ProjectSettings.get_setting("application/config/version"))
+		_lobbies.host_ready.connect(_start_host)
+		_lobbies.guest_ready.connect(_lobby_entered)
+		_lobbies.failed.connect(_fail)
+		_lobbies.worlds_found.connect(online_worlds.emit)
+		_lobbies.invited.connect(online_invite.emit)
+		_lobbies.notice.connect(online_notice.emit)
 	return true
+
+
+func listen_for_invites() -> void:
+	if _prepare_steam(false):
+		var id := SessionArgs.lobby_from_args(str(_steam.getLaunchCommandLine()).split(" ", false))
+		if id:
+			_lobbies.offer_invite(id, 0)
+
+
+func browse_worlds() -> void:
+	if state == State.IDLE and _prepare_steam():
+		_lobbies.browse()
+
+
+func invite_friends() -> void:
+	if state == State.HOST and online:
+		_lobbies.invite_friends()
+
+
+func join_lobby(id: int, display_name: String, slot: int) -> void:
+	if state != State.IDLE or not _prepare_steam():
+		return
+	_display_name = display_name
+	_slot = slot
+	online = true
+	state = State.LOBBY
+	_lobbies.enter(id)
+
+
+func _lobby_entered(owner: int) -> void:
+	if state != State.LOBBY:
+		return
+	_address = str(owner)
+	_retry = false
+	state = State.CONNECTING
+	_deadline = Time.get_ticks_msec() + AUTOJOIN_MS
+	_log("Joined Steam lobby %d" % _lobbies.active)
+	_start_attempt()
 
 
 func host(display_name: String, slot: int, use_steam := false) -> void:
@@ -115,16 +169,26 @@ func host(display_name: String, slot: int, use_steam := false) -> void:
 		_fail("Choose a player number between 1 and %d." % Slots.count())
 		return
 	online = use_steam
+	_slot = slot
+	_display_name = display_name
+	if online:
+		if _prepare_steam():
+			_log("Creating friends-only Steam lobby")
+			state = State.LOBBY
+			_lobbies.create(display_name)
+	else:
+		_start_host()
+
+
+func _start_host() -> void:
 	var peer: MultiplayerPeer
 	var err: Error
 	var endpoint := "%s:%d" % [LOOPBACK, PORT]
 	if online:
-		if not _prepare_steam():
-			return
 		var sockets := SteamPeer.new(_steam)
-		err = sockets.listen()
+		err = sockets.listen(_lobbies.admits)
 		peer = sockets
-		endpoint = "Steam ID %d" % steam_id
+		endpoint = "Steam lobby %d" % _lobbies.active
 	else:
 		var local := ENetMultiplayerPeer.new()
 		local.set_bind_ip(LOOPBACK)
@@ -146,7 +210,7 @@ func host(display_name: String, slot: int, use_steam := false) -> void:
 	multiplayer.multiplayer_peer = peer
 	_next_ping = Time.get_ticks_msec() + 10000
 	_log("Hosted on %s peer=1" % endpoint)
-	_spawn_player(SERVER, slot, display_name)
+	_spawn_player(SERVER, _slot, _display_name)
 	hosted.emit()
 
 
@@ -161,12 +225,11 @@ func join(address: String, display_name: String, slot: int, retry := false, use_
 	if online:
 		if not _prepare_steam():
 			return
-		if not _address.is_valid_int() or _address.length() != 17 or str(_address.to_int()) != _address or _address.to_int() <= 0:
-			_fail("Enter your host’s 17-digit Steam ID.")
+		if _address.length() != 17 or str(_address.to_int()) != _address:
+			_fail("Enter your friend’s Steam ID.")
 			return
-		if _address.to_int() == steam_id:
-			_fail("Join a friend’s Steam ID. Use Host Online to open your own world.")
-			return
+		join_lobby(_lobbies.friend_lobby(_address.to_int()), display_name, slot)
+		return
 	elif _address.to_lower() not in [LOOPBACK, "localhost"]:
 		_fail("Local play uses 127.0.0.1 or localhost.")
 		return
@@ -206,6 +269,9 @@ func _start_attempt() -> void:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	if _lobbies:
+		_steam.run_callbacks()
+		_lobbies.tick(now)
 	if state in [State.CONNECTING, State.REGISTERING] and now >= _deadline:
 		_fail("Could not join the host within 20 seconds.")
 	elif state == State.CONNECTING and _retry and _next_attempt > 0 and now >= _next_attempt:
@@ -490,12 +556,16 @@ func _close_world(reason: String) -> void:
 
 func _exit_tree() -> void:
 	_close_world("shutdown")
+	if _lobbies:
+		_lobbies.reset()
 	if online:
 		_drop_peer()
 
 
 func leave() -> void:
 	_close_world("host_quit")
+	if _lobbies:
+		_lobbies.reset()
 	if state != State.IDLE:
 		_log("Disconnect local peer=%d" % _local_peer)
 	state = State.IDLE
