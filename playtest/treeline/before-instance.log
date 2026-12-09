@@ -1,0 +1,17 @@
+2026-12-09T00:05:14.969Z [INFO] [instance=1] Startup pid=42804 game=v0.1.8 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-09T00:05:14.969Z [INFO] [instance=1] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-09T00:05:14.970Z [INFO] [instance=1] Command line: engine=["res://observer.tscn"] user=["--instance=1","--session=treeline-before"]
+2026-12-09T00:05:14.970Z [INFO] [instance=1] Parsed instance=1 autojoin=false session=2026-12-09T00-05-14-963Z-42804
+2026-12-09T00:05:14.970Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-09T00:05:15.069Z [INFO] [instance=1] World load starting fresh bytes=0 elapsed_ms=5.564
+2026-12-09T00:05:15.072Z [INFO] [instance=1] World save saved created bytes=147 elapsed_ms=2.896
+2026-12-09T00:05:15.072Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-09T00:05:15.078Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-09T00:05:16.609Z [INFO] [instance=1] BUILD v0.1.8 GPU NVIDIA GeForce RTX 4060 Laptop GPU TREE (2.093872, -0.657731, -24.13091)
+2026-12-09T00:05:17.901Z [INFO] [instance=1] SHOT tick=38 pos=(3.090809, 0.337308, -23.73019) camera_m=0.7669929265976 write=0
+2026-12-09T00:05:18.404Z [INFO] [instance=1] TREELINE COMPLETE min=0.0003135286679 min_tick=31 end=(3.076653, 0.404539, -14.39853)
+2026-12-09T00:05:18.410Z [INFO] [instance=1] World save saved host_quit bytes=346 elapsed_ms=5.478
+2026-12-09T00:05:18.410Z [INFO] [instance=1] Disconnect local peer=1
+2026-12-09T00:05:18.411Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-09T00:05:18.411Z [INFO] [instance=1] Player 1 left
+2026-12-09T00:05:18.440Z [INFO] [instance=1] Shutdown

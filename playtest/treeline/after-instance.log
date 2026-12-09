@@ -1,0 +1,19 @@
+2026-12-09T00:05:20.377Z [INFO] [instance=1] Startup pid=37468 game=v0.1.9 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-09T00:05:20.377Z [INFO] [instance=1] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-09T00:05:20.377Z [INFO] [instance=1] Command line: engine=["res://observer.tscn"] user=["--instance=1","--session=treeline-after"]
+2026-12-09T00:05:20.377Z [INFO] [instance=1] Parsed instance=1 autojoin=false session=2026-12-09T00-05-20-374Z-37468
+2026-12-09T00:05:20.377Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-09T00:05:20.440Z [INFO] [instance=1] World load starting fresh bytes=0 elapsed_ms=6.213
+2026-12-09T00:05:20.443Z [INFO] [instance=1] World save saved created bytes=147 elapsed_ms=2.852
+2026-12-09T00:05:20.443Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-09T00:05:20.444Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-09T00:05:21.095Z [INFO] [instance=1] BUILD v0.1.9 GPU NVIDIA GeForce RTX 4060 Laptop GPU TREE (2.093872, -0.657731, -24.13091)
+2026-12-09T00:05:22.253Z [INFO] [instance=1] SHOT tick=38 pos=(3.090809, 0.337308, -23.73019) camera_m=5.09999895095825 write=0
+2026-12-09T00:05:22.760Z [INFO] [instance=1] TREELINE COMPLETE min=5.09999895095825 min_tick=1 end=(3.076653, 0.404539, -14.39853)
+2026-12-09T00:05:25.058Z [INFO] [instance=1] BOULDER center=(-6.995227, -0.896641, -20.47904) min_m=1.14999997615814 recovered_m=5.09998559951782 max_step_m=0.11768889427185 solid_overlaps=0
+2026-12-09T00:05:26.331Z [INFO] [instance=1] GROUND shortest_height_m=0.27016428267316 camera_m=1.82400047779083
+2026-12-09T00:05:26.336Z [INFO] [instance=1] World save saved host_quit bytes=322 elapsed_ms=5.221
+2026-12-09T00:05:26.336Z [INFO] [instance=1] Disconnect local peer=1
+2026-12-09T00:05:26.338Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-09T00:05:26.338Z [INFO] [instance=1] Player 1 left
+2026-12-09T00:05:26.341Z [INFO] [instance=1] Shutdown

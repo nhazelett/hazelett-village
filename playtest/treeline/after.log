@@ -1,0 +1,8 @@
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 621.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+BUILD v0.1.9 GPU NVIDIA GeForce RTX 4060 Laptop GPU TREE (2.093872, -0.657731, -24.13091)
+SHOT tick=38 pos=(3.090809, 0.337308, -23.73019) camera_m=5.09999895095825 write=0
+TREELINE COMPLETE min=5.09999895095825 min_tick=1 end=(3.076653, 0.404539, -14.39853)
+BOULDER center=(-6.995227, -0.896641, -20.47904) min_m=1.14999997615814 recovered_m=5.09998559951782 max_step_m=0.11768889427185 solid_overlaps=0
+GROUND shortest_height_m=0.27016428267316 camera_m=1.82400047779083
