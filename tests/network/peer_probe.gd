@@ -63,6 +63,14 @@ func record(kind: String, data: Variant = true) -> void:
 	SessionLog.sink.write_line("INFO", "Probe %s %s" % [kind, JSON.stringify(data)])
 
 
+func visible_tunic_color(body: CharacterBody3D) -> Color:
+	var mesh: MeshInstance3D = body.get_node("Settler").mesh
+	for i in mesh.mesh.get_surface_count():
+		if mesh.mesh.surface_get_material(i).resource_name == "Tunic":
+			return mesh.get_active_material(i).albedo_color
+	return Color.TRANSPARENT
+
+
 func all_recorded(kind: String, slots: Array = []) -> bool:
 	for n in (all_slots if slots.is_empty() else slots):
 		if not FileAccess.file_exists(directory.path_join("%s-%d.json" % [kind, n])):
@@ -122,7 +130,7 @@ func _physics_process(_delta: float) -> void:
 			if bodies.get_child_count() == player_count and own and own.is_on_floor():
 				var colors := {}
 				for body in bodies.get_children():
-					var actual: Color = body.get_node("Capsule").material_override.albedo_color
+					var actual: Color = visible_tunic_color(body)
 					if actual != Slots.color_for(body.slot) or colors.has(actual):
 						return
 					colors[actual] = true
