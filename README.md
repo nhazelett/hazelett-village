@@ -18,9 +18,9 @@ Play 4 Local starts one host and three clients on this PC. Each player looks ove
 
 For manual play, start one copy per player with a distinct `--instance=1` through `--instance=8` and omit `--autojoin`. Select **Local play**, enter a name, then choose Host in one window and Join in the others. Join Local fills the lowest free slot through Player 8. Extra windows reuse the same four screen positions. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
 
-Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Movement updates are counted per peer every ten seconds alongside FPS and ping. Other remote calls are logged individually.
+Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Every ten seconds, each connected copy logs per-peer round-trip ping, incoming movement packet loss and host corrections. Ping uses echoed timestamps and excludes the time spent waiting to send the echo. Loss counts missing sequence numbers in the incoming 20 Hz movement stream. Other remote calls are logged individually.
 
-## Play online with Steam friends (v0.2.2)
+## Play online with Steam friends (v0.2.3)
 
 Sign in to Steam and open Hazelett Village. Choose **Host Online** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
 
@@ -29,6 +29,12 @@ The browser checks friends’ lobby presence, the family tag and the exact game 
 `-- --steam-host` opens a friends-only world. `-- --steam-join=HOST_STEAM_ID` resolves the friend’s lobby. The game also accepts Steam’s `+connect_lobby LOBBY_ID` startup argument.
 
 The game uses GodotSteam 4.24 (Steamworks 1.65), the Godot 4.4+ GDExtension, with the standard Godot export templates. The installer pins the exact revision linked by the official listing. The Spacewar app ID is set in `NetTransport.STEAM_APP_ID`. [Official Godot listing](https://godotengine.org/asset-library/asset/2445) · [GodotSteam on Codeberg](https://codeberg.org/godotsteam/godotsteam)
+
+## Simulate a home connection
+
+For developer testing, add `-- --internet-shim=150` to each game process. The number sets the added round-trip latency in milliseconds (100–200, default 150 with `--internet-shim`). Each direction adds half that delay, up to 20 ms of jitter, and 2% simulated loss. Reliable traffic stays ordered and a lost reliable packet incurs a retransmission delay. Ordinary launches use the native transport directly.
+
+Remote characters draw 100 ms behind the incoming snapshots. Your own character responds immediately. If a guest loses their connection, they can join the same host again at their last confirmed position. If the host disconnects unexpectedly, guests return to the menu with “Host left the world.”
 
 ## The family world
 
@@ -50,6 +56,8 @@ godot --headless --path game --import
 godot --headless --path game -s res://addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
 godot --headless --path game --script res://tests/network/run_session.gd
 ```
+
+Run the impaired four-player smoke from the same shell with `HV_TEST_PLAYERS=4 HV_TEST_STEAM_WIRE=1 godot --headless --path game --script res://tests/network/run_session.gd -- --internet-shim=150`. It prints the measured average ping, observed loss, and correction count, then checks the results in each instance log.
 
 Repeat the test copy after editing a test. On each pull request and each push to main, GitHub runs the suite on Linux, exports the Windows x64 release, and checks two- and eight-player launches, the support ZIP and Update Game on Windows. CI exercises both four and eight players across a host restart. The eight-player host log records the peak CPU-side frame time and total outgoing ENet bytes per second over ten seconds at full occupancy. The Linux network test also measures average host process CPU milliseconds per frame from user and kernel CPU time during twelve seconds of movement. The Actions run holds the build and verification logs.
 

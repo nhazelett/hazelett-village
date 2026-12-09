@@ -7,13 +7,15 @@ signal hosted
 signal joined
 signal player_connected(peer_id: int, stable_id: String, display_name: String)
 signal player_disconnected(peer_id: int, stable_id: String, display_name: String)
-signal host_closed
+signal host_closed(message: String)
 signal connect_failed(reason: String)
 
 const Slots = preload("res://network/player_slots.gd")
 const SteamLobbies = preload("res://network/steam_lobbies.gd")
 const SessionArgs = preload("res://logging/session_args.gd")
 const SteamPeer = preload("res://network/steam_peer.gd")
+const InternetShim = preload("res://network/internet_shim.gd")
+const LinkStats = preload("res://network/link_stats.gd")
 const STEAM_APP_ID := 480
 const PORT := 27463
 const LOOPBACK := "127.0.0.1"
@@ -46,6 +48,9 @@ var _retry: bool
 var _deadline: int
 var _next_attempt: int
 var _next_ping: int
+var _links: Dictionary[int, LinkStats] = {}
+var _wire: MultiplayerPeer
+var _shim_rtt := 0
 var _movement_counts: Dictionary[int, Vector2i] = {}
 var _elapsed := 0.0
 var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
@@ -53,6 +58,17 @@ var _bodies: Dictionary = {}
 
 
 func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--internet-shim":
+			_shim_rtt = 150
+		elif arg.begins_with("--internet-shim="):
+			var value := arg.get_slice("=", 1)
+			if value.is_valid_int() and value.to_int() >= 100 and value.to_int() <= 200:
+				_shim_rtt = value.to_int()
+			else:
+				_log("Internet shim expects a round-trip time from 100 to 200 ms.", "WARN")
+	if _shim_rtt:
+		_log("Internet shim enabled: RTT=%dms jitter=+/-20ms per leg loss=2%%" % _shim_rtt)
 	multiplayer.server_relay = false
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_attempt_failed)
@@ -191,6 +207,11 @@ func host(display_name: String, slot: int, use_steam := false) -> void:
 		_start_host()
 
 
+func _attach(peer: MultiplayerPeer) -> void:
+	_wire = peer
+	multiplayer.multiplayer_peer = InternetShim.new(peer, _shim_rtt) if _shim_rtt else peer
+
+
 func _start_host() -> void:
 	var peer: MultiplayerPeer
 	var err: Error
@@ -218,7 +239,7 @@ func _start_host() -> void:
 	_next_save = Time.get_ticks_msec() + WorldSave.INTERVAL_MS
 	_local_peer = SERVER
 	state = State.HOST
-	multiplayer.multiplayer_peer = peer
+	_attach(peer)
 	_next_ping = Time.get_ticks_msec() + 10000
 	_log("Hosted on %s peer=1" % endpoint)
 	var key := str(steam_id) if online else "local-%d" % _slot
@@ -261,7 +282,7 @@ func _start_attempt() -> void:
 		var error := sockets.dial(_address.to_int())
 		if error == OK:
 			_log("Connecting to Steam host %s" % _address)
-			multiplayer.multiplayer_peer = sockets
+			_attach(sockets)
 		else:
 			sockets.close()
 			_fail("Could not reach the Steam host (%s)." % error_string(error))
@@ -273,7 +294,7 @@ func _start_attempt() -> void:
 	if err == OK:
 		# ENet retransmits the handshake. Replacing a live attempt leaves half-open peers on the host.
 		peer.get_peer(SERVER).set_timeout(4, 1000, 4000)
-		multiplayer.multiplayer_peer = peer
+		_attach(peer)
 	elif _retry:
 		_next_attempt = Time.get_ticks_msec() + 250
 	else:
@@ -299,16 +320,8 @@ func _process(_delta: float) -> void:
 	if state in [State.HOST, State.CLIENT] and now >= _next_ping:
 		_next_ping = now + 10000
 		_report_movement()
-		var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-		for id in multiplayer.get_peers():
-			if online:
-				var ping := (multiplayer.multiplayer_peer as SteamPeer).ping_ms(id)
-				if ping >= 0:
-					_log("Ping peer=%d rtt=%dms (Steam)" % [id, ping])
-				continue
-			var link := transport.get_peer(id)
-			if link:
-				_log("Ping peer=%d rtt=%dms" % [id, link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)])
+		for id: int in _links:
+			_log(_links[id].report(id))
 
 
 # Measure a complete ten seconds with the full roster. ENet counts actual bytes sent to all clients.
@@ -316,7 +329,7 @@ func _sample_host_cost() -> void:
 	if _bodies.size() != Slots.count():
 		_cost_start_us = 0
 		return
-	var host_peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var host_peer := _wire as ENetMultiplayerPeer
 	var now := Time.get_ticks_usec()
 	if _cost_start_us == 0:
 		host_peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
@@ -349,6 +362,7 @@ func _on_connected() -> void:
 		return
 	state = State.REGISTERING
 	_local_peer = multiplayer.get_unique_id()
+	_links[SERVER] = LinkStats.new()
 	_log("Connected peer=%d host=1" % _local_peer)
 	_rpc_log("register_player", "send", SERVER)
 	register_player.rpc_id(SERVER, _slot, _display_name)
@@ -356,7 +370,7 @@ func _on_connected() -> void:
 
 func _on_peer_connected(id: int) -> void:
 	_log("Peer connected id=%d" % id)
-	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var transport := _wire as ENetMultiplayerPeer
 	if transport:
 		var link := transport.get_peer(id)
 		if link:
@@ -372,7 +386,7 @@ func register_player(slot: int, display_name: String) -> void:
 	var key := "local-%d" % slot
 	var denial := ""
 	if online:
-		var peer := multiplayer.multiplayer_peer as SteamPeer
+		var peer := _wire as SteamPeer
 		var account := peer.account_for_peer(sender)
 		key = str(account)
 		if account <= 0:
@@ -389,6 +403,7 @@ func register_player(slot: int, display_name: String) -> void:
 		_rpc_log("registration_denied", "send", sender)
 		registration_denied.rpc_id(sender, denial)
 		return
+	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
 	registration_accepted.rpc_id(sender)
@@ -467,7 +482,7 @@ func _physics_process(delta: float) -> void:
 	var own: CharacterBody3D = _bodies[_local_peer]
 	if state == State.CLIENT:
 		_count_movement(SERVER, 1, 0)
-		submit_move.rpc_id(SERVER, own.position, own.rotation.y)
+		submit_move.rpc_id(SERVER, own.position, own.rotation.y, _links[SERVER].header(Time.get_ticks_msec()))
 		return
 	var own_state: MotionState = _motion[SERVER]
 	own_state.position = own.position
@@ -479,43 +494,53 @@ func _physics_process(delta: float) -> void:
 	for id: int in _motion:
 		if id != SERVER:
 			_count_movement(id, 0, 1)
-			world_poses.rpc_id(id, poses)
+			world_poses.rpc_id(id, poses, _links[id].header(Time.get_ticks_msec()))
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func submit_move(next: Vector3, yaw: float) -> void:
+func submit_move(next: Vector3, yaw: float, timing: PackedInt64Array) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	_count_movement(sender, 1, 0)
 	if state != State.HOST or not _motion.has(sender):
 		return
 	var motion: MotionState = _motion[sender]
-	if motion.accept(next, yaw, Time.get_ticks_msec()):
-		_bodies[sender].receive_pose(next, motion.yaw)
+	var now := Time.get_ticks_msec()
+	var link := _links[sender]
+	if not link.observe(timing, now):
+		return
+	if motion.accept(next, yaw, now, link.gap):
+		_bodies[sender].receive_pose(next, motion.yaw, timing[1], now)
 	else:
+		link.corrections += 1
 		_log("Rejected move %s peer=%d proposed=%s accepted=%s" % [_bodies[sender].stable_id, sender, next, motion.position], "WARN")
 		_rpc_log("correct_move", "send", sender)
 		correct_move.rpc_id(sender, motion.position, motion.yaw)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
-func world_poses(poses: Dictionary) -> void:
+func world_poses(poses: Dictionary, timing: PackedInt64Array) -> void:
+	var now := Time.get_ticks_msec()
+	if not _links.has(SERVER) or not _links[SERVER].observe(timing, now):
+		return
 	_count_movement(SERVER, 0, 1)
 	for id: int in poses:
 		if id != _local_peer and _bodies.has(id):
 			var pose: Vector4 = poses[id]
-			_bodies[id].receive_pose(Vector3(pose.x, pose.y, pose.z), pose.w)
+			_bodies[id].receive_pose(Vector3(pose.x, pose.y, pose.z), pose.w, timing[1], now)
 
 
 @rpc("authority", "call_remote", "reliable")
 func correct_move(next: Vector3, yaw: float) -> void:
 	_rpc_log("correct_move", "receive", SERVER)
 	if _bodies.has(_local_peer):
+		_links[SERVER].corrections += 1
 		_bodies[_local_peer].correct_pose(next, yaw)
 
 
 func _on_peer_disconnected(id: int) -> void:
 	_log("Peer disconnected id=%d" % id)
 	if state == State.HOST:
+		_links.erase(id)
 		if _bodies.has(id):
 			_finish_player(_bodies[id])
 			_bodies[id].queue_free()
@@ -523,17 +548,36 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_server_lost() -> void:
 	if state == State.CLIENT:
-		_host_gone.call_deferred()
+		_host_gone.call_deferred("Host left the world.")
 	elif state == State.REGISTERING:
 		_fail.call_deferred("The host disconnected while joining.")
 
 
-func _host_gone() -> void:
+@rpc("authority", "call_remote", "reliable")
+func world_closing() -> void:
+	_rpc_log("world_closing", "receive", SERVER)
+	_host_gone.call_deferred("Host closed the world.")
+
+
+func announce_close() -> void:
+	if state != State.HOST:
+		return
+	var guests := multiplayer.get_peers()
+	for id in guests:
+		_rpc_log("world_closing", "send", id)
+		world_closing.rpc_id(id)
+	# Let guests see the notice and disconnect before closing the underlying sockets.
+	var deadline := Time.get_ticks_msec() + 1000
+	while state == State.HOST and not multiplayer.get_peers().is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+
+
+func _host_gone(message: String) -> void:
 	if state != State.CLIENT:
 		return
-	_log("Host closed the world.")
+	_log(message)
 	leave()
-	host_closed.emit()
+	host_closed.emit(message)
 
 
 func _fail(reason: String) -> void:
@@ -547,6 +591,7 @@ func _drop_peer() -> void:
 	if old and not old is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 		old.close()
+	_wire = null
 
 
 # Remote bodies interpolate on the host. Persist the validated network pose, not the rendering pose.
@@ -601,6 +646,7 @@ func leave() -> void:
 	_elapsed = 0.0
 	_drop_peer()
 	_movement_counts.clear()
+	_links.clear()
 	_motion.clear()
 	if is_instance_valid(_players):
 		for body in _players.get_children():

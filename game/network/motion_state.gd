@@ -20,11 +20,13 @@ func _init(start: Vector3, now_ms: int) -> void:
 	_last_ms = now_ms
 
 
-func accept(next: Vector3, angle: float, now_ms: int) -> bool:
+func accept(next: Vector3, angle: float, now_ms: int, missed := 0) -> bool:
 	var elapsed := maxf(0.0, (now_ms - _last_ms) / 1000.0)
 	_last_ms = now_ms
-	_horizontal_credit = minf(_horizontal_credit + elapsed * HORIZONTAL_LIMIT, HORIZONTAL_LIMIT * JITTER_WINDOW)
-	_vertical_credit = minf(_vertical_credit + elapsed * VERTICAL_LIMIT, VERTICAL_LIMIT * JITTER_WINDOW)
+	# Credit longer silences only when the movement stream skipped updates and host time elapsed.
+	var window := JITTER_WINDOW + minf(elapsed, missed * 0.05)
+	_horizontal_credit = minf(_horizontal_credit + elapsed * HORIZONTAL_LIMIT, HORIZONTAL_LIMIT * window)
+	_vertical_credit = minf(_vertical_credit + elapsed * VERTICAL_LIMIT, VERTICAL_LIMIT * window)
 	if not next.is_finite() or not is_finite(angle):
 		return false
 	var offset := next - position

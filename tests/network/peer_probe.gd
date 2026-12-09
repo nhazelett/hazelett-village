@@ -4,6 +4,7 @@ extends Node
 const Slots = preload("res://network/player_slots.gd")
 const ACTIONS := ["walk_left", "walk_right", "walk_forward", "walk_back"]
 const TestSteam = preload("res://tests/network/loopback_steam.gd")
+var internet_test := false
 var steam_wire := false
 var directory: String
 var slot: int
@@ -89,6 +90,7 @@ func _start_online() -> void:
 
 func _ready() -> void:
 	directory = OS.get_environment("HV_TEST_DIR")
+	internet_test = OS.get_cmdline_user_args().has("--internet-shim=150")
 	if OS.get_cmdline_user_args().has("--verify-rejoin"):
 		phase = "rejoin"
 	elif OS.get_environment("HV_VERIFY_RESTART") == "1":
@@ -170,6 +172,10 @@ func _physics_process(_delta: float) -> void:
 		record("failure", "Another account controls this character")
 		get_tree().quit(1)
 		return
+	if internet_test and phase in ["circuit", "begin_move", "move", "converge"] and bodies.get_child_count() != player_count:
+		record("failure", "Lost a player during the impaired movement run")
+		get_tree().quit(1)
+		return
 	match phase:
 		"borrow_seat":
 			if not own:
@@ -228,7 +234,7 @@ func _physics_process(_delta: float) -> void:
 		"start":
 			if not all_recorded("ready"):
 				return
-			if player_count == Slots.count():
+			if internet_test or player_count == Slots.count():
 				circuit_start = Time.get_ticks_msec()
 				if clock_ticks > 0:
 					cpu_ticks_before = process_cpu_ticks()
@@ -245,9 +251,12 @@ func _physics_process(_delta: float) -> void:
 					Input.action_release(circuit_direction)
 				Input.action_press(direction)
 				circuit_direction = direction
-			if age >= 12000:
+			if internet_test:
+				Input.action_press("run")
+			if age >= (23000 if internet_test else 12000):
+				Input.action_release("run")
 				Input.action_release(circuit_direction)
-				if slot == 1 and OS.get_name() == "Linux":
+				if clock_ticks > 0:
 					var ticks := process_cpu_ticks() - cpu_ticks_before
 					var count := Engine.get_process_frames() - frame_before
 					if ticks <= 0 or count <= 0 or clock_ticks <= 0:
@@ -296,7 +305,7 @@ func _physics_process(_delta: float) -> void:
 				screenshot("after")
 				record("converged", positions())
 				corrected_target = bodies.get_node(player_key(player_count)).position
-				phase = "check_correction"
+				phase = "removed" if internet_test else "check_correction"
 		"check_correction":
 			if all_recorded("converged"):
 				if slot == player_count:
@@ -337,10 +346,16 @@ func _physics_process(_delta: float) -> void:
 			record("rejoined", positions())
 			phase = "close"
 		"close":
-			if slot == 1 and all_recorded("rejoined"):
+			if internet_test and slot != 1 and get_parent().get_node("Menu").visible and get_parent().get_node("%Status").text == "Host left the world.":
+				record("done", "Host left the world.")
+				phase = "done"
+				get_tree().quit()
+			elif not internet_test and slot == 1 and all_recorded("rejoined"):
 				phase = "done"
 				record("done", "closing host")
 				get_parent().get_node("%Leave").pressed.emit()
+				while not get_parent().get_node("Menu").visible:
+					await get_tree().process_frame
 				get_tree().quit()
 			elif slot != 1 and get_parent().get_node("Menu").visible and get_parent().get_node("%Status").text == "Host closed the world.":
 				phase = "done"

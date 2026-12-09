@@ -44,3 +44,12 @@ func test_ground_height_and_clearing_edges_bound_positions() -> void:
 	var motion := MotionState.new(start, 0)
 	assert_false(motion.accept(start + Vector3.RIGHT * 0.5, 0.0, 1000))
 	assert_false(motion.accept(start - Vector3.UP * 0.6, 0.0, 1000))
+
+
+func test_lost_updates_allow_elapsed_run_distance_only_on_the_host_clock() -> void:
+	var start := MotionState.Movement.spawn_position(2)
+	var motion := MotionState.new(start, 0)
+	var end := start + Vector3.LEFT * MotionState.Movement.RUN * 0.85
+	end.y = MotionState.Ground.height_at(end.x, end.z) + MotionState.Movement.HALF_HEIGHT
+	assert_false(motion.accept(end, 0, 1, 16))
+	assert_true(motion.accept(end, 0, 851, 16))
