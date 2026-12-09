@@ -20,6 +20,8 @@ var controls_enabled := true
 var step_distance := 0.0
 var last_step_position: Vector3
 var step_index := 0
+var _remote_velocity := Vector3.ZERO
+var _floor_probe := PhysicsRayQueryParameters3D.new()
 
 
 func configure(data: Dictionary) -> void:
@@ -36,14 +38,13 @@ func configure(data: Dictionary) -> void:
 	last_step_position = position
 	_from_position = position
 	_to_position = position
-	var material := StandardMaterial3D.new()
 	color = Color.from_string(data.color, Slots.color_for(slot))
-	material.albedo_color = color
-	$Capsule.material_override = material
 	$Name.text = player_name
 
 
 func _ready() -> void:
+	$Settler.tint_clothing(color)
+	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":
 		$Footstep.stream = Sounds.footstep()
 	if NetTransport.is_local_player(peer_id):
@@ -60,7 +61,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not orbit:
-		_footfalls(false)
+		# Remote bodies interpolate instead of calling move_and_slide(). Probe the
+		# floor locally so standing on a boulder also counts as grounded.
+		_floor_probe.from = global_position
+		_floor_probe.to = global_position - Vector3.UP * (Movement.HALF_HEIGHT + 0.12)
+		var grounded := not get_world_3d().direct_space_state.intersect_ray(_floor_probe).is_empty()
+		$Settler.update_motion(_remote_velocity, grounded)
+		_footfalls(grounded)
 		return
 	var direction := Vector2.ZERO
 	if controls_enabled:
@@ -80,10 +87,11 @@ func _physics_process(delta: float) -> void:
 	position.x = clampf(position.x, -Movement.EDGE, Movement.EDGE)
 	position.z = clampf(position.z, -Movement.EDGE, Movement.EDGE)
 	orbit.follow(self, delta)
-	_footfalls(true)
+	$Settler.update_motion(get_real_velocity(), is_on_floor())
+	_footfalls(is_on_floor())
 
 
-func _footfalls(local: bool) -> void:
+func _footfalls(grounded: bool) -> void:
 	if not $Footstep.stream:
 		return
 	var stride := Vector2(position.x - last_step_position.x, position.z - last_step_position.z).length()
@@ -92,24 +100,23 @@ func _footfalls(local: bool) -> void:
 	if step_distance < 1.6:
 		return
 	step_distance = 0.0
-	if local:
-		if not is_on_floor():
-			return
-	else:
-		var query := PhysicsRayQueryParameters3D.create(global_position, global_position - Vector3.UP * 1.04, 1)
-		if get_world_3d().direct_space_state.intersect_ray(query).is_empty():
-			return
+	if not grounded:
+		return
 	step_index += 1
 	$Footstep.pitch_scale = 0.95 + 0.09 * sin(step_index * 2.4 + slot)
 	$Footstep.play()
 
 
 func _process(delta: float) -> void:
-	if NetTransport.is_local_player(peer_id) or _blend >= 1.0:
+	if orbit or delta <= 0.0:
 		return
-	_blend = minf(_blend + delta / NetTransport.SEND_INTERVAL, 1.0)
-	position = _from_position.lerp(_to_position, _blend)
-	rotation.y = lerp_angle(_from_yaw, _to_yaw, _blend)
+	var previous := position
+	if _blend < 1.0:
+		_blend = minf(_blend + delta / NetTransport.SEND_INTERVAL, 1.0)
+		position = _from_position.lerp(_to_position, _blend)
+		rotation.y = lerp_angle(_from_yaw, _to_yaw, _blend)
+	# Smooth frame-to-frame displacement across the existing 20 Hz pose stream.
+	_remote_velocity = _remote_velocity.lerp((position - previous) / delta, 1.0 - exp(-16.0 * delta))
 
 
 func receive_pose(next: Vector3, angle: float) -> void:

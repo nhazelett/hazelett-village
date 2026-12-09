@@ -1,5 +1,17 @@
-# M1 clearing credits
+# Hazelett Village art credits
+
+## Clearing
 
 The clearing geometry, pine and rock meshes, ground cover, fire and sky were authored for Hazelett Village with Godot primitives and GDScript. Their source is in `game/world/`.
 
-Both sounds are original procedural recordings synthesized by `game/world/camp_sounds.gd`. Footsteps combine a short falling-pitch heel strike with filtered grit. The fire loop combines filtered noise with sparse wood pops. No third-party samples or models were used.
+Both sounds are original procedural recordings synthesized by `game/world/camp_sounds.gd`. Footsteps combine a short falling-pitch heel strike with filtered grit. The fire loop combines filtered noise with sparse wood pops. The clearing and its sounds use no third-party assets.
+
+## A0 placeholder settler
+
+Quaternius created the character, clothing, and animations. Each official pack page lists CC0, and the free Standard packs include the CC0 1.0 Universal public-domain dedication. [License](https://creativecommons.org/publicdomain/zero/1.0/)
+
+- The head, eyes, eyebrows and parted hair come from the male base in [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html).
+- The shirt, sleeves, trousers and boots use the male peasant outfit from [Modular Character Outfits – Fantasy](https://quaternius.com/packs/modularcharacteroutfitsfantasy.html).
+- The five in-place clips come from the free Standard edition of [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html). The source clips are `Idle_Loop`, `Walk_Loop`, `Sprint_Loop`, `Jump_Start` and `Jump_Loop`.
+
+The game combines the visible parts into one skinned mesh on the outfit's humanoid rig. The covered base body was removed and the color textures were reduced. The tunic takes each player’s slot color, and the hair uses a chestnut tint. The source exports were obtained from this [pinned copy of the Standard assets and license files](https://github.com/OpenAgentsInc/openagents/tree/61053682b12462d5a0d847a0a819980222aabcce/assets/verse/characters/quaternius).
