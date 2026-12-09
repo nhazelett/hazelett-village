@@ -28,7 +28,7 @@ func configure(data: Dictionary) -> void:
 	slot = data.slot
 	peer_id = data.peer
 	player_name = data.display_name
-	stable_id = "local-%d" % slot
+	stable_id = data.get("stable_id", "local-%d" % slot)
 	name = stable_id
 	set_multiplayer_authority(peer_id)
 	position = data.start

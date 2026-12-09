@@ -4,7 +4,7 @@ A family co-op game for up to eight players built with **Godot 4.6.1 stable** an
 
 ## Open the project
 
-Import `game/project.godot` in the editor and press F5. On Windows, extract the whole `Hazelett-Village-Windows-x64` download into one folder.
+For Steam support, run `python tools/install_godotsteam.py` once from the repository root (Python 3). The Windows download already includes it. Import `game/project.godot` in the editor and press F5. On Windows, extract the whole `Hazelett-Village-Windows-x64` download into one folder.
 
 | Double-click | What happens |
 | --- | --- |
@@ -19,6 +19,14 @@ Play 4 Local starts one host and three clients on this PC. Each player looks ove
 For manual play, start one copy per player with a distinct `--instance=1` through `--instance=8` and omit `--autojoin`. Enter a name, then choose Host in one window and Join in the others. Join Local fills the lowest free slot through Player 8. Extra windows reuse the same four screen positions. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
 
 Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Movement updates are counted per peer every ten seconds alongside FPS and ping. Other remote calls are logged individually.
+
+## Direct play with a Steam friend (v0.2.0)
+
+Both players open Steam, sign in on separate accounts, and start the game. Choose **Online with Steam** from the menu. The host chooses **Host Online**, presses Esc, and copies the 17-digit Steam ID from the pause menu. The friend enters that ID and chooses **Join**. Local launchers continue to use loopback. Until Steam identity lands in M2.3, online guests use the first free numbered online slot. Local characters keep their own save records. For this test, rejoin in the same order to resume the same characters.
+
+For a direct two-PC test, the executable also accepts `-- --steam-host` or `-- --steam-join=HOST_STEAM_ID`. These use the same menu actions.
+
+The game uses GodotSteam 4.24 (Steamworks 1.65), the Godot 4.4+ GDExtension, with the standard Godot export templates. The installer pins the exact revision linked by the official listing. The Spacewar app ID is set in `NetTransport.STEAM_APP_ID`. [Official Godot listing](https://godotengine.org/asset-library/asset/2445) · [GodotSteam on Codeberg](https://codeberg.org/godotsteam/godotsteam)
 
 ## The family world
 

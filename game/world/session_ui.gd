@@ -27,6 +27,7 @@ func _ready() -> void:
 	NetTransport.host_closed.connect(_show_menu.bind("Host closed the world."))
 	NetTransport.player_disconnected.connect(_player_left)
 	NetTransport.player_connected.connect(_player_returned)
+	%Transport.item_selected.connect(_select_transport)
 	%Host.pressed.connect(_host)
 	%Join.pressed.connect(_join.bind(false))
 	%Quit.pressed.connect(_quit)
@@ -39,6 +40,14 @@ func _ready() -> void:
 			_host()
 		else:
 			_join(true)
+	elif SessionLog.arguments.steam_host or not SessionLog.arguments.steam_join.is_empty():
+		%Transport.select(1)
+		_select_transport(1)
+		if SessionLog.arguments.steam_host:
+			_host()
+		else:
+			address_field.text = SessionLog.arguments.steam_join
+			_join(false)
 
 
 func _remember_name() -> void:
@@ -52,20 +61,31 @@ func _remember_name() -> void:
 		SessionLog.sink.write_line("WARN", "Could not remember player name.")
 
 
+func _select_transport(index: int) -> void:
+	var online := index == 1
+	%AddressLabel.text = "Host’s 17-digit Steam ID (to join)" if online else "Host address"
+	address_field.text = "" if online else NetTransport.LOOPBACK
+	%Host.text = "Host Online" if online else "Host"
+	status.text = ""
+
+
 func _host() -> void:
 	_remember_name()
-	NetTransport.host(name_field.text, _slot)
+	NetTransport.host(name_field.text, _slot, %Transport.selected == 1)
 
 
 func _join(retry: bool) -> void:
 	_remember_name()
+	%Transport.disabled = true
 	%Host.disabled = true
 	%Join.disabled = true
 	status.text = "Connecting to host."
-	NetTransport.join(address_field.text, name_field.text, _slot, retry)
+	NetTransport.join(address_field.text, name_field.text, _slot, retry, %Transport.selected == 1)
 
 
 func _enter_world() -> void:
+	%SteamAddress.visible = NetTransport.online and NetTransport.state == NetTransport.State.HOST
+	%SteamAddress.text = str(NetTransport.steam_id)
 	menu.hide()
 	$World.show()
 	$HUD.show()
@@ -93,6 +113,7 @@ func _show_menu(message: String) -> void:
 	_release_mouse()
 	$HUD.hide()
 	menu.show()
+	%Transport.disabled = false
 	%Host.disabled = false
 	%Join.disabled = false
 	status.text = message

@@ -4,6 +4,8 @@ const Slots = preload("res://network/player_slots.gd")
 
 var instance: int = 1
 var autojoin: bool = false
+var steam_host := false
+var steam_join := ""
 var session: String = ""
 
 
@@ -11,6 +13,10 @@ func _init(arguments: PackedStringArray) -> void:
 	for argument in arguments:
 		if argument == "--autojoin":
 			autojoin = true
+		elif argument == "--steam-host":
+			steam_host = true
+		elif argument.begins_with("--steam-join="):
+			steam_join = argument.trim_prefix("--steam-join=")
 		elif argument.begins_with("--instance="):
 			var value := argument.trim_prefix("--instance=")
 			if value.is_valid_int() and Slots.contains_slot(value.to_int()):

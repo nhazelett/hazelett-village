@@ -26,6 +26,9 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Install pinned GodotSteam GDExtension
+        run: python3 tools/install_godotsteam.py
+
       - name: Get GUT 9.6.1
         uses: actions/checkout@v4
         with:
@@ -44,6 +47,13 @@ jobs:
           godot --headless --path game --import 2>&1 | tee logs/import.log
           if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/import.log; then exit 1; fi
 
+      - name: Exercise offline Steam and local fallback
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/steam-offline-profile"
+          export HV_STEAM_PROBE_PROFILE="$XDG_DATA_HOME"
+          godot --headless --path game --script res://tests/network/steam_offline.gd 2>&1 | tee logs/steam-offline.log
+          grep -Fq 'PASS: native GodotSteam' logs/steam-offline.log
+
       - name: Run headless GUT tests
         run: |
           godot --headless --path game -s res://addons/gut/gut_cmdln.gd \
@@ -58,6 +68,14 @@ jobs:
         run: |
           export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/multiplayer-4"
           godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/multiplayer-4.log
+
+      - name: Run four players and a host restart through the Steam peer with simulated sockets
+        env:
+          HV_TEST_PLAYERS: "4"
+          HV_TEST_STEAM_WIRE: "1"
+        run: |
+          export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/steam-peer-loopback"
+          godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/steam-peer-loopback.log
 
       - name: Run a full eight-player world and measure the host
         env:
@@ -74,6 +92,7 @@ jobs:
           test -s "build/Hazelett Village.exe"
           file "build/Hazelett Village.exe" | tee logs/windows-format.txt
           grep -q 'PE32+.*x86-64' logs/windows-format.txt
+          cp game/addons/godotsteam/GodotSteam-LICENSE.txt build/
           cp windows/*.bat windows/*.ps1 "windows/How to play.txt" game/network/player_colors.json build/
           sed -n 's/^config\/version="\([^"]*\)"/v\1/p' game/project.godot > build/version.txt
           grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' build/version.txt
@@ -178,6 +197,21 @@ jobs:
         shell: powershell
         run: |
           ./tests/windows/update_game.ps1 -Build (Resolve-Path build).Path -Session (Resolve-Path unpacked-eight).Path | Tee-Object -FilePath build/logs/updater-test.txt
+
+      - name: Check Steam in the exported Windows game with no signed-in client
+        shell: pwsh
+        run: |
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP steam-offline-profile
+          $game = (Resolve-Path 'build/Hazelett Village.exe').Path
+          foreach ($case in @(@('host','--steam-host'), @('join','--steam-join=76561198000000001'))) {
+            $session = "2000-offline-steam-$($case[0])"
+            $arguments = @('--headless','--max-fps','60','--quit-after','100','--',"--session=$session",$case[1])
+            $process = Start-Process -FilePath $game -WorkingDirectory (Resolve-Path build).Path -ArgumentList $arguments -PassThru -WindowStyle Hidden
+            if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Steam $($case[0]) timed out" }
+            $log = Get-Content -LiteralPath "build/logs/$session/instance-1.log" -Raw
+            $log
+            if ($process.ExitCode -ne 0 -or $log -notmatch 'Steam initialization failed' -or $log -notmatch 'Open Steam, sign in' -or $log -notmatch 'Shutdown' -or $log -match '\[ERROR\]') { throw "Exported Steam $($case[0]) check failed" }
+          }
 
       - name: Attach Windows launch log
         if: always()

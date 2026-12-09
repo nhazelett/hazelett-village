@@ -8,6 +8,8 @@ signal host_closed
 signal connect_failed(reason: String)
 
 const Slots = preload("res://network/player_slots.gd")
+const SteamPeer = preload("res://network/steam_peer.gd")
+const STEAM_APP_ID := 480
 const PORT := 27463
 const LOOPBACK := "127.0.0.1"
 const SERVER := 1
@@ -19,6 +21,10 @@ const PLAYER = preload("res://world/player.tscn")
 
 enum State { IDLE, CONNECTING, REGISTERING, HOST, CLIENT }
 var state := State.IDLE
+var online := false
+var steam_id := 0
+var _steam: Object
+var _steam_initialized := false
 var _spawner: MultiplayerSpawner
 var _players: Node3D
 var _world: WorldSave
@@ -83,17 +89,50 @@ func _report_movement() -> void:
 	_movement_counts.clear()
 
 
-func host(display_name: String, slot: int) -> void:
+func _prepare_steam() -> bool:
+	if not _steam:
+		if not Engine.has_singleton("Steam"):
+			_fail("Steam support is missing from this build. Local play is available.")
+			return false
+		_steam = Engine.get_singleton("Steam")
+	if not _steam_initialized:
+		var result: Dictionary = _steam.steamInitEx(STEAM_APP_ID, false)
+		_steam_initialized = result.get("status", -1) == 0
+		if not _steam_initialized:
+			_log("Steam initialization failed: %s" % result.get("verbal", "unknown"), "WARN")
+	if not _steam_initialized or not _steam.loggedOn():
+		_fail("Open Steam, sign in, and try again. You can also play locally.")
+		return false
+	steam_id = _steam.getSteamID()
+	_steam.initRelayNetworkAccess()
+	return true
+
+
+func host(display_name: String, slot: int, use_steam := false) -> void:
 	if state != State.IDLE:
 		return
 	if not Slots.contains_slot(slot):
 		_fail("Choose a player number between 1 and %d." % Slots.count())
 		return
-	var peer := ENetMultiplayerPeer.new()
-	peer.set_bind_ip(LOOPBACK)
-	var err := peer.create_server(PORT, Slots.count() - 1)
+	online = use_steam
+	var peer: MultiplayerPeer
+	var err: Error
+	var endpoint := "%s:%d" % [LOOPBACK, PORT]
+	if online:
+		if not _prepare_steam():
+			return
+		var sockets := SteamPeer.new(_steam)
+		err = sockets.listen()
+		peer = sockets
+		endpoint = "Steam ID %d" % steam_id
+	else:
+		var local := ENetMultiplayerPeer.new()
+		local.set_bind_ip(LOOPBACK)
+		err = local.create_server(PORT, Slots.count() - 1)
+		peer = local
 	if err != OK:
-		_fail("Could not host on %s:%d (%s)." % [LOOPBACK, PORT, error_string(err)])
+		peer.close()
+		_fail("Could not host on %s (%s)." % [endpoint, error_string(err)])
 		return
 	var world := WorldSave.new()
 	if not world.open_world():
@@ -106,24 +145,34 @@ func host(display_name: String, slot: int) -> void:
 	state = State.HOST
 	multiplayer.multiplayer_peer = peer
 	_next_ping = Time.get_ticks_msec() + 10000
-	_log("Hosted on %s:%d peer=1" % [LOOPBACK, PORT])
+	_log("Hosted on %s peer=1" % endpoint)
 	_spawn_player(SERVER, slot, display_name)
 	hosted.emit()
 
 
-func join(address: String, display_name: String, slot: int, retry := false) -> void:
+func join(address: String, display_name: String, slot: int, retry := false, use_steam := false) -> void:
 	if state != State.IDLE:
 		return
 	if not Slots.contains_slot(slot):
 		_fail("Choose a player number between 1 and %d." % Slots.count())
 		return
-	if address.strip_edges().to_lower() not in [LOOPBACK, "localhost"]:
+	online = use_steam
+	_address = address.strip_edges()
+	if online:
+		if not _prepare_steam():
+			return
+		if not _address.is_valid_int() or _address.length() != 17 or str(_address.to_int()) != _address or _address.to_int() <= 0:
+			_fail("Enter your host’s 17-digit Steam ID.")
+			return
+		if _address.to_int() == steam_id:
+			_fail("Join a friend’s Steam ID. Use Host Online to open your own world.")
+			return
+	elif _address.to_lower() not in [LOOPBACK, "localhost"]:
 		_fail("Local play uses 127.0.0.1 or localhost.")
 		return
 	_slot = slot
 	_display_name = display_name
-	_address = LOOPBACK
-	_retry = retry
+	_retry = retry and not online
 	state = State.CONNECTING
 	_deadline = Time.get_ticks_msec() + AUTOJOIN_MS
 	_start_attempt()
@@ -131,6 +180,16 @@ func join(address: String, display_name: String, slot: int, retry := false) -> v
 
 func _start_attempt() -> void:
 	_drop_peer()
+	if online:
+		var sockets := SteamPeer.new(_steam)
+		var error := sockets.dial(_address.to_int())
+		if error == OK:
+			_log("Connecting to Steam host %s" % _address)
+			multiplayer.multiplayer_peer = sockets
+		else:
+			sockets.close()
+			_fail("Could not reach the Steam host (%s)." % error_string(error))
+		return
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(_address, PORT)
 	_next_attempt = 0
@@ -151,7 +210,7 @@ func _process(_delta: float) -> void:
 		_fail("Could not join the host within 20 seconds.")
 	elif state == State.CONNECTING and _retry and _next_attempt > 0 and now >= _next_attempt:
 		_start_attempt()
-	if state == State.HOST:
+	if state == State.HOST and not online:
 		_sample_host_cost()
 	if _world and now >= _next_save:
 		_next_save = now + WorldSave.INTERVAL_MS
@@ -163,6 +222,11 @@ func _process(_delta: float) -> void:
 		_report_movement()
 		var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		for id in multiplayer.get_peers():
+			if online:
+				var ping := (multiplayer.multiplayer_peer as SteamPeer).ping_ms(id)
+				if ping >= 0:
+					_log("Ping peer=%d rtt=%dms (Steam)" % [id, ping])
+				continue
 			var link := transport.get_peer(id)
 			if link:
 				_log("Ping peer=%d rtt=%dms" % [id, link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)])
@@ -226,9 +290,15 @@ func register_player(slot: int, display_name: String) -> void:
 	_rpc_log("register_player", "receive", sender)
 	if state != State.HOST or _bodies.has(sender):
 		return
-	if not Slots.contains_slot(slot) or _players.has_node("local-%d" % slot):
+	if online:
+		slot = 0
+		for candidate in range(1, Slots.count() + 1):
+			if not _players.has_node(_player_key(candidate)):
+				slot = candidate
+				break
+	if not Slots.contains_slot(slot) or _players.has_node(_player_key(slot)):
 		_rpc_log("registration_denied", "send", sender)
-		registration_denied.rpc_id(sender, "That player number is unavailable. Use Join Local for the next free player.")
+		registration_denied.rpc_id(sender, "The world is full." if online else "That player number is unavailable. Use Join Local for the next free player.")
 		return
 	_spawn_player(sender, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
@@ -252,17 +322,22 @@ func registration_denied(reason: String) -> void:
 		_fail.call_deferred(reason)
 
 
+func _player_key(slot: int) -> String:
+	# Keep temporary online seats separate from the family's existing local saves.
+	return ("online-slot-%d" if online else "local-%d") % slot
+
+
 func _spawn_player(id: int, slot: int, display_name: String) -> void:
 	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 	if label.is_empty():
 		label = "Player %d" % slot
-	var stable_id := "local-%d" % slot
+	var stable_id := _player_key(slot)
 	var pose := _world.spawn_pose(stable_id, slot)
 	var start := Vector3(pose.x, pose.y, pose.z)
 	var saved: Dictionary = _world.players.get(stable_id, {})
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
 	_motion[id].yaw = pose.w
-	_spawner.spawn({"peer": id, "slot": slot, "display_name": label, "start": start,
+	_spawner.spawn({"peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
 		"yaw": pose.w, "color": saved.get("color", "")})
 
 
@@ -376,7 +451,7 @@ func _fail(reason: String) -> void:
 
 func _drop_peer() -> void:
 	var old := multiplayer.multiplayer_peer
-	if old is ENetMultiplayerPeer:
+	if old and not old is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 		old.close()
 
@@ -415,6 +490,8 @@ func _close_world(reason: String) -> void:
 
 func _exit_tree() -> void:
 	_close_world("shutdown")
+	if online:
+		_drop_peer()
 
 
 func leave() -> void:
@@ -422,6 +499,7 @@ func leave() -> void:
 	if state != State.IDLE:
 		_log("Disconnect local peer=%d" % _local_peer)
 	state = State.IDLE
+	online = false
 	_local_peer = 0
 	_elapsed = 0.0
 	_drop_peer()
