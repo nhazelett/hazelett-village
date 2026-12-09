@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender python3-numpy
       - name: Rebuild the kit and check every triangle count
         run: blender -b --python-exit-code 1 --python art/cabin/generate.py -- "$RUNNER_TEMP/cabin"
       - uses: actions/upload-artifact@v4
