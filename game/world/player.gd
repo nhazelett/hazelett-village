@@ -14,6 +14,8 @@ const PoseBuffer = preload("res://network/pose_buffer.gd")
 var _poses := PoseBuffer.new()
 var orbit: Orbit
 var controls_enabled := true
+var building := false
+var door_target := ""
 var gather_input := preload("res://world/gather_input.gd").new()
 var gather_target := ""
 var _next_target_scan := 0
@@ -68,7 +70,11 @@ func _physics_process(delta: float) -> void:
 	var direction := Vector2.ZERO
 	if controls_enabled:
 		direction = Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
-		_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
+		if not building:
+			if not door_target.is_empty() and Input.is_action_just_pressed("gather_once"):
+				NetTransport.build("door","",position,0,door_target)
+			else:
+				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
 	var speed := Movement.RUN if Input.is_action_pressed("run") else Movement.WALK
 	velocity.x = heading.x * speed
@@ -106,7 +112,7 @@ func _gather_input(interrupted: bool) -> void:
 		var id := gather_input.locked
 		gather_target = id if gather.can_swing_at(position, id, objects.get(id, {})) else ""
 	elif pressed or now >= _next_target_scan:
-		gather_target = gather.closest(objects, position)
+		gather_target = gather.closest(objects, position, NetTransport.registry.nearby(position))
 		_next_target_scan = now + 100
 	var loose := gather.PICKUPS.has(objects.get(gather_target, {}).get("kind"))
 	if loose:

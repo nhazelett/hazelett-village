@@ -15,6 +15,11 @@ var phase := "roster"
 var frames := 0
 var move_origin: Vector3
 var jumped := false
+var stationary_frames := 0
+var previous_pose := Vector3.INF
+var correction_count := 0
+var build_events := []
+const LOT := Vector3(0,0,6)
 var departed_name: String
 var corrected_target: Vector3
 var drop_slot: int
@@ -127,6 +132,8 @@ func record(kind: String, data: Variant = true) -> void:
 
 
 func _observe_world_event(event: Dictionary) -> void:
+	if event.verb in ["piece_placed","piece_removed"]:
+		build_events.append(event)
 	if event.target == REMOVED_PINE:
 		record("object-event", event)
 
@@ -138,6 +145,38 @@ func _registry_matches(removed: bool) -> bool:
 		return false
 	return registry.objects.has(REMOVED_PINE) != removed and view.has_node(NodePath(REMOVED_PINE)) != removed
 
+
+# Ordered on the same reliable channel as the construction intent. The host
+# releases each barrier only after processing every contender's preceding RPC.
+@rpc("any_peer","call_remote","reliable")
+func build_barrier(stage: String) -> void:
+	if slot == 1:
+		var peer := multiplayer.get_remote_sender_id()
+		var body = NetTransport._bodies.get(peer)
+		if body:
+			for n in all_slots:
+				if player_key(n) == body.stable_id:
+					record(stage+"-"+str(n))
+
+func request_barrier(stage: String) -> void:
+	if slot == 1:
+		record(stage+"-1")
+	else:
+		build_barrier.rpc_id(1,stage)
+
+func host_processed(stage: String) -> bool:
+	for n in all_slots:
+		if not all_recorded(stage+"-"+str(n),[1]):
+			return false
+	return true
+
+func house_restored() -> bool:
+	var path := directory.get_base_dir().path_join("move/kept-1.json") if phase == "restore" else directory.path_join("kept-1.json")
+	if not FileAccess.file_exists(path):
+		return false
+	var id: String = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var piece: Dictionary = NetTransport.registry.objects.get(id,{})
+	return piece.get("piece") == "floor" and piece.builder == player_key(1) and get_parent().get_node("World/Objects").has_node(NodePath(id))
 
 func visible_tunic_color(body: CharacterBody3D) -> Color:
 	var mesh: MeshInstance3D = body.get_node("Settler").mesh
@@ -215,7 +254,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "done"
 				get_tree().quit()
 		"restore":
-			if bodies.get_child_count() != player_count or not own or not own.is_on_floor() or not _registry_matches(true) or not harvest.matches(get_parent(), player_count):
+			if bodies.get_child_count() != player_count or not own or not own.is_on_floor() or not _registry_matches(true) or not harvest.matches(get_parent(), player_count,true,2) or not house_restored():
 				return
 			for n in all_slots:
 				var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
@@ -297,6 +336,41 @@ func _physics_process(_delta: float) -> void:
 		"pickup_complete":
 			if not all_recorded("picked-up"):
 				return
+			NetTransport.build("place","floor",LOT,0,"")
+			request_barrier("tried")
+			phase = "placed"
+		"placed":
+			if not host_processed("tried") or build_events.is_empty():
+				return
+			var event: Dictionary = build_events[0]
+			if build_events.size() != 1 or event.verb != "piece_placed" or NetTransport.gathering.stockpile.wood != harvest.expected.wood-1:
+				record("failure",{"race":"place","events":build_events})
+				get_tree().quit(1)
+				return
+			record("saw-floor",event.target)
+			phase = "pickup_floor"
+		"pickup_floor":
+			if all_recorded("saw-floor"):
+				NetTransport.build("remove","",LOT,0,build_events[0].target)
+				request_barrier("refunded")
+				phase = "refunded"
+		"refunded":
+			if not host_processed("refunded") or build_events.size()<2:
+				return
+			if build_events.size()!=2 or build_events[1].verb!="piece_removed" or not harvest.matches(get_parent(),player_count):
+				record("failure",{"race":"refund","events":build_events})
+				get_tree().quit(1)
+				return
+			record("refund-seen",NetTransport.gathering.stockpile)
+			phase = "keep_floor"
+		"keep_floor":
+			if not all_recorded("refund-seen"):
+				return
+			if slot == 1 and build_events.size()==2:
+				NetTransport.build("place","floor",LOT,0,"")
+			if build_events.size()!=3:
+				return
+			record("kept",build_events[2].target)
 			if internet_test or player_count == Slots.count():
 				circuit_start = Time.get_ticks_msec()
 				if clock_ticks > 0:
@@ -345,7 +419,9 @@ func _physics_process(_delta: float) -> void:
 			if frames == 30:
 				Input.action_release(action)
 				Input.action_release("run")
-			if frames >= 65 and own.is_on_floor() and jumped:
+			stationary_frames = stationary_frames+1 if own.is_on_floor() and own.position.distance_to(previous_pose)<0.001 else 0
+			previous_pose = own.position
+			if frames >= 65 and stationary_frames >= 15 and jumped:
 				if own.position.distance_to(move_origin) < 1.25:
 					record("failure", {"phase": "move", "from": str(move_origin), "to": str(own.position)})
 					get_tree().quit(1)
@@ -367,21 +443,28 @@ func _physics_process(_delta: float) -> void:
 			if bodies.get_child_count() == player_count:
 				screenshot("after")
 				record("converged", positions())
-				corrected_target = bodies.get_node(player_key(player_count)).position
+				var settled: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % player_count)))
+				corrected_target = Vector3(settled[0],settled[1],settled[2])
 				phase = "removed" if internet_test else "check_correction"
 		"check_correction":
 			if all_recorded("converged"):
 				if slot == player_count:
+					correction_count = NetTransport._links[1].corrections
 					own.position.x += 14.0
 				phase = "corrected"
 		"corrected":
-			var distance: float = bodies.get_node(player_key(player_count)).position.distance_to(corrected_target)
+			var subject := bodies.get_node_or_null(player_key(player_count)) as Node3D
+			if not subject:
+				record("failure", "Correction subject left before the assertion")
+				get_tree().quit(1)
+				return
+			var distance := subject.position.distance_to(corrected_target)
 			if slot == player_count:
-				if distance < 0.08:
+				if distance < 0.08 and NetTransport._links[1].corrections > correction_count:
 					record("corrected", positions()[own.name])
 					phase = "drop"
 			elif distance > 0.1:
-				record("failure", "An unapproved move was displayed")
+				record("failure", {"error":"An unapproved move was displayed","expected":str(corrected_target),"displayed":str(subject.position),"distance":distance})
 				get_tree().quit(1)
 			elif all_recorded("corrected", [player_count]):
 				phase = "drop"
@@ -399,7 +482,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "rejoin"
 		"rejoin":
 			var returned := bodies.get_node_or_null(player_key(drop_slot)) as CharacterBody3D
-			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible or not _registry_matches(true) or not harvest.matches(get_parent(), player_count):
+			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible or not _registry_matches(true) or not harvest.matches(get_parent(), player_count,true,2) or not house_restored():
 				return
 			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % drop_slot)))
 			if returned.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(returned.rotation.y, target[3])) > 0.05:

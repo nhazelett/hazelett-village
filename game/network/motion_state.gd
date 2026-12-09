@@ -25,7 +25,7 @@ func _init(start: Vector3, now_ms: int) -> void:
 	_last_ms = now_ms
 
 
-func accept(next: Vector3, angle: float, now_ms: int, missed := 0, sent_ms := -1) -> bool:
+func accept(next: Vector3, angle: float, now_ms: int, missed := 0, sent_ms := -1, support_y := -INF) -> bool:
 	# A delayed batch can reach the host in one frame. Space its samples on the sender's
 	# clock, anchored to the earliest transit observed. It can never advance past host time.
 	if sent_ms >= 0:
@@ -50,7 +50,7 @@ func accept(next: Vector3, angle: float, now_ms: int, missed := 0, sent_ms := -1
 		return false
 	var standing := Ground.height_at(next.x, next.z) + Movement.HALF_HEIGHT
 	# A player may jump from a boulder or fall from its edge. Pine crowns only block cameras.
-	if next.y < standing - FLOOR_SKIN or next.y > standing + Ground.MAX_BOULDER_HEIGHT + Movement.JUMP_HEIGHT + FLOOR_SKIN:
+	if next.y < standing - FLOOR_SKIN or next.y > maxf(standing + Ground.MAX_BOULDER_HEIGHT,support_y + Movement.HALF_HEIGHT) + Movement.JUMP_HEIGHT + FLOOR_SKIN:
 		return false
 	_horizontal_credit -= horizontal
 	_vertical_credit -= vertical

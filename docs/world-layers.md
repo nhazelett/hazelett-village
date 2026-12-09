@@ -48,6 +48,8 @@ Save the following as `game/world/data/drops/010-trail-marker.json` before build
 
 ## Saved changes and replay
 
+Save schema 6 stores wood construction in the player object layer. Each placed piece has a permanent ID, a piece type, a position, a quarter-turn orientation, a zero-based floor level, a builder ID, its original paid price and a door state. Removing a support leaves the other records intact. A pickup restores the saved price even if a later version changes the cost table. Older worlds keep their existing stockpiles, gathering timers, objects and characters. Village dimensions, town reservations and construction prices live in `game/world/data/building.json`.
+
 Save schema 5 extends harvest sites to loose items. Each authored stick or stone has its own permanent ID and stores a play-time respawn deadline when collected. The host setting `gathering/pickup_respawn_seconds` defaults to 600 seconds. A version 4 world keeps its existing deadlines, stockpile and character records.
 
 Save schema 4 adds `gathering`. A v0.2.4 world keeps its placement edits and characters and starts with an empty stockpile. Each damaged site records its kind and accumulated damage. A depleted site records its kind and the village play time when it will regrow. The host advances this clock while the world is open. The default delay is 1,200 seconds and can be changed in the project's `gathering/regrow_seconds` setting for future harvests. Regrowth clears the site's harvest entry and preserves the stockpile. Joining players receive the current gathering layer alongside the placement edits.

@@ -5,7 +5,7 @@ const Events = preload("res://persistence/event_log.gd")
 const Movement = preload("res://world/movement.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Gathering = preload("res://world/gathering.gd")
-const VERSION := 5
+const VERSION := 6
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -201,7 +201,7 @@ func save(reason: String) -> bool:
 	return true
 
 
-func spawn_pose(id: String, slot: int) -> Vector4:
+func spawn_pose(id: String, slot: int, registry: Registry = null) -> Vector4:
 	var spawn := Movement.spawn_position(slot)
 	var facing := atan2(spawn.x, spawn.z)
 	if players.has(id):
@@ -211,7 +211,7 @@ func spawn_pose(id: String, slot: int) -> Vector4:
 			var point := Vector3(p[0], p[1], p[2])
 			if point.is_finite() and absf(point.x) <= Movement.EDGE and absf(point.z) <= Movement.EDGE:
 				var floor_y := Movement.Ground.height_at(point.x, point.z) + Movement.HALF_HEIGHT
-				if point.y >= floor_y - 0.05 and point.y <= floor_y + Movement.Ground.MAX_BOULDER_HEIGHT + Movement.JUMP_HEIGHT + 0.15:
+				if point.y >= floor_y - 0.05 and point.y <= Registry.Build.ceiling_at(registry,point) + Movement.HALF_HEIGHT + Movement.JUMP_HEIGHT + 0.15:
 					return Vector4(point.x, point.y, point.z, saved.yaw)
 		SessionLog.sink.write_line("WARN", "Invalid saved pose for %s; using campfire spawn." % id)
 	return Vector4(spawn.x, spawn.y, spawn.z, facing)

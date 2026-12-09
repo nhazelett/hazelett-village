@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Hazelett Village"
-config/version="0.2.6"
+config/version="0.3.0"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 
@@ -62,6 +62,7 @@ jump={
 3d_physics/layer_1="Walkable solids"
 3d_physics/layer_2="Players"
 3d_physics/layer_3="Camera blockers"
+3d_physics/layer_4="Built solids"
 
 [rendering]
 

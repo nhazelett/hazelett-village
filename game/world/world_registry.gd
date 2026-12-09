@@ -2,8 +2,8 @@ extends RefCounted
 ## Resolves authored content and sparse player edits. All records use JSON-compatible values.
 const ROOT := "res://world/data"
 const CELL_METRES := 32
-const KINDS := ["pine", "boulder", "campfire", "crate", "fallen_stick", "loose_stone"]
-const FIELDS := ["kind", "pos", "yaw", "scale", "variant"]
+const KINDS := ["pine", "boulder", "campfire", "crate", "fallen_stick", "loose_stone", "building"]
+const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open","builder","paid"]
 const VERBS := {"add": "object_added", "change": "object_changed", "remove": "object_removed"}
 const Events = preload("res://persistence/event_log.gd")
 
@@ -11,6 +11,35 @@ var objects := {}       # Stable ID -> resolved placement, including its sector 
 var changes := {}       # Sparse player layer, including dormant edits.
 var drop_ops: Array = [] # Ordered host-authored layer sent on admission.
 var failure := ""
+var _spatial := {}
+const Build = preload("res://world/build_rules.gd")
+
+func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / 6), floori(p.z / 6))
+
+func _index(id: String, r: Dictionary, adding: bool) -> void:
+	var cell := _cell(Build.point(r))
+	if adding:
+		if not _spatial.has(cell):
+			_spatial[cell] = {}
+		_spatial[cell][id] = true
+	elif _spatial.has(cell):
+		_spatial[cell].erase(id)
+
+func _reindex() -> void:
+	_spatial.clear()
+	for id: String in objects:
+		_index(id,objects[id],true)
+
+func nearby(p: Vector3) -> Array:
+	var ids := []
+	var cell := _cell(p)
+	for x in range(-1,2):
+		for z in range(-1,2):
+			var bucket: Dictionary = _spatial.get(cell+Vector2i(x,z),{})
+			ids.append_array(bucket.keys())
+	return ids
+
 var _cells := {}
 var _authored := {}     # Base + drops, before player changes.
 
@@ -58,6 +87,24 @@ static func _fields_ok(fields: Variant, full: bool) -> bool:
 			"scale":
 				if not _number(value) or value <= 0:
 					return false
+			"piece":
+				if not value is String or not Build.catalog.pieces.has(value):
+					return false
+			"builder":
+				if not value is String or value.is_empty() or value.length() > 80:
+					return false
+			"open":
+				if not value is bool:
+					return false
+			"level":
+				if not _integer(value) or value < 0 or value > 1:
+					return false
+			"paid":
+				if not value is Dictionary or value.size() != 2 or not value.has_all(["wood","stone"]):
+					return false
+				for n in value.values():
+					if not _integer(n) or n < 0 or n > 10000:
+						return false
 			"variant":
 				if not _integer(value) or value < 0 or value > 2:
 					return false
@@ -129,6 +176,7 @@ func load_layers(root := ROOT, host_drops: Variant = null) -> bool:
 	drop_ops = next.drop_ops
 	objects = _authored.duplicate()
 	changes = {}
+	_reindex()
 	failure = ""
 	return true
 
@@ -193,6 +241,8 @@ func _resolve(table: Dictionary, id: Variant, edit: Dictionary) -> Variant:
 		return {}
 	var record: Dictionary = table.get(id, {"yaw":0.0, "scale":1.0, "variant":0}).duplicate()
 	record.merge(edit.fields, true)
+	if record.kind == "building" and not record.has_all(["piece","level","paid","builder","open"]):
+		return null
 	var pos: Array = record.pos
 	var sector := sector_at(Vector3(pos[0], pos[1], pos[2]))
 	if sector.is_empty():
@@ -223,6 +273,7 @@ func restore(layer: Dictionary) -> bool:
 			return _bad("Cannot resolve saved object '%s' on this map." % id)
 		_put(resolved, id, after)
 	objects = resolved
+	_reindex()
 	changes = layer.duplicate(true)
 	failure = ""
 	return true
@@ -241,7 +292,11 @@ func event_for(actor: String, id: String, edit: Dictionary) -> Dictionary:
 func apply_event(event: Dictionary) -> void:
 	var id: String = event.target
 	var after: Dictionary = event.details.object
+	if objects.has(id):
+		_index(id,objects[id],false)
 	_put(objects, id, after)
+	if not after.is_empty():
+		_index(id,after,true)
 	var base: Dictionary = _authored.get(id, {})
 	if after == base:
 		changes.erase(id)
@@ -250,6 +305,6 @@ func apply_event(event: Dictionary) -> void:
 	else:
 		var fields := {}
 		for key in FIELDS:
-			if after[key] != base.get(key):
+			if after.has(key) and after[key] != base.get(key):
 				fields[key] = after[key]
 		changes[id] = {"op":"add" if base.is_empty() else "change", "fields":fields}

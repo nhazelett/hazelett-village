@@ -67,9 +67,10 @@ func pick_up(seat: int) -> void:
 			pickup_sent = true
 
 
-func matches(root: Node, count: int, with_pickups := true) -> bool:
+func matches(root: Node, count: int, with_pickups := true, wood_spent := 0) -> bool:
 	var gathering = NetTransport.gathering
 	var pile := expected.duplicate()
+	pile.wood -= wood_spent
 	if with_pickups:
 		for id: String in PICKUP_SEATS:
 			var spot := root.get_node_or_null("World/Objects/" + id)

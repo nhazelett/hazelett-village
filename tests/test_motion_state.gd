@@ -40,7 +40,8 @@ func test_teleporting_client_is_rejected_even_after_idle() -> void:
 
 
 func test_ground_height_and_clearing_edges_bound_positions() -> void:
-	var start := Vector3(29.4, MotionState.Ground.height_at(29.4, 2.0) + 0.9, 2)
+	var x := MotionState.Movement.EDGE - 0.2
+	var start := Vector3(x, MotionState.Ground.height_at(x, 2.0) + 0.9, 2)
 	var motion := MotionState.new(start, 0)
 	assert_false(motion.accept(start + Vector3.RIGHT * 0.5, 0.0, 1000))
 	assert_false(motion.accept(start - Vector3.UP * 0.6, 0.0, 1000))

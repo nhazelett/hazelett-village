@@ -1,0 +1,108 @@
+{
+  "village": {
+    "center": [
+      0,
+      0
+    ],
+    "radius": 64,
+    "lots": [
+      {
+        "name": "Campfire green",
+        "bounds": [
+          -3,
+          -3,
+          3,
+          3
+        ]
+      },
+      {
+        "name": "Town hall",
+        "bounds": [
+          -13,
+          -13,
+          -5,
+          -7
+        ]
+      }
+    ]
+  },
+  "pieces": {
+    "floor": {
+      "label": "Wood floor",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      }
+    },
+    "wall": {
+      "label": "Wood wall",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      }
+    },
+    "doorway": {
+      "label": "Doorway wall",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      }
+    },
+    "door": {
+      "label": "Wood door",
+      "cost": {
+        "wood": 1,
+        "stone": 0
+      }
+    },
+    "window": {
+      "label": "Window wall",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      }
+    },
+    "fence": {
+      "label": "Half wall / fence",
+      "cost": {
+        "wood": 1,
+        "stone": 0
+      }
+    },
+    "stairs": {
+      "label": "Wood stairs",
+      "cost": {
+        "wood": 3,
+        "stone": 0
+      }
+    },
+    "roof": {
+      "label": "Sloped roof",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      }
+    },
+    "ridge": {
+      "label": "Roof ridge",
+      "cost": {
+        "wood": 1,
+        "stone": 0
+      }
+    },
+    "pillar": {
+      "label": "Pillar",
+      "cost": {
+        "wood": 1,
+        "stone": 0
+      }
+    },
+    "lantern": {
+      "label": "Lantern",
+      "cost": {
+        "wood": 1,
+        "stone": 1
+      }
+    }
+  }
+}
