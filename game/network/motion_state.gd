@@ -11,6 +11,7 @@ const FLOOR_SKIN := 0.15
 
 var position: Vector3
 var yaw := 0.0
+var pose_ms: int
 var _horizontal_credit := HORIZONTAL_LIMIT * JITTER_WINDOW
 var _vertical_credit := VERTICAL_LIMIT * JITTER_WINDOW
 var _last_ms: int
@@ -20,6 +21,7 @@ var _clock_started := false
 
 func _init(start: Vector3, now_ms: int) -> void:
 	position = start
+	pose_ms = now_ms
 	_last_ms = now_ms
 
 
@@ -53,5 +55,6 @@ func accept(next: Vector3, angle: float, now_ms: int, missed := 0, sent_ms := -1
 	_horizontal_credit -= horizontal
 	_vertical_credit -= vertical
 	position = next
+	pose_ms = now_ms
 	yaw = wrapf(angle, -PI, PI)
 	return true

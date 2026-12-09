@@ -487,10 +487,13 @@ func _physics_process(delta: float) -> void:
 	var own_state: MotionState = _motion[SERVER]
 	own_state.position = own.position
 	own_state.yaw = own.rotation.y
+	own_state.pose_ms = Time.get_ticks_msec()
 	var poses := {}
 	for id: int in _motion:
 		var motion: MotionState = _motion[id]
-		poses[id] = Vector4(motion.position.x, motion.position.y, motion.position.z, motion.yaw)
+		var pose := Vector4(motion.position.x, motion.position.y, motion.position.z, motion.yaw)
+		# Keep the sample time across relays. Sending an old pose again must not restart its blend.
+		poses[id] = [motion.pose_ms, pose]
 	for id: int in _motion:
 		if id != SERVER:
 			_count_movement(id, 0, 1)
@@ -525,8 +528,9 @@ func world_poses(poses: Dictionary, timing: PackedInt64Array) -> void:
 	_count_movement(SERVER, 0, 1)
 	for id: int in poses:
 		if id != _local_peer and _bodies.has(id):
-			var pose: Vector4 = poses[id]
-			_bodies[id].receive_pose(Vector3(pose.x, pose.y, pose.z), pose.w, timing[1], now)
+			var sample: Array = poses[id]
+			var pose: Vector4 = sample[1]
+			_bodies[id].receive_pose(Vector3(pose.x, pose.y, pose.z), pose.w, sample[0], now)
 
 
 @rpc("authority", "call_remote", "reliable")
