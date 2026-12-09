@@ -114,6 +114,19 @@ text = "Join"
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "Quit"
+[node name="WorldScroll" type="ScrollContainer" parent="Menu/Center/Fields"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 105)
+horizontal_scroll_mode = 0
+[node name="WorldList" type="VBoxContainer" parent="Menu/Center/Fields/WorldScroll"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+[node name="SwitchWorld" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Join your friend?"
+dialog_text = "Leave your current world and join your friend?"
+ok_button_text = "Leave and join"
 [node name="Status" type="Label" parent="Menu/Center/Fields"]
 unique_name_in_owner = true
 autowrap_mode = 3
@@ -154,12 +167,10 @@ theme_override_constants/separation = 8
 text = "Paused"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 28
-[node name="SteamAddress" type="LineEdit" parent="Pause/Center/Options"]
+[node name="InviteFriends" type="Button" parent="Pause/Center/Options"]
 unique_name_in_owner = true
 visible = false
-editable = false
-alignment = 1
-tooltip_text = "Copy this Steam ID and send it to your friend."
+text = "Invite Steam friends"
 [node name="Resume" type="Button" parent="Pause/Center/Options"]
 unique_name_in_owner = true
 text = "Resume"

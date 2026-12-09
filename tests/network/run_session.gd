@@ -14,6 +14,10 @@ func _initialize() -> void:
 func launch(slot: int, rejoin := false) -> void:
 	var args := PackedStringArray(["--headless", "--max-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
 		"res://tests/network/peer_probe.tscn", "--", "--instance=%d" % slot, "--autojoin", "--session=" + session])
+	if OS.get_environment("HV_TEST_STEAM_WIRE") == "1" and slot == 4 and OS.get_environment("HV_VERIFY_RESTART") == "1":
+		var separator := args.find("--")
+		args.insert(separator, "+connect_lobby")
+		args.insert(separator + 1, str(load("res://tests/network/mock_lobby_api.gd").LOBBY))
 	if rejoin:
 		args.append("--verify-rejoin")
 	children.append(OS.create_process(OS.get_executable_path(), args))
@@ -112,7 +116,7 @@ func run_round(stage: String) -> bool:
 			for line in log_text.split("\n"):
 				if line.contains("Rejected move") and not line.contains("Rejected move %s " % (key_format % player_count)):
 					clean = false
-			if player_count == Slots.count():
+			if player_count == Slots.count() and not steam_wire:
 				clean = check_host_cost(log_text, round_dir) and clean
 		if stage == "move" and slot == player_count:
 			clean = clean and log_text.contains("RPC correct_move receive")

@@ -69,13 +69,16 @@ jobs:
           export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/multiplayer-4"
           godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/multiplayer-4.log
 
-      - name: Run four players and a host restart through the Steam peer with simulated sockets
+      - name: Exercise the lobby browser, invites and host restart with simulated Steam accounts
         env:
-          HV_TEST_PLAYERS: "4"
           HV_TEST_STEAM_WIRE: "1"
         run: |
-          export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/steam-peer-loopback"
-          godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee logs/steam-peer-loopback.log
+          for count in 4 8; do
+            export HV_TEST_PLAYERS="$count"
+            export HV_TEST_OUTPUT="$GITHUB_WORKSPACE/logs/steam-lobbies-$count"
+            godot --headless --path game --script res://tests/network/run_session.gd 2>&1 | tee "logs/steam-lobbies-$count.log"
+            if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' "logs/steam-lobbies-$count.log"; then exit 1; fi
+          done
 
       - name: Run a full eight-player world and measure the host
         env:
@@ -203,9 +206,12 @@ jobs:
         run: |
           $env:APPDATA = Join-Path $env:RUNNER_TEMP steam-offline-profile
           $game = (Resolve-Path 'build/Hazelett Village.exe').Path
-          foreach ($case in @(@('host','--steam-host'), @('join','--steam-join=76561198000000001'))) {
+          foreach ($case in @(@('host','--steam-host'), @('join','--steam-join=76561198000000001'), @('invite','+connect_lobby'))) {
             $session = "2000-offline-steam-$($case[0])"
             $arguments = @('--headless','--max-fps','60','--quit-after','100','--',"--session=$session",$case[1])
+            if ($case[0] -eq 'invite') {
+              $arguments = @('--headless','--max-fps','60','--quit-after','100','+connect_lobby','109775240000000001','--',"--session=$session")
+            }
             $process = Start-Process -FilePath $game -WorkingDirectory (Resolve-Path build).Path -ArgumentList $arguments -PassThru -WindowStyle Hidden
             if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Steam $($case[0]) timed out" }
             $log = Get-Content -LiteralPath "build/logs/$session/instance-1.log" -Raw

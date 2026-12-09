@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://tests/network/mock_lobby_api.gd"
 ## Test double for Valve's API. Real game processes run the production Steam peer above
 ## this loopback wire, including Godot replication, movement, disconnects and saves.
 
@@ -6,7 +6,6 @@ signal network_connection_status_changed(socket: int, info: Dictionary, old: int
 
 const Slots = preload("res://network/player_slots.gd")
 const PORT := 27464
-const HOST_ID := 76561198000000001
 var _wire := ENetMultiplayerPeer.new()
 var _host := false
 var _inbox := {}
@@ -18,9 +17,6 @@ func steamInitEx(_app: int, _embed_callbacks: bool) -> Dictionary:
 
 func loggedOn() -> bool:
 	return true
-
-func getSteamID() -> int:
-	return HOST_ID + SessionLog.arguments.instance - 1
 
 func initRelayNetworkAccess() -> void:
 	pass
@@ -34,23 +30,25 @@ func createListenSocketP2P(_port: int, _options: Dictionary) -> int:
 
 func connectP2P(_id: int, _port: int, _options: Dictionary) -> int:
 	_wire.peer_disconnected.connect(_disconnected)
-	return 1 if _wire.create_client("127.0.0.1", PORT) == OK else 0
-
-func hasFriend(_id: int, _flags: int) -> bool:
-	return true
+	if _wire.create_client("127.0.0.1", PORT) != OK:
+		return 0
+	_write(_wire.get_unique_id(), "socket", {"id": str(account)})
+	return 1
 
 func acceptConnection(_socket: int) -> int:
 	return 1
 
 func _connected(socket: int) -> void:
 	_wire.get_peer(socket).set_timeout(8, 1000, 4000)
-	network_connection_status_changed.emit(socket, {"connection_state": 1, "listen_socket": 1, "identity": socket}, 0)
+	network_connection_status_changed.emit(socket, {"connection_state": 1, "listen_socket": 1, "identity": str(_read(socket, "socket").get("id", "")).to_int()}, 0)
 	network_connection_status_changed.emit(socket, {"connection_state": 3}, 1)
 
 func _disconnected(socket: int) -> void:
 	network_connection_status_changed.emit(socket, {"connection_state": 4}, 3)
 
 func run_callbacks() -> void:
+	if _wire.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return
 	_wire.poll()
 	if not _host and _wire.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 		_disconnected(1)
