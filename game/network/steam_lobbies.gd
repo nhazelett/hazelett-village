@@ -30,7 +30,7 @@ var _api: Object
 var _app: int
 var _version: String
 var _creating := false
-var _create_outstanding := false
+var _create_until := 0
 var _world_name := ""
 var _wanted := 0
 var _entering := 0
@@ -56,18 +56,18 @@ func _init(api: Object, app: int, version: String) -> void:
 
 
 func create(display_name: String) -> void:
-	if _create_outstanding:
+	if Time.get_ticks_msec() < _create_until:
 		failed.emit("Steam is finishing the previous request. Try again shortly.")
 		return
 	_world_name = display_name.strip_edges().left(24) + "'s world"
 	_creating = true
-	_create_outstanding = true
 	_deadline = Time.get_ticks_msec() + TIMEOUT_MS
+	_create_until = _deadline
 	_api.createLobby(FRIENDS_ONLY, Slots.count())
 
 
 func _created(result: int, lobby: int) -> void:
-	_create_outstanding = false
+	_create_until = 0
 	if not _creating:
 		if result == SUCCESS and lobby != active:
 			_api.leaveLobby(lobby)
@@ -85,7 +85,10 @@ func _created(result: int, lobby: int) -> void:
 			reset()
 			failed.emit("Steam could not publish the family lobby.")
 			return
-	_api.setRichPresence("connect", "+connect_lobby %d" % lobby)
+	if not _api.setRichPresence("connect", "+connect_lobby %d" % lobby):
+		reset()
+		failed.emit("Steam could not advertise this world to your friends.")
+		return
 	host_ready.emit()
 
 
@@ -146,7 +149,7 @@ func enter(id: int) -> void:
 
 
 func _data(success: bool, id: int, member: int) -> void:
-	if member != id:
+	if id <= 0 or member != id:
 		return
 	var problem := _problem(id) if success else UNAVAILABLE
 	if _looking.erase(id):
@@ -235,7 +238,7 @@ func tick(now: int) -> void:
 	if _deadline and now >= _deadline:
 		_deadline = 0
 		_creating = false
-		_create_outstanding = false
+		_create_until = 0
 		_wanted = 0
 		_entering = 0
 		failed.emit("Steam timed out. Please try again.")

@@ -24,7 +24,7 @@ Each Play starts a new log session. Rejoining appends to that player's existing 
 
 Sign in to Steam and open Hazelett Village. Choose **Host Online** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
 
-The browser checks friends’ lobby presence, the family tag and the exact game version. An invite repeats those checks and verifies the lobby’s owner before connecting. If the builds differ, both players should install the same build. Local launchers still start ENet. Online characters keep their numbered online seats for now, so rejoin in the same order to resume.
+The browser checks friends’ lobby presence, the family tag and the exact game version. Invites require the same family tag, build, and friendship with the advertised host. After entering a lobby, the game checks that Steam identifies that friend as its owner before opening a game connection. If the builds differ, both players should install the same build. Local launchers still start ENet. Online characters keep their numbered online seats for now, so rejoin in the same order to resume.
 
 `-- --steam-host` opens a friends-only world. `-- --steam-join=HOST_STEAM_ID` resolves the friend’s lobby. The game also accepts Steam’s `+connect_lobby LOBBY_ID` startup argument.
 

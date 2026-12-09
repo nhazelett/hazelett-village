@@ -157,3 +157,15 @@ func test_cold_start_and_rich_presence_use_exact_64_bit_lobby_ids():
 	assert_eq(Args.new(["+connect_lobby", "-1"]).invite_lobby, 0)
 	assert_eq(Args.new(["+connect_lobby", "123oops"]).invite_lobby, 0)
 	assert_eq(Args.new(["+connect_lobby"]).invite_lobby, 0)
+
+
+func test_late_entry_after_cancel_leaves_lobby_without_opening_a_socket():
+	var id := Mock.LOBBY
+	advertise(id, Mock.HOST_ID, Lobbies.FAMILY, version)
+	lobbies.enter(id)
+	lobbies._data(true, id, id)
+	lobbies.reset()
+	await get_tree().process_frame
+	assert_eq(api.left_ids, [id])
+	assert_true(owners.is_empty())
+	assert_eq(lobbies.active, 0)

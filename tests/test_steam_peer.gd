@@ -118,3 +118,18 @@ func test_only_accepts_friends_on_our_listener_and_honors_the_cap():
 		server_api.network_connection_status_changed.emit(socket, incoming, 0)
 	assert_eq(server_api.accepted.size(), Peer.Slots.count() - 1)
 	assert_eq(server_api.closed.back(), 20 + Peer.Slots.count())
+
+
+func test_unconfirmed_lobby_member_never_receives_world_packets():
+	host.close()
+	host = Peer.new(server_api)
+	assert_eq(host.listen(func(_id: int) -> bool: return false), OK)
+	server_api.network_connection_status_changed.emit(21, {"connection_state": 1, "listen_socket": 11, "identity": 123}, 0)
+	server_api.network_connection_status_changed.emit(21, {"connection_state": 3}, 1)
+	host.poll()
+	assert_eq(server_api.accepted, [21])
+	assert_true(client_api.messages.is_empty())
+	host._waiting[21] = 0
+	host.poll()
+	assert_true(server_api.closed.has(21))
+	assert_true(client_api.messages.is_empty())

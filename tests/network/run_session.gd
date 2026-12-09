@@ -14,6 +14,8 @@ func _initialize() -> void:
 func launch(slot: int, rejoin := false) -> void:
 	var args := PackedStringArray(["--headless", "--max-fps", "60", "--path", ProjectSettings.globalize_path("res://"),
 		"res://tests/network/peer_probe.tscn", "--", "--instance=%d" % slot, "--autojoin", "--session=" + session])
+	if OS.get_environment("HV_TEST_STEAM_WIRE") == "1" and slot == 4 and OS.get_environment("HV_VERIFY_RESTART") == "1":
+		args.append_array(["+connect_lobby", str(preload("res://tests/network/mock_lobby_api.gd").LOBBY)])
 	if rejoin:
 		args.append("--verify-rejoin")
 	children.append(OS.create_process(OS.get_executable_path(), args))

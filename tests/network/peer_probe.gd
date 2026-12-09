@@ -43,6 +43,9 @@ func _enter_tree() -> void:
 func _start_online() -> void:
 	NetTransport.hosted.connect(record.bind("entered"), CONNECT_ONE_SHOT)
 	NetTransport.joined.connect(record.bind("entered"), CONNECT_ONE_SHOT)
+	if SessionLog.arguments.invite_lobby:
+		# The normal startup path has already read +connect_lobby.
+		return
 	var menu := get_parent()
 	var select: OptionButton = menu.get_node("%Transport")
 	select.select(1)
