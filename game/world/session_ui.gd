@@ -1,5 +1,7 @@
 extends Node
 
+const PICKUP_HINTS := {"fallen_stick":"E · Pick up fallen stick", "loose_stone":"E · Pick up loose stone"}
+
 @onready var menu: Control = $Menu
 @onready var name_field: LineEdit = %PlayerName
 @onready var address_field: LineEdit = %Address
@@ -183,6 +185,8 @@ func _online_notice(message: String) -> void:
 
 func _enter_world() -> void:
 	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
+	%PickupHint.hide()
+	%PickupHint.text = ""
 	_show_stockpile()
 	_sector_number = -1
 	%Sector.text = ""
@@ -213,6 +217,11 @@ func _process(_delta: float) -> void:
 	var body := get_tree().get_first_node_in_group("local_player") as Node3D
 	if body:
 		$World/Objects.set_target(body.gather_target)
+		var target: Dictionary = NetTransport.registry.objects.get(body.gather_target, {})
+		var hint: String = PICKUP_HINTS.get(target.get("kind", ""), "")
+		if %PickupHint.text != hint:
+			%PickupHint.text = hint
+			%PickupHint.visible = not hint.is_empty()
 		var sector := NetTransport.registry.sector_at(body.global_position)
 		var number: int = sector.get("number", 0)
 		if number != _sector_number:

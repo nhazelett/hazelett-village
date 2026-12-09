@@ -112,6 +112,8 @@ func _gather_input(interrupted: bool) -> void:
 	if loose:
 		if interact:
 			NetTransport.gather(gather_target, true)
+			gather_target = ""
+			_next_target_scan = 0
 	elif gather_input.swing_due(gather_target, pressed, interrupted, now):
 		NetTransport.gather(gather_input.locked)
 
