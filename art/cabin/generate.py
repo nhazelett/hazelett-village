@@ -77,4 +77,10 @@ def export(out):
     bpy.ops.export_scene.gltf(filepath=str(out/"cabin-kit.glb"),export_format="GLB",export_yup=True,export_cameras=False,export_lights=False,export_animations=False)
 
 if __name__=="__main__":
-    export(Path(sys.argv[sys.argv.index("--")+1]).resolve() if "--" in sys.argv else ROOT.parents[1]/"game"/"art"/"cabin")
+    if "--" in sys.argv:
+        export(Path(sys.argv[sys.argv.index("--")+1]).resolve())
+    else:
+        export(ROOT)
+        target=ROOT.parents[1]/"game"/"art"/"cabin"/"cabin-kit.glb"
+        target.parent.mkdir(parents=True,exist_ok=True)
+        (ROOT/"cabin-kit.glb").replace(target)

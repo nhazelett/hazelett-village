@@ -1,11 +1,13 @@
 extends StaticBody3D
 
 const Effects = preload("res://world/gather_effects.gd")
+const Kit = preload("res://world/build_mesh.gd")
 var supplies := Node3D.new()
 var label := Label3D.new()
 
 
 func _ready() -> void:
+	Effects.instance(self, Kit.mesh("stockpile"))
 	add_child(supplies)
 	label.position = Vector3(0, 1.72, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -21,10 +23,10 @@ func display(pile: Dictionary) -> void:
 		supplies.remove_child(child)
 		child.queue_free()
 	for i in mini(int(pile.wood), 9):
-		var log_mesh := Effects.instance(supplies, Effects.piece("wood"),
-			Vector3(-0.28, 0.94 + (i / 3) * 0.16, (i % 3 - 1) * 0.17))
-		log_mesh.rotation.z = PI * 0.5
+		Effects.instance(supplies, Kit.mesh("supply_log"),
+			Vector3(-0.38 + (i % 3) * 0.16, 0.72 + floori(i / 3.0) * 0.145, 0.008 * (i % 2)))
 	for i in mini(int(pile.stone), 9):
-		Effects.instance(supplies, Effects.piece("stone"),
-			Vector3(0.20 + (i % 2) * 0.14, 0.93 + (i / 3) * 0.15, (i % 3 - 1) * 0.19))
+		var rock := Effects.instance(supplies, Kit.mesh("supply_stone"),
+			Vector3(0.19 + (i % 2) * 0.13, 0.72 + floori(i / 3.0) * 0.16, (i % 3 - 1) * 0.18))
+		rock.rotation.y = i * 1.73
 	label.text = "Wood %d   Stone %d" % [pile.wood, pile.stone]

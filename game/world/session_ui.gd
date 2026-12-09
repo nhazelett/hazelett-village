@@ -45,6 +45,7 @@ func _ready() -> void:
 	%Host.pressed.connect(_host)
 	%Join.pressed.connect(_join.bind(false))
 	%Quit.pressed.connect(_quit)
+	%CabinGallery.pressed.connect(func(): get_tree().change_scene_to_file("res://art/gallery/cabin_gallery.tscn"))
 	%Leave.pressed.connect(_leave)
 	%Resume.pressed.connect(_set_paused.bind(false))
 	get_window().focus_entered.connect(_update_mouse)
@@ -119,6 +120,7 @@ func _select_transport(index: int) -> void:
 
 func _busy(message: String) -> void:
 	%Transport.disabled = true
+	%CabinGallery.disabled = true
 	%Host.disabled = true
 	%Join.disabled = true
 	%WorldScroll.hide()
@@ -258,6 +260,7 @@ func _show_menu(message: String) -> void:
 	%WorldScroll.hide()
 	%Join.text = "Join"
 	%Transport.disabled = false
+	%CabinGallery.disabled = false
 	%Host.disabled = false
 	%Join.disabled = false
 	status.text = message

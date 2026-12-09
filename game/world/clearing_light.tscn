@@ -1,0 +1,35 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://world/dusk.gdshader" id="5"]
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("5")
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+[sub_resource type="Environment" id="dusk"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.76, 0.75, 0.85, 1)
+ambient_light_energy = 0.59
+reflected_light_source = 1
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.42, 0.43, 0.55, 1)
+fog_sky_affect = 0.04
+fog_depth_begin = 14.0
+fog_depth_end = 77.0
+fog_depth_curve = 1.2
+
+[node name="ClearingLight" type="Node3D"]
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("dusk")
+
+[node name="LastLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-24, -128, 0)
+light_color = Color(0.98, 0.80, 0.72, 1)
+light_energy = 0.56
+shadow_enabled = true
+shadow_opacity = 0.74
+directional_shadow_max_distance = 46.0
