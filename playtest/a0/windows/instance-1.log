@@ -1,0 +1,43 @@
+2026-12-09T00:36:43.733Z [INFO] [instance=1] Startup pid=37556 game=v0.1.10 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-09T00:36:43.733Z [INFO] [instance=1] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-09T00:36:43.733Z [INFO] [instance=1] Command line: engine=["res://vibe.tscn"] user=["--instance=1","--autojoin","--session=25-9d9e1383"]
+2026-12-09T00:36:43.733Z [INFO] [instance=1] Parsed instance=1 autojoin=true session=25-9d9e1383
+2026-12-09T00:36:43.733Z [INFO] [instance=1] Window title: Hazelett Village - Player 1
+2026-12-09T00:36:43.859Z [INFO] [instance=1] World load loaded world.json bytes=922 elapsed_ms=14.305
+2026-12-09T00:36:43.861Z [INFO] [instance=1] Hosted on 127.0.0.1:27463 peer=1
+2026-12-09T00:36:43.861Z [INFO] [instance=1] Spawn local-1 peer=1 name=Player 1
+2026-12-09T00:36:43.878Z [INFO] [instance=1] Window bounds: position=(0, 0) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-09T00:36:46.667Z [INFO] [instance=1] Peer connected id=637377259
+2026-12-09T00:36:46.687Z [INFO] [instance=1] Peer connected id=1588775299
+2026-12-09T00:36:46.687Z [INFO] [instance=1] RPC register_player receive peer=637377259
+2026-12-09T00:36:46.687Z [INFO] [instance=1] Spawn local-2 peer=637377259 name=Player 2
+2026-12-09T00:36:46.688Z [INFO] [instance=1] RPC registration_accepted send peer=637377259
+2026-12-09T00:36:46.707Z [INFO] [instance=1] Peer connected id=1506482055
+2026-12-09T00:36:46.707Z [INFO] [instance=1] RPC register_player receive peer=1588775299
+2026-12-09T00:36:46.707Z [INFO] [instance=1] Spawn local-4 peer=1588775299 name=Player 4
+2026-12-09T00:36:46.709Z [INFO] [instance=1] RPC registration_accepted send peer=1588775299
+2026-12-09T00:36:46.726Z [INFO] [instance=1] RPC register_player receive peer=1506482055
+2026-12-09T00:36:46.727Z [INFO] [instance=1] Spawn local-3 peer=1506482055 name=Player 3
+2026-12-09T00:36:46.727Z [INFO] [instance=1] RPC registration_accepted send peer=1506482055
+2026-12-09T00:36:47.667Z [INFO] [instance=1] BODY local-1 pos=(1.5, 0.914097, 2.1) tag=Player 1 yaw=0.19999998807907 tint=cf674d rig bones=65
+2026-12-09T00:36:47.667Z [INFO] [instance=1] BODY local-2 pos=(-2.3, 0.898003, 0.2) tag=Player 2 yaw=-1.45000004768372 tint=5598cc rig bones=65
+2026-12-09T00:36:47.668Z [INFO] [instance=1] BODY local-4 pos=(2.2, 0.925573, -1.4) tag=Player 4 yaw=2.09999990463257 tint=dfb95a rig bones=65
+2026-12-09T00:36:47.668Z [INFO] [instance=1] BODY local-3 pos=(-1.15, 0.907708, -2.2) tag=Player 3 yaw=-2.65000009536743 tint=80ae71 rig bones=65
+2026-12-09T00:36:47.670Z [INFO] [instance=1] COLORS ["cf674d", "5598cc", "dfb95a", "80ae71"]
+2026-12-09T00:36:47.694Z [INFO] [instance=1] SCREEN campfire (1160, 710) result=0
+2026-12-09T00:36:47.730Z [INFO] [instance=1] SCREEN close-up (1160, 710) result=0
+2026-12-09T00:36:51.348Z [INFO] [instance=1] POSES slot=1 observed Player 2 { "Idle": 94, "Walk": 72, "Run": 49, "Jump": 24, "Fall": 18 } thigh_angle_range_rad={ "Idle": 0.52701514959335, "Walk": 0.60550653934479, "Run": 1.18866801261902, "Jump": 0.93502205610275, "Fall": 0.13651660084724 }
+2026-12-09T00:36:51.447Z [INFO] [instance=1] Peer disconnected id=1588775299
+2026-12-09T00:36:51.447Z [INFO] [instance=1] Despawn local-4 peer=1588775299 name=Player 4
+2026-12-09T00:36:51.447Z [INFO] [instance=1] Player 4 left
+2026-12-09T00:36:51.788Z [INFO] [instance=1] Peer disconnected id=1506482055
+2026-12-09T00:36:51.789Z [INFO] [instance=1] Despawn local-3 peer=1506482055 name=Player 3
+2026-12-09T00:36:51.789Z [INFO] [instance=1] Player 3 left
+2026-12-09T00:36:52.128Z [INFO] [instance=1] Peer disconnected id=637377259
+2026-12-09T00:36:52.128Z [INFO] [instance=1] Despawn local-2 peer=637377259 name=Player 2
+2026-12-09T00:36:52.128Z [INFO] [instance=1] Player 2 left
+2026-12-09T00:36:52.444Z [INFO] [instance=1] World save saved host_quit bytes=937 elapsed_ms=16.712
+2026-12-09T00:36:52.444Z [INFO] [instance=1] Disconnect local peer=1
+2026-12-09T00:36:52.444Z [INFO] [instance=1] Despawn local-1 peer=1 name=Player 1
+2026-12-09T00:36:52.444Z [INFO] [instance=1] Player 1 left
+2026-12-09T00:36:52.447Z [INFO] [instance=1] Shutdown

@@ -1,0 +1,11 @@
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+
+move Player 1: converged=false finished=false clean_log=false
+Player 1 failure: {"notice":"Player 2 left","phase":"roster","seen":{"local-1":[1.72863078117371,0.996833860874176,3.88256812095642,0.41887903213501],"local-3":[3.88256812095642,1.0425226688385,-1.72863078117371,1.9896754026413],"local-4":[1.52306377887726,0.985487520694733,-3.96771669387817,2.77507352828979]}}
+move Player 2: converged=false finished=false clean_log=false
+Player 2 failure: {"notice":"","phase":"roster","seen":{"local-1":[1.72863078117371,0.996833860874176,3.88256812095642,0.41887903213501],"local-2":[3.96771669387817,1.05554151535034,1.52306377887726,1.20427715778351],"local-3":[3.88256812095642,1.0425226688385,-1.72863078117371,1.9896754026413],"local-4":[1.52306377887726,0.985487520694733,-3.96771669387817,2.77507352828979]}}
+move Player 3: converged=false finished=false clean_log=false
+Player 3 failure: {"notice":"Player 2 left","phase":"roster","seen":{"local-1":[1.72863078117371,0.996833860874176,3.88256812095642,0.41887903213501],"local-3":[3.88256812095642,1.0425226688385,-1.72863078117371,1.9896754026413],"local-4":[1.52306377887726,0.985487520694733,-3.96771669387817,2.77507352828979]}}
+move Player 4: converged=false finished=false clean_log=false
+Player 4 failure: {"notice":"Player 4 left","phase":"roster","seen":{}}
+Network verification files: C:\Users\nickh\Documents\Codex\2026-12-08\new-chat\work\village-a0\qa\network/2000-net-test-45692-397

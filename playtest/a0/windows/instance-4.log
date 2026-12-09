@@ -1,0 +1,27 @@
+2026-12-09T00:36:44.816Z [INFO] [instance=4] Startup pid=48524 game=v0.1.10 godot=4.6.1-stable (official) os=Windows 10.0.26300
+2026-12-09T00:36:44.816Z [INFO] [instance=4] GPU=NVIDIA GeForce RTX 4060 Laptop GPU
+2026-12-09T00:36:44.816Z [INFO] [instance=4] Command line: engine=["res://vibe.tscn"] user=["--instance=4","--autojoin","--session=25-9d9e1383"]
+2026-12-09T00:36:44.816Z [INFO] [instance=4] Parsed instance=4 autojoin=true session=25-9d9e1383
+2026-12-09T00:36:44.816Z [INFO] [instance=4] Window title: Hazelett Village - Player 4
+2026-12-09T00:36:44.903Z [INFO] [instance=4] Connecting to 127.0.0.1:27463 instance=4
+2026-12-09T00:36:44.930Z [INFO] [instance=4] Window bounds: position=(960, 570) size=(960, 570) work_area=[P: (0, 0), S: (1920, 1140)]
+2026-12-09T00:36:46.663Z [INFO] [instance=4] Connected peer=1588775299 host=1
+2026-12-09T00:36:46.663Z [INFO] [instance=4] RPC register_player send peer=1
+2026-12-09T00:36:46.664Z [INFO] [instance=4] Peer connected id=1
+2026-12-09T00:36:46.703Z [INFO] [instance=4] Spawn local-1 peer=1 name=Player 1
+2026-12-09T00:36:46.706Z [INFO] [instance=4] Spawn local-2 peer=637377259 name=Player 2
+2026-12-09T00:36:46.723Z [INFO] [instance=4] Spawn local-4 peer=1588775299 name=Player 4
+2026-12-09T00:36:46.723Z [INFO] [instance=4] RPC registration_accepted receive peer=1
+2026-12-09T00:36:46.723Z [INFO] [instance=4] Joined world peer=1588775299
+2026-12-09T00:36:47.026Z [INFO] [instance=4] Spawn local-3 peer=1506482055 name=Player 3
+2026-12-09T00:36:51.344Z [INFO] [instance=4] POSES slot=4 observed Player 2 { "Idle": 76, "Walk": 71, "Run": 50, "Jump": 24, "Fall": 18 } thigh_angle_range_rad={ "Idle": 0.52067446708679, "Walk": 0.58179479837418, "Run": 1.18716156482697, "Jump": 0.93503022193909, "Fall": 0.13652184605598 }
+2026-12-09T00:36:51.444Z [INFO] [instance=4] Disconnect local peer=1588775299
+2026-12-09T00:36:51.444Z [INFO] [instance=4] Despawn local-1 peer=1 name=Player 1
+2026-12-09T00:36:51.444Z [INFO] [instance=4] Player 1 left
+2026-12-09T00:36:51.444Z [INFO] [instance=4] Despawn local-2 peer=637377259 name=Player 2
+2026-12-09T00:36:51.444Z [INFO] [instance=4] Player 2 left
+2026-12-09T00:36:51.446Z [INFO] [instance=4] Despawn local-4 peer=1588775299 name=Player 4
+2026-12-09T00:36:51.446Z [INFO] [instance=4] Player 4 left
+2026-12-09T00:36:51.446Z [INFO] [instance=4] Despawn local-3 peer=1506482055 name=Player 3
+2026-12-09T00:36:51.446Z [INFO] [instance=4] Player 3 left
+2026-12-09T00:36:51.463Z [INFO] [instance=4] Shutdown

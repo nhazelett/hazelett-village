@@ -1,0 +1,20 @@
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+
+Host cost players=8 seconds=10.015 frames=601 cpu_frame_peak_ms=1.688 sent_bytes=348618 upload_bytes_s=34808.7
+move Player 1: converged=true finished=true clean_log=true
+move Player 2: converged=true finished=true clean_log=true
+move Player 3: converged=true finished=true clean_log=true
+move Player 4: converged=true finished=true clean_log=true
+move Player 5: converged=true finished=true clean_log=true
+move Player 6: converged=true finished=true clean_log=true
+move Player 7: converged=true finished=true clean_log=true
+move Player 8: converged=true finished=true clean_log=true
+restart Player 1: restored=true finished=true clean_log=true
+restart Player 2: restored=true finished=true clean_log=true
+restart Player 3: restored=true finished=true clean_log=true
+restart Player 4: restored=true finished=true clean_log=true
+restart Player 5: restored=true finished=true clean_log=true
+restart Player 6: restored=true finished=true clean_log=true
+restart Player 7: restored=true finished=true clean_log=true
+restart Player 8: restored=true finished=true clean_log=true
+Network verification files: C:\Users\nickh\Documents\Codex\2026-12-08\new-chat\work\village-a0\qa\network/2000-net-test-47492-323
