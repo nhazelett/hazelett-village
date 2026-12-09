@@ -4,7 +4,7 @@
 
 The clearing geometry, pine and rock meshes, ground cover, fire and sky were authored for Hazelett Village with Godot primitives and GDScript. Their source is in `game/world/`.
 
-Both sounds are original procedural recordings synthesized by `game/world/camp_sounds.gd`. Footsteps combine a short falling-pitch heel strike with filtered grit. The fire loop combines filtered noise with sparse wood pops. The clearing and its sounds use no third-party assets.
+The clearing sounds are original to Hazelett Village. `game/world/camp_sounds.gd` synthesizes footsteps and the fire loop, as well as the axe strike, ringing pick, breaking rock and falling-tree thud. The tree impact combines a falling bass tone with filtered noise. The stone tools, stumps, material pieces and crate piles are original Godot geometry.
 
 ## A0 placeholder settler
 

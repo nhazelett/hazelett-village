@@ -9,6 +9,7 @@ The origin of Hazelett Village is the campfire. Sector 1, **Campfire Clearing**,
 | 1 | `game/world/data/sectors.json` and `clearing.json` | The fixed grid and the original placed objects for this build. |
 | 2 | `game/world/data/drops/*.json` | The host's authored additions, changes and removals. Files run in case-sensitive filename order, then in array order. Use zero-padded prefixes such as `010-` and `020-`. |
 | 3 | `user://worlds/hazelett/world.json` → `object_changes` | The player's edits by stable ID. The host keeps character records separately in `players`. |
+| 3 | Same save → `gathering` | Shared wood and stone, the village play clock, and sparse harvest state keyed by placement ID. |
 
 The shipped drops folder starts empty of JSON files. The host validates the layers before opening the world. A malformed placement, unknown sector, duplicate addition or edit to a missing ID in a drop stops loading and identifies the problem. A joining guest uses the base data in the same game build and receives the host's ordered drop operations and sparse player layer in its reliable registration reply. Later edits arrive as host events on that same channel.
 
@@ -46,6 +47,8 @@ Save the following as `game/world/data/drops/010-trail-marker.json` before build
 `add` requires an unused ID and a complete placement. `change` overlays only the supplied fields onto an existing placement. `remove` takes an existing ID and no fields. Drops address stable IDs directly even when an earlier drop moved the object to another sector.
 
 ## Saved changes and replay
+
+Save schema 4 adds `gathering`. A v0.2.4 world keeps its placement edits and characters and starts with an empty stockpile. Each damaged site records its kind and accumulated damage. A depleted site records its kind and the village play time when it will regrow. The host advances this clock while the world is open. The default delay is 1,200 seconds and can be changed in the project's `gathering/regrow_seconds` setting for future harvests. Regrowth clears the site's harvest entry and preserves the stockpile. Joining players receive the current gathering layer alongside the placement edits.
 
 Save schema 3 adds `object_changes`. A v2 world upgrades with an empty object layer and retains all character records. The existing atomic save path keeps the previous good file as a backup. A save after removing one pine contains this layer:
 

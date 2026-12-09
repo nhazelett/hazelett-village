@@ -10,6 +10,7 @@ var directory: String
 var slot: int
 var bodies: Node
 const REMOVED_PINE := "pine-001"
+var harvest := preload("res://tests/network/gather_probe.gd").new()
 var phase := "roster"
 var frames := 0
 var move_origin: Vector3
@@ -92,12 +93,14 @@ func _start_online() -> void:
 func _ready() -> void:
 	directory = OS.get_environment("HV_TEST_DIR")
 	NetTransport.object_event.connect(_observe_world_event)
+	NetTransport.gather_event.connect(harvest.observe)
 	internet_test = OS.get_cmdline_user_args().has("--internet-shim=150")
 	if OS.get_cmdline_user_args().has("--verify-rejoin"):
 		phase = "rejoin"
 	elif OS.get_environment("HV_VERIFY_RESTART") == "1":
 		phase = "restore"
 	player_count = OS.get_environment("HV_TEST_PLAYERS").to_int()
+	harvest.prepare(player_count, false)
 	drop_slot = player_count - 1
 	all_slots = range(1, player_count + 1)
 	slot = SessionLog.arguments.instance
@@ -212,7 +215,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "done"
 				get_tree().quit()
 		"restore":
-			if bodies.get_child_count() != player_count or not own or not own.is_on_floor() or not _registry_matches(true):
+			if bodies.get_child_count() != player_count or not own or not own.is_on_floor() or not _registry_matches(true) or not harvest.matches(get_parent(), player_count):
 				return
 			for n in all_slots:
 				var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
@@ -265,6 +268,22 @@ func _physics_process(_delta: float) -> void:
 			if FileAccess.get_file_as_string(directory.path_join("object-event-%d.json" % slot)) != host_row:
 				record("failure", "Different world event on a guest")
 				get_tree().quit(1)
+				return
+			if slot == 1:
+				harvest.prepare(player_count, true)
+			phase = "harvest"
+		"harvest":
+			harvest.work(own.slot)
+			if not harvest.matches(get_parent(), player_count) or harvest.contributors.size() != player_count:
+				return
+			if harvest.finishes.size() != player_count - 1 or harvest.finishes.values().any(func(n: int) -> bool: return n != 1):
+				record("failure", "A gatherable paid out more than once")
+				get_tree().quit(1)
+				return
+			record("harvest", {"contributors":harvest.contributors.keys(), "stockpile":harvest.expected, "finishes":harvest.finishes})
+			phase = "harvest_complete"
+		"harvest_complete":
+			if not all_recorded("harvest"):
 				return
 			if internet_test or player_count == Slots.count():
 				circuit_start = Time.get_ticks_msec()
@@ -368,7 +387,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "rejoin"
 		"rejoin":
 			var returned := bodies.get_node_or_null(player_key(drop_slot)) as CharacterBody3D
-			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible or not _registry_matches(true):
+			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible or not _registry_matches(true) or not harvest.matches(get_parent(), player_count):
 				return
 			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % drop_slot)))
 			if returned.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(returned.rotation.y, target[3])) > 0.05:

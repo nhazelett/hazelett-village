@@ -5,6 +5,11 @@ const Registry = preload("res://world/world_registry.gd")
 const Shapes = preload("res://world/forest_meshes.gd")
 const Fire = preload("res://world/campfire.tscn")
 const Crate = preload("res://world/stockpile_crate.tscn")
+const Effects = preload("res://world/gather_effects.gd")
+const Gathering = preload("res://world/gathering.gd")
+var _registry: Registry
+var _gathering: Gathering
+var _effects := Node3D.new()
 var _batches := {}
 var _transforms := {} # batch key -> {stable ID: transform}
 var _object_batch := {}
@@ -13,6 +18,7 @@ var _rock: Shape3D
 
 
 func _ready() -> void:
+	add_child(_effects)
 	_trunk.height = 6.9
 	_trunk.radius = 0.32
 	var fade := ShaderMaterial.new()
@@ -46,7 +52,11 @@ func _refresh(key: String) -> void:
 		index += 1
 
 
-func display(registry: Registry) -> void:
+func display(registry: Registry, gathering: Gathering = null) -> void:
+	_registry = registry
+	_gathering = gathering if gathering else Gathering.new()
+	for child in _effects.get_children():
+		child.queue_free()
 	for child in get_children():
 		if child.has_meta("world_id"):
 			remove_child(child)
@@ -64,6 +74,7 @@ func _place(id: String, record: Dictionary) -> void:
 	var at: Array = record.pos
 	var placement := Transform3D(Basis(Vector3.UP, record.yaw).scaled(Vector3.ONE * record.scale), Vector3(at[0], at[1], at[2]))
 	var node: Node3D
+	var site := _gathering.site_for(id, record)
 	match record.kind:
 		"campfire":
 			node = Fire.instantiate()
@@ -73,8 +84,10 @@ func _place(id: String, record: Dictionary) -> void:
 		_:
 			var pine: bool = record.kind == "pine"
 			var key := "pine%d" % int(record.variant) if pine else "boulder"
-			_object_batch[id] = key
-			_transforms[key][id] = placement
+			if site.has("regrow_at"):
+				node = Effects.stump() if pine else Node3D.new()
+				_mount(node, id, record, placement)
+				return
 			var body := StaticBody3D.new()
 			body.collision_layer = 1 if pine else 5
 			var hit := CollisionShape3D.new()
@@ -82,16 +95,68 @@ func _place(id: String, record: Dictionary) -> void:
 			if pine:
 				hit.position.y = 3.45
 			body.add_child(hit)
+			if site.is_empty():
+				_object_batch[id] = key
+				_transforms[key][id] = placement
+			else:
+				var view := Effects.instance(body, _batches[key].mesh)
+				view.name = "HarvestMesh"
+				if not pine:
+					var fraction := clampf(float(site.damage) / Gathering.strength(record), 0, 1)
+					var shrink := Vector3.ONE * (1.0 - fraction * 0.36)
+					view.scale = shrink
+					hit.scale = shrink
+					Effects.damaged_rock(view, fraction)
 			node = body
+	_mount(node, id, record, placement)
+
+
+func _mount(node: Node3D, id: String, record: Dictionary, placement: Transform3D) -> void:
 	node.name = id
 	node.transform = placement
 	node.set_meta("world_id", id)
 	node.set_meta("sector", record.sector)
 	add_child(node)
+	if record.kind == "crate":
+		node.add_to_group("village_stockpiles")
+		node.display(_gathering.stockpile)
+
+
+func show_stockpile(pile: Dictionary) -> void:
+	for crate in get_tree().get_nodes_in_group("village_stockpiles"):
+		crate.display(pile)
+
+
+func on_gather(event: Dictionary) -> void:
+	var id: String = event.target
+	var record: Dictionary = _registry.objects[id]
+	var old: Node3D = get_node(NodePath(id))
+	var placement := old.transform
+	_replace(id, record)
+	if event.verb == "resource_regrown":
+		return
+	Effects.swing(_effects, event)
+	Effects.sound(_effects, placement.origin, event.details.tool)
+	match event.verb:
+		"tree_felled":
+			Effects.fall(_effects, _batches["pine%d" % int(record.variant)].mesh, placement, event)
+			Effects.pop(_effects, event, 0.60)
+		"rock_mined":
+			Effects.sound(_effects, placement.origin, "break")
+			Effects.pop(_effects, event, 0.04)
+		"gather_hit":
+			var view: Node3D = get_node(NodePath(id + "/HarvestMesh"))
+			var shake := view.create_tween()
+			shake.tween_property(view, "rotation:z", 0.055, 0.055)
+			shake.tween_property(view, "rotation:z", -0.032, 0.075)
+			shake.tween_property(view, "rotation:z", 0.0, 0.11)
 
 
 func on_event(event: Dictionary) -> void:
-	var id: String = event.target
+	_replace(event.target, event.details.object)
+
+
+func _replace(id: String, record: Dictionary) -> void:
 	var dirty := {}
 	if _object_batch.has(id):
 		var old_key: String = _object_batch[id]
@@ -102,8 +167,8 @@ func on_event(event: Dictionary) -> void:
 	if old:
 		remove_child(old)
 		old.queue_free()
-	if not event.details.object.is_empty():
-		_place(id, event.details.object)
+	if not record.is_empty():
+		_place(id, record)
 		if _object_batch.has(id):
 			dirty[_object_batch[id]] = true
 	for key in dirty:

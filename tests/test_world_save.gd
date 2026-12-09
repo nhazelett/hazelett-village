@@ -110,7 +110,7 @@ func test_newer_schema_refused_without_changing_either_file_or_events() -> void:
 	var backup := FileAccess.get_file_as_string(primary)
 	put(primary + ".bak", backup)
 	var history := FileAccess.get_file_as_string(folder.path_join("events.jsonl"))
-	var future := '{"schema_version":4,"future_field":true}'
+	var future := JSON.stringify({"schema_version": Store.VERSION + 1, "future_field":true})
 	put(primary, future)
 	assert_false(restart())
 	assert_true(store.failure.contains("newer than supported"))
@@ -207,7 +207,7 @@ func test_v2_upgrades_with_empty_world_changes_and_keeps_v2_backup() -> void:
 	put(primary, old)
 	assert_true(store.open_world())
 	var updated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(primary))
-	assert_eq(int(updated.schema_version), 3)
+	assert_eq(int(updated.schema_version), Store.VERSION)
 	assert_eq(updated.object_changes, {})
 	assert_eq(updated.players, JSON.parse_string(old).players)
 	assert_eq(updated.created_at, "original")

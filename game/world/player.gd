@@ -14,6 +14,7 @@ const PoseBuffer = preload("res://network/pose_buffer.gd")
 var _poses := PoseBuffer.new()
 var orbit: Orbit
 var controls_enabled := true
+var _last_gather_try := -1000
 var step_distance := 0.0
 var last_step_position: Vector3
 var step_index := 0
@@ -62,6 +63,13 @@ func _physics_process(delta: float) -> void:
 		$Settler.update_motion(_remote_velocity, grounded)
 		_footfalls(grounded)
 		return
+	if controls_enabled and NetTransport.gathering:
+		var now := Time.get_ticks_msec()
+		if Input.is_action_just_pressed("gather_once") or (Input.is_action_pressed("gather_hold") and now - _last_gather_try >= 100):
+			_last_gather_try = now
+			var target := NetTransport.gathering.closest(NetTransport.registry.objects, position)
+			if not target.is_empty():
+				NetTransport.gather(target)
 	var direction := Vector2.ZERO
 	if controls_enabled:
 		direction = Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")

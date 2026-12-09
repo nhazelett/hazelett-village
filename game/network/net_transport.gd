@@ -4,6 +4,7 @@ signal online_worlds(worlds: Dictionary, message: String)
 signal online_invite(lobby: int)
 signal online_notice(message: String)
 signal object_event(event: Dictionary)
+signal gather_event(event: Dictionary)
 signal hosted
 signal joined
 signal player_connected(peer_id: int, stable_id: String, display_name: String)
@@ -37,6 +38,9 @@ var _steam: Object
 var _steam_initialized := false
 var _spawner: MultiplayerSpawner
 var _players: Node3D
+const Gathering = preload("res://world/gathering.gd")
+var gathering: Gathering
+var _next_regrow_check := 0.0
 var registry: WorldRegistry
 var _world: WorldSave
 var _next_save: int
@@ -252,6 +256,9 @@ func _start_host() -> void:
 	world.object_changes = registry.changes
 	_log("World registry loaded objects=%d drops=%d changes=%d" % [registry.objects.size(), registry.drop_ops.size(), registry.changes.size()])
 	_world = world
+	gathering = world.gathering
+	gathering.regrow_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/regrow_seconds", 1200.0))
+	_next_regrow_check = gathering.play_seconds
 	_next_save = Time.get_ticks_msec() + WorldSave.INTERVAL_MS
 	_local_peer = SERVER
 	state = State.HOST
@@ -317,7 +324,15 @@ func _start_attempt() -> void:
 		_fail("Could not join (%s)." % error_string(err))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if state == State.HOST:
+		gathering.play_seconds += delta
+		if gathering.play_seconds >= _next_regrow_check:
+			_next_regrow_check = gathering.play_seconds + 0.25
+			for id: String in gathering.sites.keys():
+				var row := gathering.regrow_event(id, registry.objects.get(id, {}))
+				if not row.is_empty():
+					_publish_gather(row)
 	var now := Time.get_ticks_msec()
 	if _lobbies:
 		_steam.run_callbacks()
@@ -422,11 +437,11 @@ func register_player(slot: int, display_name: String) -> void:
 	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes)
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot())
 
 
 @rpc("authority", "call_remote", "reliable")
-func registration_accepted(drops: Array, changes: Dictionary) -> void:
+func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary) -> void:
 	_rpc_log("registration_accepted", "receive", SERVER)
 	if state == State.REGISTERING:
 		var loaded := WorldRegistry.new()
@@ -434,11 +449,52 @@ func registration_accepted(drops: Array, changes: Dictionary) -> void:
 			_fail.call_deferred(loaded.failure)
 			return
 		registry = loaded
+		gathering = Gathering.new()
+		gathering.restore(harvest)
 		_log("World registry joined objects=%d drops=%d changes=%d" % [registry.objects.size(), drops.size(), changes.size()])
 		state = State.CLIENT
 		_next_ping = Time.get_ticks_msec() + 10000
 		_log("Joined world peer=%d" % _local_peer)
 		joined.emit()
+
+
+func gather(id: String) -> void:
+	if state == State.HOST:
+		_accept_hit(SERVER, id)
+	elif state == State.CLIENT:
+		request_gather.rpc_id(SERVER, id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_gather(id: String) -> void:
+	if state == State.HOST:
+		_accept_hit(multiplayer.get_remote_sender_id(), id)
+
+
+func _accept_hit(peer: int, id: String) -> void:
+	if not _motion.has(peer) or not _bodies.has(peer) or id.length() > 80:
+		return
+	var body: CharacterBody3D = _bodies[peer]
+	var origin: Vector3 = body.position if peer == SERVER else _motion[peer].position
+	var now := Time.get_ticks_msec()
+	var row := gathering.hit_event(body.stable_id, origin, id, registry.objects.get(id, {}), now)
+	if not row.is_empty():
+		_publish_gather(row, now)
+
+
+func _publish_gather(row: Dictionary, now := -1) -> void:
+	if _world.events.write(row):
+		gathering.apply_event(row, now)
+		for peer: int in _links:
+			gather_changed.rpc_id(peer, row)
+		gather_event.emit(row)
+
+
+@rpc("authority", "call_remote", "reliable")
+func gather_changed(row: Dictionary) -> void:
+	if state == State.CLIENT:
+		gathering.apply_event(row)
+		gather_event.emit(row)
 
 
 # Host-only entry point for validated gameplay actions. Every observer receives the
@@ -687,6 +743,7 @@ func _exit_tree() -> void:
 func leave() -> void:
 	_close_world("host_quit")
 	registry = null
+	gathering = null
 	if _lobbies:
 		_lobbies.reset()
 	if state != State.IDLE:
