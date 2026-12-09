@@ -67,7 +67,18 @@
       "cost": {
         "wood": 1,
         "stone": 0
-      }
+      },
+      "placement": "grounded",
+      "feet": [
+        [
+          0.91,
+          0
+        ],
+        [
+          -0.91,
+          0
+        ]
+      ]
     },
     "stairs": {
       "label": "Wood stairs",
@@ -98,11 +109,96 @@
       }
     },
     "lantern": {
-      "label": "Lantern",
+      "label": "Post lantern",
+      "cost": {
+        "wood": 1,
+        "stone": 1
+      },
+      "placement": "grounded",
+      "feet": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "hanging_lantern": {
+      "label": "Hanging lantern",
+      "placement": "hanging",
       "cost": {
         "wood": 1,
         "stone": 1
       }
+    },
+    "gate": {
+      "label": "Garden gate",
+      "placement": "grounded",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      },
+      "feet": [
+        [
+          0.86,
+          0
+        ],
+        [
+          -0.86,
+          0
+        ]
+      ]
+    },
+    "bench": {
+      "label": "Log bench",
+      "placement": "grounded",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      },
+      "feet": [
+        [
+          0.6,
+          0.16
+        ],
+        [
+          0.6,
+          -0.16
+        ],
+        [
+          -0.6,
+          0.16
+        ],
+        [
+          -0.6,
+          -0.16
+        ]
+      ]
+    },
+    "wood_crate": {
+      "label": "Wood crate",
+      "placement": "grounded",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      },
+      "feet": [
+        [
+          0.42,
+          0.32
+        ],
+        [
+          0.42,
+          -0.32
+        ],
+        [
+          -0.42,
+          0.32
+        ],
+        [
+          -0.42,
+          -0.32
+        ]
+      ]
     }
   }
 }

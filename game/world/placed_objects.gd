@@ -80,7 +80,7 @@ func display(registry: Registry, gathering: Gathering = null) -> void:
 
 func _place(id: String, record: Dictionary) -> void:
 	var at: Array = record.pos
-	var placement := Transform3D(Basis(Vector3.UP, record.yaw).scaled(Vector3.ONE * record.scale), Vector3(at[0], at[1], at[2]))
+	var placement := Transform3D(Registry.Build.basis_for(record).scaled(Vector3.ONE * record.scale), Vector3(at[0], at[1], at[2]))
 	var node: Node3D
 	var site := _gathering.site_for(id, record)
 	match record.kind:

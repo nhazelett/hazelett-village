@@ -3,6 +3,7 @@ extends Node
 signal online_worlds(worlds: Dictionary, message: String)
 signal online_invite(lobby: int)
 signal online_notice(message: String)
+const Placement = preload("res://world/build_placement.gd")
 const Build = preload("res://world/build_rules.gd")
 signal build_hint(message: String)
 signal object_event(event: Dictionary)
@@ -273,7 +274,25 @@ func _start_host() -> void:
 	var slot := _online_slot(key, _slot) if online else _slot
 	_spawn_player(SERVER, key, slot, _display_name)
 	hosted.emit()
+	_restore_decor(loaded)
 
+
+func _restore_decor(loaded: WorldRegistry) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if state != State.HOST or registry != loaded:
+		return
+	var scene := _players.get_parent().get_node("Objects")
+	for id: String in registry.objects.keys():
+		var item: Dictionary = registry.objects[id]
+		if item.get("piece") not in ["lantern", "fence"] or item.has("supports"):
+			continue
+		var body := scene.get_node_or_null(NodePath(id)) as CollisionObject3D
+		if body:
+			var plan := Placement.restore_item(item, body, registry, _players.get_world_3d().direct_space_state)
+			if not plan.is_empty():
+				plan.erase("error")
+				_commit_object(registry.event_for("world", id, {"op":"change", "fields":plan}))
 
 func join(address: String, display_name: String, slot: int, retry := false, use_steam := false) -> void:
 	if state != State.IDLE:
@@ -468,17 +487,17 @@ func _apply_object(event: Dictionary) -> void:
 		gathering.stockpile.assign(event.details.stockpile)
 
 
-func build(action: String, piece: String, aim: Vector3, turn: int, target: String) -> void:
+func build(action: String, piece: String, aim: Vector3, turn: float, target: String, normal := Vector3.UP) -> void:
 	if state == State.HOST:
-		_handle_build(SERVER, action, piece, aim, turn, target)
+		_handle_build(SERVER, action, piece, aim, turn, target, normal)
 	elif state == State.CLIENT:
-		request_build.rpc_id(SERVER, action, piece, aim, turn, target)
+		request_build.rpc_id(SERVER, action, piece, aim, turn, target, normal)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_build(action: String, piece: String, aim: Vector3, turn: int, target: String) -> void:
+func request_build(action: String, piece: String, aim: Vector3, turn: float, target: String, normal: Vector3) -> void:
 	if state == State.HOST:
-		_handle_build(multiplayer.get_remote_sender_id(),action,piece,aim,turn,target)
+		_handle_build(multiplayer.get_remote_sender_id(), action, piece, aim, turn, target, normal)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -486,8 +505,8 @@ func building_denied(reason: String) -> void:
 	build_hint.emit(reason)
 
 
-func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn: int, target: String) -> void:
-	if not _motion.has(peer) or not _bodies.has(peer) or target.length() > 80 or not aim.is_finite():
+func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn: float, target: String, normal: Vector3) -> void:
+	if not _motion.has(peer) or not _bodies.has(peer) or target.length() > 80 or not aim.is_finite() or not is_finite(turn) or absf(turn) > TAU + 0.01:
 		return
 	var positions := []
 	for id: int in _motion:
@@ -500,9 +519,10 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 	if action == "place":
 		if not Build.catalog.pieces.has(piece) or origin.distance_to(aim) > Build.REACH+2:
 			return
-		if not target.is_empty() and (anchor.get("kind") != "building" or Build.point(anchor).distance_to(aim) > 4.5):
+		if not Build.is_item(piece) and not target.is_empty() and (anchor.get("kind") != "building" or Build.point(anchor).distance_to(aim) > 4.5):
 			return
-		var plan := Build.snap(piece,aim,turn,anchor)
+		var space := _players.get_world_3d().direct_space_state
+		var plan := Placement.resolve(piece, aim, turn, target, normal, registry, space)
 		reason = Build.validate(plan,registry,gathering,origin,positions)
 		if reason.is_empty():
 			plan.erase("error")
@@ -515,29 +535,48 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 				event.details.stockpile = Build.balance(gathering.stockpile,cost,false)
 	elif anchor.get("kind") == "building" and origin.distance_to(Build.point(anchor)) <= Build.REACH:
 		piece = anchor.piece
-		if action == "remove" and registry.changes.get(target,{}).get("op") == "add":
+		var dependent := _supported_item(target) if action in ["remove", "door"] else ""
+		if dependent != "":
+			reason = "Pick up the %s first" % dependent
+		elif action == "remove" and registry.changes.get(target,{}).get("op") == "add":
 			event = registry.event_for(actor,target,{"op":"remove"})
 			event.verb = "piece_removed"
 			event.details.stockpile = Build.balance(gathering.stockpile,anchor.paid,true)
 			event.details.paid = anchor.paid
-		elif action == "door" and piece == "door" and origin.distance_to(Build.point(anchor)) <= 3.2:
+		elif action == "door" and piece in ["door", "gate"] and origin.distance_to(Build.point(anchor)) <= 3.2:
 			var next := anchor.duplicate()
 			next.open = not anchor.open
 			for body: Vector3 in positions:
 				if Build.touches_player(next,body):
 					reason = "Player in the way"
+			if reason.is_empty() and piece == "gate":
+				var gate := _players.get_parent().get_node("Objects").get_node_or_null(NodePath(target)) as CollisionObject3D
+				if gate:
+					var exclude: Array[RID] = [gate.get_rid()]
+					reason = Placement.physical_clearance(next, _players.get_world_3d().direct_space_state, registry, exclude)
 			if reason.is_empty():
 				event = registry.event_for(actor,target,{"op":"change","fields":{"open":next.open}})
-				event.verb = "door_opened" if next.open else "door_closed"
+				event.verb = piece + ("_opened" if next.open else "_closed")
 	if not event.is_empty():
 		event.details.piece = piece
 		_commit_object(event)
 	elif not reason.is_empty():
-		if peer == SERVER:
-			build_hint.emit(reason)
-		else:
-			building_denied.rpc_id(peer,reason)
+		_build_reason(peer, reason)
 
+func _build_reason(peer: int, reason: String) -> void:
+	if peer == SERVER:
+		build_hint.emit(reason)
+	else:
+		building_denied.rpc_id(peer, reason)
+
+
+func _supported_item(target: String) -> String:
+	var anchor: Dictionary = registry.objects[target]
+	for id: String in registry.nearby(Build.point(anchor)):
+		var item: Dictionary = registry.objects[id]
+		if item.get("supports", []).has(target):
+			return Build.catalog.pieces[item.piece].label.to_lower()
+	return ""
 
 func _clear_of_geometry(p: Vector3, mask: int) -> bool:
 	if not _clearance_probe:
@@ -597,6 +636,10 @@ func _accept_gather(peer: int, id: String, pickup: bool) -> void:
 	else:
 		row = gathering.hit_event(body.stable_id, origin, id, record, now)
 	if not row.is_empty():
+		var dependent := _supported_item(id)
+		if dependent != "":
+			_build_reason(peer, "Pick up the %s first" % dependent)
+			return
 		_publish_gather(row, now)
 
 

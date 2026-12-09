@@ -1,6 +1,7 @@
 extends Node3D
 
 const Rules = preload("res://world/build_rules.gd")
+const Placement = preload("res://world/build_placement.gd")
 const Timber = preload("res://world/build_mesh.gd")
 var reticle := Label.new()
 var palette := PanelContainer.new()
@@ -12,6 +13,11 @@ var invalid_mat := StandardMaterial3D.new()
 var active := false
 var selected := "floor"
 var turn := 0
+var item_yaw := 0.0
+var was_stepped := false
+var preview_rotation := 0.0
+var support_target := ""
+var face_normal := Vector3.UP
 var aim := Vector3.ZERO
 var target := ""
 var pickup_id := ""
@@ -140,6 +146,8 @@ func close() -> void:
 func select(piece: String) -> void:
 	selected = piece
 	turn = 0
+	item_yaw = 0.0
+	was_stepped = false
 	aimed = false
 	reticle.show()
 	ghost.mesh = Timber.mesh(piece)
@@ -172,13 +180,28 @@ func handle(event: InputEvent) -> bool:
 			close()
 			return true
 		if active and not palette.visible and event.physical_keycode == KEY_R:
-			turn = (turn + 1)%4
+			if Rules.is_item(selected):
+				rotate_item(1, event.shift_pressed)
+			else:
+				turn = (turn + 1) % 4
 			return true
-	if active and not palette.visible and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if aimed:
-			NetTransport.build("place", selected, aim, turn, target)
-		return true
+	if active and not palette.visible and event is InputEventMouseButton and event.pressed:
+		if Rules.is_item(selected) and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			rotate_item(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.shift_pressed, event.factor)
+			return true
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if aimed:
+				NetTransport.build("place", selected, aim, preview_rotation,
+					support_target if Rules.is_item(selected) else target, face_normal)
+			return true
 	return false
+
+func rotate_item(sign_value: int, stepped: bool, amount := 1.0) -> void:
+	if stepped:
+		item_yaw = snappedf(item_yaw, PI / 12.0) + sign_value * PI / 12.0
+	else:
+		item_yaw += sign_value * maxf(amount, 0.1) * deg_to_rad(3.0)
+	item_yaw = wrapf(item_yaw, -PI, PI)
 
 func _warning(message: String) -> void:
 	help.text = message
@@ -200,15 +223,17 @@ func _physics_process(delta: float) -> void:
 	var query := PhysicsRayQueryParameters3D.create(from, from + ray * (Rules.REACH + 6), 1, [player.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	target = ""
+	support_target = ""
 	aimed = not hit.is_empty()
 	if aimed:
 		aim = hit.position
-		var collider: Node = hit.collider
-		var id: String = collider.get_meta("world_id","")
+		face_normal = hit.normal
+		var id := Placement.surface_id(hit.collider)
+		support_target = id
 		if NetTransport.registry.objects.get(id, {}).get("kind") == "building":
 			target = id
 	var anchor: Dictionary = NetTransport.registry.objects.get(target, {})
-	player.door_target = target if anchor.get("piece") == "door" and Rules.point(anchor).distance_to(player.position) < 3.2 else ""
+	player.door_target = target if anchor.get("piece") in ["door", "gate"] and Rules.point(anchor).distance_to(player.position) < 3.2 else ""
 	if not active and anchor.get("piece") == "doorway":
 		for id: String in NetTransport.registry.nearby(aim):
 			var door: Dictionary = NetTransport.registry.objects[id]
@@ -216,9 +241,13 @@ func _physics_process(delta: float) -> void:
 				player.door_target = id
 				break
 	if not active:
+		if Time.get_ticks_msec() < _warning_until:
+			help.show()
+			return
 		help.visible = not player.door_target.is_empty()
 		if help.visible:
-			help.text = "E  Close door" if NetTransport.registry.objects[player.door_target].open else "E  Open door"
+			var entry: Dictionary = NetTransport.registry.objects[player.door_target]
+			help.text = "E  %s %s" % ["Close" if entry.open else "Open", entry.piece]
 		return
 	help.show()
 	ghost.visible = aimed
@@ -226,13 +255,24 @@ func _physics_process(delta: float) -> void:
 		help.text = "Aim at the ground or a piece  ·  B  Pieces  ·  Esc  Finish"
 		held_time = 0
 		return
-	var plan := Rules.snap(selected, aim, turn, anchor)
+	var item := Rules.is_item(selected)
+	var stepped := item and Input.is_key_pressed(KEY_SHIFT)
+	if was_stepped and not stepped:
+		item_yaw = snappedf(item_yaw, PI / 12.0)
+	was_stepped = stepped
+	if item and Input.is_physical_key_pressed(KEY_R):
+		item_yaw = wrapf(item_yaw + delta * PI / 2.0, -PI, PI)
+	preview_rotation = item_yaw if item else float(turn)
+	if stepped:
+		preview_rotation = snappedf(item_yaw, PI / 12.0)
+	var plan := Placement.resolve(selected, aim, preview_rotation, support_target if item else target,
+		face_normal, NetTransport.registry, get_world_3d().direct_space_state)
 	var positions := []
 	for body in get_parent().get_node("World/Players").get_children():
 		positions.append(body.position)
 	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions)
 	ghost.position = Rules.point(plan)
-	ghost.rotation.y = plan.yaw
+	ghost.basis = Rules.basis_for(plan)
 	ghost.material_override = valid_mat if reason.is_empty() else invalid_mat
 	var holding := Input.is_action_pressed("build_pickup") and get_window().has_focus()
 	if not holding:
@@ -250,4 +290,5 @@ func _physics_process(delta: float) -> void:
 		var caption: String = Rules.catalog.pieces[selected].label if reason.is_empty() else reason
 		if held_time > 0:
 			caption = "Picking up %s   %d%%" % [Rules.catalog.pieces[anchor.piece].label, mini(100, roundi(100 * held_time / 0.65))]
-		help.text = "%s   ·   Click  Place   ·   R  Rotate   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % caption
+		var rotation_help := "R / Wheel  Rotate   ·   Shift  15°" if item else "R  Rotate"
+		help.text = "%s   ·   Click  Place   ·   %s   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % [caption, rotation_help]

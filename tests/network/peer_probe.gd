@@ -18,6 +18,8 @@ var jumped := false
 var stationary_frames := 0
 var previous_pose := Vector3.INF
 var build_events := []
+var extra_floor_sent := false
+var decor_sent := false
 const LOT := Vector3(0,0,6)
 var departed_name: String
 var corrected_target: Vector3
@@ -173,9 +175,20 @@ func house_restored() -> bool:
 	var path := directory.get_base_dir().path_join("move/kept-1.json") if phase == "restore" else directory.path_join("kept-1.json")
 	if not FileAccess.file_exists(path):
 		return false
-	var id: String = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var piece: Dictionary = NetTransport.registry.objects.get(id,{})
-	return piece.get("piece") == "floor" and piece.builder == player_key(1) and get_parent().get_node("World/Objects").has_node(NodePath(id))
+	var ids: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var records := NetTransport.registry.objects
+	var view := get_parent().get_node("World/Objects")
+	for id: String in ids:
+		if not records.has(id) or not view.has_node(NodePath(id)):
+			return false
+	var base: Dictionary = records[ids[0]]
+	var tile: Dictionary = records[ids[1]]
+	var lamp: Dictionary = records[ids[2]]
+	var rules = preload("res://world/build_rules.gd")
+	return base.builder == player_key(1) and tile.builder == player_key(2) and lamp.builder == player_key(2) \
+		and rules.point(tile).is_equal_approx(rules.point(base) + Vector3.BACK * 2) \
+		and rules.point(lamp).is_equal_approx(rules.point(tile) + Vector3(0.37, 0, 0.28)) \
+		and is_equal_approx(lamp.yaw, 0.37) and lamp.supports == [ids[1]]
 
 func visible_tunic_color(body: CharacterBody3D) -> Color:
 	var mesh: MeshInstance3D = body.get_node("Settler").mesh
@@ -253,7 +266,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "done"
 				get_tree().quit()
 		"restore":
-			if bodies.get_child_count() != player_count or not own or not own.is_on_floor() or not _registry_matches(true) or not harvest.matches(get_parent(), player_count,true,2) or not house_restored():
+			if bodies.get_child_count() != player_count or not own or not own.is_on_floor() or not _registry_matches(true) or not harvest.matches(get_parent(), player_count, true, 5, 1) or not house_restored():
 				return
 			for n in all_slots:
 				var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
@@ -369,7 +382,40 @@ func _physics_process(_delta: float) -> void:
 				NetTransport.build("place","floor",LOT,0,"")
 			if build_events.size()!=3:
 				return
-			record("kept",build_events[2].target)
+			phase = "extend_floor"
+		"extend_floor":
+			if slot == 2 and not extra_floor_sent:
+				extra_floor_sent = true
+				var terrain_aim := LOT + Vector3(0.12, 0, 1.72)
+				terrain_aim.y = preload("res://world/ground.gd").height_at(terrain_aim.x, terrain_aim.z)
+				NetTransport.build("place", "floor", terrain_aim, 0, "")
+			if build_events.size() < 4:
+				return
+			record("saw-extension")
+			phase = "light_floor"
+		"light_floor":
+			if not all_recorded("saw-extension"):
+				return
+			if slot == 2 and not decor_sent:
+				decor_sent = true
+				var floor_id: String = build_events[3].target
+				var tile: Dictionary = NetTransport.registry.objects[floor_id]
+				var p := preload("res://world/build_rules.gd").point(tile) + Vector3(0.37, 0, 0.28)
+				NetTransport.build("place", "lantern", p + Vector3.UP, 0.37, floor_id)
+				NetTransport.build("place", "lantern", p, 0.37, floor_id)
+				NetTransport.build("place", "lantern", p, 0.37, floor_id)
+				request_barrier("decor-tried")
+			if not all_recorded("decor-tried-2", [1]) or build_events.size() < 5:
+				return
+			if build_events.size() != 5 or not harvest.matches(get_parent(), player_count, true, 5, 1):
+				record("failure", {"decor_events":build_events.size(), "pile":NetTransport.gathering.stockpile})
+				get_tree().quit(1)
+				return
+			record("kept", [build_events[2].target, build_events[3].target, build_events[4].target])
+			phase = "verify_decor"
+		"verify_decor":
+			if not all_recorded("kept") or not house_restored():
+				return
 			if internet_test or player_count == Slots.count():
 				circuit_start = Time.get_ticks_msec()
 				if clock_ticks > 0:
@@ -480,7 +526,7 @@ func _physics_process(_delta: float) -> void:
 				phase = "rejoin"
 		"rejoin":
 			var returned := bodies.get_node_or_null(player_key(drop_slot)) as CharacterBody3D
-			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible or not _registry_matches(true) or not harvest.matches(get_parent(), player_count,true,2) or not house_restored():
+			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible or not _registry_matches(true) or not harvest.matches(get_parent(), player_count, true, 5, 1) or not house_restored():
 				return
 			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % drop_slot)))
 			if returned.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(returned.rotation.y, target[3])) > 0.05:
