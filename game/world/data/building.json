@@ -32,35 +32,40 @@
       "cost": {
         "wood": 2,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "wall": {
       "label": "Wood wall",
       "cost": {
         "wood": 2,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "doorway": {
       "label": "Doorway wall",
       "cost": {
         "wood": 2,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "door": {
       "label": "Wood door",
       "cost": {
         "wood": 1,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "window": {
       "label": "Window wall",
       "cost": {
         "wood": 2,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "fence": {
       "label": "Half wall / fence",
@@ -85,28 +90,32 @@
       "cost": {
         "wood": 3,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "roof": {
       "label": "Sloped roof",
       "cost": {
         "wood": 2,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "ridge": {
       "label": "Roof ridge",
       "cost": {
         "wood": 1,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "pillar": {
       "label": "Pillar",
       "cost": {
         "wood": 1,
         "stone": 0
-      }
+      },
+      "placement": "structural"
     },
     "lantern": {
       "label": "Post lantern",

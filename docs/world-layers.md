@@ -48,6 +48,8 @@ Save the following as `game/world/data/drops/010-trail-marker.json` before build
 
 ## Saved changes and replay
 
+Construction data declares socket pieces as `structural`. Furniture defaults to `grounded` and lists its load-bearing contact points in `feet`, in local X/Z metres. A `hanging` fixture uses the wall or beam attachment at its origin. The collision boxes must describe the visible piece. Both preview and host reject missing geometry or an unsupported footprint.
+
 Save schema 7 records the surface normal (`up`) and supporting object IDs (`supports`) for freely placed items. Ground uses no object ID. The host reconstructs the contact before charging the shared stockpile. Its `piece_placed` row carries the final position and rotation to every peer and into the player layer. When an older fence or lantern can be matched to a surface on load, the host records the adjusted placement with `object_changed` and preserves its ID and purchase price.
 
 Save schema 6 stores wood construction in the player object layer. Each placed piece has a permanent ID, a piece type, a position, a quarter-turn orientation, a zero-based floor level, a builder ID, its original paid price and a door state. Removing a support leaves the other records intact. A pickup restores the saved price even if a later version changes the cost table. Older worlds keep their existing stockpiles, gathering timers, objects and characters. Village dimensions, town reservations and construction prices live in `game/world/data/building.json`.

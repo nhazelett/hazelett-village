@@ -291,4 +291,4 @@ func _physics_process(delta: float) -> void:
 		if held_time > 0:
 			caption = "Picking up %s   %d%%" % [Rules.catalog.pieces[anchor.piece].label, mini(100, roundi(100 * held_time / 0.65))]
 		var rotation_help := "R / Wheel  Rotate   ·   Shift  15°" if item else "R  Rotate"
-		help.text = "%s   ·   Click  Place   ·   %s   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % [caption, rotation_help]
+		help.text = "%s   ·   %s\nClick  Place   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % [caption, rotation_help]

@@ -14,7 +14,7 @@ static func direction(angle: float) -> Vector3:
 	return Vector3(roundf(sin(angle)), 0, roundf(cos(angle)))
 
 static func is_item(piece: String) -> bool:
-	return catalog.pieces.get(piece, {}).has("placement")
+	return catalog.pieces.has(piece) and catalog.pieces[piece].get("placement", "grounded") != "structural"
 
 static func basis_for(record: Dictionary) -> Basis:
 	var spin := Basis(Vector3.UP, record.yaw)
@@ -34,7 +34,7 @@ static func adjoining_floor(aim: Vector3, registry) -> Dictionary:
 			continue
 		var center := point(tile)
 		var dy := absf(center.y - aim.y)
-		if dy > STORY * 0.58:
+		if int(tile.level) > 0 and dy > STORY * 0.58:
 			continue
 		for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
 			var socket := center + side * 2.0

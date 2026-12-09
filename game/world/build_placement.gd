@@ -38,10 +38,11 @@ static func resolve(piece: String, aim: Vector3, rotation_value: float, target: 
 	var anchor: Dictionary = registry.objects.get(target, {})
 	if not Rules.is_item(piece):
 		return Rules.snap(piece, aim, int(rotation_value), anchor, registry)
-	var hanging: bool = Rules.catalog.pieces[piece].placement == "hanging"
+	var entry: Dictionary = Rules.catalog.pieces[piece]
+	var hanging: bool = entry.get("placement", "grounded") == "hanging"
 	var plan := {"piece":piece, "pos":[aim.x, aim.y, aim.z], "yaw":wrapf(rotation_value, -PI, PI),
 		"level":0, "supports":[], "error":BAD_MOUNT if hanging else BAD_SURFACE}
-	if not space or not normal.is_finite() or normal.length_squared() < 0.5:
+	if Rules.boxes(piece).is_empty() or not space or not normal.is_finite() or normal.length_squared() < 0.5:
 		return plan
 	var hit := contact(space, aim, normal.normalized() if hanging else Vector3.UP, 0.07, registry, exclude)
 	if hit.is_empty() or hit.id != target:
@@ -61,7 +62,11 @@ static func resolve(piece: String, aim: Vector3, rotation_value: float, target: 
 			return plan
 		plan.up = [n.x, n.y, n.z]
 		var basis := Rules.basis_for(plan)
-		for foot: Array in Rules.catalog.pieces[piece].feet:
+		var feet: Array = entry.get("feet", [])
+		if feet.is_empty():
+			plan.error = "This item needs a support footprint"
+			return plan
+		for foot: Array in feet:
 			var sole := p + basis * Vector3(foot[0], 0, foot[1])
 			var under := contact(space, sole, Vector3.UP, 0.16, registry, exclude)
 			if under.is_empty() or absf(sole.y - float(under.position.y)) > 0.045 or under.normal.y < 0.5:
