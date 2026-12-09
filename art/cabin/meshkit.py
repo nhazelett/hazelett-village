@@ -60,8 +60,8 @@ class Model:
         from random import Random
         rnd=Random(seed)
         rings=[]
-        n=7
-        for y,r in [(-.48,.68),(-.08,1),(.34,.85),(.50,.46)]:
+        n=6
+        for y,r in [(-.48,.73),(-.03,1),(.50,.60)]:
             ring=[]
             for i in range(n):
                 angle=i*math.tau/n+.13*seed
