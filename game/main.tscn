@@ -87,7 +87,16 @@ text = "Player name"
 [node name="PlayerName" type="LineEdit" parent="Menu/Center/Fields"]
 unique_name_in_owner = true
 max_length = 24
+[node name="Transport" type="OptionButton" parent="Menu/Center/Fields"]
+unique_name_in_owner = true
+selected = 0
+item_count = 2
+popup/item_0/text = "Local play"
+popup/item_0/id = 0
+popup/item_1/text = "Online with Steam"
+popup/item_1/id = 1
 [node name="AddressLabel" type="Label" parent="Menu/Center/Fields"]
+unique_name_in_owner = true
 text = "Host address"
 [node name="Address" type="LineEdit" parent="Menu/Center/Fields"]
 unique_name_in_owner = true
@@ -145,6 +154,12 @@ theme_override_constants/separation = 8
 text = "Paused"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 28
+[node name="SteamAddress" type="LineEdit" parent="Pause/Center/Options"]
+unique_name_in_owner = true
+visible = false
+editable = false
+alignment = 1
+tooltip_text = "Copy this Steam ID and send it to your friend."
 [node name="Resume" type="Button" parent="Pause/Center/Options"]
 unique_name_in_owner = true
 text = "Resume"

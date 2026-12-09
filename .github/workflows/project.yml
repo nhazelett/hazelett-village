@@ -47,6 +47,12 @@ jobs:
           godot --headless --path game --import 2>&1 | tee logs/import.log
           if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/import.log; then exit 1; fi
 
+      - name: Exercise offline Steam and local fallback
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/steam-offline-profile"
+          godot --headless --path game --script res://tests/network/steam_offline.gd 2>&1 | tee logs/steam-offline.log
+          grep -Fq 'PASS: native GodotSteam' logs/steam-offline.log
+
       - name: Run headless GUT tests
         run: |
           godot --headless --path game -s res://addons/gut/gut_cmdln.gd \
@@ -181,6 +187,21 @@ jobs:
         shell: powershell
         run: |
           ./tests/windows/update_game.ps1 -Build (Resolve-Path build).Path -Session (Resolve-Path unpacked-eight).Path | Tee-Object -FilePath build/logs/updater-test.txt
+
+      - name: Check Steam in the exported Windows game with no signed-in client
+        shell: pwsh
+        run: |
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP steam-offline-profile
+          $probe = (Resolve-Path tests/network/steam_offline.gd).Path
+          $out = (Resolve-Path build/logs).Path
+          $env:HV_STEAM_PROBE_RESULT = Join-Path $out steam-export-result.txt
+          Push-Location build
+          try {
+            $process = Start-Process -FilePath '.\Hazelett Village.exe' -ArgumentList @('--headless','--script',('"{0}"' -f $probe),'--','--session=steam-offline') -PassThru -WindowStyle Hidden -RedirectStandardOutput "$out/steam-offline.stdout" -RedirectStandardError "$out/steam-offline.stderr"
+            if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Steam check timed out' }
+            Get-Content "$out/steam-offline.stdout", "$out/steam-offline.stderr"
+            if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $env:HV_STEAM_PROBE_RESULT)) { throw 'Exported Steam check failed' }
+          } finally { Pop-Location }
 
       - name: Attach Windows launch log
         if: always()
