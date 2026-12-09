@@ -6,7 +6,8 @@ extends Node
 @onready var status: Label = %Status
 @onready var notice: Label = %Notice
 var _slot: int
-var _prefs_path: String
+var _prefs_path := ""
+var _default_name := ""
 var _last_departure := ""
 var _invite_id := 0
 
@@ -14,12 +15,6 @@ var _invite_id := 0
 func _ready() -> void:
 	%Version.text = SessionLog.build_label
 	_slot = SessionLog.arguments.instance
-	_prefs_path = "user://player-%d.cfg" % _slot
-	var config := ConfigFile.new()
-	if config.load(_prefs_path) == OK:
-		name_field.text = config.get_value("player", "name", "")
-	if name_field.text.is_empty():
-		name_field.text = "Player %d" % _slot
 	name_field.focus_exited.connect(_remember_name)
 	NetTransport.bind_world($World/Spawner, $World/Players)
 	NetTransport.hosted.connect(_enter_world)
@@ -42,6 +37,7 @@ func _ready() -> void:
 	get_window().focus_entered.connect(_update_mouse)
 	get_window().focus_exited.connect(_lose_focus)
 	if SessionLog.arguments.autojoin:
+		_load_name(false)
 		if _slot == 1:
 			_host()
 		else:
@@ -61,19 +57,45 @@ func _ready() -> void:
 			NetTransport.listen_for_invites()
 
 
-func _remember_name() -> void:
-	var value := name_field.text.strip_edges()
-	if value.is_empty():
-		value = "Player %d" % _slot
-	name_field.text = value
+func _load_name(use_steam: bool) -> void:
+	var fallback := "Player %d" % _slot
+	var path := "user://player-%d.cfg" % _slot
+	if use_steam:
+		var persona := NetTransport.online_persona()
+		if not persona.is_empty():
+			fallback = persona
+		path = "user://steam-%d.cfg" % NetTransport.steam_id if NetTransport.steam_id > 0 else ""
+	if path == _prefs_path and fallback == _default_name:
+		return
+	# Keep an edit made while Steam was starting, or while its persona changed.
+	var edited := name_field.text.strip_edges()
+	var keep_edit := (path == _prefs_path or (_prefs_path.is_empty() and use_steam)) and edited != _default_name
+	_prefs_path = path
+	_default_name = fallback
+	var preferred := ""
 	var config := ConfigFile.new()
-	config.set_value("player", "name", value)
+	if not path.is_empty() and config.load(path) == OK:
+		preferred = config.get_value("player", "name", "")
+	if keep_edit and not edited.is_empty():
+		preferred = edited
+	name_field.text = preferred if not preferred.is_empty() else fallback
+
+
+func _remember_name() -> void:
+	_load_name(%Transport.selected == 1)
+	var value := name_field.text.strip_edges()
+	name_field.text = value if not value.is_empty() else _default_name
+	if _prefs_path.is_empty():
+		return
+	var config := ConfigFile.new()
+	config.set_value("player", "name", name_field.text if name_field.text != _default_name else "")
 	if config.save(_prefs_path) != OK:
 		SessionLog.sink.write_line("WARN", "Could not remember player name.")
 
 
 func _select_transport(index: int) -> void:
 	var online := index == 1
+	_load_name(online)
 	%AddressLabel.visible = not online
 	address_field.visible = not online
 	%WorldScroll.hide()

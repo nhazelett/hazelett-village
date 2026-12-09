@@ -51,6 +51,11 @@ func _write(id: int, suffix: String, value: Dictionary) -> void:
 func getSteamID() -> int:
 	return account
 
+func getPersonaName() -> String:
+	# One guest deliberately shares another guest's edited display name.
+	return "Village Guest" if account == HOST_ID + 2 else "Steam Camper %d" % (account - HOST_ID + 1)
+
+
 func getLaunchCommandLine() -> String:
 	return ""
 

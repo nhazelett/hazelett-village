@@ -20,11 +20,11 @@ For manual play, start one copy per player with a distinct `--instance=1` throug
 
 Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Movement updates are counted per peer every ten seconds alongside FPS and ping. Other remote calls are logged individually.
 
-## Play online with Steam friends (v0.2.1)
+## Play online with Steam friends (v0.2.2)
 
 Sign in to Steam and open Hazelett Village. Choose **Host Online** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
 
-The browser checks friends’ lobby presence, the family tag and the exact game version. Invites require the same family tag, build, and friendship with the advertised host. After entering a lobby, the game checks that Steam identifies that friend as its owner before opening a game connection. If the builds differ, both players should install the same build. Local launchers still start ENet. Online characters keep their numbered online seats for now, so rejoin in the same order to resume.
+The browser checks friends’ lobby presence, the family tag and the exact game version. Invites require the same family tag, build, and friendship with the advertised host. After entering a lobby, the game checks that Steam identifies that friend as its owner before opening a game connection. If the builds differ, both players should install the same build. Local launchers still start ENet. Online players can join in any order. The host looks up each character by its Steam account. The name field starts with your Steam profile name. Edit it to use a different name in the village, or clear it to use your Steam name again.
 
 `-- --steam-host` opens a friends-only world. `-- --steam-join=HOST_STEAM_ID` resolves the friend’s lobby. The game also accepts Steam’s `+connect_lobby LOBBY_ID` startup argument.
 
@@ -32,9 +32,9 @@ The game uses GodotSteam 4.24 (Steamworks 1.65), the Godot 4.4+ GDExtension, wit
 
 ## The family world
 
-The host saves everyone's position and facing direction every minute and when it closes the world. Returning players use the same numbered window to resume. The name entered in the menu is the name recorded for that visit.
+The host saves everyone's position and facing direction every minute and when it closes the world. Online players resume with the same Steam account, even after a rename or a change in join order. Local players resume with the same numbered window. Returning online players get their previous color when its slot is free.
 
-On Windows the save is in `%APPDATA%\Godot\app_userdata\Hazelett Village\worlds\hazelett`. The previous good snapshot is `world.json.bak`. Open Logs copies the world save and its event history into the latest session and its ZIP. Open `How to play.txt` beside the game for the controls and the one-file troubleshooting instructions. [Event log format](docs/event-log.md)
+On Windows the save is in `%APPDATA%\Godot\app_userdata\Hazelett Village\worlds\hazelett`. On first opening an older world, the host upgrades the save to version 2 and keeps a good version 1 backup. Local characters keep their `local-N` records. The old `online-slot-N` records stay in the file for reference. Those seats had no account information, so each Steam account starts at the campfire on its first visit after the upgrade. Later saves keep the previous good snapshot in `world.json.bak`. Open Logs copies the world save and its event history into the latest session and its ZIP. Open `How to play.txt` beside the game for the controls and the one-file troubleshooting instructions. [Event log format](docs/event-log.md)
 
 ## Run the headless test
 

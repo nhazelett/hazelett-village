@@ -108,10 +108,15 @@ func _prepare_steam(report := true) -> bool:
 		if not _steam_initialized and report:
 			_log("Steam initialization failed: %s" % result.get("verbal", "unknown"), "WARN")
 	if not _steam_initialized or not _steam.loggedOn():
+		steam_id = 0
 		if report:
 			_fail("Open Steam, sign in, and try again. You can also play locally.")
 		return false
 	steam_id = _steam.getSteamID()
+	if steam_id <= 0:
+		if report:
+			_fail("Steam could not identify your account. Sign in and try again.")
+		return false
 	if not _lobbies:
 		_steam.initRelayNetworkAccess()
 		_lobbies = SteamLobbies.new(_steam, STEAM_APP_ID, ProjectSettings.get_setting("application/config/version"))
@@ -122,6 +127,12 @@ func _prepare_steam(report := true) -> bool:
 		_lobbies.invited.connect(online_invite.emit)
 		_lobbies.notice.connect(online_notice.emit)
 	return true
+
+
+func online_persona() -> String:
+	if not _prepare_steam(false):
+		return ""
+	return str(_steam.getPersonaName()).strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 
 
 func listen_for_invites() -> void:
@@ -210,7 +221,9 @@ func _start_host() -> void:
 	multiplayer.multiplayer_peer = peer
 	_next_ping = Time.get_ticks_msec() + 10000
 	_log("Hosted on %s peer=1" % endpoint)
-	_spawn_player(SERVER, _slot, _display_name)
+	var key := str(steam_id) if online else "local-%d" % _slot
+	var slot := _online_slot(key) if online else _slot
+	_spawn_player(SERVER, key, slot, _display_name)
 	hosted.emit()
 
 
@@ -356,17 +369,27 @@ func register_player(slot: int, display_name: String) -> void:
 	_rpc_log("register_player", "receive", sender)
 	if state != State.HOST or _bodies.has(sender):
 		return
+	var key := "local-%d" % slot
+	var denial := ""
 	if online:
-		slot = 0
-		for candidate in range(1, Slots.count() + 1):
-			if not _players.has_node(_player_key(candidate)):
-				slot = candidate
-				break
-	if not Slots.contains_slot(slot) or _players.has_node(_player_key(slot)):
+		var peer := multiplayer.multiplayer_peer as SteamPeer
+		var account := peer.account_for_peer(sender)
+		key = str(account)
+		if account <= 0:
+			denial = "Steam could not identify your account."
+		elif _players.has_node(key):
+			denial = "That Steam account is already in the world."
+		else:
+			slot = _online_slot(key)
+			if slot == 0:
+				denial = "The world is full."
+	elif not Slots.contains_slot(slot) or _players.has_node(key):
+		denial = "That player number is unavailable. Use Join Local for the next free player."
+	if not denial.is_empty():
 		_rpc_log("registration_denied", "send", sender)
-		registration_denied.rpc_id(sender, "The world is full." if online else "That player number is unavailable. Use Join Local for the next free player.")
+		registration_denied.rpc_id(sender, denial)
 		return
-	_spawn_player(sender, slot, display_name)
+	_spawn_player(sender, key, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
 	registration_accepted.rpc_id(sender)
 
@@ -388,23 +411,27 @@ func registration_denied(reason: String) -> void:
 		_fail.call_deferred(reason)
 
 
-func _player_key(slot: int) -> String:
-	# Keep temporary online seats separate from the family's existing local saves.
-	return ("online-slot-%d" if online else "local-%d") % slot
+func _online_slot(key: String) -> int:
+	var free := range(1, Slots.count() + 1)
+	for body in _bodies.values():
+		free.erase(body.slot)
+	var preferred := int(_world.players.get(key, {}).get("slot", 0))
+	if free.has(preferred):
+		return preferred
+	return 0 if free.is_empty() else free[0]
 
 
-func _spawn_player(id: int, slot: int, display_name: String) -> void:
+func _spawn_player(id: int, stable_id: String, slot: int, display_name: String) -> void:
 	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 	if label.is_empty():
 		label = "Player %d" % slot
-	var stable_id := _player_key(slot)
 	var pose := _world.spawn_pose(stable_id, slot)
 	var start := Vector3(pose.x, pose.y, pose.z)
 	var saved: Dictionary = _world.players.get(stable_id, {})
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
 	_motion[id].yaw = pose.w
 	_spawner.spawn({"peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
-		"yaw": pose.w, "color": saved.get("color", "")})
+		"yaw": pose.w, "color": saved.get("color", "") if int(saved.get("slot", 0)) == slot else ""})
 
 
 func _make_body(data: Variant) -> Node:

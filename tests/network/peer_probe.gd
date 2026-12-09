@@ -4,7 +4,7 @@ extends Node
 const Slots = preload("res://network/player_slots.gd")
 const ACTIONS := ["walk_left", "walk_right", "walk_forward", "walk_back"]
 const TestSteam = preload("res://tests/network/loopback_steam.gd")
-var key_format := "local-%d"
+var steam_wire := false
 var directory: String
 var slot: int
 var bodies: Node
@@ -29,7 +29,7 @@ var deadline: int
 func _enter_tree() -> void:
 	if OS.get_environment("HV_TEST_STEAM_WIRE") == "1":
 		SessionLog.arguments.autojoin = false
-		key_format = "online-slot-%d"
+		steam_wire = true
 		NetTransport._steam = TestSteam.new()
 		_start_online.call_deferred()
 	var expected := OS.get_environment("HV_TEST_USER_ROOT").replace("\\", "/").simplify_path()
@@ -38,6 +38,14 @@ func _enter_tree() -> void:
 		SessionLog.arguments.autojoin = false
 		push_error("Test user directory is not isolated: " + actual)
 		get_tree().quit(1)
+
+
+func player_key(instance: int) -> String:
+	return str(TestSteam.HOST_ID + instance - 1) if steam_wire else "local-%d" % instance
+
+
+func online_name(instance: int) -> String:
+	return "Village Guest" if instance in [2, 3] else "Steam Camper %d" % instance
 
 
 func _start_online() -> void:
@@ -55,10 +63,18 @@ func _start_online() -> void:
 	if slot == 1:
 		menu.get_node("%Host").pressed.emit()
 	elif slot == 2:
+		var field := menu.get_node("%PlayerName") as LineEdit
+		var expected := "Steam Camper 2" if phase == "roster" else online_name(2)
+		if field.text != expected:
+			record("failure", "Wrong Steam persona or remembered name: " + field.text)
+			get_tree().quit(1)
+			return
+		if phase == "roster":
+			field.text = online_name(2)
 		menu.get_node("%Join").pressed.emit()
 		await NetTransport.online_worlds
 		var list := menu.get_node("%WorldList")
-		if list.get_child_count() != 1 or list.get_child(0).text != "Player 1's world":
+		if list.get_child_count() != 1 or list.get_child(0).text != "Steam Camper 1's world":
 			record("failure", "Expected exactly the host's named world")
 			get_tree().quit(1)
 			return
@@ -145,13 +161,20 @@ func _physics_process(_delta: float) -> void:
 		set_physics_process(false)
 		get_tree().quit(1)
 		return
-	var own := bodies.get_node_or_null(key_format % slot) as CharacterBody3D
+	var own := bodies.get_node_or_null(player_key(slot)) as CharacterBody3D
+	if own and not NetTransport.is_local_player(own.peer_id):
+		record("failure", "Another account controls this character")
+		get_tree().quit(1)
+		return
 	match phase:
 		"restore":
 			if bodies.get_child_count() != player_count or not own or not own.is_on_floor():
 				return
-			for body in bodies.get_children():
-				var path := directory.get_base_dir().path_join("move/target-%d.json" % body.slot)
+			for n in all_slots:
+				var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
+				if not body or (steam_wire and body.player_name != online_name(n)):
+					return
+				var path := directory.get_base_dir().path_join("move/target-%d.json" % n)
 				var target: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
 				if body.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(body.rotation.y, target[3])) > 0.05:
 					return
@@ -165,7 +188,10 @@ func _physics_process(_delta: float) -> void:
 		"roster":
 			if bodies.get_child_count() == player_count and own and own.is_on_floor():
 				var colors := {}
-				for body in bodies.get_children():
+				for n in all_slots:
+					var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
+					if not body or (steam_wire and body.player_name != online_name(n)):
+						return
 					var actual: Color = visible_tunic_color(body)
 					if actual != Slots.color_for(body.slot) or colors.has(actual):
 						return
@@ -173,7 +199,7 @@ func _physics_process(_delta: float) -> void:
 					if body.get_multiplayer_authority() != body.peer_id or body.get_node("Name").text != body.player_name:
 						return
 				screenshot("before")
-				departed_name = bodies.get_node(key_format % drop_slot).player_name
+				departed_name = bodies.get_node(player_key(drop_slot)).player_name
 				record("ready", positions())
 				phase = "start"
 		"start":
@@ -234,8 +260,11 @@ func _physics_process(_delta: float) -> void:
 		"converge":
 			if not all_recorded("target"):
 				return
-			for body in bodies.get_children():
-				var path := directory.path_join("target-%d.json" % body.slot)
+			for n in all_slots:
+				var body := bodies.get_node_or_null(player_key(n)) as CharacterBody3D
+				if not body:
+					return
+				var path := directory.path_join("target-%d.json" % n)
 				var target: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
 				var point := Vector3(target[0], target[1], target[2])
 				if body.position.distance_to(point) > 0.08 or absf(angle_difference(body.rotation.y, target[3])) > 0.05:
@@ -243,7 +272,7 @@ func _physics_process(_delta: float) -> void:
 			if bodies.get_child_count() == player_count:
 				screenshot("after")
 				record("converged", positions())
-				corrected_target = bodies.get_node(key_format % player_count).position
+				corrected_target = bodies.get_node(player_key(player_count)).position
 				phase = "check_correction"
 		"check_correction":
 			if all_recorded("converged"):
@@ -251,7 +280,7 @@ func _physics_process(_delta: float) -> void:
 					own.position.x += 14.0
 				phase = "corrected"
 		"corrected":
-			var distance: float = bodies.get_node(key_format % player_count).position.distance_to(corrected_target)
+			var distance: float = bodies.get_node(player_key(player_count)).position.distance_to(corrected_target)
 			if slot == player_count:
 				if distance < 0.08:
 					record("corrected", positions()[own.name])
@@ -270,11 +299,11 @@ func _physics_process(_delta: float) -> void:
 				else:
 					phase = "removed"
 		"removed":
-			if bodies.get_child_count() == player_count - 1 and not bodies.has_node(key_format % drop_slot) and get_parent().get_node("%Notice").text == departed_name + " left":
+			if bodies.get_child_count() == player_count - 1 and not bodies.has_node(player_key(drop_slot)) and get_parent().get_node("%Notice").text == departed_name + " left":
 				record("removed", positions())
 				phase = "rejoin"
 		"rejoin":
-			var returned := bodies.get_node_or_null(key_format % drop_slot) as CharacterBody3D
+			var returned := bodies.get_node_or_null(player_key(drop_slot)) as CharacterBody3D
 			if not returned or bodies.get_child_count() != player_count or not get_parent().get_node("World").visible:
 				return
 			var target: Array = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("target-%d.json" % drop_slot)))

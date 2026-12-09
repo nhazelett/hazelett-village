@@ -7,7 +7,7 @@ The host appends one UTF-8 JSON object followed by a newline to `user://worlds/h
 | `v` | integer | Event format version, currently 1. Independent of the save schema. |
 | `ts` | string | UTC time in ISO 8601 form, for example `2026-12-08T22:00:00Z`. |
 | `game_day` | integer | In-world day. M1 writes 0. |
-| `actor` | string | Stable player ID such as `local-3`, or `world` for world events. |
+| `actor` | string | Local player ID such as `local-3`, the exact decimal SteamID64 string online, or `world` for world events. Older online entries retain their original `online-slot-N` actor. |
 | `verb` | string | One of the actions below. |
 | `target` | string | World name, `hazelett` in M1. |
 | `pos` | array or null | Player body centre in metres as three numbers in Godot x, y, z order. World events use null. |
@@ -19,7 +19,7 @@ The host appends one UTF-8 JSON object followed by a newline to `user://worlds/h
 | `world_loaded` | The host accepts a supported saved world. | `source` is `world.json` or `world.json.bak`. `bytes` is the size of that file. |
 | `player_joined` | The host spawns a player, including its own character. | Current `name` and numbered `slot`. |
 | `player_left` | A character leaves or the host closes the world. | Current `name` and `slot`. Position is the host's last accepted pose. |
-| `world_saved` | The host successfully publishes a snapshot. | `bytes` is its size. `reason` is `created`, `autosave`, `host_quit`, or `shutdown`. |
+| `world_saved` | The host successfully publishes a snapshot. | `bytes` is its size. `reason` is `created`, `migration`, `autosave`, `host_quit`, or `shutdown`. |
 
 ```json
 {"v":1,"ts":"2026-12-08T22:00:00Z","game_day":0,"actor":"local-3","verb":"player_joined","target":"hazelett","pos":[2.5,0.94,-3.0],"details":{"name":"Player 3","slot":3}}

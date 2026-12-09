@@ -153,6 +153,11 @@ func _receive(socket: int, message: Dictionary) -> void:
 	_inbox.append({"peer": remote, "mode": mode, "channel": channel, "data": data.slice(HEADER)})
 
 
+# The host learned this identity from Steam before admitting the socket.
+func account_for_peer(remote: int) -> int:
+	return _identities.get(_sockets.get(remote, 0), 0)
+
+
 func ping_ms(remote: int) -> int:
 	if not _sockets.has(remote):
 		return -1

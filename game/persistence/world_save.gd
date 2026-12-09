@@ -3,7 +3,7 @@ extends RefCounted
 const Slots = preload("res://network/player_slots.gd")
 const Events = preload("res://persistence/event_log.gd")
 const Movement = preload("res://world/movement.gd")
-const VERSION := 1
+const VERSION := 2
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -39,9 +39,12 @@ static func _number(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value))
 
 
-# Dispatch older versions here when a migration is introduced.
+# v1 seat records have no Steam account information. Preserve their original keys.
 static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 	match from_version:
+		1:
+			document["schema_version"] = VERSION
+			return document
 		VERSION:
 			return document
 		_:
@@ -49,7 +52,7 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 
 
 func _read(path: String) -> Dictionary:
-	var result := {"data": {}, "text": "", "bytes": 0, "error": "", "newer": false}
+	var result := {"data": {}, "text": "", "bytes": 0, "error": "", "newer": false, "source_version": 0}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
 		result.error = error_string(FileAccess.get_open_error())
@@ -74,6 +77,7 @@ func _read(path: String) -> Dictionary:
 		result.newer = true
 		result.error = "Save schema %s is newer than supported schema %d. Update the game to open this world." % [version, VERSION]
 		return result
+	result.source_version = int(version)
 	data = migrate(int(version), data)
 	if data.get("world") != WORLD or not data.get("players") is Dictionary or not data.get("created_at") is String or not data.get("last_saved_at") is String:
 		result.error = "unsupported or incomplete world record"
@@ -97,6 +101,7 @@ func open_world() -> bool:
 		return _refuse("Cannot open world directory: " + error_string(err), 0, start)
 	var bad: Array[String] = []
 	var source := ""
+	var source_version := VERSION
 	var bytes := 0
 	for name in ["world.json", "world.json.bak"]:
 		var path := directory.path_join(name)
@@ -111,6 +116,7 @@ func open_world() -> bool:
 			bad.append(path)
 			continue
 		source = name
+		source_version = candidate.source_version
 		players = candidate.data.players
 		created_at = candidate.data.created_at
 		if name == "world.json":
@@ -139,6 +145,10 @@ func open_world() -> bool:
 	else:
 		_report("load", "loaded " + source, bytes, start)
 		events.append("world", "world_loaded", WORLD, null, {"source": source, "bytes": bytes})
+		if source_version < VERSION and not save("migration"):
+			failure = "Could not save the upgraded world. See the instance log."
+			events.close()
+			return false
 	return true
 
 

@@ -59,10 +59,16 @@ func run_round(stage: String) -> bool:
 	session += "-" + stage
 	children.clear()
 	var steam_wire := OS.get_environment("HV_TEST_STEAM_WIRE") == "1"
-	var key_format := "online-slot-%d" if steam_wire else "local-%d"
+	var last_key := "local-%d" % player_count
 	if steam_wire:
-		# The temporary online saves follow seat order. Wait for admission before starting the next PC.
-		for n in range(1, player_count + 1):
+		var steam_fixture: Script = load("res://tests/network/mock_lobby_api.gd")
+		last_key = str(steam_fixture.HOST_ID + player_count - 1)
+		var guests := range(2, player_count + 1)
+		if stage == "restart":
+			guests.reverse()
+		var order := [1] + guests
+		print("Simulated Steam join order (%s): %s" % [stage, order])
+		for n in order:
 			launch(n)
 			var limit := Time.get_ticks_msec() + 10000
 			while not FileAccess.file_exists(round_dir.path_join("entered-%d.json" % n)) and Time.get_ticks_msec() < limit:
@@ -114,7 +120,7 @@ func run_round(stage: String) -> bool:
 			var rejected := log_text.find("Rejected move")
 			clean = clean and converged >= 0 and rejected > converged and log_text.contains("RPC correct_move send")
 			for line in log_text.split("\n"):
-				if line.contains("Rejected move") and not line.contains("Rejected move %s " % (key_format % player_count)):
+				if line.contains("Rejected move") and not line.contains("Rejected move %s " % last_key):
 					clean = false
 			if player_count == Slots.count() and not steam_wire:
 				clean = check_host_cost(log_text, round_dir) and clean
