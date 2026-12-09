@@ -15,6 +15,9 @@ var _transforms := {} # batch key -> {stable ID: transform}
 var _object_batch := {}
 var _trunk := CylinderShape3D.new()
 var _rock: Shape3D
+var _target := ""
+var _solid_pine: Material
+var _outline := ShaderMaterial.new()
 
 
 func _ready() -> void:
@@ -23,8 +26,10 @@ func _ready() -> void:
 	_trunk.radius = 0.32
 	var fade := ShaderMaterial.new()
 	fade.shader = preload("res://world/pine_fade.gdshader")
+	_outline.shader = preload("res://world/target_outline.gdshader")
 	for i in 3:
 		var pine := Shapes.pine(711 + i * 57)
+		_solid_pine = pine.surface_get_material(0)
 		pine.surface_set_material(0, fade)
 		_batch("pine%d" % i, pine)
 	var rock := Shapes.boulder()
@@ -45,16 +50,19 @@ func _batch(key: String, mesh: Mesh) -> void:
 func _refresh(key: String) -> void:
 	var data: Dictionary = _transforms[key]
 	var mesh: MultiMesh = _batches[key]
-	mesh.instance_count = data.size()
+	mesh.instance_count = data.size() - int(data.has(_target))
 	var index := 0
-	for transform: Transform3D in data.values():
-		mesh.set_instance_transform(index, transform)
+	for id: String in data:
+		if id == _target:
+			continue
+		mesh.set_instance_transform(index, data[id])
 		index += 1
 
 
 func display(registry: Registry, gathering: Gathering = null) -> void:
 	_registry = registry
 	_gathering = gathering if gathering else Gathering.new()
+	_target = ""
 	for child in _effects.get_children():
 		child.queue_free()
 	for child in get_children():
@@ -81,6 +89,10 @@ func _place(id: String, record: Dictionary) -> void:
 			node.get_node("Logs").set_meta("world_id", id)
 		"crate":
 			node = Crate.instantiate()
+		"loose_stone", "fallen_stick":
+			node = Node3D.new()
+			if not site.has("regrow_at"):
+				Effects.loose_item(node, record.kind)
 		_:
 			var pine: bool = record.kind == "pine"
 			var key := "pine%d" % int(record.variant) if pine else "boulder"
@@ -127,6 +139,43 @@ func show_stockpile(pile: Dictionary) -> void:
 		crate.display(pile)
 
 
+func set_target(id: String) -> void:
+	if _target == id:
+		return
+	var old := _target
+	_target = ""
+	_style_target(old, false)
+	var record: Dictionary = _registry.objects.get(id, {})
+	if record.is_empty() or _gathering.site_for(id, record).has("regrow_at"):
+		return
+	_target = id
+	_style_target(id, true)
+
+
+func _style_target(id: String, selected: bool) -> void:
+	if id.is_empty():
+		return
+	var body := get_node_or_null(NodePath(id)) as Node3D
+	if not body:
+		return
+	var view := body.get_node_or_null("HarvestMesh") as MeshInstance3D
+	if _object_batch.has(id):
+		# Promote only the selected instance. Its mesh bypasses the camera fade entirely.
+		var key: String = _object_batch[id]
+		_refresh(key)
+		if not selected:
+			if view:
+				body.remove_child(view)
+				view.queue_free()
+			return
+		view = Effects.instance(body, _batches[key].mesh)
+		view.name = "HarvestMesh"
+	if view:
+		view.material_overlay = _outline if selected else null
+		if _registry.objects[id].kind == "pine":
+			view.material_override = _solid_pine if selected or view.has_meta("shaking") else null
+
+
 func on_gather(event: Dictionary) -> void:
 	var id: String = event.target
 	var record: Dictionary = _registry.objects[id]
@@ -135,21 +184,34 @@ func on_gather(event: Dictionary) -> void:
 	_replace(id, record)
 	if event.verb == "resource_regrown":
 		return
+	if event.verb == "item_picked_up":
+		Effects.sound(_effects, placement.origin, "pickup")
+		Effects.pop(_effects, event, 0.0)
+		return
 	Effects.swing(_effects, event)
 	Effects.sound(_effects, placement.origin, event.details.tool)
 	match event.verb:
 		"tree_felled":
-			Effects.fall(_effects, _batches["pine%d" % int(record.variant)].mesh, placement, event)
+			Effects.fall(_effects, _batches["pine%d" % int(record.variant)].mesh, placement, event, _solid_pine)
 			Effects.pop(_effects, event, 0.60)
 		"rock_mined":
 			Effects.sound(_effects, placement.origin, "break")
 			Effects.pop(_effects, event, 0.04)
 		"gather_hit":
-			var view: Node3D = get_node(NodePath(id + "/HarvestMesh"))
+			var view := get_node(NodePath(id + "/HarvestMesh")) as MeshInstance3D
+			if record.kind == "pine":
+				view.set_meta("shaking", true)
+				view.material_override = _solid_pine
 			var shake := view.create_tween()
 			shake.tween_property(view, "rotation:z", 0.055, 0.055)
 			shake.tween_property(view, "rotation:z", -0.032, 0.075)
 			shake.tween_property(view, "rotation:z", 0.0, 0.11)
+			if record.kind == "pine":
+				shake.tween_interval(0.75)
+				shake.tween_callback(func() -> void:
+					view.remove_meta("shaking")
+					if id != _target:
+						view.material_override = null)
 
 
 func on_event(event: Dictionary) -> void:
@@ -171,5 +233,10 @@ func _replace(id: String, record: Dictionary) -> void:
 		_place(id, record)
 		if _object_batch.has(id):
 			dirty[_object_batch[id]] = true
+	if id == _target:
+		if record.is_empty() or _gathering.site_for(id, record).has("regrow_at"):
+			_target = ""
+		else:
+			_style_target(id, true)
 	for key in dirty:
 		_refresh(key)

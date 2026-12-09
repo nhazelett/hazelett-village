@@ -61,6 +61,28 @@ static func stump() -> StaticBody3D:
 	return body
 
 
+static func loose_item(parent: Node3D, kind: String) -> void:
+	var view: MeshInstance3D
+	if kind == "loose_stone":
+		view = instance(parent, piece("stone"))
+		view.scale = Vector3(1.45, 0.95, 1.12)
+		view.position.y = 0.095
+	else:
+		if not _meshes.has(kind):
+			var twig := SurfaceTool.new()
+			twig.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var bark := piece("handle")
+			var stem := Basis(Vector3.BACK, 1.54).scaled(Vector3(1.5, 1.0, 1.15))
+			var fork := Basis(Vector3.UP, 0.62) * Basis(Vector3.BACK, 1.42) * Basis.from_scale(Vector3(0.65, 0.53, 0.65))
+			twig.append_from(bark, 0, Transform3D(stem, Vector3.ZERO))
+			twig.append_from(bark, 0, Transform3D(fork, Vector3(0.06, 0.025, -0.08)))
+			twig.set_material(bark.surface_get_material(0))
+			_meshes[kind] = twig.commit()
+		view = instance(parent, _meshes[kind])
+		view.position.y = 0.06
+	view.name = "HarvestMesh"
+
+
 static func damaged_rock(view: MeshInstance3D, damage: float) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = CRACK
@@ -120,8 +142,9 @@ static func pop(parent: Node3D, event: Dictionary, delay: float) -> void:
 	fly.tween_callback(item.queue_free)
 
 
-static func fall(parent: Node3D, mesh: Mesh, placement: Transform3D, event: Dictionary) -> void:
+static func fall(parent: Node3D, mesh: Mesh, placement: Transform3D, event: Dictionary, bark_and_crown: Material) -> void:
 	var tree := instance(parent, mesh)
+	tree.material_override = bark_and_crown
 	tree.transform = placement
 	var away := placement.origin - Gather.point(event.details.actor_pos)
 	away.y = 0

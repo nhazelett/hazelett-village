@@ -258,6 +258,7 @@ func _start_host() -> void:
 	_world = world
 	gathering = world.gathering
 	gathering.regrow_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/regrow_seconds", 1200.0))
+	gathering.pickup_respawn_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/pickup_respawn_seconds", 600.0))
 	_next_regrow_check = gathering.play_seconds
 	_next_save = Time.get_ticks_msec() + WorldSave.INTERVAL_MS
 	_local_peer = SERVER
@@ -458,26 +459,31 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		joined.emit()
 
 
-func gather(id: String) -> void:
+func gather(id: String, pickup := false) -> void:
 	if state == State.HOST:
-		_accept_hit(SERVER, id)
+		_accept_gather(SERVER, id, pickup)
 	elif state == State.CLIENT:
-		request_gather.rpc_id(SERVER, id)
+		request_gather.rpc_id(SERVER, id, pickup)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_gather(id: String) -> void:
+func request_gather(id: String, pickup: bool) -> void:
 	if state == State.HOST:
-		_accept_hit(multiplayer.get_remote_sender_id(), id)
+		_accept_gather(multiplayer.get_remote_sender_id(), id, pickup)
 
 
-func _accept_hit(peer: int, id: String) -> void:
+func _accept_gather(peer: int, id: String, pickup: bool) -> void:
 	if not _motion.has(peer) or not _bodies.has(peer) or id.length() > 80:
 		return
 	var body: CharacterBody3D = _bodies[peer]
 	var origin: Vector3 = body.position if peer == SERVER else _motion[peer].position
 	var now := Time.get_ticks_msec()
-	var row := gathering.hit_event(body.stable_id, origin, id, registry.objects.get(id, {}), now)
+	var record: Dictionary = registry.objects.get(id, {})
+	var row: Dictionary
+	if pickup:
+		row = gathering.pickup_event(body.stable_id, origin, id, record)
+	else:
+		row = gathering.hit_event(body.stable_id, origin, id, record, now)
 	if not row.is_empty():
 		_publish_gather(row, now)
 

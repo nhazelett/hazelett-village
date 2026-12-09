@@ -7,11 +7,13 @@ const SWING_MS := 650
 const STARTER_TOOLS := {"pine":"stone_axe", "boulder":"stone_pick"}
 const TOOL_DAMAGE := {"stone_axe":1, "stone_pick":1}
 const MATERIAL := {"pine":"wood", "boulder":"stone"}
+const PICKUPS := {"fallen_stick":"wood", "loose_stone":"stone"}
 
 var sites := {} # Stable ID -> kind and damage, or kind and regrow_at (play seconds).
 var stockpile := {"wood":0, "stone":0}
 var play_seconds := 0.0
 var regrow_seconds := 1200.0
+var pickup_respawn_seconds := 600.0
 var _ready_at := {} # One cooldown per actor across both tools and all targets.
 
 
@@ -28,12 +30,22 @@ func site_for(id: String, record: Dictionary) -> Dictionary:
 	return site if site.get("kind") == record.kind else {}
 
 
+static func within_reach(origin: Vector3, record: Dictionary) -> bool:
+	return origin.is_finite() and origin.distance_squared_to(point(record.pos)) <= REACH * REACH
+
+
+func can_swing_at(origin: Vector3, id: String, record: Dictionary) -> bool:
+	return STARTER_TOOLS.has(record.get("kind")) and within_reach(origin, record) and not site_for(id, record).has("regrow_at")
+
+
 func closest(objects: Dictionary, origin: Vector3) -> String:
 	var selected := ""
 	var best := REACH * REACH
 	for id: String in objects:
 		var record: Dictionary = objects[id]
-		if not STARTER_TOOLS.has(record.kind) or site_for(id, record).has("regrow_at"):
+		if not (STARTER_TOOLS.has(record.kind) or PICKUPS.has(record.kind)):
+			continue
+		if site_for(id, record).has("regrow_at"):
 			continue
 		var distance := origin.distance_squared_to(point(record.pos))
 		if distance <= best:
@@ -43,13 +55,9 @@ func closest(objects: Dictionary, origin: Vector3) -> String:
 
 
 func hit_event(actor: String, origin: Vector3, id: String, record: Dictionary, now_ms: int) -> Dictionary:
-	if not STARTER_TOOLS.has(record.get("kind")) or now_ms < int(_ready_at.get(actor, 0)):
-		return {}
-	if not origin.is_finite() or origin.distance_squared_to(point(record.pos)) > REACH * REACH:
+	if now_ms < int(_ready_at.get(actor, 0)) or not can_swing_at(origin, id, record):
 		return {}
 	var site := site_for(id, record)
-	if site.has("regrow_at"):
-		return {}
 	var tool: String = STARTER_TOOLS[record.kind]
 	var damage := int(site.get("damage", 0)) + int(TOOL_DAMAGE[tool])
 	var maximum := strength(record)
@@ -76,6 +84,18 @@ func regrow_event(id: String, record: Dictionary) -> Dictionary:
 		{"sector":record.sector, "kind":record.kind, "site":{}, "play_seconds":play_seconds})
 
 
+func pickup_event(actor: String, origin: Vector3, id: String, record: Dictionary) -> Dictionary:
+	if not PICKUPS.has(record.get("kind")) or site_for(id, record).has("regrow_at"):
+		return {}
+	if not within_reach(origin, record):
+		return {}
+	var material: String = PICKUPS[record.kind]
+	return Events.row(actor, "item_picked_up", id, record.pos, {
+		"sector":record.sector, "actor_pos":[origin.x, origin.y, origin.z], "play_seconds":play_seconds,
+		"site":{"kind":record.kind, "regrow_at":play_seconds + pickup_respawn_seconds},
+		"material":material, "amount":1, "total":int(stockpile[material]) + 1})
+
+
 # Apply precisely the row that was logged and broadcast. Cooldown time is host-local.
 func apply_event(event: Dictionary, now_ms := -1) -> void:
 	var details: Dictionary = event.details
@@ -84,7 +104,7 @@ func apply_event(event: Dictionary, now_ms := -1) -> void:
 		sites.erase(event.target)
 	else:
 		sites[event.target] = details.site
-		if now_ms >= 0:
+		if now_ms >= 0 and details.has("tool"):
 			_ready_at[event.actor] = now_ms + SWING_MS
 	if details.has("material"):
 		stockpile[details.material] = int(details.total)
@@ -108,10 +128,12 @@ static func valid(data: Variant) -> bool:
 		return false
 	for id in data.sites:
 		var site: Variant = data.sites[id]
-		if not Registry._valid_id(id) or not site is Dictionary or not STARTER_TOOLS.has(site.get("kind")) or site.size() != 2:
+		if not Registry._valid_id(id) or not site is Dictionary or site.size() != 2:
+			return false
+		if not (STARTER_TOOLS.has(site.get("kind")) or PICKUPS.has(site.get("kind"))):
 			return false
 		if site.has("damage"):
-			if not _count(site.damage) or site.damage < 1:
+			if not STARTER_TOOLS.has(site.kind) or not _count(site.damage) or site.damage < 1:
 				return false
 		elif not Registry._number(site.get("regrow_at")) or site.regrow_at < 0:
 			return false
