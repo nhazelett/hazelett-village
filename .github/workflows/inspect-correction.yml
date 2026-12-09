@@ -1,0 +1,25 @@
+name: Inspect the reported correction check
+on: pull_request
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 16340525370
+          github-token: ${{ github.token }}
+          run-id: 48415269951
+          path: evidence
+      - name: Read the original four-player correction timeline
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          for p in sorted(pathlib.Path('evidence').rglob('steam-lobbies-4/*/move/instance-*.log')):
+              print(p.name)
+              for line in p.read_text(errors='replace').splitlines():
+                  if any(x in line for x in ['Probe target','Probe converged','Rejected move','RPC correct_move','Probe corrected','Probe failure','Despawn','Probe removed']):
+                      print(line)
+          PY
