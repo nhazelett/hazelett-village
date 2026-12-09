@@ -17,7 +17,7 @@ func run() -> void:
 		quit(1)
 		return
 	var sdk := Engine.get_singleton("Steam")
-	for method in ["steamInitEx", "loggedOn", "getSteamID", "initRelayNetworkAccess", "run_callbacks",
+	for method in ["steamInitEx", "loggedOn", "getSteamID", "getPersonaName", "initRelayNetworkAccess", "run_callbacks",
 			"createListenSocketP2P", "connectP2P", "hasFriend", "acceptConnection", "closeConnection",
 			"createLobby", "joinLobby", "leaveLobby", "setLobbyData", "getLobbyData", "requestLobbyData",
 			"getLobbyOwner", "getFriendByIndex", "getFriendCount", "getFriendGamePlayed", "getNumLobbyMembers",

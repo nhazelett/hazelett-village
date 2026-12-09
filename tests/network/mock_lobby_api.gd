@@ -51,6 +51,13 @@ func _write(id: int, suffix: String, value: Dictionary) -> void:
 func getSteamID() -> int:
 	return account
 
+func getPersonaName() -> String:
+	if account == HOST_ID + 3 and OS.get_environment("HV_VERIFY_RESTART") == "1":
+		return "Renamed on Steam"
+	# One guest deliberately shares another guest's edited display name.
+	return "Village Guest" if account == HOST_ID + 2 else "Steam Camper %d" % (account - HOST_ID + 1)
+
+
 func getLaunchCommandLine() -> String:
 	return ""
 
