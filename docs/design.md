@@ -26,3 +26,9 @@ Out of scope: PvP, selling, live LLM/API calls in game, procedural endless world
 
 ## Visual standard
 See `docs/concept.png`. Stylized low-poly, chunky shapes, no realistic textures. Timber-frame and stone cottages, forge, palisade, fenced garden, dog companion. Dusk palette: warm lantern/fire orange inside the village vs cool purple sky and misty dark pines outside. Protect the warm-inside, cold-outside contrast. Placeholder block art should already use this palette and lighting.
+
+## Settled rules (Nick, 2026-12-09)
+- Plain materials auto-deposit to the shared village stockpile from anywhere; unique items go to a personal bag; shared chests for pooling.
+- Building is forgiving like Palworld: no structural collapse, beasts never damage the village. The village is always safe.
+- Everyone starts with crude stone tools.
+- Full design bible lives in a Claude Doc; Claude keeps docs/ in sync.
