@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Runs in the source project and from an external script against the actual Windows release.
+# Runs the production menu in one isolated source-project process.
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -52,9 +52,5 @@ func run() -> void:
 		quit(1)
 		return
 	scene.get_node("%Leave").pressed.emit()
-	var evidence := OS.get_environment("HV_STEAM_PROBE_RESULT")
-	if not evidence.is_empty():
-		var file := FileAccess.open(evidence, FileAccess.WRITE)
-		file.store_line("Native Steam present; offline host and join recovered; local ENet host opened and closed.")
 	print("PASS: native GodotSteam socket API present; online host and join show the sign-in message; local host opens and closes in the same process.")
 	quit(0)

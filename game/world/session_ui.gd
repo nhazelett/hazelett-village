@@ -40,6 +40,14 @@ func _ready() -> void:
 			_host()
 		else:
 			_join(true)
+	elif SessionLog.arguments.steam_host or not SessionLog.arguments.steam_join.is_empty():
+		%Transport.select(1)
+		_select_transport(1)
+		if SessionLog.arguments.steam_host:
+			_host()
+		else:
+			address_field.text = SessionLog.arguments.steam_join
+			_join(false)
 
 
 func _remember_name() -> void:

@@ -202,17 +202,16 @@ jobs:
         shell: pwsh
         run: |
           $env:APPDATA = Join-Path $env:RUNNER_TEMP steam-offline-profile
-          $env:HV_STEAM_PROBE_PROFILE = $env:APPDATA
-          $probe = (Resolve-Path tests/network/steam_offline.gd).Path
-          $out = (Resolve-Path build/logs).Path
-          $env:HV_STEAM_PROBE_RESULT = Join-Path $out steam-export-result.txt
-          Push-Location build
-          try {
-            $process = Start-Process -FilePath '.\Hazelett Village.exe' -ArgumentList @('--headless','--script',('"{0}"' -f $probe),'--','--session=steam-offline') -PassThru -WindowStyle Hidden -RedirectStandardOutput "$out/steam-offline.stdout" -RedirectStandardError "$out/steam-offline.stderr"
-            if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Steam check timed out' }
-            Get-Content "$out/steam-offline.stdout", "$out/steam-offline.stderr"
-            if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $env:HV_STEAM_PROBE_RESULT)) { throw 'Exported Steam check failed' }
-          } finally { Pop-Location }
+          $game = (Resolve-Path 'build/Hazelett Village.exe').Path
+          foreach ($case in @(@('host','--steam-host'), @('join','--steam-join=76561198000000001'))) {
+            $session = "2000-offline-steam-$($case[0])"
+            $arguments = @('--headless','--max-fps','60','--quit-after','100','--',"--session=$session",$case[1])
+            $process = Start-Process -FilePath $game -WorkingDirectory (Resolve-Path build).Path -ArgumentList $arguments -PassThru -WindowStyle Hidden
+            if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Steam $($case[0]) timed out" }
+            $log = Get-Content -LiteralPath "build/logs/$session/instance-1.log" -Raw
+            $log
+            if ($process.ExitCode -ne 0 -or $log -notmatch 'Steam initialization failed' -or $log -notmatch 'Open Steam, sign in' -or $log -notmatch 'Shutdown' -or $log -match '\[ERROR\]') { throw "Exported Steam $($case[0]) check failed" }
+          }
 
       - name: Attach Windows launch log
         if: always()

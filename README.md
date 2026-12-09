@@ -24,6 +24,8 @@ Each Play starts a new log session. Rejoining appends to that player's existing 
 
 Both players open Steam, sign in on separate accounts, and start the game. Choose **Online with Steam** from the menu. The host chooses **Host Online**, presses Esc, and copies the 17-digit Steam ID from the pause menu. The friend enters that ID and chooses **Join**. Local launchers continue to use loopback. Until Steam identity lands in M2.3, online guests use the first free numbered online slot. Local characters keep their own save records. For this test, rejoin in the same order to resume the same characters.
 
+For a direct two-PC test, the executable also accepts `-- --steam-host` or `-- --steam-join=HOST_STEAM_ID`. These use the same menu actions.
+
 The game uses GodotSteam 4.24 (Steamworks 1.65), the Godot 4.4+ GDExtension, with the standard Godot export templates. The installer pins the exact revision linked by the official listing. The Spacewar app ID is set in `NetTransport.STEAM_APP_ID`. [Official Godot listing](https://godotengine.org/asset-library/asset/2445) · [GodotSteam on Codeberg](https://codeberg.org/godotsteam/godotsteam)
 
 ## The family world
