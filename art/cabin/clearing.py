@@ -9,10 +9,15 @@ def lantern(m,hanging):
         m.beam((0,-.03,.29),(0,-.17,.29),.032,.032,"iron",sides=6)
         top,zc=-.17,.29
     else:
-        m.beam((0,0,0),(0,1.12,0),.153,.15,"chestnut",taper=.91)
-        m.beam((0,.015,0),(0,.225,0),.167,.167,"weathered")
-        m.slab((0,1.097,0),(.17,.04,.17),"iron")
-        top,zc=1.635,0
+        m.beam((-.035,0,0),(-.035,1.105,0),.098,.14,"chestnut",taper=.95)
+        m.beam((-.026,0,0),(-.026,.21,0),.118,.162,"weathered")
+        m.beam((-.035,1.08,0),(-.136,1.26,0),.080,.09,"chestnut")
+        m.beam((-.136,1.23,0),(-.136,1.63,0),.084,.105,"honey")
+        m.beam((-.177,1.604,0),(.164,1.604,0),.085,.072,"honey")
+        m.beam((-.126,1.39,0),(.013,1.57,0),.044,.048,"chestnut")
+        m.beam((.047,1.57,0),(.047,1.49,0),.022,.023,"iron",sides=6)
+        top,zc=1.49,0
+    start=len(m.faces)
     def tier(h,r):
         return [(r*math.cos(math.pi/4+i*math.pi/2),h,zc-r*math.sin(math.pi/4+i*math.pi/2)) for i in range(4)]
     uv=[(0,0),(1,0),(1,1),(0,1)]
@@ -23,6 +28,12 @@ def lantern(m,hanging):
         m.beam(tier(lower+.058,.191)[i],tier(top-.143,.223)[i],.024,.023,"iron",cap="steel",sides=4)
     m.rings([tier(top-.15,.25),tier(top-.121,.25),tier(top-.037,.09),tier(top-.018,.045)],["iron","steel","iron","iron"],"brass",uv)
     m.beam((0,top-.04,zc),(0,top,zc),.045,.045,"brass",sides=6)
+    for side in [-1,1]:
+        m.slab((0,top-.32,zc+side*.124),(.264,.019,.014),"brass")
+    if not hanging:
+        for i in range(start,len(m.faces)):
+            pts,uv,glow=m.faces[i]
+            m.faces[i]=([(x*.73+.047,top+(y-top)*.77,z*.79) for x,y,z in pts],uv,glow)
 
 def notice_board(m):
     for x in [-.90,.90]:
@@ -65,3 +76,12 @@ def hearth(m):
     for i in range(5):
         angle=i*2.399
         m.beam((.34*math.cos(angle),.14,.34*math.sin(angle)),(.12*math.cos(angle),.25,.12*math.sin(angle)),.14,.13,"coals",cap="coals",sides=5)
+
+def flame(m):
+    # Faceted, curling tongues are animated about their individual bases in Godot.
+    from math import cos,sin,tau
+    def level(x,y,z,r):
+        return [(x+r*cos(i*tau/5),y,z-r*.78*sin(i*tau/5)) for i in range(5)]
+    rings=[level(0,-.50,0,.076),level(-.032,-.31,0,.18),level(.055,-.04,.008,.118),
+           level(.043,.16,-.01,.058),level(.19,.50,.014,.005)]
+    m.rings(rings,["glass","coals","glass","light","glass"],"coals",[(.5+.45*cos(i*tau/5),.5+.45*sin(i*tau/5)) for i in range(5)])

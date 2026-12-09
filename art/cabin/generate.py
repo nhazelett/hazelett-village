@@ -20,7 +20,7 @@ def make_models():
         "lantern":lambda m:v.lantern(m,False), "hanging_lantern":lambda m:v.lantern(m,True),
         "request_board":v.notice_board, "stockpile":lambda m:c.crate(m,1.16,.86,.9,True),
         "supply_log":lambda m:m.beam((0,0,-.26),(0,0,.26),.17,.17,c.BARK,sides=8),
-        "supply_stone":lambda m:m.stone((0,0,0),(.205,.175,.208),11,"granite"), "campfire":v.hearth}
+        "supply_stone":lambda m:m.stone((0,0,0),(.205,.175,.208),11,"granite"), "campfire":v.hearth, "flame":v.flame}
     for name,build in definitions.items():
         model=Model()
         build(model)
@@ -41,7 +41,7 @@ def material(name,img,glow):
     if glow:
         socket=bsdf.inputs.get("Emission Color") or bsdf.inputs["Emission"]
         mat.node_tree.links.new(texture.outputs["Color"],socket)
-        bsdf.inputs["Emission Strength"].default_value=.95
+        bsdf.inputs["Emission Strength"].default_value=.42
     return mat
 
 def export(out):

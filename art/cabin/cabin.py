@@ -30,7 +30,7 @@ def logwall(m,kind):
             if right-left<.5:
                 m.slab(((left+right)/2,y,0),(right-left,.336,2*dz),"bark")
             else:
-                m.beam((left,y,0),(right,y,0),2*dz,.348,BARK,cap="old_end",sides=8,twist=math.pi/8)
+                m.beam((left,y,0),(right,y,0),2*dz,.375,BARK,cap="old_end",sides=8,twist=math.pi/8)
         for sign in [-1,1]:
             x=sign*(.855+(i%2)*.008)
             m.beam((x,y,-dz-.006),(x,y,dz+.006),.282,.319,"bark",sides=9,twist=.11*i)
@@ -39,6 +39,8 @@ def logwall(m,kind):
             m.slab((x,1.04,0),(.055,2.08,.171),"honey")
         m.slab((0,2.105,0),(1.35,.10,.17),"edge")
     if kind=="window":
+        for y in [.768,1.959]:
+            m.slab((0,y,0),(1.2,.195,.138),"bark")
         for z in [-.078,.078]:
             for y in [.862,1.865]:
                 m.slab((0,y,z),(1.36,.11,.04),"honey")
@@ -51,7 +53,8 @@ def logwall(m,kind):
                     m.slab((sign*(.61+j*.10),1.365,z*1.17),(.099,.85,.045),["honey","cedar"][j])
                 for y in [1.06,1.67]:
                     m.slab((sign*.66,y,z*1.36),(.217,.065,.024),"iron")
-        m.slab((0,1.36,0),(1.07,.96,.013),"glass")
+        pane=[(-.535,.88,0),(.535,.88,0),(.535,1.84,0),(-.535,1.84,0)]
+        m.face(pane,"glass"); m.face(pane[::-1],"glass")
 
 def door(m,opened):
     for i in range(6):
@@ -77,10 +80,21 @@ def roof(m):
         for i,(a,b) in enumerate(zip(cuts,cuts[1:])):
             low=-1+row*.50 + (.014*((i*7+row)%4) if row else .009*(i%3))
             high=min(.997,-.44+row*.50)
-            mid=(high+low)/2
-            m.slab(((a+b)/2,.5+mid*.5+.026+.013*row,mid),(b-a-.008,.052,(high-low)*1.118),shades[(i*3+row*2)%len(shades)],pitch)
-            if (i+row*3)%7==2:
-                m.slab((a+.053,.5+low*.5+.061+.013*row,low+.06),(.077,.010,.118),"moss",pitch)
+            a+=.004; b-=.004
+            notch=.025+.012*((i*3+row)%4)
+            outline=[(a,low+notch),(a+.031,low),(b-.028,low+.009*(i%3)),(b,low+.031),(b,high),(a,high)]
+            top=[(x,.5+z*.5+.079+.009*row-.051*(z-low),z) for x,z in outline]
+            bottom=[(x,y-.069,z) for x,y,z in top]
+            uv=[((z-low)/(high-low),(x-a)/(b-a)) for x,z in outline]
+            tone=shades[(i*3+row*2)%len(shades)]
+            m.face(top[::-1],tone,uv[::-1]); m.face(bottom,"umber",uv)
+            for k in range(6):
+                j=(k+1)%6
+                m.face([bottom[k],bottom[j],top[j],top[k]][::-1],"old_end" if k in (0,1,2) else "bark")
+            if (i+row*3)%5==2:
+                z=low+.084
+                y=.5+z*.5+.082+.009*row-.051*(z-low)
+                m.slab((a+.064,y,z),(.085,.009,.123),"moss",pitch)
     for side in [-1,1]:
         x=side*.978
         m.beam((x,.02,-.987),(x,1.005,.985),.041,.115,"honey")

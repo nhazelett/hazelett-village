@@ -10,7 +10,7 @@ SWATCHES = {
     "end": "#c99360", "old_end": "#a97c52", "moss": "#707246", "shadow": "#513a30",
     "iron": "#45413e", "steel": "#77706a", "brass": "#b68a46", "rope": "#a58358",
     "stone": "#807b78", "granite": "#99918a", "slate": "#66676a", "char": "#413a39",
-    "paper": "#d3b788", "paper2": "#e1c99a", "ink": "#876843", "glass": "#ffbc56",
+    "paper": "#d3b788", "paper2": "#e1c99a", "ink": "#876843", "glass": "#ed9f42",
     "light": "#ffe19a", "coals": "#c2562f", "grass": "#7c804c", "soot": "#362c29",
     "shake": "#ac805e", "weathered": "#917159", "darkwood": "#795239", "ochre": "#bb8a61",
 }
@@ -52,7 +52,7 @@ def write_palette(path):
                 if rad>.22 and abs(math.sin(angle*1.5+rad*.8))<.036:
                     value -= 34
             elif name in ("glass","light"):
-                value = 10*math.sin(v*math.pi) + 16*(1-v)
+                value = 12*math.sin(v*math.pi) + 12*(1-v) - 17*abs(u-.48)
             else:
                 value = 2.6*math.sin(u*6+v*3+idx)
             row.extend(max(0,min(255,round(c+value))) for c in color)
