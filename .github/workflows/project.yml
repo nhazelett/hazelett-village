@@ -9,10 +9,57 @@ permissions:
   contents: read
 
 jobs:
+  front-door:
+    name: Player cards, first visits and title screen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Import the village and front door probes
+        run: |
+          mkdir -p logs/front-door game/tests/network
+          cp tests/network/{front_door_capture,homestead_family}.{gd,tscn} game/tests/network/
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import 2>&1 | tee logs/front-door/import.log
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/front-door/import.log; then exit 1; fi
+      - name: Claim colors across a live edit, late join and restart
+        shell: bash
+        run: |
+          python3 tools/verify_front_door_family.py --output "$RUNNER_TEMP/front-door-family" | tee logs/front-door/family.log
+      - name: Open the title, player card and both settings menus with the mouse
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/title-profile"
+          export HV_A12_CAPTURES="$GITHUB_WORKSPACE/logs/front-door"
+          mkdir -p "$XDG_DATA_HOME"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --path game res://tests/network/front_door_capture.tscn \
+            -- --instance=1 --session=front-door 2>&1 | tee logs/front-door/menu.log
+          grep -Fq 'FRONT_DOOR errors=0' logs/front-door/menu.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/local-card-profile"
+          mkdir -p "$XDG_DATA_HOME"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --path game res://tests/network/front_door_capture.tscn \
+            -- --autojoin --instance=1 --session=local-card 2>&1 | tee logs/front-door/local-card.log
+          grep -Fq 'LOCAL_CARD errors=0' logs/front-door/local-card.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: front-door-screens-and-verification
+          path: logs/front-door
+
   test-and-export:
     name: Headless tests and Windows x64 export
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Software rendering of the two 300-frame village benchmarks can take over 15 minutes.
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -170,7 +217,8 @@ jobs:
     name: Launch two and eight exported copies on Windows
     needs: test-and-export
     runs-on: windows-2022
-    timeout-minutes: 10
+    # The updater extracts the full game with eight rendered Windows copies open.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

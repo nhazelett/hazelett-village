@@ -1,0 +1,210 @@
+extends ColorRect
+const Style = preload("res://ui/village_theme.gd")
+const Slots = preload("res://network/player_slots.gd")
+const COLORS := ["Terracotta","Sky","Sage","Honey","Lilac","Turquoise","Cream","Rose"]
+signal card_saved(label: String,shade: int)
+signal closed
+var page := ""
+var selection := 1
+var name_field := LineEdit.new()
+var frame := PanelContainer.new()
+var card := VBoxContainer.new()
+var settings := VBoxContainer.new()
+var heading := Label.new()
+var swatches := []
+var color_name := Label.new()
+var inputs := {}
+var indicators := {}
+var apply_card: Button
+var _original_name := ""
+var _return_to_settings := false
+var _loading := false
+
+func _ready() -> void:
+	color = Color("#0e1613ae")
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(frame)
+	frame.add_theme_stylebox_override("panel",Style.box(Color("#202d26"),Color("#968667"),13))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	frame.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation",10)
+	scroll.add_child(column)
+	heading.add_theme_font_override("font",Style.FACE)
+	heading.add_theme_font_size_override("font_size",40)
+	heading.modulate = Style.GOLD
+	column.add_child(heading)
+	for content in [card,settings]:
+		column.add_child(content)
+		content.add_theme_constant_override("separation",9)
+	_make_card()
+	_make_settings()
+	resized.connect(_layout)
+	hide()
+
+func _layout() -> void:
+	var width := minf(460,size.x-22)
+	var height := minf(495 if page=="settings" else 355,size.y-26)
+	frame.position = ((size-Vector2(width,height))*.5).floor()
+	frame.size = Vector2(width,height)
+
+func label(parent: Control,words: String) -> Label:
+	var value := Label.new()
+	value.text = words
+	value.modulate = Style.CREAM
+	parent.add_child(value)
+	return value
+
+func button(parent: Control,words: String,action: Callable,primary := false) -> Button:
+	var node := Button.new()
+	node.text = words
+	Style.button(node,primary)
+	node.pressed.connect(action)
+	parent.add_child(node)
+	return node
+
+func _make_card() -> void:
+	label(card,"Your name")
+	card.add_child(name_field)
+	name_field.name = "PlayerName"
+	name_field.owner = owner
+	name_field.unique_name_in_owner = true
+	name_field.max_length = 24
+	name_field.placeholder_text = "Enter your name"
+	name_field.custom_minimum_size.y = 42
+	name_field.add_theme_font_size_override("font_size",20)
+	name_field.text_changed.connect(func(value): apply_card.disabled = value.strip_edges().is_empty())
+	card.add_child(color_name)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",7)
+	card.add_child(grid)
+	for i in Slots.count():
+		var swatch := Button.new()
+		swatch.tooltip_text = COLORS[i]
+		swatch.accessibility_name = COLORS[i]
+		swatch.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		swatch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		swatch.custom_minimum_size.y = 38
+		swatch.pressed.connect(_select.bind(i+1))
+		grid.add_child(swatch)
+		swatches.append(swatch)
+	var actions := HBoxContainer.new()
+	card.add_child(actions)
+	button(actions,"Back",back)
+	apply_card = button(actions,"Save player card",_save_card,true)
+	apply_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_field.text_submitted.connect(func(_s): _save_card())
+
+func _select(shade: int) -> void:
+	selection = clampi(shade,1,Slots.count())
+	color_name.text = "Your color  ·  "+COLORS[selection-1]
+	color_name.modulate = Style.CREAM
+	for i in swatches.size():
+		var node: Button = swatches[i]
+		var fill := Slots.color_for(i+1)
+		for state in ["normal","pressed","hover","focus"]:
+			var border := Style.CREAM if i+1==selection or state in ["focus","hover"] else fill.darkened(.25)
+			var skin := Style.box(fill,border,6)
+			skin.set_border_width_all(3 if i+1==selection else 1)
+			node.add_theme_stylebox_override(state,skin)
+		for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+			node.add_theme_color_override(state, Style.INK)
+		node.add_theme_font_size_override("font_size", 21)
+		node.text = "✓" if i+1==selection else ""
+
+func open_card(shade: int,from_settings := false) -> void:
+	_original_name = name_field.text
+	_return_to_settings = from_settings
+	page = "card"
+	heading.text = "Your player card"
+	settings.hide()
+	card.show()
+	_select(shade)
+	apply_card.disabled = name_field.text.strip_edges().is_empty()
+	show()
+	_layout()
+	name_field.grab_focus()
+	name_field.select_all()
+
+func _save_card() -> void:
+	var player_name := name_field.text.strip_edges()
+	if player_name.is_empty():
+		return
+	name_field.text = player_name
+	card_saved.emit(player_name,selection)
+	if _return_to_settings:
+		open_settings()
+	else:
+		close_panel()
+
+func _make_settings() -> void:
+	button(settings,"Edit player card",func(): open_card(Preferences.requested_color if Preferences.requested_color > 0 else SessionLog.arguments.instance,true))
+	for item in [["sensitivity","Mouse sensitivity"],["invert_y","Invert mouse Y"],["master","Master volume"],
+			["music","Music"],["effects","Effects"],["fullscreen","Fullscreen"],["hint","Show controls hint"]]:
+		var key: String = item[0]
+		var row := HBoxContainer.new()
+		settings.add_child(row)
+		var caption := label(row,item[1])
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if Preferences.DEFAULTS[key] is bool:
+			var toggle := CheckButton.new()
+			toggle.accessibility_name = item[1]
+			row.add_child(toggle)
+			toggle.toggled.connect(func(on): _change(key,on))
+			inputs[key] = toggle
+		else:
+			var slider := HSlider.new()
+			slider.accessibility_name = item[1]
+			slider.custom_minimum_size = Vector2(132,32)
+			slider.min_value = .25 if key=="sensitivity" else 0.0
+			slider.max_value = 3.0 if key=="sensitivity" else 1.0
+			slider.step = .05
+			row.add_child(slider)
+			indicators[key] = label(row,"")
+			indicators[key].custom_minimum_size.x = 51
+			indicators[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			slider.value_changed.connect(func(value): _change(key,value))
+			inputs[key] = slider
+	button(settings,"Done",close_panel,true)
+
+func _change(key: String,value: Variant) -> void:
+	if indicators.has(key):
+		indicators[key].text = "%.2f×"%value if key=="sensitivity" else "%d%%"%roundi(value*100)
+	if not _loading:
+		Preferences.set_option(key,value)
+
+func open_settings() -> void:
+	page = "settings"
+	heading.text = "Settings"
+	card.hide()
+	settings.show()
+	_loading = true
+	for key: String in inputs:
+		var value: Variant = Preferences.values[key]
+		if inputs[key] is HSlider:
+			inputs[key].value = value
+			_change(key,value)
+		else:
+			inputs[key].button_pressed = value
+	_loading = false
+	show()
+	_layout()
+	settings.get_child(0).grab_focus()
+
+func back() -> void:
+	if page=="card":
+		name_field.text = _original_name
+	if page=="card" and _return_to_settings:
+		open_settings()
+	else:
+		close_panel()
+
+func close_panel() -> void:
+	page = ""
+	hide()
+	closed.emit()

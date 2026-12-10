@@ -21,6 +21,7 @@ script = ExtResource("visual")
 [node name="Model" parent="Settler" instance=ExtResource("model")]
 
 [node name="Footstep" type="AudioStreamPlayer3D" parent="."]
+bus = &"Effects"
 position = Vector3(0, -0.76, 0)
 unit_size = 2.0
 max_distance = 17.0

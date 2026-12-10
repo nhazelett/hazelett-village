@@ -4,7 +4,7 @@ extends Sprite3D
 var surface := SubViewport.new()
 var card := Panel.new()
 var caption := Label.new()
-var line := Label.new()
+var line := RichTextLabel.new()
 var tail := Polygon2D.new()
 
 func _ready() -> void:
@@ -32,13 +32,15 @@ func _ready() -> void:
 	caption.add_theme_font_size_override("font_size",20)
 	line.position = Vector2(16,36)
 	line.modulate = Color("#fff5df")
-	line.add_theme_font_size_override("font_size",29)
+	line.add_theme_font_size_override("normal_font_size",29)
+	line.scroll_active = false
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texture = surface.get_texture()
 	hide()
 
-func say(who: String, words: String) -> void:
-	var font := line.get_theme_font("font")
+func say(who: String, words: String,addressee := "",shade := "") -> void:
+	var font := line.get_theme_font("normal_font")
 	var width := clampf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,29).x + 6,155,455)
 	var height := ceilf(font.get_multiline_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,width,29).y) + 10
 	var size_in_pixels := Vector2i(ceili(width)+32,ceili(height)+48)
@@ -46,7 +48,16 @@ func say(who: String, words: String) -> void:
 	card.size = size_in_pixels
 	caption.text = {"bramble":"Old Bramble","clem":"Clem Dooley","mayor":"Mayor Barnaby Hale"}.get(who,who)
 	line.size = Vector2(width,height)
-	line.text = words
+	line.clear()
+	var index := words.find(addressee) if not addressee.is_empty() and Color.html_is_valid(shade) else -1
+	if index>=0:
+		line.add_text(words.left(index))
+		line.push_color(Color.html(shade).lightened(.25))
+		line.add_text(addressee)
+		line.pop()
+		line.add_text(words.substr(index+addressee.length()))
+	else:
+		line.add_text(words)
 	var x := size_in_pixels.x*.5
 	var y := float(size_in_pixels.y)
 	tail.polygon = PackedVector2Array([Vector2(x-9,y-1),Vector2(x+8,y-1),Vector2(x-3,y+12)])

@@ -229,7 +229,7 @@ Nick's idea and concept art: a tree by the bonfire that grows from a sapling int
 | nature/hearth_tree_3_mature.glb | Mature spreading oak (level 11) | meshy-t2.5 20k, 2k JPEG | 01a26164-5f8d-7005-a0c7-c1dcb9cf79c9 |
 | nature/hearth_tree_4_ancient.glb | Ancient umbrella oak with faint glowing teal veins, roots over mossy stones (level 16) | meshy-t2.5 30k, 2k JPEG | 01a26164-6591-7511-9573-4ebcbf9e68d3 |
 
-## Forest and rocks (A17, v0.4.10)
+## Forest and rocks (A17, v0.5.1)
 
 The painted forest that replaced the blocky procedural pines and boulders. Baked to meters at load by `game/world/nature_meshes.gd` (heights, widths and palette tints live there). References: `art/meshy/refs/forest_*_ref.jpg`, `rock_*_ref.jpg`, `bush_wild_ref.jpg`.
 

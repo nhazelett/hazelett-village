@@ -1,10 +1,19 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://world/session_ui.gd" id="1"]
 [ext_resource type="Script" path="res://world/ground.gd" id="2"]
 [ext_resource type="Script" path="res://world/forest.gd" id="3"]
 [ext_resource type="Script" path="res://world/placed_objects.gd" id="4"]
 [ext_resource type="PackedScene" path="res://world/clearing_light.tscn" id="5"]
+
+[ext_resource type="Script" path="res://ui/front_panels.gd" id="panels"]
+[ext_resource type="FontFile" path="res://ui/fonts/Caveat.ttf" id="face"]
+
+[sub_resource type="Shader" id="ShadeShader"]
+code = "shader_type canvas_item; void fragment(){float shadow=1.0-smoothstep(.12,.66,UV.x); float bottom=.12*pow(UV.y,3.0); COLOR=vec4(.045,.077,.066,clamp(.89*shadow+bottom,0.0,.94));}"
+
+[sub_resource type="ShaderMaterial" id="Shade"]
+shader = SubResource("ShadeShader")
 
 [node name="Village" type="Node"]
 script = ExtResource("1")
@@ -26,24 +35,69 @@ spawn_path = NodePath("../Players")
 [node name="Menu" type="Control" parent="."]
 anchor_right = 1.0
 anchor_bottom = 1.0
-[node name="Center" type="CenterContainer" parent="Menu"]
+
+[node name="Shade" type="ColorRect" parent="Menu"]
 anchor_right = 1.0
 anchor_bottom = 1.0
-[node name="Fields" type="VBoxContainer" parent="Menu/Center"]
+mouse_filter = 2
+material = SubResource("Shade")
+
+[node name="Scroll" type="ScrollContainer" parent="Menu"]
+anchor_bottom = 1.0
+offset_left = 46.0
+offset_right = 323.0
+offset_top = 24.0
+offset_bottom = -16.0
+horizontal_scroll_mode = 0
+
+[node name="Fields" type="VBoxContainer" parent="Menu/Scroll"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Menu/Scroll/Fields"]
+text = "Hazelett\nVillage"
+theme_override_fonts/font = ExtResource("face")
+theme_override_font_sizes/font_size = 84
+theme_override_constants/line_spacing = -34
+theme_override_colors/font_color = Color(0.98,0.89,0.68,1)
+
+[node name="Actions" type="VBoxContainer" parent="Menu/Scroll/Fields"]
+theme_override_constants/separation = 7
+
+[node name="Host" type="Button" parent="Menu/Scroll/Fields/Actions"]
+unique_name_in_owner = true
+text = "Play"
+custom_minimum_size = Vector2(0,40)
+
+[node name="Join" type="Button" parent="Menu/Scroll/Fields/Actions"]
+unique_name_in_owner = true
+text = "Join"
+custom_minimum_size = Vector2(0,40)
+
+[node name="Settings" type="Button" parent="Menu/Scroll/Fields/Actions"]
+unique_name_in_owner = true
+text = "Settings"
+custom_minimum_size = Vector2(0,40)
+
+[node name="Quit" type="Button" parent="Menu/Scroll/Fields/Actions"]
+unique_name_in_owner = true
+text = "Quit"
+custom_minimum_size = Vector2(0,40)
+
+[node name="More" type="Button" parent="Menu/Scroll/Fields"]
+unique_name_in_owner = true
+text = "More  ▾"
+flat = true
+mouse_default_cursor_shape = 2
+
+[node name="MoreOptions" type="VBoxContainer" parent="Menu/Scroll/Fields"]
+unique_name_in_owner = true
+visible = false
 theme_override_constants/separation = 6
 
-[node name="Heading" type="Label" parent="Menu/Center/Fields"]
-text = "Hazelett Village"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 28
-[node name="NameLabel" type="Label" parent="Menu/Center/Fields"]
-text = "Player name"
-[node name="PlayerName" type="LineEdit" parent="Menu/Center/Fields"]
-unique_name_in_owner = true
-max_length = 24
-[node name="Transport" type="OptionButton" parent="Menu/Center/Fields"]
+[node name="Transport" type="OptionButton" parent="Menu/Scroll/Fields/MoreOptions"]
 unique_name_in_owner = true
 selected = 0
 item_count = 2
@@ -51,33 +105,37 @@ popup/item_0/text = "Local play"
 popup/item_0/id = 0
 popup/item_1/text = "Online with Steam"
 popup/item_1/id = 1
-[node name="AddressLabel" type="Label" parent="Menu/Center/Fields"]
+
+[node name="AddressLabel" type="Label" parent="Menu/Scroll/Fields/MoreOptions"]
 unique_name_in_owner = true
 text = "Host address"
-[node name="Address" type="LineEdit" parent="Menu/Center/Fields"]
+
+[node name="Address" type="LineEdit" parent="Menu/Scroll/Fields/MoreOptions"]
 unique_name_in_owner = true
 text = "127.0.0.1"
-[node name="Actions" type="HBoxContainer" parent="Menu/Center/Fields"]
-[node name="Host" type="Button" parent="Menu/Center/Fields/Actions"]
+
+[node name="FreshWorld" type="Button" parent="Menu/Scroll/Fields/MoreOptions"]
 unique_name_in_owner = true
-size_flags_horizontal = 3
-text = "Host"
-[node name="Join" type="Button" parent="Menu/Center/Fields/Actions"]
+text = "Start a fresh world"
+
+[node name="CabinGallery" type="Button" parent="Menu/Scroll/Fields/MoreOptions"]
 unique_name_in_owner = true
-size_flags_horizontal = 3
-text = "Join"
-[node name="Quit" type="Button" parent="Menu/Center/Fields/Actions"]
-unique_name_in_owner = true
-size_flags_horizontal = 3
-text = "Quit"
-[node name="WorldScroll" type="ScrollContainer" parent="Menu/Center/Fields"]
+text = "Cabin kit gallery"
+
+[node name="WorldScroll" type="ScrollContainer" parent="Menu/Scroll/Fields"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(0, 105)
+custom_minimum_size = Vector2(0,90)
 horizontal_scroll_mode = 0
-[node name="WorldList" type="VBoxContainer" parent="Menu/Center/Fields/WorldScroll"]
+
+[node name="WorldList" type="VBoxContainer" parent="Menu/Scroll/Fields/WorldScroll"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
+
+[node name="Status" type="Label" parent="Menu/Scroll/Fields"]
+unique_name_in_owner = true
+autowrap_mode = 3
+
 [node name="SwitchWorld" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
 title = "Join your friend?"
@@ -90,17 +148,6 @@ dialog_text = "Move your current village, builds and progress to a dated backup 
 ok_button_text = "Back up and start"
 cancel_button_text = "Keep my world"
 exclusive = true
-[node name="FreshWorld" type="Button" parent="Menu/Center/Fields"]
-unique_name_in_owner = true
-text = "Start a fresh world"
-[node name="CabinGallery" type="Button" parent="Menu/Center/Fields"]
-unique_name_in_owner = true
-text = "Cabin kit gallery"
-
-[node name="Status" type="Label" parent="Menu/Center/Fields"]
-unique_name_in_owner = true
-autowrap_mode = 3
-
 [node name="Version" type="Label" parent="Menu"]
 unique_name_in_owner = true
 anchor_left = 1.0
@@ -137,8 +184,14 @@ theme_override_constants/outline_size = 3
 [node name="Notice" type="Label" parent="HUD/Messages"]
 unique_name_in_owner = true
 
-[node name="Pause" type="ColorRect" parent="."]
+[node name="HintLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Pause" type="CanvasLayer" parent="."]
+layer = 9
 visible = false
+
+[node name="Shade" type="ColorRect" parent="Pause"]
 anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.05, 0.05, 0.09, 0.66)
@@ -159,6 +212,18 @@ text = "Invite Steam friends"
 [node name="Resume" type="Button" parent="Pause/Center/Options"]
 unique_name_in_owner = true
 text = "Resume"
+[node name="PauseSettings" type="Button" parent="Pause/Center/Options"]
+unique_name_in_owner = true
+text = "Settings"
 [node name="Leave" type="Button" parent="Pause/Center/Options"]
 unique_name_in_owner = true
 text = "Quit to menu"
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 12
+
+[node name="FrontPanels" type="ColorRect" parent="Overlay"]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("panels")

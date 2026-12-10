@@ -1,4 +1,4 @@
-# A17: The world matches the cast (v0.4.10, coded by Claude)
+# A17: The world matches the cast (v0.5.1, coded by Claude)
 
 Nick picked this 2026-12-10: the Meshy characters, Hearth props and Hearth Tree are painted and detailed, but the forest, rocks, mountains and clouds were flat-shaded procedural shapes. This pass brings the world up to the cast.
 

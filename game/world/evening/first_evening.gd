@@ -130,7 +130,11 @@ func _say(speaker: String, lines: Array, facts := {}) -> void:
 	for line: String in lines:
 		var rendered := line.format(facts)
 		if "{" not in rendered:
-			speech.append({"speaker":speaker, "text":rendered})
+			var entry := {"speaker":speaker,"text":rendered}
+			if "{name}" in line and facts.has("name"):
+				entry.addressee = facts.name
+				entry.color = facts.get("color","")
+			speech.append(entry)
 
 func _log(actor: String, verb: String, target: String, pos: Array, sector: int, info := {}) -> void:
 	var details := {"chain":chain.id, "sector":sector}

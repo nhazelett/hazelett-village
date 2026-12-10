@@ -120,6 +120,7 @@ func _prepare_arrival() -> void:
 	wagon = Wagon.new()
 	add_child(wagon)
 	snoring = AudioStreamPlayer3D.new()
+	snoring.bus = &"Effects"
 	wagon.add_child(snoring)
 	snoring.position = Vector3(0,1,-.7)
 	snoring.max_distance = 13
@@ -432,8 +433,8 @@ func changed(lines: Array, arrival: bool) -> void:
 	queue.append_array(lines)
 	refresh()
 
-func _say(speaker: String, line: String) -> void:
-	bubble.say(speaker,line)
+func _say(speaker: String, line: String,addressee := "",shade := "") -> void:
+	bubble.say(speaker,line,addressee,shade)
 	bubble_time = clampf(1.25+line.length()*.041,2.2,6.0)
 	bubble.show()
 
@@ -536,6 +537,7 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 			board_open = true
 			board_panel.show()
 			var bell := AudioStreamPlayer3D.new()
+			bell.bus = &"Effects"
 			board.add_child(bell)
 			bell.stream = preload("res://world/camp_sounds.gd").harvest("pickup")
 			bell.finished.connect(bell.queue_free)
@@ -572,7 +574,7 @@ func _process(delta: float) -> void:
 			bubble.hide()
 		else:
 			var entry: Dictionary = queue.pop_front()
-			_say(entry.speaker,entry.text)
+			_say(entry.speaker,entry.text,entry.get("addressee",""),entry.get("color",""))
 	if bubble.visible:
 		if bubble.get_meta("speaker") == "mayor" and morning:
 			bubble.position = morning.mayor.position + Vector3.UP*1.95
