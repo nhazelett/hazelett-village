@@ -10,6 +10,7 @@ signal object_event(event: Dictionary)
 signal gather_event(event: Dictionary)
 signal evening_changed(lines: Array, arrival: bool)
 const Evening = preload("res://world/evening/first_evening.gd")
+const Nights = preload("res://world/evening/hearth_nights.gd")
 var evening := Evening.new()
 const Morning = Evening.Morning
 var welcome_live := false
@@ -1142,6 +1143,10 @@ func nearby_speaker(at: Vector3, identity := "") -> String:
 		var site := evening.position_of(who)
 		if site.is_empty():
 			continue
+		if who != "board" and evening.data.town.welcomed:
+			# A16: Bramble and Clem keep a day/night rhythm after the welcome.
+			var spot: Vector2 = Nights.live(who, evening, registry, evening_time()).pos
+			site = [spot.x, spot.y]
 		var p := Evening.Home.point(site) + Vector3.UP*.9
 		var gap := at.distance_to(p)
 		if gap < distance:

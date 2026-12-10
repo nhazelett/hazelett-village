@@ -1,0 +1,9 @@
+{
+  "note": "The Hearth fire pit grows with the Hearth level. Each stage shows from its from_level until a later stage takes over, so an in-between upgrade is just one more row. width = ground footprint in meters; fire_y lifts the flames to sit on the logs; fire_scale sizes flames, sparks and embers; collider = radius players bump into.",
+  "stages": [
+    {"id": "dying", "from_level": 1, "model": "res://art/meshy/decor/hearth_pit_1_dying.glb", "width": 2.0, "fire_y": 0.0, "fire_scale": 0.8, "collider": 1.0},
+    {"id": "ring", "from_level": 2, "model": "res://art/meshy/decor/hearth_pit_2_ring.glb", "width": 2.3, "fire_y": 0.1, "fire_scale": 1.0, "collider": 1.15},
+    {"id": "village", "from_level": 6, "model": "res://art/meshy/decor/hearth_pit_3_village.glb", "width": 3.0, "fire_y": 0.3, "fire_scale": 1.3, "collider": 1.5},
+    {"id": "runes", "from_level": 16, "model": "res://art/meshy/decor/hearth_pit_4_runes.glb", "width": 3.6, "fire_y": 0.22, "fire_scale": 1.3, "collider": 1.25}
+  ]
+}
