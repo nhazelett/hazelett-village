@@ -10,6 +10,9 @@ const DATA_PATH := "res://world/data/hearth_decor.json"
 var level := 0
 var _shown := {}
 var _floaters: Array[Node3D] = []
+var tree_stage := ""
+var _tree: Node3D
+var _tree_lights: Node3D
 var _clock := 0.0
 
 
@@ -54,6 +57,7 @@ func show_level(hearth_level: int) -> void:
 		elif not complete and _shown.has(key):
 			_shown[key].queue_free()
 			_shown.erase(key)
+	_grow_tree(catalog.get("tree", {}))
 	for f in _floaters:
 		f.queue_free()
 	_floaters.clear()
@@ -238,3 +242,104 @@ func _process(delta: float) -> void:
 		var f := _floaters[i]
 		f.position.y = float(f.get_meta("base_y")) + sin(_clock * .5 + i) * .25
 		f.rotation.y += delta * .1
+
+
+## The Hearth Tree stage and height for a level ({} before it is planted).
+static func tree_for(hearth_level: int, tree: Dictionary) -> Dictionary:
+	var stages: Array = tree.get("stages", [])
+	for i in range(stages.size() - 1, -1, -1):
+		var stage: Dictionary = stages[i]
+		if hearth_level < int(stage.from_level):
+			continue
+		var last := int(stage.get("until", int(stages[i + 1].from_level) - 1 if i + 1 < stages.size() else stage.from_level))
+		var t := clampf(float(hearth_level - int(stage.from_level)) / maxf(1.0, float(last - int(stage.from_level))), 0.0, 1.0)
+		var result := stage.duplicate()
+		result.size = lerpf(float(stage.height[0]), float(stage.height[1]), t)
+		return result
+	return {}
+
+
+func _grow_tree(tree: Dictionary) -> void:
+	var stage := tree_for(level, tree)
+	if stage.is_empty():
+		if _tree:
+			_tree.queue_free()
+			_tree = null
+		tree_stage = ""
+		return
+	var at := Vector2(tree.pos[0], tree.pos[1])
+	if stage.id != tree_stage:
+		tree_stage = stage.id
+		if _tree:
+			remove_child(_tree) # free the name for the new stage right away
+			_tree.queue_free()
+		_tree = Node3D.new()
+		_tree.name = "HearthTree"
+		var model := Meshy.fit(load(stage.model), 1.0)
+		model.name = "Model"
+		_tree.add_child(model)
+		var body := StaticBody3D.new()
+		var hit := CollisionShape3D.new()
+		var trunk := CylinderShape3D.new()
+		trunk.radius = float(stage.solid)
+		trunk.height = 2.5
+		hit.shape = trunk
+		hit.position.y = 1.25
+		body.add_child(hit)
+		_tree.add_child(body)
+		_tree.position = _ground(at)
+		_tree.rotation.y = deg_to_rad(float(tree.get("yaw", 0)))
+		add_child(_tree)
+		_tree_lights = null
+	# Grow the model only; the trunk collider stays human-sized.
+	var model_node := _tree.get_node("Model") as Node3D
+	model_node.scale = Vector3.ONE * float(stage.size)
+	_hang_lanterns(tree.get("lanterns", {}), float(stage.size), stage.get("canopy", [.42, .42, .5]))
+
+
+## Little warm lights hung under the canopy, more each level.
+func _hang_lanterns(spec: Dictionary, height: float, canopy: Array) -> void:
+	if _tree_lights:
+		_tree_lights.get_parent().remove_child(_tree_lights)
+		_tree_lights.queue_free()
+		_tree_lights = null
+	if spec.is_empty() or level < int(spec.from_level) or height < 4.0:
+		return
+	var count := mini(int(spec.max), (level - int(spec.from_level) + 1) * int(spec.per_level))
+	_tree_lights = Node3D.new()
+	_tree_lights.name = "TreeLanterns"
+	var glow := preload("res://world/sky/ambient_life.gd")
+	var bulb := glow.dot_mesh(.24, glow.glow_material(Color(3.0, 1.8, .7)))
+	var cord := BoxMesh.new()
+	cord.size = Vector3(.012, 1.0, .012)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("3a2e24")
+	cord.material = dark
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	# canopy = [reach along the model's wide side, reach across it, underside]
+	# as fractions of the tree's height.
+	var reach := height * float(canopy[0])
+	for i in count:
+		var angle := rng.randf() * TAU
+		var r := sqrt(rng.randf_range(.12, 1.0))
+		var hang := rng.randf_range(.5, 1.4)
+		var top := height * (float(canopy[2]) + .08 * (1.0 - r))
+		var p := Vector3(cos(angle) * r * reach, top - hang, sin(angle) * r * height * float(canopy[1]))
+		var light := MeshInstance3D.new()
+		light.mesh = bulb
+		light.position = p
+		_tree_lights.add_child(light)
+		var string := MeshInstance3D.new()
+		string.mesh = cord
+		string.scale.y = hang
+		string.position = p + Vector3.UP * hang * .5
+		_tree_lights.add_child(string)
+	if count >= 6:
+		var warm := OmniLight3D.new()
+		warm.light_color = Color("#ffc47f")
+		warm.light_energy = .8 + count * .02
+		warm.omni_range = reach * 1.4
+		warm.position = Vector3(0, height * .42, 0)
+		_tree_lights.add_child(warm)
+	_tree.add_child(_tree_lights)

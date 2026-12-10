@@ -57,6 +57,41 @@
    6,
    4,
    2.2
+  ],
+  "stone01": [
+   -5.5,
+   -3.5,
+   1.1
+  ],
+  "stone03": [
+   -7.9,
+   -6.2,
+   1.0
+  ],
+  "stone04": [
+   5.9,
+   -10.5,
+   1.0
+  ],
+  "stone05": [
+   6.8,
+   -9.5,
+   1.0
+  ],
+  "stone06": [
+   9.6,
+   -7.9,
+   1.0
+  ],
+  "stone07": [
+   11.8,
+   4.2,
+   1.0
+  ],
+  "hearth_tree": [
+   -3.3,
+   8.9,
+   4.5
   ]
  },
  "pieces": [
@@ -64,8 +99,8 @@
    "id": "bench_e",
    "level": 2,
    "pos": [
-    -2.19,
-    2.8
+    -2.86,
+    3.17
    ],
    "clear": 0.6,
    "model": "res://art/meshy/decor/log_bench.glb",
@@ -77,8 +112,8 @@
    "id": "bench_w",
    "level": 2,
    "pos": [
-    -2.03,
-    -2.6
+    -2.55,
+    -2.84
    ],
    "clear": 0.6,
    "model": "res://art/meshy/decor/log_bench.glb",
@@ -102,8 +137,8 @@
    "id": "stump_table",
    "level": 3,
    "pos": [
-    -0.83,
-    -2.89
+    -0.85,
+    -2.99
    ],
    "clear": 0.55,
    "model": "res://art/meshy/decor/stump_table.glb",
@@ -115,8 +150,8 @@
    "id": "firewood",
    "level": 4,
    "pos": [
-    -3.15,
-    0.56
+    -3.39,
+    0.6
    ],
    "clear": 0.45,
    "model": "res://art/meshy/decor/firewood_stack.glb",
@@ -128,8 +163,8 @@
    "id": "lantern_n",
    "level": 4,
    "pos": [
-    -1.6,
-    5.6
+    1.6,
+    7.48
    ],
    "clear": 0.3,
    "model": "kit:lantern",
@@ -144,8 +179,8 @@
    "id": "lantern_e",
    "level": 4,
    "pos": [
-    5.6,
-    -2.2
+    7.99,
+    -3.14
    ],
    "clear": 0.3,
    "model": "kit:lantern",
@@ -160,8 +195,8 @@
    "id": "lantern_s",
    "level": 4,
    "pos": [
-    1.9,
-    -5.6
+    2.7,
+    -7.95
    ],
    "clear": 0.3,
    "model": "kit:lantern",
@@ -176,8 +211,8 @@
    "id": "lantern_w",
    "level": 4,
    "pos": [
-    -5.6,
-    1.5
+    -7.92,
+    2.12
    ],
    "clear": 0.3,
    "model": "kit:lantern",
@@ -228,60 +263,60 @@
    "id": "lights_ne",
    "level": 5,
    "pos": [
-    3.7,
-    5.4
+    7.06,
+    10.31
    ],
    "clear": 0.3,
-   "model": "pole:2.7",
+   "model": "pole:3.2",
    "face": "fire",
-   "anchor": 2.6,
+   "anchor": 3.05,
    "solid": 0.12
   },
   {
    "id": "lights_se",
    "level": 5,
    "pos": [
-    4.9,
-    -4.6
+    8.49,
+    -9.17
    ],
    "clear": 0.3,
-   "model": "pole:2.7",
+   "model": "pole:3.2",
    "face": "fire",
-   "anchor": 2.6,
+   "anchor": 3.05,
    "solid": 0.12
   },
   {
    "id": "lights_sw",
    "level": 5,
    "pos": [
-    -4.3,
-    -4.4
+    -8.73,
+    -8.94
    ],
    "clear": 0.3,
-   "model": "pole:2.7",
+   "model": "pole:3.2",
    "face": "fire",
-   "anchor": 2.6,
+   "anchor": 3.05,
    "solid": 0.12
   },
   {
    "id": "lights_nw",
    "level": 5,
    "pos": [
-    -5.0,
-    3.7
+    -10.04,
+    7.44
    ],
    "clear": 0.3,
-   "model": "pole:2.7",
+   "model": "pole:3.2",
    "face": "fire",
-   "anchor": 2.6,
+   "anchor": 3.05,
    "solid": 0.12
   },
   {
    "id": "jar_1",
    "level": 7,
    "pos": [
-    -2.9,
-    -1.95
+    -3.63,
+    -2.43
    ],
    "clear": 0.2,
    "model": "res://art/meshy/decor/firefly_jar.glb",
@@ -292,8 +327,8 @@
    "id": "jar_2",
    "level": 7,
    "pos": [
-    1.05,
-    3.0
+    0.9,
+    3.29
    ],
    "clear": 0.2,
    "model": "res://art/meshy/decor/firefly_jar.glb",
@@ -304,8 +339,8 @@
    "id": "flowers_1",
    "level": 8,
    "pos": [
-    -6.4,
-    -2.9
+    -9.42,
+    -4.27
    ],
    "clear": 0.55,
    "model": "res://art/meshy/decor/flower_bed.glb",
@@ -316,8 +351,8 @@
    "id": "flowers_2",
    "level": 8,
    "pos": [
-    -0.6,
-    -6.6
+    -0.87,
+    -9.61
    ],
    "clear": 0.55,
    "model": "res://art/meshy/decor/flower_bed.glb",
@@ -328,8 +363,8 @@
    "id": "flowers_3",
    "level": 8,
    "pos": [
-    -4.9,
-    5.6
+    -8.43,
+    8.36
    ],
    "clear": 0.55,
    "model": "res://art/meshy/decor/flower_bed.glb",
@@ -340,8 +375,8 @@
    "id": "flowers_4",
    "level": 8,
    "pos": [
-    6.6,
-    -4.2
+    9.9,
+    -6.3
    ],
    "clear": 0.55,
    "model": "res://art/meshy/decor/flower_bed.glb",
@@ -376,8 +411,8 @@
    "id": "hay_1",
    "level": 10,
    "pos": [
-    -6.3,
-    0.9
+    -9.09,
+    1.3
    ],
    "clear": 0.55,
    "model": "res://art/meshy/decor/hay_bale.glb",
@@ -389,8 +424,8 @@
    "id": "hay_2",
    "level": 10,
    "pos": [
-    3.4,
-    -6.3
+    4.93,
+    -9.13
    ],
    "clear": 0.55,
    "model": "res://art/meshy/decor/hay_bale.glb",
@@ -402,8 +437,8 @@
    "id": "blanket_1",
    "level": 10,
    "pos": [
-    -3.0,
-    -5.4
+    -4.3,
+    -7.75
    ],
    "clear": 0.7,
    "model": "res://art/meshy/decor/stargazing_blanket.glb",
@@ -414,8 +449,8 @@
    "id": "blanket_2",
    "level": 10,
    "pos": [
-    0.4,
-    6.4
+    1.9,
+    9.28
    ],
    "clear": 0.7,
    "model": "res://art/meshy/decor/stargazing_blanket.glb",
@@ -426,8 +461,8 @@
    "id": "feast_table",
    "level": 11,
    "pos": [
-    -7.6,
-    -5.6
+    -11.73,
+    -8.64
    ],
    "clear": 1.2,
    "model": "res://art/meshy/decor/feast_table.glb",
@@ -439,8 +474,8 @@
    "id": "story_chair",
    "level": 12,
    "pos": [
-    -3.35,
-    -3.2
+    -4.14,
+    -4.55
    ],
    "clear": 0.5,
    "model": "res://art/meshy/decor/storyteller_chair.glb",
@@ -452,8 +487,8 @@
    "id": "memory_board",
    "level": 13,
    "pos": [
-    -6.6,
-    3.5
+    -9.83,
+    5.21
    ],
    "clear": 0.6,
    "model": "res://art/meshy/decor/memory_board.glb",
@@ -465,8 +500,8 @@
    "id": "banner_bell",
    "level": 15,
    "pos": [
-    7.4,
-    -6.4
+    11.48,
+    -9.92
    ],
    "clear": 0.5,
    "model": "res://art/meshy/decor/banner_pole_bell.glb",
@@ -478,8 +513,8 @@
    "id": "wish_tree",
    "level": 17,
    "pos": [
-    -2.4,
-    7.9
+    1.6,
+    12.8
    ],
    "clear": 1.7,
    "model": "res://art/meshy/decor/wish_tree.glb",
@@ -491,8 +526,8 @@
    "id": "telescope",
    "level": 24,
    "pos": [
-    3.6,
-    8.0
+    5.5,
+    12.22
    ],
    "clear": 0.5,
    "model": "res://art/meshy/decor/telescope.glb",
@@ -503,18 +538,6 @@
  "strings": [
   {
    "level": 5,
-   "kind": "bunting",
-   "posts": [
-    "lights_ne",
-    "lights_se",
-    "lights_sw",
-    "lights_nw",
-    "lights_ne"
-   ],
-   "sag": 0.45
-  },
-  {
-   "level": 7,
    "kind": "bulbs",
    "posts": [
     "lights_ne",
@@ -523,8 +546,8 @@
     "lights_nw",
     "lights_ne"
    ],
-   "sag": 0.7,
-   "drop": 0.2
+   "sag": 0.8,
+   "drop": 0.15
   }
  ],
  "floaters": [
@@ -539,5 +562,85 @@
     10.0
    ]
   }
- ]
+ ],
+ "tree": {
+  "note": "The Hearth Tree: planted at level 2, grows a little every level and reaches over the fire. height = [at from_level, at the level before the next stage]. clear = root/trunk radius kept free of decor.",
+  "pos": [
+   -3.3,
+   8.9
+  ],
+  "yaw": -19,
+  "stages": [
+   {
+    "id": "sapling",
+    "from_level": 2,
+    "model": "res://art/meshy/nature/hearth_tree_1_sapling.glb",
+    "height": [
+     1.8,
+     2.6
+    ],
+    "clear": 0.7,
+    "solid": 0.12,
+    "canopy": [
+     0.3,
+     0.3,
+     0.6
+    ]
+   },
+   {
+    "id": "young",
+    "from_level": 6,
+    "model": "res://art/meshy/nature/hearth_tree_2_young.glb",
+    "height": [
+     5.0,
+     8.0
+    ],
+    "clear": 1.4,
+    "solid": 0.3,
+    "canopy": [
+     0.4,
+     0.3,
+     0.5
+    ]
+   },
+   {
+    "id": "mature",
+    "from_level": 11,
+    "model": "res://art/meshy/nature/hearth_tree_3_mature.glb",
+    "height": [
+     10.0,
+     13.5
+    ],
+    "clear": 3.0,
+    "solid": 0.6,
+    "canopy": [
+     0.6,
+     0.42,
+     0.5
+    ]
+   },
+   {
+    "id": "ancient",
+    "from_level": 16,
+    "model": "res://art/meshy/nature/hearth_tree_4_ancient.glb",
+    "height": [
+     18.0,
+     21.0
+    ],
+    "until": 25,
+    "clear": 4.5,
+    "solid": 1.0,
+    "canopy": [
+     0.72,
+     0.36,
+     0.47
+    ]
+   }
+  ],
+  "lanterns": {
+   "from_level": 7,
+   "per_level": 3,
+   "max": 36
+  }
+ }
 }

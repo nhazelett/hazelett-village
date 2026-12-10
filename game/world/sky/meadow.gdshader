@@ -5,7 +5,7 @@ shader_type spatial;
 uniform vec2 path_points[24];
 uniform int path_count = 0;
 uniform float path_width = 1.15;
-uniform float clearing_radius = 4.2;
+uniform float clearing_radius = 6.6;
 
 varying vec3 world_pos;
 

@@ -43,6 +43,12 @@ func run() -> void:
 		await get_tree().create_timer(2.0).timeout
 		await shot("area-%02d-dusk" % level,SkyCycle.dusk_look(),Vector3(-6.5,4.2,8.5),Vector3(0,.4,-.5),60)
 		await shot("area-%02d-night" % level,SkyCycle.night_look(0),Vector3(6.8,4.6,-1.2),Vector3(0,.5,.4),62)
+	# A15: the Hearth Tree growing over the fire, seen from the road side.
+	for level in [2,6,11,16,25]:
+		fire.set_hearth_level(level)
+		await get_tree().create_timer(2.0).timeout
+		await shot("tree-%02d-dusk" % level,SkyCycle.dusk_look(),Vector3(7.5,2.6,-7.5),Vector3(-2,4.5,5),70)
+		await shot("tree-%02d-night" % level,SkyCycle.night_look(0),Vector3(5.5,1.7,-6.5),Vector3(-2.5,3.8,7),68)
 	if OS.get_environment("HV_HEARTH_AREA_ONLY") != "":
 		get_tree().quit()
 		return

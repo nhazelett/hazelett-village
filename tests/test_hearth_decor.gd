@@ -59,5 +59,22 @@ func test_hearth_shows_decor_for_its_level() -> void:
 	assert_null(decor.get_node_or_null("kettle"))
 	hearth.set_hearth_level(7)
 	assert_not_null(decor.get_node_or_null("kettle"))
-	assert_not_null(decor.get_node_or_null("String-bunting"))
+	assert_null(decor.get_node_or_null("String-bunting"), "Nick: no flags")
 	assert_not_null(decor.get_node_or_null("String-bulbs"))
+	assert_eq(decor.tree_stage, "young")
+	assert_not_null(decor.get_node_or_null("HearthTree/TreeLanterns"))
+	hearth.set_hearth_level(16)
+	assert_eq(decor.tree_stage, "ancient")
+
+
+func test_hearth_tree_grows_every_level() -> void:
+	var tree: Dictionary = Decor.data().tree
+	assert_true(Decor.tree_for(1, tree).is_empty(), "planted at level 2")
+	assert_almost_eq(float(Decor.tree_for(2, tree).size), 1.8, .001)
+	var last := 0.0
+	for level in range(2, 26):
+		var stage := Decor.tree_for(level, tree)
+		assert_gt(float(stage.size), last, "taller at level %d" % level)
+		last = float(stage.size)
+		assert_true(ResourceLoader.exists(stage.model), stage.model)
+	assert_eq(Decor.tree_for(16, tree).id, "ancient")

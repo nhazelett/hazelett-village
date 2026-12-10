@@ -217,3 +217,14 @@ Missing pieces for the Hearth ladder (docs/hearth-levels.md levels 3 and 6). nan
 | decor/kettle_tripod.glb | Lashed-pole cooking tripod with chain and iron kettle (level 3) | ~2,500 | 01a2614f-89f8-72de-9dd3-58de13af775b |
 | decor/stump_table.glb | Sawn stump table with mismatched mugs and a little lantern (level 3) | ~3,000 | 01a2614f-8dcf-75ff-b419-40dd2e702719 |
 | decor/musician_seat.glb | Musician's carved seat (music note + leaf) with an empty instrument stand (level 6) | ~2,500 | 01a2614f-97dc-75f8-ab21-64420e0c96f8 |
+
+## The Hearth Tree (2026-12-10)
+
+Nick's idea and concept art: a tree by the bonfire that grows from a sapling into a giant whose canopy shelters the fire. Four stages, Nick approved the reference pictures (`art/meshy/refs/hearth_tree_*_ref.jpg`). Stages, heights and placement: `game/world/data/hearth_decor.json` (`tree`).
+
+| File | What | Model | Task id |
+|---|---|---|---|
+| nature/hearth_tree_1_sapling.glb | Oak sapling tied to a stake in a pebble ring (level 2) | meshy-t2 4k, 1k JPEG | 01a26164-5491-72d4-9d37-1439e2b85de6 |
+| nature/hearth_tree_2_young.glb | Young oak (level 6) | meshy-t2.5 10k, 1k JPEG | 01a26164-5976-7700-8d3e-75d0e118105c |
+| nature/hearth_tree_3_mature.glb | Mature spreading oak (level 11) | meshy-t2.5 20k, 2k JPEG | 01a26164-5f8d-7005-a0c7-c1dcb9cf79c9 |
+| nature/hearth_tree_4_ancient.glb | Ancient umbrella oak with faint glowing teal veins, roots over mossy stones (level 16) | meshy-t2.5 30k, 2k JPEG | 01a26164-6591-7511-9573-4ebcbf9e68d3 |
