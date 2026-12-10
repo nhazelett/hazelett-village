@@ -75,12 +75,7 @@ func test_whole_story_checks_enclosure_gate_and_unique_markers() -> void:
 	place("doorway",base+Vector3.BACK)
 	place("roof",base+Vector3.UP*2.4)
 	place("door",base+Vector3.BACK)
-	assert_eq(story.data.index,1,"Pre-acceptance floor is excluded")
-	var floor_id := place("floor",base+Vector3.RIGHT*4)
-	remove_piece(floor_id)
-	assert_eq(story.data.index,1)
-	place("floor",base)
-	assert_eq(story.data.index,2)
+	assert_eq(story.data.index,2,"The existing floor counts as soon as the cabin is complete")
 	assert_almost_eq(Registry.Build.point({"pos":story.data.spawn}),base+Vector3.UP*.94,Vector3.ONE*.001)
 	var garden := Story.Home.point(story.data.patch)
 	place("gate",garden+Vector3.RIGHT*4,PI/2)
@@ -94,6 +89,13 @@ func test_whole_story_checks_enclosure_gate_and_unique_markers() -> void:
 	assert_eq(story.data.index,3)
 	assert_eq(story.data.people.nick.items.seed_pouch,1)
 	var first := Story.Home.point(Story.chain.road[0])
+	place("lantern",Story.Home.point(story.road()[3])+Vector3.BACK*4)
+	assert_string_contains(story.data.feedback.reasons[0],"Lantern 4 of 6: not close enough.")
+	assert_eq(story.data.feedback.spots.size(),6)
+	story.apply({"actor":"nick","target":"","verb":"lantern_missed","pos":[72,0,8.5],
+		"details":{"piece":"lantern","sector":1}},world,family,time)
+	assert_string_contains(story.data.feedback.reasons[0],"Lantern 6 of 6: not close enough.")
+	assert_eq(story.data.amount,0)
 	var lamp := place("lantern",first)
 	place("lantern",first+Vector3.RIGHT)
 	assert_eq(story.data.amount,1)
@@ -244,3 +246,94 @@ func test_outside_village_only_active_road_lanterns_get_the_exception() -> void:
 	plan.pos[2] += 5
 	assert_false(NetTransport.road_permit(plan))
 	NetTransport.evening = net_story
+
+func test_one_roof_checklist_restore_and_minute_hint() -> void:
+	var p := Vector3(-14,.2,8)
+	for x in [0,2]:
+		for z in [0,2]:
+			place("floor",p+Vector3(x,0,z))
+	for x in [0,2]:
+		place("doorway" if x==0 else "window",p+Vector3(x,0,3))
+	place("door",p+Vector3(0,0,3))
+	for x in [-1,3]:
+		for z in [0,2]:
+			place("wall",p+Vector3(x,0,z),PI/2)
+	place("roof",p+Vector3.UP*2.4)
+	talk()
+	gather("wood",10)
+	var r: Dictionary = story.data.feedback
+	assert_eq([r.floors,r.walls,r.perimeter,r.door,r.roof],[4,6,8,true,1])
+	assert_has(r.reasons,"3 roof tiles missing.")
+	assert_has(r.reasons,"Wall gap on the north side.")
+	assert_eq(r.spots.filter(func(s):return s.kind=="roof").size(),3)
+	var copy := Story.new()
+	copy.data = JSON.parse_string(JSON.stringify(story.data))
+	story = copy
+	story.recheck(world,"nick",family,time,[0,0,0],1)
+	story.tick(time+59)
+	var hint := "Roof's got to cover the whole floor, friend. Rain's sneaky."
+	assert_false(story.speech.any(func(s):return s.text==hint))
+	story.tick(time+60)
+	story.tick(time+122)
+	assert_eq(story.speech.filter(func(s):return s.text==hint).size(),1)
+	# Complete a bigger L-shaped room including the concave corner.
+	place("floor",p+Vector3(0,0,-2))
+	place("wall",p+Vector3(2,0,-1))
+	place("wall",p+Vector3(0,0,-3))
+	for x in [-1,1]:
+		place("wall",p+Vector3(x,0,-2),PI/2)
+	for off in [Vector3(0,0,-2),Vector3(2,0,0),Vector3(2,0,2),Vector3(0,0,2)]:
+		place("roof",p+off+Vector3.UP*2.4)
+	assert_eq(story.data.index,2)
+	assert_has(story.data.feedback.reasons,"Gate missing.")
+
+func test_every_fixture_relocates_and_reserves_its_new_footprint_on_reload() -> void:
+	assert_true(story.configure_sites(world))
+	var original: Dictionary = world.fixture_positions.duplicate(true)
+	for id: String in original:
+		var p := Story.Home.point(original[id])
+		var floor_record := {"piece":"floor","pos":[p.x,p.y,p.z],"yaw":0.0}
+		floor_record.error = ""
+		var gatherer := preload("res://world/gathering.gd").new()
+		assert_string_contains(Registry.Build.validate(floor_record,world,gatherer,p,[]),"Reserved",id)
+		place("floor",p)
+	var builds := world.changes.duplicate(true)
+	assert_true(story.configure_sites(world))
+	for id: String in original:
+		var now: Array = world.fixture_positions[id]
+		assert_ne(now,original[id],id)
+		assert_true(Registry.Fixtures.clear(world,world.fixture_positions,id,now,true),id)
+	var copy := Registry.new()
+	assert_true(copy.load_layers())
+	assert_true(copy.restore(builds))
+	assert_true(story.configure_sites(copy))
+	assert_eq(copy.fixture_positions,world.fixture_positions)
+	assert_eq(copy.changes,builds)
+
+func test_each_resource_skips_occupied_spawn_and_due_regrowth() -> void:
+	var harvest := preload("res://world/gathering.gd").new()
+	harvest.habitat = world
+	var p := Vector3(-16,0,-8)
+	var floor_id := place("floor",p)
+	for occupied_by in ["building","board","clear"]:
+		if occupied_by=="board":
+			remove_piece(floor_id)
+			world.fixture_positions = {"board":[p.x,p.z]}
+		if occupied_by=="clear":
+			world.fixture_positions.clear()
+		for kind: String in Registry.Fixtures.NATURAL:
+			var natural := {"kind":kind,"scale":1.0,"pos":[p.x,p.y,p.z],"sector":1}
+			harvest.sites.clear()
+			var selectable := harvest.closest({"item":natural},p) == "item"
+			assert_eq(selectable,occupied_by=="clear",occupied_by+" "+kind+" initial")
+			harvest.sites.item = {"kind":kind,"regrow_at":0.0}
+			assert_eq(not harvest.regrow_event("item",natural).is_empty(),occupied_by=="clear",occupied_by+" "+kind+" regrow")
+
+func test_story_waits_for_space_while_builds_remain_available() -> void:
+	var legacy := place("wall",Vector3(-12,0,-9))
+	story.data.fixture_positions = {"board":[0,2]}
+	assert_false(story.sites_ready())
+	assert_true(world.objects.has(legacy))
+	assert_true(story.configure_sites(world))
+	assert_true(story.sites_ready())
+	assert_true(world.objects.has(legacy))

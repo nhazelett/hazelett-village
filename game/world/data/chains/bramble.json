@@ -17,6 +17,10 @@
     "park": [
       6,
       4
+    ],
+    "garden": [
+      8,
+      -4
     ]
   },
   "road": [
@@ -128,7 +132,9 @@
         "Now that's a cabin. Folks will sleep easier tonight. Me included."
       ],
       "unlock": "shared_spawn",
-      "reward": "carved_key"
+      "reward": "carved_key",
+      "roof_hint_seconds": 60,
+      "roof_hint": "Roof's got to cover the whole floor, friend. Rain's sneaky."
     },
     {
       "id": "garden",

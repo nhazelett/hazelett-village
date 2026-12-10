@@ -9,6 +9,11 @@ const TOOL_DAMAGE := {"stone_axe":1, "stone_pick":1}
 const MATERIAL := {"pine":"wood", "boulder":"stone"}
 const PICKUPS := {"fallen_stick":"wood", "loose_stone":"stone"}
 
+var habitat: Registry
+
+func blocked(record: Dictionary) -> bool:
+	return habitat != null and habitat.Fixtures.resource_blocked(habitat,record)
+
 var sites := {} # Stable ID -> kind and damage, or kind and regrow_at (play seconds).
 var stockpile := {"wood":0, "stone":0}
 var play_seconds := 0.0
@@ -35,7 +40,7 @@ static func within_reach(origin: Vector3, record: Dictionary) -> bool:
 
 
 func can_swing_at(origin: Vector3, id: String, record: Dictionary) -> bool:
-	return STARTER_TOOLS.has(record.get("kind")) and within_reach(origin, record) and not site_for(id, record).has("regrow_at")
+	return STARTER_TOOLS.has(record.get("kind")) and not blocked(record) and within_reach(origin, record) and not site_for(id, record).has("regrow_at")
 
 
 func closest(objects: Dictionary, origin: Vector3, candidates: Variant = null) -> String:
@@ -45,7 +50,7 @@ func closest(objects: Dictionary, origin: Vector3, candidates: Variant = null) -
 		var record: Dictionary = objects[id]
 		if not (STARTER_TOOLS.has(record.kind) or PICKUPS.has(record.kind)):
 			continue
-		if site_for(id, record).has("regrow_at"):
+		if site_for(id, record).has("regrow_at") or blocked(record):
 			continue
 		var distance := origin.distance_squared_to(point(record.pos))
 		if distance <= best:
@@ -78,14 +83,14 @@ func regrow_event(id: String, record: Dictionary) -> Dictionary:
 	if record.is_empty():
 		return {}
 	var site := site_for(id, record)
-	if not site.has("regrow_at") or float(site.regrow_at) > play_seconds:
+	if not site.has("regrow_at") or float(site.regrow_at) > play_seconds or blocked(record):
 		return {}
 	return Events.row("world", "resource_regrown", id, record.pos,
 		{"sector":record.sector, "kind":record.kind, "site":{}, "play_seconds":play_seconds})
 
 
 func pickup_event(actor: String, origin: Vector3, id: String, record: Dictionary) -> Dictionary:
-	if not PICKUPS.has(record.get("kind")) or site_for(id, record).has("regrow_at"):
+	if not PICKUPS.has(record.get("kind")) or blocked(record) or site_for(id, record).has("regrow_at"):
 		return {}
 	if not within_reach(origin, record):
 		return {}

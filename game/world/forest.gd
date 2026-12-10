@@ -2,6 +2,9 @@ extends Node3D
 
 const Ground = preload("res://world/ground.gd")
 const Shapes = preload("res://world/forest_meshes.gd")
+const Fixtures = preload("res://world/fixture_sites.gd")
+const CELL_SIZE := 8.0
+var scatter_cells := {}
 var rng := RandomNumberGenerator.new()
 
 
@@ -35,12 +38,40 @@ func _batch(mesh: Mesh, transforms: Array[Transform3D]) -> void:
 	instances.transform_format = MultiMesh.TRANSFORM_3D
 	instances.mesh = mesh
 	instances.instance_count = transforms.size()
+	var mesh_bounds := mesh.get_aabb()
 	for i in transforms.size():
-		instances.set_instance_transform(i, transforms[i])
+		var pose := transforms[i]
+		instances.set_instance_transform(i, pose)
+		var box := pose * mesh_bounds
+		var area := Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
+		var cell := Vector2i((area.get_center()/CELL_SIZE).floor())
+		if not scatter_cells.has(cell):
+			scatter_cells[cell] = []
+		scatter_cells[cell].append({"batch":instances,"index":i,"pose":pose,"area":area,"hidden":false})
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = instances
 	add_child(batch)
 
+
+## Decorative path gravel and tufts use the same clearance as world-layer items.
+## Keep the seeded poses and update just the cells near an edited building.
+func refresh_scatter(world, at := Vector3.INF) -> void:
+	var cells := []
+	if at.is_finite():
+		var cell := Vector2i((Vector2(at.x,at.z)/CELL_SIZE).floor())
+		for x in range(-1,2):
+			for z in range(-1,2):
+				cells.append(cell+Vector2i(x,z))
+	else:
+		cells = scatter_cells.keys()
+	for cell: Vector2i in cells:
+		for entry: Dictionary in scatter_cells.get(cell,[]):
+			var pose: Transform3D = entry.pose
+			var blocked := Fixtures.ground_blocked(world,pose.origin,entry.area)
+			if entry.hidden != blocked:
+				entry.hidden = blocked
+				var transform := Transform3D(Basis.from_scale(Vector3.ZERO),pose.origin) if blocked else pose
+				entry.batch.set_instance_transform(entry.index,transform)
 
 func _backdrop() -> void:
 	var st := Shapes.surface()

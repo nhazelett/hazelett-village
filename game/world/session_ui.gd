@@ -44,6 +44,10 @@ func _ready() -> void:
 	%InviteFriends.pressed.connect(NetTransport.invite_friends)
 	%SwitchWorld.confirmed.connect(_switch_world)
 	%Transport.item_selected.connect(_select_transport)
+	%FreshWorld.pressed.connect(func():
+		if menu.visible and NetTransport.state == NetTransport.State.IDLE:
+			%ConfirmFresh.popup_centered())
+	%ConfirmFresh.confirmed.connect(_host.bind(true))
 	%Host.pressed.connect(_host)
 	%Join.pressed.connect(_join.bind(false))
 	%Quit.pressed.connect(_quit)
@@ -123,16 +127,20 @@ func _select_transport(index: int) -> void:
 func _busy(message: String) -> void:
 	%Transport.disabled = true
 	%CabinGallery.disabled = true
+	%FreshWorld.disabled = true
+	%ConfirmFresh.hide()
 	%Host.disabled = true
 	%Join.disabled = true
 	%WorldScroll.hide()
 	status.text = message
 
 
-func _host() -> void:
+func _host(fresh := false) -> void:
+	if not menu.visible or NetTransport.state != NetTransport.State.IDLE:
+		return
 	_remember_name()
 	_busy("Opening your world…")
-	NetTransport.host(name_field.text, _slot, %Transport.selected == 1)
+	NetTransport.host(name_field.text, _slot, %Transport.selected == 1, fresh)
 
 
 func _join(retry: bool) -> void:
@@ -194,9 +202,6 @@ func _online_notice(message: String) -> void:
 
 func _enter_world() -> void:
 	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
-	evening_view = EveningView.new()
-	$World.add_child(evening_view)
-	evening_view.set_stage($World)
 	%PickupHint.hide()
 	%PickupHint.text = ""
 	_show_stockpile()
@@ -209,7 +214,16 @@ func _enter_world() -> void:
 	_set_paused(false)
 	_last_departure = ""
 	notice.text = ""
+	_start_story_if_clear()
 
+func _start_story_if_clear() -> void:
+	if not NetTransport.evening.sites_ready():
+		notice.text = "The village is full. Reclaim pieces to make room for Bramble and the story sites."
+		return
+	notice.text = ""
+	evening_view = EveningView.new()
+	$World.add_child(evening_view)
+	evening_view.set_stage($World)
 
 func _gathered(event: Dictionary) -> void:
 	$World/Objects.on_gather(event)
@@ -226,6 +240,8 @@ func _show_stockpile() -> void:
 func _process(_delta: float) -> void:
 	if not $HUD.visible or not NetTransport.registry:
 		return
+	if not evening_view and NetTransport.evening.sites_ready():
+		_start_story_if_clear()
 	var body := get_tree().get_first_node_in_group("local_player") as Node3D
 	if body:
 		$World/Objects.set_target(body.gather_target)
@@ -271,6 +287,7 @@ func _show_menu(message: String) -> void:
 	%Join.text = "Join"
 	%Transport.disabled = false
 	%CabinGallery.disabled = false
+	%FreshWorld.disabled = false
 	%Host.disabled = false
 	%Join.disabled = false
 	status.text = message
@@ -279,7 +296,7 @@ func _show_menu(message: String) -> void:
 func _input(event: InputEvent) -> void:
 	if is_node_ready() and $World.visible and not $Pause.visible and evening_view:
 		var body := get_tree().get_first_node_in_group("local_player")
-		if body and not body.building and evening_view.handle(event, body.position):
+		if body and (not body.building or (event is InputEventKey and event.keycode == KEY_T)) and evening_view.handle(event, body.position):
 			body.speaker_input_until = evening_view._skip_physics
 			body.cancel_gather()
 			get_viewport().set_input_as_handled()

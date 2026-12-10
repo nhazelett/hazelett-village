@@ -30,6 +30,10 @@ var scene_line := 0
 var queue := []
 var bubble_time := 0.0
 var last_stage := -2
+var _layout := {}
+var guides := Node3D.new()
+var _spots := []
+var tracker_open := true
 var fire: Node3D
 var _night_env: Environment
 var _sun: DirectionalLight3D
@@ -43,14 +47,14 @@ func set_stage(world: Node3D) -> void:
 	var positions := {}
 	for id: String in ["bramble","clem"]:
 		var actor := bramble if id == "bramble" else clem
-		actor.position = Home.point(Story.chain.positions[id])
+		actor.position = Home.point(NetTransport.evening.position_of(id))
 		actor.rotation.y = -.72 if id == "bramble" else .95
 		actor.setup(id)
 		positions[id] = actor.position
 		var seat := Props.kit(self,"bench",actor.position)
 		seat.rotation.y = actor.rotation.y
 	clem.hide()
-	board = Props.kit(self,"request_board",Home.point(Story.chain.positions.board))
+	board = Props.kit(self,"request_board",Home.point(NetTransport.evening.position_of("board")))
 	board.rotation.y = .50
 	wagon = Props.wagon(self)
 	wagon.hide()
@@ -59,6 +63,7 @@ func set_stage(world: Node3D) -> void:
 	snoring.max_distance = 13
 	snoring.unit_size = 2.4
 	snoring.volume_db = -11
+	add_child(guides)
 	add_child(markers)
 	_build_trail()
 	add_child(patch)
@@ -108,6 +113,7 @@ func _make_hud() -> void:
 	title.add_theme_font_size_override("font_size",19)
 	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective.custom_minimum_size.x = 294
+	tally.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tally.modulate = Color("#c5d6af")
 	var list := _box(board_panel,Vector2(25,130))
 	list.add_child(board_text)
@@ -124,22 +130,37 @@ func _make_hud() -> void:
 func refresh() -> void:
 	var model := NetTransport.evening
 	var s: Dictionary = model.data
+	if _layout != s.get("fixture_positions",{}):
+		_layout = s.get("fixture_positions",{}).duplicate(true)
+		var objects := get_parent().get_node_or_null("Objects")
+		var forest := get_parent().get_node_or_null("Forest")
+		if forest:
+			forest.refresh_scatter(NetTransport.registry)
+		if objects:
+			objects.refresh_resources(NetTransport.registry.objects.keys())
 	if fire:
 		fire.fire_strength = 1.2 if s.flags.has("bright_fire") else .33
 	wagon.visible = s.flags.has("wagon_arrived")
 	clem.visible = wagon.visible
 	if wagon.visible and not arriving:
-		wagon.position = Home.point(Story.chain.positions.park)
+		wagon.position = Home.point(NetTransport.evening.position_of("park"))
 		wagon.rotation.y = -1.74
-		clem.position = Home.point(Story.chain.positions.clem)
+		clem.position = Home.point(NetTransport.evening.position_of("clem"))
 		clem.seated = true
 		_snore()
 	var m: Dictionary = model.mission()
-	tracker.visible = not m.is_empty()
+	tracker.visible = tracker_open and not m.is_empty()
+	show_feedback(s.get("feedback",{}) if tracker.visible else {})
 	if tracker.visible:
 		title.text = m.title
 		objective.text = m.objective
-		tally.text = "%d / %d" % [s.amount,s.goal]
+		var report: Dictionary = s.get("feedback",{})
+		if report.has("floors"):
+			tally.text = "Floor %s · Walls %d/%d · Door %s · Roof %d/%d tiles" % ["✓" if report.floors else "—",report.walls,report.perimeter,"✓" if report.door else "—",report.roof,report.floors]
+		else:
+			tally.text = "%d / %d" % [s.amount,s.goal]
+		if not report.get("reasons",[]).is_empty():
+			objective.text = " ".join(report.reasons)
 	if last_stage != int(s.index):
 		if s.index >= 2 and patch.get_child_count() == 0 and not s.patch.is_empty():
 			_garden(s.patch)
@@ -181,6 +202,52 @@ func refresh() -> void:
 	lines.append("E or Esc  ·  Close")
 	board_text.text = "\n".join(lines)
 
+func show_feedback(report: Dictionary) -> void:
+	var spots: Array = report.get("spots",[])
+	if spots == _spots:
+		return
+	_spots = spots.duplicate(true)
+	for old in guides.get_children():
+		guides.remove_child(old)
+		old.queue_free()
+	if report.get("spots",[]).is_empty():
+		return
+	var mesh := ImmediateMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(1,.76,.38,.78)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,mat)
+	var count := 0
+	for mark: Dictionary in report.spots:
+		var p := Home.Build.point(mark)+Vector3.UP*.045
+		var size := Vector2(.87,.87) if mark.kind == "roof" else Vector2(.38,.38)
+		if mark.kind in ["wall","door","fence"]:
+			size = Vector2(.085,.88) if mark.side in ["east","west"] else Vector2(.88,.085)
+		var a := Vector3(size.x,0,0)
+		var b := Vector3(0,0,size.y)
+		var corners := [p-a-b,p+a-b,p+a+b,p-a+b]
+		if mark.kind == "roof":
+			for index in [0,1,2,0,2,3]:
+				mesh.surface_set_color(Color(1,1,1,.23))
+				mesh.surface_add_vertex(corners[index])
+		mesh.surface_set_color(Color.WHITE)
+		for i in 4:
+			var first: Vector3 = corners[i]
+			var last: Vector3 = corners[(i+1)%4]
+			var inset := (p-(first+last)/2).normalized()*.065
+			for v: Vector3 in [first,last,last+inset,first,last+inset,first+inset]:
+				mesh.surface_add_vertex(v)
+		count += 1
+	if count:
+		mesh.surface_end()
+		var view := MeshInstance3D.new()
+		view.mesh = mesh
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		guides.add_child(view)
+
 func _garden(pair: Array) -> void:
 	var center := Home.point(pair)
 	for i in 7:
@@ -193,6 +260,7 @@ func _garden(pair: Array) -> void:
 
 func _build_trail() -> void:
 	var route: Array = Story.chain.track.duplicate()
+	route[0] = NetTransport.evening.position_of("park")
 	route.reverse()
 	for pair: Array in route:
 		trail.add_point(Home.point(pair))
@@ -226,8 +294,8 @@ func _build_trail() -> void:
 	add_child(path)
 
 func _road() -> void:
-	for i in Story.chain.road.size():
-		var p := Home.point(Story.chain.road[i])
+	for i in NetTransport.evening.road().size():
+		var p := Home.point(NetTransport.evening.road()[i])
 		var mark := Node3D.new()
 		markers.add_child(mark)
 		mark.position = p
@@ -299,7 +367,7 @@ func _cinema(t: float) -> void:
 		clem.position = wagon.to_global(Vector3(0,1.10,1.02))
 	else:
 		var from := wagon.to_global(Vector3(-1.40,0,.88))
-		var to := Home.point(Story.chain.positions.clem)
+		var to := Home.point(NetTransport.evening.position_of("clem"))
 		clem.position = from.lerp(to,clampf((t-35)/8,0,1))
 		clem.position.y = Home.Build.Ground.height_at(clem.position.x,clem.position.z)
 	clem.set_pose(t)
@@ -322,6 +390,10 @@ func _cinema(t: float) -> void:
 func handle(event: InputEvent, at: Vector3) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return false
+	if event.keycode == KEY_T and not board_open:
+		tracker_open = not tracker_open
+		refresh()
+		return true
 	if arriving and event.keycode in [KEY_V,KEY_X] or watch and event.keycode == KEY_ESCAPE:
 		if event.keycode == KEY_V:
 			watch = true

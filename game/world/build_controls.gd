@@ -3,6 +3,8 @@ extends Node3D
 const Rules = preload("res://world/build_rules.gd")
 const Placement = preload("res://world/build_placement.gd")
 const Timber = preload("res://world/build_mesh.gd")
+var aim_label := Label.new()
+var outline := MeshInstance3D.new()
 var reticle := Label.new()
 var palette := PanelContainer.new()
 var help := Label.new()
@@ -43,6 +45,22 @@ func _ready() -> void:
 	reticle.grow_vertical = Control.GROW_DIRECTION_BOTH
 	reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	reticle.hide()
+	hud.add_child(aim_label)
+	aim_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	aim_label.offset_left = -230
+	aim_label.offset_right = 230
+	aim_label.offset_top = 19
+	aim_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aim_label.add_theme_constant_override("outline_size", 5)
+	aim_label.modulate = Color("#ffe2a0")
+	aim_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	aim_label.hide()
+	var gold := ShaderMaterial.new()
+	gold.shader = preload("res://world/target_outline.gdshader")
+	outline.material_override = gold
+	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(outline)
+	outline.hide()
 	hud.add_child(palette)
 	palette.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	var panel_style := StyleBoxFlat.new()
@@ -61,8 +79,12 @@ func _ready() -> void:
 	title.text = "Build in the village"
 	title.add_theme_font_size_override("font_size", 24)
 	content.add_child(title)
+	var aim_help := Label.new()
+	aim_help.text = "Hold right mouse to aim"
+	aim_help.modulate = Color("#ddc8a0")
+	content.add_child(aim_help)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 2
 	content.add_child(grid)
 	for piece: String in Rules.catalog.pieces:
 		var entry: Dictionary = Rules.catalog.pieces[piece]
@@ -70,11 +92,11 @@ func _ready() -> void:
 		button.text = "%s\n%d wood" % [entry.label, entry.cost.wood]
 		if entry.cost.stone:
 			button.text += " + %d stone" % entry.cost.stone
-		button.custom_minimum_size = Vector2(155, 54)
+		button.custom_minimum_size = Vector2(132, 42)
 		button.pressed.connect(select.bind(piece))
 		grid.add_child(button)
 	palette.reset_size()
-	palette.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	palette.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 10)
 	palette.hide()
 	hud.add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -130,6 +152,8 @@ func _body() -> CharacterBody3D:
 
 func close() -> void:
 	active = false
+	outline.hide()
+	aim_label.hide()
 	reticle.hide()
 	palette.hide()
 	help.hide()
@@ -156,6 +180,15 @@ func select(piece: String) -> void:
 	get_parent()._update_mouse()
 
 func handle(event: InputEvent) -> bool:
+	if palette.visible:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE
+			return true
+		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			var player := _body()
+			if player and player.orbit:
+				player.orbit.rotate_view(event.screen_relative)
+			return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_B:
 			if palette.visible:
@@ -163,7 +196,7 @@ func handle(event: InputEvent) -> bool:
 			else:
 				active = true
 				palette.show()
-				reticle.hide()
+				reticle.show()
 				boundary.show()
 				ghost.hide()
 				help.hide()
@@ -209,11 +242,11 @@ func _warning(message: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	var player := _body()
-	if not player or not NetTransport.registry or not player.orbit or not get_parent().get_node("HUD").visible:
-		return
-	if palette.visible or not player.controls_enabled:
-		if not palette.visible:
-			help.hide()
+	if not player or not NetTransport.registry or not player.orbit or not get_parent().get_node("HUD").visible or (not palette.visible and not player.controls_enabled):
+		outline.hide()
+		aim_label.hide()
+		reticle.hide()
+		help.hide()
 		held_time = 0
 		return
 	var camera: Camera3D = player.orbit.camera
@@ -221,18 +254,42 @@ func _physics_process(delta: float) -> void:
 	var from := camera.project_ray_origin(center)
 	var ray := camera.project_ray_normal(center)
 	var query := PhysicsRayQueryParameters3D.create(from, from + ray * (Rules.REACH + 6), 1, [player.get_rid()])
+	query.hit_from_inside = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	target = ""
 	support_target = ""
 	aimed = not hit.is_empty()
 	if aimed:
 		aim = hit.position
-		face_normal = hit.normal
+		face_normal = -ray if hit.normal == Vector3.ZERO else hit.normal
 		var id := Placement.surface_id(hit.collider)
 		support_target = id
 		if NetTransport.registry.objects.get(id, {}).get("kind") == "building":
 			target = id
 	var anchor: Dictionary = NetTransport.registry.objects.get(target, {})
+	var holding := Input.is_action_pressed("build_pickup") and get_window().has_focus()
+	var reachable := not anchor.is_empty() and Rules.point(anchor).distance_to(player.position) <= Rules.REACH
+	var reclaimable: bool = reachable and NetTransport.registry.changes.get(target,{}).get("op") == "add"
+	reticle.visible = active or holding or reachable
+	outline.visible = reachable
+	aim_label.visible = reachable
+	if reachable:
+		var objects := get_parent().get_node("World/Objects")
+		outline.mesh = objects.aimed_mesh(target)
+		outline.global_transform = objects.get_node(NodePath(target)).global_transform
+		aim_label.text = reclaim_label(anchor, reclaimable)
+		if held_time > 0:
+			aim_label.text += "  %d%%" % roundi(100 * held_time / .65)
+	# Local host removal can free the aimed physics body synchronously.
+	_update_reclaim(target if reclaimable else "", holding, delta)
+	if reachable and not NetTransport.registry.objects.has(target):
+		outline.hide()
+		aim_label.hide()
+		target = ""
+		support_target = ""
+		aimed = false
+	if palette.visible:
+		return
 	player.door_target = target if anchor.get("piece") in ["door", "gate"] and Rules.point(anchor).distance_to(player.position) < 3.2 else ""
 	if not active and anchor.get("piece") == "doorway":
 		for id: String in NetTransport.registry.nearby(aim):
@@ -250,7 +307,7 @@ func _physics_process(delta: float) -> void:
 			help.text = "E  %s %s" % ["Close" if entry.open else "Open", entry.piece]
 		return
 	help.show()
-	ghost.visible = aimed
+	ghost.visible = aimed and not holding
 	if not aimed:
 		help.text = "Aim at the ground or a piece  ·  B  Pieces  ·  Esc  Finish"
 		held_time = 0
@@ -274,21 +331,33 @@ func _physics_process(delta: float) -> void:
 	ghost.position = Rules.point(plan)
 	ghost.basis = Rules.basis_for(plan)
 	ghost.material_override = valid_mat if reason.is_empty() else invalid_mat
-	var holding := Input.is_action_pressed("build_pickup") and get_window().has_focus()
-	if not holding:
-		pickup_consumed = false
-	if pickup_id != target or not holding:
-		held_time = 0
-	pickup_id = target
-	if not target.is_empty() and holding and not pickup_consumed:
-		held_time += delta
-		if held_time >= 0.65:
-			NetTransport.build("remove","", aim, 0, target)
-			pickup_consumed = true
-			held_time = 0
 	if Time.get_ticks_msec() >= _warning_until:
 		var caption: String = Rules.catalog.pieces[selected].label if reason.is_empty() else reason
 		if held_time > 0:
 			caption = "Picking up %s   %d%%" % [Rules.catalog.pieces[anchor.piece].label, mini(100, roundi(100 * held_time / 0.65))]
 		var rotation_help := "R / Wheel  Rotate   ·   Shift  15°" if item else "R  Rotate"
 		help.text = "%s   ·   %s\nClick  Place   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % [caption, rotation_help]
+
+static func reclaim_label(record: Dictionary, reclaimable: bool) -> String:
+	var label: String = "Roof panel" if record.piece == "roof" else Rules.catalog.pieces[record.piece].label
+	if not reclaimable:
+		return label + "  ·  Fixed"
+	var amounts := PackedStringArray()
+	for material: String in ["wood","stone"]:
+		var n := int(record.paid.get(material,0))
+		if n:
+			amounts.append("%d %s" % [n,material])
+	return "%s  ·  Refund %s" % [label,", ".join(amounts) if not amounts.is_empty() else "0"]
+
+func _update_reclaim(id: String, holding: bool, delta: float) -> void:
+	if not holding:
+		pickup_consumed = false
+	if pickup_id != id or not holding:
+		held_time = 0
+	pickup_id = id
+	if holding and not id.is_empty() and not pickup_consumed:
+		held_time += delta
+		if held_time >= .65:
+			NetTransport.build("remove","",aim,0,id)
+			pickup_consumed = true
+			held_time = 0
