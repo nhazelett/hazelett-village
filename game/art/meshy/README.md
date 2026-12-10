@@ -151,7 +151,7 @@ Nick designed Coralad (Corey's in-game lumberjack) in the Meshy Agent (posed, ax
 
 | File | What | Tris | Rig / clips | Meshy task ids |
 |---|---|---|---|---|
-| characters/coralad.glb | **Coralad**, lumberjack villager: red beanie, glasses, ginger beard, red/black buffalo plaid, suspenders, jeans, work boots | 8,351 | Mixamo humanoid, 28 joints, no clips (retarget UAL) | model 01a2600a-2bcf-769b-be24-ce5a3de861f8, rig 01a2600b-be1b-757b-89bf-a4a1bb0f99a1 |
+| characters/coralad.glb | **Coralad**, lumberjack villager: snug red cuffed beanie, glasses, ginger beard, red/black buffalo plaid, suspenders, jeans, work boots | 8,397 | Mixamo humanoid, 28 joints, no clips (retarget UAL) | model 01a26013-8bca-7495-b464-aa3d18a86b9b, rig 01a26014-51c0-7341-9046-31e2221972e7 (v2: snug cuffed beanie; v1 hat puffed into a Santa hat) |
 | weapons/coralad_axe.glb | Coralad's felling axe, ash handle, worn steel head | 1,596 | none | 01a2600a-a8fd-77d6-85c1-552e29d18d1b |
 
 **Coralad's role (Nick, decided):** once unlocked he ALWAYS carries his axe (attach to right hand; rest on shoulder when idle/walking) and wanders the land chopping trees, delivering wood to the community stockpile so players never have to grind wood. Textures: body 2k JPEG, axe 1k JPEG. Scale: Coralad ~1.8 m, axe ~0.9 m long.
