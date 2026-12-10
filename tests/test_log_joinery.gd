@@ -89,6 +89,7 @@ func test_one_saddle_at_an_l_then_none_at_a_tee_or_after_removal() -> void:
 		assert_eq(detail_poses("log_corner").size(),1 if id=="extension" else 0)
 	assert_same(body_art("front"),Kit.mesh("doorway"))
 	assert_eq(detail_poses("log_free_end").size(),4)
+	await get_tree().process_frame # Flush the picked-up bodies queued for deletion.
 
 func test_save_reload_derives_identical_corners_from_just_the_wall_records() -> void:
 	wall("side",Vector3(14,0,7),PI/2)
@@ -117,3 +118,4 @@ func test_save_reload_derives_identical_corners_from_just_the_wall_records() -> 
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
+	await get_tree().process_frame # Flush the old display replaced by the restored world.
