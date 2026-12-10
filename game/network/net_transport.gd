@@ -538,8 +538,7 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 
 
 func _apply_object(event: Dictionary) -> void:
-	for row: Dictionary in event.details.get("segments",[event]):
-		registry.apply_event(row)
+	registry.apply_event(event)
 	if event.details.has("stockpile"):
 		gathering.stockpile.assign(event.details.stockpile)
 
@@ -630,7 +629,10 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 		reason = "Pick up the %s first"%dependent if dependent!="" else Build.validate(gate,registry,gathering,origin,positions,false,actor,target)
 		if reason=="":
 			var paid: Dictionary = Build.catalog.pieces.gate.cost
-			event = registry.event_for(actor,target,{"op":"change","fields":{"piece":"gate","paid":paid,"builder":actor,"open":false}})
+			var fields := {"piece":"gate","paid":paid,"builder":actor,"open":false,"yaw":gate.yaw}
+			if gate.has("rise"):
+				fields.rise = gate.rise
+			event = registry.event_for(actor,target,{"op":"change","fields":fields})
 			if not event.is_empty():
 				event.verb = "piece_placed"
 				event.details.replaced = "fence"

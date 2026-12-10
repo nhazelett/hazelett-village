@@ -108,3 +108,17 @@ func test_run_magnet_height_cost_and_plumb_posts() -> void:
 			assert_almost_eq(end.y,Ground.height_at(end.x,end.z),.0001)
 		if i:
 			assert_almost_eq(p-basis.x,Build.point(plans[i-1])+Build.visual_basis(plans[i-1]).x,Vector3.ONE*.001)
+
+	# Replay consumes the same batched event written by the host to events.jsonl.
+	var rows := []
+	for i in plans.size():
+		var part: Dictionary = plans[i].duplicate(true)
+		part.erase("error")
+		part.merge({"kind":"building","builder":"local-1","open":false,"paid":Build.catalog.pieces.fence.cost})
+		rows.append(world.event_for("local-1","rail-%d"%i,{"op":"add","fields":part}))
+	var record := {"verb":"fence_run_placed","details":{"segments":rows}}
+	world.apply_event(record)
+	var built := world.changes.duplicate(true)
+	world.apply_event(record)
+	assert_eq(world.changes,built)
+	assert_eq(world.objects["rail-2"].span,plans[2].span)

@@ -313,6 +313,10 @@ func event_for(actor: String, id: String, edit: Dictionary) -> Dictionary:
 
 
 func apply_event(event: Dictionary) -> void:
+	if event.details.has("segments"):
+		for segment: Dictionary in event.details.segments:
+			apply_event(segment)
+		return
 	var id: String = event.target
 	var after: Dictionary = event.details.object
 	if objects.has(id):

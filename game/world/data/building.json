@@ -26,6 +26,9 @@
       }
     ]
   },
+  "support_materials": {
+    "wood": {"stone":"81786c", "log":"725137", "brace":"886443"}
+  },
   "pieces": {
     "floor": {
       "label": "Wood floor",

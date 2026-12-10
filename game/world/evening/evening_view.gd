@@ -301,10 +301,11 @@ func draw_garden_guide(enabled: bool) -> void:
 		label.text = "Gate here"
 		label.font_size = 28
 		label.pixel_size = .009
+		label.visibility_range_end = 22.0
 		label.modulate = Color("#f5d49b")
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		garden_guide.add_child(label)
-		label.position = Vector3(gate.x,Fence.footing(gate,world,[])+.47,gate.y)
+		label.position = Vector3(gate.x,Fence.footing(gate,world,[])+1.28,gate.y)
 	var dot := CylinderMesh.new()
 	dot.top_radius = .075
 	dot.bottom_radius = .075

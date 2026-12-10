@@ -34,6 +34,8 @@ static func visual_basis(record: Dictionary) -> Basis:
 	var basis := basis_for(record)
 	if record.has("span"):
 		basis.x = rail_axis(record)
+		if record.piece=="gate" and record.get("open",false):
+			basis.z *= record.span*.5
 	return basis
 
 static func record_boxes(record: Dictionary) -> Array:
@@ -50,6 +52,9 @@ static func record_boxes(record: Dictionary) -> Array:
 			middle.y += middle.x*record.rise*.5
 			middle.x *= record.span*.5
 			size.x *= record.span*.5/slices
+			if record.piece=="gate" and record.get("open",false):
+				middle.z *= record.span*.5
+				size.z *= record.span*.5
 			out.append([middle,size,box[2]])
 	return out
 

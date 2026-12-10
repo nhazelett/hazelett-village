@@ -134,13 +134,18 @@ func update_piece(id: String,record: Dictionary,world) -> void:
 	var kit := layout(record,world)
 	if kit.is_empty():
 		return
-	parts[id] = kit.keys()
-	for socket: String in kit:
+	var tier: String = Build.catalog.pieces.get(record.piece,{}).get("material_tier","wood")
+	parts[id] = []
+	for fitting: String in kit:
+		# Wood is the original kit. A future kit can override its support palette
+		# without changing the socket geometry or the existing wood batching.
+		var socket := fitting if tier=="wood" else tier+":"+fitting
+		parts[id].append(socket)
 		var material := socket.get_slice("/",0)
 		if not owners.has(socket):
 			if not members.has(material):
 				members[material] = {}
-			members[material][socket] = kit[socket]
+			members[material][socket] = kit[fitting]
 			owners[socket] = {}
 			dirty[material] = true
 		owners[socket][id] = true
@@ -154,7 +159,10 @@ func flush() -> void:
 			var mesh := BoxMesh.new()
 			mesh.size = Vector3.ONE
 			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(Build.catalog.get("support_materials",COLORS).get(material,COLORS[material]))
+			var tier := material.get_slice(":",0) if ":" in material else "wood"
+			var component := material.get_slice(":",1) if ":" in material else material
+			var palette: Dictionary = Build.catalog.get("support_materials",{}).get(tier,COLORS)
+			mat.albedo_color = Color(palette.get(component,COLORS[component]))
 			mat.roughness = 1
 			mesh.material = mat
 			draw.multimesh.mesh = mesh

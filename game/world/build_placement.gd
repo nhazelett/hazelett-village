@@ -188,10 +188,12 @@ static func physical_clearance(plan: Dictionary, space: PhysicsDirectSpaceState3
 		query.shape = shape_cache[size]
 		query.transform = root * Transform3D(Basis(Vector3.RIGHT, box[2]), box[0])
 		for hit: Dictionary in space.intersect_shape(query):
-			if hit.collider.get_script() == Rules.Ground and plan.has("up"):
+			if hit.collider.get_script() == Rules.Ground and (plan.has("up") or plan.has("span")):
 				continue
 			var id := surface_id(hit.collider)
 			var other: Dictionary = registry.objects.get(id,{})
+			if plan.piece=="gate" and plan.get("supports",[]).has(id) and other.get("piece")=="floor":
+				continue
 			if Rules.rail_joint(plan,other):
 				continue
 			if registry.objects.get(id, {}).get("piece") == "stairs" and plan.supports.has(id):

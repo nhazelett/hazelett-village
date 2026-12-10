@@ -106,6 +106,13 @@ static func plans(start: Vector2, finish: Vector2, world, garden: bool) -> Array
 static func upgrade(fence: Dictionary) -> Dictionary:
 	var plan := fence.duplicate(true)
 	plan.piece = "gate"
+	# Point the open leaf down the bank when the two swing directions differ.
+	var center := flat(Build.point(plan))
+	var swing := Vector2(sin(plan.yaw),cos(plan.yaw))*float(plan.get("span",2.))*.7
+	if Build.Ground.height_at(center.x+swing.x,center.y+swing.y)>Build.Ground.height_at(center.x-swing.x,center.y-swing.y)+.04:
+		plan.yaw = wrapf(plan.yaw+PI,-PI,PI)
+		if plan.has("rise"):
+			plan.rise = -plan.rise
 	plan.open = false
 	plan.error = ""
 	return plan

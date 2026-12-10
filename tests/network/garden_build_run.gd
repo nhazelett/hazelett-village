@@ -146,6 +146,12 @@ func fresh_garden() -> void:
 	NetTransport.evening.configure_sites(world)
 	NetTransport.evening.recheck(world,player.stable_id,[player.stable_id],0,[0,0,0],1)
 	NetTransport._publish_evening()
+	if scenario!="legacy" and folder!="":
+		view.hud.hide()
+		$Session/HUD.hide()
+		await photo("village-dusk",Vector3(12,10,22),Vector3(0,.5,0),57)
+		$Session/HUD.show()
+		view.hud.show()
 	var p := steepest()
 	if not p.is_finite():
 		expect(false,"No suitable garden site")
@@ -191,8 +197,19 @@ func fresh_garden() -> void:
 	view.queue.clear()
 	view.bubble.hide()
 	await photo("completed-garden",center+Vector3(6,4,-7),center+Vector3.UP*.35,44)
+	# A sloping gate must still swing after the segment has been replaced.
+	var gate: Dictionary = world.objects[first]
+	var stand := Fence.flat(Build.point(gate))+Vector2(0,-2.3).rotated(-gate.yaw)
+	player.position = surface(stand)+Vector3.UP*.93
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	NetTransport.build("door","",Build.point(gate),0,first)
+	expect(world.objects[first].open,"Gate would not open on this slope")
+	NetTransport.build("door","",Build.point(gate),0,first)
+	expect(not world.objects[first].open,"Gate would not latch")
 	if scenario!="legacy" and folder!="":
-		await photo("village-dusk",Vector3(20,14,28),Vector3(0,0,0),56)
+		view.hud.hide()
+		$Session/HUD.hide()
 		await support_photos()
 
 func support_photos() -> void:
