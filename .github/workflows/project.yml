@@ -58,7 +58,8 @@ jobs:
   test-and-export:
     name: Headless tests and Windows x64 export
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Software rendering of the two 300-frame village benchmarks can take over 15 minutes.
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
