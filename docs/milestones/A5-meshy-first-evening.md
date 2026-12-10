@@ -1,12 +1,12 @@
-# A5 Meshy cast in the first evening (v0.4.2)
+# A5 Meshy cast in the first evening (v0.4.3)
 
-Visual swap only. No mission, save or network changes. Bump the version to 0.4.2.
+Visual swap only. No mission, save or network changes. Bump the version to 0.4.3.
 
 ## Nick's 5-minute test
 1. Start a fresh world. The Mayor's wagon rolls in pulled by a real walking ox (legs moving, not sliding).
 2. Old Bramble and Clem look like their concept sheets (docs/characters/old-bramble.png, clem-dooley.png): Meshy models, not the recolored settler.
 3. Bramble sits on the bench strumming a real banjo; Clem plays a real fiddle with a bow. Hands stay on the instruments while playing.
-4. Bramble still walks, sits, snores and talks exactly as in v0.4.1.
+4. Bramble still walks, sits, snores and talks exactly as in v0.4.2.
 5. The request board is the new roofed board with the little bell.
 6. Frame rate on Nick's laptop stays where it was (log the median frame time like M4.1).
 
