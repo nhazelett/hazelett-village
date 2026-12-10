@@ -3,7 +3,12 @@ shader_type spatial;
 // The local orbit camera publishes its aim point. Each batched pine computes
 // one opacity from its own scale and distance to the finite sightline.
 global uniform vec3 orbit_pivot;
+// A17: Meshy pines carry a painted texture; the crown is everything above the trunk.
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float trunk_top = 1.4;
 varying flat float coverage;
+varying float crown;
 
 void vertex() {
 	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
@@ -17,6 +22,7 @@ void vertex() {
 	float radius = size * clamp(2.4 - 0.31 * max(height - 1.3, 0.0), 0.32, 2.4);
 	float outside = max(distance(nearest.xz, base.xz) - radius, size * max(-height, height - 8.9));
 	coverage = smoothstep(-0.1, 0.65, outside);
+	crown = step(trunk_top, VERTEX.y);
 	// A9 wind: crowns sway slowly, trunk base stays planted. Phase varies per tree.
 	float h = clamp(VERTEX.y / 9.6, 0.0, 1.0);
 	float sway = sin(TIME * 0.9 + base.x * 0.13 + base.z * 0.09) + 0.35 * sin(TIME * 2.3 + base.z * 0.21);
@@ -28,9 +34,9 @@ void fragment() {
 	// Ordered coverage keeps opaque depth and fog in GL Compatibility.
 	const float bayer[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
 	ivec2 pixel = ivec2(FRAGCOORD.xy) % 4;
-	if (UV.x > 0.5 && coverage < (bayer[pixel.y * 4 + pixel.x] + 0.5) / 16.0) {
+	if (crown > 0.5 && coverage < (bayer[pixel.y * 4 + pixel.x] + 0.5) / 16.0) {
 		discard;
 	}
-	ALBEDO = COLOR.rgb;
+	ALBEDO = texture(albedo_tex, UV).rgb * tint.rgb;
 	ROUGHNESS = 1.0;
 }

@@ -63,8 +63,10 @@ func _mountains(rng: RandomNumberGenerator) -> MeshInstance3D:
 		noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 		noise.fractal_octaves = 4
 		noise.frequency = .018 * (1.0 if layer == 0 else .75 if layer == 1 else .55)
-		var rows: int = cfg.rows
-		var cols: int = cfg.cols
+		# A17: twice the detail and smooth shading, so the ranges read as real
+		# slopes behind the painted Meshy forest instead of paper facets.
+		var rows: int = cfg.rows * 2
+		var cols: int = int(cfg.cols * 1.5)
 		var grid := []
 		for y in rows + 1:
 			var row := []
@@ -75,15 +77,7 @@ func _mountains(rng: RandomNumberGenerator) -> MeshInstance3D:
 				var h := range_height(cfg, noise, a, t)
 				row.append(Vector3(sin(a) * r, h, cos(a) * r))
 			grid.append(row)
-		for y in rows:
-			for x in cols:
-				var nx := (x + 1) % cols
-				var a: Vector3 = grid[y][x]
-				var b: Vector3 = grid[y][nx]
-				var c: Vector3 = grid[y + 1][x]
-				var d: Vector3 = grid[y + 1][nx]
-				for tri in [[a, b, c], [b, d, c]]:
-					_rock_facet(st, tri[0], tri[1], tri[2], cfg, rng)
+		_smooth_range(st, grid, cfg)
 		if layer < 2:
 			_trees_on(st, grid, cfg, rng, 220 if layer == 0 else 260)
 	var hills := MeshInstance3D.new()
@@ -93,27 +87,64 @@ func _mountains(rng: RandomNumberGenerator) -> MeshInstance3D:
 	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return hills
 
-func _rock_facet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, cfg: Dictionary, rng: RandomNumberGenerator) -> void:
-	var center := (a + b + c) / 3.0
-	var out := Vector3(-center.x, 0, -center.z) + Vector3.UP * 40.0
-	var normal := (c - a).cross(b - a).normalized()
-	if normal.dot(out) < 0:
-		normal = -normal
-	var height := center.y / float(cfg.peak)
-	var flat := normal.y
-	var jitter := rng.randf_range(-.04, .04)
-	var color: Color
-	if height > float(cfg.snow) + jitter * 2.0 and flat > .45:
-		color = SNOW.darkened(.08 * (1.0 - flat))
-	elif height > float(cfg.snow) - .12 and flat > .6:
-		color = SNOW.lerp(ROCK[1], .45)
-	elif flat < float(cfg.rock) or (height > .6 and cfg.peak > 30):
-		color = ROCK[0].lerp(ROCK[1], clampf(flat + jitter * 4.0, 0, 1))
-		if flat > .62 and height < .5:
-			color = color.lerp(SCREE, .35)
-	else:
-		color = FOREST[0].lerp(FOREST[1], clampf(.5 + jitter * 8.0 + (flat - .8) * 2.0, 0, 1))
-	Shapes.facet(st, a, b, c, out, color.lightened(jitter))
+## Smooth-shaded range: one normal and one color per grid point, from its height
+## and how steep the ground is there (forest low, rock on steep faces, snow on top).
+func _smooth_range(st: SurfaceTool, grid: Array, cfg: Dictionary) -> void:
+	var rows := grid.size() - 1
+	var cols: int = grid[0].size()
+	var normals := []
+	for y in rows + 1:
+		var row := []
+		row.resize(cols)
+		row.fill(Vector3.ZERO)
+		normals.append(row)
+	for y in rows:
+		for x in cols:
+			var nx := (x + 1) % cols
+			for tri in [[Vector2i(x,y), Vector2i(nx,y), Vector2i(x,y+1)], [Vector2i(nx,y), Vector2i(nx,y+1), Vector2i(x,y+1)]]:
+				var a: Vector3 = grid[tri[0].y][tri[0].x]
+				var b: Vector3 = grid[tri[1].y][tri[1].x]
+				var c: Vector3 = grid[tri[2].y][tri[2].x]
+				var n := (c - a).cross(b - a)
+				var center := (a + b + c) / 3.0
+				if n.dot(Vector3(-center.x, 0, -center.z) + Vector3.UP * 40.0) < 0:
+					n = -n
+				for k: Vector2i in tri:
+					normals[k.y][k.x] += n
+	var colors := []
+	for y in rows + 1:
+		var row := []
+		for x in cols:
+			var v: Vector3 = grid[y][x]
+			var n: Vector3 = (normals[y][x] as Vector3).normalized()
+			normals[y][x] = n
+			row.append(_slope_color(v, n.y, cfg))
+		colors.append(row)
+	for y in rows:
+		for x in cols:
+			var nx := (x + 1) % cols
+			for tri in [[Vector2i(x,y), Vector2i(nx,y), Vector2i(x,y+1)], [Vector2i(nx,y), Vector2i(nx,y+1), Vector2i(x,y+1)]]:
+				var a: Vector3 = grid[tri[0].y][tri[0].x]
+				var face: Vector3 = (grid[tri[2].y][tri[2].x] - a).cross(grid[tri[1].y][tri[1].x] - a)
+				if face.dot(normals[tri[0].y][tri[0].x]) < 0.0:
+					tri = [tri[0], tri[2], tri[1]]
+				for k: Vector2i in tri:
+					st.set_color(colors[k.y][k.x])
+					st.set_normal(normals[k.y][k.x])
+					st.add_vertex(grid[k.y][k.x])
+
+static func _slope_color(v: Vector3, flat: float, cfg: Dictionary) -> Color:
+	var height := v.y / float(cfg.peak)
+	var jitter := sin(v.x * .37 + v.z * .23) * .03 + sin(v.x * .11 - v.z * .17) * .02
+	var snow := smoothstep(float(cfg.snow) - .1, float(cfg.snow) + .06, height + jitter * 2.0) * smoothstep(.35, .6, flat)
+	var steep := 1.0 - smoothstep(float(cfg.rock) - .08, float(cfg.rock) + .08, flat)
+	if height > .6 and cfg.peak > 30:
+		steep = maxf(steep, smoothstep(.6, .7, height))
+	var forest := FOREST[0].lerp(FOREST[1], clampf(.5 + jitter * 8.0 + (flat - .8) * 2.0, 0, 1))
+	var rock: Color = ROCK[0].lerp(ROCK[1], clampf(flat + jitter * 4.0, 0, 1))
+	rock = rock.lerp(SCREE, .35 * smoothstep(.55, .7, flat) * (1.0 - smoothstep(.45, .55, height)))
+	var color := forest.lerp(rock, steep)
+	return color.lerp(SNOW.darkened(.08 * (1.0 - flat)), snow).lightened(jitter)
 
 func _trees_on(st: SurfaceTool, grid: Array, cfg: Dictionary, rng: RandomNumberGenerator, count: int) -> void:
 	# Pine silhouettes on the gentle, low slopes of the nearer ranges.
@@ -162,7 +193,7 @@ func _clouds(rng: RandomNumberGenerator) -> MeshInstance3D:
 	return mesh
 
 func _puff(st: SurfaceTool, center: Vector3, radius: float, rng: RandomNumberGenerator) -> void:
-	# Low-poly jittered sphere, flat bottom, flat-shaded facets.
+	# Jittered sphere with a flat bottom, smooth-shaded.
 	var rings := 4
 	var segs := 7
 	var pts := []
@@ -183,5 +214,12 @@ func _puff(st: SurfaceTool, center: Vector3, radius: float, rng: RandomNumberGen
 			var c: Vector3 = pts[y+1][s]
 			var d: Vector3 = pts[y+1][t]
 			var shade := Color(1,1,1) if y < 2 else Color(.86,.87,.93)
-			Shapes.facet(st,a,b,d,(a+b+d)/3.0-center,shade)
-			Shapes.facet(st,a,d,c,(a+d+c)/3.0-center,shade)
+			# A17: soft round normals so puffs read as cloud, not folded paper.
+			for tri in [[a,b,d],[a,d,c]]:
+				var face: Vector3 = (tri[2]-tri[0]).cross(tri[1]-tri[0])
+				if face.dot((tri[0]+tri[1]+tri[2])/3.0-center) < 0.0:
+					tri = [tri[0],tri[2],tri[1]]
+				for v: Vector3 in tri:
+					st.set_normal(((v-center)*Vector3(1,1.6,1)).normalized())
+					st.set_color(shade)
+					st.add_vertex(v)

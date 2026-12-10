@@ -2,7 +2,7 @@ extends Node3D
 ## Collision and special scenes have permanent object IDs. Pines and boulders share
 ## their meshes; a live change rebuilds only the affected visual batch.
 const Registry = preload("res://world/world_registry.gd")
-const Shapes = preload("res://world/forest_meshes.gd")
+const Nature = preload("res://world/nature_meshes.gd")
 const Fire = preload("res://world/campfire.tscn")
 const Crate = preload("res://world/stockpile_crate.tscn")
 const Effects = preload("res://world/gather_effects.gd")
@@ -20,10 +20,10 @@ var _batches := {}
 var _transforms := {} # batch key -> {stable ID: transform}
 var _object_batch := {}
 var _trunk := CylinderShape3D.new()
-var _rock: Shape3D
+var _rocks: Array[Shape3D] = []
 var _suppressed := {}
 var _target := ""
-var _solid_pine: Material
+var _solid := {} # batch key -> the model's own material (selected and falling trees)
 var _outline := ShaderMaterial.new()
 
 
@@ -32,17 +32,18 @@ func _ready() -> void:
 	add_child(_effects)
 	_trunk.height = 6.9
 	_trunk.radius = 0.32
-	var fade := ShaderMaterial.new()
-	fade.shader = preload("res://world/pine_fade.gdshader")
 	_outline.shader = preload("res://world/target_outline.gdshader")
-	for i in 3:
-		var pine := Shapes.pine(711 + i * 57)
-		_solid_pine = pine.surface_get_material(0)
-		pine.surface_set_material(0, fade)
+	# A17: painted Meshy pines and rocks. Batches keep their own copy so the fade
+	# material never leaks into the shared baked mesh.
+	for i in Nature.PINES.size():
+		var pine := Nature.pine(i).duplicate() as ArrayMesh
+		_solid["pine%d" % i] = pine.surface_get_material(0)
+		pine.surface_set_material(0, Nature.fade_material(pine))
 		_batch("pine%d" % i, pine)
-	var rock := Shapes.boulder()
-	_rock = rock.create_convex_shape()
-	_batch("boulder", rock)
+	for i in Nature.ROCKS.size():
+		var rock := Nature.rock(i)
+		_rocks.append(rock.create_convex_shape())
+		_batch("boulder%d" % i, rock)
 
 
 func _batch(key: String, mesh: Mesh) -> void:
@@ -150,7 +151,8 @@ func _place(id: String, record: Dictionary) -> void:
 				Effects.loose_item(node, record.kind)
 		_:
 			var pine: bool = record.kind == "pine"
-			var key := "pine%d" % int(record.variant) if pine else "boulder"
+			var rock_look := Nature.rock_variant(id)
+			var key := "pine%d" % int(record.variant) if pine else "boulder%d" % rock_look
 			if site.has("regrow_at"):
 				node = Effects.stump() if pine else Node3D.new()
 				_mount(node, id, record, placement)
@@ -158,7 +160,7 @@ func _place(id: String, record: Dictionary) -> void:
 			var body := StaticBody3D.new()
 			body.collision_layer = 1 if pine else 5
 			var hit := CollisionShape3D.new()
-			hit.shape = _trunk if pine else _rock
+			hit.shape = _trunk if pine else _rocks[rock_look]
 			if pine:
 				hit.position.y = 3.45
 			body.add_child(hit)
@@ -173,7 +175,7 @@ func _place(id: String, record: Dictionary) -> void:
 					var shrink := Vector3.ONE * (1.0 - fraction * 0.36)
 					view.scale = shrink
 					hit.scale = shrink
-					Effects.damaged_rock(view, fraction)
+					Effects.damaged_rock(view, fraction, _batches[key].mesh)
 			node = body
 	_mount(node, id, record, placement)
 
@@ -236,7 +238,8 @@ func _style_target(id: String, selected: bool) -> void:
 	if view:
 		view.material_overlay = _outline if selected else null
 		if _registry.objects[id].kind == "pine":
-			view.material_override = _solid_pine if selected or view.has_meta("shaking") else null
+			var solid: Material = _solid["pine%d" % int(_registry.objects[id].variant)]
+			view.material_override = solid if selected or view.has_meta("shaking") else null
 
 
 func on_gather(event: Dictionary) -> void:
@@ -255,7 +258,7 @@ func on_gather(event: Dictionary) -> void:
 	Effects.sound(_effects, placement.origin, event.details.tool)
 	match event.verb:
 		"tree_felled":
-			Effects.fall(_effects, _batches["pine%d" % int(record.variant)].mesh, placement, event, _solid_pine)
+			Effects.fall(_effects, _batches["pine%d" % int(record.variant)].mesh, placement, event, _solid["pine%d" % int(record.variant)])
 			Effects.pop(_effects, event, 0.60)
 		"rock_mined":
 			Effects.sound(_effects, placement.origin, "break")
@@ -264,7 +267,7 @@ func on_gather(event: Dictionary) -> void:
 			var view := get_node(NodePath(id + "/HarvestMesh")) as MeshInstance3D
 			if record.kind == "pine":
 				view.set_meta("shaking", true)
-				view.material_override = _solid_pine
+				view.material_override = _solid["pine%d" % int(record.variant)]
 			var shake := view.create_tween()
 			shake.tween_property(view, "rotation:z", 0.055, 0.055)
 			shake.tween_property(view, "rotation:z", -0.032, 0.075)

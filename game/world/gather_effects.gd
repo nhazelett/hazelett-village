@@ -83,10 +83,14 @@ static func loose_item(parent: Node3D, kind: String) -> void:
 	view.name = "HarvestMesh"
 
 
-static func damaged_rock(view: MeshInstance3D, damage: float) -> void:
+static func damaged_rock(view: MeshInstance3D, damage: float, rock: Mesh = null) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = CRACK
 	mat.set_shader_parameter("damage", damage)
+	var own := rock.surface_get_material(0) as BaseMaterial3D if rock else null
+	if own:
+		mat.set_shader_parameter("albedo_tex", own.albedo_texture)
+		mat.set_shader_parameter("tint", own.albedo_color)
 	view.material_override = mat
 
 
