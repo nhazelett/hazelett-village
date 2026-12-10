@@ -103,6 +103,7 @@ func set_stage(world: Node3D) -> void:
 	band.setup(positions)
 	add_child(bubble)
 	add_child(camera)
+	camera.fov = 57
 	camera.current = false
 	add_child(hud)
 	_make_hud()
@@ -669,7 +670,7 @@ func _process(delta: float) -> void:
 		board_open = false
 		board_panel.hide()
 	if morning and NetTransport.welcome_active() and not morning.skipped:
-		prompt.text = "The Mayor is speaking at the fire, come listen?   V · Watch     X · Skip"
+		prompt.text = "X · Skip" if morning.watching else "The Mayor is speaking at the fire, come listen?   V · Watch     X · Skip"
 	elif arriving and not skipped_arrival:
 		prompt.text = "X  ·  Skip" if watch else "Come watch?   V  ·  Watch     X  ·  Skip"
 	elif bubble.visible:

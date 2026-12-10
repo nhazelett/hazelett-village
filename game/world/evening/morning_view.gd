@@ -46,6 +46,7 @@ func _ready() -> void:
 	add_child(survey)
 	add_child(bubble)
 	add_child(camera)
+	camera.fov = 54
 	camera.current = false
 	add_child(music)
 	music.volume_db = -21
@@ -170,7 +171,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 				bubble.say("mayor",words)
 		bubble.position = mayor.position+Vector3.UP*1.97
 		if watching:
-			var target := mayor.position+Vector3.UP*1.15
+			var target := mayor.position+Vector3.UP*1.65
 			var offset := Vector3(-3.5,1.35,4.9).lerp(Vector3(-2.6,1.08,4.6),smoothstep(2,8,t))
 			Town.Framing.frame(camera,target,offset)
 	elif _shown:

@@ -54,3 +54,19 @@ func say(who: String, words: String) -> void:
 	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 	set_meta("speaker",who)
 	show()
+
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree() or not texture:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if not camera or camera.is_position_behind(global_position):
+		return
+	var anchor := camera.unproject_position(global_position)
+	var pixels_per_metre := anchor.distance_to(camera.unproject_position(global_position+camera.global_basis.y))
+	# Keep the card legible when the player or a cinematic lens pulls back.
+	var viewport_height := get_viewport().get_visible_rect().size.y
+	var ui_scale := clampf(viewport_height/960.0,.60,1.0)
+	pixel_size = clampf(ui_scale/maxf(1,pixels_per_metre),.0015,.026)
+	var pixels := pixel_size*pixels_per_metre
+	var overflow := maxf(0,surface.size.y*pixels+8-anchor.y)
+	offset.y = surface.size.y*.5-overflow/maxf(.001,pixels)
