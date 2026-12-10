@@ -150,7 +150,7 @@ func select(piece: String) -> void:
 	was_stepped = false
 	aimed = false
 	reticle.show()
-	ghost.mesh = Timber.mesh(piece)
+	ghost.mesh = Timber.standalone_mesh(piece)
 	palette.hide()
 	_body().controls_enabled = true
 	get_parent()._update_mouse()

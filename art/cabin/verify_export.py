@@ -40,6 +40,14 @@ def manifest(path):
     assemblies={"board and bench":counts["request_board"]+counts["bench"],
                 "full stockpile":counts["stockpile"]+9*(counts["supply_log"]+counts["supply_stone"]),
                 "lit hearth":counts["campfire"]+5*counts["flame"]+15*12}
+    # Each outside corner belongs to two wall sockets. Account for both
+    # ends of the most detailed tile, even in a tiny cabin with four elbows.
+    for part in ("wall","doorway","window"):
+        assemblies[part+" with free ends"]=counts[part]+2*counts["log_free_end"]
+        assemblies[part+" between corners"]=counts[part+"_both"]+counts["log_corner"]
+        for side in ("left", "right"):
+            assemblies[part+" "+side+" corner"]=(counts[part+"_"+side]+counts["log_free_end"]
+                                                +counts["log_corner"]//2)
     assert max(assemblies.values())<1000
     print("Highest individual mesh:",max(counts,key=counts.get),max(counts.values()))
     print("Complete props:",assemblies)

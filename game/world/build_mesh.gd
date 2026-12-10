@@ -14,12 +14,34 @@ static func mesh(piece: String, opened := false) -> ArrayMesh:
 	var key := piece + "_open" if opened and piece in ["door", "gate"] else piece
 	return meshes[key]
 
+# Loose exhibits and ghosts have two exposed cuts. A placed wall gets its
+# caps from its actual neighbours, and its physics body never owns those caps.
+static func standalone_mesh(piece: String, opened := false) -> ArrayMesh:
+	var core := mesh(piece, opened)
+	if piece not in Rules.WALLS:
+		return core
+	var key := piece + "_standalone"
+	if not meshes.has(key):
+		var result := core.duplicate(false) as ArrayMesh
+		# The imported shadow mesh has only the original surfaces.
+		result.shadow_mesh = null
+		var cap := mesh("log_free_end")
+		var ends := SurfaceTool.new()
+		ends.begin(Mesh.PRIMITIVE_TRIANGLES)
+		ends.set_material(cap.surface_get_material(0))
+		for sign_x: float in [-1.0, 1.0]:
+			var rotation := Basis(Vector3.UP, PI) if sign_x < 0 else Basis.IDENTITY
+			ends.append_from(cap, 0, Transform3D(rotation, Vector3.RIGHT * sign_x))
+		ends.commit(result)
+		meshes[key] = result
+	return meshes[key]
+
 static func body(record: Dictionary, show_mesh := true) -> StaticBody3D:
 	var node := StaticBody3D.new()
 	node.collision_layer = 13
 	if show_mesh:
 		var view := MeshInstance3D.new()
-		view.mesh = mesh(record.piece, record.open)
+		view.mesh = standalone_mesh(record.piece, record.open)
 		node.add_child(view)
 	for box: Array in Rules.boxes(record.piece, record.open):
 		var hit := CollisionShape3D.new()

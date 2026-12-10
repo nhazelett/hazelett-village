@@ -171,6 +171,14 @@ func host_processed(stage: String) -> bool:
 			return false
 	return true
 
+func place_log_corner_fixture() -> void:
+	# Authoritative world edits exercise the same replication and save paths
+	# as building, without disturbing the stockpile race under test.
+	for row: Array in [["front","wall",13,8,0.0],["side","window",14,7,PI/2]]:
+		var fields := {"kind":"building","piece":row[1],"pos":[row[2],0,row[3]],"yaw":row[4],
+			"builder":player_key(1),"level":0,"open":false,"paid":preload("res://world/build_rules.gd").catalog.pieces[row[1]].cost}
+		NetTransport.change_world_object("world","probe-log-"+row[0],{"op":"add","fields":fields})
+
 func house_restored() -> bool:
 	var path := directory.get_base_dir().path_join("move/kept-1.json") if phase == "restore" else directory.path_join("kept-1.json")
 	if not FileAccess.file_exists(path):
@@ -181,6 +189,12 @@ func house_restored() -> bool:
 	for id: String in ids:
 		if not records.has(id) or not view.has_node(NodePath(id)):
 			return false
+	var joint := Vector4i(14000,0,8000,1000)
+	if not view._joint_batches.has(joint):
+		return false
+	var key: String = view._joint_batches[joint]
+	if view._batches[key].mesh != preload("res://world/build_mesh.gd").mesh("log_corner") or view._batches[key].instance_count != 1:
+		return false
 	var base: Dictionary = records[ids[0]]
 	var tile: Dictionary = records[ids[1]]
 	var lamp: Dictionary = records[ids[2]]
@@ -322,6 +336,7 @@ func _physics_process(_delta: float) -> void:
 				return
 			if slot == 1:
 				harvest.prepare(player_count, true)
+				place_log_corner_fixture()
 			phase = "harvest"
 		"harvest":
 			harvest.work(own.slot)
