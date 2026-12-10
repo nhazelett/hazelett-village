@@ -44,7 +44,7 @@ func say(who: String, words: String) -> void:
 	var size_in_pixels := Vector2i(ceili(width)+32,ceili(height)+48)
 	surface.size = size_in_pixels+Vector2i(0,13)
 	card.size = size_in_pixels
-	caption.text = "Old Bramble" if who == "bramble" else "Clem Dooley"
+	caption.text = {"bramble":"Old Bramble","clem":"Clem Dooley","mayor":"Mayor Barnaby Hale"}.get(who,who)
 	line.size = Vector2(width,height)
 	line.text = words
 	var x := size_in_pixels.x*.5

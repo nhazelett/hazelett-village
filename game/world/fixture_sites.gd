@@ -43,6 +43,16 @@ static func resource_blocked(world, record: Dictionary) -> bool:
 	return ground_blocked(world,p,area)
 
 static func ground_blocked(world, p: Vector3, area: Rect2) -> bool:
+	if not world.town.is_empty() and world.town.welcomed:
+		var morning = preload("res://world/evening/village_morning.gd")
+		if area.intersects(morning.rect(morning.catalog.center)):
+			return true
+		for claim: Dictionary in world.town.claims.values():
+			if area.intersects(morning.rect(claim.rect)):
+				return true
+		for edges: Array in morning.plots(world.town).values():
+			if area.grow(1.3).has_point(morning.marker(edges)):
+				return true
 	for id: String in world.fixture_positions:
 		if area.intersects(rect(world.fixture_positions[id],HALF[kind(id)])):
 			return true

@@ -1,0 +1,114 @@
+extends Node
+## The driver stages player positions. Every interaction goes through the same
+## authority, RPCs, save and late-join snapshot as pressing E in the clearing.
+const Town = preload("res://world/evening/village_morning.gd")
+var directory := OS.get_environment("HV_FAMILY_COMMANDS")
+var serial := int(OS.get_environment("HV_FAMILY_START"))
+var seat := 0
+var busy := false
+var denial := ""
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--instance="):
+			seat = int(arg.get_slice("=",1))
+	NetTransport.build_hint.connect(func(words): denial = words)
+
+func _process(_dt: float) -> void:
+	if busy or NetTransport.state not in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+		return
+	if not NetTransport._bodies.has(NetTransport._local_peer) or not $Session.evening_view:
+		return
+	var file := directory.path_join("%03d-command-%d.json"%[serial+1,seat])
+	var reader := FileAccess.open(file,FileAccess.READ)
+	if not reader:
+		return
+	var command: Dictionary = JSON.parse_string(reader.get_as_text())
+	reader.close()
+	serial += 1
+	busy = true
+	apply(command)
+
+func apply(command: Dictionary) -> void:
+	var town: Dictionary = NetTransport.evening.data.town
+	var body = NetTransport._bodies[NetTransport._local_peer]
+	var extra := {}
+	match str(command.action):
+		"inspect":
+			var candidates := {}
+			for id: String in Town.plots(town):
+				var bounds: Array = Town.plots(town)[id]
+				if Town.free_plot(town,bounds,NetTransport.registry):
+					var p := Town.marker(bounds)
+					candidates[id] = [p.x,p.y]
+			extra = {"candidates":candidates}
+		"prompt":
+			var view = $Session.evening_view
+			var input := InputEventKey.new()
+			input.keycode = KEY_V if seat%2==1 else KEY_X
+			input.pressed = true
+			extra.handled = view.handle(input,body.position)
+			extra.watching = view.morning.watching
+			extra.skipped = view.morning.skipped
+		"move":
+			if seat == 1:
+				for peer: int in NetTransport._bodies:
+					var player = NetTransport._bodies[peer]
+					if command.targets.has(player.stable_id):
+						var coords: Array = command.targets[player.stable_id]
+						var p := Town.ground(Town.point(coords))+Vector3.UP*.95
+						NetTransport._motion[peer].position = p
+						player.correct_pose(p,0)
+						if peer != 1:
+							NetTransport.correct_move.rpc_id(peer,p,0)
+			await get_tree().create_timer(.65).timeout
+		"talk":
+			if command.targets.has(body.stable_id):
+				NetTransport.converse(command.targets[body.stable_id])
+		"wait_claims":
+			while NetTransport.evening.data.town.claims.size() < int(command.count):
+				await get_tree().create_timer(.08).timeout
+		"night":
+			if seat==1:
+				NetTransport.gathering.play_seconds = town.start+310
+				NetTransport._next_dog_check = 0
+				NetTransport._update_dog()
+				NetTransport._publish_evening()
+		"wait_dog":
+			while true:
+				var dog: Dictionary = NetTransport.evening.data.town.dog
+				if dog.get("resting",false) and dog.who=="local-1" and NetTransport.evening_time()>float(dog.end)+1:
+					break
+				await get_tree().create_timer(.08).timeout
+		"wait_pet":
+			while NetTransport.evening.data.town.dog.get("pet_pose","")=="":
+				await get_tree().create_timer(.08).timeout
+		"build":
+			if command.actor==body.stable_id:
+				denial = ""
+				var aim := Town.ground(Town.point(command.aim))
+				NetTransport.build("place","floor",aim,0,"")
+				await get_tree().create_timer(.5).timeout
+				extra.denied = denial
+		"finish":
+			pass
+	town = NetTransport.evening.data.town
+	var report := {"action":command.action,"seat":seat,"claims":town.claims,"level":town.hearth.level,"points":town.hearth.points,
+		"live":NetTransport.welcome_active(),"dog":town.dog,"builds":NetTransport.registry.changes.size(),"extra":extra}
+	var name := directory.path_join("%03d-%d.json"%[serial,seat])
+	var f := FileAccess.open(name+".tmp",FileAccess.WRITE)
+	f.store_string(JSON.stringify(report))
+	f.close()
+	DirAccess.rename_absolute(name+".tmp",name)
+	if command.action=="finish":
+		# Every peer must acknowledge its last snapshot before anyone departs.
+		while not FileAccess.file_exists(directory.path_join("close-session")):
+			await get_tree().create_timer(.03).timeout
+		if seat==1:
+			while NetTransport._motion.size()>1:
+				await get_tree().create_timer(.05).timeout
+		NetTransport.leave()
+		$Session._show_menu("")
+		await get_tree().create_timer(.15).timeout
+		get_tree().quit()
+	busy = false

@@ -74,6 +74,13 @@ jobs:
             -- --autojoin --instance=1 --session=roof-garden 2>&1 | tee logs/roof-garden.log
           grep -Fq 'ROOF_GARDEN live build=true stage=3' logs/roof-garden.log
 
+      - name: Claim homesteads across a late join and a host restart
+        run: |
+          for count in 4 8; do
+            python3 tools/verify_mayor_family.py --players "$count" --output "logs/homesteads-$count" \
+              2>&1 | tee "logs/homesteads-$count.log"
+          done
+
       - name: Run the four-player regression on loopback
         env:
           HV_TEST_PLAYERS: "4"
@@ -198,39 +205,43 @@ jobs:
             if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked $log.Name)).Hash) { throw 'ZIP contents differ' }
           }
 
-      - name: Launch eight exported copies with the headless test helper
+      - name: Keep eight exported Windows copies connected for the full measurement
         shell: pwsh
         run: |
-          & ".\tests\windows\Play 8 Local.bat" (Resolve-Path build).Path 1500
-          if ($LASTEXITCODE -ne 0) { throw "Headless launcher exited with $LASTEXITCODE" }
-          $session = Get-ChildItem -LiteralPath build/logs -Directory | Sort-Object Name -Descending | Select-Object -First 1
-          $logs = @(Get-ChildItem -LiteralPath $session.FullName -Filter 'instance-*.log')
-          if ($logs.Count -ne 8) { throw "Expected eight logs, found $($logs.Count)" }
-          $hostLog = Get-Content -LiteralPath (Join-Path $session.FullName 'instance-1.log') -Raw
-          foreach ($n in 1..8) {
-            if (!$hostLog.Contains("Spawn local-$n ")) { throw "Host never spawned Player $n" }
-          }
-          if ($hostLog -notmatch 'Host cost players=8 .*upload_bytes_s=[1-9]') { throw 'Missing full-session upload measurement' }
-          & ".\build\Open Logs.bat" -NoOpen
-          if ($LASTEXITCODE -ne 0) { throw "Open Logs exited with $LASTEXITCODE" }
-          Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath unpacked-eight
-          $version = (Get-Content build/version.txt -Raw).Trim()
-          if (@(Get-ChildItem unpacked-eight -File).Count -ne $logs.Count + 2) { throw 'Expected eight logs and both world files' }
-          $world = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett'
-          foreach ($name in 'world.json','events.jsonl') {
-            $source = (Get-FileHash (Join-Path $world $name)).Hash
-            if ((Get-FileHash (Join-Path $session.FullName $name)).Hash -ne $source -or (Get-FileHash (Join-Path unpacked-eight $name)).Hash -ne $source) { throw "Wrong eight-player $name" }
-          }
-          if ((Get-FileHash (Join-Path $session.FullName 'latest-session.zip')).Hash -ne (Get-FileHash build/logs/latest-session.zip).Hash) { throw 'Dated and top-level eight-player ZIPs differ' }
-          foreach ($log in $logs) {
-            if (!(Select-String -LiteralPath $log.FullName -SimpleMatch "game=$version " -Quiet)) { throw "Wrong build version in $($log.Name)" }
-            if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked-eight $log.Name)).Hash) { throw "Missing or altered log for $($log.Name)" }
+          foreach ($pass in 1..3) {
+            & ".\tests\windows\Play 8 Local.bat" (Resolve-Path build).Path 1500
+            if ($LASTEXITCODE -ne 0) { throw "Headless launcher exited with $LASTEXITCODE" }
+            $session = Get-ChildItem -LiteralPath build/logs -Directory | Sort-Object Name -Descending | Select-Object -First 1
+            $logs = @(Get-ChildItem -LiteralPath $session.FullName -Filter 'instance-*.log')
+            if ($logs.Count -ne 8) { throw "Expected eight logs, found $($logs.Count)" }
+            $hostLog = Get-Content -LiteralPath (Join-Path $session.FullName 'instance-1.log') -Raw
+            foreach ($n in 1..8) {
+              if (!$hostLog.Contains("Spawn local-$n ")) { throw "Host never spawned Player $n" }
+            }
+            if ($hostLog -notmatch 'Host cost players=8 .*upload_bytes_s=[1-9]') { throw 'Missing full-session upload measurement' }
+            if ($hostLog -notmatch 'Full roster check passed after [0-9]+ frames') { throw 'Missing full-roster finish' }
+            & ".\build\Open Logs.bat" -NoOpen
+            if ($LASTEXITCODE -ne 0) { throw "Open Logs exited with $LASTEXITCODE" }
+            Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath "unpacked-eight-$pass"
+            $version = (Get-Content build/version.txt -Raw).Trim()
+            if (@(Get-ChildItem "unpacked-eight-$pass" -File).Count -ne $logs.Count + 2) { throw 'Expected eight logs and both world files' }
+            $world = Join-Path $env:APPDATA 'Godot\app_userdata\Hazelett Village\worlds\hazelett'
+            foreach ($name in 'world.json','events.jsonl') {
+              $source = (Get-FileHash (Join-Path $world $name)).Hash
+              if ((Get-FileHash (Join-Path $session.FullName $name)).Hash -ne $source -or (Get-FileHash (Join-Path "unpacked-eight-$pass" $name)).Hash -ne $source) { throw "Wrong eight-player $name" }
+            }
+            if ((Get-FileHash (Join-Path $session.FullName 'latest-session.zip')).Hash -ne (Get-FileHash build/logs/latest-session.zip).Hash) { throw 'Dated and top-level eight-player ZIPs differ' }
+            foreach ($log in $logs) {
+              if (!(Select-String -LiteralPath $log.FullName -SimpleMatch "game=$version " -Quiet)) { throw "Wrong build version in $($log.Name)" }
+              if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path "unpacked-eight-$pass" $log.Name)).Hash) { throw "Missing or altered log for $($log.Name)" }
+            }
+            Write-Output "PASS eight exported Windows copies, run $pass"
           }
 
       - name: Exercise first install and upgrade
         shell: powershell
         run: |
-          ./tests/windows/update_game.ps1 -Build (Resolve-Path build).Path -Session (Resolve-Path unpacked-eight).Path | Tee-Object -FilePath build/logs/updater-test.txt
+          ./tests/windows/update_game.ps1 -Build (Resolve-Path build).Path -Session (Resolve-Path unpacked-eight-3).Path | Tee-Object -FilePath build/logs/updater-test.txt
 
       - name: Check Steam in the exported Windows game with no signed-in client
         shell: pwsh

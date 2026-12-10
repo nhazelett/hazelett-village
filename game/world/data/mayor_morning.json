@@ -1,0 +1,170 @@
+{
+  "center": [
+    -18,
+    -20,
+    18,
+    18
+  ],
+  "bounds": [
+    {
+      "id": "first",
+      "radius": 40,
+      "count": 12,
+      "side": 12,
+      "stone": "clearing"
+    },
+    {
+      "id": "outer",
+      "radius": 55,
+      "count": 16,
+      "side": 10,
+      "stone": "outer-boundary"
+    }
+  ],
+  "lots": [
+    {
+      "id": "hall",
+      "name": "Town hall",
+      "rect": [
+        -13,
+        -13,
+        -5,
+        -7
+      ],
+      "doodle": "bell"
+    },
+    {
+      "id": "kitchen",
+      "name": "Mags’ kitchen",
+      "rect": [
+        5,
+        -17,
+        13,
+        -11
+      ],
+      "doodle": "pot"
+    },
+    {
+      "id": "smith",
+      "name": "Smithy",
+      "rect": [
+        -16,
+        6,
+        -10,
+        13
+      ],
+      "doodle": "anvil"
+    },
+    {
+      "id": "farm",
+      "name": "Gardener’s cottage",
+      "rect": [
+        8,
+        8,
+        15,
+        15
+      ],
+      "doodle": "leaf"
+    },
+    {
+      "id": "home",
+      "name": "Village home",
+      "rect": [
+        -15,
+        -2,
+        -9,
+        4
+      ],
+      "doodle": ""
+    },
+    {
+      "id": "shop",
+      "name": "Village shop",
+      "rect": [
+        9,
+        -5,
+        16,
+        1
+      ],
+      "doodle": ""
+    }
+  ],
+  "hearth": {
+    "sources": {
+      "mayor_welcome": 1
+    },
+    "levels": [
+      {
+        "level": 1,
+        "points": 0
+      },
+      {
+        "level": 2,
+        "points": 1
+      }
+    ]
+  },
+  "spots": [
+    [
+      3.5,
+      2.6
+    ],
+    [
+      -4.5,
+      -1
+    ],
+    [
+      1,
+      -4.2
+    ],
+    [
+      -2.4,
+      4.6
+    ]
+  ],
+  "speech": [
+    [
+      0,
+      "I'm up! I'm up. Is it morning? It's morning. Hello! Oh, hello!"
+    ],
+    [
+      6,
+      "Friends. My name is Barnaby Hale, and I am, as of about thirty seconds ago, very wide awake."
+    ],
+    [
+      12,
+      "When Bramble wrote me, he said there was a family out here worth building a town for. Now, Bramble once called a thunderstorm 'a bit of weather,' so I figured I'd better come see for myself."
+    ],
+    [
+      21,
+      "And look at this. A cabin. A garden with a fence around it, which, in my experience, is how every good town starts. Lanterns on the road, which is how I got here without driving into a pond."
+    ],
+    [
+      30,
+      "I hear {first_wood} brought in the very first log. And {lamplighter} lit the last lantern that brought us home. I'm going to remember that. I'm going to write it down, actually."
+    ],
+    [
+      37,
+      "Hang on, this pen is a turnip."
+    ],
+    [
+      40,
+      "Here's what I believe. A town isn't buildings. It's people who decide to stay. And you stayed."
+    ],
+    [
+      45,
+      "So. If you'll have me, I'd like to help. I've got a wagon full of bunting, a lot of opinions about flowerboxes, and one very good idea: every one of you deserves a place to call your own."
+    ],
+    [
+      52,
+      "Pick a spot. Any spot. Well, not the middle, I've got plans for the middle. But anywhere else! Plant your flag, and it's yours."
+    ]
+  ],
+  "idle": [
+    "Good morning! Or evening. I lose track. Either way, good to see you.",
+    "You know, {name}, I think you're doing wonderfully. Nobody's told you that today, so I'm telling you."
+  ],
+  "returning": "There you are! The village missed you. I missed you. Bramble pretended not to.",
+  "complete": "{name}'s homestead. Oh, that has a ring to it.",
+  "music": "res://audio/music/a_place_to_call_your_own"
+}

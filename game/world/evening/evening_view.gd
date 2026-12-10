@@ -3,6 +3,10 @@ const Story = preload("res://world/evening/first_evening.gd")
 const Home = Story.Home
 const Props = preload("res://world/evening/evening_props.gd")
 const Musician = preload("res://world/evening/musician.gd")
+const MorningView = preload("res://world/evening/morning_view.gd")
+var morning: MorningView
+var _town_layout := ""
+var _daylight := -1
 const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
@@ -168,6 +172,15 @@ func refresh() -> void:
 		clem.rotation.y = .95
 		_snore()
 	var m: Dictionary = model.mission()
+	if s.town.welcomed:
+		if not morning:
+			morning = MorningView.new()
+			add_child(morning)
+		var footprint := str(s.town.claims.keys())+str(s.town.stones)
+		if footprint != _town_layout:
+			_town_layout = footprint
+			get_parent().get_node("Objects").refresh_resources(NetTransport.registry.objects.keys())
+			get_parent().get_node("Forest").refresh_scatter(NetTransport.registry)
 	tracker.visible = tracker_open and not m.is_empty()
 	show_feedback(s.get("feedback",{}) if tracker.visible else {})
 	if tracker.visible:
@@ -322,6 +335,10 @@ func _road() -> void:
 		glow.hide()
 
 func _snore() -> void:
+	if NetTransport.evening.data.town.welcomed:
+		if snoring.playing:
+			snoring.stop()
+		return
 	if DisplayServer.get_name() != "headless" and not snoring.playing:
 		if not snoring.stream:
 			snoring.stream = Props.snore()
@@ -405,6 +422,13 @@ func _cinema(t: float) -> void:
 func handle(event: InputEvent, at: Vector3) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return false
+	if morning and NetTransport.welcome_active() and not morning.skipped:
+		if event.keycode == KEY_V:
+			morning.watch()
+			return true
+		if event.keycode == KEY_X or (morning.watching and event.keycode == KEY_ESCAPE):
+			morning.skip()
+			return true
 	if event.keycode == KEY_T and not board_open:
 		tracker_open = not tracker_open
 		refresh()
@@ -459,6 +483,18 @@ func _process(delta: float) -> void:
 		clem.playing = _last_song == "two_old_friends"
 	if arriving:
 		_cinema(clock-float(state.flags.wagon_arrived))
+	if morning:
+		var is_night := Story.Morning.night(state.town,clock)
+		if int(is_night) != _daylight:
+			_daylight = int(is_night)
+			if _sun:
+				_sun.light_energy = .22 if is_night else .88
+				_sun.light_color = Color("#9da9cf") if is_night else Color("#ffe5bb")
+			if _night_env:
+				_night_env.ambient_light_energy = .45 if is_night else .81
+				_night_env.background_energy_multiplier = .40 if is_night else .95
+				_night_env.fog_light_color = Color("#47485c") if is_night else Color("#a3a6a0")
+		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
 	bubble_time -= delta
 	if bubble_time <= 0:
 		if queue.is_empty():
@@ -467,18 +503,30 @@ func _process(delta: float) -> void:
 			var entry: Dictionary = queue.pop_front()
 			_say(entry.speaker,entry.text)
 	if bubble.visible:
-		var who := clem if bubble.get_meta("speaker") == "clem" else bramble
-		bubble.position = who.position + Vector3.UP * (1.37 if who.seated else 1.91)
+		if bubble.get_meta("speaker") == "mayor" and morning:
+			bubble.position = morning.mayor.position + Vector3.UP*1.95
+		else:
+			var who := clem if bubble.get_meta("speaker") == "clem" else bramble
+			bubble.position = who.position + Vector3.UP * (1.37 if who.seated else 1.91)
 	var body := get_tree().get_first_node_in_group("local_player") as Node3D
 	if not body:
 		return
 	var speaker := NetTransport.nearby_speaker(body.position)
+	if morning:
+		var claim: Dictionary = state.town.claims.get(body.stable_id,{})
+		tracker.visible = tracker_open and morning.survey.visible and claim.is_empty()
+		if tracker.visible:
+			title.text = "A place to call your own"
+			objective.text = "Walk to a gold flag on the homestead ring. Press E to claim your plot."
+			tally.text = ""
 	if speaker != "board" and board_open:
 		board_open = false
 		board_panel.hide()
-	if arriving:
+	if morning and NetTransport.welcome_active() and not morning.skipped:
+		prompt.text = "The Mayor is speaking at the fire, come listen?   V · Watch     X · Skip"
+	elif arriving:
 		prompt.text = "X  Â·  Skip" if watch else "Come watch?   V  Â·  Watch     X  Â·  Skip"
 	elif not board_open and speaker != "" and not body.building:
-		prompt.text = {"bramble":"E  Â·  Talk to Old Bramble","clem":"E  Â·  Talk to Clem","board":"E  Â·  Read village requests"}[speaker]
+		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
 		prompt.text = ""

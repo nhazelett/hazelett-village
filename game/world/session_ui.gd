@@ -56,6 +56,12 @@ func _ready() -> void:
 	%Resume.pressed.connect(_set_paused.bind(false))
 	get_window().focus_entered.connect(_update_mouse)
 	get_window().focus_exited.connect(_lose_focus)
+	if SessionLog.arguments.autojoin and DisplayServer.get_name()=="headless":
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--roster-frames="):
+				var check := preload("res://network/full_roster_check.gd").new()
+				check.frames = maxi(1,int(arg.get_slice("=",1)))
+				add_child(check)
 	if SessionLog.arguments.autojoin:
 		_load_name(false)
 		if _slot == 1:

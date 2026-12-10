@@ -3,6 +3,7 @@ extends RefCounted
 const Home = preload("res://world/evening/homestead.gd")
 const Events = preload("res://persistence/event_log.gd")
 const Garden = preload("res://world/evening/garden_enclosure.gd")
+const Morning = preload("res://world/evening/village_morning.gd")
 const CHAIN_FILE := "res://world/data/chains/bramble.json"
 static var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHAIN_FILE))
 static var requests := load_requests()
@@ -33,10 +34,10 @@ static func valid_catalog() -> bool:
 static func fresh() -> Dictionary:
 	return {"schema_version":4, "index":-1, "amount":0, "goal":0, "flags":{}, "people":{},
 		"family_items":{}, "board":{}, "new_parts":{}, "lit":[], "spawn":[],
-		"first_wood":"", "lamplighter":"", "last_progress":0.0, "idle":{}, "hinted":false, "half":false}
+		"first_wood":"", "lamplighter":"", "last_progress":0.0, "idle":{}, "hinted":false, "half":false,"town":Morning.fresh()}
 
 static func valid(value: Variant) -> bool:
-	if not value is Dictionary:
+	if not value is Dictionary or not Morning.valid(value.get("town")):
 		return false
 	var base := fresh()
 	for key in base:
