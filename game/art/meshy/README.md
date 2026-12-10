@@ -75,3 +75,56 @@ Scale: Thornling ~0.6 m, Mossback ~1.3 m at shoulder, Wisp Lantern ~0.7 m, Old S
 | characters/tortoise_tower.glb | Ambrose's giant tortoise with tower (walk clip not offered; slow code plod) | 14,602 | Meshy quadruped, 33 joints, no clips | rig 01a25e23-0a56-7400-8119-e65e3558d246 (model 01a25e21-11e7-7597-98f6-3c42f9e64143) |
 
 Scale: Mort ~1.95 m (big), Gus ~1.75 m, Fen ~1.7 m, Hamish ~1.7 m (stout), Ambrose ~1.7 m; Duchess ~0.8 m, pony ~1.3 m at shoulder, donkey ~1.2 m, tortoise ~3 m tall with tower.
+
+## Wave 5 (2026-12-10): mounts, farm animals, companions, Hearth decor and food
+
+Contact sheets: `art/meshy/animals_mounts.png`, `art/meshy/hearth_decor.png`; references `art/meshy/refs/w5_*.jpg` (mounts from `docs/concepts/mount-lineup.png`, the rest text-to-image).
+Textures: props, food, birds, cats, dogs, lamb and calf were re-encoded to 1024 px JPEG to keep the repo small (about 0.2-0.6 MB each). Mounts, cow and sheep keep Meshy's 2k texture.
+
+| File | What | Triangles | Rig | Meshy task |
+|---|---|---|---|---|
+| mounts/horse.glb | Chestnut riding horse, saddled | 7,707 | Meshy quadruped, 63 joints, `Walking` clip | rig 01a25e44-cf8b-7288-a22f-02f01669de17 (model 01a25e43-171a-74f2-80c7-5f6fb944c33c) |
+| mounts/elk.glb | Mossy elk, saddled | 9,507 | Meshy quadruped, 72 joints, `Walking` clip | rig 01a25e3d-09e9-7699-89c3-ca3c68e3cc69 (model 01a25e39-6977-702c-8a5e-fd6cde4dfbaf) |
+| mounts/fireelk.glb | Fire elk (elemental variant), saddled | 9,482 | Meshy quadruped, 60 joints, `Walking` clip | rig 01a25e3d-152d-70be-b17c-838cde2f4acd (model 01a25e39-7a1f-732d-a96e-b78f552f701d) |
+| mounts/bear.glb | Brown bear, saddled | 8,423 | Meshy quadruped, 39 joints, `Walking` clip | rig 01a25e3d-0cbe-7441-9af6-8f4cfe4c276d (model 01a25e39-6cef-712a-ac72-823fc2180a11) |
+| mounts/ram.glb | Mountain ram, saddled | 8,451 | Meshy quadruped, 49 joints, `Walking` clip | rig 01a25e3d-12b7-7617-85a8-d7d1c6077c13 (model 01a25e39-7528-77c5-9a5b-5ff4aa1c576a) |
+| mounts/redfox.glb | Giant red fox, saddled | 8,430 | Meshy quadruped, 42 joints, `Walking` clip | rig 01a25e3d-0f98-750a-8682-2786de81c438 (model 01a25e39-70c9-70e2-9a20-80735817b902) |
+| mounts/frostfox.glb | Frost fox (elemental variant), saddled | 8,295 | Meshy quadruped, 48 joints, `Walking` clip | rig 01a25e3d-17e7-7405-8218-9d771e1029c6 (model 01a25e39-7f6d-71f9-a0bc-b64f43677a94) |
+| animals/cow.glb | Dairy cow with bell | 5,244 | Meshy quadruped, 55 joints, `Walking` clip | rig 01a25e3d-1a90-704a-b860-5947eb8b87a9 (model 01a25e39-8527-7409-8b0b-a2da47364dea) |
+| animals/calf.glb | Calf | 4,208 | Meshy quadruped, 36 joints, `Walking` clip | rig 01a25e3d-1dd9-7461-ac71-87c7aef9ffd4 (model 01a25e39-89fd-73c0-a76f-7d01b1c014d9) |
+| animals/sheep.glb | Sheep | 5,261 | Meshy quadruped, 37 joints, `Walking` clip | rig 01a25e3d-206a-703f-a109-855bf8b55ab5 (model 01a25e39-8ed4-73de-b0a9-450fe5cdffb3) |
+| animals/lamb.glb | Lamb | 4,174 | Meshy quadruped, 49 joints, `Walking` clip | rig 01a25e3d-2313-75f9-8f49-bd3dd240a110 (model 01a25e39-93bb-73e4-9671-d5228cb666bf) |
+| animals/chicken.glb | Hen (animate bob/peck in code) | 2,628 | none | 01a25e39-96b2-7579-9389-523f4d2715a2 |
+| animals/chick.glb | Chick (hop in code) | 1,534 | none | 01a25e39-99f2-74a2-8e20-cef3d180d402 |
+| animals/duck.glb | Duck with little hat and satchel (waddle in code) | 2,622 | none | 01a25e39-9d9c-751b-9cc3-89125f41f173 |
+| animals/village_dog.glb | Shaggy village dog, red bandana | 5,275 | Meshy quadruped, 31 joints, `Walking` clip | rig 01a25e3d-25e0-74ed-9372-d5e5867e0d91 (model 01a25e39-a0c7-733d-80cc-aaa7633d107c) |
+| animals/dog_collie.glb | Companion collie | 4,721 | Meshy quadruped, 40 joints, `Walking` clip | rig 01a25e3d-28d9-726f-9aa6-963229da819c (model 01a25e39-ab63-7083-92f2-8a963355ee2a) |
+| animals/dog_terrier.glb | Companion terrier | 4,124 | Meshy quadruped, 29 joints, `Walking` clip | rig 01a25e3d-2ba3-73a2-ad89-ba2bc818772e (model 01a25e39-af45-7591-a3ee-c7cf1f06948d) |
+| animals/cat_tabby.glb | Companion tabby cat | 4,097 | Meshy quadruped, 33 joints, `Walking` clip | rig 01a25e3d-2e71-729a-9a6e-9bb76cd2ed4e (model 01a25e39-b2c7-7535-9af1-b3e6e1115e85) |
+| animals/cat_black.glb | Companion black cat | 4,212 | Meshy quadruped, 40 joints, `Walking` clip | rig 01a25e3d-310a-7596-a7b8-5bdd0559b1ec (model 01a25e39-b78a-7362-b1c1-6ac5a29640ad) |
+| decor/string_light_post.glb | Post with hook for string lights (run the light strings between posts in code) | 2,060 | none | 01a25e3b-6495-74af-a76b-3afb3c5f391f |
+| decor/firefly_jar.glb | Firefly jar (glass came out opaque: give it a translucent glass material + firefly particles in code) | 1,028 | none | 01a25e3b-6818-77ae-91d0-1fb75c664bec |
+| decor/flower_bed.glb | Flower bed | 2,584 | none | 01a25e3b-6bce-77ec-aaa1-2abf33d08441 |
+| decor/roasting_stick.glb | Roasting stick with marshmallow | 880 | none | 01a25e3b-708f-7779-a6cb-085693aa4f0f |
+| decor/feast_table.glb | Long feast table | 2,127 | none | 01a25e3b-73d5-7513-bfd5-50751a718867 |
+| decor/storyteller_chair.glb | Storyteller rocking chair | 3,191 | none | 01a25e3b-7768-7168-8232-03b3b634c054 |
+| decor/memory_board.glb | Memory board with keepsakes | 2,995 | none | 01a25e3b-7b9e-717c-9cb4-8e77c793252f |
+| decor/banner_pole_bell.glb | Banner pole with bell | 2,106 | none | 01a25e3b-7f6f-74ad-8f48-04c4fc6dac1b |
+| decor/wish_tree.glb | Wish tree with ribbons | 4,348 | none | 01a25e3b-8272-7655-abd1-2cbfb4e07ba6 |
+| decor/sky_lantern.glb | Sky lantern (emissive in code) | 1,057 | none | 01a25e3b-864f-7259-976b-1fe9accf3262 |
+| decor/telescope.glb | Telescope on tripod | 1,968 | none | 01a25e42-be1a-7279-ba9a-3f4009d93bbc |
+| decor/stargazing_blanket.glb | Stargazing blanket + pillows | 2,034 | none | 01a25e3b-8d1d-7073-8f02-e4da7523eaf6 |
+| decor/braided_rug.glb | Round braided rug | 1,326 | none | 01a25e3b-90ed-72d7-ba68-7020a4b6dc7e |
+| decor/floor_cushions.glb | Stack of floor cushions | 2,162 | none | 01a25e3b-94d8-7618-9caf-ff1d390da1ff |
+| decor/wagon_wheel_chandelier.glb | Wagon-wheel chandelier (add point lights at the 6 lanterns) | 2,879 | none | 01a25e3b-988d-7618-9095-fc16192bf2f1 |
+| decor/shop_shelf.glb | Empty shop shelf (living shops place goods on it) | 1,552 | none | 01a25e3b-9d36-73cd-90d2-8cefc113d5e2 |
+| decor/hay_bale.glb | Hay bale | 1,505 | none | 01a25e42-91c9-7474-8f8c-5b7c3d70da0c |
+| decor/log_bench.glb | Split-log bench | 1,258 | none | 01a25e3b-ae66-76e8-ad06-ed4e13d8d826 |
+| food/apple_pie.glb | Apple pie | 1,523 | none | 01a25e3b-a0c6-731b-99c8-91ab393793d1 |
+| food/stew_pot.glb | Stew pot | 1,596 | none | 01a25e3b-a45c-729a-a5a1-0abd7b5fe043 |
+| food/bread_loaf.glb | Bread loaf on board | 1,071 | none | 01a25e3b-a79c-743d-99df-c9704283c2fa |
+| food/sausages.glb | Sausages on plate | 973 | none | 01a25e3b-ab1f-75d3-81fc-614c367474b4 |
+
+Scale: horse ~1.6 m at shoulder, elk and fire elk ~1.8 m at shoulder (~3 m to antler tips), bear ~1.5 m at shoulder, ram ~1.3 m, red fox and frost fox ~1.3 m (mount-sized); cow ~1.4 m, calf ~0.9 m, sheep ~0.9 m, lamb ~0.55 m, hen ~0.4 m, chick ~0.12 m, duck ~0.45 m, village dog ~0.7 m, collie ~0.55 m, terrier ~0.35 m, cats ~0.3 m. String-light post ~2.8 m, firefly jar ~0.25 m, flower bed 1.2 x 0.7 m, roasting stick ~1.1 m, feast table ~3 m long, storyteller chair ~1.2 m, memory board ~2 m, banner pole ~3.5 m, wish tree ~3 m, sky lantern ~0.6 m, telescope ~1.6 m, blanket ~2 m square, rug ~1.8 m across, cushions ~0.6 m, chandelier ~1.2 m across, shop shelf ~1.8 m, hay bale ~1 m long, log bench ~1.8 m; pie ~0.25 m, stew pot ~0.5 m, bread ~0.3 m, sausage plate ~0.3 m.
+
+Mount saddles are part of each mount mesh. Meshy's quadruped skeletons use generic bone names (`joint_01`...) and differ per animal, so each animal uses its own `Walking` clip; extra clips (idle, run, canter, sit, sleep, wag tail, petted) are available from Meshy's quadruped animation library through `animate_model` on these rig tasks, 3 credits per clip, when a milestone needs them.
