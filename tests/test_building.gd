@@ -25,7 +25,7 @@ func placed(plan: Dictionary, id: String) -> Dictionary:
 	return world.objects[id]
 
 func test_catalog_prices_and_exact_original_refund() -> void:
-	assert_eq(Rules.catalog.pieces.size(), 15)
+	assert_eq(Rules.catalog.pieces.size(), 17)
 	var pile := {"wood":38,"stone":9}
 	for name: String in Rules.catalog.pieces:
 		var receipt: Dictionary = Rules.catalog.pieces[name].cost
@@ -53,7 +53,7 @@ func test_rotated_sockets_and_clearance_in_a_two_floor_cabin() -> void:
 	leaf.open = true
 	assert_false(Rules.touches_player(leaf, Rules.point(edge) + Vector3.UP))
 	assert_false(Rules.touches_player(edge, Rules.point(edge) + Vector3.UP))
-	var roof := Rules.snap("roof", Rules.point(edge), 0, edge)
+	var roof := Rules.snap("roof", Rules.point(edge), 2, edge)
 	assert_eq(Rules.validate(roof, world, harvest, origin, []),"")
 	var slope := placed(roof,"slope")
 	var ridge := Rules.snap("ridge", Rules.point(slope), 0, slope)
@@ -258,3 +258,48 @@ func test_old_ground_and_wall_lanterns_bind_to_their_actual_supports() -> void:
 	var hanging := Placement.restore_item(mounted, mount_body, world, space)
 	assert_eq(hanging.get("piece"), "hanging_lantern")
 	assert_eq(hanging.get("supports"), ["old-wall"])
+
+func test_four_roof_yaws_keep_wall_socket_and_survive_world_save() -> void:
+	var tile := placed(Rules.snap("floor",origin,0,{}),"roof-floor")
+	var wall := placed(Rules.snap("wall",origin+Vector3.RIGHT,0,tile),"roof-wall")
+	var wall_pos := Rules.point(wall)+Vector3.UP*Rules.STORY
+	var center := Rules.point(tile)+Vector3.UP*Rules.STORY
+	var folder := ProjectSettings.globalize_path("user://roof-yaws-%d" % Time.get_ticks_usec())
+	var save := Store.new(folder)
+	assert_true(save.open_world())
+	for turn in 4:
+		var plan := Rules.snap("roof",wall_pos,turn,wall,world)
+		assert_eq(Rules.validate(plan,world,harvest,origin,[]),"")
+		assert_almost_eq(Rules.point(plan),center,Vector3.ONE*.001)
+		assert_almost_eq(angle_difference(plan.yaw,turn*PI/2),0.0,.001)
+		placed(plan,"test-slope")
+		save.object_changes = world.changes.duplicate(true)
+		assert_true(save.save("roof-yaw"))
+		save.events.close()
+		save = Store.new(folder)
+		assert_true(save.open_world())
+		assert_true(world.restore(save.object_changes))
+		assert_almost_eq(angle_difference(world.objects["test-slope"].yaw,turn*PI/2),0.0,.001)
+		world.apply_event(world.event_for("nick","test-slope",{"op":"remove"}))
+	save.events.close()
+	for name in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(name))
+	DirAccess.remove_absolute(folder)
+
+func test_flat_roof_wall_pillar_and_adjoining_edge_keep_tile_and_height() -> void:
+	var tile := placed(Rules.snap("floor",origin,0,{}),"roof-floor")
+	var center := Rules.point(tile)+Vector3.UP*Rules.STORY
+	for side: Vector3 in [Vector3.RIGHT,Vector3.LEFT,Vector3.BACK,Vector3.FORWARD]:
+		var wall := Rules.snap("wall",Rules.point(tile)+side,0,tile)
+		for turn in 4:
+			var roof := Rules.snap("flat_roof",Rules.point(wall)+Vector3.UP*Rules.STORY,turn,wall,world)
+			assert_eq(Rules.point(roof),center)
+			assert_eq(roof.error,"")
+	var post := Rules.snap("pillar",Rules.point(tile)+Vector3.BACK,0,tile)
+	var top := Rules.snap("flat_roof",Rules.point(post)+Vector3.UP*Rules.STORY,0,post,world)
+	assert_eq(Rules.point(top),center)
+	var first := placed(top,"flat")
+	for turn in 4:
+		var next := Rules.snap("flat_roof",center+Vector3.RIGHT*.99,turn,first,world)
+		assert_eq(Rules.point(next),center+Vector3.RIGHT*2)
+		assert_eq(Rules.validate(next,world,harvest,origin,[]),"")

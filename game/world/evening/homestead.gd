@@ -39,7 +39,7 @@ static func footprint(registry) -> Dictionary:
 			"floor":
 				bucket = floors
 				seeds.append(id)
-			"roof": bucket = roofs
+			"roof","flat_roof": bucket = roofs
 			"door": bucket = doors
 			"wall","doorway","window": bucket = walls
 			_: continue
@@ -130,60 +130,6 @@ static func flat(p: Vector3) -> Vector2:
 
 static func point(pair: Array) -> Vector3:
 	return Vector3(pair[0], Build.Ground.height_at(pair[0], pair[1]), pair[1])
-
-static func patch_for(spawn: Array, offsets: Array, registry) -> Array:
-	var origin := Vector2(spawn[0], spawn[2])
-	for distance in range(1, 20):
-		for offset: Array in offsets:
-			var center := origin + Vector2(offset[0], offset[1]) * distance
-			var at := point([center.x, center.y])
-			if Build.zone(AABB(at - Vector3(1.6,0,1.6), Vector3(3.2,2,3.2))) != "":
-				continue
-			var clear := true
-			for id: String in registry.nearby(at):
-				var obj: Dictionary = registry.objects[id]
-				if obj.kind in ["building","pine","boulder","campfire","crate"] and flat(Build.point(obj)).distance_to(center) < 3.1:
-					clear = false
-					break
-			if clear:
-				return [center.x, center.y]
-	return []
-
-# Each side of the marked 2 m bed needs a rail running along it. Endpoints
-# must reach both corner pegs. One gate replaces any rail.
-static func fence(registry, patch: Array) -> Dictionary:
-	if patch.is_empty():
-		return {"amount":0,"goal":5,"spots":[],"reasons":["Clear space near the cabin for the garden."]}
-	var p := point(patch)
-	var sides := {}
-	var gate := false
-	for id: String in registry.nearby(p):
-		var obj: Dictionary = registry.objects[id]
-		if obj.get("piece") not in ["fence","gate"] or absf(Build.point(obj).y - p.y) > 1.1:
-			continue
-		var center := flat(Build.point(obj))
-		var axis := flat(Build.basis_for(obj).x).normalized()
-		for d: Vector3i in SIDES:
-			var normal := flat(Vector3(d))
-			var ideal := flat(p) + normal
-			var tangent := normal.orthogonal()
-			var a := ideal + tangent
-			var b := ideal - tangent
-			if maxf(Geometry2D.get_closest_point_to_segment(a,center-axis,center+axis).distance_to(a),
-					Geometry2D.get_closest_point_to_segment(b,center-axis,center+axis).distance_to(b)) <= .39:
-				sides[d] = true
-				gate = gate or obj.piece == "gate"
-	var spots := []
-	var reasons := []
-	for i in SIDES.size():
-		if not sides.has(SIDES[i]):
-			spots.append(spot("fence",p+Vector3(SIDES[i]),EDGE_NAMES[i]))
-			reasons.append("Fence gap on the %s side." % EDGE_NAMES[i])
-	if not gate:
-		reasons.append("Gate missing.")
-		if spots.is_empty():
-			spots.append(spot("fence",p+Vector3.BACK,"south"))
-	return {"amount":sides.size()+int(gate),"goal":5,"spots":spots,"reasons":reasons}
 
 static func marker_index(at: Vector3, road: Array, radius: float) -> int:
 	for i in road.size():

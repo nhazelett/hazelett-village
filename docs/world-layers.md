@@ -70,6 +70,8 @@ Gameplay calls the host's `NetTransport.change_world_object(actor, id, edit)` af
 
 ## First evening saves
 
-World schema 8 contains the version 4 `missions` layer. Worlds written by v0.3.3 used outer schema 7. On upgrade, existing placements, stockpiles and player poses carry forward. Both v3 and v7 worlds begin Bramble's chain at its introduction. Only cabin pieces placed after accepting the cabin mission count.
+World schema 8 contains the version 4 `missions` layer. Worlds written by v0.3.3 used outer schema 7. On upgrade, existing placements, stockpiles and player poses carry forward. Both v3 and v7 worlds begin Bramble's chain at its introduction. Existing cabin pieces also count toward its live enclosure and roof checklist.
 
 The layer records accepted goals, eligible cabin parts, the garden and spawn positions, illuminated markers, family item entitlements, personal completions, the first wood donor, the last lamplighter, and the wagon and music unlocks. Music uses the host's saved village play clock. A restored wagon is parked with the Mayor asleep.
+
+World schema 9 retires the mission-three patch and its reserved footprint. An active garden request resumes by checking the saved building layer for a raised bed and a gated enclosure. Completed story stages, rewards, stockpiles and player pieces carry over. Flat roofs, beds and fence joints use the ordinary stable piece IDs and paid receipts. Road hook posts use the six persistent road locations, including locations moved to clear older builds.

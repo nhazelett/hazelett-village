@@ -17,10 +17,6 @@
     "park": [
       6,
       4
-    ],
-    "garden": [
-      8,
-      -4
     ]
   },
   "road": [
@@ -50,32 +46,6 @@
     ]
   ],
   "marker_radius": 3,
-  "garden_offsets": [
-    [
-      4,
-      0
-    ],
-    [
-      -4,
-      0
-    ],
-    [
-      0,
-      4
-    ],
-    [
-      0,
-      -4
-    ],
-    [
-      6,
-      2
-    ],
-    [
-      -6,
-      -2
-    ]
-  ],
   "arrival": [
     "Well now. Didn't think anyone else knew this road.",
     "Fire's near out, and these old hands are slow. Mind fetching some wood, {name}?"
@@ -139,22 +109,23 @@
     {
       "id": "garden",
       "title": "Keep the critters out",
-      "condition": "fenced_patch",
-      "objective": "Surround the marked patch with rails and a gate",
+      "condition": "fenced_bed",
+      "objective": "Build a garden bed, then enclose it with a fence and a gate.",
       "accept": [
-        "Rabbits round here have no manners. A fence around that patch, and we'll have greens by spring."
+        "Rabbits round here have no manners. Knock together a garden bed, then fence it in. We'll have greens by spring."
       ],
       "done": [
         "Found these in my coat. Don't ask how long they've been in there."
       ],
       "unlock": "garden_fenced",
-      "reward": "seed_pouch"
+      "reward": "seed_pouch",
+      "bed_placed": "That's a fine bed. Now keep the long-eared thieves out of it."
     },
     {
       "id": "road",
       "title": "Light the way home",
       "condition": "lantern_road",
-      "objective": "Place a post lantern at each amber marker",
+      "objective": "Place a lantern beside each old road post",
       "accept": [
         "I'll tell you a secret. I've been waiting on someone. Old friend. Plays the fiddle like the wind owes her money.",
         "She's coming up the old road, but a wagon can't find this place in the dark. Light the way for her?"

@@ -8,7 +8,7 @@ const ROWS := [
 	[["Request board","request_board"],["Log wall","wall"],["Doorway","doorway"],["Shuttered window","window"],["Stairs","stairs"]],
 	[["Shingles","roof"],["Ridge cap","ridge"],["Corner pillar","pillar"],["Plank floor","floor"],["Strapped door","door"]],
 	[["Split-rail fence","fence"],["Garden gate","gate"],["Log bench","bench"],["Wood crate","wood_crate"],["Stockpile","stockpile"]],
-	[["Post lantern","lantern"],["Hanging lantern","hanging_lantern"],["Stone-ring campfire","campfire"]]]
+	[["Post lantern","lantern"],["Hanging lantern","hanging_lantern"],["Stone-ring campfire","campfire"],["Flat roof","flat_roof"],["Garden bed","garden_bed"]]]
 const Registry = preload("res://world/world_registry.gd")
 var exhibit := Registry.new()
 var stage: Node3D

@@ -195,6 +195,23 @@ def roof(m):
             m.face(points[::-1] if side==1 else points,tone,uv[::-1] if side==1 else uv)
         m.slab((x,.045,0),(.043,.086,1.98),"honey")
 
+def flat_roof(m):
+    # A shallow plank cap, overhanging the wall by two centimetres.
+    for i in range(8):
+        x = (i - 3.5) * .255
+        m.slab((x, .095, 0), (.253, .11, 2.04), BOARDS[i])
+    for end in (-.89, .89):
+        m.slab((0, .022, end), (2.01, .044, .16), "darkwood")
+
+def garden_bed(m):
+    for side in (-.95, .95):
+        m.slab((side, .14, 0), (.1, .28, 2), "weathered")
+        m.slab((0, .14, side), (1.80, .28, .1), "cedar")
+    m.slab((0, .108, 0), (1.8, .216, 1.8), "shadow")
+    for i in range(5):
+        m.beam(((i-2)*.32, .215, -.82), ((i-2)*.32, .215, .82),
+               .145, .054, "char", sides=5)
+
 def ridge(m):
     for i in range(5):
         x=(i-2)*.40

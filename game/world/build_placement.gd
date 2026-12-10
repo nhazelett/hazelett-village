@@ -2,7 +2,7 @@ extends RefCounted
 ## Resolve the cursor against the local physics world. The host repeats these
 ## queries independently when it receives an intent. Only resolved poses are saved.
 const Rules = preload("res://world/build_rules.gd")
-const HANG_FROM := ["wall", "doorway", "window", "pillar", "ridge", "roof"]
+const HANG_FROM := ["wall", "doorway", "window", "pillar", "ridge", "roof","flat_roof"]
 const BAD_SURFACE := "Aim at a supporting surface"
 const BAD_MOUNT := "Aim at a wall or the underside of a beam"
 
@@ -33,6 +33,39 @@ static func contact(space: PhysicsDirectSpaceState3D, aim: Vector3, axis: Vector
 		hit.normal = Vector3.UP
 	return hit
 
+# Look for a continuation or a right-angle turn near the cursor. Away from a
+# joint, fences and gates retain their normal free position and orientation.
+static func rail_socket(aim: Vector3, yaw: float, registry) -> Dictionary:
+	var cursor := Vector2(aim.x,aim.z)
+	var chosen := Vector2(cos(yaw),-sin(yaw))
+	var best := {}
+	var best_score := INF
+	var ids: Array = registry.nearby(aim)
+	ids.sort()
+	for id: String in ids:
+		var part: Dictionary = registry.objects[id]
+		if part.get("piece") not in Rules.RAILS + Rules.WALLS or absf(part.pos[1]-aim.y)>1.2:
+			continue
+		var center := Vector2(part.pos[0],part.pos[2])
+		var axis := Vector2(cos(part.yaw),-sin(part.yaw))
+		for sign_value: float in [-1,1]:
+			var along := axis*sign_value
+			var end := center+along
+			for tangent: Vector2 in [along,along.orthogonal(),-along.orthogonal()]:
+				var next := end+tangent
+				var distance := cursor.distance_to(next)
+				var at_tip := cursor.distance_to(end)<.28 and tangent.dot(along)>=0
+				if distance > .50 and not at_tip:
+					continue
+				var score := distance+.18*(1-absf(tangent.dot(chosen)))
+				if at_tip:
+					score -= .16*(cursor-end).dot(tangent)
+				if score < best_score:
+					best_score = score
+					var forward := tangent if tangent.dot(chosen)>=0 else -tangent
+					best = {"xz":next,"yaw":atan2(-forward.y,forward.x)}
+	return best
+
 static func resolve(piece: String, aim: Vector3, rotation_value: float, target: String,
 		normal: Vector3, registry, space: PhysicsDirectSpaceState3D, exclude: Array[RID] = []) -> Dictionary:
 	var anchor: Dictionary = registry.objects.get(target, {})
@@ -44,6 +77,25 @@ static func resolve(piece: String, aim: Vector3, rotation_value: float, target: 
 		"level":0, "supports":[], "error":BAD_MOUNT if hanging else BAD_SURFACE}
 	if Rules.boxes(piece).is_empty() or not space or not normal.is_finite() or normal.length_squared() < 0.5:
 		return plan
+	if piece == "garden_bed":
+		if target != "" and anchor.get("piece") != "floor":
+			plan.error = "Place the garden bed on soil or a floor"
+			return plan
+		if target != "":
+			aim = Rules.point(anchor)
+			plan.yaw = snappedf(rotation_value,PI/2)
+	elif piece in Rules.RAILS:
+		var socket := rail_socket(aim,rotation_value,registry)
+		if not socket.is_empty():
+			var xz: Vector2 = socket.xz
+			var center := Vector3(xz.x,aim.y,xz.y)
+			var ground := contact(space,center,Vector3.UP,1.2,registry,exclude)
+			if ground.is_empty():
+				return plan
+			aim = ground.position
+			target = ground.id
+			anchor = registry.objects.get(target,{})
+			plan.yaw = socket.yaw
 	var hit := contact(space, aim, normal.normalized() if hanging else Vector3.UP, 0.07, registry, exclude)
 	if hit.is_empty() or hit.id != target:
 		return plan
@@ -98,6 +150,9 @@ static func physical_clearance(plan: Dictionary, space: PhysicsDirectSpaceState3
 			if hit.collider.get_script() == Rules.Ground and plan.has("up"):
 				continue
 			var id := surface_id(hit.collider)
+			var other: Dictionary = registry.objects.get(id,{})
+			if Rules.rail_joint(plan,other):
+				continue
 			if registry.objects.get(id, {}).get("piece") == "stairs" and plan.supports.has(id):
 				continue
 			return "Space occupied"

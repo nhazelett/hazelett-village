@@ -36,7 +36,7 @@ def manifest(path):
                 for key,idx in accessors.items()}))
         counts[mesh["name"]]=tris
         result[mesh["name"]]=signature
-    assert len(counts)==34 and all(0<n<1000 for n in counts.values())
+    assert len(counts)==36 and all(0<n<1000 for n in counts.values())
     assemblies={"board and bench":counts["request_board"]+counts["bench"],
                 "full stockpile":counts["stockpile"]+9*(counts["supply_log"]+counts["supply_stone"]),
                 "lit hearth":counts["campfire"]+5*counts["flame"]+15*12}

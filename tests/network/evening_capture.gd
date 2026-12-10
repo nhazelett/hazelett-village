@@ -78,11 +78,12 @@ func run() -> void:
 	place("doorway",home+Vector3.BACK)
 	place("door",home+Vector3.BACK)
 	place("roof",home+Vector3.UP*2.4,PI)
-	if NetTransport.evening.data.patch.is_empty():
+	if NetTransport.evening.data.index != 2:
 		push_error("Cabin did not unlock")
 		get_tree().quit(1)
 		return
-	var garden := Story.Home.point(NetTransport.evening.data.patch)
+	var garden := Story.Home.point([7,-7])
+	place("garden_bed",garden)
 	for side: Vector3 in [Vector3.FORWARD,Vector3.LEFT,Vector3.RIGHT,Vector3.BACK]:
 		var at := garden + side
 		at.y = Build.Ground.height_at(at.x,at.z)
