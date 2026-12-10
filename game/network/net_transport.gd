@@ -267,6 +267,7 @@ func _start_host() -> void:
 		peer.close()
 		_fail(world.failure)
 		return
+	Build.Ground.set_deeds(world.evening.data.town.claims)
 	Build.Ground.pins = world.terrain_pins
 	if not loaded.load_layers() or not loaded.restore(world.object_changes):
 		peer.close()
@@ -517,6 +518,7 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 	if state == State.REGISTERING:
 		for id: int in cards:
 			_receive_card(id,cards[id])
+		Build.Ground.set_deeds(story.town.claims)
 		Build.Ground.pins = terrain_pins
 		var loaded := WorldRegistry.new()
 		if not loaded.load_layers(WorldRegistry.ROOT, drops) or not loaded.restore(changes):
@@ -1125,6 +1127,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	Build.Ground.set_deeds({})
 	Build.Ground.pins = {}
 	_host_lease.stop()
 	_fresh_requested = false

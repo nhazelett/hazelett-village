@@ -5,7 +5,13 @@ const Shapes = preload("res://world/forest_meshes.gd")
 const Fixtures = preload("res://world/fixture_sites.gd")
 const Nature = preload("res://world/nature_meshes.gd")
 const CELL_SIZE := 8.0
+const CHUNK := 32
 var scatter_cells := {}
+var meshes := {}
+var streamed := {}
+var world_state
+var last_cell := Vector2i(1000,1000)
+var poll := 0.0
 var rng := RandomNumberGenerator.new()
 
 
@@ -20,12 +26,12 @@ func _ready() -> void:
 	for pair: Array in chain.get("track",[]):
 		road.append(Vector2(pair[0],pair[1]))
 	# A10b: lush clumps, wildflower clumps in drifts, ferns near the tree line.
-	var kinds := {
+	meshes = {
 		"grass_a": Shapes.grass_clump(11), "grass_b": Shapes.grass_clump(29),
 		"daisy": Shapes.flower_clump(5, Color("#f4f1e6")), "buttercup": Shapes.flower_clump(7, Color("#f5cc3a")),
 		"bluebell": Shapes.flower_clump(9, Color("#8c7be0")), "fern": Shapes.fern(3)}
 	var places := {}
-	for key in kinds:
+	for key in meshes:
 		places[key] = [] as Array[Transform3D]
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://world/sky/grass_sway.gdshader")
@@ -44,10 +50,11 @@ func _ready() -> void:
 		elif p.length() > 34 and pick > .86:
 			key = "fern"
 		places[key].append(_placement(p, s))
-	for key in kinds:
-		var mesh: ArrayMesh = kinds[key]
+	for key in meshes:
+		var mesh: ArrayMesh = meshes[key]
 		mesh.surface_set_material(0, sway)
 		_batch(mesh, places[key])
+	meshes["bush"] = Nature.bush()
 	_bushes(road)
 	_backdrop()
 
@@ -75,6 +82,16 @@ func _placement(p: Vector2, s: float) -> Transform3D:
 
 
 func _batch(mesh: Mesh, transforms: Array[Transform3D]) -> void:
+	var chunks := {}
+	for pose in transforms:
+		var cell := Vector2i(floori(pose.origin.x/CHUNK),floori(pose.origin.z/CHUNK))
+		if not chunks.has(cell):
+			chunks[cell] = [] as Array[Transform3D]
+		chunks[cell].append(pose)
+	for cell: Vector2i in chunks:
+		_draw_batch(mesh,chunks[cell],self)
+
+func _draw_batch(mesh: Mesh, transforms: Array[Transform3D], parent: Node3D) -> void:
 	var instances := MultiMesh.new()
 	instances.transform_format = MultiMesh.TRANSFORM_3D
 	instances.mesh = mesh
@@ -85,18 +102,26 @@ func _batch(mesh: Mesh, transforms: Array[Transform3D]) -> void:
 		instances.set_instance_transform(i, pose)
 		var box := pose * mesh_bounds
 		var area := Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
-		var cell := Vector2i((area.get_center()/CELL_SIZE).floor())
+		var cell := Vector2i((Vector2(pose.origin.x,pose.origin.z)/CELL_SIZE).floor())
 		if not scatter_cells.has(cell):
 			scatter_cells[cell] = []
-		scatter_cells[cell].append({"batch":instances,"index":i,"pose":pose,"area":area,"hidden":false})
+		var outer := parent!=self
+		var hidden := outer and world_state!=null and Fixtures.ground_blocked(world_state,pose.origin,area)
+		if hidden:
+			instances.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ZERO),pose.origin))
+		scatter_cells[cell].append({"batch":instances,"index":i,"pose":pose,"area":area,"hidden":hidden,"outer":outer})
 	var batch := MultiMeshInstance3D.new()
 	batch.multimesh = instances
-	add_child(batch)
+	batch.visibility_range_end = 54.0 if mesh != meshes.get("bush") else 72.0
+	batch.visibility_range_end_margin = 3
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(batch)
 
 
 ## Decorative path gravel and tufts use the same clearance as world-layer items.
 ## Keep the seeded poses and update just the cells near an edited building.
 func refresh_scatter(world, at := Vector3.INF) -> void:
+	world_state = world
 	var cells := []
 	if at.is_finite():
 		var cell := Vector2i((Vector2(at.x,at.z)/CELL_SIZE).floor())
@@ -118,6 +143,72 @@ func refresh_scatter(world, at := Vector3.INF) -> void:
 				entry.hidden = blocked
 				var transform := Transform3D(Basis.from_scale(Vector3.ZERO),pose.origin) if blocked else pose
 				entry.batch.set_instance_transform(entry.index,transform)
+
+# Keep resident only the cells surrounding the camera. Each cell has a private
+# seed so travelling away and back restores exactly the same plants.
+func _process(delta: float) -> void:
+	poll -= delta
+	if poll>0:
+		return
+	poll = .20
+	var cam := get_viewport().get_camera_3d()
+	if not cam:
+		return
+	var center := Vector2i(floori(cam.global_position.x/CHUNK),floori(cam.global_position.z/CHUNK))
+	if center==last_cell:
+		return
+	last_cell = center
+	for cell: Vector2i in streamed.keys():
+		if absi(center.x-cell.x)>2 or absi(center.y-cell.y)>2:
+			streamed[cell].queue_free()
+			streamed.erase(cell)
+			for dx in 4:
+				for dz in 4:
+					var key := cell*4+Vector2i(dx,dz)
+					# Border cells can contain a few original village plants.
+					var keep := []
+					for e: Dictionary in scatter_cells.get(key,[]):
+						if not e.get("outer",false):
+							keep.append(e)
+					if keep.is_empty():
+						scatter_cells.erase(key)
+					else:
+						scatter_cells[key] = keep
+	for dx in range(-2,3):
+		for dz in range(-2,3):
+			var cell := center+Vector2i(dx,dz)
+			if cell.x < -10 or cell.y < -10 or cell.x >= 10 or cell.y >= 10 or streamed.has(cell):
+				continue
+			if cell.x in [-1,0] and cell.y in [-1,0]:
+				continue
+			_outer(cell)
+
+func _outer(cell: Vector2i) -> void:
+	var holder := Node3D.new()
+	add_child(holder)
+	streamed[cell] = holder
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 18000+(cell.x+10)*21+cell.y+10
+	var places := {}
+	var keys := ["grass_a","grass_b","daisy","buttercup","bluebell","fern","bush"]
+	for k in keys:
+		places[k] = [] as Array[Transform3D]
+	for i in 135:
+		var p := (Vector2(cell)+Vector2(dice.randf(),dice.randf()))*CHUNK
+		if maxf(absf(p.x),absf(p.y)) < 62 or absf(p.x-Ground.Valley.channel(p.y)) < Ground.Valley.width(p.y)+1:
+			continue
+		var choice := dice.randf()
+		var k := "grass_a" if choice<.4 else "grass_b"
+		if choice>.89:
+			k = "bush" if choice>.96 else "fern"
+		elif choice>.65 and sin(p.x*.09)*cos(p.y*.12)>.22:
+			k = keys[2+posmod(cell.x+cell.y,3)]
+		var position3 := Vector3(p.x,Ground.height_at(p.x,p.y),p.y)
+		var scale_factor := dice.randf_range(.8,1.5)
+		places[k].append(Transform3D(Basis(Vector3.UP,dice.randf_range(0,TAU)).scaled(Vector3.ONE*scale_factor),position3))
+	for k in keys:
+		if not places[k].is_empty():
+			_draw_batch(meshes[k],places[k],holder)
 
 func _backdrop() -> void:
 	# Mountains and clouds live in sky_dressing.gd (A8) so the sky driver can tint them.

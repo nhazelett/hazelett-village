@@ -1,8 +1,12 @@
 extends StaticBody3D
 
-const HALF_SIZE := 78.0
+const Valley = preload("res://world/valley.gd")
+const HALF_SIZE := Valley.HALF_SIZE
 const GRID := 2.0
-const CELL_COUNT := 78
+const TILE := 32 # cells per terrain tile
+const CELL_COUNT := 320
+static var plot_cells := {}
+static var plot_catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/mayor_morning.json"))
 const MAX_BOULDER_HEIGHT := 1.85
 
 
@@ -18,6 +22,31 @@ static func legacy_vertex(x: float, z: float) -> float:
 # below existing structures at their old heights; empty land uses the new profile.
 static var pins := {}
 var rendered_pins := {}
+static var old_deeds: Array[Rect2] = []
+var rendered_deeds: Array[Rect2] = []
+
+static func set_deeds(claims: Dictionary) -> void:
+	old_deeds.clear()
+	for claim: Dictionary in claims.values():
+		var r: Array = claim.rect
+		var area := Rect2(r[0],r[1],r[2]-r[0],r[3]-r[1])
+		if area.get_center().length() < 75.0:
+			old_deeds.append(area)
+
+static func preserve_foundations(preserved: Dictionary, changes: Dictionary) -> void:
+	for edit: Dictionary in changes.values():
+		var part: Dictionary = edit.get("fields",{})
+		if part.get("kind")!="building" or int(part.get("level",0))!=0:
+			continue
+		var p: Array = part.pos
+		for ix in range(floori((p[0]-2.7)/GRID),ceili((p[0]+2.7)/GRID)+1):
+			for iz in range(floori((p[2]-2.7)/GRID),ceili((p[2]+2.7)/GRID)+1):
+				var x := ix*GRID
+				var z := iz*GRID
+				var key := vertex_key(x,z)
+				if not preserved.has(key):
+					preserved[key] = original_meadow(x,z)
+
 static func vertex_key(x: float,z: float) -> String:
 	return "%d,%d"%[roundi(x),roundi(z)]
 
@@ -45,7 +74,7 @@ static func vertex_height(x: float, z: float) -> float:
 			return pins[key]
 	return meadow_vertex(x,z)
 
-static func meadow_vertex(x: float, z: float) -> float:
+static func original_meadow(x: float, z: float) -> float:
 	var zone: Dictionary = catalog.village
 	var distance := Vector2(x-zone.center[0],z-zone.center[1]).length()
 	# A triangle under the boundary can use a vertex one cell diagonal beyond
@@ -53,6 +82,34 @@ static func meadow_vertex(x: float, z: float) -> float:
 	var blend_start := float(zone.radius)+GRID*sqrt(2.0)
 	var wild := smoothstep(blend_start,blend_start+12.0,distance)
 	return relief(x,z)*lerpf(.16,1.0,wild)
+
+static func meadow_vertex(x: float,z: float) -> float:
+	var base := original_meadow(x,z)
+	var distance := Vector2(x,z).length()
+	if distance <= 80:
+		for deed in old_deeds:
+			var delta := (Vector2(x,z)-deed.get_center()).abs()-deed.size*.5
+			var gap := maxf(delta.x,delta.y)
+			if gap<7:
+				return lerpf(relief(x,z)*.16,base,smoothstep(3,7,gap))
+		return base
+	var height := Valley.elevation(x,z,base)
+	if plot_cells.is_empty():
+		for ring: Dictionary in plot_catalog.bounds:
+			for i in int(ring.count):
+				var center := (Vector2.RIGHT.rotated(TAU*i/float(ring.count))*float(ring.radius)).round()
+				for cx in range(floori((center.x-23)/32),floori((center.x+23)/32)+1):
+					for cz in range(floori((center.y-23)/32),floori((center.y+23)/32)+1):
+						var cell := Vector2i(cx,cz)
+						if not plot_cells.has(cell):
+							plot_cells[cell] = []
+						plot_cells[cell].append(center)
+	for center: Vector2 in plot_cells.get(Vector2i(floori(x/32),floori(z/32)),[]):
+		var gap := maxf(absf(x-center.x),absf(z-center.y))
+		if gap < 23.0:
+			var level := Valley.elevation(center.x,center.y,relief(center.x,center.y))
+			height = lerpf(level,height,smoothstep(15,23,gap))
+	return height
 
 
 static func height_at(x: float, z: float) -> float:
@@ -103,7 +160,7 @@ func _ready() -> void:
 	rebuild()
 
 func refresh() -> void:
-	if rendered_pins!=pins:
+	if rendered_pins!=pins or rendered_deeds!=old_deeds:
 		for child in get_children():
 			remove_child(child)
 			child.queue_free()
@@ -111,26 +168,94 @@ func refresh() -> void:
 
 func rebuild() -> void:
 	rendered_pins = pins.duplicate()
+	rendered_deeds = old_deeds.duplicate()
+	# Shared vertices within each 64 m tile keep the draw and collision meshes
+	# identical. A tile can be rejected by the camera independently of its neighbours.
+	for iz in range(0,CELL_COUNT,TILE):
+		for ix in range(0,CELL_COUNT,TILE):
+			_tile(Vector2(-HALF_SIZE+ix*GRID,-HALF_SIZE+iz*GRID))
+	_foothills()
+	_river()
+	for axis in [Vector3.RIGHT,Vector3.BACK]:
+		for sign_value in [-1,1]:
+			var wall := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(2,120,2*HALF_SIZE+4) if axis==Vector3.RIGHT else Vector3(2*HALF_SIZE+4,120,2)
+			wall.shape = shape
+			wall.position = axis*(HALF_SIZE+1)*sign_value
+			add_child(wall)
+
+func _tile(origin: Vector2) -> void:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var stride := TILE+1
+	for z in stride:
+		for x in stride:
+			var px := origin.x+x*GRID
+			var pz := origin.y+z*GRID
+			vertices.append(Vector3(px,vertex_height(px,pz),pz))
+	for z in stride:
+		for x in stride:
+			var i := z*stride+x
+			var dx := vertices[z*stride+mini(TILE,x+1)].y-vertices[z*stride+maxi(0,x-1)].y
+			var dz := vertices[mini(TILE,z+1)*stride+x].y-vertices[maxi(0,z-1)*stride+x].y
+			normals.append(Vector3(-dx/(GRID*(1 if x in [0,TILE] else 2)),1,-dz/(GRID*(1 if z in [0,TILE] else 2))).normalized())
+			if x<TILE and z<TILE:
+				indices.append_array(PackedInt32Array([i,i+1,i+stride,i+1,i+stride+1,i+stride]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	mesh.surface_set_material(0,meadow())
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	var hit := CollisionShape3D.new()
+	hit.shape = mesh.create_trimesh_shape()
+	add_child(hit)
+
+# Join the square playable valley to the circular mountains. This decorative
+# apron starts at the exact last terrain vertices, outside the invisible walls.
+func _foothills() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for iz in CELL_COUNT:
-		for ix in CELL_COUNT:
-			var x := -HALF_SIZE + ix * GRID
-			var z := -HALF_SIZE + iz * GRID
-			var a := Vector3(x, vertex_height(x, z), z)
-			var b := Vector3(x + GRID, vertex_height(x + GRID, z), z)
-			var c := Vector3(x, vertex_height(x, z + GRID), z + GRID)
-			var d := Vector3(x + GRID, vertex_height(x + GRID, z + GRID), z + GRID)
-			for point: Vector3 in [a, b, c, b, d, c]:
-				surface.set_color(soil_color(point))
-				surface.add_vertex(point)
-	surface.generate_normals()
-	surface.index()
-	var mesh := surface.commit()
-	mesh.surface_set_material(0, meadow())
-	var ground_mesh := MeshInstance3D.new()
-	ground_mesh.mesh = mesh
-	add_child(ground_mesh)
-	var collider := CollisionShape3D.new()
-	collider.shape = mesh.create_trimesh_shape()
-	add_child(collider)
+	for side in 4:
+		for i in CELL_COUNT:
+			var corners := PackedVector3Array()
+			for step in 2:
+				var t := -HALF_SIZE+(i+step)*GRID
+				var edge := Vector2(t,-HALF_SIZE).rotated(side*PI*.5).round()
+				var y := vertex_height(edge.x,edge.y)
+				var outer := edge.normalized()*485
+				corners.append(Vector3(edge.x,y,edge.y))
+				corners.append(Vector3(outer.x,-3,outer.y))
+			for index in [0,1,2,2,1,3]:
+				surface.set_normal(Vector3.UP)
+				surface.add_vertex(corners[index])
+	var apron := MeshInstance3D.new()
+	apron.mesh = surface.commit()
+	apron.material_override = meadow()
+	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(apron)
+
+func _river() -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in range(-320,320,2):
+		for corner: Vector2i in [Vector2i(-1,0),Vector2i(1,0),Vector2i(-1,2),Vector2i(1,0),Vector2i(1,2),Vector2i(-1,2)]:
+			var z := float(iz+corner.y)
+			surface.set_color(Color(Valley.ford(z),0,0))
+			surface.set_normal(Vector3.UP)
+			surface.add_vertex(Vector3(Valley.channel(z)+corner.x*(Valley.width(z)+1.8),Valley.WATER_Y,z))
+	var water := MeshInstance3D.new()
+	water.mesh = surface.commit()
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://world/river.gdshader")
+	water.material_override = material
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)

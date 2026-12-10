@@ -121,22 +121,34 @@ class Family:
         self.step("wait_dog")
         self.step("talk", targets={"local-1": "baxter"})
         assert all(r["dog"]["pet_pose"] == "PettedSitting" for r in self.step("wait_pet"))
+        targets = self.step("forest_targets", wild=True, count=self.count)[0]["extra"]
+        ids = {who: tree["id"] for who, tree in targets.items()}
+        assert len(set(ids.values())) == self.count
+        assert all(id.startswith("wild-pine-") for id in ids.values())
+        self.step("move", targets={who: tree["position"] for who, tree in targets.items()})
+        self.step("chop", ids=ids)
+        snapshots = [r["extra"] for r in self.step("forest_state")]
+        assert all(s == snapshots[0] for s in snapshots)
+        assert all("regrow_at" in snapshots[0]["sites"][id] for id in ids.values())
         self.stop()
         self.round("restart")
         for seat in range(2, self.count + 1):
             self.start(seat)
         for r in self.step("inspect"):
             assert r["claims"] == claims and not r["live"] and r["level"] == 2 and r["points"] == 1
+        recovered = self.step("forest_state")
+        assert all(r["extra"] == snapshots[0] for r in recovered)
         self.stop()
         events = next(self.profile.rglob("events.jsonl")).read_text(encoding="utf-8").splitlines()
         rows = [json.loads(line) for line in events]
         assert sum(r.get("target") == "mayor_welcome" and r["verb"] == "scene_played" for r in rows) == 1
+        assert {r["target"] for r in rows if r["verb"] == "tree_felled"} == set(ids.values())
         claim_rows = [r for r in rows if r["verb"] == "homestead_claimed"]
         assert {r["actor"]: r["target"] for r in claim_rows} == assigned and len(claim_rows) == self.count
         assert all(r["details"]["sector"] > 0 for r in claim_rows)
         assert sum(r["verb"] == "dog_petted" for r in rows) == 1
         print(f"PASS {self.count} players: shared speech, personal watch/skip, raced flag, late join, "
-              "owner-only build, Baxter rest/pet, persisted claims and Hearth, one welcome", flush=True)
+              "owner-only build, Baxter rest/pet, persisted claims and Hearth, one welcome, spread-out harvest and reload", flush=True)
 
 
 def main():

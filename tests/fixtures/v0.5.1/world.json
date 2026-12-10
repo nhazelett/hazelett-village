@@ -1,0 +1,288 @@
+{
+	"created_at": "2026-12-10T23:21:01Z",
+	"gathering": {
+		"play_seconds": 386.0759936666537,
+		"sites": {
+			"pine-006": {
+				"kind": "pine",
+				"regrow_at": 1572.9999673333268
+			},
+			"pine-011": {
+				"kind": "pine",
+				"regrow_at": 1573.774967333326
+			},
+			"pine-073": {
+				"kind": "pine",
+				"regrow_at": 1572.2749673333274
+			},
+			"pine-088": {
+				"kind": "pine",
+				"regrow_at": 1573.024967333327
+			}
+		},
+		"stockpile": {
+			"stone": 100,
+			"wood": 1014
+		}
+	},
+	"last_saved_at": "2026-12-10T23:21:41Z",
+	"missions": {
+		"amount": 0.0,
+		"board": {
+
+		},
+		"family_items": {
+
+		},
+		"first_wood": "",
+		"fixture_positions": {
+			"board": [
+				-3.8,
+				-1.3
+			],
+			"bramble": [
+				0.0,
+				2.15
+			],
+			"clem": [
+				-2.0,
+				1.1
+			],
+			"park": [
+				6.0,
+				4.0
+			],
+			"road-0": [
+				12.0,
+				-1.5
+			],
+			"road-1": [
+				22.0,
+				5.5
+			],
+			"road-2": [
+				34.0,
+				5.5
+			],
+			"road-3": [
+				45.0,
+				0.5
+			],
+			"road-4": [
+				56.0,
+				6.5
+			],
+			"road-5": [
+				68.0,
+				8.5
+			]
+		},
+		"flags": {
+			"bright_fire": 1.0,
+			"clem_present": true,
+			"duet_at": 44.0,
+			"wagon_arrived": 1.0
+		},
+		"goal": 0.0,
+		"half": false,
+		"hinted": false,
+		"idle": {
+
+		},
+		"index": 4.0,
+		"lamplighter": "",
+		"last_progress": 0.0,
+		"lit": [],
+		"new_parts": {
+
+		},
+		"people": {
+			"local-1": {
+				"completed": [],
+				"items": {
+
+				},
+				"last_talk": 0.0
+			},
+			"local-2": {
+				"completed": [],
+				"items": {
+
+				},
+				"last_talk": 0.0
+			},
+			"local-3": {
+				"completed": [],
+				"items": {
+
+				},
+				"last_talk": 0.0
+			},
+			"local-4": {
+				"completed": [],
+				"items": {
+
+				},
+				"last_talk": 0.0
+			}
+		},
+		"schema_version": 4.0,
+		"spawn": [],
+		"town": {
+			"claims": {
+				"local-1": {
+					"id": "first-04",
+					"name": "Player 1",
+					"rect": [
+						-6.0,
+						34.0,
+						6.0,
+						46.0
+					]
+				},
+				"local-2": {
+					"id": "first-03",
+					"name": "Player 2",
+					"rect": [
+						14.0,
+						29.0,
+						26.0,
+						41.0
+					]
+				},
+				"local-3": {
+					"id": "first-05",
+					"name": "Player 3",
+					"rect": [
+						-26.0,
+						29.0,
+						-14.0,
+						41.0
+					]
+				},
+				"local-4": {
+					"id": "first-06",
+					"name": "Player 4",
+					"rect": [
+						-41.0,
+						14.0,
+						-29.0,
+						26.0
+					]
+				}
+			},
+			"dog": {
+				"end": 378.39116470196615,
+				"from": [
+					-1.3081798553466797,
+					5.113794326782227
+				],
+				"pet_end": 0.0,
+				"pet_pose": "",
+				"resting": true,
+				"start": 376.62464433332434,
+				"to": [
+					-1.7999999523162842,
+					2.5999999046325684
+				],
+				"who": "",
+				"yaw": 3.334800557294164
+			},
+			"facts": {
+
+			},
+			"hearth": {
+				"level": 2.0,
+				"points": 1.0
+			},
+			"start": 55.0,
+			"stones": [
+				"clearing"
+			],
+			"welcomed": true
+		}
+	},
+	"object_changes": {
+		"p-e64156904712fc9afdf719e4": {
+			"fields": {
+				"builder": "local-1",
+				"kind": "building",
+				"level": 0.0,
+				"open": false,
+				"paid": {
+					"stone": 0.0,
+					"wood": 2.0
+				},
+				"piece": "floor",
+				"pos": [
+					0.0,
+					0.3903100192546845,
+					40.0
+				],
+				"scale": 1.0,
+				"variant": 0.0,
+				"yaw": 0.0
+			},
+			"op": "add"
+		}
+	},
+	"players": {
+		"local-1": {
+			"color": "cf674d",
+			"name": "Player 1",
+			"position": [
+				24.462249755859375,
+				0.8362289071083069,
+				0.3005726933479309
+			],
+			"preferred": 0,
+			"slot": 1,
+			"welcomed": true,
+			"yaw": 0.0
+		},
+		"local-2": {
+			"color": "5598cc",
+			"name": "Player 2",
+			"position": [
+				2.834131956100464,
+				1.081388235092163,
+				28.778661727905273
+			],
+			"preferred": 0,
+			"slot": 2,
+			"welcomed": true,
+			"yaw": 0.0
+		},
+		"local-3": {
+			"color": "80ae71",
+			"name": "Player 3",
+			"position": [
+				-23.752059936523438,
+				0.8901228308677673,
+				-0.3570660948753357
+			],
+			"preferred": 0,
+			"slot": 3,
+			"welcomed": true,
+			"yaw": 0.0
+		},
+		"local-4": {
+			"color": "dfb95a",
+			"name": "Player 4",
+			"position": [
+				1.3736119270324707,
+				0.79939866065979,
+				-25.740232467651367
+			],
+			"preferred": 0,
+			"slot": 4,
+			"welcomed": true,
+			"yaw": 2.775073528289795
+		}
+	},
+	"schema_version": 12,
+	"terrain_pins": {
+
+	},
+	"world": "hazelett"
+}

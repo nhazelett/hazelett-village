@@ -1,0 +1,67 @@
+name: Valley frame budget
+on:
+  pull_request:
+    paths:
+      - 'game/**'
+      - 'tests/network/valley_capture.*'
+      - 'tools/generate_wilds.py'
+      - '.github/workflows/valley.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the v0.5.1 comparison world
+        uses: actions/checkout@v4
+        with:
+          ref: 4915aadf3f0c47256e82536f9516533bf51b6457
+          path: baseline
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Compare the title and village on the same software renderer
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          python3 tools/generate_wilds.py --check
+          for build in baseline .; do
+            label=$(basename "$(realpath "$build")")
+            mkdir -p "$build/game/tests/network" "logs/$label"
+            cp tests/network/valley_capture.{gd,tscn} "$build/game/tests/network/"
+            (cd "$build" && python3 tools/install_godotsteam.py)
+            godot --headless --path "$build/game" --import > "logs/$label/import.log" 2>&1
+            export XDG_DATA_HOME="$RUNNER_TEMP/$label-profile"
+            export HV_VALLEY_CAPTURE="$GITHUB_WORKSPACE/logs/$label"
+            mkdir -p "$XDG_DATA_HOME"
+            xvfb-run -a -s '-screen 0 1280x720x24' godot --display-driver x11 --rendering-method gl_compatibility \
+              --audio-driver Dummy --path "$build/game" res://tests/network/valley_capture.tscn \
+              -- --instance=1 --session=budget 2>&1 | tee "logs/$label/frames.log"
+            if grep -E '^\s*(SCRIPT ERROR|ERROR):' "logs/$label/frames.log"; then exit 1; fi
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          samples = {}
+          for p in Path('logs').glob('*/frames.log'):
+              rows = re.findall(r'VALLEY_FRAME version=(\S+) view=(\w+) median_ms=([\d.]+)', p.read_text())
+              assert len(rows)==2, p
+              for version, view, timing in rows:
+                  samples[version,view] = float(timing)
+          for view in ('title','village'):
+              before, after = [samples[v,view] for v in ('0.5.1','0.5.3')]
+              print(f'{view} {before:.3f} -> {after:.3f} ms ({after/before:.1%})')
+              assert after <= 1.20*before
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: valley-software-renderer
+          path: logs
+

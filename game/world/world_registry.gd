@@ -204,6 +204,14 @@ func _read_layers(root: String, host_drops: Variant) -> bool:
 	if not failure.is_empty() or not _read_grid(grid):
 		return false
 	var base := _read_rows(root.path_join("clearing.json"), "objects")
+	if root==ROOT or FileAccess.file_exists(root.path_join("wilds.json")):
+		base.append_array(_read_rows(root.path_join("wilds.json"), "objects"))
+		# Keep original sector numbers; outer cells have permanent row-major numbers.
+		for z in range(-10,11):
+			for x in range(-10,11):
+				var cell := Vector2i(x,z)
+				if not _cells.has(cell):
+					_cells[cell] = {"number":100+(z+10)*21+x+10,"name":"Valley wilds"}
 	for row in base:
 		if not row is Dictionary:
 			return _bad("Invalid base placement.")

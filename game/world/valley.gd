@@ -1,0 +1,39 @@
+extends RefCounted
+## Shared geographic profile. Rendered triangles, physics, harvesting and movement
+## sample the same river bed. Coordinates are metres from the Hearth.
+const HALF_SIZE := 320.0
+const WATER_Y := -2.0
+const FORDS := [-58.0, 113.0]
+
+static func channel(z: float) -> float:
+	return 184.0 + 28.0 * sin(z * .014 - .65) + 10.0 * sin(z * .033)
+
+static func ford(z: float) -> float:
+	return 1.0 - smoothstep(4.0, 15.0, minf(absf(z-FORDS[0]), absf(z-FORDS[1])))
+
+static func width(z: float) -> float:
+	return 6.8 + 1.3 * sin(z * .044) - 2.0 * ford(z)
+
+static func elevation(x: float, z: float, old: float) -> float:
+	var radius := Vector2(x,z).length()
+	if radius < 68.0:
+		return old
+	var hills := 4.0*sin(.031*x+.014*z) + 3.6*cos(.018*z-.022*x) + 2.2*sin(.047*z+.011*x)
+	var ridge := 1.0 - smoothstep(0, 46, absf(x+.32*z+168.0+18.0*sin(z*.023)))
+	var crest := ridge * (14.0 + 9.0*cos(z*.021))
+	var rim := smoothstep(282,320,maxf(absf(x),absf(z)))
+	var land := lerpf(old, 4.8 + hills + crest, smoothstep(80,135,radius)) + rim*15.0
+	var bank := absf(x-channel(z))-width(z)
+	if bank >= 22.0:
+		return land
+	if bank < 0:
+		var depth := lerpf(.95,.22,ford(z))
+		return WATER_Y - depth*smoothstep(0,2.8,-bank)
+	var shore := WATER_Y + minf(bank*.28, 3.2)
+	return lerpf(shore, land, smoothstep(2,22,bank))
+
+static func water_scale(at: Vector3, floor_y: float) -> float:
+	if absf(at.x-channel(at.z)) < width(at.z)+2 and floor_y < WATER_Y-.035 and at.y < WATER_Y+1.4:
+		return .5
+	return 1.0
+

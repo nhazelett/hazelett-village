@@ -58,7 +58,7 @@ func test_plots_are_stable_exclusive_and_check_the_whole_building() -> void:
 	assert_eq(Town.build_reason(town,[AABB(Vector3(24,0,22),Vector3.ONE)],"1"),"")
 	var old: Dictionary = town.claims.duplicate(true)
 	town.stones.append("outer-boundary")
-	assert_eq(Town.plots(town).size(),22,"Plots inside the town center are skipped")
+	assert_eq(Town.plots(town).size(),28,"All 12 homesteads and 16 outer plots clear the town center")
 	assert_eq(Town.plots(town)[keys[0]],old["1"].rect)
 	assert_eq(town.claims,old)
 	var legacy := Save.migrate(9,{"missions":{"flags":{"bright_fire":100},"first_wood":"p"}})

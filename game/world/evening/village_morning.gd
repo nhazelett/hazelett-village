@@ -73,30 +73,76 @@ static func ground(p: Vector2) -> Vector3:
 static func point(p: Array) -> Vector2:
 	return Vector2(p[0],p[1])
 
+static var _road: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/chains/bramble.json")).track
+
+static func _reserved(area: Rect2) -> bool:
+	if area.intersects(rect(catalog.center)):
+		return true
+	var verge := area.grow(1.5)
+	for i in _road.size()-1:
+		var box := AABB(Vector3(verge.position.x,-1,verge.position.y),Vector3(verge.size.x,2,verge.size.y))
+		var a := point(_road[i])
+		var b := point(_road[i+1])
+		if box.intersects_segment(Vector3(a.x,0,a.y),Vector3(b.x,0,b.y)) != null:
+			return true
+	return false
+
+static func _edges(area: Rect2) -> Array:
+	return [area.position.x,area.position.y,area.end.x,area.end.y]
+
+## Saved rectangles, rather than current ring coordinates, are the deeds. Fit
+## older plots in stable owner order, always reserving everyone else's footprint.
+static func grow_claims(town: Dictionary) -> void:
+	var claims: Dictionary = town.claims
+	var owners := claims.keys()
+	owners.sort()
+	for owner: String in owners:
+		var claim: Dictionary = claims[owner]
+		var old := rect(claim.rect)
+		var room := (24.0 - maxf(old.size.x,old.size.y))*.5
+		if room <= .001:
+			continue
+		var lo := 0.0
+		var hi := room
+		for step in 18:
+			var grow_by := hi if step==0 else (lo+hi)*.5
+			var next := old.grow(grow_by)
+			var blocked := _reserved(next)
+			for other: String in owners:
+				if other!=owner and next.intersects(rect(claims[other].rect)):
+					blocked = true
+					break
+			if blocked:
+				hi = grow_by
+			else:
+				lo = grow_by
+				if step==0:
+					break
+		if lo >= .001:
+			claim.rect = _edges(old.grow(floorf(lo*1000.0)/1000.0))
+
 static func plots(town: Dictionary) -> Dictionary:
-	var claimed := []
-	for claim: Dictionary in town.get("claims",{}).values():
-		claimed.append(claim.id)
-	claimed.sort()
-	var key := ",".join(town.stones)+"|"+",".join(claimed)
+	var key := JSON.stringify([town.stones,town.get("claims",{})])
 	if _rings.has(key):
 		return _rings[key]
 	var result := {}
-	# Nick 2026-12-10: the town center sits down the lantern road, away from
-	# the bonfire. Homestead plots that would land in it are skipped, unless
-	# an older save already claimed one (claimed plots never move).
-	var town_area := rect(catalog.center).grow(2.0)
+	var occupied: Array[Rect2] = []
+	for claim: Dictionary in town.get("claims",{}).values():
+		result[claim.id] = claim.rect
+		occupied.append(rect(claim.rect))
 	for ring: Dictionary in catalog.bounds:
 		if ring.stone not in town.stones:
 			continue
 		for i in int(ring.count):
-			var center := (Vector2.RIGHT.rotated(TAU*i/float(ring.count))*float(ring.radius)).round()
-			var h := float(ring.side)/2
 			var id := "%s-%02d"%[ring.id,i+1]
-			var edges := [center.x-h,center.y-h,center.x+h,center.y+h]
-			if rect(edges).intersects(town_area) and not claimed.has(id):
+			if result.has(id):
 				continue
-			result[id] = edges
+			var center := (Vector2.RIGHT.rotated(TAU*i/float(ring.count))*float(ring.radius)).round()
+			var area := Rect2(center-Vector2.ONE*float(ring.side)/2.0,Vector2.ONE*float(ring.side))
+			if not _reserved(area) and not occupied.any(func(other: Rect2): return other.intersects(area)):
+				result[id] = _edges(area)
+	if _rings.size()>=32:
+		_rings.clear()
 	_rings[key] = result
 	return result
 

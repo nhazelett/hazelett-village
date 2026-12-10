@@ -13,6 +13,11 @@ const EDGE := Ground.HALF_SIZE - RADIUS
 const JUMP_HEIGHT := JUMP * JUMP / (2.0 * GRAVITY)
 
 
+static func surface_speed(at: Vector3) -> float:
+	if absf(at.x-Ground.Valley.channel(at.z)) > 12:
+		return 1.0
+	return Ground.Valley.water_scale(at,Ground.height_at(at.x,at.z))
+
 static func spawn_position(slot: int) -> Vector3:
 	var angle := deg_to_rad(24.0) + TAU * (slot - 1) / Slots.count()
 	var x := 4.25 * sin(angle)
