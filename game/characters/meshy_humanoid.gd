@@ -3,8 +3,10 @@ extends Node3D
 ## Their canonical bone rests accept the same Godot animation library as the cast.
 const Model = preload("res://art/meshy/meshy_model.gd")
 const CLIPS = preload("res://characters/villager_clips.res")
+const FacePaint = preload("res://characters/face_paint.gd")
 var skeleton: Skeleton3D
 var animation: AnimationPlayer
+var face: Node # A20 painted expressions, when this character has them
 var _elapsed := 0.0
 signal pose_sampled
 
@@ -20,6 +22,7 @@ func setup(glb_path: String, height_m: float) -> void:
 	animation.add_animation_library("",CLIPS)
 	play(&"Idle")
 	animation.advance(0)
+	face = FacePaint.attach(self, model, glb_path)
 
 func play(clip: StringName) -> void:
 	if animation.assigned_animation != clip:

@@ -449,8 +449,8 @@ func changed(lines: Array, arrival: bool) -> void:
 			queue.append(entry)
 	refresh()
 
-func _say(speaker: String, line: String,addressee := "",shade := "") -> void:
-	bubble.say(speaker,line,addressee,shade)
+func _say(speaker: String, line: String,addressee := "",shade := "",mood := "") -> void:
+	bubble.say(speaker,line,addressee,shade,mood)
 	bubble_time = clampf(1.25+line.length()*.041,2.2,6.0)
 	bubble.show()
 
@@ -511,7 +511,7 @@ func _cinema(t: float) -> void:
 		if line[1] == "hint":
 			_say("bramble",line[2])
 		else:
-			_say(line[1],line[2])
+			_say(line[1],line[2],"","",str(line[3]) if line.size() > 3 else "")
 	if t > 56:
 		_settle()
 
@@ -626,7 +626,7 @@ func _process(delta: float) -> void:
 			bubble.hide()
 		else:
 			var entry: Dictionary = queue.pop_front()
-			_say(entry.speaker,entry.text,entry.get("addressee",""),entry.get("color",""))
+			_say(entry.speaker,entry.text,entry.get("addressee",""),entry.get("color",""),str(entry.get("mood","")))
 	if bubble.visible:
 		if bubble.get_meta("speaker") == "mayor" and morning:
 			bubble.position = morning.mayor.position + Vector3.UP*1.95

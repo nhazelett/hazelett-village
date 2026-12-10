@@ -125,7 +125,7 @@
   "speech": [
     [
       0,
-      "I'm up! I'm up. Is it morning? It's morning. Hello! Oh, hello!"
+      "I'm up! I'm up. Is it morning? It's morning. Hello! Oh, hello!", "surprised"
     ],
     [
       6,
@@ -145,11 +145,11 @@
     ],
     [
       37,
-      "Hang on, this pen is a turnip."
+      "Hang on, this pen is a turnip.", "surprised"
     ],
     [
       40,
-      "Here's what I believe. A town isn't buildings. It's people who decide to stay. And you stayed."
+      "Here's what I believe. A town isn't buildings. It's people who decide to stay. And you stayed.", "happy"
     ],
     [
       45,
@@ -157,7 +157,7 @@
     ],
     [
       52,
-      "Pick a spot. Any spot. Well, not the middle, I've got plans for the middle. But anywhere else! Plant your flag, and it's yours."
+      "Pick a spot. Any spot. Well, not the middle, I've got plans for the middle. But anywhere else! Plant your flag, and it's yours.", "happy"
     ]
   ],
   "idle": [

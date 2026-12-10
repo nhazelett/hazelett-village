@@ -172,12 +172,12 @@
       [
         12,
         "bramble",
-        "Clem."
+        "Clem.", "happy"
       ],
       [
         15,
         "clem",
-        "Bramble! You old stump! You said 'a little cabin in the woods.' This is a whole village!"
+        "Bramble! You old stump! You said 'a little cabin in the woods.' This is a whole village!", "happy"
       ],
       [
         21,
@@ -187,7 +187,7 @@
       [
         25,
         "clem",
-        "Well it looks like a village to me. You lot did this? In one night?"
+        "Well it looks like a village to me. You lot did this? In one night?", "surprised"
       ],
       [
         30,
@@ -197,7 +197,7 @@
       [
         36,
         "clem",
-        "Oh, that's the Mayor. Don't wake him. He's lovely, but he's a lot before breakfast."
+        "Oh, that's the Mayor. Don't wake him. He's lovely, but he's a lot before breakfast.", "happy"
       ],
       [
         44,
@@ -207,7 +207,7 @@
       [
         50,
         "bramble",
-        "Twenty years, and she still plays it faster than I wrote it."
+        "Twenty years, and she still plays it faster than I wrote it.", "happy"
       ]
     ]
   },
