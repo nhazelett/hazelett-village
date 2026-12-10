@@ -67,7 +67,9 @@ func test_plots_are_stable_exclusive_and_check_the_whole_building() -> void:
 func test_baxter_chooses_nearby_family_stays_in_village_and_pauses_for_pets() -> void:
 	var town := Town.fresh()
 	town.welcomed = true
-	Town.update_dog(town,11,{})
+	var landing := Vector2(6.8,2.1)
+	Town.update_dog(town,11,{},landing)
+	assert_eq(Town.dog_at(town.dog,11),landing)
 	assert_false(town.dog.resting)
 	assert_true(Town.update_dog(town,310,{"far":Vector2(60,0),"near":Vector2(2.4,3)}))
 	assert_eq(town.dog.who,"near")
@@ -77,3 +79,6 @@ func test_baxter_chooses_nearby_family_stays_in_village_and_pauses_for_pets() ->
 	assert_false(Town.update_dog(town,355,{}))
 	assert_true(Town.update_dog(town,361,{}))
 	assert_lt(Town.dog_at(town.dog,370).length(),8.0)
+	assert_true(Town.valid(town))
+	town.dog.to = [0,"broken"]
+	assert_false(Town.valid(town))

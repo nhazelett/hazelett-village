@@ -138,7 +138,7 @@ static func claim(story, world, actor: String, name_tag: String, id: String, at:
 	story._say("mayor",[catalog.complete],{"name":name_tag})
 	return true
 
-static func welcome(story, names: Dictionary, now: float, resumed_after_duet: bool) -> bool:
+static func welcome(story, names: Dictionary, now: float, resumed_after_duet: bool, world = null) -> bool:
 	var town: Dictionary = story.data.town
 	if town.welcomed or not story.data.flags.has("duet_at"):
 		return false
@@ -156,7 +156,8 @@ static func welcome(story, names: Dictionary, now: float, resumed_after_duet: bo
 		if town.hearth.points >= level.points:
 			town.hearth.level = maxi(town.hearth.level,level.level)
 	var p := ground(MAYOR)
-	story._log("world","scene_played","mayor_welcome",[p.x,p.y,p.z],1,{"hearth_level":town.hearth.level})
+	var sector := int(world.sector_at(p).get("number",1)) if world else 1
+	story._log("world","scene_played","mayor_welcome",[p.x,p.y,p.z],sector,{"hearth_level":town.hearth.level})
 	return true
 
 static func line_at(index: int, facts: Dictionary) -> String:

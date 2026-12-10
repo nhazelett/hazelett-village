@@ -68,9 +68,12 @@ func run() -> void:
 		var inward := Vector3(-place.x,0,-place.z).normalized()
 		host.position = place+Vector3.UP*.95+Vector3(-inward.z,0,inward.x)*3
 		await shot("named-homestead",place+inward*3.0+Vector3.UP*1.55,place+Vector3.UP*.80,37)
-		host.position = Vector3(-5,1,4)
+		host.position = Vector3(13,1,13)
+		await get_tree().create_timer(4).timeout
 		await shot("hearth-level-two",Vector3(-4.9,3.4,7.1),Vector3(0,.55,0),48)
 		await shot("town-survey",Vector3(5,17,19),Vector3(0,0,-4),75)
+		var kitchen := Vector3(7.4,view.Story.Morning.Ground.height_at(7.4,-11.5),-11.5)
+		await shot("kitchen-lot",kitchen+Vector3(-1.25,1.7,3.8),kitchen+Vector3(.05,.92,0),42)
 		host.position = Vector3(-.65,1.05,3.8)
 		await clock(320)
 		net._update_dog()

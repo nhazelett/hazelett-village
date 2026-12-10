@@ -34,9 +34,10 @@ class Family:
     def step(self, action, **fields):
         self.serial += 1
         prefix = f"{self.serial:03d}"
-        pending = self.commands / (prefix + ".tmp")
-        pending.write_text(json.dumps(dict(action=action, **fields)), encoding="utf-8")
-        pending.replace(pending.with_suffix(".json"))
+        for seat in range(1, len(self.procs) + 1):
+            pending = self.commands / f"{prefix}-command-{seat}.tmp"
+            pending.write_text(json.dumps(dict(action=action, **fields)), encoding="utf-8")
+            pending.replace(pending.with_suffix(".json"))
         reports = [self.commands / f"{prefix}-{i}.json" for i in range(1, len(self.procs) + 1)]
         deadline = time.monotonic() + 45
         while not all(path.exists() for path in reports):

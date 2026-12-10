@@ -70,7 +70,7 @@ func _sign(lot: Dictionary) -> void:
 	_canvas.add_child(signpost)
 	signpost.position = Town.ground(p)
 	signpost.rotation.y = atan2(inward.x,inward.y)
-	Posts.box(signpost,Vector3.UP*.52,Vector3(.12,1.04,.12),"745637")
+	Posts.box(signpost,Vector3(0,.52,-.09),Vector3(.12,1.04,.12),"745637")
 	Posts.box(signpost,Vector3.UP*1.0,Vector3(1.43,.59,.09),"79603c")
 	_label(signpost,"Coming soon!",Vector3(0,.93,.052),.0039)
 	var ink := "dcc795"
@@ -108,7 +108,8 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 		marker.position = Town.ground(place)
 		var inward := place.direction_to(Vector2.ZERO)
 		marker.rotation.y = atan2(inward.x,inward.y)
-		var label := _label(marker,c.name,Vector3(.03,.49,.29),.0035)
+		# The mesh pivot includes the flag; the plank extends right of center.
+		var label := _label(marker,c.name,Vector3(.24,.54,.054),.0035)
 		var width := ThemeDB.fallback_font.get_string_size(c.name,HORIZONTAL_ALIGNMENT_LEFT,-1,label.font_size).x
 		label.pixel_size = minf(label.pixel_size,.59/maxf(1,width))
 		marker.name = "Mail_"+c.id

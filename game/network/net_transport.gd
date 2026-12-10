@@ -58,6 +58,7 @@ var _fresh_requested := false
 var _host_lease := TCPServer.new()
 var _world: WorldSave
 var _next_save: int
+signal host_cost_sampled(sent_bytes: int)
 var _cost_start_us := 0
 var _cost_start_frame := 0
 var _cost_peak_ms := 0.0
@@ -302,7 +303,7 @@ func _start_host() -> void:
 	var slot := _online_slot(key, _slot) if online else _slot
 	_spawn_player(SERVER, key, slot, _display_name)
 	hosted.emit()
-	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet)
+	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
 	var start: Vector3 = _bodies[SERVER].position
 	if evening.sites_ready():
 		evening.recheck(registry,key,evening_roster(),gathering.play_seconds,[start.x,start.y,start.z],registry.sector_at(start).get("number",1))
@@ -386,7 +387,7 @@ func _process(delta: float) -> void:
 		gathering.play_seconds += delta
 		if gathering.play_seconds >= _next_regrow_check:
 			evening.tick(gathering.play_seconds)
-			Morning.welcome(evening,_world.players,gathering.play_seconds,false)
+			Morning.welcome(evening,_world.players,gathering.play_seconds,false,registry)
 			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
 				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
@@ -442,6 +443,7 @@ func _sample_host_cost() -> void:
 		var frames := Engine.get_process_frames() - _cost_start_frame
 		_log("Host cost players=%d seconds=%.3f frames=%d cpu_frame_peak_ms=%.3f sent_bytes=%d upload_bytes_s=%.1f" %
 			[_bodies.size(), elapsed, frames, _cost_peak_ms, sent, sent / elapsed])
+		host_cost_sampled.emit(sent)
 		_cost_start_us = 0
 
 
@@ -1072,7 +1074,7 @@ func ask_speaker(who: String, request: String) -> void:
 		_talk(multiplayer.get_remote_sender_id(),who,request)
 
 func _talk(peer: int, who: String, request: String) -> void:
-	if not _bodies.has(peer) or who.length()>60 or request.length() > 64:
+	if not _motion.has(peer) or not _bodies.has(peer) or who.length()>60 or request.length() > 64:
 		return
 	var body = _bodies[peer]
 	var p: Vector3 = body.position if peer == SERVER else _motion[peer].position

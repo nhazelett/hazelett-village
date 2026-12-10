@@ -205,7 +205,7 @@ jobs:
             if ((Get-FileHash $log.FullName).Hash -ne (Get-FileHash (Join-Path unpacked $log.Name)).Hash) { throw 'ZIP contents differ' }
           }
 
-      - name: Launch eight exported copies with the headless test helper
+      - name: Keep eight exported Windows copies connected for the full measurement
         shell: pwsh
         run: |
           foreach ($pass in 1..3) {
@@ -219,6 +219,7 @@ jobs:
               if (!$hostLog.Contains("Spawn local-$n ")) { throw "Host never spawned Player $n" }
             }
             if ($hostLog -notmatch 'Host cost players=8 .*upload_bytes_s=[1-9]') { throw 'Missing full-session upload measurement' }
+            if ($hostLog -notmatch 'Full roster check passed after [0-9]+ frames') { throw 'Missing full-roster finish' }
             & ".\build\Open Logs.bat" -NoOpen
             if ($LASTEXITCODE -ne 0) { throw "Open Logs exited with $LASTEXITCODE" }
             Expand-Archive -LiteralPath build/logs/latest-session.zip -DestinationPath "unpacked-eight-$pass"

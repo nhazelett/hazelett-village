@@ -15,14 +15,18 @@ func _ready() -> void:
 	NetTransport.build_hint.connect(func(words): denial = words)
 
 func _process(_dt: float) -> void:
-	if busy or not NetTransport._bodies.has(NetTransport._local_peer):
+	if busy or NetTransport.state not in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		return
-	var file := directory.path_join("%03d.json"%(serial+1))
-	if not FileAccess.file_exists(file):
+	if not NetTransport._bodies.has(NetTransport._local_peer) or not $Session.evening_view:
 		return
+	var file := directory.path_join("%03d-command-%d.json"%[serial+1,seat])
+	var reader := FileAccess.open(file,FileAccess.READ)
+	if not reader:
+		return
+	var command: Dictionary = JSON.parse_string(reader.get_as_text())
+	reader.close()
 	serial += 1
 	busy = true
-	var command: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 	apply(command)
 
 func apply(command: Dictionary) -> void:

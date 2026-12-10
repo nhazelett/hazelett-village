@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('Play2','Play4','PlayAllHeadless','Join','Logs')][string]$Action,
     [switch]$Interactive, [switch]$Headless, [switch]$NoOpen,
     [ValidateRange(0, 1000000)][int]$QuitAfter = 0,
-    [string]$VerificationScript
+    [switch]$VerifyFullRoster
 )
 $ErrorActionPreference = 'Stop'
 $exe = Join-Path $PSScriptRoot 'Hazelett Village.exe'
@@ -165,11 +165,11 @@ function Start-Players {
     foreach ($slot in $slots) {
         $options = @()
         if ($Headless) { $options += '--headless' }
-        if ($VerificationScript) {
-            $options += @('--max-fps', '60', '--script', ('"' + $VerificationScript + '"'))
+        if ($VerifyFullRoster) {
+            $options += @('--max-fps', '60')
         } elseif ($QuitAfter) { $options += @('--max-fps', '60', '--quit-after', $QuitAfter) }
         $options += @('--', "--instance=$slot", '--autojoin', "--session=$session")
-        if ($VerificationScript) { $options += "--roster-frames=$QuitAfter" }
+        if ($VerifyFullRoster) { $options += "--roster-frames=$QuitAfter" }
         $env:HAZELETT_LAUNCH_ARGS = $options -join ' '
         $start = @{ FilePath = $exe; WorkingDirectory = $PSScriptRoot; ArgumentList = $options; PassThru = $true }
         if ($Headless) { $start.WindowStyle = 'Hidden' }

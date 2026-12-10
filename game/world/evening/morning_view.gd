@@ -8,6 +8,7 @@ var mayor := Human.new()
 var baxter: Node3D
 var clips: AnimationPlayer
 var camera := Camera3D.new()
+var music := AudioStreamPlayer.new()
 var bubble := preload("res://world/evening/speech_bubble.gd").new()
 var survey := Survey.new()
 var ribbon := Node3D.new()
@@ -46,6 +47,11 @@ func _ready() -> void:
 	add_child(bubble)
 	add_child(camera)
 	camera.current = false
+	add_child(music)
+	music.volume_db = -21
+	var bed: String = Town.catalog.music+".ogg"
+	if ResourceLoader.exists(bed):
+		music.stream = load(bed)
 
 func _sound() -> void:
 	if DisplayServer.get_name()=="headless":
@@ -83,6 +89,10 @@ func _animate_dog(clip: String,phase: float,hold := false) -> void:
 func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	var t: float = maxf(0,clock-town.start)
 	var acting := live and not skipped
+	if acting and not _shown and music.stream:
+		music.play(t)
+	elif not acting and music.playing:
+		music.stop()
 	var landing := Vector2(park.x+.15,park.z-1.90)
 	var landing3 := Town.ground(landing)
 	var speaking := Town.ground(Town.MAYOR)
@@ -133,9 +143,10 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 			var settle := smoothstep(0,1.0,clock-float(dog.end))
 			_animate_dog("PettedSitting",2.0,true)
 			baxter.rotate_object_local(Vector3.BACK,settle*1.43)
-			baxter.position += Vector3.UP*settle*.21
+			baxter.position += Vector3.UP*settle*.265
 		else:
-			_animate_dog("WagTail" if t<11 else "Idle",phase)
+			var lounge := "IdleSquat" if floori(t/40)%2 else "Idle"
+			_animate_dog("WagTail" if t<11 else lounge,phase)
 	if acting:
 		var next := 0
 		for i in Town.catalog.speech.size():
