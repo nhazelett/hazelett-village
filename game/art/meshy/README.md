@@ -177,11 +177,11 @@ Lore notes: the Bitten Moon (sky moon has a bite out of it; villagers each tell 
 
 ## Test homes for Ezgi's catalog (2026-12-10)
 
-First test of Meshy-made house shells (exterior only, no interior) to see if bought homes fit the village. Pipeline: nano-banana-pro reference picture -> image_to_3d meshy-t2.5 (smart topology) + meshy-7 texture -> 2k JPEG textures. Normalized ~1 m; scale in Godot (about 5-7 m footprint). Reference sheet: `art/meshy/refs/test_homes_refs.jpg`, contact sheet: `art/meshy/test_homes_sheet.jpg`.
+First test of Meshy-made house shells (exterior only, no interior) to see if bought homes fit the village. Pipeline: nano-banana-pro reference picture -> image_to_3d meshy-t2.5 (smart topology) + meshy-7 texture -> 2k JPEG textures. Lesson: detail comes mostly from a rich, busy design picture; for buildings use meshy-t2.5 at target 30000 (a 30k remake of the plain log cottage looked about the same as 8k). Normalized ~1 m; scale in Godot (about 5-7 m footprint). Reference sheet: `art/meshy/refs/test_homes_refs.jpg`, contact sheet: `art/meshy/test_homes_sheet.jpg`.
 
 | File | What | Tris | Task id |
 |---|---|---|---|
 | buildings/home_townsfolk_log.glb | Townsfolk log cottage, shake roof, lantern, porch step | 7,555 | 01a260a7-0bfb-72d0-9694-382702be6b6d |
 | buildings/home_townsfolk_timber.glb | Townsfolk timber-frame townhouse on a stone base, balcony | 7,086 | 01a260a7-1030-7692-bd35-92243ac09a6d |
-| buildings/home_mags_kitchen.glb | Mags option: thatched kitchen cottage, striped awning, bread oven (chimney smoke puffs are geometry; hide or swap for particles) | 8,287 | 01a260a7-157e-7046-a810-2a5cb8eeee3b |
+| buildings/home_mags_kitchen.glb | Mags option v2: kitchen cottage with a clean layered thatch roof, striped awning, bread oven, pie bench (ref `art/meshy/refs/mags_home_v2_ref.png`). Made at 30k target: noticeably better than the 8k v1 (task 01a260a7-157e-7046-a810-2a5cb8eeee3b, spiky roof) and than a meshy-7.1 + remesh 40k test (01a260af-85fe-7599-a68e-d45e1f7999e7) | 26,688 | 01a260ae-21ca-7394-a701-62ba42de6036 |
 | buildings/home_mort_boulder.glb | Mort option: stone cottage dug into a mossy boulder, mine-cart of gems | 8,225 | 01a260a7-1b71-7128-ba8f-3c371c1df13d |
