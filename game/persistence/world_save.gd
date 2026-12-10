@@ -124,6 +124,9 @@ func archive_current(stamp := "") -> bool:
 	if stamp.is_empty():
 		stamp = Time.get_datetime_string_from_system().replace(":","-")
 	var backups := directory.get_base_dir().path_join("backups")
+	if FileAccess.file_exists(backups):
+		failure = "Cannot back up your world because worlds/backups is occupied by a file."
+		return false
 	var err := DirAccess.make_dir_recursive_absolute(backups)
 	var base := backups.path_join(directory.get_file()+"-"+stamp)
 	var dest := base

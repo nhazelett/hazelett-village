@@ -243,3 +243,17 @@ func test_reclaim_label_uses_historic_paid_cost() -> void:
 	var part := {"piece":"roof","paid":{"wood":9,"stone":2}}
 	assert_eq(controls.reclaim_label(part,true),"Roof panel  ·  Refund 9 wood, 2 stone")
 	assert_eq(controls.reclaim_label(part,false),"Roof panel  ·  Fixed")
+
+func test_backup_failure_leaves_old_world_at_original_path() -> void:
+	var child := folder.path_join("world")
+	store = Store.new(child)
+	assert_true(store.open_world())
+	store.events.close()
+	var bytes := FileAccess.get_file_as_string(child.path_join("world.json"))
+	put(folder.path_join("backups"),"occupied path")
+	assert_false(store.archive_current("date"))
+	assert_eq(FileAccess.get_file_as_string(child.path_join("world.json")),bytes)
+	assert_eq(FileAccess.get_file_as_string(folder.path_join("backups")),"occupied path")
+	for file in DirAccess.get_files_at(child):
+		DirAccess.remove_absolute(child.path_join(file))
+	DirAccess.remove_absolute(child)
