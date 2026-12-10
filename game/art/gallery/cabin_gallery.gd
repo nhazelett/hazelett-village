@@ -51,6 +51,9 @@ func _ready() -> void:
 
 func _capture(path: String) -> void:
 	ui.hide()
+	# A still capture can exit while the campfire mixer holds its looping WAV.
+	for player: AudioStreamPlayer3D in stage.find_children("*", "AudioStreamPlayer3D", true, false):
+		player.stop()
 	for i in 18:
 		await RenderingServer.frame_post_draw
 	var error := get_viewport().get_texture().get_image().save_png(path)
