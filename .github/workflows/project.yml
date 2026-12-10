@@ -217,7 +217,8 @@ jobs:
     name: Launch two and eight exported copies on Windows
     needs: test-and-export
     runs-on: windows-2022
-    timeout-minutes: 10
+    # The updater extracts the full game with eight rendered Windows copies open.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

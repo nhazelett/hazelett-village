@@ -68,6 +68,11 @@ func run() -> void:
 	var crackle := session.get_node("World/Objects/hearth-01/Crackle") as AudioStreamPlayer3D
 	verify(crackle.bus == &"Effects" and crackle.playing,"The title Hearth plays on Effects")
 	verify(session.title_camera.music.bus == &"Music" and session.title_camera.music.playing,"First Embers plays on Music")
+	var title_fps: int = session.title_camera.foreground_fps
+	get_window().focus_exited.emit()
+	verify(Engine.max_fps == 1, "A background title yields rendering time to the active window")
+	get_window().focus_entered.emit()
+	verify(Engine.max_fps == title_fps, "Focusing the title restores its frame rate")
 	await shot("title-dusk")
 	await click(session.get_node("%More"))
 	verify(session.get_node("%CabinGallery").is_visible_in_tree(),"More reveals cabin gallery")
@@ -90,6 +95,7 @@ func run() -> void:
 		return
 	verify(body.player_name=="Hazel" and body.color==NetTransport.Slots.color_for(5),"Chosen identity reached the host")
 	verify(body.first_visit and session.hint.visible,"First visit welcomed with controls")
+	verify(Engine.max_fps == title_fps, "Gameplay restores the original frame rate")
 	await get_tree().create_timer(.85).timeout
 	await shot("controls-hint")
 	var esc := InputEventKey.new()

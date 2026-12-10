@@ -6,9 +6,15 @@ var music := AudioStreamPlayer.new()
 var time := 0.0
 var look: Dictionary
 var fade: Tween
+var foreground_fps := 0
 
 func setup(world: Node3D) -> void:
 	world.add_child(self)
+	foreground_fps = Engine.max_fps
+	var window := get_window()
+	window.focus_entered.connect(_set_focus.bind(true))
+	window.focus_exited.connect(_set_focus.bind(false))
+	_set_focus(window.has_focus())
 	add_child(sky)
 	sky.setup(world.get_node("Lighting/Environment").environment,world.get_node("Lighting/LastLight"))
 	look = SkyDriver.dusk_look()
@@ -32,6 +38,14 @@ func setup(world: Node3D) -> void:
 	fade.tween_property(crackle, "volume_db", -9.0, 2.5)
 	_process(0)
 	make_current()
+
+# Multiple local copies can show the clearing while a family chooses their cards.
+# Let the active window use the original frame rate and keep idle previews inexpensive.
+func _set_focus(focused: bool) -> void:
+	Engine.max_fps = foreground_fps if focused else 1
+
+func _exit_tree() -> void:
+	Engine.max_fps = foreground_fps
 
 func _process(delta: float) -> void:
 	time += delta
