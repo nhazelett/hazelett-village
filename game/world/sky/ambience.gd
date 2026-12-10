@@ -1,5 +1,5 @@
 extends Node
-## Background nature sound for the valley: birds and breeze by day, crickets, owl and
+## Background nature sound for the valley: birds and breeze by day, crickets and
 ## night wind after dark. Original synthesized PCM (no samples). Crossfaded by night amount.
 
 const RATE := 22050
@@ -67,13 +67,6 @@ static func _render(is_night: bool) -> AudioStreamWAV:
 				if beat < .28:
 					env = (.5+.5*sin(TAU*beat*30.0)) * sin(PI*beat/.28)
 				buf[i] += sin(TAU*pitch*t)*env*gain
-		# One owl: hoo... hoo-hoo.
-		var at := rng.randf_range(3,6)
-		for hoot: Vector2 in [Vector2(0,.42),Vector2(.75,.22),Vector2(1.05,.5)]:
-			_tone(buf,at+hoot.x,hoot.y,380.0,355.0,.20)
-		at = rng.randf_range(11,13)
-		for hoot: Vector2 in [Vector2(0,.38),Vector2(.6,.42)]:
-			_tone(buf,at+hoot.x,hoot.y,360.0,340.0,.12)
 	else:
 		# Little bird phrases scattered through the loop.
 		for b in 9:
