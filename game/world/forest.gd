@@ -23,7 +23,11 @@ func _ready() -> void:
 				gravel.append(_placement(p, rng.randf_range(0.08,0.22)))
 		else:
 			grass.append(_placement(p, rng.randf_range(0.55,1.18)))
-	_batch(Shapes.tuft(), grass)
+	var tuft := Shapes.tuft()
+	var sway := ShaderMaterial.new()
+	sway.shader = preload("res://world/sky/grass_sway.gdshader")
+	tuft.surface_set_material(0, sway)
+	_batch(tuft, grass)
 	_batch(rock, gravel)
 	_backdrop()
 

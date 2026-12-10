@@ -17,6 +17,11 @@ void vertex() {
 	float radius = size * clamp(2.4 - 0.31 * max(height - 1.3, 0.0), 0.32, 2.4);
 	float outside = max(distance(nearest.xz, base.xz) - radius, size * max(-height, height - 8.9));
 	coverage = smoothstep(-0.1, 0.65, outside);
+	// A9 wind: crowns sway slowly, trunk base stays planted. Phase varies per tree.
+	float h = clamp(VERTEX.y / 9.6, 0.0, 1.0);
+	float sway = sin(TIME * 0.9 + base.x * 0.13 + base.z * 0.09) + 0.35 * sin(TIME * 2.3 + base.z * 0.21);
+	VERTEX.x += sway * 0.16 * h * h;
+	VERTEX.z += sin(TIME * 0.7 + base.x * 0.11) * 0.07 * h * h;
 }
 
 void fragment() {

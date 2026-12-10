@@ -9,6 +9,7 @@ var _town_layout := ""
 const SkyDriver = preload("res://world/sky/sky_driver.gd")
 var sky := SkyDriver.new()
 var ambience := preload("res://world/sky/ambience.gd").new()
+var life := preload("res://world/sky/ambient_life.gd").new()
 const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
@@ -108,6 +109,7 @@ func set_stage(world: Node3D) -> void:
 	add_child(sky)
 	sky.setup(_night_env,_sun)
 	add_child(ambience)
+	add_child(life)
 	NetTransport.evening_changed.connect(changed)
 	refresh()
 
@@ -629,3 +631,5 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 		target = SkyDriver.dusk_look()
 	sky.apply(target,delta,clock)
 	ambience.set_night(float(sky.current.get("night",0.0)))
+	var me := get_tree().get_first_node_in_group("local_player") as Node3D
+	life.update(me.global_position if me else Vector3.ZERO,float(sky.current.get("night",0.0)))

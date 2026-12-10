@@ -44,5 +44,17 @@ func run() -> void:
 	await shot("sky-noon",SkyCycle.look(SkyCycle.CYCLE*.25),eye,eye+Vector3(.6,.35,.5)*10,70)
 	await shot("sky-sunset",SkyCycle.look(SkyCycle.CYCLE*.5-10),eye,eye+Vector3(-.48,.2,-.88)*10,70)
 	await shot("sky-midnight",SkyCycle.look(SkyCycle.CYCLE*.75),eye,eye+Vector3(.4,.35,.6)*10,75)
+	# A9: alive touches at the fire.
+	var fire: Node3D = load("res://world/campfire.tscn").instantiate()
+	world.add_child(fire)
+	var life = load("res://world/sky/ambient_life.gd").new()
+	world.add_child(life)
+	life.update(Vector3.ZERO,1.0)
+	await get_tree().create_timer(4.0).timeout
+	await shot("alive-night-fire",night,Vector3(-3.2,1.6,4.2),Vector3(0,1.0,0),60)
+	await shot("alive-night-fireflies",night,Vector3(-6,1.5,8),Vector3(4,1.2,-6),70)
+	life.update(Vector3.ZERO,0.0)
+	await get_tree().create_timer(5.0).timeout
+	await shot("alive-day",SkyCycle.look(SkyCycle.CYCLE*.2),Vector3(-3.2,1.6,4.2),Vector3(2,1.6,-4),70)
 	print("SKY_CAPTURE done")
 	get_tree().quit()

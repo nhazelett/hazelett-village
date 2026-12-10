@@ -24,6 +24,7 @@ func _ready() -> void:
 	spark_mesh.material = _material(Color("#ffb852"), true)
 	for i in 15:
 		sparks.append(_piece(spark_mesh, Vector3.ZERO))
+	_embers()
 	if DisplayServer.get_name() != "headless":
 		crackle.stream = Sounds.crackle()
 		visibility_changed.connect(_audibility)
@@ -36,6 +37,37 @@ func _piece(mesh: Mesh, at: Vector3) -> MeshInstance3D:
 	item.position = at
 	add_child(item)
 	return item
+
+
+func _embers() -> void:
+	# A9: glowing embers that drift up out of the fire and wink out.
+	var embers := CPUParticles3D.new()
+	embers.name = "Embers"
+	embers.mesh = preload("res://world/sky/ambient_life.gd").dot_mesh(.045,
+		preload("res://world/sky/ambient_life.gd").glow_material(Color(1,1,1)))
+	embers.amount = 36
+	embers.lifetime = 2.8
+	embers.preprocess = 3.0
+	embers.local_coords = false
+	embers.position.y = .55
+	embers.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	embers.emission_sphere_radius = .28
+	embers.direction = Vector3.UP
+	embers.spread = 18
+	embers.gravity = Vector3(.12,.35,.05)
+	embers.initial_velocity_min = .7
+	embers.initial_velocity_max = 1.5
+	embers.damping_min = .3
+	embers.damping_max = .6
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0,.25,.7,1])
+	fade.colors = PackedColorArray([Color("#fff0b0"),Color("#ffb347"),Color("#ff5a1f",.7),Color("#ff3000",0)])
+	embers.color_ramp = fade
+	var size := Curve.new()
+	size.add_point(Vector2(0,1))
+	size.add_point(Vector2(1,.3))
+	embers.scale_amount_curve = size
+	add_child(embers)
 
 
 func _material(tint: Color, luminous := false) -> StandardMaterial3D:
@@ -58,6 +90,9 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	elapsed += delta
+	var embers := get_node_or_null("Embers") as CPUParticles3D
+	if embers:
+		embers.emitting = fire_strength > .25
 	var pulse := sin(elapsed * 6.1) * 0.13 + sin(elapsed * 13.7) * 0.055
 	light.light_energy = (5.1 + pulse * 4.0) * fire_strength
 	for i in flames.size():

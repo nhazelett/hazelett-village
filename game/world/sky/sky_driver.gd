@@ -112,7 +112,7 @@ func apply(target: Dictionary, delta: float, clock: float) -> void:
 		sun.light_energy = current.energy
 	if Dressing.mountains:
 		Dressing.mountains.set_shader_parameter("haze",current.haze)
-		Dressing.mountains.set_shader_parameter("glow",float(current.night)*.22)
+		Dressing.mountains.set_shader_parameter("glow",float(current.night)*.12)
 		Dressing.clouds.set_shader_parameter("haze",current.haze)
 		Dressing.clouds.set_shader_parameter("tint",current.cloud)
 		Dressing.clouds.set_shader_parameter("glow",current.glow)
