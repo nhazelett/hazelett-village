@@ -641,6 +641,8 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 	elif action == "place":
 		var snapped := lantern_snap(piece,aim)
 		if snapped.is_finite():
+			# A hanging lantern aimed at a road post becomes the post's lantern.
+			piece = "lantern"
 			aim = snapped
 			target = ""
 			normal = Vector3.UP
@@ -1090,13 +1092,13 @@ func evening_roster() -> Array:
 	return roster
 
 # Nick 2026-12-10 couldn't find the 3 m spots by eye. During the lantern
-# mission a post lantern aimed within LANTERN_SNAP of an unlit road marker
+# mission a post or hanging lantern aimed within LANTERN_SNAP of an unlit road marker
 # snaps to a spot one metre from it. Re-snapping a snapped point returns the
 # same point, so the client preview and the host agree.
 const LANTERN_SNAP := 6.0
 
 func lantern_snap(piece: String, aim: Vector3) -> Vector3:
-	if piece != "lantern" or not evening or not evening.sites_ready() or int(evening.data.get("index",0)) != 3:
+	if piece not in ["lantern","hanging_lantern"] or not evening or not evening.sites_ready() or int(evening.data.get("index",0)) != 3:
 		return Vector3.INF
 	var markers: Array = evening.road()
 	var lit: Array = evening.data.get("lit",[])

@@ -350,7 +350,9 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 		return "Move closer"
 	var volumes := bounds(plan)
 	var town_reason := preload("res://world/evening/village_morning.gd").build_reason(registry.town,volumes,actor)
-	if town_reason != "":
+	# Road marker 1 sits inside the reserved shop lot (M4.6), which blocked
+	# every lantern near it in Nick's playtest. Mission road lanterns win.
+	if town_reason != "" and not (road_lantern and plan.piece == "lantern"):
 		return town_reason
 	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes,registry.fixture_stage)
 	if reserved != "":
