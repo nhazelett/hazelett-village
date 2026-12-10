@@ -13,8 +13,9 @@ Each model is one mesh with one baked color texture (meshy-7 texture). Source re
 | props/fiddle.glb | Clem's fiddle (no bow; make a simple bow in code) | 2,584 | none | 01a25de0-6438-7156-9a77-3288a5441be0 |
 | props/wagon.glb | Mayor's covered wagon with bunting | 5,772 | none | 01a25ddd-6adc-77c4-8a99-621b99621b2c |
 | props/request_board.glb | Roofed request board with bell | 2,903 | none | 01a25ddd-703f-7181-89ba-671418ea06c4 |
+| props/garden_bed.glb | Raised 2x2 m garden bed with sprouts + plant tag (mission 3 piece) | ~2,500 | none | 01a25df7-d140-7596-8c75-ac2803a2c6ab |
 | props/homestead_marker.glb | Homestead flag + mailbox + name plank | 2,682 | none | 01a25de1-b62d-755f-8d67-31c46012b9dd |
 
-Scale: Meshy exports are normalized to about 1 unit on the longest side. Scale in Godot: people ~1.75 m (Bramble a bit stooped ~1.65 m), Mayor ~1.8 m, ox ~1.6 m at shoulder, wagon ~2.4 m tall, board ~2.2 m, marker ~1.4 m, banjo ~0.95 m, fiddle ~0.6 m.
+Scale: Meshy exports are normalized to about 1 unit on the longest side. Scale in Godot: people ~1.75 m (Bramble a bit stooped ~1.65 m), Mayor ~1.8 m, ox ~1.6 m at shoulder, wagon ~2.4 m tall, board ~2.2 m, marker ~1.4 m, garden bed 2 m square x ~0.55 m tall, banjo ~0.95 m, fiddle ~0.6 m.
 
 Humanoid clips: the characters have Mixamo bone names. Retarget the Quaternius Universal Animation Library clips already in the game through Godot's humanoid BoneMap / SkeletonProfileHumanoid.
