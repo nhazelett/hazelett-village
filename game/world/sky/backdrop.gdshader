@@ -4,12 +4,12 @@ shader_type spatial;
 render_mode fog_disabled, specular_disabled;
 
 uniform vec3 haze : source_color = vec3(0.55, 0.48, 0.62);
-uniform float haze_near = 70.0;
+uniform float haze_near = 0.0;
 uniform float haze_far = 330.0;
 uniform float haze_max = 0.72;
 uniform float glow = 0.0;
 uniform vec3 tint : source_color = vec3(1.0);
-uniform float valley_mist = 0.35;
+uniform float valley_mist = 0.55;
 
 varying vec3 world_pos;
 

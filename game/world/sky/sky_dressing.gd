@@ -31,48 +31,61 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	drift.rotate_y(delta*.0035)
 
-static func ridge(a: float, layer: int, rng: RandomNumberGenerator) -> float:
-	var base: float = [12.0,24.0,44.0][layer]
-	var wobble := 6.0*sin(a*5.0+layer*1.7) + 3.5*cos(a*11.0+layer) + 2.0*sin(a*23.0)
-	if layer == 2:
-		# A few proper peaks for snow, like the concept art.
-		wobble += 26.0*pow(maxf(0,sin(a*3.0+.6)),6.0) + 14.0*pow(maxf(0,sin(a*7.0+2.1)),8.0)
-	return base + wobble + rng.randf_range(-1.5,1.5)*(1+layer)
+## A11 (Nick: mountains should look more real): each range is a polar heightfield
+## with ridged noise for crests and gullies, colored per facet by height and
+## slope: forest on the low slopes, bare rock on steep faces, snow on high ground.
+const RANGES := [
+	{"inner": 92.0, "outer": 128.0, "peak": 20.0, "rows": 7, "cols": 150, "seed": 11, "snow": 2.0, "rock": .42},
+	{"inner": 140.0, "outer": 185.0, "peak": 46.0, "rows": 8, "cols": 170, "seed": 23, "snow": .78, "rock": .62},
+	{"inner": 200.0, "outer": 270.0, "peak": 96.0, "rows": 9, "cols": 190, "seed": 37, "snow": .55, "rock": .74},
+]
+const FOREST := [Color("#2f5038"), Color("#44683f")]
+const ROCK := [Color("#5f6378"), Color("#77798f")]
+const SCREE := Color("#8a8679")
+const SNOW := Color("#eef0f8")
+
+static func range_height(cfg: Dictionary, noise: FastNoiseLite, a: float, t: float) -> float:
+	var dir := Vector2(sin(a), cos(a))
+	var r := lerpf(cfg.inner, cfg.outer, t)
+	var p := dir * r
+	var crest := noise.get_noise_2d(p.x, p.y) * .5 + .5
+	var big := noise.get_noise_2d(p.x * .25 + 400.0, p.y * .25) * .5 + .5
+	var profile := smoothstep(0.0, .62, t) * (1.0 - .35 * smoothstep(.75, 1.0, t))
+	return float(cfg.peak) * profile * (.25 + .75 * crest) * (.55 + .9 * big) - 4.0 * (1.0 - smoothstep(0.0, .2, t))
 
 func _mountains(rng: RandomNumberGenerator) -> MeshInstance3D:
 	var st := Shapes.surface()
-	var colors := [Color("#3a5848"),Color("#56658a"),Color("#8586a8")]
-	var radii := [118.0,168.0,240.0]
-	var count := [72,64,56]
-	for layer in 3:
-		var n: int = count[layer]
-		var foot := []
-		var mid := []
-		var top := []
-		for i in n:
-			var a := TAU*i/n
-			var dir := Vector3(sin(a),0,cos(a))
-			var r: float = radii[layer]
-			var h := ridge(a,layer,rng)
-			foot.append(dir*(r-34.0) - Vector3.UP*4.0)
-			mid.append(dir*(r-10.0) + Vector3.UP*h*.45)
-			top.append(dir*r + Vector3.UP*h)
-		var tint: Color = colors[layer]
-		for i in n:
-			var j := (i+1)%n
-			var out: Vector3 = -(foot[i] as Vector3)
-			var lit := 0.06*sin(TAU*i/n*3.0)
-			Shapes.facet(st,foot[i],foot[j],mid[j],out,tint.darkened(.18))
-			Shapes.facet(st,foot[i],mid[j],mid[i],out,tint.darkened(.1))
-			var cap := tint.lightened(.08+lit)
-			var peak_i: Vector3 = top[i]
-			var peak_j: Vector3 = top[j]
-			if layer == 2 and maxf(peak_i.y,peak_j.y) > 64.0:
-				cap = Color("#e8e6f4")
-			Shapes.facet(st,mid[i],mid[j],top[i],out,tint.lightened(lit))
-			Shapes.facet(st,mid[j],top[j],top[i],out,cap)
-		if layer == 0:
-			_treeline(st,foot,mid,rng)
+	for layer in RANGES.size():
+		var cfg: Dictionary = RANGES[layer]
+		var noise := FastNoiseLite.new()
+		noise.seed = cfg.seed
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+		noise.fractal_octaves = 4
+		noise.frequency = .018 * (1.0 if layer == 0 else .75 if layer == 1 else .55)
+		var rows: int = cfg.rows
+		var cols: int = cfg.cols
+		var grid := []
+		for y in rows + 1:
+			var row := []
+			var t := float(y) / rows
+			for x in cols:
+				var a := TAU * (x + .5 * (y % 2)) / cols
+				var r := lerpf(cfg.inner, cfg.outer, t)
+				var h := range_height(cfg, noise, a, t)
+				row.append(Vector3(sin(a) * r, h, cos(a) * r))
+			grid.append(row)
+		for y in rows:
+			for x in cols:
+				var nx := (x + 1) % cols
+				var a: Vector3 = grid[y][x]
+				var b: Vector3 = grid[y][nx]
+				var c: Vector3 = grid[y + 1][x]
+				var d: Vector3 = grid[y + 1][nx]
+				for tri in [[a, b, c], [b, d, c]]:
+					_rock_facet(st, tri[0], tri[1], tri[2], cfg, rng)
+		if layer < 2:
+			_trees_on(st, grid, cfg, rng, 220 if layer == 0 else 260)
 	var hills := MeshInstance3D.new()
 	hills.name = "Mountains"
 	hills.mesh = st.commit()
@@ -80,20 +93,52 @@ func _mountains(rng: RandomNumberGenerator) -> MeshInstance3D:
 	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return hills
 
-func _treeline(st: SurfaceTool, foot: Array, mid: Array, rng: RandomNumberGenerator) -> void:
-	# Dark pine silhouettes climbing the nearest ridge.
-	for i in 260:
-		var k := rng.randi_range(0,foot.size()-1)
-		var t := rng.randf_range(.05,.95)
-		var base: Vector3 = (foot[k] as Vector3).lerp(mid[k],t)
-		var tall := rng.randf_range(5.0,9.0)
-		var wide := tall*.32
-		var side := base.cross(Vector3.UP).normalized()*wide
-		var toward := -base.normalized()*wide
-		var tip := base + Vector3.UP*tall
-		var green := Color("#21372e").lightened(rng.randf_range(0,.12))
-		for pair in [[side,toward],[toward,-side],[-side,-toward],[-toward,side]]:
-			Shapes.facet(st,base+pair[0],base+pair[1],tip,(pair[0]+pair[1]) as Vector3,green)
+func _rock_facet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, cfg: Dictionary, rng: RandomNumberGenerator) -> void:
+	var center := (a + b + c) / 3.0
+	var out := Vector3(-center.x, 0, -center.z) + Vector3.UP * 40.0
+	var normal := (c - a).cross(b - a).normalized()
+	if normal.dot(out) < 0:
+		normal = -normal
+	var height := center.y / float(cfg.peak)
+	var flat := normal.y
+	var jitter := rng.randf_range(-.04, .04)
+	var color: Color
+	if height > float(cfg.snow) + jitter * 2.0 and flat > .45:
+		color = SNOW.darkened(.08 * (1.0 - flat))
+	elif height > float(cfg.snow) - .12 and flat > .6:
+		color = SNOW.lerp(ROCK[1], .45)
+	elif flat < float(cfg.rock) or (height > .6 and cfg.peak > 30):
+		color = ROCK[0].lerp(ROCK[1], clampf(flat + jitter * 4.0, 0, 1))
+		if flat > .62 and height < .5:
+			color = color.lerp(SCREE, .35)
+	else:
+		color = FOREST[0].lerp(FOREST[1], clampf(.5 + jitter * 8.0 + (flat - .8) * 2.0, 0, 1))
+	Shapes.facet(st, a, b, c, out, color.lightened(jitter))
+
+func _trees_on(st: SurfaceTool, grid: Array, cfg: Dictionary, rng: RandomNumberGenerator, count: int) -> void:
+	# Pine silhouettes on the gentle, low slopes of the nearer ranges.
+	var rows := grid.size() - 1
+	var cols: int = grid[0].size()
+	var placed := 0
+	var tries := 0
+	while placed < count and tries < count * 6:
+		tries += 1
+		var y := rng.randi_range(0, rows - 1)
+		var x := rng.randi_range(0, cols - 1)
+		var a: Vector3 = grid[y][x]
+		var b: Vector3 = grid[y + 1][(x + 1) % cols]
+		var base := a.lerp(b, rng.randf())
+		if base.y / float(cfg.peak) > .5 or absf(a.y - b.y) > 9.0:
+			continue
+		placed += 1
+		var tall := rng.randf_range(5.0, 9.0) * (1.0 if cfg.peak < 30 else 1.4)
+		var wide := tall * .3
+		var side := base.cross(Vector3.UP).normalized() * wide
+		var toward := -Vector3(base.x, 0, base.z).normalized() * wide
+		var tip := base + Vector3.UP * tall
+		var green := Color("#2b4a37").lightened(rng.randf_range(0, .12))
+		for pair in [[side, toward], [toward, -side], [-side, -toward], [-toward, side]]:
+			Shapes.facet(st, base + pair[0], base + pair[1], tip, (pair[0] + pair[1]) as Vector3, green)
 
 func _clouds(rng: RandomNumberGenerator) -> MeshInstance3D:
 	var st := Shapes.surface()
