@@ -74,6 +74,13 @@ jobs:
             -- --autojoin --instance=1 --session=roof-garden 2>&1 | tee logs/roof-garden.log
           grep -Fq 'ROOF_GARDEN live build=true stage=3' logs/roof-garden.log
 
+      - name: Claim homesteads across a late join and a host restart
+        run: |
+          for count in 4 8; do
+            python3 tools/verify_mayor_family.py --players "$count" --output "logs/homesteads-$count" \
+              2>&1 | tee "logs/homesteads-$count.log"
+          done
+
       - name: Run the four-player regression on loopback
         env:
           HV_TEST_PLAYERS: "4"

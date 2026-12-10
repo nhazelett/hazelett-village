@@ -302,13 +302,16 @@ static func _post_joint(post: Dictionary, wall: Dictionary) -> bool:
 	var offset := (point(post) - point(wall)).rotated(Vector3.UP, -float(wall.yaw))
 	return absf(absf(offset.x) - 1) < 0.01 and absf(offset.y) < 0.01 and absf(offset.z) < 0.01
 
-static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array, road_lantern := false) -> String:
+static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array, road_lantern := false, actor := "") -> String:
 	if plan.error != "":
 		return plan.error
 	var p := point(plan)
 	if origin.distance_to(p) > REACH:
 		return "Move closer"
 	var volumes := bounds(plan)
+	var town_reason := preload("res://world/evening/village_morning.gd").build_reason(registry.town,volumes,actor)
+	if town_reason != "":
+		return town_reason
 	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes,registry.fixture_stage)
 	if reserved != "":
 		return reserved

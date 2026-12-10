@@ -334,7 +334,7 @@ func _physics_process(delta: float) -> void:
 	var positions := []
 	for body in get_parent().get_node("World/Players").get_children():
 		positions.append(body.position)
-	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan))
+	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan),player.stable_id)
 	ghost.position = Rules.point(plan)
 	ghost.basis = Rules.basis_for(plan)
 	ghost.material_override = valid_mat if reason.is_empty() else invalid_mat

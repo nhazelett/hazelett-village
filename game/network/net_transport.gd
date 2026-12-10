@@ -11,6 +11,9 @@ signal gather_event(event: Dictionary)
 signal evening_changed(lines: Array, arrival: bool)
 const Evening = preload("res://world/evening/first_evening.gd")
 var evening := Evening.new()
+const Morning = Evening.Morning
+var welcome_live := false
+var _next_dog_check := 0.0
 var _clock_offset := 0.0
 var _talk_time := {}
 var _evening_retry_at := 0.0
@@ -276,6 +279,10 @@ func _start_host() -> void:
 	_log("World registry loaded objects=%d drops=%d changes=%d" % [registry.objects.size(), registry.drop_ops.size(), registry.changes.size()])
 	_world = world
 	evening = world.evening
+	registry.town = evening.data.town
+	welcome_live = false
+	_next_dog_check = 0
+	var resumed_duet: bool = evening.data.flags.has("duet_at") and world.gathering.play_seconds >= float(evening.data.flags.duet_at)
 	if not evening.configure_sites(loaded):
 		_log("No clear spot for every story fixture. Waiting for a building to be reclaimed.", "WARN")
 	if evening.data.flags.has("duet_at"):
@@ -295,6 +302,7 @@ func _start_host() -> void:
 	var slot := _online_slot(key, _slot) if online else _slot
 	_spawn_player(SERVER, key, slot, _display_name)
 	hosted.emit()
+	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet)
 	var start: Vector3 = _bodies[SERVER].position
 	if evening.sites_ready():
 		evening.recheck(registry,key,evening_roster(),gathering.play_seconds,[start.x,start.y,start.z],registry.sector_at(start).get("number",1))
@@ -378,9 +386,13 @@ func _process(delta: float) -> void:
 		gathering.play_seconds += delta
 		if gathering.play_seconds >= _next_regrow_check:
 			evening.tick(gathering.play_seconds)
+			Morning.welcome(evening,_world.players,gathering.play_seconds,false)
 			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
 				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
+			if evening.data.town.welcomed and gathering.play_seconds >= _next_dog_check:
+				_next_dog_check = gathering.play_seconds + .75
+				_update_dog()
 			for id: String in gathering.sites.keys():
 				var row := gathering.regrow_event(id, registry.objects.get(id, {}))
 				if not row.is_empty():
@@ -494,11 +506,11 @@ func register_player(slot: int, display_name: String) -> void:
 	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data)
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active())
 
 
 @rpc("authority", "call_remote", "reliable")
-func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary) -> void:
+func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary, speaking := false) -> void:
 	_rpc_log("registration_accepted", "receive", SERVER)
 	if state == State.REGISTERING:
 		var loaded := WorldRegistry.new()
@@ -510,6 +522,8 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		gathering.restore(harvest)
 		evening = Evening.new()
 		evening.data = story
+		registry.town = story.town
+		welcome_live = speaking
 		registry.fixture_positions = story.get("fixture_positions",{})
 		registry.fixture_stage = int(story.index)
 		gathering.habitat = registry
@@ -563,7 +577,7 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 			return
 		var space := _players.get_world_3d().direct_space_state
 		var plan := Placement.resolve(piece, aim, turn, target, normal, registry, space)
-		reason = Build.validate(plan,registry,gathering,origin,positions,road_permit(plan))
+		reason = Build.validate(plan,registry,gathering,origin,positions,road_permit(plan),actor)
 		if reason.is_empty():
 			plan.erase("error")
 			var cost: Dictionary = Build.catalog.pieces[piece].cost
@@ -574,6 +588,11 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 				event.verb = "piece_placed"
 				event.details.stockpile = Build.balance(gathering.stockpile,cost,false)
 	elif anchor.get("kind") == "building" and origin.distance_to(Build.point(anchor)) <= Build.REACH:
+		if action == "remove":
+			var ownership := Morning.build_reason(registry.town,Build.bounds(anchor),actor,true)
+			if ownership != "":
+				_build_reason(peer,ownership)
+				return
 		piece = anchor.piece
 		var dependent := _supported_item(target) if action in ["remove", "door"] else ""
 		if dependent != "":
@@ -1005,7 +1024,7 @@ func evening_time() -> float:
 func music_clock(now: float) -> void:
 	_clock_offset = now - Time.get_ticks_msec()/1000.0
 
-func nearby_speaker(at: Vector3) -> String:
+func nearby_speaker(at: Vector3, identity := "") -> String:
 	if not evening.sites_ready():
 		return ""
 	var closest := ""
@@ -1021,6 +1040,24 @@ func nearby_speaker(at: Vector3) -> String:
 		if gap < distance:
 			closest = who
 			distance = gap
+	if evening.data.town.welcomed:
+		if identity.is_empty() and _bodies.has(_local_peer):
+			identity = _bodies[_local_peer].stable_id
+		var town: Dictionary = evening.data.town
+		var sites := {"mayor":Morning.mayor_at(town,evening_time())}
+		if not town.dog.is_empty():
+			sites["baxter"] = Morning.dog_at(town.dog,evening_time())
+		if not town.claims.has(identity):
+			var plots := Morning.plots(town)
+			for id: String in plots:
+				var edges: Array = plots[id]
+				if Vector2(at.x,at.z).distance_to(Morning.marker(edges)) <= 3 and Morning.free_plot(town,edges,registry):
+					sites["flag-"+id] = Morning.marker(edges)
+		for id: String in sites:
+			var gap := at.distance_to(Morning.ground(sites[id])+Vector3.UP*.65)
+			if gap < distance:
+				closest = id
+				distance = gap
 	return closest
 
 func converse(who: String, request := "") -> void:
@@ -1035,14 +1072,42 @@ func ask_speaker(who: String, request: String) -> void:
 		_talk(multiplayer.get_remote_sender_id(),who,request)
 
 func _talk(peer: int, who: String, request: String) -> void:
-	if not _bodies.has(peer) or who not in ["bramble","clem","board"] or request.length() > 64:
+	if not _bodies.has(peer) or who.length()>60 or request.length() > 64:
 		return
 	var body = _bodies[peer]
 	var p: Vector3 = body.position if peer == SERVER else _motion[peer].position
 	var now := Time.get_ticks_msec()
-	if nearby_speaker(p) != who or now < int(_talk_time.get(peer,0)):
+	if who.is_empty() or nearby_speaker(p,body.stable_id) != who or now < int(_talk_time.get(peer,0)):
 		return
 	_talk_time[peer] = now + 450
+	if who.begins_with("flag-"):
+		if Morning.claim(evening,registry,body.stable_id,body.player_name,who.trim_prefix("flag-"),p):
+			_publish_evening()
+		return
+	if who in ["mayor","baxter"]:
+		var town: Dictionary = evening.data.town
+		if who == "baxter":
+			if gathering.play_seconds < float(town.dog.get("pet_end",0)):
+				return
+			var here := Morning.dog_at(town.dog,gathering.play_seconds)
+			town.dog.from = [here.x,here.y]
+			town.dog.to = town.dog.from.duplicate()
+			town.dog.start = gathering.play_seconds
+			town.dog.end = gathering.play_seconds
+			town.dog.pet_pose = "PettedSitting" if town.dog.resting else "PettedStanding"
+			town.dog.pet_end = gathering.play_seconds+6.67
+		else:
+			var person: Dictionary = evening.arrived(body.stable_id)
+			var today := int(Time.get_unix_time_from_system())
+			var last := int(person.get("mayor_last",0))
+			var count := int(person.get("mayor_talks",0))
+			var line: String = Morning.catalog.returning if last>0 and today-last>=172800 else Morning.catalog.idle[count%2]
+			evening._say("mayor",[line],{"name":body.player_name})
+			person.mayor_last = today
+			person.mayor_talks = count+1
+		evening._log(body.stable_id,"dog_petted" if who=="baxter" else "villager_talked",who,[p.x,p.y,p.z],registry.sector_at(p).get("number",1))
+		_publish_evening()
+		return
 	evening.talk(who,body.stable_id,body.player_name,evening_roster(),[p.x,p.y,p.z],
 		registry.sector_at(p).get("number",1),gathering.play_seconds,request)
 	_publish_evening()
@@ -1073,19 +1138,47 @@ func _publish_evening() -> void:
 		if not _world.events.write(row):
 			_evening_retry_at = gathering.play_seconds + 3.0
 			return
-		arrival = arrival or row.verb == "scene_played"
+		arrival = arrival or (row.verb == "scene_played" and row.target == Evening.chain.scene.id)
+		if row.verb == "scene_played" and row.target == "mayor_welcome":
+			welcome_live = true
 		evening.rows.pop_front()
 	var lines := evening.speech.duplicate()
 	evening.speech.clear()
 	for peer: int in _links:
-		evening_update.rpc_id(peer,evening.data,lines,arrival,gathering.play_seconds)
+		evening_update.rpc_id(peer,evening.data,lines,arrival,gathering.play_seconds,welcome_active())
 	evening_changed.emit(lines,arrival)
 
 @rpc("authority","call_remote","reliable")
-func evening_update(snapshot: Dictionary, lines: Array, arrival: bool, clock: float) -> void:
+func evening_update(snapshot: Dictionary, lines: Array, arrival: bool, clock: float, speaking := false) -> void:
 	if state == State.CLIENT:
 		evening.data = snapshot
+		registry.town = snapshot.town
+		welcome_live = speaking
 		registry.fixture_positions = snapshot.get("fixture_positions",{})
 		registry.fixture_stage = int(snapshot.index)
 		music_clock(clock)
 		evening_changed.emit(lines,arrival)
+
+func welcome_active() -> bool:
+	return welcome_live and evening.data.town.welcomed and evening_time()-evening.data.town.start < Morning.SCENE_SECONDS
+
+func _update_dog() -> void:
+	var players := {}
+	for id: int in _motion:
+		# A departing body stays in the scene until the end of this frame.
+		if not _bodies.has(id):
+			continue
+		var p: Vector3 = _bodies[id].position if id==SERVER else _motion[id].position
+		players[_bodies[id].stable_id] = Vector2(p.x,p.z)
+	var park := evening.position_of("park")
+	if park.size() != 2:
+		return
+	var landing := Morning.point(park)+Vector2(.80,-1.90)
+	if Morning.update_dog(evening.data.town,gathering.play_seconds,players,landing):
+		for peer: int in _links:
+			baxter_moved.rpc_id(peer,evening.data.town.dog)
+
+@rpc("authority","call_remote","reliable")
+func baxter_moved(dog: Dictionary) -> void:
+	if state == State.CLIENT:
+		evening.data.town.dog = dog

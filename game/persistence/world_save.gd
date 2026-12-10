@@ -6,7 +6,7 @@ const Movement = preload("res://world/movement.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Gathering = preload("res://world/gathering.gd")
 const Evening = preload("res://world/evening/first_evening.gd")
-const VERSION := 9
+const VERSION := 10
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -65,6 +65,8 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 			story.erase("feedback")
 			story.amount = 0
 			story.goal = 3
+	if from_version < 10 and document.get("missions") is Dictionary:
+		document.missions["town"] = Evening.Morning.fresh()
 	document["schema_version"] = VERSION
 	return document
 
