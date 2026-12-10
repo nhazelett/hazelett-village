@@ -12,24 +12,40 @@ func _ready() -> void:
 	# Resume the decorative sequence after the original M1 pine and boulder placements.
 	rng.seed = 140173
 	rng.state = -3578249051863976533
-	# A10 (Nick): no decorative stones that can't be picked up; grass now covers the
-	# whole village and stays off the wagon road and the Hearth clearing.
-	var grass: Array[Transform3D] = []
+	# A10 (Nick): no decorative stones that can't be picked up; plants cover the
+	# whole village and stay off the wagon road and the Hearth clearing.
 	var road := PackedVector2Array()
 	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/chains/bramble.json"))
 	for pair: Array in chain.get("track",[]):
 		road.append(Vector2(pair[0],pair[1]))
-	for i in 7600:
-		var p := Vector2(rng.randf_range(-62,62), rng.randf_range(-62,62))
-		var s := rng.randf_range(0.6,1.3)
-		if p.length() < 4.6 or Ground.on_path(p.x,p.y,road,1.5):
-			continue
-		grass.append(_placement(p, s))
-	var tuft := Shapes.tuft()
+	# A10b: lush clumps, wildflower clumps in drifts, ferns near the tree line.
+	var kinds := {
+		"grass_a": Shapes.grass_clump(11), "grass_b": Shapes.grass_clump(29),
+		"daisy": Shapes.flower_clump(5, Color("#f4f1e6")), "buttercup": Shapes.flower_clump(7, Color("#f5cc3a")),
+		"bluebell": Shapes.flower_clump(9, Color("#8c7be0")), "fern": Shapes.fern(3)}
+	var places := {}
+	for key in kinds:
+		places[key] = [] as Array[Transform3D]
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://world/sky/grass_sway.gdshader")
-	tuft.surface_set_material(0, sway)
-	_batch(tuft, grass)
+	for i in 11000:
+		var p := Vector2(rng.randf_range(-62,62), rng.randf_range(-62,62))
+		var s := rng.randf_range(0.8,1.5)
+		var pick := rng.randf()
+		if p.length() < 4.6 or Ground.on_path(p.x,p.y,road,1.5):
+			continue
+		# Flowers gather in drifts instead of sprinkling evenly.
+		var drift := sin(p.x*.11+1.3)*cos(p.y*.09-.4)
+		var key := "grass_a" if pick < .5 else "grass_b"
+		if drift > .3 and pick < .5:
+			key = ["daisy","buttercup","bluebell"][int(absf(p.x*.07+p.y*.05))%3]
+		elif p.length() > 34 and pick > .86:
+			key = "fern"
+		places[key].append(_placement(p, s))
+	for key in kinds:
+		var mesh: ArrayMesh = kinds[key]
+		mesh.surface_set_material(0, sway)
+		_batch(mesh, places[key])
 	_backdrop()
 
 

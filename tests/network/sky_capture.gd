@@ -52,6 +52,8 @@ func run() -> void:
 	load("res://world/ground.gd").set_paths(road)
 	var day := SkyCycle.look(SkyCycle.CYCLE*.2)
 	await shot("ground-road",day,Vector3(3,2.2,-1),Vector3(20,0,4),70)
+	await shot("plants-close",day,Vector3(9,1.3,-9),Vector3(14,.2,-15),65)
+	await shot("plants-far",day,Vector3(30,1.8,20),Vector3(45,0,35),70)
 	await shot("ground-overview",day,Vector3(-10,14,-14),Vector3(8,0,6),60)
 	await shot("ground-dusk",SkyCycle.dusk_look(),Vector3(-5,1.8,6),Vector3(6,0.5,-2),70)
 	# A9: alive touches at the fire.
