@@ -7,13 +7,16 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Use | Title | Status | Suno IDs (takes) |
 | --- | --- | --- | --- |
 | Campfire - Uplifting (top tier, north star) | Hearth of Hazelett | Nick loves it | 476db1c6-4ed7-4fd7-ad03-55166672347f, 7fddf21b-b99e-4d3a-bedf-2a7da37d797a |
-| Campfire - Quiet (night 1, solo banjo) | First Embers | draft | 50651a17-d45c-4e2f-a0e4-47db1726d254, a77dbaaf-7859-46a6-9e18-e9569849d134 |
+| Campfire - Quiet (night 1, solo banjo) | First Embers (v1, rejected: too sad, not catchy) | replaced by v2 | 50651a17-d45c-4e2f-a0e4-47db1726d254, a77dbaaf-7859-46a6-9e18-e9569849d134 |
+| Campfire - Quiet (night 1, solo banjo) | First Embers (v2) | PICKED take B (5d510577), banjo stem in game | 60f8081c-5bed-4caf-8fc6-c9be6a958583, 5d510577-3f5c-4755-bc73-5b19df2d604f |
 | Campfire Solo - Clem | Clem's Road Home | draft | 9658e40a-1f31-45e3-acce-e815b0634e10, ae5cc260-82f7-400c-bfc2-02d8f466d3bb |
 | Run - Whisperwood Explore | Into the Whisperwood | draft | ddae638b-3b34-4798-9c4b-21f1dad7082b, 9b658b91-d32e-44e8-9002-a706c3ecee4f |
-| Campfire - Warm (duet, night 2: Bramble + Clem) | Two Old Friends | draft | a4cedf68-f337-4048-a796-d0010f9f897c, 539fc753-e386-4c05-bab2-f16ea0c3c324 |
+| Campfire - Warm (duet, night 2: Bramble + Clem) | Two Old Friends | PICKED take 2 (539fc753), banjo+fiddle stems in game | a4cedf68-f337-4048-a796-d0010f9f897c, 539fc753-e386-4c05-bab2-f16ea0c3c324 |
 | Village - Day | Morning in Hazelett | draft | 1958cec0-34f4-4399-91b5-f3c36f34390c, 7880ec1b-60b9-4a22-9de1-2b857a12c50a |
 | Run - Whisperwood Boss | The Old Stump Wakes | draft | 3e14f8d3-6b55-40d5-8af2-0cf8206235ad, 28fe467c-58c7-4bb9-963f-834640c67d42 |
 | Moment - Ceremony (Mayor's welcome, homestead) | A Place to Call Your Own | draft | 75f62ae7-1fea-42a5-9eb5-ba6a397bdb26, a587fee0-f895-414d-8a22-b2d1eac6c963 |
 | Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | draft | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
 
 Music layers: village day (mostly ambience + occasional soft cues), village night (campfire band, positional, ~150 m), exploring (sparse, swells on discovery), runs (adaptive explore/combat + boss themes), moments (ceremonies, wagon, magic moments, run complete). Same instrument family everywhere; quote "Hearth of Hazelett" melodies.
+
+Suno workspace for all game songs and stems: "It Takes a Village" (Nick, 2026-12-09). 12-part stems exist for First Embers v2 take B and Two Old Friends take 2; game files in game/audio/music/. Each stem download costs one of Nick's Suno download credits (16 left on 2026-12-09), so download only parts the game uses.
