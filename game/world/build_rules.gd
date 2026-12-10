@@ -261,7 +261,7 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	if origin.distance_to(p) > REACH:
 		return "Move closer"
 	var volumes := bounds(plan)
-	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes)
+	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes,registry.fixture_stage)
 	if reserved != "":
 		return reserved
 	var proposed := solids(plan)

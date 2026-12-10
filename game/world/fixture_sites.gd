@@ -19,19 +19,19 @@ static func overlaps(boxes: Array, area: Rect2) -> bool:
 			return true
 	return false
 
-static func intended(id: String, center: Array, part: Dictionary) -> bool:
+static func intended(id: String, center: Array, part: Dictionary, stage: int) -> bool:
 	var delta := Vector2(part.pos[0]-center[0],part.pos[2]-center[1])
 	if kind(id) == "marker":
-		return part.piece == "lantern"
-	if id == "garden" and part.piece in ["fence","gate"]:
+		return stage >= 3 and part.piece == "lantern"
+	if stage >= 2 and id == "garden" and part.piece in ["fence","gate"]:
 		var axis := Vector2(cos(part.yaw),-sin(part.yaw))
 		var outward := axis.orthogonal()
 		return absf(absf(delta.dot(outward))-1) <= .38 and absf(delta.dot(axis)) < .40 and maxf(absf(axis.x),absf(axis.y))>.94
 	return false
 
-static func build_reason(sites: Dictionary, part: Dictionary, boxes: Array) -> String:
+static func build_reason(sites: Dictionary, part: Dictionary, boxes: Array, stage := -1) -> String:
 	for id: String in sites:
-		if overlaps(boxes,rect(sites[id],HALF[kind(id)])) and not intended(id,sites[id],part):
+		if overlaps(boxes,rect(sites[id],HALF[kind(id)])) and not intended(id,sites[id],part,stage):
 			return "Reserved for the "+str(NAMES[kind(id)])
 	return ""
 
@@ -66,7 +66,7 @@ static func clear(world, sites: Dictionary, id: String, pair: Array, moving: boo
 			return false
 	for nearby_id: String in world.nearby(p):
 		var other: Dictionary = world.objects[nearby_id]
-		if other.kind == "building" and overlaps(world.Build.bounds(other),area) and not intended(id,pair,other):
+		if other.kind == "building" and overlaps(world.Build.bounds(other),area) and not intended(id,pair,other,world.fixture_stage):
 			return false
 		if other.kind in ["campfire","crate"] and area.intersects(rect([other.pos[0],other.pos[2]],Vector2(.78,.78))):
 			return false

@@ -79,8 +79,15 @@ func run() -> void:
 		await get_tree().physics_frame
 	var inside: bool = controls.target == id and controls.outline.mesh != null
 	print("PLAYTEST_FIXES checklist=",stage.tally.text," outside=",outside," inside=",inside," target=",controls.target," refund=",controls.aim_label.text," images=",checks)
+	# Complete the actual host reclaim while still aiming and verify the receipt.
+	var before: int = NetTransport.gathering.stockpile.wood
+	controls._update_reclaim(id,true,.66)
+	var reclaimed: bool = not NetTransport.registry.objects.has(id) and NetTransport.gathering.stockpile.wood==before+2
+	print("PLAYTEST_RECLAIM removed=",reclaimed," stockpile=",NetTransport.gathering.stockpile)
+	for audio in session.find_children("*","AudioStreamPlayer3D",true,false):
+		audio.stop()
 	NetTransport.leave()
 	session._show_menu("")
 	for i in 8:
 		await get_tree().process_frame
-	get_tree().quit(0 if correct and outside and inside and checks==3 else 4)
+	get_tree().quit(0 if correct and outside and inside and reclaimed and checks==3 else 4)

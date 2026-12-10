@@ -79,6 +79,10 @@ func _ready() -> void:
 	title.text = "Build in the village"
 	title.add_theme_font_size_override("font_size", 24)
 	content.add_child(title)
+	var aim_help := Label.new()
+	aim_help.text = "Hold right mouse to aim"
+	aim_help.modulate = Color("#ddc8a0")
+	content.add_child(aim_help)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	content.add_child(grid)
@@ -176,6 +180,15 @@ func select(piece: String) -> void:
 	get_parent()._update_mouse()
 
 func handle(event: InputEvent) -> bool:
+	if palette.visible:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE
+			return true
+		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			var player := _body()
+			if player and player.orbit:
+				player.orbit.rotate_view(event.screen_relative)
+			return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_B:
 			if palette.visible:
@@ -257,7 +270,6 @@ func _physics_process(delta: float) -> void:
 	var holding := Input.is_action_pressed("build_pickup") and get_window().has_focus()
 	var reachable := not anchor.is_empty() and Rules.point(anchor).distance_to(player.position) <= Rules.REACH
 	var reclaimable: bool = reachable and NetTransport.registry.changes.get(target,{}).get("op") == "add"
-	_update_reclaim(target if reclaimable else "", holding, delta)
 	reticle.visible = active or holding or reachable
 	outline.visible = reachable
 	aim_label.visible = reachable
@@ -268,6 +280,14 @@ func _physics_process(delta: float) -> void:
 		aim_label.text = reclaim_label(anchor, reclaimable)
 		if held_time > 0:
 			aim_label.text += "  %d%%" % roundi(100 * held_time / .65)
+	# Local host removal can free the aimed physics body synchronously.
+	_update_reclaim(target if reclaimable else "", holding, delta)
+	if reachable and not NetTransport.registry.objects.has(target):
+		outline.hide()
+		aim_label.hide()
+		target = ""
+		support_target = ""
+		aimed = false
 	if palette.visible:
 		return
 	player.door_target = target if anchor.get("piece") in ["door", "gate"] and Rules.point(anchor).distance_to(player.position) < 3.2 else ""

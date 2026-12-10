@@ -512,6 +512,7 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		evening = Evening.new()
 		evening.data = story
 		registry.fixture_positions = story.get("fixture_positions",{})
+		registry.fixture_stage = int(story.index)
 		gathering.habitat = registry
 		music_clock(gathering.play_seconds)
 		_log("World registry joined objects=%d drops=%d changes=%d" % [registry.objects.size(), drops.size(), changes.size()])
@@ -601,6 +602,13 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 		event.details.piece = piece
 		_commit_object(event)
 	elif not reason.is_empty():
+		_log("Build check %s actor=%s piece=%s aim=%s: %s" % [action,actor,piece,aim,reason])
+		if reason == "Build in the village" and piece == "lantern" and int(evening.data.index) == 3:
+			evening.apply({"verb":"lantern_missed","actor":actor,"target":"","pos":[aim.x,aim.y,aim.z],
+				"details":{"piece":"lantern","sector":registry.sector_at(aim).get("number",0)}},
+				registry,evening_roster(),gathering.play_seconds)
+			if not evening.rows.is_empty():
+				_publish_evening()
 		_build_reason(peer, reason)
 
 func _build_reason(peer: int, reason: String) -> void:
@@ -1044,6 +1052,7 @@ func _advance_evening(row: Dictionary) -> void:
 		_publish_evening()
 
 func _publish_evening() -> void:
+	registry.fixture_stage = int(evening.data.index)
 	# Commit the unlock before offering the once-only arrival to any viewer.
 	if not evening.rows.is_empty() and not _world.save("mission"):
 		_evening_retry_at = gathering.play_seconds + 3.0
@@ -1067,5 +1076,6 @@ func evening_update(snapshot: Dictionary, lines: Array, arrival: bool, clock: fl
 	if state == State.CLIENT:
 		evening.data = snapshot
 		registry.fixture_positions = snapshot.get("fixture_positions",{})
+		registry.fixture_stage = int(snapshot.index)
 		music_clock(clock)
 		evening_changed.emit(lines,arrival)

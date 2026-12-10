@@ -115,6 +115,7 @@ func matches(root: Node, count: int, with_pickups := true, wood_spent := 0, ston
 		if not gathering.sites.get(id, {}).has("regrow_at"):
 			return false
 		var view := root.get_node_or_null("World/Objects/" + id)
-		if not view or (view is StaticBody3D) != (n % 2 == 0):
+		var occupied: bool = gathering.blocked(NetTransport.registry.objects[id])
+		if not view or (view is StaticBody3D) != (n % 2 == 0 and not occupied):
 			return false
 	return true

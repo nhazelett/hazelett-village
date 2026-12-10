@@ -92,6 +92,10 @@ func test_whole_story_checks_enclosure_gate_and_unique_markers() -> void:
 	place("lantern",Story.Home.point(story.road()[3])+Vector3.BACK*4)
 	assert_string_contains(story.data.feedback.reasons[0],"Lantern 4 of 6: not close enough.")
 	assert_eq(story.data.feedback.spots.size(),6)
+	story.apply({"actor":"nick","target":"","verb":"lantern_missed","pos":[72,0,8.5],
+		"details":{"piece":"lantern","sector":1}},world,family,time)
+	assert_string_contains(story.data.feedback.reasons[0],"Lantern 6 of 6: not close enough.")
+	assert_eq(story.data.amount,0)
 	var lamp := place("lantern",first)
 	place("lantern",first+Vector3.RIGHT)
 	assert_eq(story.data.amount,1)
@@ -289,7 +293,9 @@ func test_every_fixture_relocates_and_reserves_its_new_footprint_on_reload() -> 
 	for id: String in original:
 		var p := Story.Home.point(original[id])
 		var floor_record := {"piece":"floor","pos":[p.x,p.y,p.z],"yaw":0.0}
-		assert_string_contains(Registry.Fixtures.build_reason(original,floor_record,Registry.Build.bounds(floor_record)),"Reserved",id)
+		floor_record.error = ""
+		var gatherer := preload("res://world/gathering.gd").new()
+		assert_string_contains(Registry.Build.validate(floor_record,world,gatherer,p,[]),"Reserved",id)
 		place("floor",p)
 	var builds := world.changes.duplicate(true)
 	assert_true(story.configure_sites(world))

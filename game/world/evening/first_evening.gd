@@ -91,6 +91,7 @@ func mission() -> Dictionary:
 	return chain.missions[i] if i >= 0 and i < chain.missions.size() else {}
 
 func configure_sites(registry) -> bool:
+	registry.fixture_stage = int(data.index)
 	var desired: Dictionary = chain.positions.duplicate(true)
 	for i in chain.road.size():
 		desired["road-%d"%i] = chain.road[i]
@@ -203,7 +204,7 @@ func finish_personal_replay(actor: String, id: String) -> bool:
 
 func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 	var verb: String = event.verb
-	if verb not in ["tree_felled","rock_mined","item_picked_up","piece_placed","piece_removed","mission_check"]:
+	if verb not in ["tree_felled","rock_mined","item_picked_up","piece_placed","piece_removed","mission_check","lantern_missed"]:
 		return
 	for id: String in roster:
 		arrived(id)
@@ -256,6 +257,8 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 			if not report.spawn.is_empty():
 				data.spawn = report.spawn
 				var candidate := Home.patch_for(data.spawn,chain.garden_offsets,registry)
+				if not candidate.is_empty():
+					candidate = registry.Fixtures.nearest(registry,registry.fixture_positions,"garden",candidate)
 				data.patch = candidate if not candidate.is_empty() else position_of("garden")
 				configure_sites(registry)
 		"fenced_patch":
@@ -268,10 +271,11 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 				return
 			var markers := road()
 			var off_marker := -1
-			if verb == "piece_placed":
-				var at := Home.Build.point(registry.objects[event.target])
+			if verb in ["piece_placed","lantern_missed"]:
+				var at := Home.Build.point(event)
 				if Home.marker_index(at,markers,chain.marker_radius) >= 0:
-					data.new_parts[event.target] = true
+					if verb == "piece_placed":
+						data.new_parts[event.target] = true
 				else:
 					var nearest := INF
 					for i in markers.size():
