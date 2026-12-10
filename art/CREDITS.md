@@ -1,12 +1,16 @@
 # Hazelett Village art credits
 
-The wood building pieces, lantern and construction materials are original procedural meshes and colors created for Hazelett Village.
+## A4 cabin kit
+
+All cabin pieces, the lanterns, gate, benches, notice board, supply crate and stone-ring hearth are original to Hazelett Village. They were modeled in scripted Blender from Nick’s approved wood-building concept sheet. The hand-cut grain, log rings and colours share one original palette atlas. The shutters, ironwork, notices, bell and fire use the same atlas.
+
+The editable Blender scene, palette and generators live in `art/cabin/`. The game loads the exported meshes from `game/art/cabin/cabin-kit.glb`.
 
 ## Clearing
 
-The clearing geometry, pine and rock meshes, ground cover, fire and sky were authored for Hazelett Village with Godot primitives and GDScript. Their source is in `game/world/`.
+The clearing geometry, pine and rock meshes, ground cover, sparks and sky were authored for Hazelett Village with Godot primitives and GDScript. Their source is in `game/world/`.
 
-The clearing sounds are original to Hazelett Village. `game/world/camp_sounds.gd` synthesizes footsteps and the fire loop, as well as the axe strike, ringing pick, breaking rock and falling-tree thud. The loose-item pickup pop uses a short rising tone. The tree impact combines a falling bass tone with filtered noise. The stone tools, stumps, material pieces and crate piles are original Godot geometry.
+The clearing sounds are original to Hazelett Village. `game/world/camp_sounds.gd` synthesizes footsteps and the fire loop, as well as the axe strike, ringing pick, breaking rock and falling-tree thud. The loose-item pickup pop uses a short rising tone. The tree impact combines a falling bass tone with filtered noise. The stone tools, stumps and gathered material effects are original Godot geometry.
 
 ## A0 placeholder settler
 

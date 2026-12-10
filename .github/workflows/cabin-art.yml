@@ -1,0 +1,24 @@
+name: Rebuild cabin art
+on:
+  pull_request:
+    paths:
+      - 'art/cabin/**'
+      - 'game/art/cabin/**'
+      - '.github/workflows/cabin-art.yml'
+permissions:
+  contents: read
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender python3-numpy
+      - name: Rebuild the kit and check every triangle count
+        run: blender -b --python-exit-code 1 --python art/cabin/generate.py -- "$RUNNER_TEMP/cabin"
+      - name: Compare the shipped and rebuilt meshes and palette
+        run: python art/cabin/verify_export.py game/art/cabin/cabin-kit.glb "$RUNNER_TEMP/cabin/cabin-kit.glb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cabin-Blender-source-and-export
+          path: ${{ runner.temp }}/cabin

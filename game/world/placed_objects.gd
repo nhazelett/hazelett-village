@@ -85,7 +85,14 @@ func _place(id: String, record: Dictionary) -> void:
 	var site := _gathering.site_for(id, record)
 	match record.kind:
 		"building":
-			node = preload("res://world/build_mesh.gd").body(record)
+			var kit = preload("res://world/build_mesh.gd")
+			node = kit.body(record, false)
+			# Cell-sized batches let the renderer cull distant cabins independently.
+			var key := "wood/%s/%s/%d/%d" % [record.piece, record.open, floori(at[0] / 16.0), floori(at[2] / 16.0)]
+			if not _batches.has(key):
+				_batch(key, kit.mesh(record.piece, record.open))
+			_object_batch[id] = key
+			_transforms[key][id] = placement
 		"campfire":
 			node = Fire.instantiate()
 			node.get_node("Logs").set_meta("world_id", id)
