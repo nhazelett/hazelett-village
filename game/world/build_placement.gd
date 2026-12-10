@@ -44,18 +44,18 @@ static func rail_socket(aim: Vector3, yaw: float, registry) -> Dictionary:
 	ids.sort()
 	for id: String in ids:
 		var part: Dictionary = registry.objects[id]
-		if part.get("piece") not in Rules.RAILS + Rules.WALLS or absf(part.pos[1]-aim.y)>1.2:
+		if part.get("piece") not in Rules.RAILS + Rules.WALLS + ["pillar"]:
 			continue
 		var center := Vector2(part.pos[0],part.pos[2])
 		var axis := Vector2(cos(part.yaw),-sin(part.yaw))
 		for sign_value: float in [-1,1]:
 			var along := axis*sign_value
-			var end := center+along
+			var end := center+along*(float(part.get("span",2))*.5 if part.piece!="pillar" else .12)
 			for tangent: Vector2 in [along,along.orthogonal(),-along.orthogonal()]:
 				var next := end+tangent
 				var distance := cursor.distance_to(next)
-				var at_tip := cursor.distance_to(end)<.28 and tangent.dot(along)>=0
-				if distance > .50 and not at_tip:
+				var at_tip := cursor.distance_to(end)<=.28 and tangent.dot(along)>=0
+				if distance > .75 and not at_tip:
 					continue
 				var score := distance+.18*(1-absf(tangent.dot(chosen)))
 				if at_tip:
@@ -115,6 +115,20 @@ static func resolve(piece: String, aim: Vector3, rotation_value: float, target: 
 			target = ground.id
 			anchor = registry.objects.get(target,{})
 			plan.yaw = socket.yaw
+	if piece=="garden_bed" and target=="":
+		var across := Vector2(cos(plan.yaw),-sin(plan.yaw))
+		var along := across.orthogonal()
+		var center := Vector2(aim.x,aim.z)
+		var heights := []
+		for offset in [-across-along,across-along,across+along,-across+along]:
+			var corner: Vector2 = center+offset
+			heights.append(Rules.Ground.height_at(corner.x,corner.y))
+		var grade: Vector2 = across*((heights[1]+heights[2]-heights[0]-heights[3])*.25)+along*((heights[2]+heights[3]-heights[0]-heights[1])*.25)
+		var up := Vector3(-grade.x,1,-grade.y).normalized()
+		plan.pos[1] = (heights[0]+heights[1]+heights[2]+heights[3])*.25
+		plan.up = [up.x,up.y,up.z]
+		plan.error = physical_clearance(plan,space,registry,exclude)
+		return plan
 	var hit := contact(space, aim, normal.normalized() if hanging else Vector3.UP, 0.07, registry, exclude)
 	if hit.is_empty() or hit.id != target:
 		return plan
@@ -165,7 +179,7 @@ static func physical_clearance(plan: Dictionary, space: PhysicsDirectSpaceState3
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.collision_mask = 1
 	query.exclude = exclude
-	for box: Array in Rules.boxes(plan.piece, plan.get("open", false)):
+	for box: Array in Rules.record_boxes(plan):
 		var size: Vector3 = box[1]
 		if not shape_cache.has(size):
 			var shape := BoxShape3D.new()
@@ -174,10 +188,12 @@ static func physical_clearance(plan: Dictionary, space: PhysicsDirectSpaceState3
 		query.shape = shape_cache[size]
 		query.transform = root * Transform3D(Basis(Vector3.RIGHT, box[2]), box[0])
 		for hit: Dictionary in space.intersect_shape(query):
-			if hit.collider.get_script() == Rules.Ground and plan.has("up"):
+			if hit.collider.get_script() == Rules.Ground and (plan.has("up") or plan.has("span")):
 				continue
 			var id := surface_id(hit.collider)
 			var other: Dictionary = registry.objects.get(id,{})
+			if plan.piece=="gate" and plan.get("supports",[]).has(id) and other.get("piece")=="floor":
+				continue
 			if Rules.rail_joint(plan,other):
 				continue
 			if registry.objects.get(id, {}).get("piece") == "stairs" and plan.supports.has(id):
@@ -209,4 +225,3 @@ static func restore_item(record: Dictionary, body: CollisionObject3D, registry, 
 		return {}
 	var result := resolve(record.piece, hit.position, record.yaw, surface_id(hit.collider), hit.normal, registry, space, exclude)
 	return result if result.error == "" else {}
-

@@ -18,10 +18,14 @@ function Assert-ChildPath($parent, $path) {
     }
 }
 
-function Move-Folder($from, $to) {
+function Move-PackageEntry($from, $to) {
     # A launcher watching the last game can take a moment to release its working directory.
     for ($attempt = 0; ; $attempt++) {
-        try { [IO.Directory]::Move($from, $to); return }
+        try {
+            if ([IO.Directory]::Exists($from)) { [IO.Directory]::Move($from, $to) }
+            else { [IO.File]::Move($from, $to) }
+            return
+        }
         catch [IO.IOException] {
             if ($attempt -ge 25) { throw }
             Start-Sleep -Milliseconds 200
@@ -74,7 +78,8 @@ function Install-Game($folders) {
     $old = Join-Path $work 'previous'
     Assert-ChildPath $family $work
     [void][IO.Directory]::CreateDirectory($new)
-    $moved = @()
+    $previousEntries = @()
+    $installedEntries = @()
     $published = $false
     $restored = $false
     try {
@@ -104,40 +109,60 @@ function Install-Game($folders) {
             $managed = @('Hazelett Village.exe','Hazelett Village.pck','Play 4 Local.bat','Play 2 Local.bat','Join Local.bat','Open Logs.bat','LocalSession.ps1','Update Game.bat','UpdateGame.ps1','How to play.txt','version.txt','player_colors.json')
             $prior = Join-Path $game $receipt
             if ([IO.File]::Exists($prior)) { $managed = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($prior)) }
-            Assert-ChildPath $work $old
-            Move-Folder $game $old
-            foreach ($entry in (Get-ChildItem -LiteralPath $old -Force)) {
-                if ($entry.Name -ne 'logs' -and ($entry.Name -in $managed -or $entry.Name -eq $receipt)) { continue }
-                $dest = Join-Path $new $entry.Name
-                if (Test-Path -LiteralPath $dest) { throw "The new build conflicts with your file $($entry.Name)." }
-                Assert-ChildPath $old $entry.FullName
-                Assert-ChildPath $new $dest
-                Move-Item -LiteralPath $entry.FullName -Destination $dest
-                $moved += $entry.Name
+            # Windows can keep the installation directory open after the last window
+            # closes. Keep its identity and replace only the shipped package entries.
+            $owned = @(Get-ChildItem -LiteralPath $game -Force | Where-Object {
+                $_.Name -ne 'logs' -and ($_.Name -in $managed -or $_.Name -eq $receipt)
+            })
+            foreach ($entry in (Get-ChildItem -LiteralPath $new -Force)) {
+                $dest = Join-Path $game $entry.Name
+                Assert-ChildPath $game $dest
+                if ((Test-Path -LiteralPath $dest) -and $entry.Name -notin $owned.Name) {
+                    throw "The new build conflicts with your file $($entry.Name)."
+                }
             }
-        }
-        if (![IO.Directory]::Exists($old)) {
+            Assert-ChildPath $work $old
+            [void][IO.Directory]::CreateDirectory($old)
+            foreach ($entry in $owned) {
+                $dest = Join-Path $old $entry.Name
+                Assert-ChildPath $game $entry.FullName
+                Assert-ChildPath $old $dest
+                Move-PackageEntry $entry.FullName $dest
+                $previousEntries += $entry.Name
+            }
+            foreach ($entry in (Get-ChildItem -LiteralPath $new -Force)) {
+                $dest = Join-Path $game $entry.Name
+                Assert-ChildPath $new $entry.FullName
+                Assert-ChildPath $game $dest
+                Move-PackageEntry $entry.FullName $dest
+                $installedEntries += $entry.Name
+            }
+        } else {
             # The family may have already played from their first extracted copy.
             $looseLogs = Join-Path $PSScriptRoot 'logs'
             if (Test-Path -LiteralPath $looseLogs -PathType Container) {
                 Copy-Item -LiteralPath $looseLogs -Destination (Join-Path $new 'logs') -Recurse
             }
+            Move-PackageEntry $new $game
+            $published = $true
         }
-        Move-Folder $new $game
-        $published = $true
         Write-GameShortcuts $folders.Desktop $game
         $restored = $true
     } catch {
-        if ($published) { Move-Folder $game $new }
-        if ([IO.Directory]::Exists($old)) {
-            foreach ($name in $moved) {
-                $source = Join-Path $new $name
-                $dest = Join-Path $old $name
-                Assert-ChildPath $new $source
-                Assert-ChildPath $old $dest
-                Move-Item -LiteralPath $source -Destination $dest
-            }
-            Move-Folder $old $game
+        if ($published) { Move-PackageEntry $game $new }
+        foreach ($name in $installedEntries) {
+            $source = Join-Path $game $name
+            $dest = Join-Path $new $name
+            Assert-ChildPath $game $source
+            Assert-ChildPath $new $dest
+            Move-PackageEntry $source $dest
+        }
+        foreach ($name in $previousEntries) {
+            $source = Join-Path $old $name
+            $dest = Join-Path $game $name
+            Assert-ChildPath $old $source
+            Assert-ChildPath $game $dest
+            Move-PackageEntry $source $dest
         }
         $restored = $true
         throw

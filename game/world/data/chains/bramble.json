@@ -108,18 +108,18 @@
     },
     {
       "id": "garden",
-      "title": "Keep the critters out",
+      "title": "Greens by spring",
       "condition": "fenced_bed",
-      "objective": "Build a garden bed, then enclose it with a fence and a gate.",
+      "objective": "Build a garden bed anywhere in the village. Fence it or not, your call.",
       "accept": [
-        "Rabbits round here have no manners. Knock together a garden bed, then fence it in. We'll have greens by spring."
+        "Rabbits round here have no manners, but they're cheerful company. Knock together a garden bed wherever you like. We'll have greens by spring."
       ],
       "done": [
         "Found these in my coat. Don't ask how long they've been in there."
       ],
       "unlock": "garden_fenced",
       "reward": "seed_pouch",
-      "bed_placed": "That's a fine bed. Now keep the long-eared thieves out of it."
+      "bed_placed": "That's a fine bed. Fence it if you fancy. The rabbits and I have an understanding."
     },
     {
       "id": "road",

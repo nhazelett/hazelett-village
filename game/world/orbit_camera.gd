@@ -7,10 +7,16 @@ const RADIUS := 0.23
 const LOOK_AHEAD := 0.85
 const RETRACT_RATE := 12.0
 const EXTEND_RATE := 5.0
+# Over-the-shoulder framing (Nick 2026-12-10): the reticle sits beside the
+# head, not on it. h_offset slides the view without moving the camera, so the
+# boom, collision and aim ray math stay the same.
+const SHOULDER := 0.62
 
 var yaw := 0.0
 var pitch := -0.13
 var camera := Camera3D.new()
+# Hear the world from the character, not the camera (Nick 2026-12-10).
+var listener := AudioListener3D.new()
 var _distance := LENGTH
 var _sweep := PhysicsShapeQueryParameters3D.new()
 
@@ -26,6 +32,8 @@ func setup(body: CharacterBody3D) -> void:
 	camera.fov = 66.0
 	add_child(camera)
 	camera.make_current()
+	add_child(listener)
+	listener.make_current()
 	global_position = body.global_position + Vector3.UP * 0.58
 	rotation.y = yaw
 	_place_camera(Vector3.BACK.rotated(Vector3.RIGHT, pitch) * LENGTH)
@@ -47,6 +55,7 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 		if visual:
 			visual.visible = not eye
 	if eye:
+		camera.h_offset = 0.0
 		camera.position = Vector3.ZERO
 		camera.rotation = Vector3(pitch,0,0)
 		RenderingServer.global_shader_parameter_set("orbit_pivot", global_position)
@@ -82,6 +91,7 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 						offset = alternate
 						break
 	_place_camera(offset)
+	camera.h_offset = SHOULDER * smoothstep(MIN_DISTANCE, LENGTH * 0.6, _distance)
 
 
 func _clear_distance(local_offset: Vector3) -> float:

@@ -67,8 +67,13 @@ func refresh_scatter(world, at := Vector3.INF) -> void:
 	for cell: Vector2i in cells:
 		for entry: Dictionary in scatter_cells.get(cell,[]):
 			var pose: Transform3D = entry.pose
+			var new_height := Ground.height_at(pose.origin.x,pose.origin.z) if not at.is_finite() else pose.origin.y
+			var moved := not is_equal_approx(new_height,pose.origin.y)
+			if moved:
+				pose.origin.y = new_height
+				entry.pose = pose
 			var blocked := Fixtures.ground_blocked(world,pose.origin,entry.area)
-			if entry.hidden != blocked:
+			if moved or entry.hidden != blocked:
 				entry.hidden = blocked
 				var transform := Transform3D(Basis.from_scale(Vector3.ZERO),pose.origin) if blocked else pose
 				entry.batch.set_instance_transform(entry.index,transform)

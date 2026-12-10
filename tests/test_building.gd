@@ -76,7 +76,7 @@ func test_rotated_sockets_and_clearance_in_a_two_floor_cabin() -> void:
 	assert_eq(Rules.point(Rules.snap("floor", p + Vector3.LEFT, 0, tile)), p + 2 * Vector3.LEFT)
 
 func test_whole_footprint_zones_budget_overlap_and_players() -> void:
-	for blocked: Vector3 in [Vector3(64, 0, 0), Vector3.ZERO, Vector3(-8, 0, -10)]:
+	for blocked: Vector3 in [Vector3(64, 0, 0), Vector3.ZERO, Vector3(42, 0, -10)]:
 		var plan := Rules.snap("floor", blocked, 0, {})
 		assert_eq(Rules.validate(plan, world, harvest, blocked, []),"Build in the village" if blocked.x == 64 else "Reserved for the town")
 	var plan := Rules.snap("wall", origin, 0, {})

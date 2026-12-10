@@ -143,7 +143,7 @@ static func lit_markers(registry, road: Array, radius: float, eligible: Dictiona
 		var p := point(road[i])
 		for id: String in registry.nearby(p):
 			var obj: Dictionary = registry.objects[id]
-			if eligible.has(id) and obj.get("piece") == "lantern" and Build.point(obj).distance_to(p) <= radius:
+			if eligible.has(id) and obj.get("piece") in ["lantern","hanging_lantern"] and Build.point(obj).distance_to(p) <= radius:
 				lit.append(i)
 				break
 	return lit

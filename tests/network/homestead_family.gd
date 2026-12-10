@@ -65,6 +65,38 @@ func apply(command: Dictionary) -> void:
 		"talk":
 			if command.targets.has(body.stable_id):
 				NetTransport.converse(command.targets[body.stable_id])
+		"garden_start":
+			if seat==1:
+				NetTransport.evening.data.index = 2
+				NetTransport.gathering.stockpile = {"wood":100,"stone":40}
+				NetTransport.evening.configure_sites(NetTransport.registry)
+				NetTransport.evening.recheck(NetTransport.registry,body.stable_id,[body.stable_id],0,[0,0,0],1)
+				NetTransport._publish_evening()
+		"garden_bed":
+			if seat==command.seat:
+				var p := Town.ground(Town.point(command.aim))
+				NetTransport.build("place","garden_bed",p,0,"")
+		"garden_line","garden_gate":
+			if seat==command.seat:
+				var world := NetTransport.registry
+				for part: Dictionary in world.objects.values():
+					if part.get("piece")!="garden_bed":
+						continue
+					var corners := NetTransport.FenceLine.guide(part,world)
+					if command.action=="garden_line":
+						var side := int(command.side)
+						NetTransport.draw_fence(corners[side],corners[(side+1)%4])
+					else:
+						for id: String in world.objects:
+							if world.objects[id].get("piece")=="fence":
+								NetTransport.build("place","gate",Town.ground(Town.point(command.aim)),0,id)
+								break
+					break
+		"garden_state":
+			var records := {}
+			for id: String in NetTransport.registry.changes:
+				records[id] = NetTransport.registry.objects[id]
+			extra = {"pieces":records,"stockpile":NetTransport.gathering.stockpile,"stage":NetTransport.evening.data.index}
 		"wait_claims":
 			while NetTransport.evening.data.town.claims.size() < int(command.count):
 				await get_tree().create_timer(.08).timeout
