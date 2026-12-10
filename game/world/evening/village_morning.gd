@@ -1,5 +1,6 @@
 extends RefCounted
 const Ground = preload("res://world/ground.gd")
+const Nights = preload("res://world/evening/hearth_nights.gd")
 static var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/mayor_morning.json"))
 static var _rings := {}
 const SCENE_SECONDS := 59.0
@@ -189,6 +190,16 @@ static func night(town: Dictionary, now: float) -> bool:
 	return floori(maxf(0,now-town.start)/DAY_SECONDS)%2 == 1
 
 static func mayor_at(town: Dictionary, now: float) -> Vector2:
+	return mayor_state(town, now).pos
+
+## A16: by day the Mayor makes his rounds; at night he sits by the fire.
+static func mayor_state(town: Dictionary, now: float) -> Dictionary:
+	var route := mayor_route(town, now)
+	if now - float(town.get("start", 0.0)) < SCENE_SECONDS + 6.0:
+		return {"pos": route, "seated": false, "walking": false, "yaw": -.7}
+	return Nights.villager("mayor", town, now, route, {})
+
+static func mayor_route(town: Dictionary, now: float) -> Vector2:
 	var elapsed := maxf(0,now-town.start-SCENE_SECONDS)
 	var spots := [MAYOR,Vector2(4.5,1.4),Vector2(1.3,4.6)]
 	var step := floori(elapsed/30.0)
