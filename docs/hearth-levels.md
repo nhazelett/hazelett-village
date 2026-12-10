@@ -1,5 +1,7 @@
 # Hearth levels: the fire area grows forever (Nick, 2026-12-09)
 
+Rules (Nick): the fire is always an open bonfire; the band always plays around the fire (no stage, no bandstand, no dance floor).
+
 Each Hearth level adds something you can SEE at the campfire area plus an unlock. Level-up = the Mayor gathers everyone at the fire, says a few words, and the new pieces appear. Open-ended: DM drops add levels forever. Some levels offer a family vote between two versions (marked "vote").
 
 ## Era 1: The Clearing (1-5)
@@ -10,11 +12,11 @@ Each Hearth level adds something you can SEE at the campfire area plus an unlock
 5. The Mayor's bunting strung between posts. Unlock: warm song tier; first level-up speech.
 
 ## Era 2: The Gathering Place (6-10)
-6. Little wooden stage for the musicians.
+6. Musicians' circle: each musician gets their own carved seat around the fire with an instrument stand (the band always plays AROUND the fire, never on a stage).
 7. String lights / firefly jars over the ring.
 8. Flower beds around the edge (farmer's flowers show up here first).
 9. Roasting station: everyone can roast marshmallows/sausages (small cozy buff, emote).
-10. Dance floor. Villagers start dancing. Unlock: uplifting songs, first festival.
+10. Hay bales and picnic blankets ring the grass; villagers start dancing on the grass around the fire (no dance floor). Unlock: uplifting songs, first festival.
 
 ## Era 3: Village Square (11-15)
 11. Long feast table; the cook's dishes appear on it.
@@ -24,11 +26,11 @@ Each Hearth level adds something you can SEE at the campfire area plus an unlock
 15. Tall pole with the village banner (clothier's crest) and the village bell (smith).
 
 ## Era 4: Heart of the Valley (16-20)
-16. Fire pit rebuilt as a carved stone hearth whose runes faintly glow (magic foreshadowing).
+16. Ring of carved hearthstones around the bonfire whose runes faintly glow (magic foreshadowing). It is ALWAYS an open bonfire.
 17. Wish tree: each player hangs a ribbon in their color; new ribbons for big moments.
 18. Sky-lantern nights on special evenings.
 19. Firefly pond fed by a little channeled stream.
-20. Full roofed bandstand with a guest spot: players can join the band with their own instrument (unlock player instruments).
+20. Instrument rack by the musicians' circle: players can sit in with the band around the fire on their own instrument (unlock player instruments).
 
 ## Era 5: Legend (21-25+)
 21. Fireworks nights (smith-made, or Destruction magic).
