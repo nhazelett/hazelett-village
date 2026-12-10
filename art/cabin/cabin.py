@@ -47,19 +47,25 @@ def cut_face(m, ring):
     m.face(ring, "end", [(.5+d*.47,.5-h*.47) for h,d in PROFILE])
 
 
-def wall_log(m, i, left, right):
-    # A mirrored two-metre grain cycle meets exactly at either tile edge.
-    # Stagger its turnaround per course so the eye doesn't see a vertical joint.
-    phase = (i*.37 + .19) % 1
-    cuts = [left] + [x-phase for x in range(-2,3) if left < x-phase < right] + [right]
+def wall_log(m, i, left, right, underside, top):
+    # Both tips sample the same grain. Each course turns back at a different
+    # point along its length so the grain can continue across reversed tiles.
+    fold = (-.58, .32, -.12, .51, -.35, .14, .42)[i]
+    edge_uv = (.08, .21, .14, .28, .10, .24, .17)[i]
+    def grain(x):
+        along = (x+1)/(fold+1) if x <= fold else (1-x)/(1-fold)
+        return edge_uv + (.96-edge_uv)*along
+    cuts = [left,fold,right] if left < fold < right else [left,right]
     for a,b in zip(cuts,cuts[1:]):
-        grain = lambda x: abs((x+phase) % 2 - 1)
         bark_strip(m,i,section(i,a),section(i,b),grain(a),grain(b),sides_only=True)
-    # A single polygon suffices on each flat bedding face between courses.
+
+    # Adjacent courses share flat bedding faces. Only mesh bedding that can
+    # actually be seen, including sills and lintels where the spans change.
     a,b = section(i,left),section(i,right)
-    for k in (3,7):
-        j = (k+1)%len(PROFILE)
-        m.face([a[k],a[j],b[j],b[k]],COURSE_TONES[i])
+    for k,visible in [(3,underside),(7,top)]:
+        if visible:
+            j = (k+1)%len(PROFILE)
+            m.face([a[k],a[j],b[j],b[k]],COURSE_TONES[i])
 
 
 def wall_end(m):
@@ -104,17 +110,19 @@ def logwall(m,kind,trim_left=False,trim_right=False):
     right = 1 - (SHOULDER if trim_right else 0)
     for i in range(COURSES):
         if kind == "doorway" and i < 6:
-            spans = [(left,-.657),(.657,right)]
+            spans = [(left,-.717),(.717,right)]
         elif kind == "window" and i in [2,3,4,5]:
             spans = [(left,-.58),(.58,right)]
         else:
             spans = [(left,right)]
         for start,end in spans:
-            wall_log(m,i,start,end)
+            underside = i == 0 or (kind == "doorway" and i == 6) or (kind == "window" and i in (2,6))
+            top = i == COURSES-1 or (kind == "window" and i in (1,5))
+            wall_log(m,i,start,end,underside,top)
     if kind=="doorway":
-        for x in [-.658,.658]:
-            m.slab((x,1.04,0),(.055,2.08,.171),"honey")
-        m.slab((0,2.105,0),(1.35,.10,.17),"edge")
+        for x in [-.682,.682]:
+            m.slab((x,1.04,0),(.102,2.08,.174),"honey")
+        m.slab((0,2.105,0),(1.47,.10,.174),"edge")
     if kind=="window":
         for y in [.768,1.959]:
             m.slab((0,y,0),(1.2,.195,.138),"bark")
