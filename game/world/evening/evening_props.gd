@@ -117,3 +117,35 @@ static func snore() -> AudioStreamWAV:
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_end = rate*4
 	return stream
+
+static func travel_skirt(parent: Node3D, seated: bool) -> MeshInstance3D:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := []
+	# The seated skirt rests on bent knees, then hangs over the front of the bench.
+	var shape := [[.99,.155,.14,0],[.62,.25,.21,0],[.24,.31,.26,.015]]
+	if seated:
+		shape = [[.55,.17,.14,0],[.49,.30,.33,.13],[.13,.25,.19,.35]]
+	for row: Array in shape:
+		var loop := []
+		for i in 12:
+			var angle := i*TAU/12
+			var fold := 1.0 if i%2==0 else .92
+			loop.append(Vector3(cos(angle)*float(row[1])*fold,row[0],sin(angle)*float(row[2])*fold+float(row[3])))
+		rings.append(loop)
+	for j in 2:
+		for i in 12:
+			var next := (i+1)%12
+			for vertex: Vector3 in [rings[j][i],rings[j][next],rings[j+1][i],rings[j][next],rings[j+1][next],rings[j+1][i]]:
+				surface.set_color(Color("#8b4d38") if i%2 else Color("#985740"))
+				surface.add_vertex(vertex)
+	surface.generate_normals()
+	var cloth := StandardMaterial3D.new()
+	cloth.vertex_color_use_as_albedo = true
+	cloth.vertex_color_is_srgb = true
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh_view := MeshInstance3D.new()
+	mesh_view.mesh = surface.commit()
+	mesh_view.material_override = cloth
+	parent.add_child(mesh_view)
+	return mesh_view

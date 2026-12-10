@@ -198,3 +198,49 @@ func test_mid_chain_save_and_migration_from_three_and_seven() -> void:
 	for path in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(path))
 	DirAccess.remove_absolute(folder)
+
+func test_real_v3_and_v7_files_upgrade_once_with_their_existing_world_data() -> void:
+	for version in [3,7]:
+		var folder := ProjectSettings.globalize_path("user://evening-migration-%d-%d"%[version,Time.get_ticks_usec()])
+		DirAccess.make_dir_recursive_absolute(folder)
+		var slot := {"name":"Nick","slot":1,"color":"#aa8855","position":[2,.94,1],"yaw":0}
+		var old := {"schema_version":version,"created_at":"old","last_saved_at":"last","world":Store.WORLD,
+			"players":{"local-1":slot},"object_changes":{"pine-001":{"op":"remove"}}}
+		if version == 7:
+			old.gathering = preload("res://world/gathering.gd").new().snapshot()
+			old.gathering.stockpile.wood = 17
+		var file := FileAccess.open(folder.path_join("world.json"),FileAccess.WRITE)
+		file.store_string(JSON.stringify(old))
+		file.close()
+		var loaded := Store.new(folder)
+		assert_true(loaded.open_world())
+		assert_eq(loaded.players["local-1"].name,"Nick")
+		assert_true(loaded.object_changes.has("pine-001"))
+		assert_eq(loaded.gathering.stockpile.wood,17 if version==7 else 0)
+		assert_eq(loaded.evening.data.index,-1)
+		var upgraded: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("world.json")))
+		assert_eq(int(upgraded.schema_version),8)
+		assert_eq(int(upgraded.missions.schema_version),4)
+		loaded.events.close()
+		for path in DirAccess.get_files_at(folder):
+			DirAccess.remove_absolute(folder.path_join(path))
+		DirAccess.remove_absolute(folder)
+
+func test_outside_village_only_active_road_lanterns_get_the_exception() -> void:
+	var net_story = NetTransport.evening
+	NetTransport.evening = story
+	var p := Story.Home.point(Story.chain.road.back())
+	var plan := {"piece":"lantern","pos":[p.x,p.y,p.z],"yaw":0.0,"error":"","level":0}
+	var pile := preload("res://world/gathering.gd").new()
+	pile.stockpile.assign({"wood":8,"stone":8})
+	assert_false(NetTransport.road_permit(plan))
+	story.data.index = 3
+	assert_true(NetTransport.road_permit(plan))
+	assert_eq(Registry.Build.validate(plan,world,pile,p,[],true),"")
+	assert_eq(Registry.Build.validate(plan,world,pile,p,[],false),"Build in the village")
+	plan.piece = "fence"
+	assert_false(NetTransport.road_permit(plan))
+	plan.piece = "lantern"
+	plan.pos[2] += 5
+	assert_false(NetTransport.road_permit(plan))
+	NetTransport.evening = net_story

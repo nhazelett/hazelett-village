@@ -7,6 +7,7 @@ var model: Node3D
 var skeleton: Skeleton3D
 var instrument := Node3D.new()
 var bow: Node3D
+var skirts: Array[Node3D] = []
 var _phase := 0.0
 var _bones := {}
 
@@ -35,7 +36,11 @@ func setup(id: String) -> void:
 		Props.cylinder(model,Vector3(0,1.82,-.01),.163,.158,.042,"3c3934")
 		Props.oval(model,Vector3(0,1.51,.105),Vector3(.19,.20,.095),"b5aa95")
 	else:
-		Props.oval(model,Vector3(0,1.52,-.14),Vector3(.28,.36,.23),"a95131")
+		Props.oval(model,Vector3(0,1.72,-.14),Vector3(.25,.25,.23),"b55834")
+		for i in 7:
+			var a := float(i)*TAU/7
+			Props.oval(model,Vector3(.102*sin(a),1.785-.042*absf(sin(a)),.09*cos(a)-.012),Vector3(.109,.119,.105),"bf693b" if i%2 else "a85232")
+		skirts.assign([Props.travel_skirt(self,false),Props.travel_skirt(self,true)])
 	add_child(instrument)
 	if who == "bramble":
 		var rim := Props.cylinder(instrument,Vector3.ZERO,.195,.195,.072,"b78b50",16)
@@ -86,6 +91,9 @@ func _reach(side: String, goal: Vector3, outward: float) -> void:
 
 func set_pose(t: float) -> void:
 	model.position.y = -.47 if seated else 0.0
+	if not skirts.is_empty():
+		skirts[0].visible = not seated
+		skirts[1].visible = seated
 	instrument.position = Vector3(-.13,1.25+model.position.y,.22) if who == "bramble" else Vector3(-.10,1.48+model.position.y,.18)
 	skeleton.reset_bone_poses()
 	for side: String in ["l","r"]:

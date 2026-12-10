@@ -272,6 +272,7 @@ func _settle() -> void:
 		if body and body.orbit:
 			body.orbit.camera.make_current()
 	bramble.seated = true
+	bramble.rotation.y = -.72
 	bramble.set_pose(0)
 	clem.set_pose(0)
 	refresh()
@@ -287,6 +288,11 @@ func _cinema(t: float) -> void:
 	wagon.rotation.y = atan2(b.x-a.x,b.z-a.z)
 	for wheel in get_tree().get_nodes_in_group("evening_wheels"):
 		wheel.rotation.x = minf(t,float(scene.drive_seconds))*6
+	var at_fire := t >= float(scene.seat_seconds)
+	if bramble.seated != at_fire:
+		bramble.seated = at_fire
+		bramble.set_pose(t)
+	bramble.rotation.y = -.72 if at_fire else 1.4
 	var riding := t < float(scene.drive_seconds)+1
 	clem.seated = t < float(scene.drive_seconds)-2 or t >= float(scene.seat_seconds)
 	if riding:

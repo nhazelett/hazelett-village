@@ -46,7 +46,7 @@ static func valid(value: Variant) -> bool:
 				return false
 		elif typeof(value[key]) != typeof(base[key]):
 			return false
-	if value.schema_version != 4 or value.index < -1 or value.index > chain.missions.size():
+	if value.schema_version != 4 or value.index != floorf(value.index) or value.index < -1 or value.index > chain.missions.size() or value.amount < 0 or value.goal < value.amount:
 		return false
 	for key in ["spawn","patch"]:
 		if value[key].is_empty():
@@ -56,11 +56,24 @@ static func valid(value: Variant) -> bool:
 		for n: Variant in value[key]:
 			if typeof(n) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(n)):
 				return false
+	for flag: String in ["bright_fire","shared_spawn","garden_fenced","wagon_arrived","duet_at"]:
+		if value.flags.has(flag) and (typeof(value.flags[flag]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(value.flags[flag]))):
+			return false
+	for field in ["family_items","new_parts","idle"]:
+		for id in value[field]:
+			if not id is String:
+				return false
+	for id in value.family_items:
+		if not chain.items.has(id) or typeof(value.family_items[id]) not in [TYPE_INT,TYPE_FLOAT]:
+			return false
 	for person: Variant in value.people.values():
 		if not person is Dictionary or not person.get("completed") is Array or not person.get("items") is Dictionary:
 			return false
+		for id in person.items:
+			if not chain.items.has(id) or typeof(person.items[id]) not in [TYPE_INT,TYPE_FLOAT]:
+				return false
 	for id in value.board:
-		if not requests.has(id) or not value.board[id] is Dictionary or not value.board[id].has("done") or not value.board[id].has("amount"):
+		if not requests.has(id) or not value.board[id] is Dictionary or not value.board[id].get("done") is bool or typeof(value.board[id].get("amount")) not in [TYPE_INT,TYPE_FLOAT]:
 			return false
 	return true
 
@@ -124,7 +137,10 @@ func _accept(index: int, actor: String, roster: Array, pos: Array, sector: int, 
 		"enclosed_cabin": data.goal = 7
 		"fenced_patch": data.goal = 5
 		"lantern_road": data.goal = chain.road.size()
-	_say("bramble",m.accept)
+	if m.has("accept_scaled") and data.goal != int(m.base):
+		_say("bramble",m.accept_scaled,{"goal":str(data.goal)})
+	else:
+		_say("bramble",m.accept)
 	_log(actor,"mission_accepted",m.id,pos,sector,{"goal":data.goal})
 
 func _award(item: String) -> void:
@@ -203,7 +219,14 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 		"lantern_road":
 			if info.get("piece") != "lantern":
 				return
-			data.lit = Home.lit_markers(registry,chain.road,chain.marker_radius)
+			if verb == "piece_placed":
+				var lamp: Dictionary = registry.objects[event.target]
+				if Home.marker_index(Home.Build.point(lamp),chain.road,chain.marker_radius) < 0:
+					return
+				data.new_parts[event.target] = true
+			elif not data.new_parts.erase(event.target):
+				return
+			data.lit = Home.lit_markers(registry,chain.road,chain.marker_radius,data.new_parts)
 			progress = data.lit.size()
 			if progress == goal:
 				data.lamplighter = event.actor
@@ -231,6 +254,7 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 		_accept(next,event.actor,roster,event.pos,info.sector,now)
 	else:
 		data.index = next
+		data.new_parts.clear()
 		data.flags.clem_present = true
 		data.flags.duet_at = now + float(chain.scene.seat_seconds)
 		_log(event.actor,"scene_played",chain.scene.id,event.pos,info.sector,{"first_wood":data.first_wood,"lamplighter":data.lamplighter})

@@ -119,13 +119,13 @@ static func marker_index(at: Vector3, road: Array, radius: float) -> int:
 			return i
 	return -1
 
-static func lit_markers(registry, road: Array, radius: float) -> Array:
+static func lit_markers(registry, road: Array, radius: float, eligible: Dictionary) -> Array:
 	var lit := []
 	for i in road.size():
 		var p := point(road[i])
 		for id: String in registry.nearby(p):
 			var obj: Dictionary = registry.objects[id]
-			if obj.get("piece") == "lantern" and Build.point(obj).distance_to(p) <= radius:
+			if eligible.has(id) and obj.get("piece") == "lantern" and Build.point(obj).distance_to(p) <= radius:
 				lit.append(i)
 				break
 	return lit

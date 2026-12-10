@@ -36,12 +36,23 @@ func shot(id: String, eye: Vector3, target: Vector3, fov: float) -> void:
 	checks += int(err==OK)
 
 func run() -> void:
+	add_child(lens)
 	if folder == "" or NetTransport.state != NetTransport.State.HOST:
 		get_tree().quit(1)
 		return
+	if OS.get_environment("HV_EVENING_RESTORE") == "1":
+		var stage = $Session.evening_view
+		var state: Dictionary = NetTransport.evening.data
+		var preserved: bool = state.index == 4 and not stage.arriving and stage.clem.visible and stage.wagon.visible
+		preserved = preserved and state.first_wood == "local-1" and state.lamplighter == "local-1"
+		print("EVENING_RESTART parked=",stage.wagon.visible," prompted=",stage.arriving," spawn=",state.spawn," complete=",preserved)
+		NetTransport.leave()
+		$Session._show_menu("")
+		await get_tree().create_timer(.18).timeout
+		get_tree().quit(0 if preserved else 1)
+		return
 	get_window().size = Vector2i(1600,900)
 	view = $Session.evening_view
-	add_child(lens)
 	var host = get_tree().get_first_node_in_group("local_player")
 	NetTransport.converse("bramble")
 	await get_tree().process_frame

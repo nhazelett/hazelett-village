@@ -13,6 +13,7 @@ const Evening = preload("res://world/evening/first_evening.gd")
 var evening := Evening.new()
 var _clock_offset := 0.0
 var _talk_time := {}
+var _evening_retry_at := 0.0
 signal hosted
 signal joined
 signal player_connected(peer_id: int, stable_id: String, display_name: String)
@@ -360,7 +361,7 @@ func _process(delta: float) -> void:
 		gathering.play_seconds += delta
 		if gathering.play_seconds >= _next_regrow_check:
 			evening.tick(gathering.play_seconds)
-			if not evening.speech.is_empty():
+			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
 				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
 			for id: String in gathering.sites.keys():
@@ -948,6 +949,7 @@ func leave() -> void:
 	_links.clear()
 	_motion.clear()
 	_talk_time.clear()
+	_evening_retry_at = 0.0
 	evening = Evening.new()
 	if is_instance_valid(_players):
 		for body in _players.get_children():
@@ -976,7 +978,7 @@ func nearby_speaker(at: Vector3) -> String:
 	var closest := ""
 	var distance := 2.9
 	for who: String in ["bramble","clem","board"]:
-		if who == "clem" and not evening.data.flags.has("clem_present"):
+		if who == "clem" and (not evening.data.flags.has("clem_present") or evening_time() < float(evening.data.flags.duet_at)):
 			continue
 		var p := Evening.Home.point(Evening.chain.positions[who]) + Vector3.UP*.9
 		var gap := at.distance_to(p)
@@ -1015,14 +1017,19 @@ func _advance_evening(row: Dictionary) -> void:
 		_publish_evening()
 
 func _publish_evening() -> void:
+	# Commit the unlock before offering the once-only arrival to any viewer.
+	if not evening.rows.is_empty() and not _world.save("mission"):
+		_evening_retry_at = gathering.play_seconds + 3.0
+		return
 	var arrival := false
-	for row: Dictionary in evening.rows:
-		_world.events.write(row)
+	while not evening.rows.is_empty():
+		var row: Dictionary = evening.rows.front()
+		if not _world.events.write(row):
+			_evening_retry_at = gathering.play_seconds + 3.0
+			return
 		arrival = arrival or row.verb == "scene_played"
-	if not evening.rows.is_empty():
-		_world.save("mission")
+		evening.rows.pop_front()
 	var lines := evening.speech.duplicate()
-	evening.rows.clear()
 	evening.speech.clear()
 	for peer: int in _links:
 		evening_update.rpc_id(peer,evening.data,lines,arrival,gathering.play_seconds)

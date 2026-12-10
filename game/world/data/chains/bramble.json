@@ -109,7 +109,10 @@
         "Been a long while since I played for anybody but the trees."
       ],
       "unlock": "bright_fire",
-      "reward": "ember_token"
+      "reward": "ember_token",
+      "accept_scaled": [
+        "{goal} good logs ought to do it. The pines won't mind. They grow back."
+      ]
     },
     {
       "id": "cabin",
