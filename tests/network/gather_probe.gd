@@ -23,11 +23,37 @@ func prepare(count: int, host: bool) -> void:
 				pos = pos.lerp(Movement.spawn_position(1), 0.5)
 			else:
 				pos += Vector3(pos.x, 0, pos.z).normalized() * 1.65
+			pos = clear_test_site(kind,pos,n)
 			pos.y = Movement.Ground.height_at(pos.x, pos.z)
 			NetTransport.change_world_object("world", id, {"op":"add",
 				"fields":{"kind":kind, "pos":[pos.x, pos.y, pos.z]}})
 	targets[1] = targets[2]
 
+
+# Choose a legal harvest site in reach of its assigned players. Authored
+# fixtures and their legacy replacements can occupy a seat's preferred spot.
+func clear_test_site(kind: String, preferred: Vector3, seat: int) -> Vector3:
+	var players := {}
+	for body in NetTransport._bodies.values():
+		players[body.slot] = body.position
+	var best := preferred
+	var distance := INF
+	for x in range(-10,11):
+		for z in range(-10,11):
+			var p := preferred + Vector3(x*.25,0,z*.25)
+			p.y = Movement.Ground.height_at(p.x,p.z)
+			var offset := Vector2(x,z).length_squared()
+			if offset >= distance or p.distance_to(players[seat]) > 2.65:
+				continue
+			if seat == 2 and p.distance_to(players[1]) > 2.65:
+				continue
+			var record := {"kind":kind,"scale":1.0,"pos":[p.x,p.y,p.z]}
+			if not NetTransport.gathering.blocked(record):
+				best = p
+				distance = offset
+	if distance == INF:
+		push_error("No clear test site in reach of seat %d at %s" % [seat,players[seat]])
+	return best
 
 func observe(event: Dictionary) -> void:
 	if not event.target.begins_with("probe-harvest-"):
@@ -89,6 +115,7 @@ func matches(root: Node, count: int, with_pickups := true, wood_spent := 0, ston
 		if not gathering.sites.get(id, {}).has("regrow_at"):
 			return false
 		var view := root.get_node_or_null("World/Objects/" + id)
-		if not view or (view is StaticBody3D) != (n % 2 == 0):
+		var occupied: bool = gathering.blocked(NetTransport.registry.objects[id])
+		if not view or (view is StaticBody3D) != (n % 2 == 0 and not occupied):
 			return false
 	return true

@@ -33,12 +33,26 @@ func setup(body: CharacterBody3D) -> void:
 
 func rotate_view(motion: Vector2) -> void:
 	yaw = wrapf(yaw - motion.x * 0.0028, -PI, PI)
-	pitch = clampf(pitch - motion.y * 0.0028, -1.12, 0.54)
+	pitch = clampf(pitch - motion.y * 0.0028, -1.12, 1.49)
 
 
 func follow(body: CharacterBody3D, delta: float) -> void:
 	global_position = body.global_position + Vector3.UP * 0.58
 	rotation.y = yaw
+	# At a steep angle a third-person boom runs into the floor. Sight along
+	# the player's eye line so a ceiling can be picked from either side.
+	var eye: bool = (body.get("building") == true or Input.is_action_pressed("build_pickup") or pitch > .54) and (pitch > .38 or _distance < 2.0)
+	for node_name in ["Settler","Name"]:
+		var visual := body.get_node_or_null(NodePath(node_name)) as Node3D
+		if visual:
+			visual.visible = not eye
+	if eye:
+		camera.position = Vector3.ZERO
+		camera.rotation = Vector3(pitch,0,0)
+		RenderingServer.global_shader_parameter_set("orbit_pivot", global_position)
+		# Still sample clearance so a walk outdoors can restore the boom.
+		_distance = _clear_distance(Vector3.BACK.rotated(Vector3.RIGHT,pitch)*LENGTH)
+		return
 	var direction := Vector3.BACK.rotated(Vector3.RIGHT, pitch)
 	var reach := LENGTH + LOOK_AHEAD
 	var clearance := _clear_distance(direction * reach)

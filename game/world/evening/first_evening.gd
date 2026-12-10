@@ -56,6 +56,15 @@ static func valid(value: Variant) -> bool:
 		for n: Variant in value[key]:
 			if typeof(n) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(n)):
 				return false
+	var sites: Variant = value.get("fixture_positions",{})
+	if not sites is Dictionary:
+		return false
+	for pair: Variant in sites.values():
+		if not pair is Array or pair.size() != 2:
+			return false
+		for coordinate: Variant in pair:
+			if typeof(coordinate) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(coordinate)):
+				return false
 	for flag: String in ["bright_fire","shared_spawn","garden_fenced","wagon_arrived","duet_at"]:
 		if value.flags.has(flag) and (typeof(value.flags[flag]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(value.flags[flag]))):
 			return false
@@ -80,6 +89,39 @@ static func valid(value: Variant) -> bool:
 func mission() -> Dictionary:
 	var i := int(data.index)
 	return chain.missions[i] if i >= 0 and i < chain.missions.size() else {}
+
+func configure_sites(registry) -> bool:
+	registry.fixture_stage = int(data.index)
+	var desired: Dictionary = chain.positions.duplicate(true)
+	for i in chain.road.size():
+		desired["road-%d"%i] = chain.road[i]
+	var saved: Dictionary = data.get("fixture_positions",{}).duplicate(true)
+	if not data.patch.is_empty():
+		saved.garden = data.patch
+	var layout: Dictionary = registry.Fixtures.resolve(registry,desired,saved)
+	registry.fixture_positions = layout
+	data.fixture_positions = layout
+	if not data.patch.is_empty():
+		data.patch = layout.get("garden",[])
+	return layout.size() == desired.size()
+
+func sites_ready() -> bool:
+	return not data.has("fixture_positions") or data.fixture_positions.size() == chain.positions.size()+chain.road.size()
+
+func position_of(id: String) -> Array:
+	return data.get("fixture_positions",chain.positions).get(id,[])
+
+func road() -> Array:
+	if not data.has("fixture_positions"):
+		return chain.road
+	var out := []
+	for i in chain.road.size():
+		out.append(data.fixture_positions["road-%d"%i])
+	return out
+
+func recheck(registry, actor: String, roster: Array, now: float, pos: Array, sector: int) -> void:
+	if int(data.index) in [1,2,3]:
+		apply({"verb":"mission_check","actor":actor,"target":"","pos":pos,"details":{"sector":sector}},registry,roster,now)
 
 func arrived(id: String) -> Dictionary:
 	if not data.people.has(id):
@@ -125,6 +167,9 @@ func talk(speaker: String, actor: String, label: String, roster: Array, pos: Arr
 
 func _accept(index: int, actor: String, roster: Array, pos: Array, sector: int, now: float) -> void:
 	data.index = index
+	data.erase("feedback")
+	data.erase("roof_stalled")
+	data.erase("roof_reminded")
 	data.amount = 0
 	data.last_progress = now
 	data.hinted = false
@@ -162,7 +207,7 @@ func finish_personal_replay(actor: String, id: String) -> bool:
 
 func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 	var verb: String = event.verb
-	if verb not in ["tree_felled","rock_mined","item_picked_up","piece_placed","piece_removed"]:
+	if verb not in ["tree_felled","rock_mined","item_picked_up","piece_placed","piece_removed","mission_check","lantern_missed"]:
 		return
 	for id: String in roster:
 		arrived(id)
@@ -191,6 +236,7 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 	var progress := int(data.amount)
 	var goal := int(data.goal)
 	var facts := {}
+	var report := {}
 	match m.condition:
 		"gather":
 			if info.get("material") != m.material:
@@ -200,38 +246,71 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 				data.first_wood = event.actor
 				facts.first_wood = event.actor
 		"enclosed_cabin":
-			if verb == "piece_placed":
-				data.new_parts[event.target] = true
+			if verb not in ["piece_placed","piece_removed","mission_check"]:
+				return
+			report = Home.footprint(registry)
+			progress = report.amount
+			goal = report.goal
+			var previous: Dictionary = data.get("feedback",{})
+			if report.floors > 0 and report.roof < report.floors and (report.roof > 0 or report.walls == report.perimeter):
+				if not data.has("roof_stalled") or report.roof != previous.get("roof",-1):
+					data.roof_stalled = now
+			else:
+				data.erase("roof_stalled")
+			if not report.spawn.is_empty():
+				data.spawn = report.spawn
+				var candidate := Home.patch_for(data.spawn,chain.garden_offsets,registry)
+				if not candidate.is_empty():
+					candidate = registry.Fixtures.nearest(registry,registry.fixture_positions,"garden",candidate)
+				data.patch = candidate if not candidate.is_empty() else position_of("garden")
+				configure_sites(registry)
+		"fenced_patch":
+			if verb not in ["piece_placed","piece_removed","mission_check"]:
+				return
+			report = Home.fence(registry,data.patch)
+			progress = report.amount
+		"lantern_road":
+			if verb != "mission_check" and info.get("piece") != "lantern":
+				return
+			var markers := road()
+			var off_marker := -1
+			if verb in ["piece_placed","lantern_missed"]:
+				var at := Home.Build.point(event)
+				if Home.marker_index(at,markers,chain.marker_radius) >= 0:
+					if verb == "piece_placed":
+						data.new_parts[event.target] = true
+				else:
+					var nearest := INF
+					for i in markers.size():
+						var distance := at.distance_squared_to(Home.point(markers[i]))
+						if distance < nearest:
+							nearest = distance
+							off_marker = i
 			elif verb == "piece_removed":
 				data.new_parts.erase(event.target)
-			else:
-				return
-			var footprint := Home.footprint(registry,data.new_parts)
-			progress = footprint.amount
-			goal = footprint.goal
-			if not footprint.spawn.is_empty():
-				data.spawn = footprint.spawn
-				data.patch = Home.patch_for(data.spawn,chain.garden_offsets,registry)
-		"fenced_patch":
-			if info.get("piece") not in ["fence","gate"]:
-				return
-			progress = Home.fence(registry,data.patch).amount
-		"lantern_road":
-			if info.get("piece") != "lantern":
-				return
-			if verb == "piece_placed":
-				var lamp: Dictionary = registry.objects[event.target]
-				if Home.marker_index(Home.Build.point(lamp),chain.road,chain.marker_radius) < 0:
-					return
-				data.new_parts[event.target] = true
-			elif not data.new_parts.erase(event.target):
-				return
-			data.lit = Home.lit_markers(registry,chain.road,chain.marker_radius,data.new_parts)
+			data.lit = Home.lit_markers(registry,markers,chain.marker_radius,data.new_parts)
 			progress = data.lit.size()
-			if progress == goal:
+			var spots := []
+			for i in markers.size():
+				if not data.lit.has(i):
+					spots.append(Home.spot("lantern",Home.point(markers[i]),str(i+1)))
+			var reasons := []
+			if not spots.is_empty():
+				if off_marker >= 0 and not data.lit.has(off_marker):
+					reasons.append("Lantern %d of %d: not close enough. Place it within %d m of the marker." % [off_marker+1,goal,chain.marker_radius])
+				else:
+					reasons.append("Place a lantern within %d m of marker %s." % [chain.marker_radius,spots[0].side])
+			report = {"reasons":reasons,"spots":spots}
+			if progress == goal and verb == "piece_placed":
 				data.lamplighter = event.actor
 				facts.lamplighter = event.actor
-	if progress == int(data.amount) and goal == int(data.goal):
+	var changed: bool = report != data.get("feedback",{})
+	if not report.is_empty():
+		data.feedback = report
+		if not report.reasons.is_empty():
+			SessionLog.sink.write_line("INFO","Mission check %s actor=%s target=%s: %s" % [m.id,event.actor,event.target," ".join(report.reasons)])
+			facts.reasons = report.reasons
+	if progress == int(data.amount) and goal == int(data.goal) and not changed and progress != goal:
 		return
 	data.amount = progress
 	data.goal = goal
@@ -252,6 +331,7 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 	var next := int(data.index)+1
 	if next < chain.missions.size():
 		_accept(next,event.actor,roster,event.pos,info.sector,now)
+		recheck(registry,event.actor,roster,now,event.pos,info.sector)
 	else:
 		data.index = next
 		data.new_parts.clear()
@@ -261,6 +341,9 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 
 func tick(now: float) -> void:
 	var m := mission()
-	if m.has("hint_seconds") and not data.hinted and now-data.last_progress >= float(m.hint_seconds):
+	if m.has("roof_hint") and data.has("roof_stalled") and not data.get("roof_reminded",false) and now-float(data.roof_stalled) >= float(m.roof_hint_seconds):
+		data.roof_reminded = true
+		_say("bramble",[m.roof_hint])
+	elif m.has("hint_seconds") and not data.hinted and now-data.last_progress >= float(m.hint_seconds):
 		data.hinted = true
 		_say("bramble",[m.hint])

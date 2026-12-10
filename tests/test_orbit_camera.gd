@@ -74,3 +74,95 @@ func test_actual_clearing_uses_the_camera_blocker_layer_selectively() -> void:
 	assert_eq(trunk.collision_layer & Orbit.CAMERA_BLOCKERS, 0)
 	assert_ne(trunk.collision_layer & 1, 0, "Player bodies still collide with trunks")
 	assert_eq(fire.collision_layer & Orbit.CAMERA_BLOCKERS, 0)
+
+func test_reclaim_center_ray_finds_roof_from_ground_and_inside() -> void:
+	var scene = preload("res://main.tscn").instantiate()
+	add_child_autofree(scene)
+	var world := preload("res://world/world_registry.gd").new()
+	assert_true(world.load_layers())
+	var stock := preload("res://world/gathering.gd").new()
+	var p := Vector3(-4,.3,-8)
+	var roof := {"kind":"building","piece":"roof","pos":[p.x,p.y+2.4,p.z],"yaw":0,"level":0,"open":false,
+		"paid":{"wood":2,"stone":0},"builder":"nick"}
+	world.apply_event(world.event_for("nick","test-roof",{"op":"add","fields":roof}))
+	NetTransport.registry = world
+	NetTransport.gathering = stock
+	var objects = scene.get_node("World/Objects")
+	objects.display(world,stock)
+	scene.get_node("World").show()
+	scene.get_node("HUD").show()
+	var body = preload("res://world/player.tscn").instantiate()
+	body.peer_id = NetTransport._local_peer
+	body.stable_id = "nick"
+	scene.get_node("World/Players").add_child(body)
+	body.set_physics_process(false)
+	var controls = scene.construction
+	var b := InputEventKey.new()
+	b.pressed = true
+	b.physical_keycode = KEY_B
+	controls.handle(b)
+	assert_true(controls.palette.visible)
+	body.position = p+Vector3(0,1,-3)
+	body.orbit.camera.global_position = body.position+Vector3.UP*.55
+	body.orbit.camera.look_at(p+Vector3.UP*2.9)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	controls._physics_process(STEP)
+	assert_eq(controls.target,"test-roof")
+	assert_true(controls.reticle.visible and controls.outline.visible)
+	assert_same(controls.outline.mesh,objects.aimed_mesh("test-roof"))
+	assert_string_contains(controls.aim_label.text,"Refund 2 wood")
+	controls.close()
+	body.position = p+Vector3.UP
+	body.orbit.pitch = 1.48
+	body.orbit.follow(body,STEP)
+	controls._physics_process(STEP)
+	assert_eq(controls.target,"test-roof","Reclaim finds the overhead piece outside build mode")
+	controls._update_reclaim("test-roof",true,.4)
+	controls._update_reclaim("",true,.4)
+	assert_eq(controls.held_time,0.0,"Losing the exact target cancels reclamation")
+	NetTransport.registry = null
+	NetTransport.gathering = null
+
+func test_fresh_world_cancel_and_guest_cannot_start() -> void:
+	var scene = preload("res://main.tscn").instantiate()
+	add_child_autofree(scene)
+	var dialog: ConfirmationDialog = scene.get_node("%ConfirmFresh")
+	scene.get_node("%FreshWorld").pressed.emit()
+	assert_true(dialog.visible)
+	dialog.get_cancel_button().pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(dialog.visible)
+	assert_eq(NetTransport.state,NetTransport.State.IDLE)
+	NetTransport.state = NetTransport.State.CLIENT
+	scene.get_node("%FreshWorld").pressed.emit()
+	assert_false(dialog.visible)
+	scene._host(true)
+	assert_eq(NetTransport.state,NetTransport.State.CLIENT)
+	assert_false(NetTransport._fresh_requested)
+	NetTransport.state = NetTransport.State.IDLE
+
+func test_decorative_ground_scatter_clears_on_build_and_returns_on_reclaim() -> void:
+	var scene = preload("res://main.tscn").instantiate()
+	add_child_autofree(scene)
+	var registry := preload("res://world/world_registry.gd").new()
+	assert_true(registry.load_layers())
+	var forest = scene.get_node("World/Forest")
+	var item: Dictionary = forest.scatter_cells.values()[0][0]
+	var pos: Vector3 = item.pose.origin
+	var part := {"kind":"building","piece":"floor","pos":[pos.x,pos.y,pos.z],"yaw":0,"level":0,"open":false,
+		"paid":{"wood":2,"stone":0},"builder":"nick"}
+	var objects = scene.get_node("World/Objects")
+	objects.display(registry)
+	var row := registry.event_for("nick","test-scatter-floor",{"op":"add","fields":part})
+	registry.apply_event(row)
+	objects.on_event(row)
+	assert_true(item.hidden)
+	row = registry.event_for("nick","test-scatter-floor",{"op":"remove"})
+	registry.apply_event(row)
+	objects.on_event(row)
+	assert_false(item.hidden)
+	registry.fixture_positions = {"board":[pos.x,pos.z]}
+	forest.refresh_scatter(registry)
+	assert_true(item.hidden)

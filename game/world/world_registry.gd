@@ -7,6 +7,9 @@ const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open"
 const VERBS := {"add": "object_added", "change": "object_changed", "remove": "object_removed"}
 const Events = preload("res://persistence/event_log.gd")
 
+const Fixtures = preload("res://world/fixture_sites.gd")
+var fixture_positions := {}
+var fixture_stage := -1
 var objects := {}       # Stable ID -> resolved placement, including its sector number.
 var changes := {}       # Sparse player layer, including dormant edits.
 var drop_ops: Array = [] # Ordered host-authored layer sent on admission.

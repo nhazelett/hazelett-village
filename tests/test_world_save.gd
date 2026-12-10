@@ -14,6 +14,8 @@ func before_each() -> void:
 
 func after_each() -> void:
 	store.events.close()
+	if not DirAccess.dir_exists_absolute(folder):
+		return
 	for name in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(name))
 	DirAccess.remove_absolute(folder)
@@ -212,3 +214,46 @@ func test_v2_upgrades_with_empty_world_changes_and_keeps_v2_backup() -> void:
 	assert_eq(updated.players, JSON.parse_string(old).players)
 	assert_eq(updated.created_at, "original")
 	assert_eq(FileAccess.get_file_as_string(primary + ".bak"), old)
+
+func test_whole_world_is_archived_and_repeat_starts_keep_every_backup() -> void:
+	assert_true(store.archive_current("same-second"))
+	assert_true(store.archived_path.is_empty())
+	for i in 2:
+		assert_true(store.open_world())
+		assert_eq(store.evening.data.index,-1)
+		store.events.close()
+		put(folder.path_join("family-note.txt"),str(i))
+		var bytes := FileAccess.get_file_as_string(primary)
+		assert_true(store.archive_current("same-second"))
+		var saved := store.archived_path
+		assert_eq(FileAccess.get_file_as_string(saved.path_join("family-note.txt")),str(i))
+		assert_eq(FileAccess.get_file_as_string(saved.path_join("world.json")),bytes)
+		assert_false(DirAccess.dir_exists_absolute(folder))
+		assert_eq(saved.get_file(),folder.get_file()+"-same-second"+("-1" if i else ""))
+		store = Store.new(folder)
+	# Only our test's two archived directories are removed during teardown.
+	for suffix in ["","-1"]:
+		var saved := folder.get_base_dir().path_join("backups").path_join(folder.get_file()+"-same-second"+suffix)
+		for file in DirAccess.get_files_at(saved):
+			DirAccess.remove_absolute(saved.path_join(file))
+		DirAccess.remove_absolute(saved)
+
+func test_reclaim_label_uses_historic_paid_cost() -> void:
+	var controls := preload("res://world/build_controls.gd")
+	var part := {"piece":"roof","paid":{"wood":9,"stone":2}}
+	assert_eq(controls.reclaim_label(part,true),"Roof panel  ·  Refund 9 wood, 2 stone")
+	assert_eq(controls.reclaim_label(part,false),"Roof panel  ·  Fixed")
+
+func test_backup_failure_leaves_old_world_at_original_path() -> void:
+	var child := folder.path_join("world")
+	store = Store.new(child)
+	assert_true(store.open_world())
+	store.events.close()
+	var bytes := FileAccess.get_file_as_string(child.path_join("world.json"))
+	put(folder.path_join("backups"),"occupied path")
+	assert_false(store.archive_current("date"))
+	assert_eq(FileAccess.get_file_as_string(child.path_join("world.json")),bytes)
+	assert_eq(FileAccess.get_file_as_string(folder.path_join("backups")),"occupied path")
+	for file in DirAccess.get_files_at(child):
+		DirAccess.remove_absolute(child.path_join(file))
+	DirAccess.remove_absolute(child)

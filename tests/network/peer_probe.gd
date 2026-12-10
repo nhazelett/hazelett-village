@@ -47,7 +47,22 @@ func _enter_tree() -> void:
 		SessionLog.arguments.autojoin = false
 		push_error("Test user directory is not isolated: " + actual)
 		get_tree().quit(1)
+		return
+	if not expected.is_empty() and SessionLog.arguments.instance == 1 and not FileAccess.file_exists("user://worlds/hazelett/world.json"):
+		seed_older_village()
 
+func seed_older_village() -> void:
+	var save := preload("res://persistence/world_save.gd").new()
+	if not save.open_world():
+		push_error(save.failure)
+		return
+	# Prior to v0.4.1 these two places were legal. Load this fixture through
+	# the ordinary host path, then verify every peer sees the relocated sites.
+	for fixture in [["board",-4.25,-1.65],["park",5.6,3.45]]:
+		save.object_changes["legacy-"+fixture[0]] = {"op":"add","fields":{"kind":"building","piece":"pillar",
+			"pos":[fixture[1],0,fixture[2]],"yaw":0,"level":0,"open":false,"builder":"local-1","paid":{"wood":1,"stone":0}}}
+	save.save("network-fixture")
+	save.events.close()
 
 func player_key(instance: int) -> String:
 	return str(TestSteam.HOST_ID + instance - 1) if steam_wire else "local-%d" % instance
@@ -180,6 +195,12 @@ func place_log_corner_fixture() -> void:
 		NetTransport.change_world_object("world","probe-log-"+row[0],{"op":"add","fields":fields})
 
 func house_restored() -> bool:
+	var layout: Dictionary = NetTransport.registry.fixture_positions
+	if not layout.has("board") or not layout.has("road-5") or layout != NetTransport.evening.data.get("fixture_positions",{}):
+		return false
+	for id: String in ["board","park"]:
+		if layout[id] == NetTransport.evening.chain.positions[id] or not NetTransport.registry.objects.has("legacy-"+id):
+			return false
 	var path := directory.get_base_dir().path_join("move/kept-1.json") if phase == "restore" else directory.path_join("kept-1.json")
 	if not FileAccess.file_exists(path):
 		return false
