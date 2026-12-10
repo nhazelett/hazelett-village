@@ -2,13 +2,13 @@ extends Node3D
 
 const Human = preload("res://characters/meshy_humanoid.gd")
 const Props = preload("res://world/evening/evening_props.gd")
-const BANJO = preload("res://art/meshy/props/banjo.glb")
-const FIDDLE = preload("res://art/meshy/props/fiddle.glb")
+const BANJO := "res://art/meshy/props/banjo.glb"
+const FIDDLE := "res://art/meshy/props/fiddle.glb"
 var who: String
 var seated := true
 var walking := false
 var playing := false
-var model := Human.new()
+var model: Human
 var skeleton: Skeleton3D
 var instrument: Node3D
 var bow: Node3D
@@ -22,6 +22,7 @@ var _bridge: Vector3
 
 func setup(id: String) -> void:
 	who = id
+	model = Human.new()
 	add_child(model)
 	model.setup("res://art/meshy/characters/%s.glb" % id,1.65 if id=="bramble" else 1.75)
 	skeleton = model.skeleton
@@ -33,7 +34,7 @@ func setup(id: String) -> void:
 	var hip := _rig*skeleton.get_bone_global_rest(_bone[&"Hips"]).origin
 	_seat_drop = hip.y - .57
 	var banjo := id=="bramble"
-	instrument = (BANJO if banjo else FIDDLE).instantiate()
+	instrument = (load(BANJO if banjo else FIDDLE) as PackedScene).instantiate()
 	_attach(instrument,&"UpperChest")
 	# The banjo's baked neck tilts back 28 degrees. Align its strings before
 	# fitting the drum against his lap. The fiddle's strings face upward.

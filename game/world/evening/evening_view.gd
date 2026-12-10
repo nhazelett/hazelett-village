@@ -12,7 +12,7 @@ var clem := Musician.new()
 var band := Band.new()
 var board: Node3D
 var wagon: Wagon
-var snoring := AudioStreamPlayer3D.new()
+var snoring: AudioStreamPlayer3D
 var markers := Node3D.new()
 var bubble := preload("res://world/evening/speech_bubble.gd").new()
 var camera := Camera3D.new()
@@ -52,7 +52,8 @@ func set_stage(world: Node3D) -> void:
 		var actor := bramble if id == "bramble" else clem
 		actor.position = Home.point(NetTransport.evening.position_of(id))
 		actor.rotation.y = -.72 if id == "bramble" else .95
-		actor.setup(id)
+		if id == "bramble":
+			actor.setup(id)
 		positions[id] = actor.position
 		var seat := Props.kit(self,"bench",actor.position)
 		seat.rotation.y = actor.rotation.y
@@ -61,14 +62,6 @@ func set_stage(world: Node3D) -> void:
 	add_child(board)
 	board.position = Home.point(NetTransport.evening.position_of("board"))
 	board.rotation.y = .50
-	wagon = Wagon.new()
-	add_child(wagon)
-	wagon.hide()
-	wagon.add_child(snoring)
-	snoring.position = Vector3(0,1,-.7)
-	snoring.max_distance = 13
-	snoring.unit_size = 2.4
-	snoring.volume_db = -11
 	add_child(guides)
 	add_child(markers)
 	_build_trail()
@@ -88,6 +81,17 @@ func set_stage(world: Node3D) -> void:
 		_night_env = light.environment
 	NetTransport.evening_changed.connect(changed)
 	refresh()
+
+func _prepare_arrival() -> void:
+	clem.setup("clem")
+	wagon = Wagon.new()
+	add_child(wagon)
+	snoring = AudioStreamPlayer3D.new()
+	wagon.add_child(snoring)
+	snoring.position = Vector3(0,1,-.7)
+	snoring.max_distance = 13
+	snoring.unit_size = 2.4
+	snoring.volume_db = -11
 
 func _box(panel: PanelContainer, pos: Vector2, right := false) -> VBoxContainer:
 	hud.add_child(panel)
@@ -146,9 +150,15 @@ func refresh() -> void:
 			objects.refresh_resources(NetTransport.registry.objects.keys())
 	if fire:
 		fire.fire_strength = 1.2 if s.flags.has("bright_fire") else .33
-	wagon.visible = s.flags.has("wagon_arrived")
-	clem.visible = wagon.visible
-	if wagon.visible and not arriving:
+	var arrived: bool = s.flags.has("wagon_arrived")
+	# Get the visiting cast ready during the garden mission, ahead of the
+	# lantern scene. A fresh join only needs the board and Bramble at the fire.
+	if not wagon and (s.index >= 2 or arrived):
+		_prepare_arrival()
+	if wagon:
+		wagon.visible = arrived
+	clem.visible = arrived
+	if arrived and not arriving:
 		wagon.position = Home.point(NetTransport.evening.position_of("park"))
 		wagon.rotation.y = -1.74
 		wagon.place_on_road(0,false)

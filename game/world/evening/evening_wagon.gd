@@ -1,7 +1,7 @@
 extends Node3D
 const Model = preload("res://art/meshy/meshy_model.gd")
-const CART = preload("res://art/meshy/props/wagon.glb")
-const OX = preload("res://art/meshy/characters/ox.glb")
+const CART := "res://art/meshy/props/wagon.glb"
+const OX := "res://art/meshy/characters/ox.glb"
 const Ground = preload("res://world/ground.gd")
 const Props = preload("res://world/evening/evening_props.gd")
 const OX_LEAD := 3.05
@@ -15,10 +15,10 @@ var shafts: Array[Node3D] = []
 var moving := false
 
 func _ready() -> void:
-	carriage = Model.fit(CART,2.4)
+	carriage = Model.fit(load(CART),2.4)
 	carriage.rotation.y = PI/2
 	add_child(carriage)
-	ox = Model.fit(OX,1.91)
+	ox = Model.fit(load(OX),1.91)
 	add_child(ox)
 	ox.position.z = OX_LEAD
 	gait = ox.find_children("*","AnimationPlayer",true,false)[0]
