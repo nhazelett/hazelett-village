@@ -185,3 +185,14 @@ First test of Meshy-made house shells (exterior only, no interior) to see if bou
 | buildings/home_townsfolk_timber.glb | Townsfolk timber-frame townhouse on a stone base, balcony | 7,086 | 01a260a7-1030-7692-bd35-92243ac09a6d |
 | buildings/home_mags_kitchen.glb | Mags option v2: kitchen cottage with a clean layered thatch roof, striped awning, bread oven, pie bench (ref `art/meshy/refs/mags_home_v2_ref.png`). Made at 30k target: noticeably better than the 8k v1 (task 01a260a7-157e-7046-a810-2a5cb8eeee3b, spiky roof) and than a meshy-7.1 + remesh 40k test (01a260af-85fe-7599-a68e-d45e1f7999e7) | 26,688 | 01a260ae-21ca-7394-a701-62ba42de6036 |
 | buildings/home_mort_boulder.glb | Mort option: stone cottage dug into a mossy boulder, mine-cart of gems | 8,225 | 01a260a7-1b71-7128-ba8f-3c371c1df13d |
+
+## Tully (2026-12-10)
+
+Tully, the man with the notebook (bible: Family-made characters). Look from Nick's ChatGPT concept sheet, based on a photo Nick shared; reference picture made with nano-banana-pro (`art/meshy/refs/tully_ref.jpg`).
+
+| File | What | Tris | Task id |
+|---|---|---|---|
+| characters/tully.glb | Tully v2, A-pose, rigged (mixamo, 28 joints), 2k JPEG. Soft closed-mouth smile, stylized head (v1 model 01a260cf-521a-7193-9708-b90462db8a40 had a frozen toothy grin Nick found creepy) | 8,417 | model 01a260d4-3655-7216-b6e9-7a37a65728ea, rig 01a260d5-aea9-75d9-a2f7-375b01c3cd1f |
+| props/tully_ladder.glb | Small ladder with carry straps, worn on his back | 2,070 | 01a260cf-5976-765f-a973-9f0f2211ceb4 |
+| props/tully_satchel.glb | Satchel of acorns and oak saplings | 3,245 | 01a260cf-5d0e-72f8-bf75-ad7b9363253e |
+| props/tully_notebook.glb | "Things That Could Be Better" notebook | 768 | 01a260cf-631b-7444-9a50-b9a93de47ea9 |
