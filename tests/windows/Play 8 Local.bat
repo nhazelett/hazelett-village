@@ -6,5 +6,5 @@ if "%~1"=="" (
 )
 set "frames=%~2"
 if not defined frames set "frames=1200"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~1\LocalSession.ps1" -Action PlayAllHeadless -Headless -QuitAfter %frames%
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~1\LocalSession.ps1" -Action PlayAllHeadless -Headless -QuitAfter %frames% -VerificationScript "%~dp0full_session.gd"
 exit /b %errorlevel%

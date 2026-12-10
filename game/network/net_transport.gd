@@ -460,7 +460,9 @@ func _on_peer_connected(id: int) -> void:
 	if transport:
 		var link := transport.get_peer(id)
 		if link:
-			link.set_timeout(8, 1500, 4500)
+			# The short timeout is for a before-host handshake only. Restore ENet's
+			# connected defaults before a peer synchronously constructs the world.
+			link.set_timeout(0, 0, 0)
 
 
 @rpc("any_peer", "call_remote", "reliable")

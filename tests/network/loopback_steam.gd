@@ -40,7 +40,7 @@ func acceptConnection(_socket: int) -> int:
 	return 1
 
 func _connected(socket: int) -> void:
-	_wire.get_peer(socket).set_timeout(8, 1000, 4000)
+	_wire.get_peer(socket).set_timeout(0, 0, 0)
 	network_connection_status_changed.emit(socket, {"connection_state": 1, "listen_socket": 1, "identity": str(_read(socket, "socket").get("id", "")).to_int()}, 0)
 	network_connection_status_changed.emit(socket, {"connection_state": 3}, 1)
 
