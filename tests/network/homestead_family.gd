@@ -101,8 +101,12 @@ func apply(command: Dictionary) -> void:
 	f.close()
 	DirAccess.rename_absolute(name+".tmp",name)
 	if command.action=="finish":
-		# Guests close first. The host persists the final positions on normal exit.
-		await get_tree().create_timer(.75 if seat==1 else .05).timeout
+		# Every peer must acknowledge its last snapshot before anyone departs.
+		while not FileAccess.file_exists(directory.path_join("close-session")):
+			await get_tree().create_timer(.03).timeout
+		if seat==1:
+			while NetTransport._motion.size()>1:
+				await get_tree().create_timer(.05).timeout
 		NetTransport.leave()
 		$Session._show_menu("")
 		await get_tree().create_timer(.15).timeout

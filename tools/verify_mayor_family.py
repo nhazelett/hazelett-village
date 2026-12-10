@@ -56,6 +56,7 @@ class Family:
 
     def stop(self):
         self.step("finish")
+        (self.commands / "close-session").touch()
         for p in self.procs:
             assert p.wait(timeout=10) == 0
         self.procs.clear()
