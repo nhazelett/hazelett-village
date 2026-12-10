@@ -207,3 +207,13 @@ The village Hearth's fire pit grows with the Hearth level (stages in `game/world
 | decor/hearth_pit_2_ring.glb | Level 2: neat two-course stone ring, log teepee, spare logs | 5,256 | 01a26141-eceb-76f7-b684-e281687462b5 |
 | decor/hearth_pit_3_village.glb | Level 6: mortared round village hearth with sitting cap, iron grate, poker | 8,283 | 01a26141-f2b4-727f-a929-02ca061823b9 |
 | decor/hearth_pit_4_runes.glb | Level 16: ring of carved rune hearthstones around a wide stone ring | 10,762 | 01a26141-f810-738b-aadc-ac35d9d7dd6b |
+
+## Hearth area pieces (2026-12-10)
+
+Missing pieces for the Hearth ladder (docs/hearth-levels.md levels 3 and 6). nano-banana-pro reference pictures in `art/meshy/refs/`, meshy-t2 + meshy-7, 1k JPEG. Placed by `game/world/hearth_decor.gd` from `game/world/data/hearth_decor.json`.
+
+| File | What | Tris | Task id |
+|---|---|---|---|
+| decor/kettle_tripod.glb | Lashed-pole cooking tripod with chain and iron kettle (level 3) | ~2,500 | 01a2614f-89f8-72de-9dd3-58de13af775b |
+| decor/stump_table.glb | Sawn stump table with mismatched mugs and a little lantern (level 3) | ~3,000 | 01a2614f-8dcf-75ff-b419-40dd2e702719 |
+| decor/musician_seat.glb | Musician's carved seat (music note + leaf) with an empty instrument stand (level 6) | ~2,500 | 01a2614f-97dc-75f8-ab21-64420e0c96f8 |

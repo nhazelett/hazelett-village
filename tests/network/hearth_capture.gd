@@ -37,6 +37,16 @@ func run() -> void:
 	fire.add_to_group("hearth_director") # hold the level we set
 	world.add_to_group("hearth_director")
 	await get_tree().create_timer(2.0).timeout
+	# A14: the whole fire area at each era.
+	for level in [2,5,7,10,13,16,20]:
+		fire.set_hearth_level(level)
+		await get_tree().create_timer(2.0).timeout
+		await shot("area-%02d-dusk" % level,SkyCycle.dusk_look(),Vector3(-6.5,4.2,8.5),Vector3(0,.4,-.5),60)
+		await shot("area-%02d-night" % level,SkyCycle.night_look(0),Vector3(6.8,4.6,-1.2),Vector3(0,.5,.4),62)
+	if OS.get_environment("HV_HEARTH_AREA_ONLY") != "":
+		get_tree().quit()
+		return
+	fire.hearth_level = -1
 	for level in [1,2,6,16]:
 		fire.set_hearth_level(level)
 		await get_tree().create_timer(3.0).timeout

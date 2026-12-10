@@ -13,5 +13,5 @@ Nick asked for the bonfire itself to evolve with the village. Four Meshy fire pi
 ## Rules for later work
 - Nick wants room for in-between upgrades: add a stage by adding one row to `hearth_pits.json` (new Meshy model in `game/art/meshy/decor/`). No code change needed. Keep `from_level` ascending.
 - Flames, embers, light and sound stay procedural. Never bake fire into a pit model.
-- The rune stage is 4.2 m wide; keep a clear radius of about 2.2 m around the Hearth (stockpile crate sits at 2.65 m, benches at 3.35 m).
+- The rune stage is 3.6 m wide; keep a clear radius of about 1.9 m around the Hearth (musician seats sit at 2.35 m; tests/test_hearth_decor.gd enforces it) (stockpile crate sits at 2.65 m, benches at 3.35 m).
 - Decor added per Hearth level (docs/hearth-levels.md) goes AROUND the pit, not in this table.

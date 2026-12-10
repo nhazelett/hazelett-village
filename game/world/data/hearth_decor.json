@@ -1,0 +1,543 @@
+{
+ "note": "Decor around the village Hearth, shown by Hearth level (docs/hearth-levels.md). Positions are meters from the Hearth; face = fire (local +Z toward the fire) or tangent (long side around the ring); turn = extra degrees. keep_clear, road and the 8 spawn points must stay free: tests/test_hearth_decor.gd checks every piece. A piece that would land on a player build is skipped.",
+ "pit_radius": 1.85,
+ "road_half_width": 1.1,
+ "road": [
+  [
+   2.6,
+   1.6
+  ],
+  [
+   12,
+   -1.5
+  ]
+ ],
+ "keep_clear": {
+  "bramble": [
+   0,
+   2.15,
+   0.8
+  ],
+  "clem": [
+   -2,
+   1.1,
+   0.8
+  ],
+  "board": [
+   -3.8,
+   -1.3,
+   0.9
+  ],
+  "crate": [
+   2.65,
+   0.3,
+   0.7
+  ],
+  "mayor1": [
+   3.5,
+   2.6,
+   0.6
+  ],
+  "mayor2": [
+   -4.5,
+   -1,
+   0.6
+  ],
+  "mayor3": [
+   1,
+   -4.2,
+   0.6
+  ],
+  "mayor4": [
+   -2.4,
+   4.6,
+   0.6
+  ],
+  "wagon": [
+   6,
+   4,
+   2.2
+  ]
+ },
+ "pieces": [
+  {
+   "id": "bench_e",
+   "level": 2,
+   "pos": [
+    -2.19,
+    2.8
+   ],
+   "clear": 0.6,
+   "model": "res://art/meshy/decor/log_bench.glb",
+   "width": 1.6,
+   "face": "tangent",
+   "solid": 0.35
+  },
+  {
+   "id": "bench_w",
+   "level": 2,
+   "pos": [
+    -2.03,
+    -2.6
+   ],
+   "clear": 0.6,
+   "model": "res://art/meshy/decor/log_bench.glb",
+   "width": 1.6,
+   "face": "tangent",
+   "solid": 0.35
+  },
+  {
+   "id": "kettle",
+   "level": 3,
+   "pos": [
+    2.41,
+    -0.97
+   ],
+   "clear": 0.4,
+   "model": "res://art/meshy/decor/kettle_tripod.glb",
+   "height": 1.35,
+   "face": "fire"
+  },
+  {
+   "id": "stump_table",
+   "level": 3,
+   "pos": [
+    -0.83,
+    -2.89
+   ],
+   "clear": 0.55,
+   "model": "res://art/meshy/decor/stump_table.glb",
+   "face": "fire",
+   "solid": 0.35,
+   "width": 1.1
+  },
+  {
+   "id": "firewood",
+   "level": 4,
+   "pos": [
+    -3.15,
+    0.56
+   ],
+   "clear": 0.45,
+   "model": "res://art/meshy/decor/firewood_stack.glb",
+   "height": 0.95,
+   "face": "tangent",
+   "solid": 0.3
+  },
+  {
+   "id": "lantern_n",
+   "level": 4,
+   "pos": [
+    -1.6,
+    5.6
+   ],
+   "clear": 0.3,
+   "model": "kit:lantern",
+   "face": "fire",
+   "light": [
+    0,
+    1.4,
+    0
+   ]
+  },
+  {
+   "id": "lantern_e",
+   "level": 4,
+   "pos": [
+    5.6,
+    -2.2
+   ],
+   "clear": 0.3,
+   "model": "kit:lantern",
+   "face": "fire",
+   "light": [
+    0,
+    1.4,
+    0
+   ]
+  },
+  {
+   "id": "lantern_s",
+   "level": 4,
+   "pos": [
+    1.9,
+    -5.6
+   ],
+   "clear": 0.3,
+   "model": "kit:lantern",
+   "face": "fire",
+   "light": [
+    0,
+    1.4,
+    0
+   ]
+  },
+  {
+   "id": "lantern_w",
+   "level": 4,
+   "pos": [
+    -5.6,
+    1.5
+   ],
+   "clear": 0.3,
+   "model": "kit:lantern",
+   "face": "fire",
+   "light": [
+    0,
+    1.4,
+    0
+   ]
+  },
+  {
+   "id": "seat_mags",
+   "level": 6,
+   "pos": [
+    0.16,
+    -2.34
+   ],
+   "clear": 0.45,
+   "model": "res://art/meshy/decor/musician_seat.glb",
+   "height": 1.0,
+   "face": "fire"
+  },
+  {
+   "id": "seat_tobin",
+   "level": 6,
+   "pos": [
+    1.74,
+    -1.58
+   ],
+   "clear": 0.45,
+   "model": "res://art/meshy/decor/musician_seat.glb",
+   "height": 1.0,
+   "face": "fire"
+  },
+  {
+   "id": "seat_wren",
+   "level": 6,
+   "pos": [
+    -1.85,
+    -1.45
+   ],
+   "clear": 0.45,
+   "model": "res://art/meshy/decor/musician_seat.glb",
+   "height": 1.0,
+   "face": "fire"
+  },
+  {
+   "id": "lights_ne",
+   "level": 5,
+   "pos": [
+    3.7,
+    5.4
+   ],
+   "clear": 0.3,
+   "model": "pole:2.7",
+   "face": "fire",
+   "anchor": 2.6,
+   "solid": 0.12
+  },
+  {
+   "id": "lights_se",
+   "level": 5,
+   "pos": [
+    4.9,
+    -4.6
+   ],
+   "clear": 0.3,
+   "model": "pole:2.7",
+   "face": "fire",
+   "anchor": 2.6,
+   "solid": 0.12
+  },
+  {
+   "id": "lights_sw",
+   "level": 5,
+   "pos": [
+    -4.3,
+    -4.4
+   ],
+   "clear": 0.3,
+   "model": "pole:2.7",
+   "face": "fire",
+   "anchor": 2.6,
+   "solid": 0.12
+  },
+  {
+   "id": "lights_nw",
+   "level": 5,
+   "pos": [
+    -5.0,
+    3.7
+   ],
+   "clear": 0.3,
+   "model": "pole:2.7",
+   "face": "fire",
+   "anchor": 2.6,
+   "solid": 0.12
+  },
+  {
+   "id": "jar_1",
+   "level": 7,
+   "pos": [
+    -2.9,
+    -1.95
+   ],
+   "clear": 0.2,
+   "model": "res://art/meshy/decor/firefly_jar.glb",
+   "height": 0.35,
+   "glow": true
+  },
+  {
+   "id": "jar_2",
+   "level": 7,
+   "pos": [
+    1.05,
+    3.0
+   ],
+   "clear": 0.2,
+   "model": "res://art/meshy/decor/firefly_jar.glb",
+   "height": 0.35,
+   "glow": true
+  },
+  {
+   "id": "flowers_1",
+   "level": 8,
+   "pos": [
+    -6.4,
+    -2.9
+   ],
+   "clear": 0.55,
+   "model": "res://art/meshy/decor/flower_bed.glb",
+   "width": 1.3,
+   "face": "fire"
+  },
+  {
+   "id": "flowers_2",
+   "level": 8,
+   "pos": [
+    -0.6,
+    -6.6
+   ],
+   "clear": 0.55,
+   "model": "res://art/meshy/decor/flower_bed.glb",
+   "width": 1.3,
+   "face": "fire"
+  },
+  {
+   "id": "flowers_3",
+   "level": 8,
+   "pos": [
+    -4.9,
+    5.6
+   ],
+   "clear": 0.55,
+   "model": "res://art/meshy/decor/flower_bed.glb",
+   "width": 1.3,
+   "face": "fire"
+  },
+  {
+   "id": "flowers_4",
+   "level": 8,
+   "pos": [
+    6.6,
+    -4.2
+   ],
+   "clear": 0.55,
+   "model": "res://art/meshy/decor/flower_bed.glb",
+   "width": 1.3,
+   "face": "fire"
+  },
+  {
+   "id": "roast_1",
+   "level": 9,
+   "pos": [
+    0.93,
+    -1.99
+   ],
+   "clear": 0.2,
+   "model": "res://art/meshy/decor/roasting_stick.glb",
+   "height": 0.8,
+   "face": "fire"
+  },
+  {
+   "id": "roast_2",
+   "level": 9,
+   "pos": [
+    -1.07,
+    -1.86
+   ],
+   "clear": 0.2,
+   "model": "res://art/meshy/decor/roasting_stick.glb",
+   "height": 0.8,
+   "face": "fire"
+  },
+  {
+   "id": "hay_1",
+   "level": 10,
+   "pos": [
+    -6.3,
+    0.9
+   ],
+   "clear": 0.55,
+   "model": "res://art/meshy/decor/hay_bale.glb",
+   "width": 1.05,
+   "face": "tangent",
+   "solid": 0.45
+  },
+  {
+   "id": "hay_2",
+   "level": 10,
+   "pos": [
+    3.4,
+    -6.3
+   ],
+   "clear": 0.55,
+   "model": "res://art/meshy/decor/hay_bale.glb",
+   "width": 1.05,
+   "face": "tangent",
+   "solid": 0.45
+  },
+  {
+   "id": "blanket_1",
+   "level": 10,
+   "pos": [
+    -3.0,
+    -5.4
+   ],
+   "clear": 0.7,
+   "model": "res://art/meshy/decor/stargazing_blanket.glb",
+   "width": 1.7,
+   "face": "fire"
+  },
+  {
+   "id": "blanket_2",
+   "level": 10,
+   "pos": [
+    0.4,
+    6.4
+   ],
+   "clear": 0.7,
+   "model": "res://art/meshy/decor/stargazing_blanket.glb",
+   "width": 1.7,
+   "face": "fire"
+  },
+  {
+   "id": "feast_table",
+   "level": 11,
+   "pos": [
+    -7.6,
+    -5.6
+   ],
+   "clear": 1.2,
+   "model": "res://art/meshy/decor/feast_table.glb",
+   "width": 2.6,
+   "face": "tangent",
+   "solid": 0.6
+  },
+  {
+   "id": "story_chair",
+   "level": 12,
+   "pos": [
+    -3.35,
+    -3.2
+   ],
+   "clear": 0.5,
+   "model": "res://art/meshy/decor/storyteller_chair.glb",
+   "height": 1.15,
+   "face": "fire",
+   "solid": 0.35
+  },
+  {
+   "id": "memory_board",
+   "level": 13,
+   "pos": [
+    -6.6,
+    3.5
+   ],
+   "clear": 0.6,
+   "model": "res://art/meshy/decor/memory_board.glb",
+   "height": 1.7,
+   "face": "fire",
+   "solid": 0.35
+  },
+  {
+   "id": "banner_bell",
+   "level": 15,
+   "pos": [
+    7.4,
+    -6.4
+   ],
+   "clear": 0.5,
+   "model": "res://art/meshy/decor/banner_pole_bell.glb",
+   "height": 3.2,
+   "face": "fire",
+   "solid": 0.15
+  },
+  {
+   "id": "wish_tree",
+   "level": 17,
+   "pos": [
+    -2.4,
+    7.9
+   ],
+   "clear": 1.7,
+   "model": "res://art/meshy/decor/wish_tree.glb",
+   "height": 2.9,
+   "face": "fire",
+   "solid": 0.3
+  },
+  {
+   "id": "telescope",
+   "level": 24,
+   "pos": [
+    3.6,
+    8.0
+   ],
+   "clear": 0.5,
+   "model": "res://art/meshy/decor/telescope.glb",
+   "height": 1.4,
+   "face": "fire"
+  }
+ ],
+ "strings": [
+  {
+   "level": 5,
+   "kind": "bunting",
+   "posts": [
+    "lights_ne",
+    "lights_se",
+    "lights_sw",
+    "lights_nw",
+    "lights_ne"
+   ],
+   "sag": 0.45
+  },
+  {
+   "level": 7,
+   "kind": "bulbs",
+   "posts": [
+    "lights_ne",
+    "lights_se",
+    "lights_sw",
+    "lights_nw",
+    "lights_ne"
+   ],
+   "sag": 0.7,
+   "drop": 0.2
+  }
+ ],
+ "floaters": [
+  {
+   "level": 18,
+   "model": "res://art/meshy/decor/sky_lantern.glb",
+   "height": 0.6,
+   "count": 7,
+   "radius": 6.0,
+   "altitude": [
+    6.5,
+    10.0
+   ]
+  }
+ ]
+}

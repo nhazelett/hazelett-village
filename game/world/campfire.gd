@@ -3,6 +3,7 @@ extends Node3D
 const Sounds = preload("res://world/camp_sounds.gd")
 const Kit = preload("res://world/build_mesh.gd")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
+const Decor = preload("res://world/hearth_decor.gd")
 const HEARTH_ID := "hearth-01"
 const PITS_PATH := "res://world/data/hearth_pits.json"
 var flames: Array[Node3D] = []
@@ -15,6 +16,7 @@ var fire_strength := 1.0
 var hearth_level := -1
 var pit_id := ""
 var _pit: Node3D
+var _decor: Node3D
 var _fire := Node3D.new()
 var _flare := 0.0
 var _poll := 0.0
@@ -90,6 +92,11 @@ func set_hearth_level(level: int) -> void:
 		return
 	var first := hearth_level < 0
 	hearth_level = level
+	if not _decor:
+		_decor = Decor.new()
+		_decor.name = "Decor"
+		add_child(_decor)
+	_decor.show_level(level)
 	var stage := pit_for(level)
 	if stage.is_empty() or stage.id == pit_id:
 		return
