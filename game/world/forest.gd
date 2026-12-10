@@ -79,26 +79,5 @@ func refresh_scatter(world, at := Vector3.INF) -> void:
 				entry.batch.set_instance_transform(entry.index,transform)
 
 func _backdrop() -> void:
-	var st := Shapes.surface()
-	for layer in 2:
-		var bases: Array[Vector3] = []
-		var slopes: Array[Vector3] = []
-		var peaks: Array[Vector3] = []
-		for i in 72:
-			var a := TAU * i / 72.0
-			var dir := Vector3(sin(a), 0, cos(a))
-			var radius := 115.0 + layer * 42.0
-			var h := 9.0 + layer * 7.0 + 6.0 * sin(a * 5.0 + layer) + 3.0 * cos(a * 11.0) + rng.randf_range(-2,2)
-			bases.append(dir * 82.0 - Vector3.UP * 3)
-			slopes.append(dir * (radius - 8.0) + Vector3.UP * h * 0.36)
-			peaks.append(dir * radius + Vector3.UP * h)
-		var tint := Color("#464859") if layer == 0 else Color("#66647a")
-		for i in 72:
-			var j := (i + 1) % 72
-			Shapes.facet(st, bases[i], bases[j], slopes[j], -bases[i], tint.darkened(0.22))
-			Shapes.facet(st, bases[i], slopes[j], slopes[i], -bases[i], tint)
-			Shapes.facet(st, slopes[i], slopes[j], peaks[i], -slopes[i], tint)
-			Shapes.facet(st, slopes[j], peaks[j], peaks[i], -slopes[i], tint.lightened(0.06))
-	var hills := MeshInstance3D.new()
-	hills.mesh = Shapes.finish(st)
-	add_child(hills)
+	# Mountains and clouds live in sky_dressing.gd (A8) so the sky driver can tint them.
+	add_child(preload("res://world/sky/sky_dressing.gd").new())

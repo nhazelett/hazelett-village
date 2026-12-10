@@ -4,12 +4,13 @@ extends Node
 
 const CYCLE := 600.0 # 5 min day + 5 min night, matching VillageMorning.night()
 const TWILIGHT := 30.0 # seconds of blend each side of sunset and sunrise
+const Dressing = preload("res://world/sky/sky_dressing.gd")
 const SUNRISE := Vector3(0.48,0.0,0.88)
 const NIGHT_SPIN := 0.9 # radians the stars turn across one night
 const PRESETS := {
-	"dusk": {"light": Color(.98,.80,.72), "energy": .56, "ambient": Color(.76,.75,.85), "ambient_energy": .59, "fog": Color(.42,.43,.55)},
-	"day": {"light": Color("#ffe5bb"), "energy": .88, "ambient": Color(.80,.80,.86), "ambient_energy": .81, "fog": Color("#9fb3c8")},
-	"night": {"light": Color("#a9b3e0"), "energy": .24, "ambient": Color("#8792b6"), "ambient_energy": .43, "fog": Color("#2f3352")},
+	"dusk": {"light": Color(.98,.80,.72), "energy": .56, "ambient": Color(.76,.75,.85), "ambient_energy": .59, "fog": Color(.42,.43,.55), "haze": Color(.58,.50,.62), "cloud": Color(1.0,.80,.76), "glow": .18},
+	"day": {"light": Color("#ffe5bb"), "energy": .88, "ambient": Color(.80,.80,.86), "ambient_energy": .81, "fog": Color("#9fb3c8"), "haze": Color(.70,.81,.92), "cloud": Color(1,1,1), "glow": .12},
+	"night": {"light": Color("#a9b3e0"), "energy": .24, "ambient": Color("#8792b6"), "ambient_energy": .43, "fog": Color("#2f3352"), "haze": Color(.16,.15,.33), "cloud": Color(.46,.45,.74), "glow": .30},
 }
 
 var env: Environment
@@ -70,9 +71,9 @@ static func _mix(base: Dictionary, sun: Vector3, moon: Vector3, night: float) ->
 	out.light_dir = sun.slerp(moon,night) if sun.dot(moon) > -.99 else (moon if night > .5 else sun)
 	if out.light_dir.y < .3:
 		out.light_dir = Vector3(out.light_dir.x,0,out.light_dir.z).normalized()*.954 + Vector3.UP*.3
-	for key in ["light","ambient","fog"]:
+	for key in ["light","ambient","fog","haze","cloud"]:
 		out[key] = (a[key] as Color).lerp(b[key],dusk).lerp(n[key],night)
-	for key in ["energy","ambient_energy"]:
+	for key in ["energy","ambient_energy","glow"]:
 		out[key] = lerpf(lerpf(a[key],b[key],dusk),n[key],night)
 	return out
 
@@ -109,6 +110,12 @@ func apply(target: Dictionary, delta: float, clock: float) -> void:
 		sun.global_basis = Basis.looking_at(-d,Vector3.UP if absf(d.y) < .99 else Vector3.FORWARD)
 		sun.light_color = current.light
 		sun.light_energy = current.energy
+	if Dressing.mountains:
+		Dressing.mountains.set_shader_parameter("haze",current.haze)
+		Dressing.mountains.set_shader_parameter("glow",float(current.night)*.22)
+		Dressing.clouds.set_shader_parameter("haze",current.haze)
+		Dressing.clouds.set_shader_parameter("tint",current.cloud)
+		Dressing.clouds.set_shader_parameter("glow",current.glow)
 	if env:
 		env.ambient_light_color = current.ambient
 		env.ambient_light_energy = current.ambient_energy

@@ -9,6 +9,7 @@ Nick picked this as the first slice of the #23 beauty pass. Codex: build on it, 
   - Night (docs/concepts/night-sky.png): deep blue-violet (never black), galaxy band (purple/teal/rose/gold, dust lanes), 3 layers of twinkling multicolor stars, aurora curtains to the north (-Z), a shooting star every ~7 s (65% of slots), ringed planet low in the east, and the **Bitten Moon**: cratered disc with a big chomp and tooth-mark scallops. Lore: the bite is never explained (bible).
 - `game/world/sky/sky_driver.gd`: `look(seconds)` = continuous cycle since `town.start` (CYCLE 600 s: day first half, night second half, 30 s twilight blends), matching `VillageMorning.night()` so gameplay night and sky agree. `dusk_look()` keeps the exact old first-evening light; `night_look(clock)` = first evening after lanterns (stage >= 3). `apply()` eases everything so nothing pops, and drives the one DirectionalLight (sun by day, moon by night, never below 0.3 elevation so shadows stay sane), ambient and fog.
 - `evening_view.gd`: the two hardcoded light swaps (stage >= 3, and morning is_night) were removed; `_update_sky()` picks the look each frame. `background_energy_multiplier` stays 1.0 (the shader handles darkness).
+- See also A8-clouds-mountains-ambience.md.
 - Tests: `tests/test_sky_cycle.gd` (noon/midnight, no jumps over two cycles, sky agrees with gameplay night, dusk look unchanged, driver eases). Capture: `tests/network/sky_capture.tscn` (HV_EVENING_CAPTURES=dir, run under xvfb) shoots 9 sky views.
 
 ## Still for #23

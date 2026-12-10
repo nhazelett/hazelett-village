@@ -8,6 +8,7 @@ var morning: MorningView
 var _town_layout := ""
 const SkyDriver = preload("res://world/sky/sky_driver.gd")
 var sky := SkyDriver.new()
+var ambience := preload("res://world/sky/ambience.gd").new()
 const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
@@ -106,6 +107,7 @@ func set_stage(world: Node3D) -> void:
 		_night_env = light.environment
 	add_child(sky)
 	sky.setup(_night_env,_sun)
+	add_child(ambience)
 	NetTransport.evening_changed.connect(changed)
 	refresh()
 
@@ -626,3 +628,4 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	else:
 		target = SkyDriver.dusk_look()
 	sky.apply(target,delta,clock)
+	ambience.set_night(float(sky.current.get("night",0.0)))

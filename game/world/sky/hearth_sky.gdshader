@@ -108,7 +108,7 @@ vec4 bitten_moon(vec3 d, vec3 m) {
 
 // Ringed planet, low over the treeline. Faint by day, clear at night.
 vec4 ringed_planet(vec3 d) {
-	vec3 p = normalize(vec3(0.9, 0.16, 0.42));
+	vec3 p = normalize(vec3(0.9, 0.27, 0.42));
 	vec3 t;
 	vec3 b;
 	basis_for(p, t, b);
