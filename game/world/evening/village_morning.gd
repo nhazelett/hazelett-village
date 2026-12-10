@@ -73,17 +73,29 @@ static func point(p: Array) -> Vector2:
 	return Vector2(p[0],p[1])
 
 static func plots(town: Dictionary) -> Dictionary:
-	var key := ",".join(town.stones)
+	var claimed := []
+	for claim: Dictionary in town.get("claims",{}).values():
+		claimed.append(claim.id)
+	claimed.sort()
+	var key := ",".join(town.stones)+"|"+",".join(claimed)
 	if _rings.has(key):
 		return _rings[key]
 	var result := {}
+	# Nick 2026-12-10: the town center sits down the lantern road, away from
+	# the bonfire. Homestead plots that would land in it are skipped, unless
+	# an older save already claimed one (claimed plots never move).
+	var town_area := rect(catalog.center).grow(2.0)
 	for ring: Dictionary in catalog.bounds:
 		if ring.stone not in town.stones:
 			continue
 		for i in int(ring.count):
 			var center := (Vector2.RIGHT.rotated(TAU*i/float(ring.count))*float(ring.radius)).round()
 			var h := float(ring.side)/2
-			result["%s-%02d"%[ring.id,i+1]] = [center.x-h,center.y-h,center.x+h,center.y+h]
+			var id := "%s-%02d"%[ring.id,i+1]
+			var edges := [center.x-h,center.y-h,center.x+h,center.y+h]
+			if rect(edges).intersects(town_area) and not claimed.has(id):
+				continue
+			result[id] = edges
 	_rings[key] = result
 	return result
 
