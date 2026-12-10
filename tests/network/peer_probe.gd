@@ -194,6 +194,23 @@ func place_log_corner_fixture() -> void:
 			"builder":player_key(1),"level":0,"open":false,"paid":preload("res://world/build_rules.gd").catalog.pieces[row[1]].cost}
 		NetTransport.change_world_object("world","probe-log-"+row[0],{"op":"add","fields":fields})
 
+	# A garden built before accepting the mission and both roof styles must
+	# survive the same live replication and restart as the log corner.
+	var pieces := [["flat","flat_roof",12,8,PI/2,2.4],["slope","roof",14,8,PI,2.4],
+		["bed","garden_bed",26,16,.23,0.0]]
+	for i in 2:
+		pieces.append(["north%d"%i,"gate" if i==0 else "fence",25+2*i,14,0.0,0.0])
+		pieces.append(["south%d"%i,"fence",25+2*i,18,0.0,0.0])
+		pieces.append(["east%d"%i,"fence",28,15+2*i,PI/2,0.0])
+		pieces.append(["west%d"%i,"fence",24,15+2*i,PI/2,0.0])
+	for row: Array in pieces:
+		var part: String = row[1]
+		var fields := {"kind":"building","piece":part,"pos":[row[2],row[5],row[3]],"yaw":row[4],
+			"builder":player_key(1),"level":0,"open":false,"paid":NetTransport.Build.catalog.pieces[part].cost}
+		if NetTransport.Build.is_item(part):
+			fields.supports = []
+		NetTransport.change_world_object("world","probe-garden-"+row[0],{"op":"add","fields":fields})
+
 func house_restored() -> bool:
 	var layout: Dictionary = NetTransport.registry.fixture_positions
 	if not layout.has("board") or not layout.has("road-5") or layout != NetTransport.evening.data.get("fixture_positions",{}):
@@ -208,6 +225,14 @@ func house_restored() -> bool:
 	if NetTransport.evening.data.amount != harvest.expected.wood + 1 or NetTransport.evening.data.first_wood == "":
 		return false
 	var records := NetTransport.registry.objects
+	for id: String in ["probe-garden-flat","probe-garden-slope","probe-garden-bed"]:
+		if not records.has(id):
+			return false
+	var enclosure := preload("res://world/evening/garden_enclosure.gd").check(NetTransport.registry)
+	if not enclosure.closed or not enclosure.gate or not is_equal_approx(records["probe-garden-slope"].yaw, PI):
+		return false
+	if get_parent().evening_view.markers.get_child_count() != 6:
+		return false
 	var view := get_parent().get_node("World/Objects")
 	for id: String in ids:
 		if not records.has(id) or not view.has_node(NodePath(id)):

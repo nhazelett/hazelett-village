@@ -2,6 +2,7 @@ extends RefCounted
 
 const Rules = preload("res://world/build_rules.gd")
 const Kit = preload("res://art/cabin/cabin-kit.glb")
+const GardenBed = preload("res://art/meshy/props/garden_bed.glb")
 static var shapes := {}
 static var meshes := {}
 
@@ -11,6 +12,19 @@ static func mesh(piece: String, opened := false) -> ArrayMesh:
 		for part: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
 			meshes[str(part.name)] = part.mesh
 		kit.free()
+	if piece == "garden_bed" and not meshes.has(piece):
+		var planter := GardenBed.instantiate()
+		var source := planter.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var bounds := source.mesh.get_aabb()
+		var scale_to_tile := Vector3(2.0, 0.55, 2.0) / bounds.size
+		var base := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
+		var transform := Transform3D(Basis.from_scale(scale_to_tile), -base * scale_to_tile)
+		# Bake the normalized asset once so the ghost, solid and instanced batch share it.
+		var surface := SurfaceTool.new()
+		surface.append_from(source.mesh, 0, transform)
+		surface.set_material(source.get_active_material(0))
+		meshes[piece] = surface.commit()
+		planter.free()
 	var key := piece + "_open" if opened and piece in ["door", "gate"] else piece
 	return meshes[key]
 

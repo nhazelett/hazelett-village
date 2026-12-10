@@ -289,14 +289,16 @@ func _road() -> void:
 		var p := Home.point(NetTransport.evening.road()[i])
 		var mark := Node3D.new()
 		markers.add_child(mark)
-		mark.position = p
+		mark.position = Home.point([p.x-.34,p.z])
 		mark.set_meta("marker",i)
 		Props.cylinder(mark,Vector3.UP*.73,.075,.063,1.46,"78644e")
 		Props.beam(mark,Vector3(0,1.38,0),Vector3(.27,1.38,0),.052,"514e49")
 		Props.beam(mark,Vector3(.27,1.38,0),Vector3(.27,1.24,0),.047,"514e49")
 		Props.beam(mark,Vector3(.27,1.24,0),Vector3(.21,1.20,0),.045,"514e49")
 		var glow := Props.cylinder(mark,Vector3(0,1.28,0),.078,.073,.065,"b99151")
-		glow.material_override = Props.material("b99151",true)
+		var patina := Props.material("b99151",true).duplicate() as StandardMaterial3D
+		patina.emission_energy_multiplier = .55
+		glow.material_override = patina
 		glow.name = "Glow"
 		glow.hide()
 

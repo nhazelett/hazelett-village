@@ -16,6 +16,14 @@ func test_all_buildable_pieces_share_their_imported_preview_mesh() -> void:
 	for prop: String in ["campfire","flame","stockpile","supply_log","supply_stone","request_board"]:
 		assert_not_null(Kit.mesh(prop), prop)
 
+func test_meshy_garden_bed_fits_one_floor_tile_and_sits_on_its_base() -> void:
+	var bed := Kit.mesh("garden_bed")
+	var bounds := bed.get_aabb()
+	assert_almost_eq(bounds.position, Vector3(-1, 0, -1), Vector3.ONE * 0.003)
+	assert_almost_eq(bounds.size, Vector3(2, 0.55, 2), Vector3.ONE * 0.003)
+	var material := bed.surface_get_material(0) as StandardMaterial3D
+	assert_not_null(material.albedo_texture)
+
 func test_open_close_and_pickup_replace_the_batch_and_keep_the_saved_body() -> void:
 	var registry := Registry.new()
 	assert_true(registry.load_layers())

@@ -91,7 +91,13 @@ static func stitch(edges: Array) -> Array:
 	edges.append_array(joins)
 	return tips
 
-static func gaps(tips: Array) -> Array:
+static func rail_under(midpoint: Vector2, edges: Array) -> bool:
+	for edge: Dictionary in edges:
+		if Geometry2D.get_closest_point_to_segment(midpoint,edge.a,edge.b).distance_squared_to(midpoint) < .035*.035:
+			return true
+	return false
+
+static func gaps(tips: Array, edges: Array) -> Array:
 	var spots := []
 	var remaining := tips.duplicate()
 	while not remaining.is_empty():
@@ -100,7 +106,7 @@ static func gaps(tips: Array) -> Array:
 		var distance := 4.1
 		for i in remaining.size():
 			var d := p.distance_to(remaining[i])
-			if d < distance:
+			if d < distance and not rail_under(p.lerp(remaining[i],.5),edges):
 				nearest = i
 				distance = d
 		if nearest >= 0:
@@ -135,6 +141,7 @@ static func flood(edges: Array, bed: Vector2, origin: Vector2) -> Dictionary:
 	var first := Vector2i(((bed-origin)/STEP).round())
 	var queue := [first]
 	var visited := {first:true}
+	var bounds := Rect2i(first,Vector2i.ONE)
 	var gate_sides := []
 	var index := 0
 	while index < queue.size():
@@ -152,11 +159,31 @@ static func flood(edges: Array, bed: Vector2, origin: Vector2) -> Dictionary:
 			if (origin+Vector2(next)*STEP).distance_squared_to(bed) >= RADIUS*RADIUS:
 				return {"closed":false,"gate":false}
 			visited[next] = true
+			bounds = bounds.expand(next).expand(next+Vector2i.ONE)
 			queue.append(next)
-	for other: Vector2i in gate_sides:
-		if not visited.has(other):
-			return {"closed":true,"gate":true}
-	return {"closed":true,"gate":false}
+	return {"closed":true,"gate":gate_on_perimeter(gate_sides,visited,bounds)}
+
+# Trace the far side of the gate without stepping into the bed's region.
+# A gate into a separate little pen inside this yard is on an interior island.
+static func gate_on_perimeter(gate_sides: Array, interior: Dictionary, bounds: Rect2i) -> bool:
+	var seen := interior.duplicate()
+	var queue: Array[Vector2i] = []
+	for cell: Vector2i in gate_sides:
+		if not seen.has(cell):
+			seen[cell] = true
+			queue.append(cell)
+	var index := 0
+	while index < queue.size():
+		var cell := queue[index]
+		index += 1
+		if not bounds.has_point(cell):
+			return true
+		for dir: Vector2i in CARDINAL:
+			var next := cell+dir
+			if not seen.has(next):
+				seen[next] = true
+				queue.append(next)
+	return false
 
 static func inspect(bed: Dictionary, edges: Array) -> Dictionary:
 	var p := Build.point(bed)
@@ -164,7 +191,7 @@ static func inspect(bed: Dictionary, edges: Array) -> Dictionary:
 	var marks := []
 	var reasons := []
 	var tips := stitch(edges)
-	var holes := gaps(tips)
+	var holes := gaps(tips,edges)
 	var result := {"closed":false,"gate":false}
 	if not edges.is_empty():
 		result = flood(edges,center,center+Vector2(.239,.257))
@@ -192,7 +219,8 @@ static func inspect(bed: Dictionary, edges: Array) -> Dictionary:
 		if not holes.is_empty():
 			var locations := PackedStringArray()
 			for hole: Vector2 in holes:
-				marks.append(Home.spot("gap",Vector3(hole.x,p.y+.15,hole.y)))
+				var height := maxf(p.y,Build.Ground.height_at(hole.x,hole.y))
+				marks.append(Home.spot("gap",Vector3(hole.x,height+.15,hole.y)))
 				locations.append("(%.1f, %.1f)" % [hole.x,hole.y])
 			reasons.append("Fence gap at "+" / ".join(locations)+".")
 		elif edges.is_empty():

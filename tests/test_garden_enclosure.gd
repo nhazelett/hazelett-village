@@ -80,6 +80,14 @@ func test_outside_bed_straddling_bed_and_detached_gate_never_complete() -> void:
 	assert_true(report.closed)
 	assert_false(report.gate)
 
+func test_gate_on_a_separate_inner_pen_does_not_complete_the_outer_garden() -> void:
+	put("garden_bed",Vector2(-2,0))
+	loop([Vector2(-6,-4),Vector2(6,-4),Vector2(6,4),Vector2(-6,4)],false)
+	loop([Vector2(2,-1),Vector2(4,-1),Vector2(4,1),Vector2(2,1)],true)
+	var result := Garden.check(registry)
+	assert_true(result.closed)
+	assert_false(result.gate)
+
 func test_small_gap_tolerance_rotation_multiple_beds_and_different_heights() -> void:
 	put("garden_bed",Vector2(9,4))
 	put("garden_bed",Vector2.ZERO)

@@ -14,7 +14,7 @@ def make_models():
     definitions={
         "floor":c.floor, "wall":lambda m:c.logwall(m,"wall"), "doorway":lambda m:c.logwall(m,"doorway"),
         "door":lambda m:c.door(m,False), "door_open":lambda m:c.door(m,True), "window":lambda m:c.logwall(m,"window"),
-        "roof":c.roof, "flat_roof":c.flat_roof, "garden_bed":c.garden_bed, "ridge":c.ridge, "pillar":c.pillar, "stairs":c.stairs, "fence":c.fence_gate,
+        "roof":c.roof, "flat_roof":c.flat_roof, "ridge":c.ridge, "pillar":c.pillar, "stairs":c.stairs, "fence":c.fence_gate,
         "gate":lambda m:c.fence_gate(m,True), "gate_open":lambda m:c.fence_gate(m,True,True),
         "bench":c.bench, "wood_crate":lambda m:c.crate(m,.96,.78,.76,False),
         "lantern":lambda m:v.lantern(m,False), "hanging_lantern":lambda m:v.lantern(m,True),

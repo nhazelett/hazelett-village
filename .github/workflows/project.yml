@@ -62,6 +62,18 @@ jobs:
             2>&1 | tee logs/tests.log
           grep -q '<testcase ' logs/gut.xml
 
+      - name: Build a flat-roof cabin and close a player-built garden
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/roof-garden-profile"
+          export HV_EVENING_CAPTURES="$GITHUB_WORKSPACE/logs/roof-garden"
+          mkdir -p "$XDG_DATA_HOME" "$HV_EVENING_CAPTURES"
+          xvfb-run -a -s "-screen 0 1600x900x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --path game res://tests/network/roof_garden_capture.tscn \
+            -- --autojoin --instance=1 --session=roof-garden 2>&1 | tee logs/roof-garden.log
+          grep -Fq 'ROOF_GARDEN live build=true stage=3' logs/roof-garden.log
+
       - name: Run the four-player regression on loopback
         env:
           HV_TEST_PLAYERS: "4"

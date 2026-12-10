@@ -6,6 +6,10 @@ All cabin pieces, the lanterns, gate, benches, notice board, supply crate and st
 
 The editable Blender scene, palette and generators live in `art/cabin/`. The game loads the exported meshes from `game/art/cabin/cabin-kit.glb`.
 
+## Garden bed
+
+The raised garden bed comes from Nick's Meshy Ultra art wave, generated under his private commercial license. The original model is `game/art/meshy/props/garden_bed.glb`, Meshy task `01a25df7-d140-7596-8c75-ac2803a2c6ab`.
+
 ## Clearing
 
 The clearing geometry, pine and rock meshes, ground cover, sparks and sky were authored for Hazelett Village with Godot primitives and GDScript. Their source is in `game/world/`.

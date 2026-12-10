@@ -66,6 +66,25 @@ static func rail_socket(aim: Vector3, yaw: float, registry) -> Dictionary:
 					best = {"xz":next,"yaw":atan2(-forward.y,forward.x)}
 	return best
 
+# A rail often straddles two terrain triangles. Fit the two actual post feet
+# instead of extending the normal of just the triangle under its midpoint.
+static func rail_support(plan: Dictionary, p: Vector3, n: Vector3, registry, space: PhysicsDirectSpaceState3D, exclude: Array[RID]) -> Dictionary:
+	var run := Vector2(cos(plan.yaw),-sin(plan.yaw))
+	var radius := float(Rules.catalog.pieces[plan.piece].feet[0][0])
+	var heights := []
+	for sign_value: float in [-1,1]:
+		var offset := run*(sign_value*radius)
+		var sample := contact(space,p+Vector3(offset.x,0,offset.y),Vector3.UP,.7,registry,exclude)
+		if sample.is_empty() or sample.normal.y < .5:
+			return {}
+		heights.append(sample.position.y)
+	var grade := -Vector2(n.x,n.z)/n.y
+	grade += run*((heights[1]-heights[0])/(2*radius)-grade.dot(run))
+	var mid := float(heights[0]+heights[1])*.5
+	if absf(mid-p.y)>.22 or grade.length()>1.2:
+		return {}
+	return {"height":mid,"up":Vector3(-grade.x,1,-grade.y).normalized()}
+
 static func resolve(piece: String, aim: Vector3, rotation_value: float, target: String,
 		normal: Vector3, registry, space: PhysicsDirectSpaceState3D, exclude: Array[RID] = []) -> Dictionary:
 	var anchor: Dictionary = registry.objects.get(target, {})
@@ -112,6 +131,14 @@ static func resolve(piece: String, aim: Vector3, rotation_value: float, target: 
 	else:
 		if n.y < 0.5:
 			return plan
+		if piece in Rules.RAILS:
+			var feet_plane := rail_support(plan,p,n,registry,space,exclude)
+			if feet_plane.is_empty():
+				plan.error = "Place both posts on a surface"
+				return plan
+			p.y = feet_plane.height
+			n = feet_plane.up
+			plan.pos = [p.x,p.y,p.z]
 		plan.up = [n.x, n.y, n.z]
 		var basis := Rules.basis_for(plan)
 		var feet: Array = entry.get("feet", [])
