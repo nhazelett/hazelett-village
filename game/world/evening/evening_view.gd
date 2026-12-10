@@ -211,7 +211,7 @@ func refresh() -> void:
 			get_parent().get_node("Objects").refresh_resources(NetTransport.registry.objects.keys())
 			get_parent().get_node("Forest").refresh_scatter(NetTransport.registry)
 	tracker.visible = tracker_open and not m.is_empty()
-	draw_garden_guide(s.index==2)
+	draw_garden_guide(false)
 	var remaining: Array = s.get("feedback",{}).get("spots",[]) if s.index==2 else []
 	if remaining!=beacon_spots:
 		beacon_spots = remaining.duplicate(true)
@@ -228,7 +228,7 @@ func refresh() -> void:
 		if report.has("floors"):
 			tally.text = "Floor %s · Walls %d/%d · Door %s · Roof %d/%d tiles" % ["✓" if report.floors else "—",report.walls,report.perimeter,"✓" if report.door else "—",report.roof,report.floors]
 		elif report.has("bed"):
-			tally.text = "Bed %s   ·   Fence %s   ·   Gate %s" % ["placed" if report.bed else "needed","closed" if report.closed else "open","placed" if report.gate else "needed"]
+			tally.text = "Garden bed %s" % ("placed" if report.bed else "needed")
 		else:
 			tally.text = "%d / %d" % [s.amount,s.goal]
 		if not report.get("reasons",[]).is_empty():

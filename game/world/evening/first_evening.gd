@@ -178,7 +178,7 @@ func _accept(index: int, actor: String, roster: Array, pos: Array, sector: int, 
 		"gather":
 			data.goal = mini(int(m.cap),int(m.base)+roundi(float(m.extra_per_three)*(roster.size()-1)/3.0))
 		"enclosed_cabin": data.goal = 7
-		"fenced_bed": data.goal = 3
+		"fenced_bed": data.goal = 1
 		"lantern_road": data.goal = chain.road.size()
 	if m.has("accept_scaled") and data.goal != int(m.base):
 		_say("bramble",m.accept_scaled,{"goal":str(data.goal)})
@@ -264,10 +264,13 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 			if report.bed and not data.get("bed_praised",false):
 				data.bed_praised = true
 				_say("bramble",[m.bed_placed])
-			goal = 3
-			progress = int(report.bed)+int(report.closed)+int(report.gate)
+			# Nick 2026-12-10: the mission is the bed. Fences and gates are the
+			# family's own choice, so only a missing bed is reported.
+			report = {"bed":report.bed,"spots":[],"reasons":[] if report.bed else ["Build a garden bed inside the village."]}
+			goal = 1
+			progress = int(report.bed)
 		"lantern_road":
-			if verb != "mission_check" and info.get("piece") != "lantern":
+			if verb != "mission_check" and info.get("piece") not in ["lantern","hanging_lantern"]:
 				return
 			var markers := road()
 			var off_marker := -1

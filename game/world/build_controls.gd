@@ -395,6 +395,12 @@ func _physics_process(delta: float) -> void:
 		plan = Fence.upgrade(anchor)
 		replacing = target
 	else:
+		var snapped := NetTransport.lantern_snap(selected,aim)
+		if snapped.is_finite():
+			aim = snapped
+			support_target = ""
+			target = ""
+			face_normal = Vector3.UP
 		plan = Placement.resolve(selected,aim,preview_rotation,support_target if item else target,
 			face_normal,NetTransport.registry,get_world_3d().direct_space_state)
 	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan),player.stable_id,replacing)
@@ -405,6 +411,8 @@ func _physics_process(delta: float) -> void:
 	support_view.visible = ghost.visible
 	if Time.get_ticks_msec() >= _warning_until:
 		var caption: String = Rules.catalog.pieces[selected].label if reason.is_empty() else reason
+		if reason=="" and NetTransport.lantern_snap(selected,aim).is_finite():
+			caption = "Post lantern (snaps to the road marker)"
 		if replacing!="" and reason=="":
 			caption = "Replace fence with gate (fence refunded)"
 		if held_time > 0:

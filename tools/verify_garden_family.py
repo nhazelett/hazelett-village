@@ -34,7 +34,7 @@ def run(family):
         family.step("garden_line", seat=(2, 3, 4, 1)[side], side=side)
         count = len(state["pieces"])
         state = settle(family, lambda s: len(s["pieces"]) > count)
-        assert state["stage"] == 2
+        assert state["stage"] == 3
     family.step("garden_gate", seat=3, aim=[-8, 7])
     final = settle(family, lambda s: s["stage"] == 3)
     assert len(final["pieces"]) == len(state["pieces"])

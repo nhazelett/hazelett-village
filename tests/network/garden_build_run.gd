@@ -75,7 +75,7 @@ func swap(id: String) -> void:
 
 # Optional private playtest fixture, copied into the isolated profile by the runner.
 func finish_existing() -> void:
-	expect(NetTransport.evening.data.index==2,"Expected saved active garden mission")
+	expect(NetTransport.evening.data.index>=2,"Expected the saved garden mission or later")
 	var original := {}
 	for id: String in world.objects:
 		if world.objects[id].kind=="building":
@@ -162,6 +162,7 @@ func fresh_garden() -> void:
 	if not world.objects.has(last_id) or world.objects[last_id].get("piece")!="garden_bed":
 		expect(false,"Could not plant bed")
 		return
+	expect(NetTransport.evening.data.index==3,"The bed alone should finish the garden")
 	var corners := Fence.guide(world.objects[last_id],world)
 	view.queue.clear()
 	view.bubble.hide()
@@ -193,7 +194,6 @@ func fresh_garden() -> void:
 					if delta<distance:
 						distance = delta
 						first = id
-	expect(NetTransport.evening.data.index==2,"Ungated garden passed")
 	swap(first)
 	expect(NetTransport.evening.data.index==3,"Completed garden failed")
 	view.queue.clear()

@@ -639,6 +639,11 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 				event.details.refund = anchor.paid
 				event.details.stockpile = Build.balance(Build.balance(gathering.stockpile,anchor.paid,true),paid,false)
 	elif action == "place":
+		var snapped := lantern_snap(piece,aim)
+		if snapped.is_finite():
+			aim = snapped
+			target = ""
+			normal = Vector3.UP
 		if not Build.catalog.pieces.has(piece) or origin.distance_to(aim) > Build.REACH+2:
 			return
 		if not Build.is_item(piece) and not target.is_empty() and (anchor.get("kind") != "building" or Build.point(anchor).distance_to(aim) > 4.5):
@@ -1083,6 +1088,35 @@ func evening_roster() -> Array:
 	for body in _bodies.values():
 		roster.append(body.stable_id)
 	return roster
+
+# Nick 2026-12-10 couldn't find the 3 m spots by eye. During the lantern
+# mission a post lantern aimed within LANTERN_SNAP of an unlit road marker
+# snaps to a spot one metre from it. Re-snapping a snapped point returns the
+# same point, so the client preview and the host agree.
+const LANTERN_SNAP := 6.0
+
+func lantern_snap(piece: String, aim: Vector3) -> Vector3:
+	if piece != "lantern" or not evening or not evening.sites_ready() or int(evening.data.get("index",0)) != 3:
+		return Vector3.INF
+	var markers: Array = evening.road()
+	var lit: Array = evening.data.get("lit",[])
+	var best := -1
+	var nearest := LANTERN_SNAP
+	for i in markers.size():
+		if lit.has(i):
+			continue
+		var m := Vector2(markers[i][0],markers[i][1])
+		var d := m.distance_to(Vector2(aim.x,aim.z))
+		if d < nearest:
+			nearest = d
+			best = i
+	if best < 0:
+		return Vector3.INF
+	var center := Vector2(markers[best][0],markers[best][1])
+	var dir := Vector2(aim.x,aim.z)-center
+	dir = Vector2.RIGHT if dir.length() < .2 else dir.normalized()
+	var spot := center+dir
+	return Vector3(spot.x,Build.Ground.height_at(spot.x,spot.y),spot.y)
 
 func road_permit(plan: Dictionary) -> bool:
 	return plan.piece == "lantern" and evening.sites_ready() and int(evening.data.index) >= 3 and Evening.Home.marker_index(

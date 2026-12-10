@@ -64,7 +64,7 @@ func test_catalog_scaling_acceptance_and_idle() -> void:
 		assert_eq(story.data.first_wood,"nick")
 		assert_eq(story.rows.filter(func(r):return r.verb=="mission_completed").size(),1 if n==8 else 0)
 
-func test_whole_story_checks_enclosure_gate_and_unique_markers() -> void:
+func test_whole_story_needs_only_a_bed_and_unique_markers() -> void:
 	var base := Vector3(10,.4,8)
 	place("floor",base)
 	talk()
@@ -78,15 +78,10 @@ func test_whole_story_checks_enclosure_gate_and_unique_markers() -> void:
 	assert_eq(story.data.index,2,"The existing floor counts as soon as the cabin is complete")
 	assert_almost_eq(Registry.Build.point({"pos":story.data.spawn}),base+Vector3.UP*.94,Vector3.ONE*.001)
 	var garden := Story.Home.point([19,10])
+	place("fence",garden+Vector3.LEFT*3,PI/2)
+	assert_eq(story.data.index,2,"A fence alone is not a garden")
+	# Nick 2026-12-10: no fence or gate is required, just the bed.
 	place("garden_bed",garden)
-	place("gate",garden+Vector3.RIGHT*4,PI/2)
-	place("fence",garden+Vector3.LEFT,PI/2)
-	place("fence",garden+Vector3.RIGHT,PI/2)
-	place("fence",garden+Vector3.FORWARD)
-	var fourth := place("fence",garden+Vector3.BACK)
-	assert_eq(story.data.index,2,"Four rails alone do not give the seed pouch")
-	remove_piece(fourth)
-	place("gate",garden+Vector3.BACK)
 	assert_eq(story.data.index,3)
 	assert_eq(story.data.people.nick.items.seed_pouch,1)
 	var first := Story.Home.point(Story.chain.road[0])
@@ -406,3 +401,24 @@ func safe_cleanup(folder: String) -> void:
 	for name in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(name))
 	DirAccess.remove_absolute(folder)
+
+func test_post_lanterns_snap_beside_the_nearest_unlit_road_marker() -> void:
+	var saved = NetTransport.evening
+	NetTransport.evening = story
+	story.data.index = 3
+	var road: Array = story.road()
+	var m := Vector2(road[0][0],road[0][1])
+	# Nick's playtest: lanterns 4 to 5 m from marker 1 now snap beside it.
+	var snapped: Vector3 = NetTransport.lantern_snap("lantern",Vector3(m.x-4,0,m.y))
+	assert_true(snapped.is_finite())
+	assert_almost_eq(Vector2(snapped.x,snapped.z).distance_to(m),1.0,.001)
+	assert_lt(Story.Home.point(road[0]).distance_to(snapped),Story.chain.marker_radius)
+	assert_eq(NetTransport.lantern_snap("lantern",snapped),snapped,"Snapping is stable for the host")
+	assert_false(NetTransport.lantern_snap("lantern",Vector3(m.x+30,0,m.y+30)).is_finite())
+	assert_false(NetTransport.lantern_snap("pillar",Vector3(m.x-4,0,m.y)).is_finite())
+	story.data.lit = [0]
+	var next: Vector3 = NetTransport.lantern_snap("lantern",Vector3(m.x-4,0,m.y))
+	assert_false(next.is_finite(),"A lit marker no longer pulls lanterns")
+	story.data.index = 2
+	assert_false(NetTransport.lantern_snap("lantern",Vector3(m.x-4,0,m.y)).is_finite())
+	NetTransport.evening = saved
