@@ -155,3 +155,22 @@ Nick designed Coralad (Corey's in-game lumberjack) in the Meshy Agent (posed, ax
 | weapons/coralad_axe.glb | Coralad's felling axe, ash handle, worn steel head | 1,596 | none | 01a2600a-a8fd-77d6-85c1-552e29d18d1b |
 
 **Coralad's role (Nick, decided):** once unlocked he ALWAYS carries his axe (attach to right hand; rest on shoulder when idle/walking) and wanders the land chopping trees, delivering wood to the community stockpile so players never have to grind wood. Textures: body 2k JPEG, axe 1k JPEG. Scale: Coralad ~1.8 m, axe ~0.9 m long.
+
+## Nick's batch 2 (2026-12-10): magic test objects, Bitten Moon, sky whales, Naming Pavilion
+
+All made by Nick in the Meshy 3D Agent (meshy-7.1 high-poly), then remeshed by Claude with `remesh_model` (texture kept) and textures re-encoded to JPEG (1k; pavilion 2k). PBR: base color + normal + metal/rough. Contact sheet: `art/meshy/nick_batch_2.png`.
+
+| File | What | Tris | Agent model -> remesh task |
+|---|---|---|---|
+| magic/test_match.glb | Ambrose test object: oversized match, ember cracks in the head (Destruction hint) | 800 | 600f94b9-b372-41fa-a1b9-d0e03cc164c7 -> 01a26081-d8f1-700c-821b-e3fdce9cedba |
+| magic/test_whistle.glb | Ambrose test object: sleeping-fox bone whistle on cord (Summoning hint) | 1,500 | b0fbcef7-f9a0-4572-b5b3-84b8679f5eac -> 01a26081-db63-7680-adff-eec8d2c0d898 |
+| magic/test_seed.glb | Ambrose test object: spiral seed with a sprout (Wild hint) | 1,200 | 43c3544e-7ec4-4add-8a5f-2ddd25a46a0b -> 01a26081-dcdb-7394-8530-f451ac3b156f |
+| magic/test_candle.glb | Ambrose test object: crooked candle, wax drips run sideways/up (Trickery hint); unlit, add flame in code | 1,500 | 58370c9f-c895-466e-887d-cb82d046b29b -> 01a26081-df0b-76d2-a381-976f2f6da16a |
+| decor/bitten_moon_charm.glb | Bitten Moon folk charm: carved crescent with a bite, sleepy eye, twine, bell, flowers | 1,526 | ad8c3099-888e-4f92-9933-67399c7f68e8 -> 01a26081-e0a4-77f3-af48-9b01c7412ab9 |
+| creatures/sky_whale.glb | Sky whale (day wonder), static: swim via shader body wave + fin flap, slow drift | 4,000 | ffd5746d-7fa1-4cf9-887d-d4c09e82ec30 -> 01a26081-e239-71da-b314-da0de562b3ec |
+| creatures/sky_whale_calf.glb | Sky whale calf, swims beside the adult | 3,000 | 066b9671-df4e-4600-a336-92414b9f174f -> 01a26081-e473-774e-b5b8-64920c719b1e |
+| buildings/naming_pavilion.glb | Naming Pavilion: stone dais w/ steps + brass ring, 7 job pillars w/ emblems & banners, shingle roof, cupola, bell. Ceremonies (Naming Ceremony S6, specialty pick, festivals, Mayor announcements). Place on a reserved town-center lot | 20,000 | d522b883-0f36-4d5e-a631-fbe0931f7822 -> 01a26081-e66b-767f-b51d-c0f3ab6cfc6a |
+
+Scale: match ~0.3 m, whistle ~0.12 m, seed ~0.08 m, candle ~0.18 m, moon charm ~0.25 m; sky whale ~25 m long, calf ~8 m; pavilion ~12 m across, ~10 m tall.
+
+Lore notes: the Bitten Moon (sky moon has a bite out of it; villagers each tell a different tale, never answered). Ambrose's four objects secretly pick the player's magic school; he never says "magic" before the reveal.
