@@ -6,6 +6,7 @@ Play 4 Local.bat opens four windows. Player 1 hosts the family world.
 Play 2 Local.bat opens two windows for a smaller game.
 Join Local.bat opens the next free player window, up to eight players. If Player 3 leaves a full game, this brings Player 3 back where they stood.
 Open Logs.bat opens the newest session folder and selects latest-session.zip.
+Try Sharper Graphics.bat starts the game with a sharper graphics mode, as a test. Tell Claude if it looks better and stays smooth.
 Update Game.bat installs the newest Windows build from Downloads. The first time, extract the ZIP and run Update Game from the extracted folder. Leave the ZIP in Downloads. Next time, just download the new ZIP and use the Update Game desktop shortcut. It keeps your game in Documents\Hazelett Village\Game.
 
 To play on separate PCs, everyone signs in to Steam and opens Hazelett Village.exe.

@@ -12,19 +12,40 @@ func _ready() -> void:
 	# Resume the decorative sequence after the original M1 pine and boulder placements.
 	rng.seed = 140173
 	rng.state = -3578249051863976533
-	var rock := Shapes.boulder()
-	var grass: Array[Transform3D] = []
-	var gravel: Array[Transform3D] = []
-	for i in 2700:
-		var p := Vector2(rng.randf_range(-30,30), rng.randf_range(-30,30))
-		var path := absf(p.x - 1.8 * sin(p.y * 0.18) - 0.2 * p.y)
-		if p.length() < 2.8 or path < 0.8:
-			if i % 3 == 0:
-				gravel.append(_placement(p, rng.randf_range(0.08,0.22)))
-		else:
-			grass.append(_placement(p, rng.randf_range(0.55,1.18)))
-	_batch(Shapes.tuft(), grass)
-	_batch(rock, gravel)
+	# A10 (Nick): no decorative stones that can't be picked up; plants cover the
+	# whole village and stay off the wagon road and the Hearth clearing.
+	var road := PackedVector2Array()
+	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/chains/bramble.json"))
+	for pair: Array in chain.get("track",[]):
+		road.append(Vector2(pair[0],pair[1]))
+	# A10b: lush clumps, wildflower clumps in drifts, ferns near the tree line.
+	var kinds := {
+		"grass_a": Shapes.grass_clump(11), "grass_b": Shapes.grass_clump(29),
+		"daisy": Shapes.flower_clump(5, Color("#f4f1e6")), "buttercup": Shapes.flower_clump(7, Color("#f5cc3a")),
+		"bluebell": Shapes.flower_clump(9, Color("#8c7be0")), "fern": Shapes.fern(3)}
+	var places := {}
+	for key in kinds:
+		places[key] = [] as Array[Transform3D]
+	var sway := ShaderMaterial.new()
+	sway.shader = preload("res://world/sky/grass_sway.gdshader")
+	for i in 11000:
+		var p := Vector2(rng.randf_range(-62,62), rng.randf_range(-62,62))
+		var s := rng.randf_range(0.8,1.5)
+		var pick := rng.randf()
+		if p.length() < 4.6 or Ground.on_path(p.x,p.y,road,1.5):
+			continue
+		# Flowers gather in drifts instead of sprinkling evenly.
+		var drift := sin(p.x*.11+1.3)*cos(p.y*.09-.4)
+		var key := "grass_a" if pick < .5 else "grass_b"
+		if drift > .3 and pick < .5:
+			key = ["daisy","buttercup","bluebell"][int(absf(p.x*.07+p.y*.05))%3]
+		elif p.length() > 34 and pick > .86:
+			key = "fern"
+		places[key].append(_placement(p, s))
+	for key in kinds:
+		var mesh: ArrayMesh = kinds[key]
+		mesh.surface_set_material(0, sway)
+		_batch(mesh, places[key])
 	_backdrop()
 
 
@@ -79,26 +100,5 @@ func refresh_scatter(world, at := Vector3.INF) -> void:
 				entry.batch.set_instance_transform(entry.index,transform)
 
 func _backdrop() -> void:
-	var st := Shapes.surface()
-	for layer in 2:
-		var bases: Array[Vector3] = []
-		var slopes: Array[Vector3] = []
-		var peaks: Array[Vector3] = []
-		for i in 72:
-			var a := TAU * i / 72.0
-			var dir := Vector3(sin(a), 0, cos(a))
-			var radius := 115.0 + layer * 42.0
-			var h := 9.0 + layer * 7.0 + 6.0 * sin(a * 5.0 + layer) + 3.0 * cos(a * 11.0) + rng.randf_range(-2,2)
-			bases.append(dir * 82.0 - Vector3.UP * 3)
-			slopes.append(dir * (radius - 8.0) + Vector3.UP * h * 0.36)
-			peaks.append(dir * radius + Vector3.UP * h)
-		var tint := Color("#464859") if layer == 0 else Color("#66647a")
-		for i in 72:
-			var j := (i + 1) % 72
-			Shapes.facet(st, bases[i], bases[j], slopes[j], -bases[i], tint.darkened(0.22))
-			Shapes.facet(st, bases[i], slopes[j], slopes[i], -bases[i], tint)
-			Shapes.facet(st, slopes[i], slopes[j], peaks[i], -slopes[i], tint)
-			Shapes.facet(st, slopes[j], peaks[j], peaks[i], -slopes[i], tint.lightened(0.06))
-	var hills := MeshInstance3D.new()
-	hills.mesh = Shapes.finish(st)
-	add_child(hills)
+	# Mountains and clouds live in sky_dressing.gd (A8) so the sky driver can tint them.
+	add_child(preload("res://world/sky/sky_dressing.gd").new())

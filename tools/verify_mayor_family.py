@@ -43,6 +43,10 @@ class Family:
         while not all(path.exists() for path in reports):
             if time.monotonic() > deadline or any(p.poll() is not None for p in self.procs):
                 missing = [p.name for p in reports if not p.exists()]
+                for log in sorted(self.commands.glob("instance-*.log")):
+                    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+                    print(f"--- tail of {log.name} ---")
+                    print("\n".join(lines[-25:]))
                 raise RuntimeError(f"{self.commands.name} {action}: missing {missing}; see instance logs")
             time.sleep(.06)
         return [read(path) for path in reports]

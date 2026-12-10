@@ -424,11 +424,12 @@ func test_post_lanterns_snap_beside_the_nearest_unlit_road_marker() -> void:
 	NetTransport.evening = saved
 
 func test_road_lantern_inside_a_reserved_lot_is_allowed_during_the_mission() -> void:
-	# Nick's playtest: road marker 1 sits inside the reserved shop lot.
+	# Nick's playtest: a road marker sat inside a reserved lot. Lots moved, but
+	# mission road lanterns still pass any town reservation.
 	var saved = NetTransport.evening
 	NetTransport.evening = story
-	world.town = {"welcomed":false,"claims":{},"stones":[]}
-	var marker := Story.Home.point(story.road()[0])
+	world.town = {"welcomed":true,"claims":{},"stones":["clearing"]}
+	var marker := Story.Home.point(story.road()[2])
 	var spot: Vector3 = marker+Vector3(1,0,0)
 	spot.y = Registry.Build.Ground.height_at(spot.x,spot.z)
 	var plan := {"piece":"lantern","pos":[spot.x,spot.y,spot.z],"yaw":0.0,"error":"","level":0}

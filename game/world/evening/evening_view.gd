@@ -6,7 +6,10 @@ const Musician = preload("res://world/evening/musician.gd")
 const MorningView = preload("res://world/evening/morning_view.gd")
 var morning: MorningView
 var _town_layout := ""
-var _daylight := -1
+const SkyDriver = preload("res://world/sky/sky_driver.gd")
+var sky := SkyDriver.new()
+var ambience := preload("res://world/sky/ambience.gd").new()
+var life := preload("res://world/sky/ambient_life.gd").new()
 const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
@@ -103,6 +106,10 @@ func set_stage(world: Node3D) -> void:
 	if light:
 		light.environment = light.environment.duplicate()
 		_night_env = light.environment
+	add_child(sky)
+	sky.setup(_night_env,_sun)
+	add_child(ambience)
+	add_child(life)
 	NetTransport.evening_changed.connect(changed)
 	refresh()
 
@@ -235,14 +242,6 @@ func refresh() -> void:
 			objective.text = " ".join(report.reasons)
 	if last_stage != int(s.index):
 		last_stage = int(s.index)
-		if _sun:
-			_sun.light_energy = .26 if last_stage >= 3 else .56
-			_sun.light_color = Color("#acafcb") if last_stage >= 3 else Color(.98,.80,.72)
-		if _night_env:
-			_night_env.ambient_light_color = Color("#8792b6") if last_stage >= 3 else Color(.76,.75,.85)
-			_night_env.background_energy_multiplier = .37 if last_stage >= 3 else 1.0
-			_night_env.ambient_light_energy = .40 if last_stage >= 3 else .59
-			_night_env.fog_light_color = Color("#454557") if last_stage >= 3 else Color(.42,.43,.55)
 	for marker in markers.get_children():
 		if marker.has_meta("marker"):
 			marker.get_node("Glow").visible = s.index == 3 and not s.lit.has(marker.get_meta("marker"))
@@ -380,34 +379,17 @@ func _build_trail() -> void:
 	route.reverse()
 	for pair: Array in route:
 		trail.add_point(Home.point(pair))
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var distance := trail.get_baked_length()
 	var steps := ceili(distance*2)
-	var previous := []
+	# A10: the road is painted by the meadow ground shader (soft edges, ruts)
+	# instead of a flat dirt strip mesh.
+	var road := PackedVector2Array()
 	for i in steps+1:
-		var d := distance*i/steps
-		var p := trail.sample_baked(d)
-		var forward := trail.sample_baked(minf(distance,d+.18))-trail.sample_baked(maxf(0,d-.18))
-		var across := forward.cross(Vector3.UP).normalized()
-		var row := []
-		for lane: float in [-1.0,0.0,1.0]:
-			var v := p + across*lane*(1.30+.10*sin(d*1.3))
-			v.y = Home.Build.Ground.height_at(v.x,v.z)+.029
-			row.append(v)
-		if i:
-			for j in 2:
-				for v: Vector3 in [previous[j],row[j+1],row[j],previous[j],previous[j+1],row[j+1]]:
-					surface.add_vertex(v)
-		previous = row
-	surface.generate_normals()
-	var dirt := Props.material("786345").duplicate() as StandardMaterial3D
-	dirt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var path := MeshInstance3D.new()
-	path.mesh = surface.commit()
-	path.material_override = dirt
-	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(path)
+		var q := trail.sample_baked(distance*i/steps)
+		if road.is_empty() or road[-1].distance_to(Vector2(q.x,q.z)) > 4.0 or i == steps:
+			road.append(Vector2(q.x,q.z))
+	road.append(Vector2(2.6,1.6)) # on into the Hearth clearing
+	Home.Build.Ground.set_paths(road)
 
 func _road() -> void:
 	for i in NetTransport.evening.road().size():
@@ -568,6 +550,7 @@ func _process(delta: float) -> void:
 		return
 	var state: Dictionary = NetTransport.evening.data
 	var clock := NetTransport.evening_time()
+	_update_sky(state,clock,delta)
 	band.update(state.flags,clock)
 	if band.active != _last_song or (not arriving and not _pose_play and band.active != ""):
 		_last_song = band.active
@@ -577,16 +560,6 @@ func _process(delta: float) -> void:
 	if arriving:
 		_cinema(clock-float(state.flags.wagon_arrived))
 	if morning:
-		var is_night := Story.Morning.night(state.town,clock)
-		if int(is_night) != _daylight:
-			_daylight = int(is_night)
-			if _sun:
-				_sun.light_energy = .22 if is_night else .88
-				_sun.light_color = Color("#9da9cf") if is_night else Color("#ffe5bb")
-			if _night_env:
-				_night_env.ambient_light_energy = .45 if is_night else .81
-				_night_env.background_energy_multiplier = .40 if is_night else .95
-				_night_env.fog_light_color = Color("#47485c") if is_night else Color("#a3a6a0")
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
 	bubble_time -= delta
 	if bubble_time <= 0:
@@ -629,3 +602,17 @@ func _process(delta: float) -> void:
 		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
 		prompt.text = ""
+
+func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
+	# Dusk until the lanterns, then night; after the Mayor's morning, the full day/night cycle.
+	var target: Dictionary
+	if state.get("town",{}).get("welcomed",false):
+		target = SkyDriver.look(clock-float(state.town.start))
+	elif last_stage >= 3:
+		target = SkyDriver.night_look(clock)
+	else:
+		target = SkyDriver.dusk_look()
+	sky.apply(target,delta,clock)
+	ambience.set_night(float(sky.current.get("night",0.0)))
+	var me := get_tree().get_first_node_in_group("local_player") as Node3D
+	life.update(me.global_position if me else Vector3.ZERO,float(sky.current.get("night",0.0)))

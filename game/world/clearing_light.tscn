@@ -1,6 +1,6 @@
 [gd_scene load_steps=5 format=3]
 
-[ext_resource type="Shader" path="res://world/dusk.gdshader" id="5"]
+[ext_resource type="Shader" path="res://world/sky/hearth_sky.gdshader" id="5"]
 
 [sub_resource type="ShaderMaterial" id="sky_mat"]
 shader = ExtResource("5")
@@ -20,6 +20,18 @@ fog_sky_affect = 0.04
 fog_depth_begin = 14.0
 fog_depth_end = 77.0
 fog_depth_curve = 1.2
+tonemap_mode = 2
+tonemap_white = 6.0
+glow_enabled = true
+glow_intensity = 0.4
+glow_strength = 0.9
+glow_bloom = 0.04
+glow_blend_mode = 1
+glow_hdr_threshold = 1.15
+adjustment_enabled = true
+adjustment_brightness = 1.0
+adjustment_contrast = 1.06
+adjustment_saturation = 1.08
 
 [node name="ClearingLight" type="Node3D"]
 

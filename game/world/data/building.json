@@ -18,16 +18,20 @@
       {
         "name": "Town hall",
         "bounds": [
-          -13,
-          -13,
-          -5,
+          38,
+          -14,
+          46,
           -7
         ]
       }
     ]
   },
   "support_materials": {
-    "wood": {"stone":"81786c", "log":"725137", "brace":"886443"}
+    "wood": {
+      "stone": "81786c",
+      "log": "725137",
+      "brace": "886443"
+    }
   },
   "pieces": {
     "floor": {
