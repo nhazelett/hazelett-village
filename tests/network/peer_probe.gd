@@ -74,11 +74,16 @@ func online_name(instance: int) -> String:
 	return "Village Guest" if instance in [2, 3] else "Steam Camper %d" % instance
 
 
+func confirm_first_card(menu: Node) -> void:
+	if menu.panels.page=="card":
+		menu.panels.apply_card.pressed.emit()
+
 func _start_online() -> void:
 	NetTransport.hosted.connect(record.bind("entered"), CONNECT_ONE_SHOT)
 	NetTransport.joined.connect(record.bind("entered"), CONNECT_ONE_SHOT)
 	if SessionLog.arguments.invite_lobby:
 		# The normal startup path has already read +connect_lobby.
+		confirm_first_card(get_parent())
 		return
 	var menu := get_parent()
 	var select: OptionButton = menu.get_node("%Transport")
@@ -88,6 +93,7 @@ func _start_online() -> void:
 	menu._slot = 1
 	if slot == 1:
 		menu.get_node("%Host").pressed.emit()
+		confirm_first_card(menu)
 	elif slot == 2:
 		var field := menu.get_node("%PlayerName") as LineEdit
 		var expected := "Steam Camper 2" if phase == "roster" else online_name(2)
@@ -98,6 +104,7 @@ func _start_online() -> void:
 		if phase == "roster":
 			field.text = online_name(2)
 		menu.get_node("%Join").pressed.emit()
+		confirm_first_card(menu)
 		await NetTransport.online_worlds
 		var list := menu.get_node("%WorldList")
 		if list.get_child_count() != 1 or list.get_child(0).text != "Steam Camper 1's world":
@@ -107,8 +114,18 @@ func _start_online() -> void:
 		list.get_child(0).pressed.emit()
 	elif slot == 3:
 		NetTransport._steam.join_requested.emit(TestSteam.LOBBY, TestSteam.HOST_ID)
+		await accept_invitation_card(menu)
 	else:
 		NetTransport._steam.join_game_requested.emit(TestSteam.HOST_ID, "+connect_lobby %d" % TestSteam.LOBBY)
+		await accept_invitation_card(menu)
+
+
+func accept_invitation_card(menu: Node) -> void:
+	# Steam verifies the inviter before the production menu opens a first-time card.
+	if not menu._card_ready and not menu.panels.visible:
+		await menu.panels.visibility_changed
+		await get_tree().process_frame
+	confirm_first_card(menu)
 
 
 func _ready() -> void:

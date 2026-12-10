@@ -52,6 +52,11 @@ func run() -> void:
 	select.select(0)
 	select.item_selected.emit(0)
 	scene.get_node("%Host").pressed.emit()
+	if scene.panels.page!="card":
+		push_error("First play must offer the player card")
+		quit(1)
+		return
+	scene.panels.apply_card.pressed.emit()
 	if not scene.get_node("World").visible or not scene.multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		push_error("Local host did not start after Steam was unavailable.")
 		quit(1)

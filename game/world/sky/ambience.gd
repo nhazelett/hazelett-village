@@ -11,6 +11,8 @@ var night := AudioStreamPlayer.new()
 var level_db := -12.0
 
 func _ready() -> void:
+	day.bus = &"Effects"
+	night.bus = &"Effects"
 	for p: AudioStreamPlayer in [day,night]:
 		add_child(p)
 		p.volume_db = -80

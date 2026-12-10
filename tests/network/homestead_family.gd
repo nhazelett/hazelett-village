@@ -8,6 +8,18 @@ var seat := 0
 var busy := false
 var denial := ""
 
+func _enter_tree() -> void:
+	# Seed a saved card for a real first connection in the front-door regression.
+	if OS.get_environment("HV_FAMILY_CARD")=="1":
+		var prefs := preload("res://ui/preferences.gd").new()
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--instance="):
+				var slot := int(arg.get_slice("=",1))
+				prefs.load_file("user://front-door-%d.cfg"%slot)
+				if not prefs.load_card("player-%d"%slot).ready:
+					prefs.save_card("Camper %d"%slot,1)
+		prefs.free()
+
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--instance="):
@@ -34,6 +46,15 @@ func apply(command: Dictionary) -> void:
 	var body = NetTransport._bodies[NetTransport._local_peer]
 	var extra := {}
 	match str(command.action):
+		"cards":
+			var roster := {}
+			for player in NetTransport._bodies.values():
+				roster[player.stable_id] = [player.player_name,player.color.to_html(false)]
+			extra = {"roster":roster,"first":body.first_visit,"note":$Session.notice.text}
+		"edit_card":
+			if command.seat==seat:
+				Preferences.save_card(command.label,command.shade)
+				NetTransport.edit_card(command.label,command.shade)
 		"inspect":
 			var candidates := {}
 			for id: String in Town.plots(town):

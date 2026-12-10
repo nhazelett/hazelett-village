@@ -10,6 +10,17 @@ const PICKUP_HINTS := {"fallen_stick":"E · Pick up fallen stick", "loose_stone"
 const EveningView = preload("res://world/evening/evening_view.gd")
 var evening_view: EveningView
 var construction := preload("res://world/build_controls.gd").new()
+const Styling = preload("res://ui/village_theme.gd")
+const TitleClearing = preload("res://ui/title_clearing.gd")
+var title_camera: Camera3D
+@onready var panels = $Overlay/FrontPanels
+var hint := preload("res://ui/controls_hint.gd").new()
+var identity_label := Label.new()
+var _pending := Callable()
+var _card_ready := false
+var _entered_id := ""
+var _color_note := ""
+var _color_note_until := 0
 var _sector_number := -1
 var _slot: int
 var _prefs_path := ""
@@ -18,14 +29,16 @@ var _last_departure := ""
 var _invite_id := 0
 signal leave_finished
 var _leaving := false
+var _quitting := false
 
 
 func _ready() -> void:
 	add_child(construction)
+	_setup_front()
 	get_tree().auto_accept_quit = false
 	%Version.text = SessionLog.build_label
 	_slot = SessionLog.arguments.instance
-	name_field.focus_exited.connect(_remember_name)
+
 	NetTransport.bind_world($World/Spawner, $World/Players)
 	NetTransport.object_event.connect($World/Objects.on_event)
 	NetTransport.object_event.connect(func(row: Dictionary):
@@ -47,9 +60,9 @@ func _ready() -> void:
 	%FreshWorld.pressed.connect(func():
 		if menu.visible and NetTransport.state == NetTransport.State.IDLE:
 			%ConfirmFresh.popup_centered())
-	%ConfirmFresh.confirmed.connect(_host.bind(true))
-	%Host.pressed.connect(_host)
-	%Join.pressed.connect(_join.bind(false))
+	%ConfirmFresh.confirmed.connect(_begin.bind(_host.bind(true)))
+	%Host.pressed.connect(_begin.bind(_host))
+	%Join.pressed.connect(_begin.bind(_join.bind(false)))
 	%Quit.pressed.connect(_quit)
 	%CabinGallery.pressed.connect(func(): get_tree().change_scene_to_file("res://art/gallery/cabin_gallery.tscn"))
 	%Leave.pressed.connect(_leave)
@@ -64,23 +77,24 @@ func _ready() -> void:
 				add_child(check)
 	if SessionLog.arguments.autojoin:
 		_load_name(false)
-		if _slot == 1:
-			_host()
+		var launch := _host if _slot == 1 else _join.bind(true)
+		if DisplayServer.get_name() == "headless":
+			launch.call()
 		else:
-			_join(true)
+			_begin(launch)
 	else:
-		%Transport.select(1)
-		_select_transport(1)
+		var start_online := not NetTransport.online_persona().is_empty() or SessionLog.arguments.steam_host or SessionLog.arguments.invite_lobby or not SessionLog.arguments.steam_join.is_empty()
+		%Transport.select(1 if start_online else 0)
+		_select_transport(%Transport.selected)
 		if SessionLog.arguments.steam_host:
-			_host()
+			_begin(_host)
 		elif SessionLog.arguments.invite_lobby:
 			_enter_lobby(SessionLog.arguments.invite_lobby)
 		elif not SessionLog.arguments.steam_join.is_empty():
-			_remember_name()
-			_busy("Checking your friend’s world…")
-			NetTransport.join(SessionLog.arguments.steam_join, name_field.text, _slot, false, true)
+			_begin(_join_steam_address)
 		else:
 			NetTransport.listen_for_invites()
+			_title_view()
 
 
 func _load_name(use_steam: bool) -> void:
@@ -90,7 +104,10 @@ func _load_name(use_steam: bool) -> void:
 		var persona := NetTransport.online_persona()
 		if not persona.is_empty():
 			fallback = persona
-		path = "user://steam-%d.cfg" % NetTransport.steam_id if NetTransport.steam_id > 0 else ""
+		if not persona.is_empty() and NetTransport.steam_id>0:
+			path = "user://steam-%d.cfg" % NetTransport.steam_id
+	var card := Preferences.load_card(path.get_file().get_basename())
+	_card_ready = card.ready
 	if path == _prefs_path and fallback == _default_name:
 		return
 	# Keep an edit made while Steam was starting, or while its persona changed.
@@ -98,9 +115,11 @@ func _load_name(use_steam: bool) -> void:
 	var keep_edit := (path == _prefs_path or (_prefs_path.is_empty() and use_steam)) and edited != _default_name
 	_prefs_path = path
 	_default_name = fallback
-	var preferred := ""
+	var preferred: String = card.name
+	if use_steam and Preferences.config.get_value(Preferences.card_key,"follow_persona",false):
+		preferred = ""
 	var config := ConfigFile.new()
-	if not path.is_empty() and config.load(path) == OK:
+	if not card.ready and not path.is_empty() and config.load(path) == OK:
 		preferred = config.get_value("player", "name", "")
 	if keep_edit:
 		preferred = edited
@@ -126,11 +145,13 @@ func _select_transport(index: int) -> void:
 	address_field.visible = not online
 	%WorldScroll.hide()
 	%Join.text = "Join"
-	%Host.text = "Host Online" if online else "Host"
+	%Host.text = "Play"
 	status.text = ""
 
 
 func _busy(message: String) -> void:
+	%More.disabled = true
+	%Settings.disabled = true
 	%Transport.disabled = true
 	%CabinGallery.disabled = true
 	%FreshWorld.disabled = true
@@ -169,6 +190,7 @@ func _show_worlds(worlds: Dictionary, message: String) -> void:
 	for id: int in worlds:
 		var button := Button.new()
 		button.text = worlds[id]
+		Styling.button(button)
 		button.pressed.connect(_enter_lobby.bind(id))
 		%WorldList.add_child(button)
 	%WorldScroll.visible = not worlds.is_empty()
@@ -179,6 +201,14 @@ func _show_worlds(worlds: Dictionary, message: String) -> void:
 func _enter_lobby(id: int) -> void:
 	%Transport.select(1)
 	_select_transport(1)
+	_begin(_start_lobby.bind(id))
+
+func _join_steam_address() -> void:
+	_remember_name()
+	_busy("Checking your friend’s world…")
+	NetTransport.join(SessionLog.arguments.steam_join,name_field.text,_slot,false,true)
+
+func _start_lobby(id: int) -> void:
 	_remember_name()
 	_busy("Joining your friend’s world…")
 	NetTransport.join_lobby(id, name_field.text, _slot)
@@ -207,6 +237,8 @@ func _online_notice(message: String) -> void:
 
 
 func _enter_world() -> void:
+	_end_title()
+	_entered_id = ""
 	$World/Floor.refresh()
 	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
 	%PickupHint.hide()
@@ -247,18 +279,31 @@ func _show_stockpile() -> void:
 func _process(_delta: float) -> void:
 	if not $HUD.visible or not NetTransport.registry:
 		return
+	if not _color_note.is_empty() and Time.get_ticks_msec()>_color_note_until:
+		if notice.text==_color_note:
+			notice.text = ""
+		_color_note = ""
 	if not evening_view and NetTransport.evening.sites_ready():
 		_start_story_if_clear()
 	var body := get_tree().get_first_node_in_group("local_player") as Node3D
 	if body:
+		if _entered_id!=body.stable_id:
+			_entered_id = body.stable_id
+			_refresh_identity(body.peer_id)
+			hint.start(body.world_stamp,body.stable_id)
+			body.performed.connect(hint.record)
+			if body.first_visit:
+				_welcome(body)
+		if not $Pause.visible:
+			hint.advance(_delta)
 		$World/Objects.set_target(body.gather_target)
 		var target: Dictionary = NetTransport.registry.objects.get(body.gather_target, {})
-		var hint: String = PICKUP_HINTS.get(target.get("kind", ""), "")
+		var pickup_text: String = PICKUP_HINTS.get(target.get("kind", ""), "")
 		if evening_view and NetTransport.nearby_speaker(body.position) != "":
-			hint = ""
-		if %PickupHint.text != hint:
-			%PickupHint.text = hint
-			%PickupHint.visible = not hint.is_empty()
+			pickup_text = ""
+		if %PickupHint.text != pickup_text:
+			%PickupHint.text = pickup_text
+			%PickupHint.visible = not pickup_text.is_empty()
 		var sector := NetTransport.registry.sector_at(body.global_position)
 		var number: int = sector.get("number", 0)
 		if number != _sector_number:
@@ -280,6 +325,11 @@ func _player_returned(_peer: int, id: String, _display_name: String) -> void:
 
 
 func _show_menu(message: String) -> void:
+	hint.persist()
+	hint.hide()
+	hint.identity = ""
+	_entered_id = ""
+	panels.hide()
 	if is_instance_valid(evening_view):
 		evening_view.free()
 		evening_view = null
@@ -292,32 +342,49 @@ func _show_menu(message: String) -> void:
 	%SwitchWorld.hide()
 	%WorldScroll.hide()
 	%Join.text = "Join"
+	%More.disabled = false
+	%Settings.disabled = false
 	%Transport.disabled = false
 	%CabinGallery.disabled = false
 	%FreshWorld.disabled = false
 	%Host.disabled = false
 	%Join.disabled = false
 	status.text = message
+	_title_view()
 
 
 func _input(event: InputEvent) -> void:
-	if is_node_ready() and $World.visible and not $Pause.visible and evening_view:
+	if not is_node_ready():
+		return
+	if panels.visible:
+		if event.is_action_pressed("ui_cancel"):
+			panels.back()
+			get_viewport().set_input_as_handled()
+		return
+	if is_node_ready() and $HUD.visible and not $Pause.visible and evening_view:
 		var body := get_tree().get_first_node_in_group("local_player")
 		if body and (not body.building or (event is InputEventKey and event.keycode == KEY_T)) and evening_view.handle(event, body.position):
+			if event.is_action_pressed("gather_once"):
+				hint.record("gather_once")
 			body.speaker_input_until = evening_view._skip_physics
 			body.cancel_gather()
 			get_viewport().set_input_as_handled()
 			return
-	if is_node_ready() and $World.visible and not $Pause.visible and construction.handle(event):
+	if $HUD.visible and not $Pause.visible and construction.handle(event):
+		if event is InputEventKey and event.physical_keycode==KEY_B and construction.palette.visible:
+			hint.record("build")
 		get_viewport().set_input_as_handled()
 		return
-	if is_node_ready() and $World.visible and event.is_action_pressed("ui_cancel"):
+	if $HUD.visible and event.is_action_pressed("ui_cancel"):
+		if not $Pause.visible:
+			hint.record("menu")
 		_set_paused(not $Pause.visible)
 		get_viewport().set_input_as_handled()
 
 
 func _set_paused(paused: bool) -> void:
 	$Pause.visible = paused
+	$HintLayer.visible = not paused
 	var body := get_tree().get_first_node_in_group("local_player")
 	if body:
 		body.controls_enabled = not paused
@@ -343,7 +410,7 @@ func _release_mouse() -> void:
 
 
 func _update_mouse() -> void:
-	if $World.visible and not $Pause.visible and not construction.palette.visible and get_window().has_focus():
+	if $HUD.visible and not $Pause.visible and not construction.palette.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()
@@ -362,7 +429,8 @@ func _leave() -> void:
 
 
 func _quit() -> void:
-	_remember_name()
+	_quitting = true
+	hint.persist()
 	await _leave()
 	get_tree().quit()
 
@@ -370,3 +438,145 @@ func _quit() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
 		_quit()
+
+func _setup_front() -> void:
+	for node: Button in [%Host,%Join,%Settings,%Quit,%CabinGallery,%FreshWorld,%PauseSettings,%Resume,%Leave,%InviteFriends]:
+		Styling.button(node,node==%Host or node==%Resume)
+	%More.modulate = Styling.GOLD
+	%More.pressed.connect(func():
+		%MoreOptions.visible = not %MoreOptions.visible
+		%Host.get_parent().visible = not %MoreOptions.visible
+		%More.text = "Back  ▴" if %MoreOptions.visible else "More  ▾")
+	%Settings.pressed.connect(panels.open_settings)
+	%PauseSettings.pressed.connect(panels.open_settings)
+	panels.card_saved.connect(_card_saved)
+	panels.closed.connect(func(): _pending = Callable())
+	NetTransport.card_changed.connect(_refresh_identity)
+	$HUD/Messages.add_child(identity_label)
+	$HUD/Messages.move_child(identity_label,0)
+	identity_label.add_theme_constant_override("outline_size",4)
+	$HintLayer.add_child(hint)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint.offset_left = 12
+	hint.offset_bottom = -14
+	Preferences.changed.connect(func(key):
+		if key=="hint" and not _entered_id.is_empty():
+			var body := get_tree().get_first_node_in_group("local_player")
+			if body:
+				hint.start(body.world_stamp,body.stable_id))
+	menu.resized.connect(_size_title)
+	_size_title()
+
+func _size_title() -> void:
+	var scroll: ScrollContainer = $Menu/Scroll
+	var small := menu.size.y<500
+	scroll.offset_left = clampf(menu.size.x*.055,16,84)
+	scroll.offset_right = scroll.offset_left+clampf(menu.size.x*.29,190,310)
+	scroll.offset_top = 7 if small else 18
+	var heading: Label = %Fields.get_node("Heading")
+	heading.add_theme_font_size_override("font_size",46 if small else clampi(int(menu.size.y*.123),60,100))
+	heading.add_theme_constant_override("line_spacing",-22 if small else -35)
+	for control: Button in [%Host,%Join,%Settings,%Quit]:
+		control.custom_minimum_size.y = 32 if small else 42
+
+func _begin(action: Callable) -> void:
+	if NetTransport.state!=NetTransport.State.IDLE:
+		return
+	_load_name(%Transport.selected==1)
+	if _card_ready or (%Transport.selected == 1 and NetTransport.online_persona().is_empty()):
+		action.call()
+		return
+	_pending = action
+	_title_view()
+	panels.open_card(Preferences.requested_color if Preferences.requested_color>0 else _slot)
+
+func _card_saved(label: String,shade: int) -> void:
+	Preferences.save_card(label,shade,_prefs_path.get_file().begins_with("steam-") and label==_default_name)
+	_card_ready = true
+	_remember_name()
+	if $HUD.visible:
+		NetTransport.edit_card(label,shade)
+	elif _pending.is_valid():
+		var next := _pending
+		_pending = Callable()
+		next.call()
+
+func _title_view() -> void:
+	if _quitting or DisplayServer.get_name()=="headless" or not menu.visible:
+		return
+	if title_camera:
+		$World.show()
+		title_camera.make_current()
+		return
+	var sample := preload("res://world/world_registry.gd").new()
+	if not sample.load_layers():
+		return
+	$World/Objects.display(sample)
+	for label in $World/Objects.find_children("*","Label3D",true,false):
+		label.hide()
+	$World.show()
+	title_camera = TitleClearing.new()
+	title_camera.setup($World)
+	_release_mouse()
+
+func _end_title() -> void:
+	if title_camera:
+		title_camera.free()
+		title_camera = null
+	var body := get_tree().get_first_node_in_group("local_player")
+	if body and body.orbit:
+		body.orbit.camera.make_current()
+
+func _refresh_identity(peer: int) -> void:
+	if not NetTransport.is_local_player(peer) or not NetTransport._bodies.has(peer):
+		return
+	var body: Node = NetTransport._bodies[peer]
+	identity_label.text = "●  "+str(body.player_name)
+	identity_label.modulate = body.color.lightened(.25)
+	if body.requested_color>0 and body.color!=NetTransport.Slots.color_for(body.requested_color):
+		var shade := NetTransport.Slots.color_index(body.color.to_html(false))
+		var requested := NetTransport.Slots.color_for(body.requested_color)
+		var taken := false
+		for other in $World/Players.get_children():
+			if other != body and other.color == requested:
+				taken = true
+				break
+		var message := "That color is taken. Your village color is %s." if taken else "Your saved village color is %s."
+		_color_note = message % panels.COLORS[shade-1]
+		_color_note_until = Time.get_ticks_msec()+6500
+		notice.text = _color_note
+	elif notice.text==_color_note:
+		notice.text = ""
+		_color_note = ""
+
+func _welcome(body: Node) -> void:
+	var line := Label3D.new()
+	line.name = "FirstWelcome"
+	line.text = "Welcome to the village, %s."%body.player_name
+	line.modulate = body.color.lightened(.35)
+	line.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	line.no_depth_test = true
+	line.font_size = 42
+	line.pixel_size = .009
+	line.outline_size = 10
+	var hearth := $World/Objects.get_node_or_null("hearth-01")
+	if not hearth:
+		line.free()
+		return
+	hearth.add_child(line)
+	line.position = Vector3.UP * 3.1
+	var arrival := ColorRect.new()
+	$Overlay.add_child(arrival)
+	arrival.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	arrival.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrival.color = Color("#18221ce0")
+	var fade := arrival.create_tween()
+	fade.tween_property(arrival,"modulate:a",0.0,.65)
+	fade.tween_callback(arrival.queue_free)
+	line.modulate.a = 0
+	var welcome := line.create_tween()
+	welcome.tween_property(line,"modulate:a",1.0,.5)
+	welcome.tween_interval(4)
+	welcome.tween_property(line,"modulate:a",0.0,.8)
+	welcome.tween_callback(line.queue_free)

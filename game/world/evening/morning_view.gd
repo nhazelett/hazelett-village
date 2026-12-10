@@ -47,6 +47,7 @@ func _ready() -> void:
 	add_child(bubble)
 	add_child(camera)
 	camera.current = false
+	music.bus = &"Music"
 	add_child(music)
 	music.volume_db = -21
 	var bed: String = Town.catalog.music+".ogg"
@@ -57,6 +58,7 @@ func _sound() -> void:
 	if DisplayServer.get_name()=="headless":
 		return
 	var source := AudioStreamPlayer3D.new()
+	source.bus = &"Effects"
 	add_child(source)
 	source.position = mayor.position
 	source.stream = preload("res://world/camp_sounds.gd").harvest("fall")
