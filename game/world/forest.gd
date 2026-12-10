@@ -10,6 +10,9 @@ var scatter_cells := {}
 var meshes := {}
 var streamed := {}
 var world_state
+var _clearance: Fixtures.Clearance
+var _pins := {}
+var _deeds: Array[Rect2] = []
 var last_cell := Vector2i(1000,1000)
 var poll := 0.0
 var road := PackedVector2Array()
@@ -57,6 +60,8 @@ func _ready() -> void:
 	meshes["bush"] = Nature.bush()
 	_bushes(road)
 	_backdrop()
+	_pins = Ground.pins.duplicate()
+	_deeds = Ground.old_deeds.duplicate()
 
 
 ## A17: painted wild shrubs, thicker toward the tree line. Own seed, so the grass
@@ -106,7 +111,7 @@ func _draw_batch(mesh: Mesh, transforms: Array[Transform3D], parent: Node3D) -> 
 		if not scatter_cells.has(cell):
 			scatter_cells[cell] = []
 		var outer := parent!=self
-		var hidden := outer and world_state!=null and Fixtures.ground_blocked(world_state,pose.origin,area)
+		var hidden := outer and _clearance!=null and _clearance.blocks(area)
 		if hidden:
 			instances.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ZERO),pose.origin))
 		scatter_cells[cell].append({"batch":instances,"index":i,"pose":pose,"area":area,"hidden":hidden,"outer":outer})
@@ -122,6 +127,11 @@ func _draw_batch(mesh: Mesh, transforms: Array[Transform3D], parent: Node3D) -> 
 ## Keep the seeded poses and update just the cells near an edited building.
 func refresh_scatter(world, at := Vector3.INF) -> void:
 	world_state = world
+	var terrain_changed := _pins!=Ground.pins or _deeds!=Ground.old_deeds
+	var clearance := Fixtures.clearance(world) if not at.is_finite() else null
+	if terrain_changed and not at.is_finite():
+		_pins = Ground.pins.duplicate()
+		_deeds = Ground.old_deeds.duplicate()
 	var cells := []
 	if at.is_finite():
 		var cell := Vector2i((Vector2(at.x,at.z)/CELL_SIZE).floor())
@@ -133,12 +143,12 @@ func refresh_scatter(world, at := Vector3.INF) -> void:
 	for cell: Vector2i in cells:
 		for entry: Dictionary in scatter_cells.get(cell,[]):
 			var pose: Transform3D = entry.pose
-			var new_height := Ground.height_at(pose.origin.x,pose.origin.z) if not at.is_finite() else pose.origin.y
+			var new_height := Ground.height_at(pose.origin.x,pose.origin.z) if terrain_changed and not at.is_finite() else pose.origin.y
 			var moved := not is_equal_approx(new_height,pose.origin.y)
 			if moved:
 				pose.origin.y = new_height
 				entry.pose = pose
-			var blocked := Fixtures.ground_blocked(world,pose.origin,entry.area)
+			var blocked := clearance.blocks(entry.area) if clearance else Fixtures.ground_blocked(world,pose.origin,entry.area)
 			if moved or entry.hidden != blocked:
 				entry.hidden = blocked
 				var transform := Transform3D(Basis.from_scale(Vector3.ZERO),pose.origin) if blocked else pose
@@ -158,6 +168,7 @@ func _process(delta: float) -> void:
 	if center==last_cell:
 		return
 	last_cell = center
+	_clearance = Fixtures.clearance(world_state) if world_state else null
 	for cell: Vector2i in streamed.keys():
 		if absi(center.x-cell.x)>2 or absi(center.y-cell.y)>2:
 			streamed[cell].queue_free()
@@ -182,6 +193,7 @@ func _process(delta: float) -> void:
 			if cell.x in [-1,0] and cell.y in [-1,0]:
 				continue
 			_outer(cell)
+	_clearance = null
 
 func _outer(cell: Vector2i) -> void:
 	var holder := Node3D.new()

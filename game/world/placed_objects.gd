@@ -29,6 +29,7 @@ var _far_batches := {}
 var _wild_cells := {}
 var _wild_membership := {}
 var _active := {}
+var _clearance: Registry.Fixtures.Clearance
 var _poll := 0.0
 var _target := ""
 var _solid := {} # batch key -> the model's own material (selected and falling trees)
@@ -162,10 +163,12 @@ func display(registry: Registry, gathering: Gathering = null) -> void:
 	for id: String in registry.objects:
 		_joinery.add_wall(id, registry.objects[id])
 	footings.reset()
+	_clearance = Registry.Fixtures.clearance(registry)
 	for id: String in registry.objects:
 		_place(id, registry.objects[id])
 		if registry.objects[id].kind=="building":
 			footings.update_piece(id,registry.objects[id],registry)
+	_clearance = null
 	footings.flush()
 	for socket: Vector4i in _joinery.sockets:
 		_draw_join(socket, {})
@@ -210,7 +213,7 @@ func _place(id: String, record: Dictionary) -> void:
 		if not _wild_cells.has(cell):
 			_wild_cells[cell] = {}
 		_wild_cells[cell][id] = true
-	if _registry.Fixtures.resource_blocked(_registry,record):
+	if _registry.Fixtures.resource_blocked(_registry,record,_clearance):
 		_suppressed[id] = true
 		if nearby:
 			_mount(Node3D.new(),id,record,placement)
@@ -392,10 +395,14 @@ func on_event(event: Dictionary) -> void:
 				forest.refresh_scatter(_registry,previous)
 
 func refresh_resources(ids: Array) -> void:
+	if ids.size()>64:
+		_clearance = Registry.Fixtures.clearance(_registry)
 	for id: String in ids:
 		var record: Dictionary = _registry.objects.get(id,{})
-		if record.get("kind") in Registry.Fixtures.NATURAL and _suppressed.has(id) != Registry.Fixtures.resource_blocked(_registry,record):
+		if record.get("kind") in Registry.Fixtures.NATURAL and _suppressed.has(id) != Registry.Fixtures.resource_blocked(_registry,record,_clearance):
 			_replace(id,record)
+
+	_clearance = null
 
 func _replace(id: String, record: Dictionary) -> void:
 	var dirty := {}

@@ -36,8 +36,10 @@ func run() -> void:
 	await sample("village")
 	if FileAccess.file_exists("res://world/data/wilds.json"):
 		await pictures()
+	session._quitting = true
 	await session._leave()
-	await frames(3)
+	session.queue_free()
+	await frames(6)
 	get_tree().quit()
 
 func shot(cam: Camera3D, label: String, eye: Vector3, target: Vector3) -> void:

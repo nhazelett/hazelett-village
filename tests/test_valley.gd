@@ -120,3 +120,24 @@ func test_real_v051_save_recovers_and_keeps_event_history() -> void:
 	assert_true(FileAccess.get_file_as_string(dir.path_join("events.jsonl")).begins_with(log))
 	next.events.close()
 
+
+func test_scenery_refresh_and_live_gathering_agree_on_clear_ground() -> void:
+	var world := Registry.new()
+	assert_true(world.load_layers())
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE+"world.json"))
+	assert_true(world.restore(saved.object_changes))
+	world.town = saved.missions.town
+	Town.grow_claims(world.town)
+	world.fixture_positions = {"park":[3,8],"marker":[-16,-16]}
+	var clearance := world.Fixtures.clearance(world)
+	var queries: Array[Vector2] = [Vector2(3,8),Vector2(-16,-16),Vector2(175,20),Vector2(33,-6)]
+	for deed: Dictionary in world.town.claims.values():
+		var area := Town.rect(deed.rect)
+		queries.append_array([area.position,area.get_center(),area.end+Vector2.ONE*.6])
+	for edges: Array in Town.plots(world.town).values():
+		var flag := Town.marker(edges)
+		queries.append_array([flag,flag-Vector2.ONE*1.4,flag+Vector2.ONE*2.5])
+	for point in queries:
+		var area := Rect2(point-Vector2.ONE*.4,Vector2.ONE*.8)
+		var live := world.Fixtures.ground_blocked(world,Vector3(point.x,0,point.y),area)
+		assert_eq(clearance.blocks(area),live,str(point))
