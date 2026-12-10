@@ -1,0 +1,48 @@
+extends Node
+## Sky look shots: HV_EVENING_CAPTURES=<dir> xvfb-run godot --path game res://tests/network/sky_capture.tscn
+const SkyCycle = preload("res://world/sky/sky_driver.gd")
+var out := OS.get_environment("HV_EVENING_CAPTURES")
+var lens := Camera3D.new()
+var driver := SkyCycle.new()
+var clock := 0.0
+
+func _ready() -> void:
+	run.call_deferred()
+
+func shot(id: String, look: Dictionary, eye: Vector3, target: Vector3, fov := 60.0) -> void:
+	lens.position = eye
+	lens.look_at(target)
+	lens.fov = fov
+	lens.make_current()
+	driver.current = {}
+	for i in 6:
+		clock += .3
+		driver.apply(look,-1,clock)
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out.path_join(id+".png"))
+
+func run() -> void:
+	get_window().size = Vector2i(1600,900)
+	var village: Node = load("res://main.tscn").instantiate()
+	add_child(village)
+	var world: Node3D = village.get_node("World")
+	world.show()
+	village.get_node("Menu").hide()
+	world.add_child(lens)
+	add_child(driver)
+	driver.setup(world.get_node("Lighting/Environment").environment,world.get_node("Lighting/LastLight"))
+	await get_tree().create_timer(1.0).timeout
+	var eye := Vector3(-6,2.2,9)
+	var night := SkyCycle.night_look(0)
+	var moon: Vector3 = night.moon_dir
+	await shot("sky-dusk",SkyCycle.dusk_look(),eye,eye+Vector3(-.48,.25,-.88)*10)
+	await shot("sky-night-moon",night,eye,eye+moon*10+Vector3.DOWN*2.5,70)
+	await shot("sky-night-galaxy",night,eye,eye+Vector3(.35,.9,.3)*10,80)
+	await shot("sky-night-planet",night,eye,eye+Vector3(.9,.1,.42)*10,70)
+	await shot("sky-night-north",night,eye,eye+Vector3(0,.3,-1)*10,75)
+	await shot("sky-morning",SkyCycle.look(25),eye,eye+Vector3(.48,.2,.88)*10,70)
+	await shot("sky-noon",SkyCycle.look(SkyCycle.CYCLE*.25),eye,eye+Vector3(.6,.35,.5)*10,70)
+	await shot("sky-sunset",SkyCycle.look(SkyCycle.CYCLE*.5-10),eye,eye+Vector3(-.48,.2,-.88)*10,70)
+	await shot("sky-midnight",SkyCycle.look(SkyCycle.CYCLE*.75),eye,eye+Vector3(.4,.35,.6)*10,75)
+	print("SKY_CAPTURE done")
+	get_tree().quit()

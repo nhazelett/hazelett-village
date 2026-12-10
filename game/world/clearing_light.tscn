@@ -1,6 +1,6 @@
 [gd_scene load_steps=5 format=3]
 
-[ext_resource type="Shader" path="res://world/dusk.gdshader" id="5"]
+[ext_resource type="Shader" path="res://world/sky/hearth_sky.gdshader" id="5"]
 
 [sub_resource type="ShaderMaterial" id="sky_mat"]
 shader = ExtResource("5")

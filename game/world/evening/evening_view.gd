@@ -6,7 +6,8 @@ const Musician = preload("res://world/evening/musician.gd")
 const MorningView = preload("res://world/evening/morning_view.gd")
 var morning: MorningView
 var _town_layout := ""
-var _daylight := -1
+const SkyDriver = preload("res://world/sky/sky_driver.gd")
+var sky := SkyDriver.new()
 const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
@@ -103,6 +104,8 @@ func set_stage(world: Node3D) -> void:
 	if light:
 		light.environment = light.environment.duplicate()
 		_night_env = light.environment
+	add_child(sky)
+	sky.setup(_night_env,_sun)
 	NetTransport.evening_changed.connect(changed)
 	refresh()
 
@@ -235,14 +238,6 @@ func refresh() -> void:
 			objective.text = " ".join(report.reasons)
 	if last_stage != int(s.index):
 		last_stage = int(s.index)
-		if _sun:
-			_sun.light_energy = .26 if last_stage >= 3 else .56
-			_sun.light_color = Color("#acafcb") if last_stage >= 3 else Color(.98,.80,.72)
-		if _night_env:
-			_night_env.ambient_light_color = Color("#8792b6") if last_stage >= 3 else Color(.76,.75,.85)
-			_night_env.background_energy_multiplier = .37 if last_stage >= 3 else 1.0
-			_night_env.ambient_light_energy = .40 if last_stage >= 3 else .59
-			_night_env.fog_light_color = Color("#454557") if last_stage >= 3 else Color(.42,.43,.55)
 	for marker in markers.get_children():
 		if marker.has_meta("marker"):
 			marker.get_node("Glow").visible = s.index == 3 and not s.lit.has(marker.get_meta("marker"))
@@ -568,6 +563,7 @@ func _process(delta: float) -> void:
 		return
 	var state: Dictionary = NetTransport.evening.data
 	var clock := NetTransport.evening_time()
+	_update_sky(state,clock,delta)
 	band.update(state.flags,clock)
 	if band.active != _last_song or (not arriving and not _pose_play and band.active != ""):
 		_last_song = band.active
@@ -577,16 +573,6 @@ func _process(delta: float) -> void:
 	if arriving:
 		_cinema(clock-float(state.flags.wagon_arrived))
 	if morning:
-		var is_night := Story.Morning.night(state.town,clock)
-		if int(is_night) != _daylight:
-			_daylight = int(is_night)
-			if _sun:
-				_sun.light_energy = .22 if is_night else .88
-				_sun.light_color = Color("#9da9cf") if is_night else Color("#ffe5bb")
-			if _night_env:
-				_night_env.ambient_light_energy = .45 if is_night else .81
-				_night_env.background_energy_multiplier = .40 if is_night else .95
-				_night_env.fog_light_color = Color("#47485c") if is_night else Color("#a3a6a0")
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
 	bubble_time -= delta
 	if bubble_time <= 0:
@@ -629,3 +615,14 @@ func _process(delta: float) -> void:
 		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
 		prompt.text = ""
+
+func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
+	# Dusk until the lanterns, then night; after the Mayor's morning, the full day/night cycle.
+	var target: Dictionary
+	if state.get("town",{}).get("welcomed",false):
+		target = SkyDriver.look(clock-float(state.town.start))
+	elif last_stage >= 3:
+		target = SkyDriver.night_look(clock)
+	else:
+		target = SkyDriver.dusk_look()
+	sky.apply(target,delta,clock)
