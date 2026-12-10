@@ -101,6 +101,14 @@
       },
       "placement": "structural"
     },
+    "flat_roof": {
+      "label": "Flat roof",
+      "cost": {
+        "wood": 2,
+        "stone": 0
+      },
+      "placement": "structural"
+    },
     "ridge": {
       "label": "Roof ridge",
       "cost": {
@@ -154,6 +162,32 @@
         [
           -0.86,
           0
+        ]
+      ]
+    },
+    "garden_bed": {
+      "label": "Garden bed",
+      "cost": {
+        "wood": 2,
+        "stone": 1
+      },
+      "placement": "grounded",
+      "feet": [
+        [
+          -0.91,
+          -0.91
+        ],
+        [
+          0.91,
+          -0.91
+        ],
+        [
+          -0.91,
+          0.91
+        ],
+        [
+          0.91,
+          0.91
         ]
       ]
     },

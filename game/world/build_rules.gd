@@ -48,6 +48,32 @@ static func adjoining_floor(aim: Vector3, registry) -> Dictionary:
 				best = {"point":socket, "level":int(tile.level)}
 	return best
 
+# Pick the tile on the aimed side of a socket. With a centered aim prefer an
+# existing floor below, then the inward face. Turning changes only the planks.
+static func roof_center(anchor: Dictionary, aim: Vector3, registry) -> Vector3:
+	var origin := point(anchor)
+	var normal := direction(anchor.yaw)
+	var offsets := [-normal,normal]
+	if anchor.piece == "pillar":
+		offsets = [Vector3(-1,0,-1),Vector3(1,0,-1),Vector3(-1,0,1),Vector3(1,0,1)]
+	var floors := {}
+	if registry:
+		for id: String in registry.nearby(origin):
+			var part: Dictionary = registry.objects[id]
+			if part.get("piece") == "floor" and absf(point(part).y-origin.y) < .4:
+				floors[Vector2i(roundi(part.pos[0]),roundi(part.pos[2]))] = true
+	var best: Vector3 = offsets[0]
+	var score := -INF
+	for offset: Vector3 in offsets:
+		var center := origin+offset
+		var priority := (aim-origin).dot(offset)
+		if floors.has(Vector2i(roundi(center.x),roundi(center.z))):
+			priority += 1.0
+		if priority > score:
+			score = priority
+			best = offset
+	return origin+best+Vector3.UP*STORY
+
 static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary, registry = null) -> Dictionary:
 	var yaw := posmod(turn, 4) * PI / 2
 	var p := Vector3(snappedf(aim.x, 2), 0, snappedf(aim.z, 2))
@@ -87,6 +113,13 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary, reg
 			elif parent in WALLS:
 				p = a + outward * (1 if delta.dot(outward) >= 0 else -1)
 				level = int(anchor.level)
+	elif piece in ["flat_roof","roof"] and parent in WALLS + ["pillar"]:
+		p = roof_center(anchor,aim,registry)
+	elif piece == "flat_roof" and parent == "flat_roof":
+		var side := Vector3(signf(delta.x),0,0) if absf(delta.x)>absf(delta.z) else Vector3(0,0,signf(delta.z))
+		p = a + (Vector3.BACK if side==Vector3.ZERO else side)*2
+	elif piece == "flat_roof":
+		error = "Aim at a wall top, pillar top or flat roof edge"
 	elif anchor.is_empty() and piece in ["door","ridge","roof"]:
 		error = "Aim at a doorway" if piece == "door" else "Aim at a wall top or roof edge"
 	elif piece == "door":
@@ -101,7 +134,7 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary, reg
 			yaw = float(anchor.yaw)
 			if piece == "roof":
 				p += outward - Vector3.UP
-				yaw += PI
+				yaw += PI + posmod(turn,4)*PI/2
 		else:
 			error = "Aim at a sloped roof"
 	elif parent == "floor":
@@ -115,12 +148,7 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary, reg
 			error = "Aim at a wall top or roof edge"
 	elif parent in WALLS or parent == "pillar":
 		p = a + Vector3.UP * STORY
-		if piece == "roof":
-			outward = -outward.rotated(Vector3.UP, yaw).round()
-			p += outward
-			yaw = atan2(outward.x, outward.z)
-		else:
-			level += 1
+		level += 1
 	elif parent != "":
 		error = "Aim at the ground or a matching socket"
 	if level > 1 or (piece == "stairs" and level >= 1):
@@ -142,6 +170,8 @@ static func boxes(piece: String, opened := false) -> Array:
 		"pillar": return [[Vector3(0, 1.2, 0), Vector3(0.24, 2.4, 0.24), 0.0]]
 		"stairs": return [[Vector3(0, 1.10, 0), Vector3(1.92, 0.17, sqrt(16 + STORY * STORY)), -atan(STORY / 4)]]
 		"roof": return [[Vector3(0, 0.5, 0), Vector3(2, 0.12, sqrt(5.0)), -atan(0.5)]]
+		"flat_roof": return [[Vector3(0,.075,0),Vector3(2,.15,2),0.0]]
+		"garden_bed": return [[Vector3(0,.14,0),Vector3(2,.28,2),0.0]]
 		"ridge": return [[Vector3(0, 0.07, 0), Vector3(2, 0.18, 0.23), 0.0]]
 		"lantern": return [[Vector3(0, 0.55, 0), Vector3(0.17, 1.1, 0.17), 0.0], [Vector3(0, 1.36, 0), Vector3(0.36, 0.56, 0.36), 0.0]]
 		"hanging_lantern":
@@ -242,6 +272,24 @@ static func intersect_solids(a: Array, b: Array) -> bool:
 			return false
 	return true
 
+const RAILS := ["fence","gate"]
+
+static func rail_joint(first: Dictionary, second: Dictionary) -> bool:
+	if first.get("piece") not in RAILS or second.get("piece") not in RAILS + WALLS:
+		return false
+	if first.get("open",false) or second.get("open",false):
+		return false
+	var a := point(first)
+	var b := point(second)
+	for i: float in [-1,1]:
+		var u := basis_for(first).x*i
+		for j: float in [-1,1]:
+			var v := basis_for(second).x*j
+			var delta := a+u-b-v
+			if Vector2(delta.x,delta.z).length() < .12 and absf(delta.y) < .35 and u.dot(v) < .2:
+				return true
+	return false
+
 static func _wall_corner(a: Dictionary, b: Dictionary) -> bool:
 	if a.piece not in WALLS or b.piece not in WALLS or absf(direction(a.yaw).dot(direction(b.yaw))) > 0.01:
 		return false
@@ -277,7 +325,7 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 				return "Space occupied"
 			if other.piece == "stairs" and plan.get("supports", []).has(id):
 				continue
-			if _wall_corner(plan, other) or _post_joint(plan, other) or _post_joint(other, plan):
+			if rail_joint(plan, other) or rail_joint(other, plan) or _wall_corner(plan, other) or _post_joint(plan, other) or _post_joint(other, plan):
 				continue
 			if p.distance_squared_to(point(other)) > 36:
 				continue

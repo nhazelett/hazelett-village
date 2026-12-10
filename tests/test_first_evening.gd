@@ -77,7 +77,8 @@ func test_whole_story_checks_enclosure_gate_and_unique_markers() -> void:
 	place("door",base+Vector3.BACK)
 	assert_eq(story.data.index,2,"The existing floor counts as soon as the cabin is complete")
 	assert_almost_eq(Registry.Build.point({"pos":story.data.spawn}),base+Vector3.UP*.94,Vector3.ONE*.001)
-	var garden := Story.Home.point(story.data.patch)
+	var garden := Story.Home.point([19,10])
+	place("garden_bed",garden)
 	place("gate",garden+Vector3.RIGHT*4,PI/2)
 	place("fence",garden+Vector3.LEFT,PI/2)
 	place("fence",garden+Vector3.RIGHT,PI/2)
@@ -221,7 +222,7 @@ func test_real_v3_and_v7_files_upgrade_once_with_their_existing_world_data() -> 
 		assert_eq(loaded.gathering.stockpile.wood,17 if version==7 else 0)
 		assert_eq(loaded.evening.data.index,-1)
 		var upgraded: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("world.json")))
-		assert_eq(int(upgraded.schema_version),8)
+		assert_eq(int(upgraded.schema_version),Store.VERSION)
 		assert_eq(int(upgraded.missions.schema_version),4)
 		loaded.events.close()
 		for path in DirAccess.get_files_at(folder):
@@ -285,7 +286,7 @@ func test_one_roof_checklist_restore_and_minute_hint() -> void:
 	for off in [Vector3(0,0,-2),Vector3(2,0,0),Vector3(2,0,2),Vector3(0,0,2)]:
 		place("roof",p+off+Vector3.UP*2.4)
 	assert_eq(story.data.index,2)
-	assert_has(story.data.feedback.reasons,"Gate missing.")
+	assert_has(story.data.feedback.reasons,"Build a garden bed inside the village.")
 
 func test_every_fixture_relocates_and_reserves_its_new_footprint_on_reload() -> void:
 	assert_true(story.configure_sites(world))
@@ -337,3 +338,71 @@ func test_story_waits_for_space_while_builds_remain_available() -> void:
 	assert_true(story.configure_sites(world))
 	assert_true(story.sites_ready())
 	assert_true(world.objects.has(legacy))
+
+func test_mixed_and_all_flat_2x2_cabins_complete_with_live_tile_counts() -> void:
+	for mixed in [false,true]:
+		before_each()
+		talk()
+		gather("wood",10)
+		var p := Vector3(20,0,16)
+		for x in [0,2]:
+			for z in [0,2]:
+				place("floor",p+Vector3(x,0,z))
+		for x in [0,2]:
+			place("wall",p+Vector3(x,0,-1))
+			place("doorway" if x==0 else "wall",p+Vector3(x,0,3))
+		place("door",p+Vector3(0,0,3))
+		for z in [0,2]:
+			place("wall",p+Vector3(-1,0,z),PI/2)
+			place("window",p+Vector3(3,0,z),PI/2)
+		var count := 0
+		for x in [0,2]:
+			for z in [0,2]:
+				assert_eq(story.data.feedback.roof,count)
+				place("roof" if mixed and x==0 else "flat_roof",p+Vector3(x,2.4,z))
+				count += 1
+		assert_eq(story.data.index,2)
+		assert_false(story.data.has("patch"))
+
+func test_old_active_garden_save_migrates_and_rechecks_while_finished_world_keeps_rewards() -> void:
+	talk()
+	gather("wood",10)
+	var legacy := story.data.duplicate(true)
+	legacy.index = 2
+	legacy.goal = 5
+	legacy.amount = 4
+	legacy.patch = [20,12]
+	legacy.feedback = {"reasons":["Gate missing."],"spots":[]}
+	legacy.fixture_positions = {"garden":[20,12],"board":[-3.8,-1.3]}
+	legacy.flags.shared_spawn = 12.5
+	var folder := ProjectSettings.globalize_path("user://garden-v8-%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(folder)
+	var old := {"schema_version":8,"world":Store.WORLD,"players":{},"created_at":"old","last_saved_at":"old","object_changes":{},
+		"gathering":preload("res://world/gathering.gd").new().snapshot(),"missions":legacy}
+	var file := FileAccess.open(folder.path_join("world.json"),FileAccess.WRITE)
+	file.store_string(JSON.stringify(old))
+	file.close()
+	var save := Store.new(folder)
+	assert_true(save.open_world())
+	var migrated := save.evening
+	assert_false(migrated.data.has("patch"))
+	assert_false(migrated.data.fixture_positions.has("garden"))
+	assert_eq(migrated.data.index,2.0)
+	assert_eq(migrated.data.flags.shared_spawn,12.5)
+	migrated.recheck(world,"nick",family,time,[0,0,0],1)
+	assert_eq(migrated.data.feedback.reasons,["Build a garden bed inside the village."])
+	assert_true(save.save("garden"))
+	save.events.close()
+	safe_cleanup(folder)
+	legacy.index = 4
+	legacy.flags.garden_fenced = 80
+	legacy.family_items.seed_pouch = 1
+	var completed: Dictionary = Store.migrate(8,old).missions
+	assert_eq(completed.index,4)
+	assert_eq(completed.family_items.seed_pouch,1)
+	assert_true(completed.flags.has("garden_fenced"))
+
+func safe_cleanup(folder: String) -> void:
+	for name in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(name))
+	DirAccess.remove_absolute(folder)

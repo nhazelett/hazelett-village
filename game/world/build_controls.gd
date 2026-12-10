@@ -85,7 +85,11 @@ func _ready() -> void:
 	content.add_child(aim_help)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	content.add_child(grid)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(311, minf(410,get_viewport().get_visible_rect().size.y-132))
+	content.add_child(scroll)
+	scroll.add_child(grid)
 	for piece: String in Rules.catalog.pieces:
 		var entry: Dictionary = Rules.catalog.pieces[piece]
 		var button := Button.new()
@@ -219,6 +223,9 @@ func handle(event: InputEvent) -> bool:
 				turn = (turn + 1) % 4
 			return true
 	if active and not palette.visible and event is InputEventMouseButton and event.pressed:
+		if selected in ["roof","flat_roof"] and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			turn = posmod(turn + (1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1),4)
+			return true
 		if Rules.is_item(selected) and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			rotate_item(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.shift_pressed, event.factor)
 			return true
@@ -335,7 +342,7 @@ func _physics_process(delta: float) -> void:
 		var caption: String = Rules.catalog.pieces[selected].label if reason.is_empty() else reason
 		if held_time > 0:
 			caption = "Picking up %s   %d%%" % [Rules.catalog.pieces[anchor.piece].label, mini(100, roundi(100 * held_time / 0.65))]
-		var rotation_help := "R / Wheel  Rotate   ·   Shift  15°" if item else "R  Rotate"
+		var rotation_help := "R / Wheel  Rotate   ·   Shift  15°" if item else ("R / Wheel  Rotate" if selected in ["roof","flat_roof"] else "R  Rotate")
 		help.text = "%s   ·   %s\nClick  Place   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % [caption, rotation_help]
 
 static func reclaim_label(record: Dictionary, reclaimable: bool) -> String:

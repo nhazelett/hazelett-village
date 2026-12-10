@@ -10,7 +10,6 @@ var band := Band.new()
 var board: Node3D
 var wagon: Node3D
 var snoring := AudioStreamPlayer3D.new()
-var patch := Node3D.new()
 var markers := Node3D.new()
 var bubble := preload("res://world/evening/speech_bubble.gd").new()
 var camera := Camera3D.new()
@@ -31,6 +30,7 @@ var queue := []
 var bubble_time := 0.0
 var last_stage := -2
 var _layout := {}
+var gap_ink: StandardMaterial3D
 var guides := Node3D.new()
 var _spots := []
 var tracker_open := true
@@ -66,7 +66,7 @@ func set_stage(world: Node3D) -> void:
 	add_child(guides)
 	add_child(markers)
 	_build_trail()
-	add_child(patch)
+	_road()
 	add_child(band)
 	band.setup(positions)
 	add_child(bubble)
@@ -157,15 +157,13 @@ func refresh() -> void:
 		var report: Dictionary = s.get("feedback",{})
 		if report.has("floors"):
 			tally.text = "Floor %s · Walls %d/%d · Door %s · Roof %d/%d tiles" % ["✓" if report.floors else "—",report.walls,report.perimeter,"✓" if report.door else "—",report.roof,report.floors]
+		elif report.has("bed"):
+			tally.text = "Garden bed %s · Fence closed %s · Gate %s" % ["✓" if report.bed else "✗","✓" if report.closed else "✗","✓" if report.gate else "✗"]
 		else:
 			tally.text = "%d / %d" % [s.amount,s.goal]
 		if not report.get("reasons",[]).is_empty():
 			objective.text = " ".join(report.reasons)
 	if last_stage != int(s.index):
-		if s.index >= 2 and patch.get_child_count() == 0 and not s.patch.is_empty():
-			_garden(s.patch)
-		if s.index >= 3 and markers.get_child_count() == 0:
-			_road()
 		last_stage = int(s.index)
 		if _sun:
 			_sun.light_energy = .26 if last_stage >= 3 else .56
@@ -177,7 +175,7 @@ func refresh() -> void:
 			_night_env.fog_light_color = Color("#454557") if last_stage >= 3 else Color(.42,.43,.55)
 	for marker in markers.get_children():
 		if marker.has_meta("marker"):
-			marker.visible = not s.lit.has(marker.get_meta("marker"))
+			marker.get_node("Glow").visible = s.index == 3 and not s.lit.has(marker.get_meta("marker"))
 	var lines := PackedStringArray(["Village requests",""])
 	var i := 1
 	for id: String in Story.requests:
@@ -207,6 +205,7 @@ func show_feedback(report: Dictionary) -> void:
 	if spots == _spots:
 		return
 	_spots = spots.duplicate(true)
+	gap_ink = null
 	for old in guides.get_children():
 		guides.remove_child(old)
 		old.queue_free()
@@ -219,6 +218,8 @@ func show_feedback(report: Dictionary) -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = Color(1,.76,.38,.78)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if report.has("bed"):
+		gap_ink = mat
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES,mat)
 	var count := 0
 	for mark: Dictionary in report.spots:
@@ -247,16 +248,6 @@ func show_feedback(report: Dictionary) -> void:
 		view.mesh = mesh
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		guides.add_child(view)
-
-func _garden(pair: Array) -> void:
-	var center := Home.point(pair)
-	for i in 7:
-		var p := center + Vector3((i-3)*.24,0,0)
-		Props.beam(patch,Home.point([p.x,p.z-.78])+Vector3.UP*.045,Home.point([p.x,p.z+.78])+Vector3.UP*.045,.12,["614b33","795d40"][i%2])
-	for x: float in [-1,1]:
-		for z: float in [-1,1]:
-			var post := Home.point([center.x+x,center.z+z])
-			Props.cylinder(patch,post+Vector3.UP*.19,.036,.028,.38,"deb071")
 
 func _build_trail() -> void:
 	var route: Array = Story.chain.track.duplicate()
@@ -298,16 +289,18 @@ func _road() -> void:
 		var p := Home.point(NetTransport.evening.road()[i])
 		var mark := Node3D.new()
 		markers.add_child(mark)
-		mark.position = p
+		mark.position = Home.point([p.x-.34,p.z])
 		mark.set_meta("marker",i)
-		var ring := TorusMesh.new()
-		ring.inner_radius = .34
-		ring.outer_radius = .39
-		ring.rings = 16
-		ring.ring_segments = 5
-		Props.mesh(mark,ring,Vector3.UP*.09,"e2ad68",true)
-		Props.cylinder(mark,Vector3.UP*.3,.045,.034,.6,"98754f")
-		Props.mesh(mark,BoxMesh.new(),Vector3.UP*.61,"edbe72",true).scale = Vector3(.12,.12,.12)
+		Props.cylinder(mark,Vector3.UP*.73,.075,.063,1.46,"78644e")
+		Props.beam(mark,Vector3(0,1.38,0),Vector3(.27,1.38,0),.052,"514e49")
+		Props.beam(mark,Vector3(.27,1.38,0),Vector3(.27,1.24,0),.047,"514e49")
+		Props.beam(mark,Vector3(.27,1.24,0),Vector3(.21,1.20,0),.045,"514e49")
+		var glow := Props.cylinder(mark,Vector3(0,1.28,0),.078,.073,.065,"b99151")
+		var patina := Props.material("b99151",true).duplicate() as StandardMaterial3D
+		patina.emission_energy_multiplier = .55
+		glow.material_override = patina
+		glow.name = "Glow"
+		glow.hide()
 
 func _snore() -> void:
 	if DisplayServer.get_name() != "headless" and not snoring.playing:
@@ -430,6 +423,8 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 	return false
 
 func _process(delta: float) -> void:
+	if gap_ink:
+		gap_ink.albedo_color.a = .58 + .32*sin(Time.get_ticks_msec()*.004)
 	if not is_visible_in_tree() or not NetTransport.gathering:
 		return
 	var state: Dictionary = NetTransport.evening.data

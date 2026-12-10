@@ -2,6 +2,7 @@ extends RefCounted
 ## The host evaluates committed world actions. Clients receive a snapshot and speech.
 const Home = preload("res://world/evening/homestead.gd")
 const Events = preload("res://persistence/event_log.gd")
+const Garden = preload("res://world/evening/garden_enclosure.gd")
 const CHAIN_FILE := "res://world/data/chains/bramble.json"
 static var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHAIN_FILE))
 static var requests := load_requests()
@@ -21,7 +22,7 @@ static func load_requests() -> Dictionary:
 static func valid_catalog() -> bool:
 	var ids := {}
 	for m: Dictionary in chain.missions:
-		if ids.has(m.id) or m.condition not in ["gather","enclosed_cabin","fenced_patch","lantern_road"] or not chain.items.has(m.reward) or m.accept.is_empty() or m.done.is_empty():
+		if ids.has(m.id) or m.condition not in ["gather","enclosed_cabin","fenced_bed","lantern_road"] or not chain.items.has(m.reward) or m.accept.is_empty() or m.done.is_empty():
 			return false
 		ids[m.id] = true
 	for q: Dictionary in requests.values():
@@ -31,7 +32,7 @@ static func valid_catalog() -> bool:
 
 static func fresh() -> Dictionary:
 	return {"schema_version":4, "index":-1, "amount":0, "goal":0, "flags":{}, "people":{},
-		"family_items":{}, "board":{}, "new_parts":{}, "lit":[], "spawn":[], "patch":[],
+		"family_items":{}, "board":{}, "new_parts":{}, "lit":[], "spawn":[],
 		"first_wood":"", "lamplighter":"", "last_progress":0.0, "idle":{}, "hinted":false, "half":false}
 
 static func valid(value: Variant) -> bool:
@@ -48,7 +49,7 @@ static func valid(value: Variant) -> bool:
 			return false
 	if value.schema_version != 4 or value.index != floorf(value.index) or value.index < -1 or value.index > chain.missions.size() or value.amount < 0 or value.goal < value.amount:
 		return false
-	for key in ["spawn","patch"]:
+	for key in ["spawn"]:
 		if value[key].is_empty():
 			continue
 		if value[key].size() != (3 if key == "spawn" else 2):
@@ -96,13 +97,9 @@ func configure_sites(registry) -> bool:
 	for i in chain.road.size():
 		desired["road-%d"%i] = chain.road[i]
 	var saved: Dictionary = data.get("fixture_positions",{}).duplicate(true)
-	if not data.patch.is_empty():
-		saved.garden = data.patch
 	var layout: Dictionary = registry.Fixtures.resolve(registry,desired,saved)
 	registry.fixture_positions = layout
 	data.fixture_positions = layout
-	if not data.patch.is_empty():
-		data.patch = layout.get("garden",[])
 	return layout.size() == desired.size()
 
 func sites_ready() -> bool:
@@ -180,7 +177,7 @@ func _accept(index: int, actor: String, roster: Array, pos: Array, sector: int, 
 		"gather":
 			data.goal = mini(int(m.cap),int(m.base)+roundi(float(m.extra_per_three)*(roster.size()-1)/3.0))
 		"enclosed_cabin": data.goal = 7
-		"fenced_patch": data.goal = 5
+		"fenced_bed": data.goal = 3
 		"lantern_road": data.goal = chain.road.size()
 	if m.has("accept_scaled") and data.goal != int(m.base):
 		_say("bramble",m.accept_scaled,{"goal":str(data.goal)})
@@ -259,16 +256,15 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 				data.erase("roof_stalled")
 			if not report.spawn.is_empty():
 				data.spawn = report.spawn
-				var candidate := Home.patch_for(data.spawn,chain.garden_offsets,registry)
-				if not candidate.is_empty():
-					candidate = registry.Fixtures.nearest(registry,registry.fixture_positions,"garden",candidate)
-				data.patch = candidate if not candidate.is_empty() else position_of("garden")
-				configure_sites(registry)
-		"fenced_patch":
+		"fenced_bed":
 			if verb not in ["piece_placed","piece_removed","mission_check"]:
 				return
-			report = Home.fence(registry,data.patch)
-			progress = report.amount
+			report = Garden.check(registry)
+			if report.bed and not data.get("bed_praised",false):
+				data.bed_praised = true
+				_say("bramble",[m.bed_placed])
+			goal = 3
+			progress = int(report.bed)+int(report.closed)+int(report.gate)
 		"lantern_road":
 			if verb != "mission_check" and info.get("piece") != "lantern":
 				return
