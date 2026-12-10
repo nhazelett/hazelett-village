@@ -16,28 +16,113 @@ def floor(m):
         for z in [-.84,.84]:
             m.slab((x+.041,.0003,z),(.019,.001,.022),"iron")
 
-def logwall(m,kind):
-    dz=.068 if kind=="wall" else .08
-    for i in range(7):
-        y=(i+.5)*2.4/7
-        if kind=="doorway" and i<6:
-            spans=[(-1,-.64),(.64,1)]
-        elif kind=="window" and i in [2,3,4,5]:
-            spans=[(-1,-.59),(.59,1)]
+COURSES = 7
+COURSE_H = 2.4 / COURSES
+SHOULDER = .20
+# Cross-section of a log hewn flat on its bedding faces. The extents match
+# the original wall. Both faces have the same profile when a tile is reversed.
+PROFILE = [(1, .48), (.57, 1), (-.57, 1), (-1, .48),
+           (-1, -.48), (-.57, -1), (.57, -1), (1, -.48)]
+COURSE_TONES = ["chestnut", "bark", "darkwood", "chestnut", "bark", "chestnut", "darkwood"]
+
+
+def section(i, x, half_depth=.082, profile=PROFILE):
+    return [(x, (i + .5 + .5*h) * COURSE_H, d*half_depth) for h,d in profile]
+
+
+def bark_strip(m, i, a, b, u0, u1, sides_only=False):
+    for k in range(len(a)):
+        j = (k+1) % len(a)
+        if sides_only and PROFILE[k][0] == PROFILE[j][0]:
+            continue
+        # Mirror grain on the opposite wall face, including its vertical phase.
+        v0 = .5 + PROFILE[k][0]*.43
+        v1 = .5 + PROFILE[j][0]*.43
+        m.face([a[k],a[j],b[j],b[k]], COURSE_TONES[i],
+               [(u0,v0),(u0,v1),(u1,v1),(u1,v0)])
+
+
+def cut_face(m, ring):
+    # Rings and radial checks live only on actual exposed end faces.
+    m.face(ring, "end", [(.5+d*.47,.5-h*.47) for h,d in PROFILE])
+
+
+def wall_log(m, i, left, right, underside, top):
+    # Both tips sample the same grain. Each course turns back at a different
+    # point along its length so the grain can continue across reversed tiles.
+    fold = (-.58, .32, -.12, .51, -.35, .14, .42)[i]
+    edge_uv = (.08, .21, .14, .28, .10, .24, .17)[i]
+    def grain(x):
+        along = (x+1)/(fold+1) if x <= fold else (1-x)/(1-fold)
+        return edge_uv + (.96-edge_uv)*along
+    cuts = [left,fold,right] if left < fold < right else [left,right]
+    for a,b in zip(cuts,cuts[1:]):
+        bark_strip(m,i,section(i,a),section(i,b),grain(a),grain(b),sides_only=True)
+
+    # Adjacent courses share flat bedding faces. Only mesh bedding that can
+    # actually be seen, including sills and lintels where the spans change.
+    a,b = section(i,left),section(i,right)
+    for k,visible in [(3,underside),(7,top)]:
+        if visible:
+            j = (k+1)%len(PROFILE)
+            m.face([a[k],a[j],b[j],b[k]],COURSE_TONES[i])
+
+
+def wall_end(m):
+    for i in range(COURSES):
+        cut_face(m,section(i,0))
+
+
+def saddle_corner(m):
+    # Incoming walls stop at the two shoulders. One log passes through the
+    # intersection; the other is scribed to its faceted side. Reverse each course.
+    for i in range(COURSES):
+        first = len(m.faces)
+        # Broaden the projecting tail into the natural round section of the log.
+        round_profile = [(math.cos((k+.5)*math.pi/4)/math.cos(math.pi/8), math.sin((k+.5)*math.pi/4)) for k in range(8)]
+        throat = section(i,-.14,.152,round_profile)
+        tip = section(i,.18,.152,round_profile)
+        bark_strip(m,i,section(i,-SHOULDER),throat,.14,.23)
+        bark_strip(m,i,throat,tip,.23,.58)
+        m.face(tip,"end",[(.5+d*.47,.5-h*.47) for h,d in round_profile])
+
+        # At each height, find the near silhouette of the passing log.
+        # The receiving log wraps the pass with a matching concave end.
+        def scribe(h):
+            for (ha,da),(hb,db) in zip(round_profile, round_profile[1:]+round_profile[:1]):
+                if da >= 0 and db >= 0 and min(ha,hb) <= h <= max(ha,hb) and ha != hb:
+                    return -.152 * (da+(db-da)*(h-ha)/(hb-ha))
+            return -.152*math.sin(math.pi/8)
+        receiver = section(i,0)
+        # A quarter turn maps the receiver's local X axis onto +Z.
+        outer = [(-z,y,-SHOULDER) for _,y,z in receiver]
+        inner = [(-z,y,scribe(h)) for (_,y,z),(h,_) in zip(receiver,PROFILE)]
+        bark_strip(m,i,outer,inner,.14,.23)
+        if i % 2:
+            # Exchange X/Z by reflection and restore the outward winding.
+            for n in range(first,len(m.faces)):
+                pts,uv,glow = m.faces[n]
+                m.faces[n] = ([(z,y,x) for x,y,z in reversed(pts)],uv[::-1],glow)
+
+
+def logwall(m,kind,trim_left=False,trim_right=False):
+    left = -1 + (SHOULDER if trim_left else 0)
+    right = 1 - (SHOULDER if trim_right else 0)
+    for i in range(COURSES):
+        if kind == "doorway" and i < 6:
+            spans = [(left,-.717),(.717,right)]
+        elif kind == "window" and i in [2,3,4,5]:
+            spans = [(left,-.58),(.58,right)]
         else:
-            spans=[(-1,1)]
-        for left,right in spans:
-            if right-left<.5:
-                m.slab(((left+right)/2,y,0),(right-left,.336,2*dz),"bark")
-            else:
-                m.beam((left,y,0),(right,y,0),2*dz,.375,BARK,cap="old_end",sides=8,twist=math.pi/8)
-        for sign in [-1,1]:
-            x=sign*(.855+(i%2)*.008)
-            m.beam((x,y,-dz-.006),(x,y,dz+.006),.282,.319,"bark",sides=9,twist=.11*i)
+            spans = [(left,right)]
+        for start,end in spans:
+            underside = i == 0 or (kind == "doorway" and i == 6) or (kind == "window" and i in (2,6))
+            top = i == COURSES-1 or (kind == "window" and i in (1,5))
+            wall_log(m,i,start,end,underside,top)
     if kind=="doorway":
-        for x in [-.658,.658]:
-            m.slab((x,1.04,0),(.055,2.08,.171),"honey")
-        m.slab((0,2.105,0),(1.35,.10,.17),"edge")
+        for x in [-.682,.682]:
+            m.slab((x,1.04,0),(.102,2.08,.174),"honey")
+        m.slab((0,2.105,0),(1.47,.10,.174),"edge")
     if kind=="window":
         for y in [.768,1.959]:
             m.slab((0,y,0),(1.2,.195,.138),"bark")
@@ -98,12 +183,17 @@ def roof(m):
     for side in [-1,1]:
         x=side*.978
         m.beam((x,.02,-.987),(x,1.005,.985),.041,.115,"honey")
-        # Three inset gable boards close the end beneath the rake.
-        for k in range(3):
-            y0=k*.32; y1=y0+.316
-            pts=[(x,y0,-1+2*y0),(x,y0,.99),(x,y1,.99),(x,y1,-1+2*y1)]
-            m.face(pts if side==1 else pts[::-1],"darkwood")
-            m.face(pts[::-1] if side==1 else pts,"umber")
+        # Individual upright boards cut to the rake, above a horizontal sill.
+        for k in range(9):
+            za = -.985 + k*.219
+            zb = za + .216
+            ya, yb = (za+1)*.5, (zb+1)*.5
+            points = [(x,0,za),(x,ya,za),(x,yb,zb),(x,0,zb)]
+            uv = [(0,0),(ya,0),(yb,1),(0,1)]
+            tone = ["darkwood","bark","chestnut","bark"][k%4]
+            m.face(points if side==1 else points[::-1],tone,uv if side==1 else uv[::-1])
+            m.face(points[::-1] if side==1 else points,tone,uv[::-1] if side==1 else uv)
+        m.slab((x,.045,0),(.043,.086,1.98),"honey")
 
 def ridge(m):
     for i in range(5):

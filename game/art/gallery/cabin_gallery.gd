@@ -51,6 +51,9 @@ func _ready() -> void:
 
 func _capture(path: String) -> void:
 	ui.hide()
+	# A still capture can exit while the campfire mixer holds its looping WAV.
+	for player: AudioStreamPlayer3D in stage.find_children("*", "AudioStreamPlayer3D", true, false):
+		player.stop()
 	for i in 18:
 		await RenderingServer.frame_post_draw
 	var error := get_viewport().get_texture().get_image().save_png(path)
@@ -99,7 +102,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _piece(key: String, at: Vector3, angle := 0.0, opened := false) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
-	part.mesh = Kit.mesh(key, opened)
+	part.mesh = Kit.standalone_mesh(key, opened)
 	part.position = at
 	part.rotation.y = angle
 	stage.add_child(part)
@@ -141,6 +144,11 @@ func _make_studio() -> void:
 	ground.mesh = plane
 	ground.position.y = -0.008
 	stage.add_child(ground)
+	# Inspection captures use the same lighting as the full kit.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--joint="):
+			_make_joint(arg.trim_prefix("--joint="))
+			return
 	for row in ROWS.size():
 		for col in ROWS[row].size():
 			var entry: Array = ROWS[row][col]
@@ -182,6 +190,33 @@ func _make_studio() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	studio_size = 13.55
 
+func _make_joint(joint: String) -> void:
+	exhibit = Registry.new()
+	exhibit.load_layers()
+	exhibit.objects.clear()
+	match joint:
+		"straight":
+			for x: float in [-2.0, 0.0, 2.0]:
+				_built("wall", Vector3(x, 0, 0))
+		"corner":
+			_built("wall", Vector3(-1, 0, 0))
+			_built("wall", Vector3(0, 0, -1), PI / 2)
+		"doorway":
+			_built("doorway", Vector3.ZERO)
+		_:
+			push_error("Unknown joint gallery view: %s" % joint)
+			return
+	var objects := preload("res://world/placed_objects.gd").new()
+	stage.add_child(objects)
+	objects.display(exhibit)
+	focus = Vector3(-0.3, 1.14, -0.3) if joint == "corner" else Vector3(0, 1.15, 0)
+	yaw = 0.76 if joint == "corner" else 0.14
+	pitch = 0.18
+	radius = 10
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	studio_size = 4.0 if joint == "straight" else 3.25
+
+
 func _make_cabin() -> void:
 	# Use the clearing's actual environment, sunlight, terrain and tree placements.
 	stage.add_child(preload("res://world/clearing_light.tscn").instantiate())
@@ -213,11 +248,11 @@ func _make_cabin() -> void:
 	objects.display(exhibit,gathering)
 	for stock in get_tree().get_nodes_in_group("village_stockpiles"):
 		stock.label.hide()
-	focus = base + Vector3(.66,1.16,1.65)
-	yaw = 0.37
-	pitch = 0.17
-	radius = 16.0
-	camera.fov = 30.0
+	focus = Vector3(-1, 1.55, -4.9)
+	yaw = 0.19
+	pitch = 0.14
+	radius = 13
+	camera.fov = 28
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 
 

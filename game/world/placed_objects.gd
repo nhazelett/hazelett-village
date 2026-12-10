@@ -7,6 +7,10 @@ const Fire = preload("res://world/campfire.tscn")
 const Crate = preload("res://world/stockpile_crate.tscn")
 const Effects = preload("res://world/gather_effects.gd")
 const Gathering = preload("res://world/gathering.gd")
+const Kit = preload("res://world/build_mesh.gd")
+const Joinery = preload("res://world/log_joinery.gd")
+var _joinery := Joinery.new()
+var _joint_batches := {}
 var _registry: Registry
 var _gathering: Gathering
 var _effects := Node3D.new()
@@ -72,10 +76,41 @@ func display(registry: Registry, gathering: Gathering = null) -> void:
 	for key in _transforms:
 		_transforms[key].clear()
 	_object_batch.clear()
+	_joint_batches.clear()
+	_joinery = Joinery.new()
+	for id: String in registry.objects:
+		_joinery.add_wall(id, registry.objects[id])
 	for id: String in registry.objects:
 		_place(id, registry.objects[id])
+	for socket: Vector4i in _joinery.sockets:
+		_draw_join(socket, {})
 	for key in _batches:
 		_refresh(key)
+
+
+func _wood_instance(id: String, asset: String, pose: Transform3D, opened := false) -> String:
+	var p := pose.origin
+	# Group timber by village sector so adjacent modular parts share a draw call.
+	var cell := 32.0
+	var key := "wood/%s/%s/%d/%d" % [asset, opened, floori(p.x / cell), floori(p.z / cell)]
+	if not _batches.has(key):
+		_batch(key, Kit.mesh(asset, opened))
+	_transforms[key][id] = pose
+	return key
+
+
+func _draw_join(socket: Vector4i, dirty: Dictionary) -> void:
+	var id := str(socket)
+	if _joint_batches.has(socket):
+		var old: String = _joint_batches[socket]
+		_transforms[old].erase(id)
+		dirty[old] = true
+		_joint_batches.erase(socket)
+	var detail := _joinery.detail(socket)
+	if not detail.is_empty():
+		var key := _wood_instance(id, detail.mesh, detail.pose)
+		_joint_batches[socket] = key
+		dirty[key] = true
 
 
 func _place(id: String, record: Dictionary) -> void:
@@ -85,14 +120,8 @@ func _place(id: String, record: Dictionary) -> void:
 	var site := _gathering.site_for(id, record)
 	match record.kind:
 		"building":
-			var kit = preload("res://world/build_mesh.gd")
-			node = kit.body(record, false)
-			# Cell-sized batches let the renderer cull distant cabins independently.
-			var key := "wood/%s/%s/%d/%d" % [record.piece, record.open, floori(at[0] / 16.0), floori(at[2] / 16.0)]
-			if not _batches.has(key):
-				_batch(key, kit.mesh(record.piece, record.open))
-			_object_batch[id] = key
-			_transforms[key][id] = placement
+			node = Kit.body(record, false)
+			_object_batch[id] = _wood_instance(id, _joinery.body_mesh(id, record.piece), placement, record.open)
 		"campfire":
 			node = Fire.instantiate()
 			node.get_node("Logs").set_meta("world_id", id)
@@ -229,6 +258,13 @@ func on_event(event: Dictionary) -> void:
 
 func _replace(id: String, record: Dictionary) -> void:
 	var dirty := {}
+	var changed_sockets := {}
+	for socket: Vector4i in _joinery.wall_ends.get(id, []):
+		changed_sockets[socket] = true
+	_joinery.remove_wall(id)
+	_joinery.add_wall(id, record)
+	for socket: Vector4i in _joinery.wall_ends.get(id, []):
+		changed_sockets[socket] = true
 	if _object_batch.has(id):
 		var old_key: String = _object_batch[id]
 		_transforms[old_key].erase(id)
@@ -242,6 +278,20 @@ func _replace(id: String, record: Dictionary) -> void:
 		_place(id, record)
 		if _object_batch.has(id):
 			dirty[_object_batch[id]] = true
+	# Only adjoining walls can gain or lose a corner shoulder.
+	for socket: Vector4i in changed_sockets:
+		_draw_join(socket, dirty)
+		for neighbor: String in _joinery.sockets.get(socket, {}):
+			if neighbor == id:
+				continue
+			var old_key: String = _object_batch[neighbor]
+			var pose: Transform3D = _transforms[old_key][neighbor]
+			var wall: Dictionary = _registry.objects[neighbor]
+			_transforms[old_key].erase(neighbor)
+			var new_key := _wood_instance(neighbor, _joinery.body_mesh(neighbor, wall.piece), pose, wall.open)
+			_object_batch[neighbor] = new_key
+			dirty[old_key] = true
+			dirty[new_key] = true
 	if id == _target:
 		if record.is_empty() or _gathering.site_for(id, record).has("regrow_at"):
 			_target = ""
