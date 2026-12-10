@@ -76,6 +76,29 @@ static func soil_color(p: Vector3) -> Color:
 	return Color("#48513c").lerp(Color("#787348"), patch * 0.8).lerp(Color("#85674e"), wear)
 
 
+## A10: painterly meadow + soft paths (world/sky/meadow.gdshader). The vertex colors
+## from soil_color() stay on the mesh for anything that samples them, but the
+## shader draws the look. Paths come from set_paths() (the wagon road).
+static var _meadow: ShaderMaterial
+static func meadow() -> ShaderMaterial:
+	if _meadow == null:
+		_meadow = ShaderMaterial.new()
+		_meadow.shader = preload("res://world/sky/meadow.gdshader")
+	return _meadow
+
+static func set_paths(points: PackedVector2Array) -> void:
+	var padded := points.duplicate()
+	padded.resize(24)
+	meadow().set_shader_parameter("path_points",padded)
+	meadow().set_shader_parameter("path_count",mini(points.size(),24))
+
+static func on_path(x: float, z: float, points: PackedVector2Array, width := 1.4) -> bool:
+	for i in points.size()-1:
+		if Geometry2D.get_closest_point_to_segment(Vector2(x,z),points[i],points[i+1]).distance_to(Vector2(x,z)) < width:
+			return true
+	return false
+
+
 func _ready() -> void:
 	rebuild()
 
@@ -104,11 +127,7 @@ func rebuild() -> void:
 	surface.generate_normals()
 	surface.index()
 	var mesh := surface.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.0
-	mesh.surface_set_material(0, mat)
+	mesh.surface_set_material(0, meadow())
 	var ground_mesh := MeshInstance3D.new()
 	ground_mesh.mesh = mesh
 	add_child(ground_mesh)

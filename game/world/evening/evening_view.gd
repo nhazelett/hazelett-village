@@ -379,34 +379,17 @@ func _build_trail() -> void:
 	route.reverse()
 	for pair: Array in route:
 		trail.add_point(Home.point(pair))
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var distance := trail.get_baked_length()
 	var steps := ceili(distance*2)
-	var previous := []
+	# A10: the road is painted by the meadow ground shader (soft edges, ruts)
+	# instead of a flat dirt strip mesh.
+	var road := PackedVector2Array()
 	for i in steps+1:
-		var d := distance*i/steps
-		var p := trail.sample_baked(d)
-		var forward := trail.sample_baked(minf(distance,d+.18))-trail.sample_baked(maxf(0,d-.18))
-		var across := forward.cross(Vector3.UP).normalized()
-		var row := []
-		for lane: float in [-1.0,0.0,1.0]:
-			var v := p + across*lane*(1.30+.10*sin(d*1.3))
-			v.y = Home.Build.Ground.height_at(v.x,v.z)+.029
-			row.append(v)
-		if i:
-			for j in 2:
-				for v: Vector3 in [previous[j],row[j+1],row[j],previous[j],previous[j+1],row[j+1]]:
-					surface.add_vertex(v)
-		previous = row
-	surface.generate_normals()
-	var dirt := Props.material("786345").duplicate() as StandardMaterial3D
-	dirt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var path := MeshInstance3D.new()
-	path.mesh = surface.commit()
-	path.material_override = dirt
-	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(path)
+		var q := trail.sample_baked(distance*i/steps)
+		if road.is_empty() or road[-1].distance_to(Vector2(q.x,q.z)) > 4.0 or i == steps:
+			road.append(Vector2(q.x,q.z))
+	road.append(Vector2(2.6,1.6)) # on into the Hearth clearing
+	Home.Build.Ground.set_paths(road)
 
 func _road() -> void:
 	for i in NetTransport.evening.road().size():

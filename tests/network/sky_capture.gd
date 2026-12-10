@@ -44,6 +44,16 @@ func run() -> void:
 	await shot("sky-noon",SkyCycle.look(SkyCycle.CYCLE*.25),eye,eye+Vector3(.6,.35,.5)*10,70)
 	await shot("sky-sunset",SkyCycle.look(SkyCycle.CYCLE*.5-10),eye,eye+Vector3(-.48,.2,-.88)*10,70)
 	await shot("sky-midnight",SkyCycle.look(SkyCycle.CYCLE*.75),eye,eye+Vector3(.4,.35,.6)*10,75)
+	# A10: meadow ground and the wagon road (paths normally come from evening_view).
+	var road := PackedVector2Array([Vector2(2.6,1.6)])
+	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/chains/bramble.json"))
+	for pair: Array in chain.track:
+		road.append(Vector2(pair[0],pair[1]))
+	load("res://world/ground.gd").set_paths(road)
+	var day := SkyCycle.look(SkyCycle.CYCLE*.2)
+	await shot("ground-road",day,Vector3(3,2.2,-1),Vector3(20,0,4),70)
+	await shot("ground-overview",day,Vector3(-10,14,-14),Vector3(8,0,6),60)
+	await shot("ground-dusk",SkyCycle.dusk_look(),Vector3(-5,1.8,6),Vector3(6,0.5,-2),70)
 	# A9: alive touches at the fire.
 	var fire: Node3D = load("res://world/campfire.tscn").instantiate()
 	world.add_child(fire)

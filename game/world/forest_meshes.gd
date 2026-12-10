@@ -104,7 +104,7 @@ static func tuft() -> ArrayMesh:
 		var right := Vector3(dir.z, 0, -dir.x) * 0.055
 		var foot := dir * 0.12
 		var tip := foot + dir * 0.17 + Vector3.UP * (0.20 + 0.15 * absf(sin(i * 4.0)))
-		var tint := Color("#737447").lerp(Color("#a39556"), i / 9.0)
+		var tint := Color("#56763a").lerp(Color("#9aa84f"), i / 9.0)
 		facet(st, foot - right, foot + right, tip, dir, tint)
 		facet(st, foot - right, tip, foot + right, -dir, tint)
 	return finish(st)

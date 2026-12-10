@@ -12,23 +12,24 @@ func _ready() -> void:
 	# Resume the decorative sequence after the original M1 pine and boulder placements.
 	rng.seed = 140173
 	rng.state = -3578249051863976533
-	var rock := Shapes.boulder()
+	# A10 (Nick): no decorative stones that can't be picked up; grass now covers the
+	# whole village and stays off the wagon road and the Hearth clearing.
 	var grass: Array[Transform3D] = []
-	var gravel: Array[Transform3D] = []
-	for i in 2700:
-		var p := Vector2(rng.randf_range(-30,30), rng.randf_range(-30,30))
-		var path := absf(p.x - 1.8 * sin(p.y * 0.18) - 0.2 * p.y)
-		if p.length() < 2.8 or path < 0.8:
-			if i % 3 == 0:
-				gravel.append(_placement(p, rng.randf_range(0.08,0.22)))
-		else:
-			grass.append(_placement(p, rng.randf_range(0.55,1.18)))
+	var road := PackedVector2Array()
+	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/chains/bramble.json"))
+	for pair: Array in chain.get("track",[]):
+		road.append(Vector2(pair[0],pair[1]))
+	for i in 7600:
+		var p := Vector2(rng.randf_range(-62,62), rng.randf_range(-62,62))
+		var s := rng.randf_range(0.6,1.3)
+		if p.length() < 4.6 or Ground.on_path(p.x,p.y,road,1.5):
+			continue
+		grass.append(_placement(p, s))
 	var tuft := Shapes.tuft()
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://world/sky/grass_sway.gdshader")
 	tuft.surface_set_material(0, sway)
 	_batch(tuft, grass)
-	_batch(rock, gravel)
 	_backdrop()
 
 
