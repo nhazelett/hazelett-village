@@ -128,12 +128,5 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	mat.roughness = 1
 	mesh.material_override = mat
 	_canvas.add_child(mesh)
-	if show_hearth:
-		for angle: float in [-1.2,1.8]:
-			var p := Vector2.RIGHT.rotated(angle)*3.35
-			var bench := Posts.kit(_canvas,"bench",Town.ground(p))
-			bench.rotation.y = atan2(-p.x,-p.y)
-		for i in 14:
-			var p := Vector2.RIGHT.rotated(TAU*i/14)*1.28
-			var stone := Posts.cylinder(_canvas,Town.ground(p)+Vector3.UP*.13,.32,.27,.26,"8c8274",6)
-			stone.rotation.y = i*.43
+	# Level 2's benches and ring now come from the Hearth itself
+	# (campfire.gd pit + hearth_decor.json), so they follow every level-up.

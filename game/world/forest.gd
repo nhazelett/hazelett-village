@@ -32,7 +32,8 @@ func _ready() -> void:
 		var p := Vector2(rng.randf_range(-62,62), rng.randf_range(-62,62))
 		var s := rng.randf_range(0.8,1.5)
 		var pick := rng.randf()
-		if p.length() < 4.6 or Ground.on_path(p.x,p.y,road,1.5):
+		# Nick 2026-12-10: the Hearth area stays open for a dozen-plus villagers.
+		if p.length() < 12.5 or Ground.on_path(p.x,p.y,road,1.5):
 			continue
 		# Flowers gather in drifts instead of sprinkling evenly.
 		var drift := sin(p.x*.11+1.3)*cos(p.y*.09-.4)

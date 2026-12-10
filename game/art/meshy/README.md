@@ -196,3 +196,35 @@ Tully, the man with the notebook (bible: Family-made characters). Look from Nick
 | props/tully_ladder.glb | Small ladder with carry straps, worn on his back | 2,070 | 01a260cf-5976-765f-a973-9f0f2211ceb4 |
 | props/tully_satchel.glb | Satchel of acorns and oak saplings | 3,245 | 01a260cf-5d0e-72f8-bf75-ad7b9363253e |
 | props/tully_notebook.glb | "Things That Could Be Better" notebook | 768 | 01a260cf-631b-7444-9a50-b9a93de47ea9 |
+
+## Hearth fire pits (2026-12-10)
+
+The village Hearth's fire pit grows with the Hearth level (stages in `game/world/data/hearth_pits.json`, code in `game/world/campfire.gd`). Reference pictures made with nano-banana-pro (`art/meshy/refs/hearth_pit_*_ref.jpg`), Nick approved them before 3D. meshy-t2 + meshy-7 texture, 1k JPEG.
+
+| File | What | Tris | Task id |
+|---|---|---|---|
+| decor/hearth_pit_1_dying.glb | Level 1: mossy broken stone ring, charred logs, ash | 3,956 | 01a26141-e829-7227-8686-2016be776278 |
+| decor/hearth_pit_2_ring.glb | Level 2: neat two-course stone ring, log teepee, spare logs | 5,256 | 01a26141-eceb-76f7-b684-e281687462b5 |
+| decor/hearth_pit_3_village.glb | Level 6: mortared round village hearth with sitting cap, iron grate, poker | 8,283 | 01a26141-f2b4-727f-a929-02ca061823b9 |
+| decor/hearth_pit_4_runes.glb | Level 16: ring of carved rune hearthstones around a wide stone ring | 10,762 | 01a26141-f810-738b-aadc-ac35d9d7dd6b |
+
+## Hearth area pieces (2026-12-10)
+
+Missing pieces for the Hearth ladder (docs/hearth-levels.md levels 3 and 6). nano-banana-pro reference pictures in `art/meshy/refs/`, meshy-t2 + meshy-7, 1k JPEG. Placed by `game/world/hearth_decor.gd` from `game/world/data/hearth_decor.json`.
+
+| File | What | Tris | Task id |
+|---|---|---|---|
+| decor/kettle_tripod.glb | Lashed-pole cooking tripod with chain and iron kettle (level 3) | ~2,500 | 01a2614f-89f8-72de-9dd3-58de13af775b |
+| decor/stump_table.glb | Sawn stump table with mismatched mugs and a little lantern (level 3) | ~3,000 | 01a2614f-8dcf-75ff-b419-40dd2e702719 |
+| decor/musician_seat.glb | Musician's carved seat (music note + leaf) with an empty instrument stand (level 6) | ~2,500 | 01a2614f-97dc-75f8-ab21-64420e0c96f8 |
+
+## The Hearth Tree (2026-12-10)
+
+Nick's idea and concept art: a tree by the bonfire that grows from a sapling into a giant whose canopy shelters the fire. Four stages, Nick approved the reference pictures (`art/meshy/refs/hearth_tree_*_ref.jpg`). Stages, heights and placement: `game/world/data/hearth_decor.json` (`tree`).
+
+| File | What | Model | Task id |
+|---|---|---|---|
+| nature/hearth_tree_1_sapling.glb | Oak sapling tied to a stake in a pebble ring (level 2) | meshy-t2 4k, 1k JPEG | 01a26164-5491-72d4-9d37-1439e2b85de6 |
+| nature/hearth_tree_2_young.glb | Young oak (level 6) | meshy-t2.5 10k, 1k JPEG | 01a26164-5976-7700-8d3e-75d0e118105c |
+| nature/hearth_tree_3_mature.glb | Mature spreading oak (level 11) | meshy-t2.5 20k, 2k JPEG | 01a26164-5f8d-7005-a0c7-c1dcb9cf79c9 |
+| nature/hearth_tree_4_ancient.glb | Ancient umbrella oak with faint glowing teal veins, roots over mossy stones (level 16) | meshy-t2.5 30k, 2k JPEG | 01a26164-6591-7511-9573-4ebcbf9e68d3 |

@@ -14,6 +14,8 @@ const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
 const Band = preload("res://world/evening/camp_band.gd")
+const Nights = preload("res://world/evening/hearth_nights.gd")
+const SEAT_YAW := {"bramble": -.72, "clem": .95}
 var bramble := Musician.new()
 var clem := Musician.new()
 var band := Band.new()
@@ -553,7 +555,10 @@ func _process(delta: float) -> void:
 	var state: Dictionary = NetTransport.evening.data
 	var clock := NetTransport.evening_time()
 	_update_sky(state,clock,delta)
-	band.update(state.flags,clock)
+	_nightly(state,clock)
+	# A16: after the welcome the band plays on Hearth nights, not all day.
+	var gathered := Nights.gather(state.town,clock) >= 1.0
+	band.update(state.flags if gathered else {},clock)
 	if band.active != _last_song or (not arriving and not _pose_play and band.active != ""):
 		_last_song = band.active
 		_pose_play = true
@@ -604,6 +609,23 @@ func _process(delta: float) -> void:
 		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
 		prompt.text = ""
+
+## A16: Bramble and Clem spend the day at the garden and the wagon, then
+## walk back to their seats for the night (hearth_nights.gd).
+func _nightly(state: Dictionary, clock: float) -> void:
+	if not state.town.welcomed or arriving:
+		return
+	for id: String in ["bramble","clem"]:
+		var actor: Musician = bramble if id == "bramble" else clem
+		if id == "clem" and not clem.visible:
+			continue
+		var spot := Nights.live(id,NetTransport.evening,NetTransport.registry,clock)
+		actor.position = Home.point([spot.pos.x,spot.pos.y])
+		actor.rotation.y = SEAT_YAW[id] if spot.seated else float(spot.yaw)
+		if actor.seated != bool(spot.seated) or actor.walking != bool(spot.walking):
+			actor.seated = spot.seated
+			actor.walking = spot.walking
+			actor.set_pose(clock)
 
 func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	# Dusk until the lanterns, then night; after the Mayor's morning, the full day/night cycle.

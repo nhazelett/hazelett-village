@@ -20,10 +20,13 @@ var _shown := false
 var _thumped := false
 var _dog_clip := ""
 var _survey_key := ""
+var _seat_drop := 0.0
 
 func _ready() -> void:
 	add_child(mayor)
 	mayor.setup("res://art/meshy/characters/mayor.glb",1.8)
+	var rig := mayor.global_transform.affine_inverse()*mayor.skeleton.global_transform
+	_seat_drop = (rig*mayor.skeleton.get_bone_global_rest(mayor.skeleton.find_bone("Hips"))).origin.y - .56
 	mayor.add_child(ribbon)
 	for i in 12:
 		var a := TAU*i/6
@@ -99,7 +102,8 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	var landing3 := Town.ground(landing)
 	var speaking := Town.ground(Town.MAYOR)
 	var walking := acting and t>=3 and t<8
-	mayor.play(&"Walk" if walking else &"Idle")
+	# One clip per frame: switching back and forth restarts the clip.
+	var clip: StringName = &"Walk" if walking else &"Idle"
 	mayor.rotation = Vector3.ZERO
 	if acting and t<3:
 		var f := clampf((t-.4)/1.9,0,1)
@@ -114,13 +118,20 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 		mayor.position = Town.ground(landing.lerp(Town.MAYOR,f))
 		mayor.rotation.y = atan2(speaking.x-landing3.x,speaking.z-landing3.z)
 	else:
-		var at := Town.mayor_at(town,clock)
+		var state := Town.mayor_state(town,clock)
+		var at: Vector2 = state.pos
 		mayor.position = Town.ground(at)
 		mayor.rotation.y = -.7
-		if not acting and at.distance_to(Town.mayor_at(town,clock+.2))>.01:
+		if state.seated and not acting:
+			# A16: his evening seat on the log bench by the fire.
+			clip = &"Sit"
+			mayor.rotation.y = float(state.yaw)
+			mayor.position.y -= _seat_drop
+		elif not acting and at.distance_to(Town.mayor_at(town,clock+.2))>.01:
 			var d := Town.mayor_at(town,clock+.2)-at
 			mayor.rotation.y = atan2(d.x,d.y)
-			mayor.play(&"Walk")
+			clip = &"Walk"
+	mayor.play(clip)
 	ribbon.visible = acting and t<8
 	scrapbook.visible = acting and t>=32 and t<40
 	var dog: Dictionary = town.dog
@@ -171,6 +182,14 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	_shown = acting
 	var unveil := not acting or t>=52
 	var level_up := not acting or t>=55
+	# The Hearth pit grows on the Mayor's cue, not the moment points land.
+	if acting and not is_in_group("hearth_director"):
+		add_to_group("hearth_director")
+	elif not acting and is_in_group("hearth_director"):
+		remove_from_group("hearth_director")
+	if acting:
+		for fire in get_tree().get_nodes_in_group("hearth_fire"):
+			fire.set_hearth_level(int(town.hearth.level) if level_up else 1)
 	survey.visible = unveil
 	var layout := str(town.claims.size())+str(town.stones)+str(NetTransport.registry.changes.size())+str(level_up)
 	if unveil and layout!=_survey_key:
