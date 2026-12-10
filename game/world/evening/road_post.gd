@@ -11,6 +11,11 @@ static func mount(marker: Array) -> Vector3:
 	return base(marker)+SOCKET
 
 static func draw(mark: Node3D) -> void:
+	var timber := StaticBody3D.new()
+	timber.collision_layer = 5
+	mark.add_child(timber)
+	Props.box_collider(timber,Vector3.UP*.91,Vector3(.15,1.82,.15))
+	Props.box_collider(timber,Vector3(0,1.76,.24),Vector3(.10,.10,.66))
 	Props.cylinder(mark,Vector3.UP*.91,.087,.068,1.82,"78644e")
 	Props.beam(mark,Vector3(0,1.76,-.08),Vector3(0,1.76,.56),.095,"886947")
 	Props.beam(mark,Vector3(0,1.37,0),Vector3(0,1.74,.37),.065,"74563a")

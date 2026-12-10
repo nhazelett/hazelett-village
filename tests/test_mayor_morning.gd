@@ -84,3 +84,15 @@ func test_baxter_chooses_nearby_family_stays_in_village_and_pauses_for_pets() ->
 	assert_true(Town.valid(town))
 	town.dog.to = [0,"broken"]
 	assert_false(Town.valid(town))
+
+func test_welcome_timing_reads_each_available_line_and_skips_missing_facts() -> void:
+	for facts: Dictionary in [{},{"first_wood":"Nick","lamplighter":"Ezgi"}]:
+		var cues := Town.speech_times(facts)
+		assert_eq(cues.size(),Town.catalog.speech.size()+1)
+		for i in Town.catalog.speech.size():
+			var words := Town.line_at(i,facts)
+			var seconds := 0.0 if words.is_empty() else maxf(2,words.length()/15.0)
+			assert_almost_eq(float(cues[i+1]-cues[i]),seconds,.001)
+	var scene: Dictionary = preload("res://world/evening/first_evening.gd").chain.scene
+	for i in scene.lines.size()-1:
+		assert_gte(float(scene.lines[i+1][0]-scene.lines[i][0]),Town.Framing.read_seconds(scene.lines[i][2]))

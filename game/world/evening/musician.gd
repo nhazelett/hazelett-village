@@ -152,6 +152,7 @@ func set_pose(t: float) -> void:
 func _pose() -> void:
 	model.relax_fingers()
 	model.position.y = 0
+	model.position.z = .16*seat_weight if seated and not riding else 0.0
 	_rig = global_transform.affine_inverse()*skeleton.global_transform
 	if seated:
 		var surface := _bench_top
@@ -163,7 +164,7 @@ func _pose() -> void:
 		for side: String in ["Left","Right"]:
 			var foot := _joint(side+"Foot")
 			var toe := _joint(side+"Toes")
-			var spot := to_global(Vector3(foot.x,0,.30))
+			var spot := to_global(Vector3(foot.x,0,.30+model.position.z))
 			var soil := preload("res://world/ground.gd").height_at(spot.x,spot.z)
 			var target := to_local(Vector3(spot.x,soil+.095,spot.z))
 			_bend(side+"UpperLeg",side+"LowerLeg",side+"Foot",target,Vector3.BACK)

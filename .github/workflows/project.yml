@@ -95,6 +95,16 @@ jobs:
               2>&1 | tee "logs/homesteads-$count.log"
           done
 
+      - name: Play the first evening and photograph the road hook, seated hands and wagon collision
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/a6-host"
+          export HV_EVENING_CAPTURES="$GITHUB_WORKSPACE/logs/first-evening"
+          mkdir -p "$XDG_DATA_HOME" "$HV_EVENING_CAPTURES"
+          xvfb-run -a -s "-screen 0 1600x900x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --path game res://tests/network/evening_capture.tscn \
+            -- --autojoin --instance=1 --session=a6-evening 2>&1 | tee logs/first-evening.log
+          grep -Fq 'EVENING_VERIFIED frames=9 six_road_markers=6 passed=true' logs/first-evening.log
+
       - name: Run the four-player regression on loopback
         env:
           HV_TEST_PLAYERS: "4"

@@ -97,10 +97,10 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	var landing := Vector2(park.x+.15,park.z-1.90)
 	var landing3 := Town.ground(landing)
 	var speaking := Town.ground(Town.MAYOR)
-	var walking := acting and t>=3 and t<8
+	var walking := live and t>=3 and t<8
 	mayor.play(&"Walk" if walking else &"Idle")
 	mayor.rotation = Vector3.ZERO
-	if acting and t<3:
+	if live and t<3:
 		var f := clampf((t-.4)/1.9,0,1)
 		mayor.position = (park+Vector3(.13,.95,-.53)).lerp(landing3,f)+Vector3.UP*(sin(PI*f)*.38)
 		mayor.rotation.y = 2.7
@@ -120,23 +120,23 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 		if listener and listener.position.distance_to(mayor.position)<7:
 			audience = listener.position
 		mayor.rotation.y = atan2(audience.x-mayor.position.x,audience.z-mayor.position.z)
-		if not acting and at.distance_to(Town.mayor_at(town,clock+.2))>.01:
+		if not live and at.distance_to(Town.mayor_at(town,clock+.2))>.01:
 			var d := Town.mayor_at(town,clock+.2)-at
 			mayor.rotation.y = atan2(d.x,d.y)
 			mayor.play(&"Walk")
-	ribbon.visible = acting and t<8
-	scrapbook.visible = acting and t>=cues[4] and t<cues[6]
+	ribbon.visible = live and t<8
+	scrapbook.visible = live and t>=cues[4] and t<cues[6]
 	var dog: Dictionary = town.dog
 	baxter.rotation = Vector3.ZERO
-	baxter.visible = not acting or t>=1.7
-	if acting and t<5:
+	baxter.visible = not live or t>=1.7
+	if live and t<5:
 		var f := clampf((t-2)/1.3,0,1)
 		baxter.position = (park+Vector3(.45,.8,-.5)).lerp(landing3+Vector3.RIGHT*.65,f)+Vector3.UP*sin(f*PI)*.36
 		baxter.rotation.y = -.95
 		_animate_dog("Walking" if f<1 else "WagTail",t)
 	else:
 		var spot := Town.dog_at(dog,clock)
-		if acting and t<9:
+		if live and t<9:
 			var start := landing+Vector2.RIGHT*.65
 			spot = start.lerp(spot,smoothstep(5,9,t))
 		baxter.position = Town.ground(spot)
@@ -155,7 +155,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 			baxter.position += Vector3.UP*settle*.265
 		else:
 			var lounge := "IdleSquat" if floori(t/40)%2 else "Idle"
-			_animate_dog("Walking" if acting and t<9 else ("WagTail" if t<11 else lounge),phase)
+			_animate_dog("Walking" if live and t<9 else ("WagTail" if t<11 else lounge),phase)
 	if acting:
 		var next := 0
 		for i in Town.catalog.speech.size():

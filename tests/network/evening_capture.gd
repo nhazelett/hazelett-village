@@ -35,6 +35,12 @@ func shot(id: String, eye: Vector3, target: Vector3, fov: float) -> void:
 		push_error("Could not save capture "+id)
 	checks += int(err==OK)
 
+func press(key: Key,host: Node3D) -> bool:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	return view.handle(event,host.position)
+
 func run() -> void:
 	add_child(lens)
 	if folder == "" or NetTransport.state != NetTransport.State.HOST:
@@ -59,6 +65,10 @@ func run() -> void:
 	host.position = Vector3(-8,1,4)
 	var b: Vector3 = view.bramble.position
 	await shot("bramble",b+Vector3(-3.15,1.80,4.0),b+Vector3(0,1.04,0),37)
+	if not press(KEY_X,host) or view.bubble.visible or not view.queue.is_empty():
+		push_error("Bramble dialogue did not dismiss")
+		get_tree().quit(1)
+		return
 	# Gather three actual pines, using normal per-swing validation and payouts.
 	var now := Time.get_ticks_msec()
 	for id: String in ["pine-001","pine-002","pine-003"]:
@@ -110,7 +120,7 @@ func run() -> void:
 			get_tree().quit(1)
 			return
 		if i==0:
-			host.position = p+Vector3(-4,.95,1)
+			host.position = p+Vector3(5,.95,4)
 			$Session.get_node("HUD").hide()
 			view.hud.hide()
 			var hook := NetTransport.RoadPost.mount(road[i])
@@ -126,6 +136,11 @@ func run() -> void:
 	view._cinema(11.3)
 	var w: Vector3 = view.wagon.position
 	await shot("wagon",w+Vector3(-3.4,2.35,5.2),w+Vector3(0,1.38,0),48)
+	var before: Vector3 = view.wagon.global_position
+	if not press(KEY_V,host) or not view.watch or not press(KEY_X,host) or view.watch or view.camera.current or view.bubble.visible or view.wagon.global_position.distance_to(before)>.01:
+		push_error("Skipping Clem's arrival failed")
+		get_tree().quit(1)
+		return
 	NetTransport.gathering.play_seconds = arrival+57
 	await get_tree().process_frame
 	view._cinema(57)

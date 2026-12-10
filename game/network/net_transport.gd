@@ -639,7 +639,10 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 				event.details.refund = anchor.paid
 				event.details.stockpile = Build.balance(Build.balance(gathering.stockpile,anchor.paid,true),paid,false)
 	elif action == "place":
-		if not Build.catalog.pieces.has(piece) or origin.distance_to(aim) > Build.REACH+2:
+		if not Build.catalog.pieces.has(piece):
+			return
+		var snap := lantern_snap(piece,aim)
+		if origin.distance_to(snap if snap.is_finite() else aim) > Build.REACH+2:
 			return
 		if not Build.is_item(piece) and not target.is_empty() and (anchor.get("kind") != "building" or Build.point(anchor).distance_to(aim) > 4.5):
 			return

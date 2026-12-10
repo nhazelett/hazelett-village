@@ -40,6 +40,14 @@ def run(family):
     assert len(final["pieces"]) == len(state["pieces"])
     assert final["stockpile"]["wood"] == state["stockpile"]["wood"] - 1
     assert sum(r["piece"] == "gate" for r in final["pieces"].values()) == 1
+    marker = final["road"][0]
+    aim = [marker[0] - 1.25, marker[1]]
+    family.step("move", targets={"local-4": [marker[0] - 2, marker[1] + 1]})
+    family.step("road_lantern", seat=4, aim=aim)
+    final = settle(family, lambda s: s["lit"] == [0])
+    lamp, = (r for r in final["pieces"].values() if r["piece"] == "hanging_lantern")
+    assert math.isclose(lamp["pos"][0], marker[0] - .34, abs_tol=1e-5)
+    assert math.isclose(lamp["pos"][2], marker[1] + .28, abs_tol=1e-5)
     family.stop()
     family.round("restart")
     for seat in (2, 3, 4):
@@ -47,6 +55,7 @@ def run(family):
     # Godot serializes transforms with full precision. RPC float/vector
     # encodings can differ slightly across a JSON save boundary.
     restored = settle(family, lambda s: s["stage"] == 3)
+    assert restored["lit"] == final["lit"] == [0]
     assert restored["stockpile"] == final["stockpile"]
     assert restored["pieces"].keys() == final["pieces"].keys()
     for key, part in restored["pieces"].items():
@@ -60,7 +69,7 @@ def run(family):
             else:
                 assert value == previous[name]
     family.stop()
-    print("PASS 4 players: guest bed and fence runs, mid-build admission, gate refund, identical world after restart")
+    print("PASS 4 players: guest bed and fence runs, mid-build admission, gate refund, guest hanging lamp and mission credit after restart")
 
 
 if __name__ == "__main__":
