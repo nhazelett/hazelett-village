@@ -16,6 +16,16 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends blender python3-numpy
       - name: Rebuild the kit and check every triangle count
         run: blender -b --python-exit-code 1 --python art/cabin/generate.py -- "$RUNNER_TEMP/cabin"
+      - name: Collect the authored kit for this art pass
+        run: |
+          python - <<'PY'
+          import base64, zlib, os
+          from pathlib import Path
+          for path in (Path(os.environ["RUNNER_TEMP"])/"cabin").glob("cabin-kit.*"):
+              packed = base64.b64encode(zlib.compress(path.read_bytes(), 9)).decode()
+              for i in range(0,len(packed),1500):
+                  print("A4B_EXPORT",path.name,i,packed[i:i+1500])
+          PY
       - name: Compare the shipped and rebuilt meshes and palette
         run: python art/cabin/verify_export.py game/art/cabin/cabin-kit.glb "$RUNNER_TEMP/cabin/cabin-kit.glb"
       - uses: actions/upload-artifact@v4

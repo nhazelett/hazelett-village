@@ -21,6 +21,10 @@ def make_models():
         "request_board":v.notice_board, "stockpile":lambda m:c.crate(m,1.16,.86,.9,True),
         "supply_log":lambda m:m.beam((0,0,-.26),(0,0,.26),.17,.17,c.BARK,sides=8),
         "supply_stone":lambda m:m.stone((0,0,0),(.205,.175,.208),11,"granite"), "campfire":v.hearth, "flame":v.flame}
+    definitions.update({"log_free_end":c.wall_end, "log_corner":c.saddle_corner})
+    for kind in ("wall","doorway","window"):
+        for suffix,left,right in [("_left",True,False),("_right",False,True),("_both",True,True)]:
+            definitions[kind+suffix] = lambda m,k=kind,l=left,r=right: c.logwall(m,k,l,r)
     for name,build in definitions.items():
         model=Model()
         build(model)
