@@ -90,6 +90,7 @@ void fragment() {
 	// Grass fringe: a darker, lusher rim right at the edge of worn ground.
 	float rim = smoothstep(0.0, 0.35, wear) * (1.0 - smoothstep(0.35, 0.8, wear));
 	col = mix(col * (1.0 - 0.18 * rim), dirt, smoothstep(0.35, 0.75, wear));
-	ALBEDO = to_linear(col);
+	vec3 bank = mix(vec3(.39,.34,.26),vec3(.67,.60,.43),mid+.16*vnoise(p*2.6));
+	ALBEDO = to_linear(mix(bank,col,COLOR.r));
 	ROUGHNESS = 1.0;
 }

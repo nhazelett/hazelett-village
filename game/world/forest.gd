@@ -12,6 +12,7 @@ var streamed := {}
 var world_state
 var last_cell := Vector2i(1000,1000)
 var poll := 0.0
+var road := PackedVector2Array()
 var rng := RandomNumberGenerator.new()
 
 
@@ -21,7 +22,6 @@ func _ready() -> void:
 	rng.state = -3578249051863976533
 	# A10 (Nick): no decorative stones that can't be picked up; plants cover the
 	# whole village and stay off the wagon road and the Hearth clearing.
-	var road := PackedVector2Array()
 	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/chains/bramble.json"))
 	for pair: Array in chain.get("track",[]):
 		road.append(Vector2(pair[0],pair[1]))
@@ -196,6 +196,8 @@ func _outer(cell: Vector2i) -> void:
 	for i in 135:
 		var p := (Vector2(cell)+Vector2(dice.randf(),dice.randf()))*CHUNK
 		if maxf(absf(p.x),absf(p.y)) < 62 or absf(p.x-Ground.Valley.channel(p.y)) < Ground.Valley.width(p.y)+1:
+			continue
+		if p.x<76 and absf(p.y)<12 and Ground.on_path(p.x,p.y,road,2.2):
 			continue
 		var choice := dice.randf()
 		var k := "grass_a" if choice<.4 else "grass_b"

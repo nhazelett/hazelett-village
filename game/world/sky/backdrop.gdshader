@@ -1,7 +1,7 @@
 shader_type spatial;
 // Far mountains and clouds: keep their facets but fade into the sky's own horizon color
 // (aerial perspective) instead of the flat world fog. Driven by sky_driver.gd.
-render_mode fog_disabled, specular_disabled;
+render_mode fog_disabled, specular_disabled, cull_disabled;
 
 uniform vec3 haze : source_color = vec3(0.55, 0.48, 0.62);
 uniform float haze_near = 0.0;

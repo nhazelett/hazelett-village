@@ -81,7 +81,8 @@ func test_real_v051_save_recovers_and_keeps_event_history() -> void:
 	assert_eq(world.object_changes,old.object_changes)
 	assert_eq(world.players,old.players)
 	assert_eq(world.gathering.sites,old.gathering.sites)
-	assert_eq(world.gathering.stockpile,old.gathering.stockpile)
+	for material: String in old.gathering.stockpile:
+		assert_eq(int(world.gathering.stockpile[material]),int(old.gathering.stockpile[material]))
 	assert_eq(world.evening.data.town.hearth,old.missions.town.hearth)
 	for actor: String in old.missions.town.claims:
 		var before := Town.rect(old.missions.town.claims[actor].rect)

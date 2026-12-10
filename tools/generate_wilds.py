@@ -11,7 +11,17 @@ ROOT = Path(__file__).resolve().parents[1] / "game/world/data"
 SPACING = 8
 
 
+def near_road(x, z, track):
+    for (ax, az), (bx, bz) in zip(track, track[1:]):
+        dx, dz = bx - ax, bz - az
+        t = max(0, min(1, ((x - ax)*dx + (z - az)*dz) / (dx*dx + dz*dz)))
+        if math.hypot(x - ax - t*dx, z - az - t*dz) < 3:
+            return True
+    return False
+
+
 def generate():
+    track = json.loads((ROOT / "chains/bramble.json").read_text())["track"]
     rows = []
     for iz in range(-39, 40):
         for ix in range(-39, 40):
@@ -19,9 +29,9 @@ def generate():
             rng = Random(18000000 + (iz + 39) * 100 + ix + 39)
             x = round(ix * SPACING + rng.uniform(-2.8, 2.8), 2)
             z = round(iz * SPACING + rng.uniform(-2.8, 2.8), 2)
-            if max(abs(x), abs(z)) < 64:
+            if max(abs(x), abs(z)) < 64 or (x < 76 and abs(z) < 12 and near_road(x, z, track)):
                 continue
-            channel = 184 + 28 * math.sin(z * .014 - .65) + 10 * math.sin(z * .033)
+            channel = 198 + 28 * math.sin(z * .014 - .65) + 10 * math.sin(z * .033)
             if abs(x - channel) < 13:
                 continue
             cover = math.sin(x * .028) * math.cos(z * .036) + .4 * math.sin((x + z) * .047)

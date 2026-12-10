@@ -94,6 +94,9 @@ static func meadow_vertex(x: float,z: float) -> float:
 				return lerpf(relief(x,z)*.16,base,smoothstep(3,7,gap))
 		return base
 	var height := Valley.elevation(x,z,base)
+	# Let the banks join the channel without lifting its bed toward a plot.
+	if absf(x-Valley.channel(z)) < Valley.width(z)+4:
+		return height
 	if plot_cells.is_empty():
 		for ring: Dictionary in plot_catalog.bounds:
 			for i in int(ring.count):
@@ -189,12 +192,16 @@ func _tile(origin: Vector2) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
+	var colors := PackedColorArray()
 	var stride := TILE+1
 	for z in stride:
 		for x in stride:
 			var px := origin.x+x*GRID
 			var pz := origin.y+z*GRID
 			vertices.append(Vector3(px,vertex_height(px,pz),pz))
+			var bank := absf(px-Valley.channel(pz))-Valley.width(pz)
+			var grass := smoothstep(.1,3.0,bank)
+			colors.append(Color(grass,1,1))
 	for z in stride:
 		for x in stride:
 			var i := z*stride+x
@@ -208,6 +215,7 @@ func _tile(origin: Vector2) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.surface_set_material(0,meadow())
@@ -231,9 +239,9 @@ func _foothills() -> void:
 				var t := -HALF_SIZE+(i+step)*GRID
 				var edge := Vector2(t,-HALF_SIZE).rotated(side*PI*.5).round()
 				var y := vertex_height(edge.x,edge.y)
-				var outer := edge.normalized()*485
+				var outer := edge.normalized()*1120
 				corners.append(Vector3(edge.x,y,edge.y))
-				corners.append(Vector3(outer.x,-3,outer.y))
+				corners.append(Vector3(outer.x,-55,outer.y))
 			for index in [0,1,2,2,1,3]:
 				surface.set_normal(Vector3.UP)
 				surface.add_vertex(corners[index])

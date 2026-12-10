@@ -6,7 +6,7 @@ const WATER_Y := -2.0
 const FORDS := [-58.0, 113.0]
 
 static func channel(z: float) -> float:
-	return 184.0 + 28.0 * sin(z * .014 - .65) + 10.0 * sin(z * .033)
+	return 198.0 + 28.0 * sin(z * .014 - .65) + 10.0 * sin(z * .033)
 
 static func ford(z: float) -> float:
 	return 1.0 - smoothstep(4.0, 15.0, minf(absf(z-FORDS[0]), absf(z-FORDS[1])))

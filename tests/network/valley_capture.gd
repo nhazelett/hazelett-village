@@ -71,14 +71,15 @@ func pictures() -> void:
 		layer.visible = false
 	session.evening_view.sky.apply(preload("res://world/sky/sky_driver.gd").look(125),-1,125)
 	var center := Town.ground(Town.rect(deed).get_center())
-	await shot(cam,"homestead",center+Vector3(17,13,18),center)
-	var crossing := Vector3(184+28*sin(-58*.014-.65)+10*sin(-58*.033),-2,-58)
+	await shot(cam,"homestead",marker+Vector3(-7,7,-8),center+Vector3.UP*.4)
+	var crossing := Vector3(198+28*sin(-58*.014-.65)+10*sin(-58*.033),-2,-58)
 	await shot(cam,"river-ford",crossing+Vector3(-14,9,21),crossing)
 	NetTransport.gathering.play_seconds = 293
 	session.evening_view.sky.apply(preload("res://world/sky/sky_driver.gd").dusk_look(),-1,293)
 	await shot(cam,"dusk-horizon",Vector3(-169,32,75),Vector3(100,23,-90))
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 680
+	cam.size = 642
+	session.get_node("World/Forest").find_child("Clouds",true,false).hide()
 	# The survey lens sits above the gameplay cull distance. Show the same
 	# low-poly distant canopy and use a clear survey environment for this shot.
 	cam.environment = session.get_node("World/Lighting/Environment").environment.duplicate()
