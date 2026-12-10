@@ -30,7 +30,7 @@ func createListenSocketP2P(_port: int, _options: Dictionary) -> int:
 
 func connectP2P(_id: int, _port: int, _options: Dictionary) -> int:
 	_wire.peer_disconnected.connect(_disconnected)
-	_wire.peer_connected.connect(func(socket: int): _wire.get_peer(socket).set_timeout(0, 0, 0))
+	_wire.peer_connected.connect(_established)
 	if _wire.create_client("127.0.0.1", PORT) != OK:
 		return 0
 	_wire.get_peer(1).set_timeout(8, 1000, 4000)
@@ -40,8 +40,11 @@ func connectP2P(_id: int, _port: int, _options: Dictionary) -> int:
 func acceptConnection(_socket: int) -> int:
 	return 1
 
-func _connected(socket: int) -> void:
+func _established(socket: int) -> void:
 	_wire.get_peer(socket).set_timeout(0, 0, 0)
+
+func _connected(socket: int) -> void:
+	_established(socket)
 	network_connection_status_changed.emit(socket, {"connection_state": 1, "listen_socket": 1, "identity": str(_read(socket, "socket").get("id", "")).to_int()}, 0)
 	network_connection_status_changed.emit(socket, {"connection_state": 3}, 1)
 
