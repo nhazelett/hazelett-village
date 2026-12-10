@@ -40,6 +40,8 @@ func run() -> void:
 	await session._leave()
 	session.queue_free()
 	await frames(6)
+	# Allow the audio mixer to release its last playback on fast GPUs as well.
+	await get_tree().create_timer(.35).timeout
 	get_tree().quit()
 
 func shot(cam: Camera3D, label: String, eye: Vector3, target: Vector3) -> void:
@@ -78,7 +80,7 @@ func pictures() -> void:
 		layer.visible = false
 	session.evening_view.sky.apply(preload("res://world/sky/sky_driver.gd").look(125),-1,125)
 	var center := Town.ground(Town.rect(deed).get_center())
-	await shot(cam,"homestead",marker+Vector3(-7,7,-8),center+Vector3.UP*.4)
+	await shot(cam,"homestead",marker+Vector3(-9,9,-10),center+Vector3.UP*.4)
 	var crossing := Vector3(198+28*sin(-58*.014-.65)+10*sin(-58*.033),-2,-58)
 	await shot(cam,"river-ford",crossing+Vector3(-14,9,21),crossing)
 	NetTransport.gathering.play_seconds = 293
@@ -90,10 +92,10 @@ func pictures() -> void:
 	session.evening_view.sky.apply(preload("res://world/sky/sky_driver.gd").look(140),-1,140)
 	session.get_node("World/Forest").find_child("Clouds",true,false).hide()
 	cam.environment = session.get_node("World/Lighting/Environment").environment.duplicate()
-	cam.environment.fog_depth_begin = 430
-	cam.environment.fog_depth_end = 1500
+	cam.environment.fog_depth_begin = 500
+	cam.environment.fog_depth_end = 1600
 	for view in session.get_node("World/Objects").get_children():
 		if view is MultiMeshInstance3D and view.visibility_range_begin > 0:
 			view.visibility_range_end = 0
 	cam.fov = 59
-	await shot(cam,"valley-aerial",Vector3(-88,480,510),Vector3(0,2,-47))
+	await shot(cam,"valley-aerial",Vector3(-88,568,550),Vector3(0,2,10))
