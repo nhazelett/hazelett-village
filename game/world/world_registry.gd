@@ -3,7 +3,7 @@ extends RefCounted
 const ROOT := "res://world/data"
 const CELL_METRES := 32
 const KINDS := ["pine", "boulder", "campfire", "crate", "fallen_stick", "loose_stone", "building"]
-const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open","builder","paid","up","supports"]
+const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open","builder","paid","up","supports","span","rise"]
 const VERBS := {"add": "object_added", "change": "object_changed", "remove": "object_removed"}
 const Events = preload("res://persistence/event_log.gd")
 
@@ -93,6 +93,12 @@ static func _fields_ok(fields: Variant, full: bool) -> bool:
 					return false
 			"piece":
 				if not value is String or not Build.catalog.pieces.has(value):
+					return false
+			"span":
+				if not _number(value) or value < .25 or value > 2.51:
+					return false
+			"rise":
+				if not _number(value) or absf(value)>8:
 					return false
 			"up":
 				if not value is Array or value.size() != 3 or not value.all(_number):
@@ -239,6 +245,9 @@ func _apply_authored(id: Variant, edit: Dictionary) -> bool:
 	var after: Variant = _resolve(_authored, id, edit)
 	if after == null:
 		return _bad("Invalid placement or operation for '%s'." % str(id))
+	if not after.is_empty() and after.kind != "building":
+		var p := Build.point(after)
+		after.pos = [p.x,Build.Ground.height_at(p.x,p.z),p.z]
 	_put(_authored, id, after)
 	return true
 
@@ -254,6 +263,8 @@ func _resolve(table: Dictionary, id: Variant, edit: Dictionary) -> Variant:
 	var record: Dictionary = table.get(id, {"yaw":0.0, "scale":1.0, "variant":0}).duplicate()
 	record.merge(edit.fields, true)
 	if record.kind == "building" and not record.has_all(["piece","level","paid","builder","open"]):
+		return null
+	if record.has("span") != record.has("rise") or (record.has("span") and record.get("piece") not in Build.RAILS):
 		return null
 	var pos: Array = record.pos
 	var sector := sector_at(Vector3(pos[0], pos[1], pos[2]))

@@ -6,11 +6,50 @@ const CELL_COUNT := 78
 const MAX_BOULDER_HEIGHT := 1.85
 
 
+static var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/building.json"))
+
+static func relief(x: float, z: float) -> float:
+	return (.86*sin(x*.16+z*.055)+.68*cos(z*.19-x*.08)+.45*sin(x*.08-z*.12))*smoothstep(2,13,Vector2(x,z).length())
+
+static func legacy_vertex(x: float, z: float) -> float:
+	return lerpf(relief(x,z),-1.5,smoothstep(30,34,maxf(absf(x),absf(z))))
+
+# A legacy valley can lie below the new meadow. Keep the terrain vertices
+# below existing structures at their old heights; empty land uses the new profile.
+static var pins := {}
+var rendered_pins := {}
+static func vertex_key(x: float,z: float) -> String:
+	return "%d,%d"%[roundi(x),roundi(z)]
+
+static func legacy_pins(changes: Dictionary) -> Dictionary:
+	var result := {}
+	for edit: Dictionary in changes.values():
+		var r: Dictionary = edit.get("fields",{})
+		if edit.op!="add" or r.get("kind")!="building" or int(r.get("level",0))!=0:
+			continue
+		var p: Array = r.pos
+		var reach := 2.65 if r.get("piece")=="stairs" else 1.55
+		for ix in range(floori((p[0]-reach)/GRID),ceili((p[0]+reach)/GRID)+1):
+			for iz in range(floori((p[2]-reach)/GRID),ceili((p[2]+reach)/GRID)+1):
+				var x := ix*GRID
+				var z := iz*GRID
+				var old := legacy_vertex(x,z)
+				if old<meadow_vertex(x,z) and meadow_vertex(x,z)>float(p[1])-.2:
+					result[vertex_key(x,z)] = old
+	return result
+
 static func vertex_height(x: float, z: float) -> float:
-	# Broad rolling relief leaves a small, nearly level hearth at the center.
-	var relief := 0.86 * sin(x * 0.16 + z * 0.055) + 0.68 * cos(z * 0.19 - x * 0.08)
-	relief += 0.45 * sin(x * 0.08 - z * 0.12)
-	return lerpf(relief * smoothstep(2.0, 13.0, Vector2(x, z).length()), -1.5, smoothstep(30,34,maxf(absf(x),absf(z))))
+	if not pins.is_empty():
+		var key := vertex_key(x,z)
+		if pins.has(key):
+			return pins[key]
+	return meadow_vertex(x,z)
+
+static func meadow_vertex(x: float, z: float) -> float:
+	var zone: Dictionary = catalog.village
+	var distance := Vector2(x-zone.center[0],z-zone.center[1]).length()
+	var wild := smoothstep(zone.radius,zone.radius+12,distance)
+	return relief(x,z)*lerpf(.16,1.0,wild)
 
 
 static func height_at(x: float, z: float) -> float:
@@ -35,6 +74,17 @@ static func soil_color(p: Vector3) -> Color:
 
 
 func _ready() -> void:
+	rebuild()
+
+func refresh() -> void:
+	if rendered_pins!=pins:
+		for child in get_children():
+			remove_child(child)
+			child.queue_free()
+		rebuild()
+
+func rebuild() -> void:
+	rendered_pins = pins.duplicate()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for iz in CELL_COUNT:

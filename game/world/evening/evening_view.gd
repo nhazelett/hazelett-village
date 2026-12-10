@@ -39,6 +39,12 @@ var last_stage := -2
 var _layout := {}
 var gap_ink: StandardMaterial3D
 var guides := Node3D.new()
+const Fence = preload("res://world/fence_line.gd")
+var garden_guide := Node3D.new()
+var guide_signature := []
+var gap_message := Label.new()
+var gap_beacons := MultiMeshInstance3D.new()
+var beacon_spots := []
 var _spots := []
 var tracker_open := true
 var fire: Node3D
@@ -66,6 +72,20 @@ func set_stage(world: Node3D) -> void:
 	add_child(board)
 	board.position = Home.point(NetTransport.evening.position_of("board"))
 	board.rotation.y = .50
+	add_child(gap_beacons)
+	gap_beacons.multimesh = MultiMesh.new()
+	gap_beacons.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	var beacon := SphereMesh.new()
+	beacon.radius = .115
+	beacon.height = .23
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color("#ffc878")
+	ink.emission_enabled = true
+	ink.emission = Color("#ffd081")
+	beacon.material = ink
+	gap_beacons.multimesh.mesh = beacon
+	add_child(garden_guide)
 	add_child(guides)
 	add_child(markers)
 	_build_trail()
@@ -132,6 +152,15 @@ func _make_hud() -> void:
 	var list := _box(board_panel,Vector2(25,130))
 	list.add_child(board_text)
 	board_panel.hide()
+	hud.add_child(gap_message)
+	gap_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	gap_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	gap_message.offset_top = -122
+	gap_message.offset_bottom = -100
+	gap_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gap_message.add_theme_constant_override("outline_size",4)
+	gap_message.text = "Almost! There's a gap here"
+	gap_message.hide()
 	hud.add_child(prompt)
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -182,15 +211,24 @@ func refresh() -> void:
 			get_parent().get_node("Objects").refresh_resources(NetTransport.registry.objects.keys())
 			get_parent().get_node("Forest").refresh_scatter(NetTransport.registry)
 	tracker.visible = tracker_open and not m.is_empty()
+	draw_garden_guide(s.index==2)
+	var remaining: Array = s.get("feedback",{}).get("spots",[]) if s.index==2 else []
+	if remaining!=beacon_spots:
+		beacon_spots = remaining.duplicate(true)
+		gap_beacons.multimesh.instance_count = remaining.size()
+		for i in remaining.size():
+			var p := Fence.flat(Home.Build.point(remaining[i]))
+			var y := Fence.footing(p,NetTransport.registry,[])
+			gap_beacons.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(p.x,y+.52,p.y)))
 	show_feedback(s.get("feedback",{}) if tracker.visible else {})
 	if tracker.visible:
 		title.text = m.title
 		objective.text = m.objective
 		var report: Dictionary = s.get("feedback",{})
 		if report.has("floors"):
-			tally.text = "Floor %s Â· Walls %d/%d Â· Door %s Â· Roof %d/%d tiles" % ["âœ“" if report.floors else "â€”",report.walls,report.perimeter,"âœ“" if report.door else "â€”",report.roof,report.floors]
+			tally.text = "Floor %s · Walls %d/%d · Door %s · Roof %d/%d tiles" % ["✓" if report.floors else "—",report.walls,report.perimeter,"✓" if report.door else "—",report.roof,report.floors]
 		elif report.has("bed"):
-			tally.text = "Garden bed %s Â· Fence closed %s Â· Gate %s" % ["âœ“" if report.bed else "âœ—","âœ“" if report.closed else "âœ—","âœ“" if report.gate else "âœ—"]
+			tally.text = "Bed %s   ·   Fence %s   ·   Gate %s" % ["placed" if report.bed else "needed","closed" if report.closed else "open","placed" if report.gate else "needed"]
 		else:
 			tally.text = "%d / %d" % [s.amount,s.goal]
 		if not report.get("reasons",[]).is_empty():
@@ -216,8 +254,8 @@ func refresh() -> void:
 		var status := "Accepted  %d / %d" % [receipt.get("amount",0),q.amount] if not receipt.is_empty() else "Press %d to accept" % i
 		if receipt.get("done",false):
 			status = "Complete"
-		lines.append("%s   Â·   %s" % [q.title,status])
-		lines.append("%s   Â·   Reward: %s" % [q.objective,Story.chain.items[q.reward][0]])
+		lines.append("%s   ·   %s" % [q.title,status])
+		lines.append("%s   ·   Reward: %s" % [q.objective,Story.chain.items[q.reward][0]])
 		lines.append("")
 		i += 1
 	var local := get_tree().get_first_node_in_group("local_player")
@@ -227,10 +265,64 @@ func refresh() -> void:
 			lines.append("Your keepsakes")
 			for item: String in items:
 				var definition: Array = Story.chain.items[item]
-				lines.append("%s   Â·   %s" % definition)
+				lines.append("%s   ·   %s" % definition)
 			lines.append("")
-	lines.append("E or Esc  Â·  Close")
+	lines.append("E or Esc  ·  Close")
 	board_text.text = "\n".join(lines)
+
+func draw_garden_guide(enabled: bool) -> void:
+	var world := NetTransport.registry
+	var beds := []
+	if enabled:
+		for part: Dictionary in world.objects.values():
+			if part.get("piece")=="garden_bed":
+				beds.append(Fence.guide(part,world))
+	if beds==guide_signature:
+		return
+	guide_signature = beds
+	for child in garden_guide.get_children():
+		garden_guide.remove_child(child)
+		child.queue_free()
+	if beds.is_empty():
+		return
+	var dots := []
+	for corners: Array in beds:
+		for i in 4:
+			var a: Vector2 = corners[i]
+			var b: Vector2 = corners[(i+1)%4]
+			var steps := ceili(a.distance_to(b)/.27)
+			for j in steps:
+				var p := a.lerp(b,float(j)/steps)
+				if i==0 and p.distance_to((a+b)*.5)<.55:
+					continue
+				dots.append(Vector3(p.x,Fence.footing(p,world,[])+.055,p.y))
+		var gate: Vector2 = (corners[0]+corners[1])*.5
+		var label := Label3D.new()
+		label.text = "Gate here"
+		label.font_size = 28
+		label.pixel_size = .009
+		label.modulate = Color("#f5d49b")
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		garden_guide.add_child(label)
+		label.position = Vector3(gate.x,Fence.footing(gate,world,[])+.47,gate.y)
+	var dot := CylinderMesh.new()
+	dot.top_radius = .075
+	dot.bottom_radius = .075
+	dot.height = .025
+	dot.radial_segments = 8
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(.98,.83,.56,.73)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dot.material = mat
+	var view := MultiMeshInstance3D.new()
+	view.multimesh = MultiMesh.new()
+	view.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	view.multimesh.mesh = dot
+	view.multimesh.instance_count = dots.size()
+	for i in dots.size():
+		view.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,dots[i]))
+	garden_guide.add_child(view)
 
 func show_feedback(report: Dictionary) -> void:
 	var spots: Array = report.get("spots",[])
@@ -511,6 +603,12 @@ func _process(delta: float) -> void:
 	var body := get_tree().get_first_node_in_group("local_player") as Node3D
 	if not body:
 		return
+	gap_message.visible = false
+	if state.index==2:
+		for mark: Dictionary in beacon_spots:
+			if mark.kind=="gap" and body.position.distance_to(Home.Build.point(mark))<2.7:
+				gap_message.show()
+				break
 	var speaker := NetTransport.nearby_speaker(body.position)
 	if morning:
 		var claim: Dictionary = state.town.claims.get(body.stable_id,{})
@@ -525,7 +623,7 @@ func _process(delta: float) -> void:
 	if morning and NetTransport.welcome_active() and not morning.skipped:
 		prompt.text = "The Mayor is speaking at the fire, come listen?   V · Watch     X · Skip"
 	elif arriving:
-		prompt.text = "X  Â·  Skip" if watch else "Come watch?   V  Â·  Watch     X  Â·  Skip"
+		prompt.text = "X  ·  Skip" if watch else "Come watch?   V  ·  Watch     X  ·  Skip"
 	elif not board_open and speaker != "" and not body.building:
 		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:

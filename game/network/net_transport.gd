@@ -255,10 +255,6 @@ func _start_host() -> void:
 		_fail("Could not host on %s (%s)." % [endpoint, error_string(err)])
 		return
 	var loaded := WorldRegistry.new()
-	if not loaded.load_layers():
-		peer.close()
-		_fail(loaded.failure)
-		return
 	var world := WorldSave.new()
 	# Both transports share this save. Keep the local lease until the last save
 	# closes so a second process cannot archive a live Steam or LAN world.
@@ -270,7 +266,8 @@ func _start_host() -> void:
 		peer.close()
 		_fail(world.failure)
 		return
-	if not loaded.restore(world.object_changes):
+	Build.Ground.pins = world.terrain_pins
+	if not loaded.load_layers() or not loaded.restore(world.object_changes):
 		peer.close()
 		world.events.close()
 		_fail(loaded.failure)
@@ -326,8 +323,10 @@ func _restore_decor(loaded: WorldRegistry) -> void:
 		if body:
 			var plan := Placement.restore_item(item, body, registry, _players.get_world_3d().direct_space_state)
 			if not plan.is_empty():
-				plan.erase("error")
-				_commit_object(registry.event_for("world", id, {"op":"change", "fields":plan}))
+				var binding := {"supports":plan.supports}
+				if plan.piece=="hanging_lantern":
+					binding.piece = plan.piece
+				_commit_object(registry.event_for("world", id, {"op":"change", "fields":binding}))
 
 func join(address: String, display_name: String, slot: int, retry := false, use_steam := false) -> void:
 	if state != State.IDLE:
@@ -508,13 +507,14 @@ func register_player(slot: int, display_name: String) -> void:
 	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active())
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins)
 
 
 @rpc("authority", "call_remote", "reliable")
-func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary, speaking := false) -> void:
+func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary, speaking := false, terrain_pins := {}) -> void:
 	_rpc_log("registration_accepted", "receive", SERVER)
 	if state == State.REGISTERING:
+		Build.Ground.pins = terrain_pins
 		var loaded := WorldRegistry.new()
 		if not loaded.load_layers(WorldRegistry.ROOT, drops) or not loaded.restore(changes):
 			_fail.call_deferred(loaded.failure)
@@ -538,10 +538,60 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 
 
 func _apply_object(event: Dictionary) -> void:
-	registry.apply_event(event)
+	for row: Dictionary in event.details.get("segments",[event]):
+		registry.apply_event(row)
 	if event.details.has("stockpile"):
 		gathering.stockpile.assign(event.details.stockpile)
 
+
+const FenceLine = preload("res://world/fence_line.gd")
+
+func draw_fence(start: Vector2, finish: Vector2) -> void:
+	if state == State.CLIENT:
+		request_fence_run.rpc_id(SERVER,start,finish)
+	elif state == State.HOST:
+		_place_fence_run(SERVER,start,finish)
+
+@rpc("any_peer","call_remote","reliable")
+func request_fence_run(start: Vector2, finish: Vector2) -> void:
+	if state==State.HOST:
+		_place_fence_run(multiplayer.get_remote_sender_id(),start,finish)
+
+func _place_fence_run(peer: int, start: Vector2, finish: Vector2) -> void:
+	if not _motion.has(peer) or not _bodies.has(peer) or not start.is_finite() or not finish.is_finite():
+		return
+	var origin: Vector3 = _bodies[peer].position if peer==SERVER else _motion[peer].position
+	if maxf(start.distance_to(FenceLine.flat(origin)),finish.distance_to(FenceLine.flat(origin)))>Build.REACH+1.1:
+		_build_reason(peer,"Move closer")
+		return
+	var actor: String = _bodies[peer].stable_id
+	var plans := FenceLine.plans(start,finish,registry,int(evening.data.index)==2)
+	var players := []
+	for id: int in _motion:
+		players.append(_bodies[id].position if id==SERVER else _motion[id].position)
+	var reason := FenceLine.check(plans,registry,gathering,origin,players,actor)
+	if reason!="":
+		_build_reason(peer,reason)
+		return
+	var segments := []
+	var pile: Dictionary = gathering.stockpile.duplicate()
+	for plan: Dictionary in plans:
+		plan.erase("error")
+		var cost: Dictionary = Build.catalog.pieces.fence.cost
+		plan.merge({"kind":"building","builder":actor,"paid":cost.duplicate(),"open":false})
+		var id := "p-"+Crypto.new().generate_random_bytes(12).hex_encode()
+		var row := registry.event_for(actor,id,{"op":"add","fields":plan})
+		if row.is_empty():
+			return
+		row.verb = "piece_placed"
+		row.details.piece = "fence"
+		segments.append(row)
+		pile = Build.balance(pile,cost,false)
+	segments.back().details.stockpile = pile
+	var batch: Dictionary = segments[0].duplicate(true)
+	batch.verb = "fence_run_placed"
+	batch.details = {"piece":"fence","segments":segments,"stockpile":pile,"sector":segments[0].details.sector}
+	_commit_object(batch)
 
 func build(action: String, piece: String, aim: Vector3, turn: float, target: String, normal := Vector3.UP) -> void:
 	if state == State.HOST:
@@ -572,7 +622,21 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 	var anchor: Dictionary = registry.objects.get(target,{})
 	var event := {}
 	var reason := ""
-	if action == "place":
+	if action=="place" and piece=="gate" and anchor.get("piece")=="fence":
+		if origin.distance_to(Build.point(anchor))>Build.REACH or registry.changes.get(target,{}).get("op")!="add":
+			return
+		var gate := FenceLine.upgrade(anchor)
+		var dependent := _supported_item(target)
+		reason = "Pick up the %s first"%dependent if dependent!="" else Build.validate(gate,registry,gathering,origin,positions,false,actor,target)
+		if reason=="":
+			var paid: Dictionary = Build.catalog.pieces.gate.cost
+			event = registry.event_for(actor,target,{"op":"change","fields":{"piece":"gate","paid":paid,"builder":actor,"open":false}})
+			if not event.is_empty():
+				event.verb = "piece_placed"
+				event.details.replaced = "fence"
+				event.details.refund = anchor.paid
+				event.details.stockpile = Build.balance(Build.balance(gathering.stockpile,anchor.paid,true),paid,false)
+	elif action == "place":
 		if not Build.catalog.pieces.has(piece) or origin.distance_to(aim) > Build.REACH+2:
 			return
 		if not Build.is_item(piece) and not target.is_empty() and (anchor.get("kind") != "building" or Build.point(anchor).distance_to(aim) > 4.5):
@@ -743,8 +807,9 @@ func _commit_object(event: Dictionary) -> bool:
 	for peer_id: int in _links:
 		_rpc_log("world_object_changed", "send", peer_id)
 		world_object_changed.rpc_id(peer_id, event)
-	object_event.emit(event)
-	_advance_evening(event)
+	for row: Dictionary in event.details.get("segments",[event]):
+		object_event.emit(row)
+		_advance_evening(row)
 	return true
 
 
@@ -753,7 +818,8 @@ func world_object_changed(event: Dictionary) -> void:
 	if state == State.CLIENT:
 		_rpc_log("world_object_changed", "receive", SERVER)
 		_apply_object(event)
-		object_event.emit(event)
+		for row: Dictionary in event.details.get("segments",[event]):
+			object_event.emit(row)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -984,6 +1050,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	Build.Ground.pins = {}
 	_host_lease.stop()
 	_fresh_requested = false
 	registry = null

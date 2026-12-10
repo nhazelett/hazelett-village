@@ -4,7 +4,7 @@ const Ground = preload("res://world/ground.gd")
 const STORY := 2.4
 const REACH := 11.0
 const WALLS := ["wall", "doorway", "window"]
-static var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/building.json"))
+static var catalog: Dictionary = Ground.catalog
 
 static func point(record: Dictionary) -> Vector3:
 	var p: Array = record.pos
@@ -22,6 +22,36 @@ static func basis_for(record: Dictionary) -> Basis:
 		return spin
 	var up: Array = record.up
 	return Basis(Quaternion(Vector3.UP, Vector3(up[0], up[1], up[2]).normalized())) * spin
+
+# Drawn rails keep a horizontal length and a signed rise. Shear only the
+# mesh along its length so both posts stay vertical on a bank.
+static func rail_axis(record: Dictionary) -> Vector3:
+	if not record.has("span"):
+		return basis_for(record).x
+	return Vector3(cos(record.yaw)*record.span, record.rise, -sin(record.yaw)*record.span)*.5
+
+static func visual_basis(record: Dictionary) -> Basis:
+	var basis := basis_for(record)
+	if record.has("span"):
+		basis.x = rail_axis(record)
+	return basis
+
+static func record_boxes(record: Dictionary) -> Array:
+	var parts := boxes(record.piece,record.get("open",false))
+	if not record.has("span"):
+		return parts
+	var out := []
+	for box in parts:
+		var slices := 4 if absf(record.rise)>.04 and box[1].x>1 else 1
+		for i in slices:
+			var middle: Vector3 = box[0]
+			var size: Vector3 = box[1]
+			middle.x += ((i+.5)/slices-.5)*size.x
+			middle.y += middle.x*record.rise*.5
+			middle.x *= record.span*.5
+			size.x *= record.span*.5/slices
+			out.append([middle,size,box[2]])
+	return out
 
 # Look across the whole adjoining tile, including terrain hit just beyond a seam.
 static func adjoining_floor(aim: Vector3, registry) -> Dictionary:
@@ -191,7 +221,7 @@ static func boxes(piece: String, opened := false) -> Array:
 static func bounds(record: Dictionary) -> Array[AABB]:
 	var result: Array[AABB] = []
 	var root := Transform3D(basis_for(record), point(record))
-	for box: Array in boxes(record.piece, record.get("open", false)):
+	for box: Array in record_boxes(record):
 		var tf := root * Transform3D(Basis(Vector3.RIGHT, box[2]), box[0])
 		result.append(tf * AABB(-box[1] / 2, box[1]))
 	return result
@@ -215,7 +245,7 @@ static func touches_player(record: Dictionary, body: Vector3) -> bool:
 	var inverse := basis_for(record).transposed()
 	var local := inverse * (body - point(record))
 	var vertical := inverse * Vector3.UP
-	for box: Array in boxes(record.piece, record.get("open", false)):
+	for box: Array in record_boxes(record):
 		var half_size: Vector3 = box[1] / 2
 		var middle: Vector3 = local - box[0]
 		var pitch: float = box[2]
@@ -246,7 +276,7 @@ static func touches_player(record: Dictionary, body: Vector3) -> bool:
 static func solids(record: Dictionary, tight := false) -> Array:
 	var result := []
 	var root := Transform3D(basis_for(record), point(record))
-	for box: Array in boxes(record.piece, record.get("open", false)):
+	for box: Array in record_boxes(record):
 		var size: Vector3 = box[1]
 		var trim := Vector3(minf(0.145, size.x * 0.12), minf(0.09, size.y * 0.12), minf(0.145, size.z * 0.12))
 		if tight:
@@ -275,6 +305,11 @@ static func intersect_solids(a: Array, b: Array) -> bool:
 const RAILS := ["fence","gate"]
 
 static func rail_joint(first: Dictionary, second: Dictionary) -> bool:
+	if first.get("piece") in RAILS and second.get("piece")=="pillar":
+		for sign_value: float in [-1,1]:
+			var offset := point(first)+rail_axis(first)*sign_value-point(second)
+			if Vector2(offset.x,offset.z).length() <= .2:
+				return true
 	if first.get("piece") not in RAILS or second.get("piece") not in RAILS + WALLS:
 		return false
 	if first.get("open",false) or second.get("open",false):
@@ -282,11 +317,11 @@ static func rail_joint(first: Dictionary, second: Dictionary) -> bool:
 	var a := point(first)
 	var b := point(second)
 	for i: float in [-1,1]:
-		var u := basis_for(first).x*i
+		var u := rail_axis(first)*i
 		for j: float in [-1,1]:
-			var v := basis_for(second).x*j
+			var v := rail_axis(second)*j
 			var delta := a+u-b-v
-			if Vector2(delta.x,delta.z).length() < .12 and absf(delta.y) < .35 and u.dot(v) < .2:
+			if Vector2(delta.x,delta.z).length() < .12 and Vector2(u.x,u.z).normalized().dot(Vector2(v.x,v.z).normalized()) < .94:
 				return true
 	return false
 
@@ -302,7 +337,7 @@ static func _post_joint(post: Dictionary, wall: Dictionary) -> bool:
 	var offset := (point(post) - point(wall)).rotated(Vector3.UP, -float(wall.yaw))
 	return absf(absf(offset.x) - 1) < 0.01 and absf(offset.y) < 0.01 and absf(offset.z) < 0.01
 
-static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array, road_lantern := false, actor := "") -> String:
+static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array, road_lantern := false, actor := "", replacing := "") -> String:
 	if plan.error != "":
 		return plan.error
 	var p := point(plan)
@@ -322,11 +357,13 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 		if error != "" and not (road_lantern and plan.piece == "lantern" and error == "Build in the village"):
 			return error
 	for id: String in registry.nearby(p):
+		if id == replacing:
+			continue
 		var other: Dictionary = registry.objects[id]
 		if other.kind == "building":
 			if point(other).distance_to(p) < 0.15 and (other.piece == plan.piece or (other.piece in WALLS and plan.piece in WALLS)):
 				return "Space occupied"
-			if other.piece == "stairs" and plan.get("supports", []).has(id):
+			if other.piece in ["floor","stairs"] and plan.get("supports", []).has(id):
 				continue
 			if rail_joint(plan, other) or rail_joint(other, plan) or _wall_corner(plan, other) or _post_joint(plan, other) or _post_joint(other, plan):
 				continue
@@ -350,7 +387,8 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 		if touches_player(plan, body):
 			return "Player in the way"
 	for key: String in catalog.pieces[plan.piece].cost:
-		if gather.stockpile[key] < catalog.pieces[plan.piece].cost[key]:
+		var refund: int = registry.objects.get(replacing,{}).get("paid",{}).get(key,0)
+		if gather.stockpile[key]+refund < catalog.pieces[plan.piece].cost[key]:
 			return "Need more " + key
 	return ""
 

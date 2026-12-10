@@ -207,6 +207,7 @@ func _online_notice(message: String) -> void:
 
 
 func _enter_world() -> void:
+	$World/Floor.refresh()
 	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
 	%PickupHint.hide()
 	%PickupHint.text = ""

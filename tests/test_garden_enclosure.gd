@@ -97,7 +97,7 @@ func test_small_gap_tolerance_rotation_multiple_beds_and_different_heights() -> 
 	put("fence",Vector2(2,-1),PI/2,2.4)
 	assert_false(Garden.check(registry).closed)
 	var bed := {"pos":[0,0,0],"yaw":.31}
-	for gap: float in [.30,.45,1.0]:
+	for gap: float in [.30,.45,.74,.78,1.0]:
 		var corners := square()
 		var edges := []
 		for i in 4:
@@ -110,7 +110,7 @@ func test_small_gap_tolerance_rotation_multiple_beds_and_different_heights() -> 
 				edges.append(Garden.segment(middle+half,b))
 			else:
 				edges.append(Garden.segment(a,b,i==0))
-		assert_eq(Garden.inspect(bed,edges).closed,gap<.4,"Rotated gap %.2f"%gap)
+		assert_eq(Garden.inspect(bed,edges).closed,gap<=.75,"Rotated gap %.2f"%gap)
 
 func test_fence_end_and_corner_sockets_free_away_from_joint() -> void:
 	const Placement = preload("res://world/build_placement.gd")
