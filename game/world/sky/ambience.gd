@@ -14,14 +14,29 @@ func _ready() -> void:
 	for p: AudioStreamPlayer in [day,night]:
 		add_child(p)
 		p.volume_db = -80
-	day.stream = day_loop()
-	night.stream = night_loop()
+	# Headless test copies have no audio. Otherwise render the loops off the main
+	# thread so joining never stalls the network loop (ENet times out after ~4.5 s).
+	if DisplayServer.get_name() == "headless":
+		return
+	WorkerThreadPool.add_task(_render_both)
+
+func _render_both() -> void:
+	var d := day_loop()
+	var n := night_loop()
+	_attach.call_deferred(d,n)
+
+func _attach(d: AudioStreamWAV, n: AudioStreamWAV) -> void:
+	if is_inside_tree():
+		day.stream = d
+		night.stream = n
 
 func set_night(amount: float) -> void:
 	_fade(day,1.0-amount)
 	_fade(night,amount)
 
 func _fade(p: AudioStreamPlayer, gain: float) -> void:
+	if p.stream == null:
+		return
 	p.volume_db = level_db + linear_to_db(maxf(gain,.0001))
 	if gain > .01 and not p.playing:
 		p.play()
