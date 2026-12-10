@@ -344,8 +344,8 @@ func _settle() -> void:
 	bramble.seated = true
 	bramble.rotation.y = -.72
 	bramble.set_pose(0)
-	clem.set_pose(0)
 	refresh()
+	clem.set_pose(0)
 
 func _cinema(t: float) -> void:
 	var scene: Dictionary = Story.chain.scene
