@@ -71,8 +71,12 @@ func _aim(joint: String, child: String, toward: Vector3) -> void:
 	var pose := skeleton.get_bone_global_pose(index)
 	var axis := pose.origin.direction_to(skeleton.get_bone_global_pose(_bone[child]).origin)
 	var direction := (_rig.basis.inverse()*toward).normalized()
-	pose.basis = Basis(Quaternion(axis,direction))*pose.basis
-	skeleton.set_bone_global_pose(index,pose)
+	# Change only rotation. Repeatedly decomposing an entire global transform
+	# writes tiny errors back into the imported bone scales over long takes.
+	var parent := skeleton.get_bone_parent(index)
+	var parent_rotation := skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion()
+	var rotation := Quaternion(axis,direction)*pose.basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(index,(parent_rotation.inverse()*rotation).normalized())
 
 # Analytic two-bone reach. Leave the shoulder and the lengths from the UAL pose
 # intact, then turn the palm toward the contact instead of folding the wrist.

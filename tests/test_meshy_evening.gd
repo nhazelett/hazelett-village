@@ -57,3 +57,25 @@ func test_wagon_ox_walks_by_distance_and_parks_at_the_first_frame() -> void:
 	wagon.place_on_road(0,false)
 	assert_false(wagon.gait.is_playing())
 	assert_true(start.is_equal_approx(sk.get_bone_global_pose(toe)))
+
+func test_playing_for_a_full_song_preserves_the_imported_bone_scales() -> void:
+	for id: String in ["bramble","clem"]:
+		var actor := Musician.new()
+		add_child_autofree(actor)
+		actor.setup(id)
+		# Reproduce long performances and transitions without waiting on wall time.
+		var palms := [actor.skeleton.find_bone("LeftHand"),actor.skeleton.find_bone("RightHand")]
+		var start_scales := {}
+		for palm: int in palms:
+			start_scales[palm] = actor.skeleton.get_bone_global_pose(palm).basis.get_scale()
+		for frame in 9000:
+			actor.playing = frame % 260 < 200
+			if frame % 211 == 0:
+				actor.seated = not actor.seated
+				actor.set_pose(frame/60.0)
+			actor._process(1.0/60)
+			actor.model._process(1.0/60)
+		for palm: int in palms:
+			var pose := actor.skeleton.get_bone_global_pose(palm)
+			assert_true(pose.is_finite(),id+" palm")
+			assert_lt(pose.basis.get_scale().distance_to(start_scales[palm]),.001,id+" palm scale")
