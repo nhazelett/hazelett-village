@@ -129,15 +129,18 @@ Scale: horse ~1.6 m at shoulder, elk and fire elk ~1.8 m at shoulder (~3 m to an
 
 Mount saddles are part of each mount mesh. Meshy's quadruped skeletons use generic bone names (`joint_01`...) and differ per animal, so each animal uses its own `Walking` clip; extra clips (idle, run, canter, sit, sleep, wag tail, petted) are available from Meshy's quadruped animation library through `animate_model` on these rig tasks, 3 credits per clip, when a milestone needs them.
 
-## Baxter and the firewood stack (2026-12-10)
+## Baxter, Ezgi and the firewood stack (2026-12-10)
 
-Both were made by Nick in the Meshy 3D Agent (meshy.ai chat) on the same paid Ultra account. Baxter is Nick's real dog, built from a photo.
+All three were made by Nick in the Meshy 3D Agent (meshy.ai chat) on the same paid Ultra account. Baxter is Nick's real dog, built from a photo.
 
 | File | What | Tris | Rig / clips | Meshy task ids |
 |---|---|---|---|---|
 | animals/baxter.glb | **Baxter**, the village dog: senior tan dog, white chest, floppy ears, gray muzzle | 5,199 | Meshy quadruped, 48 joints. Clips: `Walking`, `Idle`, `IdleAlt` (Meshy "dog_over"), `IdleSquat` (Meshy "dog_squat"), `WagTail`, `PettedSitting`, `PettedStanding` | textured model 29d405d4-4a91-51aa-a22f-ce6f12c46d64, rig 6703214d-56bd-4109-b247-7886108083be; clips 01a25fd8-34fe-7540-89a9-18d68d2585aa (squat), 01a25fd8-321e-77e0-874a-bcd1708a429e (over), 01a25fd8-383d-76e1-a93e-3e967a6036f6 (idle), 01a25fd8-3a98-774b-b975-dc3cc4a8a359 (wag), 01a25fd8-2e6b-779d-b7ec-d3f4b33d495c (petted sitting), 01a25fd8-3cf4-7750-8709-af9f36e88368 (petted standing) |
+| characters/ezgi.glb | **Ezgi**, the prefab-home seller: long blonde hair, pink rose-print jumpsuit, sandals | 5,221 | Mixamo humanoid, 28 joints, no clips (retarget UAL like the rest of the cast) | model fddd0699-d665-55cb-b71b-df1f2cd98fb1, rig 01a25fdd-abaa-72d8-98a6-82aa5949fbfb |
 | decor/firewood_stack.glb | Stacked split firewood | 8,337 | none | a9f3ea84-8d63-5926-adf1-6b85a0648bcd |
 
 All seven Baxter clips share one mesh and skeleton and were merged into a single GLB. Textures re-encoded to 1k JPEG. Scale: Baxter ~0.6 m at shoulder; firewood stack ~1.2 m long.
 
 **Baxter's role (Nick, decided):** he replaces the shaggy `village_dog` as THE village dog. He never goes on adventures or runs. At every bonfire night he trots to a player and lies/sits right beside them. During the day he lounges around the village (porch steps, sunny spots, under the feast table, by the Hearth), and his lounging spots grow as the village grows. Players can pet him (`PettedSitting` / `PettedStanding`). Never in danger, never hungry, never needs care.
+
+**Ezgi's look is on purpose (Nick):** her outfit deliberately does NOT match the frontier style. She is a bit extravagant, a glamorous outsider. Do not restyle or tone her down. Texture re-encoded to 2k JPEG.
