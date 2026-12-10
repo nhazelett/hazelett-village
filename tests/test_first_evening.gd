@@ -444,3 +444,26 @@ func test_road_lantern_inside_a_reserved_lot_is_allowed_during_the_mission() -> 
 	assert_true(NetTransport.lantern_snap("hanging_lantern",marker+Vector3(-3,0,0)).is_finite(),"Hanging lanterns snap to the post too")
 	world.town = {}
 	NetTransport.evening = saved
+
+func test_hanging_lantern_preview_host_mount_and_mission_credit() -> void:
+	var previous = NetTransport.evening
+	NetTransport.evening = story
+	story.data.index = 3
+	var marker: Array = story.road()[0]
+	var hook := NetTransport.RoadPost.mount(marker)
+	var aim := Story.Home.point(marker)+Vector3.LEFT*4.5
+	var preview := NetTransport.placement_plan("hanging_lantern",aim,PI,"",Vector3.UP,null)
+	assert_eq(preview.piece,"hanging_lantern")
+	assert_eq(Registry.Build.point(preview),hook)
+	assert_eq(preview.yaw,0.0)
+	assert_eq(preview.error,"")
+	assert_eq(preview,NetTransport.placement_plan("hanging_lantern",hook,-1,"",Vector3.LEFT,null))
+	assert_true(NetTransport.road_permit(preview))
+	var sites := {"road-0":marker}
+	assert_eq(world.Fixtures.build_reason(sites,preview,Registry.Build.bounds(preview),3),"")
+	assert_ne(world.Fixtures.build_reason(sites,preview,Registry.Build.bounds(preview),2),"")
+	var id := place(preview.piece,Registry.Build.point(preview),preview.yaw)
+	assert_eq(world.objects[id].piece,"hanging_lantern")
+	assert_eq(story.data.lit,[0])
+	assert_false(NetTransport.lantern_snap("hanging_lantern",aim).is_finite())
+	NetTransport.evening = previous

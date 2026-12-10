@@ -166,46 +166,46 @@
   },
   "scene": {
     "id": "clems_arrival",
-    "drive_seconds": 12,
-    "seat_seconds": 43,
+    "drive_seconds": 9,
+    "seat_seconds": 29,
     "lines": [
       [
-        12,
+        9,
         "bramble",
         "Clem."
       ],
       [
-        15,
+        11.18,
         "clem",
         "Bramble! You old stump! You said 'a little cabin in the woods.' This is a whole village!"
       ],
       [
-        21,
+        17.23,
         "bramble",
         "It's a cabin and a fence, Clem."
       ],
       [
-        25,
+        19.47,
         "clem",
         "Well it looks like a village to me. You lot did this? In one night?"
       ],
       [
-        30,
+        24.12,
         "clem",
         "Somebody give me a seat by that fire. I've been sitting on a turnip sack for six hours."
       ],
       [
-        36,
+        30.1,
         "clem",
         "Oh, that's the Mayor. Don't wake him. He's lovely, but he's a lot before breakfast."
       ],
       [
-        44,
+        35.81,
         "hint",
         "Each musician plays their own part. As the village grows, the band grows."
       ],
       [
-        50,
+        40.86,
         "bramble",
         "Twenty years, and she still plays it faster than I wrote it."
       ]

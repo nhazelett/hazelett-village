@@ -89,6 +89,7 @@ func _animate_dog(clip: String,phase: float,hold := false) -> void:
 func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	var t: float = maxf(0,clock-town.start)
 	var acting := live and not skipped
+	var cues := Town.speech_times(town.facts)
 	if acting and not _shown and music.stream:
 		music.play(t)
 	elif not acting and music.playing:
@@ -114,13 +115,17 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	else:
 		var at := Town.mayor_at(town,clock)
 		mayor.position = Town.ground(at)
-		mayor.rotation.y = -.7
+		var audience := Vector3.ZERO
+		var listener := get_tree().get_first_node_in_group("local_player") as Node3D
+		if listener and listener.position.distance_to(mayor.position)<7:
+			audience = listener.position
+		mayor.rotation.y = atan2(audience.x-mayor.position.x,audience.z-mayor.position.z)
 		if not acting and at.distance_to(Town.mayor_at(town,clock+.2))>.01:
 			var d := Town.mayor_at(town,clock+.2)-at
 			mayor.rotation.y = atan2(d.x,d.y)
 			mayor.play(&"Walk")
 	ribbon.visible = acting and t<8
-	scrapbook.visible = acting and t>=32 and t<40
+	scrapbook.visible = acting and t>=cues[4] and t<cues[6]
 	var dog: Dictionary = town.dog
 	baxter.rotation = Vector3.ZERO
 	baxter.visible = not acting or t>=1.7
@@ -130,7 +135,11 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 		baxter.rotation.y = -.95
 		_animate_dog("Walking" if f<1 else "WagTail",t)
 	else:
-		baxter.position = Town.ground(Town.dog_at(dog,clock))
+		var spot := Town.dog_at(dog,clock)
+		if acting and t<9:
+			var start := landing+Vector2.RIGHT*.65
+			spot = start.lerp(spot,smoothstep(5,9,t))
+		baxter.position = Town.ground(spot)
 		baxter.rotation.y = float(dog.get("yaw",0))
 		var phase := clock-float(dog.get("start",clock))
 		if clock < float(dog.get("pet_end",0)):
@@ -146,11 +155,11 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 			baxter.position += Vector3.UP*settle*.265
 		else:
 			var lounge := "IdleSquat" if floori(t/40)%2 else "Idle"
-			_animate_dog("WagTail" if t<11 else lounge,phase)
+			_animate_dog("Walking" if acting and t<9 else ("WagTail" if t<11 else lounge),phase)
 	if acting:
 		var next := 0
 		for i in Town.catalog.speech.size():
-			if t>=float(Town.catalog.speech[i][0]):
+			if t>=cues[i]:
 				next = i
 		if _line != next:
 			_line = next
@@ -162,13 +171,13 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 		bubble.position = mayor.position+Vector3.UP*1.97
 		if watching:
 			var target := mayor.position+Vector3.UP*1.15
-			camera.position = target+(Vector3(2.1,1.6,-4.7) if t<5 else Vector3(-2.8,1.05,4.8))
-			camera.look_at(target)
+			var offset := Vector3(-3.5,1.35,4.9).lerp(Vector3(-2.6,1.08,4.6),smoothstep(2,8,t))
+			Town.Framing.frame(camera,target,offset)
 	elif _shown:
 		skip()
 	_shown = acting
-	var unveil := not acting or t>=52
-	var level_up := not acting or t>=55
+	var unveil := not acting or t>=cues[8]
+	var level_up := not acting or t>=cues[8]+2
 	survey.visible = unveil
 	var layout := str(town.claims.size())+str(town.stones)+str(NetTransport.registry.changes.size())+str(level_up)
 	if unveil and layout!=_survey_key:

@@ -47,9 +47,10 @@ func run() -> void:
 		await clock(1.62)
 		var p: Vector3 = view.wagon.position
 		await shot("mayor-tumble",p+Vector3(2.55,2.1,-5.5),p+Vector3(.08,1.24,-1.05),42)
-		await clock(40.4)
+		var cues := preload("res://world/evening/village_morning.gd").speech_times(net.evening.data.town.facts)
+		await clock(cues[6]+.4)
 		await shot("mayor-speech",Vector3(-2.3,2.6,4.6),Vector3(1.15,1.6,-.95),43)
-		await clock(60)
+		await clock(cues[-1]+1)
 		var town: Dictionary = NetTransport.evening.data.town
 		var id := ""
 		for candidate: String in view.Story.Morning.plots(town):

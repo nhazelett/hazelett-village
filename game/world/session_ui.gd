@@ -303,7 +303,7 @@ func _show_menu(message: String) -> void:
 func _input(event: InputEvent) -> void:
 	if is_node_ready() and $World.visible and not $Pause.visible and evening_view:
 		var body := get_tree().get_first_node_in_group("local_player")
-		if body and (not body.building or (event is InputEventKey and event.keycode == KEY_T)) and evening_view.handle(event, body.position):
+		if body and (not body.building or (event is InputEventKey and event.keycode in [KEY_T,KEY_V,KEY_X])) and evening_view.handle(event, body.position):
 			body.speaker_input_until = evening_view._skip_physics
 			body.cancel_gather()
 			get_viewport().set_input_as_handled()

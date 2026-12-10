@@ -33,6 +33,7 @@ var board_open := false
 var watch := false
 var arriving := false
 var scene_line := 0
+var skipped_arrival := false
 var queue := []
 var bubble_time := 0.0
 var last_stage := -2
@@ -61,17 +62,25 @@ func set_stage(world: Node3D) -> void:
 	for id: String in ["bramble","clem"]:
 		var actor := bramble if id == "bramble" else clem
 		actor.position = Home.point(NetTransport.evening.position_of(id))
-		actor.rotation.y = -.72 if id == "bramble" else .95
-		if id == "bramble":
-			actor.setup(id)
+		actor.rotation.y = -1.82 if id == "bramble" else .95
 		positions[id] = actor.position
 		var seat := Props.kit(self,"bench",actor.position)
 		seat.rotation.y = actor.rotation.y
+		actor.bench = seat
+		if id == "bramble":
+			actor.setup(id)
 	clem.hide()
 	board = Meshy.fit(Board,2.2)
 	add_child(board)
 	board.position = Home.point(NetTransport.evening.position_of("board"))
 	board.rotation.y = .50
+	var backing := StaticBody3D.new()
+	backing.name = "BoardBody"
+	backing.collision_layer = 5
+	board.add_child(backing)
+	var board_mesh := board.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+	var bounds := board.global_transform.affine_inverse()*board_mesh.global_transform*board_mesh.mesh.get_aabb()
+	Props.box_collider(backing,bounds.get_center(),Vector3(bounds.size.x*.88,bounds.size.y,bounds.size.z*.65))
 	add_child(gap_beacons)
 	gap_beacons.multimesh = MultiMesh.new()
 	gap_beacons.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -191,12 +200,16 @@ func refresh() -> void:
 	if wagon:
 		wagon.visible = arrived
 	clem.visible = arrived
-	if arrived and not arriving:
+	if arrived and not arriving and NetTransport.evening_time()-float(s.flags.wagon_arrived)>=Story.chain.scene.seat_seconds:
 		wagon.position = Home.point(NetTransport.evening.position_of("park"))
-		wagon.rotation.y = -1.74
+		var end := trail.get_baked_length()
+		var direction := trail.sample_baked(end)-trail.sample_baked(end-.4)
+		wagon.rotation.y = atan2(direction.x,direction.z)
 		wagon.place_on_road(0,false)
 		clem.position = Home.point(NetTransport.evening.position_of("clem"))
 		clem.seated = true
+		clem.riding = false
+		clem.seat_weight = 1.0
 		clem.walking = false
 		clem.rotation.y = .95
 		_snore()
@@ -411,15 +424,12 @@ func _build_trail() -> void:
 
 func _road() -> void:
 	for i in NetTransport.evening.road().size():
-		var p := Home.point(NetTransport.evening.road()[i])
+		var marker: Array = NetTransport.evening.road()[i]
 		var mark := Node3D.new()
 		markers.add_child(mark)
-		mark.position = Home.point([p.x-.34,p.z])
+		mark.position = NetTransport.RoadPost.base(marker)
 		mark.set_meta("marker",i)
-		Props.cylinder(mark,Vector3.UP*.73,.075,.063,1.46,"78644e")
-		Props.beam(mark,Vector3(0,1.38,0),Vector3(.27,1.38,0),.052,"514e49")
-		Props.beam(mark,Vector3(.27,1.38,0),Vector3(.27,1.24,0),.047,"514e49")
-		Props.beam(mark,Vector3(.27,1.24,0),Vector3(.21,1.20,0),.045,"514e49")
+		NetTransport.RoadPost.draw(mark)
 		var glow := Props.cylinder(mark,Vector3(0,1.28,0),.078,.073,.065,"b99151")
 		var patina := Props.material("b99151",true).duplicate() as StandardMaterial3D
 		patina.emission_energy_multiplier = .55
@@ -441,67 +451,94 @@ func changed(lines: Array, arrival: bool) -> void:
 	if arrival:
 		arriving = true
 		scene_line = 0
-		bramble.seated = false
-		bramble.set_pose(0)
+		skipped_arrival = false
 		queue.clear()
 		bubble_time = 0
 	queue.append_array(lines)
 	refresh()
 
 func _say(speaker: String, line: String) -> void:
+	var listener := get_tree().get_first_node_in_group("local_player") as Node3D
+	if arriving:
+		bramble.audience = clem.global_position
+		clem.audience = bramble.global_position
+	elif listener:
+		var actor := clem if speaker=="clem" else bramble
+		actor.audience = listener.global_position
 	bubble.say(speaker,line)
-	bubble_time = clampf(1.25+line.length()*.041,2.2,6.0)
+	bubble_time = Story.Morning.Framing.read_seconds(line)
 	bubble.show()
 
-func _settle() -> void:
-	arriving = false
+func _dismiss() -> void:
+	queue.clear()
+	bubble.hide()
+	bubble_time = 0
+	bramble.audience = Vector3.INF
+	clem.audience = Vector3.INF
 	watch = false
 	if camera.current:
 		camera.clear_current()
 		var body := get_tree().get_first_node_in_group("local_player")
 		if body and body.orbit:
 			body.orbit.camera.make_current()
-	bramble.seated = true
-	bramble.rotation.y = -.72
-	bramble.set_pose(0)
+
+func _settle() -> void:
+	arriving = false
+	_dismiss()
 	refresh()
 	clem.set_pose(0)
 
 func _cinema(t: float) -> void:
 	var scene: Dictionary = Story.chain.scene
 	var length := trail.get_baked_length()
-	var along := clampf(t/float(scene.drive_seconds),0,1)*length
+	var phase := clampf(t/float(scene.drive_seconds),0,1)
+	# A short braking distance eases the wheels and walking ox to rest together.
+	var travel := (phase if phase<=.85 else .85+(phase-.85)*(1.0-(phase-.85)/.30))/.925
+	var along := travel*length
 	var a := trail.sample_baked(maxf(0,along-.4))
 	var b := trail.sample_baked(minf(length,along+.4))
 	wagon.position = trail.sample_baked(along)
 	wagon.position.y = Home.Build.Ground.height_at(wagon.position.x,wagon.position.z)
 	wagon.rotation.y = atan2(b.x-a.x,b.z-a.z)
 	wagon.place_on_road(along,t < float(scene.drive_seconds))
-	var at_fire := t >= float(scene.seat_seconds)
-	if bramble.seated != at_fire:
-		bramble.seated = at_fire
-		bramble.set_pose(t)
-	bramble.rotation.y = -.72 if at_fire else 1.4
-	var riding := t < float(scene.drive_seconds)+1
-	clem.seated = t < float(scene.drive_seconds)-2 or t >= float(scene.seat_seconds)
+	var drive := float(scene.drive_seconds)
+	var sitting := float(scene.seat_seconds)
+	var riding := t < drive
+	var bench := Home.point(NetTransport.evening.position_of("clem"))
+	var step := wagon.to_global(Vector3(-1.25,0,.80))
+	step.y = Home.Build.Ground.height_at(step.x,step.z)
+	var depart := wagon.rider_position()
+	var walk_time := maxf(1,step.distance_to(bench)/1.45)
+	var walking := clampf((t-(sitting-walk_time))/walk_time,0,1)
+	clem.riding = riding or t<drive+1.2
+	clem.walking = walking>0 and walking<1
+	clem.seated = t<drive+.6 or t>=sitting-.40
+	clem.seat_weight = 1.0-smoothstep(drive,drive+.6,t) if t<drive+.6 else smoothstep(sitting-.40,sitting,t)
 	if riding:
-		clem.position = wagon.rider_position()
+		clem.position = depart
 		clem.rotation.y = wagon.rotation.y
+	elif t<drive+1.2:
+		var down := smoothstep(drive,drive+1.2,t)
+		clem.position = depart.lerp(step,down)+Vector3.UP*.12*sin(PI*down)
+		clem.rotation.y = lerp_angle(wagon.rotation.y,atan2(bramble.position.x-step.x,bramble.position.z-step.z),down)
 	else:
-		var from := wagon.to_global(Vector3(-1.40,0,.88))
-		var to := Home.point(NetTransport.evening.position_of("clem"))
-		var fraction := clampf((t-35)/8,0,1)
-		clem.walking = fraction > 0 and fraction < 1
-		clem.rotation.y = atan2(to.x-from.x,to.z-from.z) if clem.walking else .95
-		clem.position = from.lerp(to,fraction)
+		clem.position = step.lerp(bench,walking)
 		clem.position.y = Home.Build.Ground.height_at(clem.position.x,clem.position.z)
+		var greeting := atan2(bramble.position.x-step.x,bramble.position.z-step.z)
+		var heading := lerp_angle(greeting,atan2(bench.x-step.x,bench.z-step.z),smoothstep(0,.14,walking))
+		clem.rotation.y = lerp_angle(heading,.95,smoothstep(.85,1,walking))
 	clem.set_pose(t)
-	if t >= 12:
+	if t >= drive:
 		_snore()
+	var speakers := (clem.position+bramble.position)*.5+Vector3.UP*1.08
 	if watch:
-		var target := wagon.position+Vector3.UP*1.4 if riding else (clem.position+bramble.position)*.5+Vector3.UP*1.05
-		camera.position = target + (Vector3(-4,2.0,6.5) if riding else Vector3(2.1,1.5,6.2))
-		camera.look_at(target)
+		var mix := smoothstep(drive,drive+4,t)
+		var target := (wagon.position+Vector3.UP*1.35).lerp(speakers,mix)
+		Story.Morning.Framing.frame(camera,target,Vector3(-4,1.8,6.5).lerp(Vector3(1.2,1.15,5.4),mix))
+	if not arriving or skipped_arrival:
+		if arriving and t>=sitting:
+			_settle()
+		return
 	while scene_line < scene.lines.size() and t >= float(scene.lines[scene_line][0]):
 		var line: Array = scene.lines[scene_line]
 		scene_line += 1
@@ -509,7 +546,8 @@ func _cinema(t: float) -> void:
 			_say("bramble",line[2])
 		else:
 			_say(line[1],line[2])
-	if t > 56:
+	var last: Array = scene.lines.back()
+	if t >= float(last[0])+Story.Morning.Framing.read_seconds(last[2]):
 		_settle()
 
 func handle(event: InputEvent, at: Vector3) -> bool:
@@ -526,12 +564,16 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 		tracker_open = not tracker_open
 		refresh()
 		return true
-	if arriving and event.keycode in [KEY_V,KEY_X] or watch and event.keycode == KEY_ESCAPE:
+	if arriving and not skipped_arrival and event.keycode in [KEY_V,KEY_X] or watch and event.keycode == KEY_ESCAPE:
 		if event.keycode == KEY_V:
 			watch = true
 			camera.make_current()
 		else:
-			_settle()
+			skipped_arrival = true
+			_dismiss()
+		return true
+	if event.keycode == KEY_X and (bubble.visible or not queue.is_empty()):
+		_dismiss()
 		return true
 	if board_open:
 		if event.keycode in [KEY_1,KEY_2,KEY_3]:
@@ -574,8 +616,10 @@ func _process(delta: float) -> void:
 		_pose_play = true
 		bramble.playing = _last_song != ""
 		clem.playing = _last_song == "two_old_friends"
-	if arriving:
-		_cinema(clock-float(state.flags.wagon_arrived))
+	if state.flags.has("wagon_arrived"):
+		var elapsed := clock-float(state.flags.wagon_arrived)
+		if arriving or elapsed<=Story.chain.scene.seat_seconds+.2:
+			_cinema(elapsed)
 	if morning:
 		var is_night := Story.Morning.night(state.town,clock)
 		if int(is_night) != _daylight:
@@ -591,6 +635,9 @@ func _process(delta: float) -> void:
 	bubble_time -= delta
 	if bubble_time <= 0:
 		if queue.is_empty():
+			if bubble.visible and not arriving:
+				bramble.audience = Vector3.INF
+				clem.audience = Vector3.INF
 			bubble.hide()
 		else:
 			var entry: Dictionary = queue.pop_front()
@@ -623,8 +670,10 @@ func _process(delta: float) -> void:
 		board_panel.hide()
 	if morning and NetTransport.welcome_active() and not morning.skipped:
 		prompt.text = "The Mayor is speaking at the fire, come listen?   V · Watch     X · Skip"
-	elif arriving:
+	elif arriving and not skipped_arrival:
 		prompt.text = "X  ·  Skip" if watch else "Come watch?   V  ·  Watch     X  ·  Skip"
+	elif bubble.visible:
+		prompt.text = "X · Skip"
 	elif not board_open and speaker != "" and not body.building:
 		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:

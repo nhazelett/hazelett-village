@@ -395,16 +395,8 @@ func _physics_process(delta: float) -> void:
 		plan = Fence.upgrade(anchor)
 		replacing = target
 	else:
-		var snapped := NetTransport.lantern_snap(selected,aim)
-		var piece := selected
-		if snapped.is_finite():
-			piece = "lantern"
-			aim = snapped
-			support_target = ""
-			target = ""
-			face_normal = Vector3.UP
-		plan = Placement.resolve(piece,aim,preview_rotation,support_target if item else target,
-			face_normal,NetTransport.registry,get_world_3d().direct_space_state)
+		plan = NetTransport.placement_plan(selected,aim,preview_rotation,support_target if item else target,
+			face_normal,get_world_3d().direct_space_state)
 	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan),player.stable_id,replacing)
 	ghost.position = Rules.point(plan)
 	ghost.basis = Rules.visual_basis(plan)

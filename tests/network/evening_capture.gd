@@ -88,11 +88,34 @@ func run() -> void:
 		var at := garden + side
 		at.y = Build.Ground.height_at(at.x,at.z)
 		place("gate" if side == Vector3.BACK else "fence",at,PI/2 if side.x else 0)
-	for i in Story.chain.road.size():
-		var p := Story.Home.point(Story.chain.road[i])
+	var road: Array = NetTransport.evening.road()
+	NetTransport.gathering.stockpile.wood += 40
+	NetTransport.gathering.stockpile.stone += 40
+	for i in road.size():
+		var p := Story.Home.point(road[i])
 		if i == Story.chain.road.size()-1:
 			await shot("lantern-road",Vector3(5.1,2.6,-2.6),Vector3(29,.38,3.3),38)
-		place("lantern",p)
+		host.position = p+Vector3(-2,.95,1)
+		var piece := "hanging_lantern" if i%2==0 else "lantern"
+		var aim := p+Vector3.LEFT*1.35
+		var plan := NetTransport.placement_plan(piece,aim,.0,"",Vector3.UP,view.get_world_3d().direct_space_state)
+		NetTransport.build("place",piece,aim,.0,"")
+		var matches := false
+		for id: String in NetTransport.registry.nearby(p):
+			var part: Dictionary = NetTransport.registry.objects[id]
+			if part.get("piece")==piece and Build.point(part).distance_to(Build.point(plan))<.01:
+				matches = true
+		if not matches or not NetTransport.evening.data.lit.has(i):
+			push_error("Road placement failed at marker %d for %s: %s"%[i,piece,plan])
+			get_tree().quit(1)
+			return
+		if i==0:
+			host.position = p+Vector3(-4,.95,1)
+			$Session.get_node("HUD").hide()
+			view.hud.hide()
+			var hook := NetTransport.RoadPost.mount(road[i])
+			await shot("hanging-road-lantern",hook+Vector3(2.5,.31,2.8),hook+Vector3(0,-.46,.10),32)
+			view.hud.show()
 	if not NetTransport.evening.data.flags.has("wagon_arrived"):
 		push_error("Last lantern did not summon the wagon")
 		get_tree().quit(1)
@@ -112,7 +135,23 @@ func run() -> void:
 	host.position = Vector3(-8.5,1.4,5)
 	await shot("duet",Vector3(-2.8,1.65,5.75),Vector3(-.8,.82,1.4),36)
 	print("EVENING_CAPTURE shots=",checks," stage=",NetTransport.evening.data.index," song=",view.band.active)
-	var ok: bool = checks==5 and view.band.active=="two_old_friends"
+	var ok: bool = view.band.active=="two_old_friends"
+	view.hud.hide()
+	for musician in [view.bramble,view.clem]:
+		var target: Vector3 = musician.to_global(Vector3(0,.99,.16))
+		var offset := Vector3(-.36,.29,1.61) if musician==view.bramble else Vector3(-.56,.31,1.64)
+		await shot(musician.who+"-playing",target+musician.global_basis*offset,target,45)
+	var axis: Vector3 = view.wagon.global_basis.x
+	var center: Vector3 = view.wagon.cart_body.global_position
+	host.position = center+Vector3.UP*1.05+axis*2.5
+	await get_tree().physics_frame
+	var hit: KinematicCollision3D = host.move_and_collide(-axis*2.5)
+	ok = ok and hit!=null and hit.get_collider()==view.wagon.cart_body
+	print("WAGON_CONTACT ",hit.get_collider().name if hit else "none"," player=",host.position)
+	var middle: Vector3 = center.lerp(host.position,.5)
+	await shot("wagon-blocks-player",middle+axis*4.2-view.wagon.global_basis.z*2.6+Vector3.UP*2.4,middle+Vector3.UP*.60,47)
+	ok = ok and checks==9
+	print("EVENING_VERIFIED frames=",checks," six_road_markers=",NetTransport.evening.data.lit.size()," passed=",ok)
 	for audio in $Session.find_children("*","AudioStreamPlayer3D",true,false):
 		audio.stop()
 	NetTransport.leave()

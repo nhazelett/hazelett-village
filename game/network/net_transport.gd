@@ -639,19 +639,12 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 				event.details.refund = anchor.paid
 				event.details.stockpile = Build.balance(Build.balance(gathering.stockpile,anchor.paid,true),paid,false)
 	elif action == "place":
-		var snapped := lantern_snap(piece,aim)
-		if snapped.is_finite():
-			# A hanging lantern aimed at a road post becomes the post's lantern.
-			piece = "lantern"
-			aim = snapped
-			target = ""
-			normal = Vector3.UP
 		if not Build.catalog.pieces.has(piece) or origin.distance_to(aim) > Build.REACH+2:
 			return
 		if not Build.is_item(piece) and not target.is_empty() and (anchor.get("kind") != "building" or Build.point(anchor).distance_to(aim) > 4.5):
 			return
 		var space := _players.get_world_3d().direct_space_state
-		var plan := Placement.resolve(piece, aim, turn, target, normal, registry, space)
+		var plan := placement_plan(piece,aim,turn,target,normal,space)
 		reason = Build.validate(plan,registry,gathering,origin,positions,road_permit(plan),actor)
 		if reason.is_empty():
 			plan.erase("error")
@@ -1091,10 +1084,7 @@ func evening_roster() -> Array:
 		roster.append(body.stable_id)
 	return roster
 
-# Nick 2026-12-10 couldn't find the 3 m spots by eye. During the lantern
-# mission a post or hanging lantern aimed within LANTERN_SNAP of an unlit road marker
-# snaps to a spot one metre from it. Re-snapping a snapped point returns the
-# same point, so the client preview and the host agree.
+const RoadPost = preload("res://world/evening/road_post.gd")
 const LANTERN_SNAP := 6.0
 
 func lantern_snap(piece: String, aim: Vector3) -> Vector3:
@@ -1109,19 +1099,29 @@ func lantern_snap(piece: String, aim: Vector3) -> Vector3:
 			continue
 		var m := Vector2(markers[i][0],markers[i][1])
 		var d := m.distance_to(Vector2(aim.x,aim.z))
-		if d < nearest:
+		if d < nearest or (best < 0 and d == nearest):
 			nearest = d
 			best = i
 	if best < 0:
 		return Vector3.INF
 	var center := Vector2(markers[best][0],markers[best][1])
+	if piece == "hanging_lantern":
+		return RoadPost.mount(markers[best])
 	var dir := Vector2(aim.x,aim.z)-center
 	dir = Vector2.RIGHT if dir.length() < .2 else dir.normalized()
 	var spot := center+dir
 	return Vector3(spot.x,Build.Ground.height_at(spot.x,spot.y),spot.y)
 
+func placement_plan(piece: String, aim: Vector3, turn: float, target: String, normal: Vector3, space: PhysicsDirectSpaceState3D) -> Dictionary:
+	var snapped := lantern_snap(piece,aim)
+	if snapped.is_finite():
+		if piece == "hanging_lantern":
+			return {"piece":piece,"pos":[snapped.x,snapped.y,snapped.z],"yaw":0.0,"level":0,"supports":[],"error":""}
+		return Placement.resolve(piece,snapped,turn,"",Vector3.UP,registry,space)
+	return Placement.resolve(piece,aim,turn,target,normal,registry,space)
+
 func road_permit(plan: Dictionary) -> bool:
-	return plan.piece == "lantern" and evening.sites_ready() and int(evening.data.index) >= 3 and Evening.Home.marker_index(
+	return plan.piece in ["lantern","hanging_lantern"] and evening.sites_ready() and int(evening.data.index) == 3 and Evening.Home.marker_index(
 		Build.point(plan), evening.road(), Evening.chain.marker_radius) >= 0
 
 func evening_time() -> float:
@@ -1267,7 +1267,7 @@ func evening_update(snapshot: Dictionary, lines: Array, arrival: bool, clock: fl
 		evening_changed.emit(lines,arrival)
 
 func welcome_active() -> bool:
-	return welcome_live and evening.data.town.welcomed and evening_time()-evening.data.town.start < Morning.SCENE_SECONDS
+	return welcome_live and evening.data.town.welcomed and evening_time()-evening.data.town.start < Morning.speech_times(evening.data.town.facts)[-1]
 
 func _update_dog() -> void:
 	var players := {}

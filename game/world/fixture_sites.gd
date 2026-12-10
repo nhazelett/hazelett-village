@@ -21,7 +21,7 @@ static func overlaps(boxes: Array, area: Rect2) -> bool:
 
 static func intended(id: String, part: Dictionary, stage: int) -> bool:
 	if kind(id) == "marker":
-		return stage >= 3 and part.piece == "lantern"
+		return stage >= 3 and part.piece in ["lantern","hanging_lantern"]
 	return false
 
 static func build_reason(sites: Dictionary, part: Dictionary, boxes: Array, stage := -1) -> String:
