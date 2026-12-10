@@ -28,7 +28,7 @@ The game combines the visible parts into one skinned mesh on the outfit's humano
 
 ## First evening
 
-Old Bramble and Clem Dooley use the Quaternius settler credited above with original colors, seated poses and instrument motions. The instruments, wagon, bunting, snore and garden markers were created for Hazelett Village. The roofed board, bench and lanterns come from the village cabin kit.
+Old Bramble and Clem Dooley use the Meshy models credited below. Their animation clips come from the Quaternius Universal Animation Library. The seated pose, instrument motions, fiddle bow, ox yoke and shafts were made for Hazelett Village. The banjo, fiddle, wagon, ox and roofed request board come from the same Meshy wave. The benches and roadside lanterns come from the village cabin kit.
 
 Nick supplied “First Embers” and “Two Old Friends” from his paid Suno Pro plan. The three individual part credits and recording IDs are in the [campfire music README](../game/audio/music/README.md).
 
