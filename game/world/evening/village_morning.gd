@@ -119,7 +119,7 @@ static func grow_claims(town: Dictionary) -> void:
 				if step==0:
 					break
 		if lo >= .001:
-			claim.rect = _edges(old.grow(floorf(lo*1000.0)/1000.0))
+			claim.rect = _edges(old.grow(floorf(lo*1024.0)/1024.0))
 
 static func plots(town: Dictionary) -> Dictionary:
 	var key := JSON.stringify([town.stones,town.get("claims",{})])

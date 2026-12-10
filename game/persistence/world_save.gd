@@ -130,7 +130,8 @@ func _read(path: String) -> Dictionary:
 	if not Gathering.valid(data.get("gathering")):
 		result.error = "invalid gathering layer"
 		return result
-	Evening.Morning.grow_claims(data.missions.town)
+	if int(version)<13:
+		Evening.Morning.grow_claims(data.missions.town)
 	result.data = data
 	return result
 

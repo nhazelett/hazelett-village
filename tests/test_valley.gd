@@ -21,6 +21,16 @@ func test_twelve_full_clear_plots_and_legacy_growth() -> void:
 		for point in [area.position,area.end,area.get_center()]:
 			assert_almost_eq(Ground.height_at(point.x,point.y),Ground.height_at(area.get_center().x,area.get_center().y),.001)
 		occupied.append(area)
+	town.stones.append("outer-boundary")
+	assert_eq(Town.plots(town).size(),28)
+	for id: String in Town.plots(town):
+		if not id.begins_with("outer-"):
+			continue
+		var area := Town.rect(Town.plots(town)[id])
+		assert_false(Town._reserved(area))
+		for other in occupied:
+			assert_false(area.intersects(other,true))
+		occupied.append(area)
 	town.claims = {"a":{"id":"first-04","name":"A","rect":[-6,34,6,46]},
 		"b":{"id":"first-05","name":"B","rect":[-26,29,-14,41]}}
 	Town.grow_claims(town)
@@ -30,6 +40,19 @@ func test_twelve_full_clear_plots_and_legacy_growth() -> void:
 	assert_almost_eq(Town.rect(town.claims.b.rect).size.x,16.0,.003)
 	assert_false(Town.rect(town.claims.a.rect).intersects(Town.rect(town.claims.b.rect)))
 	assert_eq(Town.plots(town)["first-05"],town.claims.b.rect)
+
+func test_existing_claim_growth_stops_at_road_and_town() -> void:
+	var town := Town.fresh()
+	town.claims = {"road":{"id":"first-02","name":"A","rect":[7,-9,13,-3]},
+		"town":{"id":"outer-02","name":"B","rect":[46,22,54,30]}}
+	Town.grow_claims(town)
+	for owner: String in town.claims:
+		var area := Town.rect(town.claims[owner].rect)
+		assert_false(Town._reserved(area))
+		assert_lt(area.size.x,24.0)
+		assert_true(Town._reserved(area.grow(.01)))
+	assert_eq(Town.rect(town.claims.road.rect).get_center(),Vector2(10,-6))
+	assert_eq(Town.rect(town.claims.town.rect).get_center(),Vector2(50,26))
 
 func test_forested_edge_and_invisible_barrier() -> void:
 	for side in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:

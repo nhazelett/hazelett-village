@@ -4,7 +4,7 @@ const Valley = preload("res://world/valley.gd")
 const HALF_SIZE := Valley.HALF_SIZE
 const GRID := 2.0
 const TILE := 32 # cells per terrain tile
-const CELL_COUNT := 320
+const CELL_COUNT := int(2.0*HALF_SIZE/GRID)
 static var plot_cells := {}
 static var plot_catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/mayor_morning.json"))
 const MAX_BOULDER_HEIGHT := 1.85
@@ -36,7 +36,7 @@ static func set_deeds(claims: Dictionary) -> void:
 static func preserve_foundations(preserved: Dictionary, changes: Dictionary) -> void:
 	for edit: Dictionary in changes.values():
 		var part: Dictionary = edit.get("fields",{})
-		if part.get("kind")!="building" or int(part.get("level",0))!=0:
+		if edit.op!="add" or part.get("kind")!="building" or int(part.get("level",0))!=0:
 			continue
 		var p: Array = part.pos
 		for ix in range(floori((p[0]-2.7)/GRID),ceili((p[0]+2.7)/GRID)+1):
@@ -201,7 +201,9 @@ func _tile(origin: Vector2) -> void:
 			vertices.append(Vector3(px,vertex_height(px,pz),pz))
 			var bank := absf(px-Valley.channel(pz))-Valley.width(pz)
 			var grass := smoothstep(.1,3.0,bank)
-			colors.append(Color(grass,1,1))
+			var soil := soil_color(vertices[-1])
+			soil.a = grass
+			colors.append(soil)
 	for z in stride:
 		for x in stride:
 			var i := z*stride+x
@@ -254,7 +256,7 @@ func _foothills() -> void:
 func _river() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for iz in range(-320,320,2):
+	for iz in range(-int(HALF_SIZE),int(HALF_SIZE),int(GRID)):
 		for corner: Vector2i in [Vector2i(-1,0),Vector2i(1,0),Vector2i(-1,2),Vector2i(1,0),Vector2i(1,2),Vector2i(-1,2)]:
 			var z := float(iz+corner.y)
 			surface.set_color(Color(Valley.ford(z),0,0))

@@ -21,6 +21,10 @@ static func elevation(x: float, z: float, old: float) -> float:
 	var hills := 4.0*sin(.031*x+.014*z) + 3.6*cos(.018*z-.022*x) + 2.2*sin(.047*z+.011*x)
 	var ridge := 1.0 - smoothstep(0, 46, absf(x+.32*z+168.0+18.0*sin(z*.023)))
 	var crest := ridge * (14.0 + 9.0*cos(z*.021))
+	var north := 1.0-smoothstep(0,38,absf(z+189.0-.17*x-15.0*sin(x*.025)))
+	var east := 1.0-smoothstep(0,33,absf(x-258.0-14.0*sin(z*.026)))
+	crest += north*(13.0+7.5*cos(x*.019))
+	crest += east*18.0*(1.0-smoothstep(40,150,absf(z-77)))
 	var rim := smoothstep(282,320,maxf(absf(x),absf(z)))
 	var land := lerpf(old, 4.8 + hills + crest, smoothstep(80,135,radius)) + rim*15.0
 	var bank := absf(x-channel(z))-width(z)

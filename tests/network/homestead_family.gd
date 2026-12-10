@@ -108,6 +108,7 @@ func apply(command: Dictionary) -> void:
 			for i in 6:
 				NetTransport.gather(id)
 				await get_tree().create_timer(.75).timeout
+			extra["at"] = [body.position.x,body.position.z]
 		"forest_state":
 			extra = {"sites":NetTransport.gathering.sites,"stockpile":NetTransport.gathering.stockpile}
 		"garden_start":

@@ -34,8 +34,10 @@ func run() -> void:
 		get_tree().quit(1)
 		return
 	await sample("village")
-	if ProjectSettings.get_setting("application/config/version")=="0.5.3":
+	if FileAccess.file_exists("res://world/data/wilds.json"):
 		await pictures()
+	await session._leave()
+	await frames(3)
 	get_tree().quit()
 
 func shot(cam: Camera3D, label: String, eye: Vector3, target: Vector3) -> void:
@@ -56,7 +58,10 @@ func pictures() -> void:
 	var id := "first-02"
 	var deed: Array = Town.plots(town)[id]
 	var marker := Town.ground(Town.marker(deed))
-	assert(Town.claim(NetTransport.evening,NetTransport.registry,"local-1","Hazel",id,marker))
+	if not Town.claim(NetTransport.evening,NetTransport.registry,"local-1","Hazel",id,marker):
+		push_error("Could not claim the photographed homestead")
+		get_tree().quit(1)
+		return
 	NetTransport._publish_evening()
 	var cam := Camera3D.new()
 	session.get_node("World").add_child(cam)
@@ -77,16 +82,16 @@ func pictures() -> void:
 	NetTransport.gathering.play_seconds = 293
 	session.evening_view.sky.apply(preload("res://world/sky/sky_driver.gd").dusk_look(),-1,293)
 	await shot(cam,"dusk-horizon",Vector3(-169,32,75),Vector3(100,23,-90))
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 642
+	# The aerial survey needs a longer viewing distance than a walking player.
+	# Extend its distant canopy and atmospheric range without changing gameplay.
+	session.evening_view.set_process(false)
+	session.evening_view.sky.apply(preload("res://world/sky/sky_driver.gd").look(140),-1,140)
 	session.get_node("World/Forest").find_child("Clouds",true,false).hide()
-	# The survey lens sits above the gameplay cull distance. Show the same
-	# low-poly distant canopy and use a clear survey environment for this shot.
 	cam.environment = session.get_node("World/Lighting/Environment").environment.duplicate()
-	cam.environment.fog_enabled = false
+	cam.environment.fog_depth_begin = 430
+	cam.environment.fog_depth_end = 1500
 	for view in session.get_node("World/Objects").get_children():
 		if view is MultiMeshInstance3D and view.visibility_range_begin > 0:
 			view.visibility_range_end = 0
-	session.evening_view.sky.apply(preload("res://world/sky/sky_driver.gd").look(140),-1,140)
-	await shot(cam,"valley-aerial",Vector3(0,680,145),Vector3.ZERO)
-
+	cam.fov = 59
+	await shot(cam,"valley-aerial",Vector3(-88,480,510),Vector3(0,2,-47))

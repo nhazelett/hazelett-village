@@ -1,6 +1,8 @@
 """Exercise morning one through separately running host and guest game processes."""
 import argparse
 import json
+import math
+from itertools import combinations
 import os
 from pathlib import Path
 import subprocess
@@ -126,7 +128,13 @@ class Family:
         assert len(set(ids.values())) == self.count
         assert all(id.startswith("wild-pine-") for id in ids.values())
         self.step("move", targets={who: tree["position"] for who, tree in targets.items()})
-        self.step("chop", ids=ids)
+        chopped = self.step("chop", ids=ids)
+        positions = [r["extra"]["at"] for r in chopped]
+        assert all(math.dist(r["extra"]["at"], targets[f"local-{r['seat']}"]["position"]) < 2.5
+                   for r in chopped)
+        span = max(math.dist(a, b) for a, b in combinations(positions, 2))
+        assert min(math.hypot(*p) for p in positions) > 195 and span > 400
+        print(f"{self.count} harvesters spanned {span:.1f} metres", flush=True)
         snapshots = [r["extra"] for r in self.step("forest_state")]
         assert all(s == snapshots[0] for s in snapshots)
         assert all("regrow_at" in snapshots[0]["sites"][id] for id in ids.values())

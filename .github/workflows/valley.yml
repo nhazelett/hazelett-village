@@ -52,10 +52,13 @@ jobs:
           for p in Path('logs').glob('*/frames.log'):
               rows = re.findall(r'VALLEY_FRAME version=(\S+) view=(\w+) median_ms=([\d.]+)', p.read_text())
               assert len(rows)==2, p
+              role = 'baseline' if p.parent.name == 'baseline' else 'candidate'
               for version, view, timing in rows:
-                  samples[version,view] = float(timing)
+                  if role == 'baseline':
+                      assert version == '0.5.1'
+                  samples[role,view] = float(timing)
           for view in ('title','village'):
-              before, after = [samples[v,view] for v in ('0.5.1','0.5.3')]
+              before, after = [samples[v,view] for v in ('baseline','candidate')]
               print(f'{view} {before:.3f} -> {after:.3f} ms ({after/before:.1%})')
               assert after <= 1.20*before
           PY
