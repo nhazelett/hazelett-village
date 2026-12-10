@@ -105,6 +105,9 @@ func configure_sites(registry) -> bool:
 		data.patch = layout.get("garden",[])
 	return layout.size() == desired.size()
 
+func sites_ready() -> bool:
+	return not data.has("fixture_positions") or data.fixture_positions.size() == chain.positions.size()+chain.road.size()
+
 func position_of(id: String) -> Array:
 	return data.get("fixture_positions",chain.positions).get(id,[])
 

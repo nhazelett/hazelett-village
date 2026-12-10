@@ -45,6 +45,9 @@ static func resource_blocked(world, record: Dictionary) -> bool:
 	elif record.kind == "boulder":
 		radius = .93
 	var area := rect([p.x,p.z],Vector2.ONE*radius*float(record.scale))
+	return ground_blocked(world,p,area)
+
+static func ground_blocked(world, p: Vector3, area: Rect2) -> bool:
 	for id: String in world.fixture_positions:
 		if area.intersects(rect(world.fixture_positions[id],HALF[kind(id)])):
 			return true

@@ -328,3 +328,12 @@ func test_each_resource_skips_occupied_spawn_and_due_regrowth() -> void:
 			assert_eq(selectable,occupied_by=="clear",occupied_by+" "+kind+" initial")
 			harvest.sites.item = {"kind":kind,"regrow_at":0.0}
 			assert_eq(not harvest.regrow_event("item",natural).is_empty(),occupied_by=="clear",occupied_by+" "+kind+" regrow")
+
+func test_story_waits_for_space_while_builds_remain_available() -> void:
+	var legacy := place("wall",Vector3(-12,0,-9))
+	story.data.fixture_positions = {"board":[0,2]}
+	assert_false(story.sites_ready())
+	assert_true(world.objects.has(legacy))
+	assert_true(story.configure_sites(world))
+	assert_true(story.sites_ready())
+	assert_true(world.objects.has(legacy))

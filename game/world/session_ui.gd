@@ -202,9 +202,6 @@ func _online_notice(message: String) -> void:
 
 func _enter_world() -> void:
 	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
-	evening_view = EveningView.new()
-	$World.add_child(evening_view)
-	evening_view.set_stage($World)
 	%PickupHint.hide()
 	%PickupHint.text = ""
 	_show_stockpile()
@@ -217,7 +214,16 @@ func _enter_world() -> void:
 	_set_paused(false)
 	_last_departure = ""
 	notice.text = ""
+	_start_story_if_clear()
 
+func _start_story_if_clear() -> void:
+	if not NetTransport.evening.sites_ready():
+		notice.text = "The village is full. Reclaim pieces to make room for Bramble and the story sites."
+		return
+	notice.text = ""
+	evening_view = EveningView.new()
+	$World.add_child(evening_view)
+	evening_view.set_stage($World)
 
 func _gathered(event: Dictionary) -> void:
 	$World/Objects.on_gather(event)
@@ -234,6 +240,8 @@ func _show_stockpile() -> void:
 func _process(_delta: float) -> void:
 	if not $HUD.visible or not NetTransport.registry:
 		return
+	if not evening_view and NetTransport.evening.sites_ready():
+		_start_story_if_clear()
 	var body := get_tree().get_first_node_in_group("local_player") as Node3D
 	if body:
 		$World/Objects.set_target(body.gather_target)

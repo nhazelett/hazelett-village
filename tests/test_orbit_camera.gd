@@ -142,3 +142,27 @@ func test_fresh_world_cancel_and_guest_cannot_start() -> void:
 	assert_eq(NetTransport.state,NetTransport.State.CLIENT)
 	assert_false(NetTransport._fresh_requested)
 	NetTransport.state = NetTransport.State.IDLE
+
+func test_decorative_ground_scatter_clears_on_build_and_returns_on_reclaim() -> void:
+	var scene = preload("res://main.tscn").instantiate()
+	add_child_autofree(scene)
+	var registry := preload("res://world/world_registry.gd").new()
+	assert_true(registry.load_layers())
+	var forest = scene.get_node("World/Forest")
+	var item: Dictionary = forest.scatter_cells.values()[0][0]
+	var pos: Vector3 = item.pose.origin
+	var part := {"kind":"building","piece":"floor","pos":[pos.x,pos.y,pos.z],"yaw":0,"level":0,"open":false,
+		"paid":{"wood":2,"stone":0},"builder":"nick"}
+	var objects = scene.get_node("World/Objects")
+	objects.display(registry)
+	var row := registry.event_for("nick","test-scatter-floor",{"op":"add","fields":part})
+	registry.apply_event(row)
+	objects.on_event(row)
+	assert_true(item.hidden)
+	row = registry.event_for("nick","test-scatter-floor",{"op":"remove"})
+	registry.apply_event(row)
+	objects.on_event(row)
+	assert_false(item.hidden)
+	registry.fixture_positions = {"board":[pos.x,pos.z]}
+	forest.refresh_scatter(registry)
+	assert_true(item.hidden)

@@ -67,6 +67,9 @@ func _refresh(key: String) -> void:
 func display(registry: Registry, gathering: Gathering = null) -> void:
 	_registry = registry
 	_gathering = gathering if gathering else Gathering.new()
+	var forest := get_node_or_null("../Forest")
+	if forest:
+		forest.refresh_scatter(registry)
 	_target = ""
 	for child in _effects.get_children():
 		child.queue_free()
@@ -276,6 +279,11 @@ func on_event(event: Dictionary) -> void:
 		if old_build:
 			ids.append_array(_registry.nearby(previous))
 		refresh_resources(ids)
+		var forest := get_node_or_null("../Forest")
+		if forest:
+			forest.refresh_scatter(_registry,Registry.Build.point({"pos":event.pos}))
+			if old_build and not previous.is_equal_approx(Registry.Build.point({"pos":event.pos})):
+				forest.refresh_scatter(_registry,previous)
 
 func refresh_resources(ids: Array) -> void:
 	for id: String in ids:

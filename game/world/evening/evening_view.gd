@@ -133,6 +133,9 @@ func refresh() -> void:
 	if _layout != s.get("fixture_positions",{}):
 		_layout = s.get("fixture_positions",{}).duplicate(true)
 		var objects := get_parent().get_node_or_null("Objects")
+		var forest := get_parent().get_node_or_null("Forest")
+		if forest:
+			forest.refresh_scatter(NetTransport.registry)
 		if objects:
 			objects.refresh_resources(NetTransport.registry.objects.keys())
 	if fire:

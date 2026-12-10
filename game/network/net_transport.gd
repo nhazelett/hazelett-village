@@ -277,11 +277,7 @@ func _start_host() -> void:
 	_world = world
 	evening = world.evening
 	if not evening.configure_sites(loaded):
-		world.events.close()
-		_world = null
-		peer.close()
-		_fail("The village has no clear space for the story fixtures. Your saved builds are preserved.")
-		return
+		_log("No clear spot for every story fixture. Waiting for a building to be reclaimed.", "WARN")
 	if evening.data.flags.has("duet_at"):
 		evening.data.flags.duet_at = minf(evening.data.flags.duet_at,world.gathering.play_seconds)
 	gathering = world.gathering
@@ -300,7 +296,8 @@ func _start_host() -> void:
 	_spawn_player(SERVER, key, slot, _display_name)
 	hosted.emit()
 	var start: Vector3 = _bodies[SERVER].position
-	evening.recheck(registry,key,evening_roster(),gathering.play_seconds,[start.x,start.y,start.z],registry.sector_at(start).get("number",1))
+	if evening.sites_ready():
+		evening.recheck(registry,key,evening_roster(),gathering.play_seconds,[start.x,start.y,start.z],registry.sector_at(start).get("number",1))
 	if not evening.rows.is_empty():
 		_publish_evening()
 	_restore_decor(loaded)
@@ -603,7 +600,7 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 		_commit_object(event)
 	elif not reason.is_empty():
 		_log("Build check %s actor=%s piece=%s aim=%s: %s" % [action,actor,piece,aim,reason])
-		if reason == "Build in the village" and piece == "lantern" and int(evening.data.index) == 3:
+		if reason == "Build in the village" and piece == "lantern" and evening.sites_ready() and int(evening.data.index) == 3:
 			evening.apply({"verb":"lantern_missed","actor":actor,"target":"","pos":[aim.x,aim.y,aim.z],
 				"details":{"piece":"lantern","sector":registry.sector_at(aim).get("number",0)}},
 				registry,evening_roster(),gathering.play_seconds)
@@ -996,7 +993,7 @@ func evening_roster() -> Array:
 	return roster
 
 func road_permit(plan: Dictionary) -> bool:
-	return plan.piece == "lantern" and int(evening.data.index) >= 3 and Evening.Home.marker_index(
+	return plan.piece == "lantern" and evening.sites_ready() and int(evening.data.index) >= 3 and Evening.Home.marker_index(
 		Build.point(plan), evening.road(), Evening.chain.marker_radius) >= 0
 
 func evening_time() -> float:
@@ -1007,6 +1004,8 @@ func music_clock(now: float) -> void:
 	_clock_offset = now - Time.get_ticks_msec()/1000.0
 
 func nearby_speaker(at: Vector3) -> String:
+	if not evening.sites_ready():
+		return ""
 	var closest := ""
 	var distance := 2.9
 	for who: String in ["bramble","clem","board"]:
@@ -1047,6 +1046,15 @@ func _talk(peer: int, who: String, request: String) -> void:
 	_publish_evening()
 
 func _advance_evening(row: Dictionary) -> void:
+	if not evening.sites_ready():
+		if row.verb == "piece_removed":
+			var former := registry.fixture_positions
+			var ready := evening.configure_sites(registry)
+			if ready:
+				evening.recheck(registry,row.actor,evening_roster(),gathering.play_seconds,row.pos,row.details.sector)
+			if former != registry.fixture_positions:
+				_publish_evening()
+		return
 	evening.apply(row,registry,evening_roster(),gathering.play_seconds)
 	if not evening.rows.is_empty():
 		_publish_evening()
