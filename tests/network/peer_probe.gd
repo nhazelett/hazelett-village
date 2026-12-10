@@ -180,6 +180,9 @@ func place_log_corner_fixture() -> void:
 		NetTransport.change_world_object("world","probe-log-"+row[0],{"op":"add","fields":fields})
 
 func house_restored() -> bool:
+	var layout: Dictionary = NetTransport.registry.fixture_positions
+	if not layout.has("board") or not layout.has("road-5") or layout != NetTransport.evening.data.get("fixture_positions",{}):
+		return false
 	var path := directory.get_base_dir().path_join("move/kept-1.json") if phase == "restore" else directory.path_join("kept-1.json")
 	if not FileAccess.file_exists(path):
 		return false

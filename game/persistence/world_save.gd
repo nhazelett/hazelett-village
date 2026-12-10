@@ -13,6 +13,7 @@ const INTERVAL_MS := 60000
 
 var directory: String
 var failure := ""
+var archived_path := ""
 var players: Dictionary = {}
 var object_changes: Dictionary = {}
 var gathering := Gathering.new()
@@ -111,6 +112,33 @@ func _read(path: String) -> Dictionary:
 	result.data = data
 	return result
 
+
+## Only called after the transport and exclusive local host lease are acquired.
+## Rename the entire directory in one operation, including unrecognized files.
+func archive_current(stamp := "") -> bool:
+	if not DirAccess.dir_exists_absolute(directory):
+		if FileAccess.file_exists(directory):
+			failure = "The world path is not a folder."
+			return false
+		return true
+	if stamp.is_empty():
+		stamp = Time.get_datetime_string_from_system().replace(":","-")
+	var backups := directory.get_base_dir().path_join("backups")
+	var err := DirAccess.make_dir_recursive_absolute(backups)
+	var base := backups.path_join(directory.get_file()+"-"+stamp)
+	var dest := base
+	var suffix := 1
+	while FileAccess.file_exists(dest) or DirAccess.dir_exists_absolute(dest):
+		dest = base+"-"+str(suffix)
+		suffix += 1
+	if err == OK:
+		err = DirAccess.rename_absolute(directory,dest)
+	if err != OK:
+		failure = "Could not back up your world: "+error_string(err)
+		return false
+	archived_path = dest
+	SessionLog.sink.write_line("INFO","Previous world moved to "+dest)
+	return true
 
 func open_world() -> bool:
 	var start := Time.get_ticks_usec()

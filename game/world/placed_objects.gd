@@ -19,6 +19,7 @@ var _transforms := {} # batch key -> {stable ID: transform}
 var _object_batch := {}
 var _trunk := CylinderShape3D.new()
 var _rock: Shape3D
+var _suppressed := {}
 var _target := ""
 var _solid_pine: Material
 var _outline := ShaderMaterial.new()
@@ -76,6 +77,7 @@ func display(registry: Registry, gathering: Gathering = null) -> void:
 	for key in _transforms:
 		_transforms[key].clear()
 	_object_batch.clear()
+	_suppressed.clear()
 	_joint_batches.clear()
 	_joinery = Joinery.new()
 	for id: String in registry.objects:
@@ -117,6 +119,11 @@ func _place(id: String, record: Dictionary) -> void:
 	var at: Array = record.pos
 	var placement := Transform3D(Registry.Build.basis_for(record).scaled(Vector3.ONE * record.scale), Vector3(at[0], at[1], at[2]))
 	var node: Node3D
+	if _registry.Fixtures.resource_blocked(_registry,record):
+		_suppressed[id] = true
+		_mount(Node3D.new(),id,record,placement)
+		return
+	_suppressed.erase(id)
 	var site := _gathering.site_for(id, record)
 	match record.kind:
 		"building":
@@ -177,7 +184,14 @@ func show_stockpile(pile: Dictionary) -> void:
 		crate.display(pile)
 
 
+func aimed_mesh(id: String) -> Mesh:
+	if not _object_batch.has(id):
+		return null
+	return _batches[_object_batch[id]].mesh
+
 func set_target(id: String) -> void:
+	if _suppressed.has(id):
+		id = ""
 	if _target == id:
 		return
 	var old := _target
@@ -253,8 +267,21 @@ func on_gather(event: Dictionary) -> void:
 
 
 func on_event(event: Dictionary) -> void:
+	var old := get_node_or_null(NodePath(event.target)) as Node3D
+	var previous := old.position if old else Vector3.ZERO
+	var old_build: bool = old is StaticBody3D and old.collision_layer == 13
 	_replace(event.target, event.details.object)
+	if old_build or event.details.object.get("kind") == "building":
+		var ids := _registry.nearby(Registry.Build.point({"pos":event.pos}))
+		if old_build:
+			ids.append_array(_registry.nearby(previous))
+		refresh_resources(ids)
 
+func refresh_resources(ids: Array) -> void:
+	for id: String in ids:
+		var record: Dictionary = _registry.objects.get(id,{})
+		if record.get("kind") in Registry.Fixtures.NATURAL and _suppressed.has(id) != Registry.Fixtures.resource_blocked(_registry,record):
+			_replace(id,record)
 
 func _replace(id: String, record: Dictionary) -> void:
 	var dirty := {}

@@ -261,6 +261,9 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	if origin.distance_to(p) > REACH:
 		return "Move closer"
 	var volumes := bounds(plan)
+	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes)
+	if reserved != "":
+		return reserved
 	var proposed := solids(plan)
 	var close_fit := solids(plan, true)
 	for box in volumes:
@@ -283,7 +286,7 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 				for a in (close_fit if tight else proposed):
 					if intersect_solids(a, b):
 						return "Space occupied"
-		elif other.kind in ["pine","boulder","crate","campfire"] and not gather.site_for(id, other).has("regrow_at"):
+		elif other.kind in ["pine","boulder","crate","campfire"] and not gather.site_for(id, other).has("regrow_at") and not gather.blocked(other):
 			if plan.get("supports", []).has(id):
 				continue
 			var span := Vector3(0.56, 5.0, 0.56) if other.kind == "pine" else Vector3(1.5, 1.4, 1.5)

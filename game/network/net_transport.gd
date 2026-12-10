@@ -51,6 +51,8 @@ const Gathering = preload("res://world/gathering.gd")
 var gathering: Gathering
 var _next_regrow_check := 0.0
 var registry: WorldRegistry
+var _fresh_requested := false
+var _host_lease := TCPServer.new()
 var _world: WorldSave
 var _next_save: int
 var _cost_start_us := 0
@@ -206,12 +208,13 @@ func _lobby_entered(owner: int) -> void:
 	_start_attempt()
 
 
-func host(display_name: String, slot: int, use_steam := false) -> void:
+func host(display_name: String, slot: int, use_steam := false, fresh := false) -> void:
 	if state != State.IDLE:
 		return
 	if not Slots.contains_slot(slot):
 		_fail("Choose a player number between 1 and %d." % Slots.count())
 		return
+	_fresh_requested = fresh
 	online = use_steam
 	_slot = slot
 	_display_name = display_name
@@ -253,7 +256,13 @@ func _start_host() -> void:
 		_fail(loaded.failure)
 		return
 	var world := WorldSave.new()
-	if not world.open_world():
+	# Both transports share this save. Keep the local lease until the last save
+	# closes so a second process cannot archive a live Steam or LAN world.
+	if _host_lease.listen(PORT,LOOPBACK) != OK:
+		peer.close()
+		_fail("Another host is already using this world. Leave it before starting a new one.")
+		return
+	if (_fresh_requested and not world.archive_current()) or not world.open_world():
 		peer.close()
 		_fail(world.failure)
 		return
@@ -267,9 +276,16 @@ func _start_host() -> void:
 	_log("World registry loaded objects=%d drops=%d changes=%d" % [registry.objects.size(), registry.drop_ops.size(), registry.changes.size()])
 	_world = world
 	evening = world.evening
+	if not evening.configure_sites(loaded):
+		world.events.close()
+		_world = null
+		peer.close()
+		_fail("The village has no clear space for the story fixtures. Your saved builds are preserved.")
+		return
 	if evening.data.flags.has("duet_at"):
 		evening.data.flags.duet_at = minf(evening.data.flags.duet_at,world.gathering.play_seconds)
 	gathering = world.gathering
+	gathering.habitat = loaded
 	gathering.regrow_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/regrow_seconds", 1200.0))
 	gathering.pickup_respawn_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/pickup_respawn_seconds", 600.0))
 	_next_regrow_check = gathering.play_seconds
@@ -283,6 +299,10 @@ func _start_host() -> void:
 	var slot := _online_slot(key, _slot) if online else _slot
 	_spawn_player(SERVER, key, slot, _display_name)
 	hosted.emit()
+	var start: Vector3 = _bodies[SERVER].position
+	evening.recheck(registry,key,evening_roster(),gathering.play_seconds,[start.x,start.y,start.z],registry.sector_at(start).get("number",1))
+	if not evening.rows.is_empty():
+		_publish_evening()
 	_restore_decor(loaded)
 
 
@@ -491,6 +511,8 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		gathering.restore(harvest)
 		evening = Evening.new()
 		evening.data = story
+		registry.fixture_positions = story.get("fixture_positions",{})
+		gathering.habitat = registry
 		music_clock(gathering.play_seconds)
 		_log("World registry joined objects=%d drops=%d changes=%d" % [registry.objects.size(), drops.size(), changes.size()])
 		state = State.CLIENT
@@ -934,6 +956,8 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	_host_lease.stop()
+	_fresh_requested = false
 	registry = null
 	gathering = null
 	if _lobbies:
@@ -965,7 +989,7 @@ func evening_roster() -> Array:
 
 func road_permit(plan: Dictionary) -> bool:
 	return plan.piece == "lantern" and int(evening.data.index) >= 3 and Evening.Home.marker_index(
-		Build.point(plan), Evening.chain.road, Evening.chain.marker_radius) >= 0
+		Build.point(plan), evening.road(), Evening.chain.marker_radius) >= 0
 
 func evening_time() -> float:
 	return gathering.play_seconds if state == State.HOST else Time.get_ticks_msec()/1000.0 + _clock_offset
@@ -980,7 +1004,10 @@ func nearby_speaker(at: Vector3) -> String:
 	for who: String in ["bramble","clem","board"]:
 		if who == "clem" and (not evening.data.flags.has("clem_present") or evening_time() < float(evening.data.flags.duet_at)):
 			continue
-		var p := Evening.Home.point(Evening.chain.positions[who]) + Vector3.UP*.9
+		var site := evening.position_of(who)
+		if site.is_empty():
+			continue
+		var p := Evening.Home.point(site) + Vector3.UP*.9
 		var gap := at.distance_to(p)
 		if gap < distance:
 			closest = who
@@ -1039,5 +1066,6 @@ func _publish_evening() -> void:
 func evening_update(snapshot: Dictionary, lines: Array, arrival: bool, clock: float) -> void:
 	if state == State.CLIENT:
 		evening.data = snapshot
+		registry.fixture_positions = snapshot.get("fixture_positions",{})
 		music_clock(clock)
 		evening_changed.emit(lines,arrival)

@@ -83,6 +83,16 @@ unique_name_in_owner = true
 title = "Join your friend?"
 dialog_text = "Leave your current world and join your friend?"
 ok_button_text = "Leave and join"
+[node name="ConfirmFresh" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Start a fresh world?"
+dialog_text = "Move your current village, builds and progress to a dated backup in worlds/backups/?\n\nYou will host a new village at Bramble’s campfire."
+ok_button_text = "Back up and start"
+cancel_button_text = "Keep my world"
+exclusive = true
+[node name="FreshWorld" type="Button" parent="Menu/Center/Fields"]
+unique_name_in_owner = true
+text = "Start a fresh world"
 [node name="CabinGallery" type="Button" parent="Menu/Center/Fields"]
 unique_name_in_owner = true
 text = "Cabin kit gallery"
