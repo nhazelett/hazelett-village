@@ -144,3 +144,14 @@ All seven Baxter clips share one mesh and skeleton and were merged into a single
 **Baxter's role (Nick, decided):** he replaces the shaggy `village_dog` as THE village dog. He never goes on adventures or runs. At every bonfire night he trots to a player and lies/sits right beside them. During the day he lounges around the village (porch steps, sunny spots, under the feast table, by the Hearth), and his lounging spots grow as the village grows. Players can pet him (`PettedSitting` / `PettedStanding`). Never in danger, never hungry, never needs care.
 
 **Ezgi's look is on purpose (Nick):** her outfit deliberately does NOT match the frontier style. She is a bit extravagant, a glamorous outsider. Do not restyle or tone her down. Texture re-encoded to 2k JPEG.
+
+## Coralad (2026-12-10)
+
+Nick designed Coralad (Corey's in-game lumberjack) in the Meshy Agent (posed, axe on shoulder: `art/meshy/refs/coralad_nick_original.jpg`). Claude turned that into an A-pose reference without the axe (`coralad_apose.png`) and a separate axe reference, then built both with the standard cast pipeline.
+
+| File | What | Tris | Rig / clips | Meshy task ids |
+|---|---|---|---|---|
+| characters/coralad.glb | **Coralad**, lumberjack villager: red beanie, glasses, ginger beard, red/black buffalo plaid, suspenders, jeans, work boots | 8,351 | Mixamo humanoid, 28 joints, no clips (retarget UAL) | model 01a2600a-2bcf-769b-be24-ce5a3de861f8, rig 01a2600b-be1b-757b-89bf-a4a1bb0f99a1 |
+| weapons/coralad_axe.glb | Coralad's felling axe, ash handle, worn steel head | 1,596 | none | 01a2600a-a8fd-77d6-85c1-552e29d18d1b |
+
+**Coralad's role (Nick, decided):** once unlocked he ALWAYS carries his axe (attach to right hand; rest on shoulder when idle/walking) and wanders the land chopping trees, delivering wood to the community stockpile so players never have to grind wood. Textures: body 2k JPEG, axe 1k JPEG. Scale: Coralad ~1.8 m, axe ~0.9 m long.
