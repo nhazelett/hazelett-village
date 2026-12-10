@@ -192,7 +192,7 @@ Tully, the man with the notebook (bible: Family-made characters). Look from Nick
 
 | File | What | Tris | Task id |
 |---|---|---|---|
-| characters/tully.glb | Tully, A-pose, rigged (mixamo, 28 joints), 2k JPEG | 8,432 | model 01a260cf-521a-7193-9708-b90462db8a40, rig 01a260d1-a72d-74bc-9127-405eb00bd3ad |
+| characters/tully.glb | Tully v2, A-pose, rigged (mixamo, 28 joints), 2k JPEG. Soft closed-mouth smile, stylized head (v1 model 01a260cf-521a-7193-9708-b90462db8a40 had a frozen toothy grin Nick found creepy) | 8,417 | model 01a260d4-3655-7216-b6e9-7a37a65728ea, rig 01a260d5-aea9-75d9-a2f7-375b01c3cd1f |
 | props/tully_ladder.glb | Small ladder with carry straps, worn on his back | 2,070 | 01a260cf-5976-765f-a973-9f0f2211ceb4 |
 | props/tully_satchel.glb | Satchel of acorns and oak saplings | 3,245 | 01a260cf-5d0e-72f8-bf75-ad7b9363253e |
 | props/tully_notebook.glb | "Things That Could Be Better" notebook | 768 | 01a260cf-631b-7444-9a50-b9a93de47ea9 |
