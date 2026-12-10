@@ -184,6 +184,8 @@ func house_restored() -> bool:
 	if not FileAccess.file_exists(path):
 		return false
 	var ids: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if NetTransport.evening.data.amount != harvest.expected.wood + 1 or NetTransport.evening.data.first_wood == "":
+		return false
 	var records := NetTransport.registry.objects
 	var view := get_parent().get_node("World/Objects")
 	for id: String in ids:
@@ -335,6 +337,7 @@ func _physics_process(_delta: float) -> void:
 				get_tree().quit(1)
 				return
 			if slot == 1:
+				NetTransport.converse("bramble")
 				harvest.prepare(player_count, true)
 				place_log_corner_fixture()
 			phase = "harvest"
@@ -357,6 +360,8 @@ func _physics_process(_delta: float) -> void:
 		"pickup":
 			harvest.pick_up(own.slot)
 			if not harvest.matches(get_parent(), player_count):
+				return
+			if NetTransport.evening.data.amount != harvest.expected.wood + 1 or NetTransport.evening.data.first_wood == "":
 				return
 			record("picked-up", NetTransport.gathering.stockpile)
 			phase = "pickup_complete"

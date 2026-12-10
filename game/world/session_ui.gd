@@ -7,6 +7,8 @@ const PICKUP_HINTS := {"fallen_stick":"E · Pick up fallen stick", "loose_stone"
 @onready var address_field: LineEdit = %Address
 @onready var status: Label = %Status
 @onready var notice: Label = %Notice
+const EveningView = preload("res://world/evening/evening_view.gd")
+var evening_view: EveningView
 var construction := preload("res://world/build_controls.gd").new()
 var _sector_number := -1
 var _slot: int
@@ -192,6 +194,9 @@ func _online_notice(message: String) -> void:
 
 func _enter_world() -> void:
 	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
+	evening_view = EveningView.new()
+	$World.add_child(evening_view)
+	evening_view.set_stage($World)
 	%PickupHint.hide()
 	%PickupHint.text = ""
 	_show_stockpile()
@@ -226,6 +231,8 @@ func _process(_delta: float) -> void:
 		$World/Objects.set_target(body.gather_target)
 		var target: Dictionary = NetTransport.registry.objects.get(body.gather_target, {})
 		var hint: String = PICKUP_HINTS.get(target.get("kind", ""), "")
+		if evening_view and NetTransport.nearby_speaker(body.position) != "":
+			hint = ""
 		if %PickupHint.text != hint:
 			%PickupHint.text = hint
 			%PickupHint.visible = not hint.is_empty()
@@ -250,6 +257,9 @@ func _player_returned(_peer: int, id: String, _display_name: String) -> void:
 
 
 func _show_menu(message: String) -> void:
+	if is_instance_valid(evening_view):
+		evening_view.free()
+		evening_view = null
 	construction.close()
 	$World.hide()
 	$Pause.hide()
@@ -267,6 +277,13 @@ func _show_menu(message: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_node_ready() and $World.visible and not $Pause.visible and evening_view:
+		var body := get_tree().get_first_node_in_group("local_player")
+		if body and not body.building and evening_view.handle(event, body.position):
+			body.speaker_input_until = evening_view._skip_physics
+			body.cancel_gather()
+			get_viewport().set_input_as_handled()
+			return
 	if is_node_ready() and $World.visible and not $Pause.visible and construction.handle(event):
 		get_viewport().set_input_as_handled()
 		return

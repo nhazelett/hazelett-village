@@ -5,7 +5,8 @@ const Events = preload("res://persistence/event_log.gd")
 const Movement = preload("res://world/movement.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Gathering = preload("res://world/gathering.gd")
-const VERSION := 7
+const Evening = preload("res://world/evening/first_evening.gd")
+const VERSION := 8
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -15,6 +16,7 @@ var failure := ""
 var players: Dictionary = {}
 var object_changes: Dictionary = {}
 var gathering := Gathering.new()
+var evening := Evening.new()
 var created_at := ""
 var events := Events.new()
 var _previous := "" # Exact validated primary. Never back up a corrupt or unsupported file.
@@ -51,6 +53,8 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 		document["object_changes"] = {}
 	if from_version < 4:
 		document["gathering"] = Gathering.new().snapshot()
+	if from_version < 8:
+		document["missions"] = Evening.fresh()
 	document["schema_version"] = VERSION
 	return document
 
@@ -98,6 +102,9 @@ func _read(path: String) -> Dictionary:
 	if not Registry.valid_changes(data.get("object_changes")):
 		result.error = "invalid player world layer"
 		return result
+	if not Evening.valid(data.get("missions")):
+		result.error = "invalid first evening layer"
+		return result
 	if not Gathering.valid(data.get("gathering")):
 		result.error = "invalid gathering layer"
 		return result
@@ -130,6 +137,7 @@ func open_world() -> bool:
 		source_version = candidate.source_version
 		object_changes = candidate.data.object_changes
 		gathering.restore(candidate.data.gathering)
+		evening.data = candidate.data.missions
 		players = candidate.data.players
 		created_at = candidate.data.created_at
 		if name == "world.json":
@@ -181,7 +189,7 @@ func _stage(path: String, content: String) -> Error:
 func save(reason: String) -> bool:
 	var start := Time.get_ticks_usec()
 	var doc := {"schema_version": VERSION, "world": WORLD, "created_at": created_at,
-		"last_saved_at": Events.utc(), "players": players, "object_changes": object_changes, "gathering": gathering.snapshot()}
+		"last_saved_at": Events.utc(), "players": players, "object_changes": object_changes, "gathering": gathering.snapshot(), "missions": evening.data}
 	var content := JSON.stringify(doc, "\t", true, true) + "\n"
 	var bytes := content.to_utf8_buffer().size()
 	var path := directory.path_join("world.json")
@@ -203,6 +211,9 @@ func save(reason: String) -> bool:
 
 func spawn_pose(id: String, slot: int, registry: Registry = null) -> Vector4:
 	var spawn := Movement.spawn_position(slot)
+	if evening.data.spawn.size() == 3:
+		var home: Array = evening.data.spawn
+		spawn = Vector3(home[0],home[1],home[2])
 	var facing := atan2(spawn.x, spawn.z)
 	if players.has(id):
 		var saved: Dictionary = players[id]

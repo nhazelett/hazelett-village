@@ -8,6 +8,11 @@ const Build = preload("res://world/build_rules.gd")
 signal build_hint(message: String)
 signal object_event(event: Dictionary)
 signal gather_event(event: Dictionary)
+signal evening_changed(lines: Array, arrival: bool)
+const Evening = preload("res://world/evening/first_evening.gd")
+var evening := Evening.new()
+var _clock_offset := 0.0
+var _talk_time := {}
 signal hosted
 signal joined
 signal player_connected(peer_id: int, stable_id: String, display_name: String)
@@ -260,6 +265,9 @@ func _start_host() -> void:
 	world.object_changes = registry.changes
 	_log("World registry loaded objects=%d drops=%d changes=%d" % [registry.objects.size(), registry.drop_ops.size(), registry.changes.size()])
 	_world = world
+	evening = world.evening
+	if evening.data.flags.has("duet_at"):
+		evening.data.flags.duet_at = minf(evening.data.flags.duet_at,world.gathering.play_seconds)
 	gathering = world.gathering
 	gathering.regrow_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/regrow_seconds", 1200.0))
 	gathering.pickup_respawn_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/pickup_respawn_seconds", 600.0))
@@ -351,6 +359,9 @@ func _process(delta: float) -> void:
 	if state == State.HOST:
 		gathering.play_seconds += delta
 		if gathering.play_seconds >= _next_regrow_check:
+			evening.tick(gathering.play_seconds)
+			if not evening.speech.is_empty():
+				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
 			for id: String in gathering.sites.keys():
 				var row := gathering.regrow_event(id, registry.objects.get(id, {}))
@@ -374,6 +385,9 @@ func _process(delta: float) -> void:
 	if state in [State.HOST, State.CLIENT] and now >= _next_ping:
 		_next_ping = now + 10000
 		_report_movement()
+		if state == State.HOST and evening.data.flags.has("bright_fire"):
+			for peer: int in _links:
+				music_clock.rpc_id(peer,gathering.play_seconds)
 		for id: int in _links:
 			_log(_links[id].report(id))
 
@@ -460,11 +474,11 @@ func register_player(slot: int, display_name: String) -> void:
 	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot())
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data)
 
 
 @rpc("authority", "call_remote", "reliable")
-func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary) -> void:
+func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary) -> void:
 	_rpc_log("registration_accepted", "receive", SERVER)
 	if state == State.REGISTERING:
 		var loaded := WorldRegistry.new()
@@ -474,6 +488,9 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		registry = loaded
 		gathering = Gathering.new()
 		gathering.restore(harvest)
+		evening = Evening.new()
+		evening.data = story
+		music_clock(gathering.play_seconds)
 		_log("World registry joined objects=%d drops=%d changes=%d" % [registry.objects.size(), drops.size(), changes.size()])
 		state = State.CLIENT
 		_next_ping = Time.get_ticks_msec() + 10000
@@ -523,7 +540,7 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 			return
 		var space := _players.get_world_3d().direct_space_state
 		var plan := Placement.resolve(piece, aim, turn, target, normal, registry, space)
-		reason = Build.validate(plan,registry,gathering,origin,positions)
+		reason = Build.validate(plan,registry,gathering,origin,positions,road_permit(plan))
 		if reason.is_empty():
 			plan.erase("error")
 			var cost: Dictionary = Build.catalog.pieces[piece].cost
@@ -649,6 +666,7 @@ func _publish_gather(row: Dictionary, now := -1) -> void:
 		for peer: int in _links:
 			gather_changed.rpc_id(peer, row)
 		gather_event.emit(row)
+		_advance_evening(row)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -675,6 +693,7 @@ func _commit_object(event: Dictionary) -> bool:
 		_rpc_log("world_object_changed", "send", peer_id)
 		world_object_changed.rpc_id(peer_id, event)
 	object_event.emit(event)
+	_advance_evening(event)
 	return true
 
 
@@ -727,6 +746,7 @@ func _body_entered(body: Node) -> void:
 	_bodies[body.peer_id] = body
 	_log("Spawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	if _world:
+		evening.arrived(body.stable_id)
 		_capture(body)
 		_player_event(body, "player_joined")
 	player_connected.emit(body.peer_id, body.stable_id, body.player_name)
@@ -927,8 +947,90 @@ func leave() -> void:
 	_movement_counts.clear()
 	_links.clear()
 	_motion.clear()
+	_talk_time.clear()
+	evening = Evening.new()
 	if is_instance_valid(_players):
 		for body in _players.get_children():
 			_players.remove_child(body)
 			body.queue_free()
 	_bodies.clear()
+
+func evening_roster() -> Array:
+	var roster := []
+	for body in _bodies.values():
+		roster.append(body.stable_id)
+	return roster
+
+func road_permit(plan: Dictionary) -> bool:
+	return plan.piece == "lantern" and int(evening.data.index) >= 3 and Evening.Home.marker_index(
+		Build.point(plan), Evening.chain.road, Evening.chain.marker_radius) >= 0
+
+func evening_time() -> float:
+	return gathering.play_seconds if state == State.HOST else Time.get_ticks_msec()/1000.0 + _clock_offset
+
+@rpc("authority","call_remote","reliable")
+func music_clock(now: float) -> void:
+	_clock_offset = now - Time.get_ticks_msec()/1000.0
+
+func nearby_speaker(at: Vector3) -> String:
+	var closest := ""
+	var distance := 2.9
+	for who: String in ["bramble","clem","board"]:
+		if who == "clem" and not evening.data.flags.has("clem_present"):
+			continue
+		var p := Evening.Home.point(Evening.chain.positions[who]) + Vector3.UP*.9
+		var gap := at.distance_to(p)
+		if gap < distance:
+			closest = who
+			distance = gap
+	return closest
+
+func converse(who: String, request := "") -> void:
+	if state == State.HOST:
+		_talk(SERVER,who,request)
+	elif state == State.CLIENT:
+		ask_speaker.rpc_id(SERVER,who,request)
+
+@rpc("any_peer","call_remote","reliable")
+func ask_speaker(who: String, request: String) -> void:
+	if state == State.HOST:
+		_talk(multiplayer.get_remote_sender_id(),who,request)
+
+func _talk(peer: int, who: String, request: String) -> void:
+	if not _bodies.has(peer) or who not in ["bramble","clem","board"] or request.length() > 64:
+		return
+	var body = _bodies[peer]
+	var p: Vector3 = body.position if peer == SERVER else _motion[peer].position
+	var now := Time.get_ticks_msec()
+	if nearby_speaker(p) != who or now < int(_talk_time.get(peer,0)):
+		return
+	_talk_time[peer] = now + 450
+	evening.talk(who,body.stable_id,body.player_name,evening_roster(),[p.x,p.y,p.z],
+		registry.sector_at(p).get("number",1),gathering.play_seconds,request)
+	_publish_evening()
+
+func _advance_evening(row: Dictionary) -> void:
+	evening.apply(row,registry,evening_roster(),gathering.play_seconds)
+	if not evening.rows.is_empty():
+		_publish_evening()
+
+func _publish_evening() -> void:
+	var arrival := false
+	for row: Dictionary in evening.rows:
+		_world.events.write(row)
+		arrival = arrival or row.verb == "scene_played"
+	if not evening.rows.is_empty():
+		_world.save("mission")
+	var lines := evening.speech.duplicate()
+	evening.rows.clear()
+	evening.speech.clear()
+	for peer: int in _links:
+		evening_update.rpc_id(peer,evening.data,lines,arrival,gathering.play_seconds)
+	evening_changed.emit(lines,arrival)
+
+@rpc("authority","call_remote","reliable")
+func evening_update(snapshot: Dictionary, lines: Array, arrival: bool, clock: float) -> void:
+	if state == State.CLIENT:
+		evening.data = snapshot
+		music_clock(clock)
+		evening_changed.emit(lines,arrival)

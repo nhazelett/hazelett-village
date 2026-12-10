@@ -15,6 +15,7 @@ var _poses := PoseBuffer.new()
 var orbit: Orbit
 var controls_enabled := true
 var building := false
+var speaker_input_until := -1
 var door_target := ""
 var gather_input := preload("res://world/gather_input.gd").new()
 var gather_target := ""
@@ -70,7 +71,7 @@ func _physics_process(delta: float) -> void:
 	var direction := Vector2.ZERO
 	if controls_enabled:
 		direction = Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
-		if not building:
+		if not building and Engine.get_physics_frames() > speaker_input_until:
 			if not door_target.is_empty() and Input.is_action_just_pressed("gather_once"):
 				NetTransport.build("door","",position,0,door_target)
 			else:

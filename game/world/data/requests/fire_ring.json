@@ -1,0 +1,9 @@
+{
+  "id": "fire_ring",
+  "title": "Stones for the fire ring",
+  "objective": "Gather 5 stone",
+  "condition": "gather",
+  "material": "stone",
+  "amount": 5,
+  "reward": "pebble_hat"
+}

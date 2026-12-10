@@ -67,3 +67,9 @@ Save schema 3 adds `object_changes`. A v2 world upgrades with an empty object la
 Player additions store their complete placement. Changes to authored objects store only fields that differ from the resolved base plus drops. Reverting the last difference clears that ID's edit. Adding and then removing a new object also clears its edit. If later content retires an authored ID, its saved change or removal stays dormant. A player addition takes precedence if a later drop uses its ID.
 
 Gameplay calls the host's `NetTransport.change_world_object(actor, id, edit)` after validating the action. The host prepares a single UTC-timestamped row, flushes it to `events.jsonl`, applies it to the registry and delivers the same row to connected guests. A rejected edit produces no event. `target` is the permanent ID, `pos` and `details.sector` identify the location, and `details.object` holds the resolved placement after the edit or an empty object for a removal. An observer can apply these rows in file order to the same starting world. A late join or restart reconstructs the current world directly from its layers. [Event log contract](event-log.md)
+
+## First evening saves
+
+World schema 8 contains the version 4 `missions` layer. Worlds written by v0.3.3 used outer schema 7. On upgrade, existing placements, stockpiles and player poses carry forward. Both v3 and v7 worlds begin Bramble's chain at its introduction. Only cabin pieces placed after accepting the cabin mission count.
+
+The layer records accepted goals, eligible cabin parts, the garden and spawn positions, illuminated markers, family item entitlements, personal completions, the first wood donor, the last lamplighter, and the wagon and music unlocks. Music uses the host's saved village play clock. A restored wagon is parked with the Mayor asleep.
