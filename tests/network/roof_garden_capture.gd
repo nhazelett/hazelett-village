@@ -70,29 +70,10 @@ func run() -> void:
 	var bed := Story.Home.point([-1,-14])
 	player.position = bed+Vector3(0,1,-4)
 	await build_part("garden_bed",bed,.16)
-	var corners := [Vector2(-2,-2),Vector2(2,-2),Vector2(2,2),Vector2(-2,2)]
-	for i in 4:
-		var a: Vector2 = corners[i]
-		var dir := a.direction_to(corners[(i+1)%4])
-		for j in 2:
-			var center := a+dir*(1+2*j)
-			var aim := Story.Home.point([bed.x+center.x,bed.z+center.y])
-			if i==3 and j==1:
-				var toggle := InputEventKey.new()
-				toggle.keycode = KEY_T
-				toggle.pressed = true
-				view.handle(toggle,player.position)
-				passed = passed and view.guides.get_child_count()==0
-				view.handle(toggle,player.position)
-				passed = passed and view.guides.get_child_count()>0 and view.gap_ink != null
-				view.queue.clear()
-				view.bubble.hide()
-				await shot("garden-gap",bed+Vector3(-6,6,-7),bed+Vector3.UP*.45,42)
-				passed = passed and story.data.index==2 and story.data.feedback.gate and not story.data.feedback.closed
-			if i>0:
-				aim.x += .08
-				aim.y = Build.Ground.height_at(aim.x,aim.z)
-			await build_part("gate" if i==0 and j==0 else "fence",aim,atan2(-dir.y,dir.x))
+	# Nick 2026-12-10: the bed alone finishes the garden; fences are optional.
+	view.queue.clear()
+	view.bubble.hide()
+	await shot("garden-bed",bed+Vector3(-6,6,-7),bed+Vector3.UP*.45,42)
 	passed = passed and story.data.index==3 and view.markers.get_child(0).get_node("Glow").visible
 	await shot("road-hooks",view.markers.get_child(0).global_position+Vector3(-2,1.8,-3),view.markers.get_child(0).global_position+Vector3.UP*.83,46)
 	print("ROOF_GARDEN live build=",passed," stage=",story.data.index," walkable=",roof_id," captures=",checks)

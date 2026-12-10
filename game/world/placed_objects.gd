@@ -9,6 +9,8 @@ const Effects = preload("res://world/gather_effects.gd")
 const Gathering = preload("res://world/gathering.gd")
 const Kit = preload("res://world/build_mesh.gd")
 const Joinery = preload("res://world/log_joinery.gd")
+const Supports = preload("res://world/build_supports.gd")
+var footings := Supports.new()
 var _joinery := Joinery.new()
 var _joint_batches := {}
 var _registry: Registry
@@ -26,6 +28,7 @@ var _outline := ShaderMaterial.new()
 
 
 func _ready() -> void:
+	add_child(footings)
 	add_child(_effects)
 	_trunk.height = 6.9
 	_trunk.radius = 0.32
@@ -85,8 +88,11 @@ func display(registry: Registry, gathering: Gathering = null) -> void:
 	_joinery = Joinery.new()
 	for id: String in registry.objects:
 		_joinery.add_wall(id, registry.objects[id])
+	footings.reset()
 	for id: String in registry.objects:
 		_place(id, registry.objects[id])
+		footings.update_piece(id,registry.objects[id],registry)
+	footings.flush()
 	for socket: Vector4i in _joinery.sockets:
 		_draw_join(socket, {})
 	for key in _batches:
@@ -131,7 +137,8 @@ func _place(id: String, record: Dictionary) -> void:
 	match record.kind:
 		"building":
 			node = Kit.body(record, false)
-			_object_batch[id] = _wood_instance(id, _joinery.body_mesh(id, record.piece), placement, record.open)
+			var visual := Transform3D(Registry.Build.visual_basis(record),placement.origin)
+			_object_batch[id] = _wood_instance(id, _joinery.body_mesh(id, record.piece), visual, record.open)
 		"campfire":
 			node = Fire.instantiate()
 			node.get_node("Logs").set_meta("world_id", id)
@@ -225,6 +232,7 @@ func _style_target(id: String, selected: bool) -> void:
 			return
 		view = Effects.instance(body, _batches[key].mesh)
 		view.name = "HarvestMesh"
+		view.transform.basis = body.transform.basis.inverse()*Registry.Build.visual_basis(_registry.objects[id])
 	if view:
 		view.material_overlay = _outline if selected else null
 		if _registry.objects[id].kind == "pine":
@@ -274,6 +282,11 @@ func on_event(event: Dictionary) -> void:
 	var previous := old.position if old else Vector3.ZERO
 	var old_build: bool = old is StaticBody3D and old.collision_layer == 13
 	_replace(event.target, event.details.object)
+	if old_build or event.details.object.get("kind")=="building":
+		footings.erase(event.target)
+		for id: String in _registry.nearby(Registry.Build.point({"pos":event.pos})):
+			footings.update_piece(id,_registry.objects[id],_registry)
+		footings.flush()
 	if old_build or event.details.object.get("kind") == "building":
 		var ids := _registry.nearby(Registry.Build.point({"pos":event.pos}))
 		if old_build:

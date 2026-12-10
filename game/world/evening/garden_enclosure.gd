@@ -4,8 +4,8 @@ extends RefCounted
 const Home = preload("res://world/evening/homestead.gd")
 const Build = Home.Build
 const STEP := .5
-const RADIUS := 16.0
-const JOIN := .40
+const Fence = preload("res://world/fence_line.gd")
+const JOIN := Fence.MAGNET
 const CARDINAL := [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]
 
 static func segment(a: Vector2, b: Vector2, gate := false) -> Dictionary:
@@ -16,7 +16,8 @@ static func barriers(part: Dictionary, registry) -> Array:
 	var axis := Vector2(cos(part.yaw),-sin(part.yaw))
 	match part.piece:
 		"fence","wall","window","gate":
-			return [segment(p-axis,p+axis,part.piece=="gate")]
+			var ends := Fence.tips(part)
+			return [segment(ends[0],ends[1],part.piece=="gate")]
 		"doorway":
 			for id: String in registry.nearby(Build.point(part)):
 				var door: Dictionary = registry.objects[id]
@@ -53,8 +54,10 @@ static func check(registry) -> Dictionary:
 		var edges := []
 		for key: String in parts:
 			var part: Dictionary = registry.objects[key]
-			var delta := Build.point(part)-p
-			if absf(delta.y) <= 1.1 and Vector2(delta.x,delta.z).length() <= RADIUS+1.5:
+			var foot := Build.point(part)
+			var soil := Build.Ground.height_at(foot.x,foot.z)
+			var deck := Fence.footing(Fence.flat(foot),registry,[])
+			if int(part.get("level",0)) == 0 and (absf(foot.y-soil)<=1.1 or absf(foot.y-deck)<=1.1):
 				edges.append_array(barriers(part,registry))
 		var report := inspect(bed,edges)
 		var score := 2*int(report.closed)+int(report.gate)
@@ -84,7 +87,7 @@ static func stitch(edges: Array) -> Array:
 				if d < nearest:
 					nearest = d
 					joint = q
-			if nearest >= JOIN:
+			if nearest > JOIN:
 				tips.append(end)
 			elif nearest > .0001:
 				joins.append(segment(end,joint))
@@ -138,6 +141,10 @@ static func cut_edges(edges: Array, origin: Vector2) -> Dictionary:
 
 static func flood(edges: Array, bed: Vector2, origin: Vector2) -> Dictionary:
 	var walls := cut_edges(edges,origin)
+	var extent := Rect2(bed,Vector2.ZERO)
+	for edge: Dictionary in edges:
+		extent = extent.expand(edge.a).expand(edge.b)
+	extent = extent.grow(STEP)
 	var first := Vector2i(((bed-origin)/STEP).round())
 	var queue := [first]
 	var visited := {first:true}
@@ -156,7 +163,7 @@ static func flood(edges: Array, bed: Vector2, origin: Vector2) -> Dictionary:
 				if walls[key]:
 					gate_sides.append(next)
 				continue
-			if (origin+Vector2(next)*STEP).distance_squared_to(bed) >= RADIUS*RADIUS:
+			if not extent.has_point(origin+Vector2(next)*STEP):
 				return {"closed":false,"gate":false}
 			visited[next] = true
 			bounds = bounds.expand(next).expand(next+Vector2i.ONE)
@@ -219,7 +226,7 @@ static func inspect(bed: Dictionary, edges: Array) -> Dictionary:
 		if not holes.is_empty():
 			var locations := PackedStringArray()
 			for hole: Vector2 in holes:
-				var height := maxf(p.y,Build.Ground.height_at(hole.x,hole.y))
+				var height := Build.Ground.height_at(hole.x,hole.y)
 				marks.append(Home.spot("gap",Vector3(hole.x,height+.15,hole.y)))
 				locations.append("(%.1f, %.1f)" % [hole.x,hole.y])
 			reasons.append("Fence gap at "+" / ".join(locations)+".")
@@ -228,7 +235,8 @@ static func inspect(bed: Dictionary, edges: Array) -> Dictionary:
 		elif reasons.is_empty():
 			reasons.append("The bed is outside the enclosure.")
 		if marks.is_empty():
-			marks.append(Home.spot("gap",p+Vector3.UP*.32))
+			if not edges.is_empty():
+				marks.append(Home.spot("gap",p+Vector3.UP*.32))
 	if not result.gate:
 		reasons.append("Gate missing from the enclosure.")
 	result.merge({"bed":true,"spots":marks,"reasons":reasons})

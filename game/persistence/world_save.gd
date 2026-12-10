@@ -6,7 +6,7 @@ const Movement = preload("res://world/movement.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Gathering = preload("res://world/gathering.gd")
 const Evening = preload("res://world/evening/first_evening.gd")
-const VERSION := 10
+const VERSION := 11
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -15,6 +15,7 @@ var directory: String
 var failure := ""
 var archived_path := ""
 var players: Dictionary = {}
+var terrain_pins := {}
 var object_changes: Dictionary = {}
 var gathering := Gathering.new()
 var evening := Evening.new()
@@ -67,6 +68,8 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 			story.goal = 3
 	if from_version < 10 and document.get("missions") is Dictionary:
 		document.missions["town"] = Evening.Morning.fresh()
+	if from_version<11 and Registry.valid_changes(document.get("object_changes")):
+		document.terrain_pins = Movement.Ground.legacy_pins(document.object_changes)
 	document["schema_version"] = VERSION
 	return document
 
@@ -113,6 +116,9 @@ func _read(path: String) -> Dictionary:
 			return result
 	if not Registry.valid_changes(data.get("object_changes")):
 		result.error = "invalid player world layer"
+		return result
+	if not data.get("terrain_pins",{}) is Dictionary or not data.get("terrain_pins",{}).values().all(_number):
+		result.error = "invalid terrain vertices"
 		return result
 	if not Evening.valid(data.get("missions")):
 		result.error = "invalid first evening layer"
@@ -177,6 +183,7 @@ func open_world() -> bool:
 			continue
 		source = name
 		source_version = candidate.source_version
+		terrain_pins = candidate.data.get("terrain_pins",{})
 		object_changes = candidate.data.object_changes
 		gathering.restore(candidate.data.gathering)
 		evening.data = candidate.data.missions
@@ -231,7 +238,7 @@ func _stage(path: String, content: String) -> Error:
 func save(reason: String) -> bool:
 	var start := Time.get_ticks_usec()
 	var doc := {"schema_version": VERSION, "world": WORLD, "created_at": created_at,
-		"last_saved_at": Events.utc(), "players": players, "object_changes": object_changes, "gathering": gathering.snapshot(), "missions": evening.data}
+		"last_saved_at": Events.utc(), "players": players, "object_changes": object_changes, "gathering": gathering.snapshot(), "missions": evening.data, "terrain_pins":terrain_pins}
 	var content := JSON.stringify(doc, "\t", true, true) + "\n"
 	var bytes := content.to_utf8_buffer().size()
 	var path := directory.path_join("world.json")

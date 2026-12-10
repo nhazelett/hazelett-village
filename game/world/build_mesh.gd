@@ -57,7 +57,7 @@ static func body(record: Dictionary, show_mesh := true) -> StaticBody3D:
 		var view := MeshInstance3D.new()
 		view.mesh = standalone_mesh(record.piece, record.open)
 		node.add_child(view)
-	for box: Array in Rules.boxes(record.piece, record.open):
+	for box: Array in Rules.record_boxes(record):
 		var hit := CollisionShape3D.new()
 		var size: Vector3 = box[1]
 		if not shapes.has(size):

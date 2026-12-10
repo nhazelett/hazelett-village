@@ -3,6 +3,13 @@ extends Node3D
 const Rules = preload("res://world/build_rules.gd")
 const Placement = preload("res://world/build_placement.gd")
 const Timber = preload("res://world/build_mesh.gd")
+const Fence = preload("res://world/fence_line.gd")
+const Supports = preload("res://world/build_supports.gd")
+var line_start := Vector2.INF
+var line_press := Vector2.INF
+var line_view := MultiMeshInstance3D.new()
+var support_view := Supports.new()
+var support_signature := []
 var aim_label := Label.new()
 var outline := MeshInstance3D.new()
 var reticle := Label.new()
@@ -112,6 +119,13 @@ func _ready() -> void:
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.add_theme_constant_override("outline_size", 4)
 	help.hide()
+	add_child(line_view)
+	line_view.multimesh = MultiMesh.new()
+	line_view.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	line_view.multimesh.mesh = Timber.standalone_mesh("fence")
+	line_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(support_view)
+	NetTransport.object_event.connect(func(_row): support_signature.clear())
 	add_child(ghost)
 	add_child(boundary)
 	for mat in [valid_mat, invalid_mat]:
@@ -154,7 +168,14 @@ func _make_boundary() -> void:
 func _body() -> CharacterBody3D:
 	return get_tree().get_first_node_in_group("local_player")
 
+func clear_preview() -> void:
+	line_start = Vector2.INF
+	line_press = Vector2.INF
+	line_view.hide()
+	support_view.hide()
+
 func close() -> void:
+	clear_preview()
 	active = false
 	outline.hide()
 	aim_label.hide()
@@ -172,6 +193,7 @@ func close() -> void:
 	get_parent()._update_mouse()
 
 func select(piece: String) -> void:
+	clear_preview()
 	selected = piece
 	turn = 0
 	item_yaw = 0.0
@@ -199,6 +221,7 @@ func handle(event: InputEvent) -> bool:
 				close()
 			else:
 				active = true
+				clear_preview()
 				palette.show()
 				reticle.show()
 				boundary.show()
@@ -222,6 +245,22 @@ func handle(event: InputEvent) -> bool:
 			else:
 				turn = (turn + 1) % 4
 			return true
+	if active and not palette.visible and selected=="fence" and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if aimed:
+			var cursor := Fence.flat(aim)
+			if event.pressed:
+				if line_start.is_finite():
+					NetTransport.draw_fence(line_start,cursor)
+					clear_preview()
+				else:
+					line_start = Fence.snap(cursor,NetTransport.registry,NetTransport.evening.data.index==2)
+					line_press = cursor
+			elif line_press.is_finite() and cursor.distance_to(line_press)>.30:
+				NetTransport.draw_fence(line_start,cursor)
+				clear_preview()
+		if not event.pressed:
+			line_press = Vector2.INF
+		return true
 	if active and not palette.visible and event is InputEventMouseButton and event.pressed:
 		if selected in ["roof","flat_roof"] and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			turn = posmod(turn + (1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1),4)
@@ -250,6 +289,9 @@ func _warning(message: String) -> void:
 func _physics_process(delta: float) -> void:
 	var player := _body()
 	if not player or not NetTransport.registry or not player.orbit or not get_parent().get_node("HUD").visible or (not palette.visible and not player.controls_enabled):
+		line_view.hide()
+		support_view.hide()
+		ghost.hide()
 		outline.hide()
 		aim_label.hide()
 		reticle.hide()
@@ -316,6 +358,8 @@ func _physics_process(delta: float) -> void:
 	help.show()
 	ghost.visible = aimed and not holding
 	if not aimed:
+		line_view.hide()
+		support_view.hide()
 		help.text = "Aim at the ground or a piece  ·  B  Pieces  ·  Esc  Finish"
 		held_time = 0
 		return
@@ -329,21 +373,78 @@ func _physics_process(delta: float) -> void:
 	preview_rotation = item_yaw if item else float(turn)
 	if stepped:
 		preview_rotation = snappedf(item_yaw, PI / 12.0)
-	var plan := Placement.resolve(selected, aim, preview_rotation, support_target if item else target,
-		face_normal, NetTransport.registry, get_world_3d().direct_space_state)
 	var positions := []
 	for body in get_parent().get_node("World/Players").get_children():
 		positions.append(body.position)
-	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan),player.stable_id)
+	if selected=="fence":
+		ghost.hide()
+		support_view.hide()
+		if not line_start.is_finite():
+			line_view.hide()
+			if Time.get_ticks_msec()>=_warning_until:
+				help.text = "Click the first post, or hold and drag a fence line"
+			return
+		var plans := Fence.plans(line_start,Fence.flat(aim),NetTransport.registry,NetTransport.evening.data.index==2)
+		var issue := Fence.check(plans,NetTransport.registry,NetTransport.gathering,player.position,positions,player.stable_id)
+		preview_fence(plans,issue)
+		line_view.visible = not holding
+		return
+	var replacing := ""
+	var plan: Dictionary
+	if selected=="gate" and anchor.get("piece")=="fence":
+		plan = Fence.upgrade(anchor)
+		replacing = target
+	else:
+		var snapped := NetTransport.lantern_snap(selected,aim)
+		var piece := selected
+		if snapped.is_finite():
+			piece = "lantern"
+			aim = snapped
+			support_target = ""
+			target = ""
+			face_normal = Vector3.UP
+		plan = Placement.resolve(piece,aim,preview_rotation,support_target if item else target,
+			face_normal,NetTransport.registry,get_world_3d().direct_space_state)
+	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan),player.stable_id,replacing)
 	ghost.position = Rules.point(plan)
-	ghost.basis = Rules.basis_for(plan)
+	ghost.basis = Rules.visual_basis(plan)
 	ghost.material_override = valid_mat if reason.is_empty() else invalid_mat
+	preview_supports(plan,ghost.material_override)
+	support_view.visible = ghost.visible
 	if Time.get_ticks_msec() >= _warning_until:
 		var caption: String = Rules.catalog.pieces[selected].label if reason.is_empty() else reason
+		if reason=="" and NetTransport.lantern_snap(selected,aim).is_finite():
+			caption = "Lantern for the road post (snaps into place)"
+		if replacing!="" and reason=="":
+			caption = "Replace fence with gate (fence refunded)"
 		if held_time > 0:
 			caption = "Picking up %s   %d%%" % [Rules.catalog.pieces[anchor.piece].label, mini(100, roundi(100 * held_time / 0.65))]
 		var rotation_help := "R / Wheel  Rotate   ·   Shift  15°" if item else ("R / Wheel  Rotate" if selected in ["roof","flat_roof"] else "R  Rotate")
 		help.text = "%s   ·   %s\nClick  Place   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % [caption, rotation_help]
+
+func preview_supports(plan: Dictionary, ink: Material) -> void:
+	var signature := [plan.piece,plan.pos,plan.yaw,plan.level,ink]
+	if signature!=support_signature:
+		support_signature = signature
+		support_view.material_override = ink
+		support_view.update_piece("preview",plan,NetTransport.registry)
+		support_view.flush()
+		for batch: MultiMeshInstance3D in support_view.batches.values():
+			batch.material_override = ink
+
+func preview_fence(plans: Array,reason: String) -> void:
+	if line_view.multimesh.instance_count!=plans.size():
+		line_view.multimesh.instance_count = plans.size()
+	for i in plans.size():
+		line_view.multimesh.set_instance_transform(i,Transform3D(Rules.visual_basis(plans[i]),Rules.point(plans[i])))
+	line_view.material_override = valid_mat if reason.is_empty() else invalid_mat
+	line_view.show()
+	if Time.get_ticks_msec()>=_warning_until:
+		var cost: Dictionary = Rules.catalog.pieces.fence.cost
+		help.text = "%d fence pieces   %d wood" % [plans.size(),plans.size()*int(cost.wood)]
+		if cost.stone:
+			help.text += " + %d stone" % (plans.size()*int(cost.stone))
+		help.text += "\n"+("Release or click to place" if reason=="" else reason)
 
 static func reclaim_label(record: Dictionary, reclaimable: bool) -> String:
 	var label: String = "Roof panel" if record.piece == "roof" else Rules.catalog.pieces[record.piece].label
