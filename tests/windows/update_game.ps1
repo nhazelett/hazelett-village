@@ -107,7 +107,15 @@ try {
     Check (!$result -and $script:asked -eq 1 -and (Test-Path $installZip) -and (Test-Path $zip)) 'Declining changed the installation'
     foreach ($process in $processes) { Check (!$process.HasExited) 'A game closed without consent' }
     $script:answer = $true
-    $result = Install-Game $folders
+    # A launcher or Explorer can retain the root after every game window closes.
+    # Hold it as the process working directory throughout the actual upgrade.
+    $previousDirectory = [Environment]::CurrentDirectory
+    try {
+        [Environment]::CurrentDirectory = $game
+        $result = Install-Game $folders
+    } finally {
+        [Environment]::CurrentDirectory = $previousDirectory
+    }
     Check ($result -eq (('Updated to ') + [IO.File]::ReadAllText((Join-Path $Build 'version.txt')).Trim())) "Unexpected result $result"
     Check ($script:asked -eq 2) 'Missing confirmation'
     foreach ($process in $processes) { Check $process.HasExited 'A game stayed open after consent' }
