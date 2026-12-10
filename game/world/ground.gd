@@ -48,7 +48,10 @@ static func vertex_height(x: float, z: float) -> float:
 static func meadow_vertex(x: float, z: float) -> float:
 	var zone: Dictionary = catalog.village
 	var distance := Vector2(x-zone.center[0],z-zone.center[1]).length()
-	var wild := smoothstep(zone.radius,zone.radius+12,distance)
+	# A triangle under the boundary can use a vertex one cell diagonal beyond
+	# it. Keep all such vertices on the same profile when boundary stones grow.
+	var blend_start := float(zone.radius)+GRID*sqrt(2.0)
+	var wild := smoothstep(blend_start,blend_start+12.0,distance)
 	return relief(x,z)*lerpf(.16,1.0,wild)
 
 

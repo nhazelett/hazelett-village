@@ -33,9 +33,21 @@ func test_meadow_boundary_blends_into_full_relief_and_authored_objects_touch_soi
 	assert_between(minimum,-.35,-.1)
 	assert_between(maximum,.1,.35)
 	assert_eq(Ground.height_at(0,0),0.)
-	for delta: float in [0.,3.,6.,9.,12.,14.]:
+	var diagonal := Ground.GRID*sqrt(2.0)
+	for delta: float in [0.,3.,6.,9.,12.,14.,16.]:
 		var x: float = zone.radius+delta
-		assert_almost_eq(Ground.vertex_height(x,0),Ground.relief(x,0)*lerpf(.16,1.,smoothstep(0,12,delta)),.0001)
+		assert_almost_eq(Ground.vertex_height(x,0),Ground.relief(x,0)*lerpf(.16,1.,smoothstep(diagonal,diagonal+12.,delta)),.0001)
+	# Floor corners just inside the old ring can interpolate vertices outside it.
+	# Those exact heights must survive a subsequent boundary expansion.
+	var original_radius: float = zone.radius
+	var rim := {}
+	for i in 180:
+		var p := Vector2.RIGHT.rotated(i*TAU/180.)*(original_radius-.03)
+		rim[p] = Ground.height_at(p.x,p.y)
+	zone.radius = original_radius+12
+	for p: Vector2 in rim:
+		assert_eq(Ground.height_at(p.x,p.y),rim[p])
+	zone.radius = original_radius
 	for obj: Dictionary in world.objects.values():
 		var p := Build.point(obj)
 		assert_almost_eq(p.y,Ground.height_at(p.x,p.z),.0001)

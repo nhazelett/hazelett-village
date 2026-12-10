@@ -165,7 +165,9 @@ func fresh_garden() -> void:
 	var corners := Fence.guide(world.objects[last_id],world)
 	view.queue.clear()
 	view.bubble.hide()
+	view.tracker.hide()
 	await photo("garden-guide",center+Vector3(6,5,7),center,42)
+	view.tracker.show()
 	var first := ""
 	for i in 4:
 		var a: Vector2 = corners[i]
