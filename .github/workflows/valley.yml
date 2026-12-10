@@ -11,7 +11,8 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Both revisions run 480 measured software frames plus warm-up, import and captures.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the v0.5.1 comparison world

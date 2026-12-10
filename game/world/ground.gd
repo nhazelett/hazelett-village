@@ -6,6 +6,7 @@ const GRID := 2.0
 const TILE := 32 # cells per terrain tile
 const CELL_COUNT := int(2.0*HALF_SIZE/GRID)
 static var plot_cells := {}
+static var tile_indices := PackedInt32Array()
 static var plot_catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/mayor_morning.json"))
 const MAX_BOULDER_HEIGHT := 1.85
 
@@ -98,15 +99,7 @@ static func meadow_vertex(x: float,z: float) -> float:
 	if absf(x-Valley.channel(z)) < Valley.width(z)+4:
 		return height
 	if plot_cells.is_empty():
-		for ring: Dictionary in plot_catalog.bounds:
-			for i in int(ring.count):
-				var center := (Vector2.RIGHT.rotated(TAU*i/float(ring.count))*float(ring.radius)).round()
-				for cx in range(floori((center.x-23)/32),floori((center.x+23)/32)+1):
-					for cz in range(floori((center.y-23)/32),floori((center.y+23)/32)+1):
-						var cell := Vector2i(cx,cz)
-						if not plot_cells.has(cell):
-							plot_cells[cell] = []
-						plot_cells[cell].append(center)
+		_index_plots()
 	for center: Vector2 in plot_cells.get(Vector2i(floori(x/32),floori(z/32)),[]):
 		var gap := maxf(absf(x-center.x),absf(z-center.y))
 		if gap < 23.0:
@@ -114,6 +107,17 @@ static func meadow_vertex(x: float,z: float) -> float:
 			height = lerpf(level,height,smoothstep(15,23,gap))
 	return height
 
+
+static func _index_plots() -> void:
+	for ring: Dictionary in plot_catalog.bounds:
+		for i in int(ring.count):
+			var center := (Vector2.RIGHT.rotated(TAU*i/float(ring.count))*float(ring.radius)).round()
+			for cx in range(floori((center.x-23)/32),floori((center.x+23)/32)+1):
+				for cz in range(floori((center.y-23)/32),floori((center.y+23)/32)+1):
+					var cell := Vector2i(cx,cz)
+					if not plot_cells.has(cell):
+						plot_cells[cell] = []
+					plot_cells[cell].append(center)
 
 static func height_at(x: float, z: float) -> float:
 	# Barycentric height on precisely the same two triangles that collide.
@@ -174,9 +178,34 @@ func rebuild() -> void:
 	rendered_deeds = old_deeds.duplicate()
 	# Shared vertices within each 64 m tile keep the draw and collision meshes
 	# identical. A tile can be rejected by the camera independently of its neighbours.
-	for iz in range(0,CELL_COUNT,TILE):
-		for ix in range(0,CELL_COUNT,TILE):
-			_tile(Vector2(-HALF_SIZE+ix*GRID,-HALF_SIZE+iz*GRID))
+	if plot_cells.is_empty():
+		_index_plots()
+	if tile_indices.is_empty():
+		var stride := TILE+1
+		tile_indices.resize(TILE*TILE*6)
+		for z in TILE:
+			for x in TILE:
+				var i := z*stride+x
+				var face := (z*TILE+x)*6
+				tile_indices[face] = i
+				tile_indices[face+1] = i+1
+				tile_indices[face+2] = i+stride
+				tile_indices[face+3] = i+1
+				tile_indices[face+4] = i+stride+1
+				tile_indices[face+5] = i+stride
+	# Workers only sample numeric arrays. The main thread creates and attaches
+	# all rendering and physics resources after every tile is complete.
+	var tiles: Array[Array] = []
+	var across := ceili(float(CELL_COUNT)/TILE)
+	tiles.resize(across*across)
+	var build_tile := func(index: int) -> void:
+		var x := (index%across)*TILE*GRID-HALF_SIZE
+		var z := floori(float(index)/across)*TILE*GRID-HALF_SIZE
+		tiles[index] = _tile_arrays(Vector2(x,z))
+	var task := WorkerThreadPool.add_group_task(build_tile,tiles.size(),mini(4,OS.get_processor_count()))
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	for tile in tiles:
+		_mount_tile(tile)
 	_foothills()
 	_river()
 	for axis in [Vector3.RIGHT,Vector3.BACK]:
@@ -188,18 +217,19 @@ func rebuild() -> void:
 			wall.position = axis*(HALF_SIZE+1)*sign_value
 			add_child(wall)
 
-func _tile(origin: Vector2) -> void:
+static func _tile_arrays(origin: Vector2) -> Array:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
 	var colors := PackedColorArray()
 	var stride := TILE+1
 	for z in stride:
+		var pz := origin.y+z*GRID
+		var channel := Valley.channel(pz)
+		var width := Valley.width(pz)
 		for x in stride:
 			var px := origin.x+x*GRID
-			var pz := origin.y+z*GRID
 			vertices.append(Vector3(px,vertex_height(px,pz),pz))
-			var bank := absf(px-Valley.channel(pz))-Valley.width(pz)
+			var bank := absf(px-channel)-width
 			var grass := smoothstep(.1,3.0,bank)
 			var soil := soil_color(vertices[-1])
 			soil.a = grass
@@ -210,14 +240,15 @@ func _tile(origin: Vector2) -> void:
 			var dx := vertices[z*stride+mini(TILE,x+1)].y-vertices[z*stride+maxi(0,x-1)].y
 			var dz := vertices[mini(TILE,z+1)*stride+x].y-vertices[maxi(0,z-1)*stride+x].y
 			normals.append(Vector3(-dx/(GRID*(1 if x in [0,TILE] else 2)),1,-dz/(GRID*(1 if z in [0,TILE] else 2))).normalized())
-			if x<TILE and z<TILE:
-				indices.append_array(PackedInt32Array([i,i+1,i+stride,i+1,i+stride+1,i+stride]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_INDEX] = tile_indices
 	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
+
+func _mount_tile(arrays: Array) -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	mesh.surface_set_material(0,meadow())
