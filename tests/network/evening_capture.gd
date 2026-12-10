@@ -10,6 +10,8 @@ var checks := 0
 var folder := OS.get_environment("HV_EVENING_CAPTURES")
 
 func _ready() -> void:
+	if SessionLog.arguments.autojoin and $Session.panels.page == "card":
+		$Session.panels.apply_card.pressed.emit()
 	run.call_deferred()
 
 func place(piece: String, at: Vector3, yaw := 0.0) -> void:

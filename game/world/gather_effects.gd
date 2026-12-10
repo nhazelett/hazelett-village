@@ -94,6 +94,7 @@ static func sound(parent: Node3D, at: Vector3, key: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var player := AudioStreamPlayer3D.new()
+	player.bus = &"Effects"
 	player.stream = Sounds.harvest(key)
 	player.position = at
 	player.unit_size = 4.5

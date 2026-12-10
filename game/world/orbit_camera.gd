@@ -40,8 +40,9 @@ func setup(body: CharacterBody3D) -> void:
 
 
 func rotate_view(motion: Vector2) -> void:
-	yaw = wrapf(yaw - motion.x * 0.0028, -PI, PI)
-	pitch = clampf(pitch - motion.y * 0.0028, -1.12, 1.49)
+	var gain := .0028*float(Preferences.values.sensitivity)
+	yaw = wrapf(yaw - motion.x * gain, -PI, PI)
+	pitch = clampf(pitch + motion.y * gain * (1 if Preferences.values.invert_y else -1), -1.12, 1.49)
 
 
 func follow(body: CharacterBody3D, delta: float) -> void:

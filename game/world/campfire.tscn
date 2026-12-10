@@ -15,6 +15,7 @@ light_energy = 5.1
 omni_range = 12.0
 omni_attenuation = 1.1
 [node name="Crackle" type="AudioStreamPlayer3D" parent="."]
+bus = &"Effects"
 unit_size = 2.8
 max_distance = 22.0
 volume_db = -3.0

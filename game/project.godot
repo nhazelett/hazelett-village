@@ -3,13 +3,14 @@ config_version=5
 [application]
 
 config/name="Hazelett Village"
-config/version="0.4.9"
+config/version="0.5.0"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 
 [autoload]
 
 SessionLog="*res://logging/session_log.gd"
+Preferences="*res://ui/preferences.gd"
 NetTransport="*res://network/net_transport.gd"
 
 [debug]

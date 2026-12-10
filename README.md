@@ -2,7 +2,7 @@
 
 A family co-op game for up to eight players built with **Godot 4.6.1 stable** and GDScript. Use the standard editor and matching 4.6.1 export templates. The version is pinned for the project.
 
-From the main menu, choose **Cabin kit gallery** to inspect the wood pieces or see a cabin at dusk. Drag to orbit and scroll to zoom.
+From the title screen, choose **More → Cabin kit gallery** to inspect the wood pieces or see a cabin at dusk. Drag to orbit and scroll to zoom.
 
 ## Open the project
 
@@ -18,17 +18,17 @@ For Steam support, run `python tools/install_godotsteam.py` once from the reposi
 
 Play 4 Local starts one host and three clients on this PC. Each player looks over their own shoulder at the campfire. Move the mouse to look around, use WASD to walk relative to the camera, hold Shift to run, and press Space to jump. Esc releases the mouse and opens Resume and Quit to menu. The other players can keep playing while your menu is open. Closing the host returns the other players to their menus.
 
-For manual play, start one copy per player with a distinct `--instance=1` through `--instance=8` and omit `--autojoin`. Select **Local play**, enter a name, then choose Host in one window and Join in the others. Join Local fills the lowest free slot through Player 8. Extra windows reuse the same four screen positions. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
+For manual play, start one copy per player with a distinct `--instance=1` through `--instance=8` and omit `--autojoin`. Under **More**, select **Local play**. Go back and click **Play** in one window and **Join** in the others. Each player chooses their name and color on first play. Join Local fills the lowest free slot through Player 8. Extra windows reuse the same four screen positions. Each player number remembers its name. Local play uses `127.0.0.1` on UDP port 27463. The player number also supplies the stable identity, such as `local-2`.
 
 Each Play starts a new log session. Rejoining appends to that player's existing log. Logs are beside the executable in `logs/<session-start>/instance-N.log`. If that location is read-only, look in `%APPDATA%\Godot\app_userdata\Hazelett Village\logs`. The logs include connections, player arrivals and departures, movement corrections, and remote calls. Every ten seconds, each connected copy logs per-peer round-trip ping, incoming movement packet loss and host corrections. Ping uses echoed timestamps and excludes the time spent waiting to send the echo. Loss counts missing sequence numbers in the incoming 20 Hz movement stream. Other remote calls are logged individually.
 
 With a fence selected, click the first and last posts or hold and drag. The preview shows the whole run and its wood cost. Aim a gate at an existing fence to swap it and recover that fence’s wood.
 
-## Play online with Steam friends (v0.4.9)
+## Play online with Steam friends (v0.5.0)
 
-Sign in to Steam and open Hazelett Village. Choose **Host Online** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
+Sign in to Steam and open Hazelett Village. Choose **Play** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
 
-The browser checks friends’ lobby presence, the family tag and the exact game version. Invites require the same family tag, build, and friendship with the advertised host. After entering a lobby, the game checks that Steam identifies that friend as its owner before opening a game connection. If the builds differ, both players should install the same build. Local launchers still start ENet. Online players can join in any order. The host looks up each character by its Steam account. The name field starts with your Steam profile name. Edit it to use a different name in the village, or clear it to use your Steam name again.
+The browser checks friends’ lobby presence, the family tag and the exact game version. Invites require the same family tag, build, and friendship with the advertised host. After entering a lobby, the game checks that Steam identifies that friend as its owner before opening a game connection. If the builds differ, both players should install the same build. Local launchers still start ENet. Online players can join in any order. The host looks up each character by its Steam account. Your player card starts with your Steam name. Choose a color on first play. Open **Settings → Edit player card** to change either later.
 
 `-- --steam-host` opens a friends-only world. `-- --steam-join=HOST_STEAM_ID` resolves the friend’s lobby. The game also accepts Steam’s `+connect_lobby LOBBY_ID` startup argument.
 

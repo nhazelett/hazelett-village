@@ -25,6 +25,8 @@ func run() -> void:
 	session._select_transport(0)
 	session.get_node("%FreshWorld").pressed.emit()
 	dialog.confirmed.emit()
+	if session.panels.page=="card":
+		session.panels.apply_card.pressed.emit()
 	if NetTransport.state != NetTransport.State.HOST:
 		get_tree().quit(3)
 		return

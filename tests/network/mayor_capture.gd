@@ -8,6 +8,8 @@ var out := OS.get_environment("HV_EVENING_CAPTURES")
 var failed := false
 
 func _ready() -> void:
+	if SessionLog.arguments.autojoin and $Session.panels.page == "card":
+		$Session.panels.apply_card.pressed.emit()
 	run.call_deferred()
 
 func clock(t: float) -> void:

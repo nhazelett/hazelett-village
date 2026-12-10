@@ -25,6 +25,7 @@ func stem(path: String) -> AudioStream:
 func setup(positions: Dictionary) -> void:
 	for id: String in ["bramble","clem"]:
 		var player := AudioStreamPlayer3D.new()
+		player.bus = &"Music"
 		player.position = positions[id] + Vector3.UP * 1.1
 		player.unit_size = 8
 		player.max_distance = 155

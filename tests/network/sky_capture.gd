@@ -24,10 +24,10 @@ func shot(id: String, look: Dictionary, eye: Vector3, target: Vector3, fov := 60
 func run() -> void:
 	get_window().size = Vector2i(1600,900)
 	var village: Node = load("res://main.tscn").instantiate()
+	village.get_node("Menu").hide()
 	add_child(village)
 	var world: Node3D = village.get_node("World")
 	world.show()
-	village.get_node("Menu").hide()
 	world.add_child(lens)
 	add_child(driver)
 	driver.setup(world.get_node("Lighting/Environment").environment,world.get_node("Lighting/LastLight"))

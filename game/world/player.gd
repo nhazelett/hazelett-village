@@ -5,9 +5,13 @@ const Sounds = preload("res://world/camp_sounds.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
 const Slots = preload("res://network/player_slots.gd")
 
+signal performed(action: String)
 var color: Color
 var stable_id: String
 var player_name: String
+var requested_color := 0
+var first_visit := false
+var world_stamp := ""
 var slot: int
 var peer_id: int
 const PoseBuffer = preload("res://network/pose_buffer.gd")
@@ -37,9 +41,22 @@ func configure(data: Dictionary) -> void:
 	position = data.start
 	rotation.y = data.yaw
 	last_step_position = position
+	requested_color = data.get("preferred",0)
+	first_visit = data.get("welcome",false)
+	world_stamp = data.get("world_stamp","")
 	color = Color.from_string(data.color, Slots.color_for(slot))
+	$Name.modulate = color.lightened(.22)
 	$Name.text = player_name
 
+
+func apply_card(label: String,shade: int,requested: int) -> void:
+	player_name = label
+	color = Slots.color_for(shade)
+	requested_color = requested
+	$Name.text = label
+	$Name.modulate = color.lightened(.22)
+	if is_node_ready():
+		$Settler.tint_clothing(color)
 
 func _ready() -> void:
 	$Settler.tint_clothing(color)
@@ -74,6 +91,7 @@ func _physics_process(delta: float) -> void:
 		if not building and Engine.get_physics_frames() > speaker_input_until:
 			if not door_target.is_empty() and Input.is_action_just_pressed("gather_once"):
 				NetTransport.build("door","",position,0,door_target)
+				performed.emit("gather_once")
 			else:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
@@ -82,12 +100,18 @@ func _physics_process(delta: float) -> void:
 	velocity.z = heading.z * speed
 	if controls_enabled and is_on_floor() and Input.is_action_just_pressed("jump"):
 		velocity.y = Movement.JUMP
+		performed.emit("jump")
 	else:
 		velocity.y = maxf(-Movement.FALL_LIMIT, velocity.y - Movement.GRAVITY * delta)
 	if heading.length_squared() > 0.0001:
 		var facing := atan2(-heading.x, -heading.z)
 		rotation.y = lerp_angle(rotation.y, facing, 1.0 - exp(-14.0 * delta))
+	var before := position
 	move_and_slide()
+	if direction!=Vector2.ZERO and Vector2(position.x-before.x,position.z-before.z).length_squared()>.000001:
+		performed.emit("walk")
+		if Input.is_action_pressed("run"):
+			performed.emit("run")
 	position.x = clampf(position.x, -Movement.EDGE, Movement.EDGE)
 	position.z = clampf(position.z, -Movement.EDGE, Movement.EDGE)
 	orbit.follow(self, delta)
@@ -119,10 +143,13 @@ func _gather_input(interrupted: bool) -> void:
 	if loose:
 		if interact:
 			NetTransport.gather(gather_target, true)
+			performed.emit("gather_once")
 			gather_target = ""
 			_next_target_scan = 0
 	elif gather_input.swing_due(gather_target, pressed, interrupted, now):
 		NetTransport.gather(gather_input.locked)
+		if pressed:
+			performed.emit("gather_once" if interact else "gather_click")
 
 
 func _footfalls(grounded: bool) -> void:

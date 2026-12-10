@@ -299,7 +299,7 @@ func _start_host() -> void:
 	_log("Hosted on %s peer=1" % endpoint)
 	var key := str(steam_id) if online else "local-%d" % _slot
 	var slot := _online_slot(key, _slot) if online else _slot
-	_spawn_player(SERVER, key, slot, _display_name)
+	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color)
 	hosted.emit()
 	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
 	var start: Vector3 = _bodies[SERVER].position
@@ -465,7 +465,7 @@ func _on_connected() -> void:
 	_links[SERVER] = LinkStats.new()
 	_log("Connected peer=%d host=1" % _local_peer)
 	_rpc_log("register_player", "send", SERVER)
-	register_player.rpc_id(SERVER, _slot, _display_name)
+	register_player.rpc_id(SERVER, _slot, _display_name, Preferences.requested_color)
 
 
 func _on_peer_connected(id: int) -> void:
@@ -480,7 +480,7 @@ func _on_peer_connected(id: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func register_player(slot: int, display_name: String) -> void:
+func register_player(slot: int, display_name: String, preferred := 0) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	_rpc_log("register_player", "receive", sender)
 	if state != State.HOST or _bodies.has(sender):
@@ -506,15 +506,17 @@ func register_player(slot: int, display_name: String) -> void:
 		registration_denied.rpc_id(sender, denial)
 		return
 	_links[sender] = LinkStats.new()
-	_spawn_player(sender, key, slot, display_name)
+	_spawn_player(sender, key, slot, display_name, preferred)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins)
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
 
 
 @rpc("authority", "call_remote", "reliable")
-func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary, speaking := false, terrain_pins := {}) -> void:
+func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary, speaking := false, terrain_pins := {}, cards := {}) -> void:
 	_rpc_log("registration_accepted", "receive", SERVER)
 	if state == State.REGISTERING:
+		for id: int in cards:
+			_receive_card(id,cards[id])
 		Build.Ground.pins = terrain_pins
 		var loaded := WorldRegistry.new()
 		if not loaded.load_layers(WorldRegistry.ROOT, drops) or not loaded.restore(changes):
@@ -849,7 +851,19 @@ func _online_slot(key: String, default_slot := 0) -> int:
 	return 0 if free.is_empty() else free[0]
 
 
-func _spawn_player(id: int, stable_id: String, slot: int, display_name: String) -> void:
+signal card_changed(peer: int)
+var _cards := {}
+
+func _choose_color(preferred: int, except_peer: int, saved_color := 0) -> int:
+	var taken := []
+	for id: int in _bodies:
+		if id!=except_peer:
+			taken.append(Slots.color_index(_bodies[id].color.to_html(false)))
+	if Slots.contains_slot(saved_color) and not taken.has(saved_color):
+		return saved_color
+	return Slots.available_color(preferred,taken)
+
+func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, preferred := 0) -> void:
 	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 	if label.is_empty():
 		label = "Player %d" % slot
@@ -857,11 +871,55 @@ func _spawn_player(id: int, stable_id: String, slot: int, display_name: String) 
 	var start := Vector3(pose.x, pose.y, pose.z)
 	start = _safe_start(start)
 	var saved: Dictionary = _world.players.get(stable_id, {})
+	preferred = preferred if Slots.contains_slot(preferred) else 0
+	var previous := Slots.color_index(saved.get("color",""))
+	var wanted := preferred if Slots.contains_slot(preferred) else slot
+	if preferred != 0 and saved.get("preferred", -1) != preferred:
+		previous = 0
+	var shade := _choose_color(wanted, id, previous)
+	_cards[id] = {"name":label,"shade":shade,"preferred":preferred}
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
 	_motion[id].yaw = pose.w
 	_spawner.spawn({"peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
-		"yaw": pose.w, "color": saved.get("color", "") if int(saved.get("slot", 0)) == slot else ""})
+		"yaw":pose.w,"preferred":preferred,"color":Slots.color_for(shade).to_html(false),
+		"world_stamp":_world.created_at,"welcome":not saved.get("welcomed",false)})
 
+
+func edit_card(label: String,preferred: int) -> void:
+	if state==State.HOST:
+		_change_card(SERVER,label,preferred)
+	elif state==State.CLIENT:
+		request_card.rpc_id(SERVER,label,preferred)
+
+@rpc("any_peer","call_remote","reliable")
+func request_card(label: String,preferred: int) -> void:
+	if state==State.HOST:
+		_change_card(multiplayer.get_remote_sender_id(),label,preferred)
+
+func _change_card(peer: int,label: String,preferred: int) -> void:
+	if not _bodies.has(peer) or not Slots.contains_slot(preferred):
+		return
+	label = label.strip_edges().replace("\n"," ").replace("\r"," ").left(24)
+	if label.is_empty():
+		return
+	var card := {"name":label,"shade":_choose_color(preferred,peer),"preferred":preferred}
+	_receive_card(peer,card)
+	for id: int in _links:
+		card_update.rpc_id(id,peer,card)
+	var body: Node = _bodies[peer]
+	_capture(body)
+	_player_event(body,"player_card_changed")
+	_world.save("player card")
+
+@rpc("authority","call_remote","reliable")
+func card_update(id: int,card: Dictionary) -> void:
+	_receive_card(id,card)
+
+func _receive_card(id: int,card: Dictionary) -> void:
+	_cards[id] = card
+	if _bodies.has(id):
+		_bodies[id].apply_card(card.name,card.shade,card.preferred)
+		card_changed.emit(id)
 
 func _make_body(data: Variant) -> Node:
 	var body := PLAYER.instantiate()
@@ -871,11 +929,16 @@ func _make_body(data: Variant) -> Node:
 
 func _body_entered(body: Node) -> void:
 	_bodies[body.peer_id] = body
+	if _cards.has(body.peer_id):
+		var card: Dictionary = _cards[body.peer_id]
+		body.apply_card(card.name,card.shade,card.preferred)
 	_log("Spawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	if _world:
 		evening.arrived(body.stable_id)
 		_capture(body)
 		_player_event(body, "player_joined")
+		if body.first_visit:
+			_world.save("first visit")
 	player_connected.emit(body.peer_id, body.stable_id, body.player_name)
 
 
@@ -883,6 +946,7 @@ func _body_exiting(body: Node) -> void:
 	_cost_start_us = 0
 	_finish_player(body)
 	_bodies.erase(body.peer_id)
+	_cards.erase(body.peer_id)
 	_log("Despawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	player_disconnected.emit(body.peer_id, body.stable_id, body.player_name)
 
@@ -1011,6 +1075,7 @@ func _fail(reason: String) -> void:
 
 
 func _drop_peer() -> void:
+	_cards.clear()
 	var old := multiplayer.multiplayer_peer
 	if old and not old is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -1026,12 +1091,12 @@ func _capture(body: Node) -> void:
 	var pos: Vector3 = body.position if body.peer_id == SERVER else motion.position
 	var yaw: float = body.rotation.y if body.peer_id == SERVER else motion.yaw
 	_world.players[body.stable_id] = {"name": body.player_name, "slot": body.slot, "color": body.color.to_html(false),
-		"position": [pos.x, pos.y, pos.z], "yaw": yaw}
+		"position":[pos.x,pos.y,pos.z],"yaw":yaw,"preferred":body.requested_color,"welcomed":true}
 
 
 func _player_event(body: Node, verb: String) -> void:
 	var record: Dictionary = _world.players[body.stable_id]
-	_world.events.append(body.stable_id, verb, WorldSave.WORLD, record.position, {"name": record.name, "slot": record.slot})
+	_world.events.append(body.stable_id, verb, WorldSave.WORLD, record.position, {"name":record.name,"slot":record.slot,"color":record.color})
 
 
 func _finish_player(body: Node) -> void:
@@ -1214,7 +1279,7 @@ func _talk(peer: int, who: String, request: String) -> void:
 			var last := int(person.get("mayor_last",0))
 			var count := int(person.get("mayor_talks",0))
 			var line: String = Morning.catalog.returning if last>0 and today-last>=172800 else Morning.catalog.idle[count%2]
-			evening._say("mayor",[line],{"name":body.player_name})
+			evening._say("mayor",[line],{"name":body.player_name,"color":body.color.to_html(false)})
 			person.mayor_last = today
 			person.mayor_talks = count+1
 		evening._log(body.stable_id,"dog_petted" if who=="baxter" else "villager_talked",who,[p.x,p.y,p.z],registry.sector_at(p).get("number",1))
@@ -1222,6 +1287,9 @@ func _talk(peer: int, who: String, request: String) -> void:
 		return
 	evening.talk(who,body.stable_id,body.player_name,evening_roster(),[p.x,p.y,p.z],
 		registry.sector_at(p).get("number",1),gathering.play_seconds,request)
+	for line: Dictionary in evening.speech:
+		if line.get("addressee","")==body.player_name:
+			line.color = body.color.to_html(false)
 	_publish_evening()
 
 func _advance_evening(row: Dictionary) -> void:
