@@ -1,0 +1,56 @@
+extends Sprite3D
+## A transparent, on-demand viewport keeps the rounded speech card and tail
+## readable against the fire, forest, or sky. Only new dialogue redraws it.
+var surface := SubViewport.new()
+var card := Panel.new()
+var caption := Label.new()
+var line := Label.new()
+var tail := Polygon2D.new()
+
+func _ready() -> void:
+	billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	no_depth_test = true
+	pixel_size = .0036
+	visibility_range_end = 16.0
+	surface.transparent_bg = true
+	surface.disable_3d = true
+	surface.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(surface)
+	surface.add_child(card)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#302c23f4")
+	style.set_corner_radius_all(14)
+	style.border_color = Color("#b59a6d")
+	style.set_border_width_all(2)
+	card.add_theme_stylebox_override("panel",style)
+	surface.add_child(tail)
+	tail.color = Color("#b59a6d")
+	card.add_child(caption)
+	card.add_child(line)
+	caption.position = Vector2(16,7)
+	caption.modulate = Color("#e5c38a")
+	caption.add_theme_font_size_override("font_size",20)
+	line.position = Vector2(16,36)
+	line.modulate = Color("#fff5df")
+	line.add_theme_font_size_override("font_size",29)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	texture = surface.get_texture()
+	hide()
+
+func say(who: String, words: String) -> void:
+	var font := line.get_theme_font("font")
+	var width := clampf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,29).x + 6,155,455)
+	var height := ceilf(font.get_multiline_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,width,29).y) + 10
+	var size_in_pixels := Vector2i(ceili(width)+32,ceili(height)+48)
+	surface.size = size_in_pixels+Vector2i(0,13)
+	card.size = size_in_pixels
+	caption.text = "Old Bramble" if who == "bramble" else "Clem Dooley"
+	line.size = Vector2(width,height)
+	line.text = words
+	var x := size_in_pixels.x*.5
+	var y := float(size_in_pixels.y)
+	tail.polygon = PackedVector2Array([Vector2(x-9,y-1),Vector2(x+8,y-1),Vector2(x-3,y+12)])
+	offset.y = surface.size.y*.5
+	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+	set_meta("speaker",who)
+	show()

@@ -6,6 +6,7 @@ var flames: Array[Node3D] = []
 var flame_heights: Array[float] = []
 var sparks: Array[Node3D] = []
 var elapsed := 0.0
+var fire_strength := 1.0
 @onready var light: OmniLight3D = $Firelight
 @onready var crackle: AudioStreamPlayer3D = $Crackle
 
@@ -58,13 +59,13 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	var pulse := sin(elapsed * 6.1) * 0.13 + sin(elapsed * 13.7) * 0.055
-	light.light_energy = 5.1 + pulse * 4.0
+	light.light_energy = (5.1 + pulse * 4.0) * fire_strength
 	for i in flames.size():
-		var stretch := flame_heights[i] * (1.0 + pulse + 0.17 * sin(elapsed * 7.1 + i * 2.0))
+		var stretch := fire_strength * flame_heights[i] * (1.0 + pulse + 0.17 * sin(elapsed * 7.1 + i * 2.0))
 		flames[i].scale.y = stretch
 		flames[i].position.y = 0.24 + stretch * 0.5
 		flames[i].rotation.z = 0.17 * sin(elapsed * 4.1 + i * 1.8)
 	for i in sparks.size():
 		var t := fmod(elapsed * (0.32 + 0.06 * (i % 4)) + i * 0.618, 1.0)
 		sparks[i].position = Vector3(0.27 * sin(i + t * 4) + 0.35 * t * t, 0.65 + 1.9 * t, 0.29 * cos(i * 2 + t * 6))
-		sparks[i].scale = Vector3.ONE * (1.0 - t)
+		sparks[i].scale = Vector3.ONE * (1.0 - t) * fire_strength

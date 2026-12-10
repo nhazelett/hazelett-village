@@ -254,7 +254,7 @@ static func _post_joint(post: Dictionary, wall: Dictionary) -> bool:
 	var offset := (point(post) - point(wall)).rotated(Vector3.UP, -float(wall.yaw))
 	return absf(absf(offset.x) - 1) < 0.01 and absf(offset.y) < 0.01 and absf(offset.z) < 0.01
 
-static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array) -> String:
+static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array, road_lantern := false) -> String:
 	if plan.error != "":
 		return plan.error
 	var p := point(plan)
@@ -265,7 +265,7 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	var close_fit := solids(plan, true)
 	for box in volumes:
 		var error := zone(box)
-		if error != "":
+		if error != "" and not (road_lantern and plan.piece == "lantern" and error == "Build in the village"):
 			return error
 	for id: String in registry.nearby(p):
 		var other: Dictionary = registry.objects[id]

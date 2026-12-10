@@ -21,3 +21,9 @@ Quaternius created the character, clothing, and animations. Each official pack p
 - The five in-place clips come from the free Standard edition of [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html). The source clips are `Idle_Loop`, `Walk_Loop`, `Sprint_Loop`, `Jump_Start` and `Jump_Loop`.
 
 The game combines the visible parts into one skinned mesh on the outfit's humanoid rig. The covered base body was removed and the color textures were reduced. The tunic takes each player’s slot color, and the hair uses a chestnut tint. The source exports were obtained from this [pinned copy of the Standard assets and license files](https://github.com/OpenAgentsInc/openagents/tree/61053682b12462d5a0d847a0a819980222aabcce/assets/verse/characters/quaternius).
+
+## First evening
+
+Old Bramble and Clem Dooley use the Quaternius settler credited above with original colors, seated poses and instrument motions. The instruments, wagon, bunting, snore and garden markers were created for Hazelett Village. The roofed board, bench and lanterns come from the village cabin kit.
+
+Nick supplied “First Embers” and “Two Old Friends” from his paid Suno Pro plan. The three individual part credits and recording IDs are in the [campfire music README](../game/audio/music/README.md).

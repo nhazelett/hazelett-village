@@ -1,0 +1,266 @@
+extends RefCounted
+## The host evaluates committed world actions. Clients receive a snapshot and speech.
+const Home = preload("res://world/evening/homestead.gd")
+const Events = preload("res://persistence/event_log.gd")
+const CHAIN_FILE := "res://world/data/chains/bramble.json"
+static var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHAIN_FILE))
+static var requests := load_requests()
+var data := fresh()
+var rows: Array = []
+var speech: Array = []
+
+static func load_requests() -> Dictionary:
+	var catalog := {}
+	var dir := "res://world/data/requests/"
+	for file in DirAccess.get_files_at(dir):
+		if file.ends_with(".json"):
+			var entry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + file))
+			catalog[entry.id] = entry
+	return catalog
+
+static func valid_catalog() -> bool:
+	var ids := {}
+	for m: Dictionary in chain.missions:
+		if ids.has(m.id) or m.condition not in ["gather","enclosed_cabin","fenced_patch","lantern_road"] or not chain.items.has(m.reward) or m.accept.is_empty() or m.done.is_empty():
+			return false
+		ids[m.id] = true
+	for q: Dictionary in requests.values():
+		if q.condition not in ["gather","place"] or not chain.items.has(q.reward) or q.amount < 1:
+			return false
+	return not ids.is_empty() and not requests.is_empty()
+
+static func fresh() -> Dictionary:
+	return {"schema_version":4, "index":-1, "amount":0, "goal":0, "flags":{}, "people":{},
+		"family_items":{}, "board":{}, "new_parts":{}, "lit":[], "spawn":[], "patch":[],
+		"first_wood":"", "lamplighter":"", "last_progress":0.0, "idle":{}, "hinted":false, "half":false}
+
+static func valid(value: Variant) -> bool:
+	if not value is Dictionary:
+		return false
+	var base := fresh()
+	for key in base:
+		if not value.has(key):
+			return false
+		if typeof(base[key]) in [TYPE_INT, TYPE_FLOAT]:
+			if typeof(value[key]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value[key])):
+				return false
+		elif typeof(value[key]) != typeof(base[key]):
+			return false
+	if value.schema_version != 4 or value.index != floorf(value.index) or value.index < -1 or value.index > chain.missions.size() or value.amount < 0 or value.goal < value.amount:
+		return false
+	for key in ["spawn","patch"]:
+		if value[key].is_empty():
+			continue
+		if value[key].size() != (3 if key == "spawn" else 2):
+			return false
+		for n: Variant in value[key]:
+			if typeof(n) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(n)):
+				return false
+	for flag: String in ["bright_fire","shared_spawn","garden_fenced","wagon_arrived","duet_at"]:
+		if value.flags.has(flag) and (typeof(value.flags[flag]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(value.flags[flag]))):
+			return false
+	for field in ["family_items","new_parts","idle"]:
+		for id in value[field]:
+			if not id is String:
+				return false
+	for id in value.family_items:
+		if not chain.items.has(id) or typeof(value.family_items[id]) not in [TYPE_INT,TYPE_FLOAT]:
+			return false
+	for person: Variant in value.people.values():
+		if not person is Dictionary or not person.get("completed") is Array or not person.get("items") is Dictionary:
+			return false
+		for id in person.items:
+			if not chain.items.has(id) or typeof(person.items[id]) not in [TYPE_INT,TYPE_FLOAT]:
+				return false
+	for id in value.board:
+		if not requests.has(id) or not value.board[id] is Dictionary or not value.board[id].get("done") is bool or typeof(value.board[id].get("amount")) not in [TYPE_INT,TYPE_FLOAT]:
+			return false
+	return true
+
+func mission() -> Dictionary:
+	var i := int(data.index)
+	return chain.missions[i] if i >= 0 and i < chain.missions.size() else {}
+
+func arrived(id: String) -> Dictionary:
+	if not data.people.has(id):
+		data.people[id] = {"completed":[], "items":data.family_items.duplicate(), "last_talk":0}
+	return data.people[id]
+
+func _say(speaker: String, lines: Array, facts := {}) -> void:
+	for line: String in lines:
+		var rendered := line.format(facts)
+		if "{" not in rendered:
+			speech.append({"speaker":speaker, "text":rendered})
+
+func _log(actor: String, verb: String, target: String, pos: Array, sector: int, info := {}) -> void:
+	var details := {"chain":chain.id, "sector":sector}
+	details.merge(info)
+	rows.append(Events.row(actor, verb, target, pos, details))
+
+func talk(speaker: String, actor: String, label: String, roster: Array, pos: Array, sector: int, now: float, request := "") -> void:
+	var person := arrived(actor)
+	if speaker == "board":
+		if requests.has(request) and not data.board.has(request):
+			data.board[request] = {"amount":0,"done":false}
+			_log(actor,"mission_accepted",request,pos,sector,{"board":true})
+		return
+	if speaker != "bramble" and (speaker != "clem" or not data.flags.has("wagon_arrived")):
+		return
+	var today := int(Time.get_unix_time_from_system())
+	var last := int(person.get("last_talk",0))
+	person.last_talk = today
+	if speaker == "bramble" and data.index == -1:
+		_say(speaker,chain.arrival,{"name":label})
+		_accept(0,actor,roster,pos,sector,now)
+	elif speaker == "bramble" and last == 0 and not data.flags.has("welcomed_second"):
+		data.flags.welcomed_second = true
+		_say(speaker,[chain.second])
+	elif speaker == "bramble" and last > 0 and today-last >= 2*86400:
+		_say(speaker,[chain.returning])
+	else:
+		var lines: Array = chain.idle[speaker]
+		var index := (int(data.idle.get(speaker,-1))+1) % lines.size()
+		data.idle[speaker] = index
+		_say(speaker,[lines[index]])
+
+func _accept(index: int, actor: String, roster: Array, pos: Array, sector: int, now: float) -> void:
+	data.index = index
+	data.amount = 0
+	data.last_progress = now
+	data.hinted = false
+	data.half = false
+	data.new_parts.clear()
+	var m := mission()
+	match m.condition:
+		"gather":
+			data.goal = mini(int(m.cap),int(m.base)+roundi(float(m.extra_per_three)*(roster.size()-1)/3.0))
+		"enclosed_cabin": data.goal = 7
+		"fenced_patch": data.goal = 5
+		"lantern_road": data.goal = chain.road.size()
+	if m.has("accept_scaled") and data.goal != int(m.base):
+		_say("bramble",m.accept_scaled,{"goal":str(data.goal)})
+	else:
+		_say("bramble",m.accept)
+	_log(actor,"mission_accepted",m.id,pos,sector,{"goal":data.goal})
+
+func _award(item: String) -> void:
+	data.family_items[item] = int(data.family_items.get(item,0)) + 1
+	for person: Dictionary in data.people.values():
+		person.items[item] = int(person.items.get(item,0)) + 1
+
+# Personal replay completion hook for a future replay UI. This cannot touch
+# village flags, the stockpile, the scene clock, or another player's rewards.
+func finish_personal_replay(actor: String, id: String) -> bool:
+	var person := arrived(actor)
+	for i in mini(int(data.index),chain.missions.size()):
+		var m: Dictionary = chain.missions[i]
+		if m.id == id and id not in person.completed:
+			person.completed.append(id)
+			person.items[m.reward] = int(person.items.get(m.reward,0))+1
+			return true
+	return false
+
+func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
+	var verb: String = event.verb
+	if verb not in ["tree_felled","rock_mined","item_picked_up","piece_placed","piece_removed"]:
+		return
+	for id: String in roster:
+		arrived(id)
+	var info: Dictionary = event.details
+	for id: String in data.board:
+		var receipt: Dictionary = data.board[id]
+		if receipt.done:
+			continue
+		var q: Dictionary = requests[id]
+		var earned := 0
+		if q.condition == "gather" and info.get("material") == q.material:
+			earned = int(info.amount)
+		elif q.condition == "place" and verb == "piece_placed" and info.get("piece") == q.piece:
+			if Vector2(event.pos[0],event.pos[2]).length() <= float(q.radius):
+				earned = 1
+		if earned:
+			receipt.amount = mini(int(q.amount),int(receipt.amount)+earned)
+			_log(event.actor,"mission_progress",id,event.pos,info.sector,{"board":true,"amount":receipt.amount})
+			if receipt.amount >= q.amount:
+				receipt.done = true
+				_award(q.reward)
+				_log(event.actor,"request_completed",id,event.pos,info.sector,{"reward":q.reward})
+	var m := mission()
+	if m.is_empty():
+		return
+	var progress := int(data.amount)
+	var goal := int(data.goal)
+	var facts := {}
+	match m.condition:
+		"gather":
+			if info.get("material") != m.material:
+				return
+			progress = mini(goal,progress+int(info.amount))
+			if data.first_wood == "":
+				data.first_wood = event.actor
+				facts.first_wood = event.actor
+		"enclosed_cabin":
+			if verb == "piece_placed":
+				data.new_parts[event.target] = true
+			elif verb == "piece_removed":
+				data.new_parts.erase(event.target)
+			else:
+				return
+			var footprint := Home.footprint(registry,data.new_parts)
+			progress = footprint.amount
+			goal = footprint.goal
+			if not footprint.spawn.is_empty():
+				data.spawn = footprint.spawn
+				data.patch = Home.patch_for(data.spawn,chain.garden_offsets,registry)
+		"fenced_patch":
+			if info.get("piece") not in ["fence","gate"]:
+				return
+			progress = Home.fence(registry,data.patch).amount
+		"lantern_road":
+			if info.get("piece") != "lantern":
+				return
+			if verb == "piece_placed":
+				var lamp: Dictionary = registry.objects[event.target]
+				if Home.marker_index(Home.Build.point(lamp),chain.road,chain.marker_radius) < 0:
+					return
+				data.new_parts[event.target] = true
+			elif not data.new_parts.erase(event.target):
+				return
+			data.lit = Home.lit_markers(registry,chain.road,chain.marker_radius,data.new_parts)
+			progress = data.lit.size()
+			if progress == goal:
+				data.lamplighter = event.actor
+				facts.lamplighter = event.actor
+	if progress == int(data.amount) and goal == int(data.goal):
+		return
+	data.amount = progress
+	data.goal = goal
+	data.last_progress = now
+	facts.merge({"amount":progress,"goal":goal})
+	_log(event.actor,"mission_progress",m.id,event.pos,info.sector,facts)
+	if progress*2 >= goal and not data.half and m.has("half"):
+		data.half = true
+		_say("bramble",[m.half])
+	if progress < goal:
+		return
+	data.flags[m.unlock] = now
+	for id: String in roster:
+		data.people[id].completed.append(m.id)
+	_award(m.reward)
+	_say("bramble",m.done)
+	_log(event.actor,"mission_completed",m.id,event.pos,info.sector,{"reward":m.reward,"unlock":m.unlock})
+	var next := int(data.index)+1
+	if next < chain.missions.size():
+		_accept(next,event.actor,roster,event.pos,info.sector,now)
+	else:
+		data.index = next
+		data.new_parts.clear()
+		data.flags.clem_present = true
+		data.flags.duet_at = now + float(chain.scene.seat_seconds)
+		_log(event.actor,"scene_played",chain.scene.id,event.pos,info.sector,{"first_wood":data.first_wood,"lamplighter":data.lamplighter})
+
+func tick(now: float) -> void:
+	var m := mission()
+	if m.has("hint_seconds") and not data.hinted and now-data.last_progress >= float(m.hint_seconds):
+		data.hinted = true
+		_say("bramble",[m.hint])

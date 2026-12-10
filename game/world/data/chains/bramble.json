@@ -1,0 +1,279 @@
+{
+  "id": "bramble",
+  "speaker": "Old Bramble",
+  "positions": {
+    "bramble": [
+      0,
+      2.15
+    ],
+    "clem": [
+      -2,
+      1.1
+    ],
+    "board": [
+      -3.8,
+      -1.3
+    ],
+    "park": [
+      6,
+      4
+    ]
+  },
+  "road": [
+    [
+      12,
+      -1.5
+    ],
+    [
+      22,
+      5.5
+    ],
+    [
+      34,
+      5.5
+    ],
+    [
+      45,
+      0.5
+    ],
+    [
+      56,
+      6.5
+    ],
+    [
+      68,
+      8.5
+    ]
+  ],
+  "marker_radius": 3,
+  "garden_offsets": [
+    [
+      4,
+      0
+    ],
+    [
+      -4,
+      0
+    ],
+    [
+      0,
+      4
+    ],
+    [
+      0,
+      -4
+    ],
+    [
+      6,
+      2
+    ],
+    [
+      -6,
+      -2
+    ]
+  ],
+  "arrival": [
+    "Well now. Didn't think anyone else knew this road.",
+    "Fire's near out, and these old hands are slow. Mind fetching some wood, {name}?"
+  ],
+  "second": "Another one. Good. Fire burns longer with more folks around it.",
+  "returning": "Wondered where you'd got to. Saved you a spot.",
+  "idle": {
+    "bramble": [
+      "Sit a while. The work keeps.",
+      "Good fire. Good company. Not much else a body needs.",
+      "You hear the owls? They like the banjo. Or they're complaining. Hard to tell."
+    ],
+    "clem": [
+      "He won't tell you, but he hummed the whole way here in his letters.",
+      "Pick a song, any song. I know about four hundred and I've forgotten half.",
+      "You build, we'll play. Seems fair."
+    ]
+  },
+  "missions": [
+    {
+      "id": "embers",
+      "title": "Fire's getting low",
+      "condition": "gather",
+      "material": "wood",
+      "base": 10,
+      "extra_per_three": 10,
+      "cap": 30,
+      "objective": "Gather wood for the fire",
+      "accept": [
+        "Ten good logs ought to do it. The pines won't mind. They grow back."
+      ],
+      "half": "Hear that crackle? She's waking up.",
+      "done": [
+        "There she is.",
+        "Been a long while since I played for anybody but the trees."
+      ],
+      "unlock": "bright_fire",
+      "reward": "ember_token",
+      "accept_scaled": [
+        "{goal} good logs ought to do it. The pines won't mind. They grow back."
+      ]
+    },
+    {
+      "id": "cabin",
+      "title": "A roof over your heads",
+      "condition": "enclosed_cabin",
+      "objective": "Enclose and roof a floor. Fit a door.",
+      "accept": [
+        "Nights get cold out here. Nothing fancy. Four walls, a roof, a door that shuts."
+      ],
+      "hint_seconds": 180,
+      "hint": "Start with the floor. Everything good starts with a floor.",
+      "done": [
+        "Now that's a cabin. Folks will sleep easier tonight. Me included."
+      ],
+      "unlock": "shared_spawn",
+      "reward": "carved_key"
+    },
+    {
+      "id": "garden",
+      "title": "Keep the critters out",
+      "condition": "fenced_patch",
+      "objective": "Surround the marked patch with rails and a gate",
+      "accept": [
+        "Rabbits round here have no manners. A fence around that patch, and we'll have greens by spring."
+      ],
+      "done": [
+        "Found these in my coat. Don't ask how long they've been in there."
+      ],
+      "unlock": "garden_fenced",
+      "reward": "seed_pouch"
+    },
+    {
+      "id": "road",
+      "title": "Light the way home",
+      "condition": "lantern_road",
+      "objective": "Place a post lantern at each amber marker",
+      "accept": [
+        "I'll tell you a secret. I've been waiting on someone. Old friend. Plays the fiddle like the wind owes her money.",
+        "She's coming up the old road, but a wagon can't find this place in the dark. Light the way for her?"
+      ],
+      "half": "A few more. She always did take the long way round.",
+      "done": [
+        "...There. Hear the wheels?"
+      ],
+      "unlock": "wagon_arrived",
+      "reward": "road_ribbon"
+    }
+  ],
+  "items": {
+    "seed_pouch": [
+      "Seed pouch",
+      "Farming is coming"
+    ],
+    "ember_token": [
+      "Ember token",
+      "A keepsake from the first fire."
+    ],
+    "carved_key": [
+      "Carved key",
+      "A little wooden house charm."
+    ],
+    "road_ribbon": [
+      "Road ribbon",
+      "The colors of Clem's wagon."
+    ],
+    "pebble_hat": [
+      "Pebble cap",
+      "A cap stitched with a gray stone."
+    ],
+    "carved_bird": [
+      "Carved bird",
+      "A little decoration for the village."
+    ]
+  },
+  "scene": {
+    "id": "clems_arrival",
+    "drive_seconds": 12,
+    "seat_seconds": 43,
+    "lines": [
+      [
+        12,
+        "bramble",
+        "Clem."
+      ],
+      [
+        15,
+        "clem",
+        "Bramble! You old stump! You said 'a little cabin in the woods.' This is a whole village!"
+      ],
+      [
+        21,
+        "bramble",
+        "It's a cabin and a fence, Clem."
+      ],
+      [
+        25,
+        "clem",
+        "Well it looks like a village to me. You lot did this? In one night?"
+      ],
+      [
+        30,
+        "clem",
+        "Somebody give me a seat by that fire. I've been sitting on a turnip sack for six hours."
+      ],
+      [
+        36,
+        "clem",
+        "Oh, that's the Mayor. Don't wake him. He's lovely, but he's a lot before breakfast."
+      ],
+      [
+        44,
+        "hint",
+        "Each musician plays their own part. As the village grows, the band grows."
+      ],
+      [
+        50,
+        "bramble",
+        "Twenty years, and she still plays it faster than I wrote it."
+      ]
+    ]
+  },
+  "music": {
+    "solo": "first_embers",
+    "duet": "two_old_friends"
+  },
+  "track": [
+    [
+      6,
+      4
+    ],
+    [
+      12,
+      1
+    ],
+    [
+      14,
+      1
+    ],
+    [
+      18,
+      3
+    ],
+    [
+      46,
+      3
+    ],
+    [
+      48,
+      4
+    ],
+    [
+      60,
+      4
+    ],
+    [
+      64,
+      6
+    ],
+    [
+      70,
+      6
+    ]
+  ]
+}

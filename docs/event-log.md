@@ -42,3 +42,15 @@ New rows include milliseconds in their UTC timestamps. Existing second-resolutio
 ```
 
 Readers should tolerate additional detail fields and skip unfamiliar verbs. A change to an existing field's type or meaning requires a new format version. Failed saves and refused loads appear in the host's instance log.
+
+## First evening
+
+| Verb | Target | Details |
+| --- | --- | --- |
+| `mission_accepted` | Mission or board request ID | Chain, sector, and fixed goal for a story mission. Board acceptances carry `board: true`. |
+| `mission_progress` | Active mission or request ID | Resulting amount and story goal. The first wood delivery includes `first_wood`. The sixth distinct lamp includes `lamplighter`. Both values are stable player IDs. |
+| `mission_completed` | Story mission ID | World unlock and family item ID. The actor performed the final qualifying action. |
+| `request_completed` | Board request ID | Family reward item ID, awarded once, including to absent family members. |
+| `scene_played` | `clems_arrival` | First wood donor and last lamplighter. The host records the arrival once when the road is lit, before inviting viewers. |
+
+Each row includes the triggering position and sector. Reconnects and individual viewing choices never create a second arrival.

@@ -1,0 +1,10 @@
+{
+  "id": "fireside_seat",
+  "title": "A place by the fire",
+  "objective": "Build a bench within 8 m of the fire",
+  "condition": "place",
+  "piece": "bench",
+  "radius": 8,
+  "amount": 1,
+  "reward": "carved_bird"
+}
