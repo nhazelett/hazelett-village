@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tests/performance/evening_cast.gd" id="1"]
+[ext_resource type="PackedScene" path="res://main.tscn" id="2"]
+
+[node name="EveningCast" type="Node"]
+script = ExtResource("1")
+
+[node name="Session" parent="." instance=ExtResource("2")]

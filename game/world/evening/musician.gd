@@ -1,115 +1,130 @@
 extends Node3D
+
+const Human = preload("res://characters/meshy_humanoid.gd")
 const Props = preload("res://world/evening/evening_props.gd")
-var who := "bramble"
+const BANJO := "res://art/meshy/props/banjo.glb"
+const FIDDLE := "res://art/meshy/props/fiddle.glb"
+var who: String
 var seated := true
+var walking := false
 var playing := false
-var model: Node3D
+var model: Human
 var skeleton: Skeleton3D
-var instrument := Node3D.new()
+var instrument: Node3D
 var bow: Node3D
-var skirts: Array[Node3D] = []
+var _chest: int
+var _seat_drop: float
 var _phase := 0.0
-var _bones := {}
+var _bone := {}
+var _rig: Transform3D
+var _left_grip: Vector3
+var _bridge: Vector3
 
 func setup(id: String) -> void:
 	who = id
-	model = preload("res://characters/settler.glb").instantiate()
+	model = Human.new()
 	add_child(model)
-	model.get_node("AnimationPlayer").stop()
-	skeleton = model.find_children("*","Skeleton3D",true,false)[0]
-	skeleton.reset_bone_poses()
+	model.setup("res://art/meshy/characters/%s.glb" % id,1.65 if id=="bramble" else 1.75)
+	skeleton = model.skeleton
 	for i in skeleton.get_bone_count():
-		_bones[str(skeleton.get_bone_name(i))] = i
-	var skin := model.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
-	for i in skin.mesh.get_surface_count():
-		var original := skin.mesh.surface_get_material(i) as StandardMaterial3D
-		if original.resource_name in ["Hair","Tunic"]:
-			var cloth := original.duplicate() as StandardMaterial3D
-			if original.resource_name == "Hair":
-				cloth.albedo_color = Color("#b3aa98") if id == "bramble" else Color("#ca683e")
-			else:
-				cloth.albedo_color = Color("#815533") if id == "bramble" else Color("#446e82")
-			skin.set_surface_override_material(i,cloth)
-	if who == "bramble":
-		Props.cylinder(model,Vector3(0,1.786,0),.25,.24,.040,"805933")
-		Props.cylinder(model,Vector3(0,1.87,-.01),.158,.132,.16,"86613e")
-		Props.cylinder(model,Vector3(0,1.82,-.01),.163,.158,.042,"3c3934")
-		Props.oval(model,Vector3(0,1.51,.105),Vector3(.19,.20,.095),"b5aa95")
-	else:
-		Props.oval(model,Vector3(0,1.72,-.14),Vector3(.25,.25,.23),"b55834")
-		for i in 7:
-			var a := float(i)*TAU/7
-			Props.oval(model,Vector3(.102*sin(a),1.785-.042*absf(sin(a)),.09*cos(a)-.012),Vector3(.109,.119,.105),"bf693b" if i%2 else "a85232")
-		skirts.assign([Props.travel_skirt(self,false),Props.travel_skirt(self,true)])
-	add_child(instrument)
-	if who == "bramble":
-		var rim := Props.cylinder(instrument,Vector3.ZERO,.195,.195,.072,"b78b50",16)
-		rim.rotation.x = PI/2
-		Props.cylinder(instrument,Vector3(0,0,.044),.168,.168,.018,"e8d9ac",16).rotation.x = PI/2
-	else:
-		Props.oval(instrument,Vector3(-.045,-.02,0),Vector3(.26,.25,.105),"ad632e")
-		Props.oval(instrument,Vector3(.075,.05,0),Vector3(.20,.16,.10),"bd783a")
-	var tip := Vector3(.50,.28,.02) if who == "bramble" else Vector3(.36,.17,.025)
-	Props.beam(instrument,Vector3(.06,.04,.036),tip,.044,"553722")
-	Props.box(instrument,tip,Vector3(.077,.085,.05),"92673b")
-	for i in 3:
-		var spread := Vector3(0,(i-1)*.008,.070)
-		Props.beam(instrument,Vector3(-.07,-.039,0)+spread,tip+spread*.8,.003,"dfcd9d")
-	if who == "clem":
-		bow = Props.beam(instrument,Vector3(-.16,-.22,.095),Vector3(-.01,.33,.095),.015,"584132")
+		_bone[skeleton.get_bone_name(i)] = i
+	_chest = _bone[&"UpperChest"]
+	_rig = global_transform.affine_inverse()*skeleton.global_transform
+	var chest := _rig*skeleton.get_bone_global_rest(_chest)
+	var hip := _rig*skeleton.get_bone_global_rest(_bone[&"Hips"]).origin
+	_seat_drop = hip.y - .57
+	var banjo := id=="bramble"
+	instrument = (load(BANJO if banjo else FIDDLE) as PackedScene).instantiate()
+	_attach(instrument,&"UpperChest")
+	# The banjo's baked neck tilts back 28 degrees. Align its strings before
+	# fitting the drum against his lap. The fiddle's strings face upward.
+	var neck := Vector3(.86,.47,.17).normalized() if banjo else Vector3(.72,-.15,.68).normalized()
+	var face := Vector3.BACK if banjo else Vector3.UP
+	var across := neck.cross(face).normalized()
+	var orientation := Basis(across,neck,across.cross(neck))
+	var body := Vector3(0,-.29,.15) if banjo else Vector3(0,-.29,0)
+	var size := .84 if banjo else .60
+	var axes := orientation * Basis(Vector3.RIGHT,.49 if banjo else .06) * size
+	var rest_center := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(.07,chest.origin.y+.095,.145)
+	instrument.transform = chest.affine_inverse()*Transform3D(axes,rest_center-axes*body)
+	_left_grip = Vector3(0,.16,-.08) if banjo else Vector3(0,.22,-.018)
+	_bridge = Vector3(0,-.25,.23) if banjo else Vector3(0,-.17,.065)
+	if not banjo:
+		bow = Node3D.new()
+		_attach(bow,&"RightHand")
+		Props.beam(bow,Vector3.ZERO,Vector3.RIGHT*.54,.013,"65462e")
+		Props.beam(bow,Vector3(0,-.017,0),Vector3(.54,-.011,0),.006,"eedfc4")
+		Props.box(bow,Vector3(.035,-.009,0),Vector3(.05,.018,.016),"393327")
+	model.pose_sampled.connect(_pose)
 	set_pose(0)
 
-# Aim each existing rig segment in character space. Retain the rest lengths,
-# bind axes and skinning of the shared Quaternius settler.
-func _aim(bone: String, child: String, dir: Vector3) -> void:
-	var index: int = _bones[bone]
+func _attach(prop: Node3D, joint: StringName) -> void:
+	var mount := BoneAttachment3D.new()
+	skeleton.add_child(mount)
+	mount.bone_name = joint
+	mount.add_child(prop)
+
+func _joint(joint: String) -> Vector3:
+	return _rig*skeleton.get_bone_global_pose(_bone[joint]).origin
+
+func _aim(joint: String, child: String, toward: Vector3) -> void:
+	var index: int = _bone[joint]
 	var pose := skeleton.get_bone_global_pose(index)
-	var end := skeleton.get_bone_global_pose(_bones[child]).origin
-	var wanted := skeleton.global_basis.inverse() * global_basis * dir
-	var delta := Quaternion((end-pose.origin).normalized(),wanted.normalized())
-	pose.basis = Basis(delta) * pose.basis
-	skeleton.set_bone_global_pose(index,pose)
+	var axis := pose.origin.direction_to(skeleton.get_bone_global_pose(_bone[child]).origin)
+	var direction := (_rig.basis.inverse()*toward).normalized()
+	# Change only rotation. Repeatedly decomposing an entire global transform
+	# writes tiny errors back into the imported bone scales over long takes.
+	var parent := skeleton.get_bone_parent(index)
+	var parent_rotation := skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion()
+	var rotation := Quaternion(axis,direction)*pose.basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(index,(parent_rotation.inverse()*rotation).normalized())
 
-func _joint(bone: String) -> Vector3:
-	return to_local(skeleton.to_global(skeleton.get_bone_global_pose(_bones[bone]).origin))
-
-func _reach(side: String, goal: Vector3, outward: float) -> void:
-	var arm := "upperarm_"+side
-	var forearm := "lowerarm_"+side
-	var hand := "hand_"+side
+# Analytic two-bone reach. Leave the shoulder and the lengths from the UAL pose
+# intact, then turn the palm toward the contact instead of folding the wrist.
+func _reach(side: String, grip: Vector3, fingers: Vector3, sign_x: float) -> void:
+	var arm := side+"UpperArm"
+	var forearm := side+"LowerArm"
+	var hand := side+"Hand"
 	var shoulder := _joint(arm)
+	var goal := grip-fingers.normalized()*.064
 	var upper := shoulder.distance_to(_joint(forearm))
 	var lower := _joint(forearm).distance_to(_joint(hand))
 	var axis := shoulder.direction_to(goal)
 	var reach := clampf(shoulder.distance_to(goal),absf(upper-lower)+.001,upper+lower-.001)
 	var along := (upper*upper+reach*reach-lower*lower)/(2*reach)
-	var guide := Vector3(outward,-1,-.20)
+	var guide := Vector3(sign_x,-1,-.20)
 	var bend := (guide-axis*guide.dot(axis)).normalized()
 	var elbow := shoulder+axis*along+bend*sqrt(maxf(0,upper*upper-along*along))
 	_aim(arm,forearm,elbow-shoulder)
 	_aim(forearm,hand,goal-_joint(forearm))
+	_aim(hand,side+"MiddleProximal",fingers)
 
 func set_pose(t: float) -> void:
-	model.position.y = -.47 if seated else 0.0
-	if not skirts.is_empty():
-		skirts[0].visible = not seated
-		skirts[1].visible = seated
-	instrument.position = Vector3(-.13,1.25+model.position.y,.22) if who == "bramble" else Vector3(-.10,1.48+model.position.y,.18)
-	skeleton.reset_bone_poses()
-	for side: String in ["l","r"]:
-		var sign_x := 1.0 if side == "l" else -1.0
-		if seated:
-			_aim("thigh_"+side,"calf_"+side,Vector3(sign_x*.18,-.12,.95))
-			_aim("calf_"+side,"foot_"+side,Vector3(sign_x*.07,-1,.13))
-		var stroke := sin(t*7.0) if playing else 0.0
-		var touch := Vector3(.31,.175,.071) if side == "l" else Vector3(.01,.02+.075*stroke,.078)
-		if who == "clem":
-			touch = Vector3(.24,.13,.063) if side == "l" else Vector3(-.15,-.17+.13*stroke,.095)
-		_reach(side,instrument.position+touch,sign_x)
+	_phase = t
+	model.play(&"Sit" if seated else (&"Walk" if walking else &"Idle"))
+	model.animation.advance(0)
+	_pose()
+
+func _pose() -> void:
+	model.position.y = -_seat_drop if seated else 0.0
+	_rig = global_transform.affine_inverse()*skeleton.global_transform
+	(instrument.get_parent() as BoneAttachment3D).on_skeleton_update()
+	var prop := _rig*skeleton.get_bone_global_pose(_chest)*instrument.transform
+	var stroke := sin(_phase*7.0) if playing else 0.0
+	var left := prop*_left_grip
+	var bridge := prop*_bridge
+	_reach("Left",left,Vector3(-.35,.34,-.65),1)
 	if bow:
-		bow.position.y = .05 + (sin(t*4)*.13 if playing else 0.0)
+		var axis := Vector3(.73,.33,-.60).normalized()
+		var grip := bridge-axis*(.25+.095*stroke)+Vector3.UP*.014
+		_reach("Right",grip,Vector3(.80,.08,.45),-1)
+		(bow.get_parent() as BoneAttachment3D).on_skeleton_update()
+		var right := _rig*skeleton.get_bone_global_pose(_bone[&"RightHand"])
+		var palm := _joint("RightHand")+Vector3(.80,.08,.45).normalized()*.064
+		var normal := axis.cross(Vector3.UP).normalized()
+		bow.transform = right.affine_inverse()*Transform3D(Basis(axis,normal.cross(axis),normal),palm)
+	else:
+		_reach("Right",bridge+Vector3(0,.043*stroke,0),Vector3(.7,-.65,-.12),-1)
 
 func _process(delta: float) -> void:
 	_phase += delta
-	if playing and is_visible_in_tree() and DisplayServer.get_name() != "headless":
-		set_pose(_phase)

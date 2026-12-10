@@ -3,13 +3,16 @@ const Story = preload("res://world/evening/first_evening.gd")
 const Home = Story.Home
 const Props = preload("res://world/evening/evening_props.gd")
 const Musician = preload("res://world/evening/musician.gd")
+const Wagon = preload("res://world/evening/evening_wagon.gd")
+const Board = preload("res://art/meshy/props/request_board.glb")
+const Meshy = preload("res://art/meshy/meshy_model.gd")
 const Band = preload("res://world/evening/camp_band.gd")
 var bramble := Musician.new()
 var clem := Musician.new()
 var band := Band.new()
 var board: Node3D
-var wagon: Node3D
-var snoring := AudioStreamPlayer3D.new()
+var wagon: Wagon
+var snoring: AudioStreamPlayer3D
 var markers := Node3D.new()
 var bubble := preload("res://world/evening/speech_bubble.gd").new()
 var camera := Camera3D.new()
@@ -49,20 +52,16 @@ func set_stage(world: Node3D) -> void:
 		var actor := bramble if id == "bramble" else clem
 		actor.position = Home.point(NetTransport.evening.position_of(id))
 		actor.rotation.y = -.72 if id == "bramble" else .95
-		actor.setup(id)
+		if id == "bramble":
+			actor.setup(id)
 		positions[id] = actor.position
 		var seat := Props.kit(self,"bench",actor.position)
 		seat.rotation.y = actor.rotation.y
 	clem.hide()
-	board = Props.kit(self,"request_board",Home.point(NetTransport.evening.position_of("board")))
+	board = Meshy.fit(Board,2.2)
+	add_child(board)
+	board.position = Home.point(NetTransport.evening.position_of("board"))
 	board.rotation.y = .50
-	wagon = Props.wagon(self)
-	wagon.hide()
-	wagon.add_child(snoring)
-	snoring.position = Vector3(0,1,-.7)
-	snoring.max_distance = 13
-	snoring.unit_size = 2.4
-	snoring.volume_db = -11
 	add_child(guides)
 	add_child(markers)
 	_build_trail()
@@ -82,6 +81,17 @@ func set_stage(world: Node3D) -> void:
 		_night_env = light.environment
 	NetTransport.evening_changed.connect(changed)
 	refresh()
+
+func _prepare_arrival() -> void:
+	clem.setup("clem")
+	wagon = Wagon.new()
+	add_child(wagon)
+	snoring = AudioStreamPlayer3D.new()
+	wagon.add_child(snoring)
+	snoring.position = Vector3(0,1,-.7)
+	snoring.max_distance = 13
+	snoring.unit_size = 2.4
+	snoring.volume_db = -11
 
 func _box(panel: PanelContainer, pos: Vector2, right := false) -> VBoxContainer:
 	hud.add_child(panel)
@@ -140,13 +150,22 @@ func refresh() -> void:
 			objects.refresh_resources(NetTransport.registry.objects.keys())
 	if fire:
 		fire.fire_strength = 1.2 if s.flags.has("bright_fire") else .33
-	wagon.visible = s.flags.has("wagon_arrived")
-	clem.visible = wagon.visible
-	if wagon.visible and not arriving:
+	var arrived: bool = s.flags.has("wagon_arrived")
+	# Get the visiting cast ready during the garden mission, ahead of the
+	# lantern scene. A fresh join only needs the board and Bramble at the fire.
+	if not wagon and (s.index >= 2 or arrived):
+		_prepare_arrival()
+	if wagon:
+		wagon.visible = arrived
+	clem.visible = arrived
+	if arrived and not arriving:
 		wagon.position = Home.point(NetTransport.evening.position_of("park"))
 		wagon.rotation.y = -1.74
+		wagon.place_on_road(0,false)
 		clem.position = Home.point(NetTransport.evening.position_of("clem"))
 		clem.seated = true
+		clem.walking = false
+		clem.rotation.y = .95
 		_snore()
 	var m: Dictionary = model.mission()
 	tracker.visible = tracker_open and not m.is_empty()
@@ -156,9 +175,9 @@ func refresh() -> void:
 		objective.text = m.objective
 		var report: Dictionary = s.get("feedback",{})
 		if report.has("floors"):
-			tally.text = "Floor %s · Walls %d/%d · Door %s · Roof %d/%d tiles" % ["✓" if report.floors else "—",report.walls,report.perimeter,"✓" if report.door else "—",report.roof,report.floors]
+			tally.text = "Floor %s Â· Walls %d/%d Â· Door %s Â· Roof %d/%d tiles" % ["âœ“" if report.floors else "â€”",report.walls,report.perimeter,"âœ“" if report.door else "â€”",report.roof,report.floors]
 		elif report.has("bed"):
-			tally.text = "Garden bed %s · Fence closed %s · Gate %s" % ["✓" if report.bed else "✗","✓" if report.closed else "✗","✓" if report.gate else "✗"]
+			tally.text = "Garden bed %s Â· Fence closed %s Â· Gate %s" % ["âœ“" if report.bed else "âœ—","âœ“" if report.closed else "âœ—","âœ“" if report.gate else "âœ—"]
 		else:
 			tally.text = "%d / %d" % [s.amount,s.goal]
 		if not report.get("reasons",[]).is_empty():
@@ -184,8 +203,8 @@ func refresh() -> void:
 		var status := "Accepted  %d / %d" % [receipt.get("amount",0),q.amount] if not receipt.is_empty() else "Press %d to accept" % i
 		if receipt.get("done",false):
 			status = "Complete"
-		lines.append("%s   ·   %s" % [q.title,status])
-		lines.append("%s   ·   Reward: %s" % [q.objective,Story.chain.items[q.reward][0]])
+		lines.append("%s   Â·   %s" % [q.title,status])
+		lines.append("%s   Â·   Reward: %s" % [q.objective,Story.chain.items[q.reward][0]])
 		lines.append("")
 		i += 1
 	var local := get_tree().get_first_node_in_group("local_player")
@@ -195,9 +214,9 @@ func refresh() -> void:
 			lines.append("Your keepsakes")
 			for item: String in items:
 				var definition: Array = Story.chain.items[item]
-				lines.append("%s   ·   %s" % definition)
+				lines.append("%s   Â·   %s" % definition)
 			lines.append("")
-	lines.append("E or Esc  ·  Close")
+	lines.append("E or Esc  Â·  Close")
 	board_text.text = "\n".join(lines)
 
 func show_feedback(report: Dictionary) -> void:
@@ -335,8 +354,8 @@ func _settle() -> void:
 	bramble.seated = true
 	bramble.rotation.y = -.72
 	bramble.set_pose(0)
-	clem.set_pose(0)
 	refresh()
+	clem.set_pose(0)
 
 func _cinema(t: float) -> void:
 	var scene: Dictionary = Story.chain.scene
@@ -347,8 +366,7 @@ func _cinema(t: float) -> void:
 	wagon.position = trail.sample_baked(along)
 	wagon.position.y = Home.Build.Ground.height_at(wagon.position.x,wagon.position.z)
 	wagon.rotation.y = atan2(b.x-a.x,b.z-a.z)
-	for wheel in get_tree().get_nodes_in_group("evening_wheels"):
-		wheel.rotation.x = minf(t,float(scene.drive_seconds))*6
+	wagon.place_on_road(along,t < float(scene.drive_seconds))
 	var at_fire := t >= float(scene.seat_seconds)
 	if bramble.seated != at_fire:
 		bramble.seated = at_fire
@@ -357,11 +375,15 @@ func _cinema(t: float) -> void:
 	var riding := t < float(scene.drive_seconds)+1
 	clem.seated = t < float(scene.drive_seconds)-2 or t >= float(scene.seat_seconds)
 	if riding:
-		clem.position = wagon.to_global(Vector3(0,1.10,1.02))
+		clem.position = wagon.rider_position()
+		clem.rotation.y = wagon.rotation.y
 	else:
 		var from := wagon.to_global(Vector3(-1.40,0,.88))
 		var to := Home.point(NetTransport.evening.position_of("clem"))
-		clem.position = from.lerp(to,clampf((t-35)/8,0,1))
+		var fraction := clampf((t-35)/8,0,1)
+		clem.walking = fraction > 0 and fraction < 1
+		clem.rotation.y = atan2(to.x-from.x,to.z-from.z) if clem.walking else .95
+		clem.position = from.lerp(to,fraction)
 		clem.position.y = Home.Build.Ground.height_at(clem.position.x,clem.position.z)
 	clem.set_pose(t)
 	if t >= 12:
@@ -455,8 +477,8 @@ func _process(delta: float) -> void:
 		board_open = false
 		board_panel.hide()
 	if arriving:
-		prompt.text = "X  ·  Skip" if watch else "Come watch?   V  ·  Watch     X  ·  Skip"
+		prompt.text = "X  Â·  Skip" if watch else "Come watch?   V  Â·  Watch     X  Â·  Skip"
 	elif not board_open and speaker != "" and not body.building:
-		prompt.text = {"bramble":"E  ·  Talk to Old Bramble","clem":"E  ·  Talk to Clem","board":"E  ·  Read village requests"}[speaker]
+		prompt.text = {"bramble":"E  Â·  Talk to Old Bramble","clem":"E  Â·  Talk to Clem","board":"E  Â·  Read village requests"}[speaker]
 	else:
 		prompt.text = ""
