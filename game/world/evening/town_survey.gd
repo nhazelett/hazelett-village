@@ -133,7 +133,4 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 			var p := Vector2.RIGHT.rotated(angle)*3.35
 			var bench := Posts.kit(_canvas,"bench",Town.ground(p))
 			bench.rotation.y = atan2(-p.x,-p.y)
-		for i in 14:
-			var p := Vector2.RIGHT.rotated(TAU*i/14)*1.28
-			var stone := Posts.cylinder(_canvas,Town.ground(p)+Vector3.UP*.13,.32,.27,.26,"8c8274",6)
-			stone.rotation.y = i*.43
+		# The stone ring itself now comes from the Hearth pit model (campfire.gd).

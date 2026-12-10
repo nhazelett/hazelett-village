@@ -2,17 +2,34 @@ extends Node3D
 
 const Sounds = preload("res://world/camp_sounds.gd")
 const Kit = preload("res://world/build_mesh.gd")
+const Meshy = preload("res://art/meshy/meshy_model.gd")
+const HEARTH_ID := "hearth-01"
+const PITS_PATH := "res://world/data/hearth_pits.json"
 var flames: Array[Node3D] = []
 var flame_heights: Array[float] = []
 var sparks: Array[Node3D] = []
 var elapsed := 0.0
 var fire_strength := 1.0
+## Only the village Hearth (hearth-01) grows; any other campfire keeps the
+## plain stone ring. -1 = not shown yet.
+var hearth_level := -1
+var pit_id := ""
+var _pit: Node3D
+var _fire := Node3D.new()
+var _flare := 0.0
+var _poll := 0.0
 @onready var light: OmniLight3D = $Firelight
 @onready var crackle: AudioStreamPlayer3D = $Crackle
 
 
 func _ready() -> void:
-	_piece(Kit.mesh("campfire"), Vector3.ZERO)
+	_fire.name = "Fire"
+	add_child(_fire)
+	if is_hearth():
+		add_to_group("hearth_fire")
+		set_hearth_level(_saved_level())
+	else:
+		_piece(Kit.mesh("campfire"), Vector3.ZERO, self)
 	for i in 5:
 		var angle := i * 2.39996
 		var flame := _piece(Kit.mesh("flame"), Vector3(cos(angle)*0.27,0.45,sin(angle)*0.27))
@@ -31,12 +48,70 @@ func _ready() -> void:
 		_audibility()
 
 
-func _piece(mesh: Mesh, at: Vector3) -> MeshInstance3D:
+func _piece(mesh: Mesh, at: Vector3, parent: Node3D = null) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	item.mesh = mesh
 	item.position = at
-	add_child(item)
+	(parent if parent else _fire).add_child(item)
 	return item
+
+
+func is_hearth() -> bool:
+	return name == HEARTH_ID
+
+
+## The Hearth pit stage for a level: the last stage whose from_level is reached.
+static func pit_for(level: int) -> Dictionary:
+	var best := {}
+	for stage: Dictionary in pit_stages():
+		if level >= int(stage.from_level) and (best.is_empty() or int(stage.from_level) >= int(best.from_level)):
+			best = stage
+	return best
+
+
+static func pit_stages() -> Array:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PITS_PATH))
+	return data.stages if data is Dictionary and data.get("stages") is Array else []
+
+
+func _saved_level() -> int:
+	var net := get_node_or_null("/root/NetTransport")
+	var registry: Variant = net.get("registry") if net else null
+	var town: Variant = registry.get("town") if registry is Object else null
+	if town is Dictionary and town.get("hearth") is Dictionary:
+		return maxi(1, int(town.hearth.get("level", 1)))
+	return 1
+
+
+## Show the pit for this Hearth level. A change after the first one flares
+## the fire so the upgrade reads as a moment.
+func set_hearth_level(level: int) -> void:
+	if not is_hearth() or level == hearth_level:
+		return
+	var first := hearth_level < 0
+	hearth_level = level
+	var stage := pit_for(level)
+	if stage.is_empty() or stage.id == pit_id:
+		return
+	pit_id = stage.id
+	if _pit:
+		_pit.queue_free()
+	_pit = Meshy.fit_width(load(stage.model), float(stage.width))
+	_pit.name = "Pit"
+	add_child(_pit)
+	_fire.position.y = float(stage.fire_y)
+	_fire.scale = Vector3.ONE * float(stage.fire_scale)
+	var light := get_node_or_null("Firelight") as OmniLight3D
+	if light:
+		light.position.y = 1.0 + float(stage.fire_y)
+		light.omni_range = 12.0 * sqrt(float(stage.fire_scale))
+	var collider := get_node_or_null("Logs/Collider") as CollisionShape3D
+	if collider and collider.shape is CylinderShape3D:
+		var shape := collider.shape.duplicate() as CylinderShape3D
+		shape.radius = float(stage.collider)
+		collider.shape = shape
+	if not first:
+		_flare = 1.0
 
 
 func _embers() -> void:
@@ -67,7 +142,7 @@ func _embers() -> void:
 	size.add_point(Vector2(0,1))
 	size.add_point(Vector2(1,.3))
 	embers.scale_amount_curve = size
-	add_child(embers)
+	_fire.add_child(embers)
 
 
 func _material(tint: Color, luminous := false) -> StandardMaterial3D:
@@ -90,13 +165,20 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	elapsed += delta
-	var embers := get_node_or_null("Embers") as CPUParticles3D
+	if is_hearth():
+		_poll -= delta
+		if _poll <= 0:
+			_poll = 1.0
+			if not get_tree().get_nodes_in_group("hearth_director").size():
+				set_hearth_level(_saved_level())
+	_flare = maxf(0, _flare - delta * .6)
+	var embers := get_node_or_null("Fire/Embers") as CPUParticles3D
 	if embers:
 		embers.emitting = fire_strength > .25
 	var pulse := sin(elapsed * 6.1) * 0.13 + sin(elapsed * 13.7) * 0.055
-	light.light_energy = (5.1 + pulse * 4.0) * fire_strength
+	light.light_energy = (5.1 + pulse * 4.0) * fire_strength * (1.0 + _flare * 1.6)
 	for i in flames.size():
-		var stretch := fire_strength * flame_heights[i] * (1.0 + pulse + 0.17 * sin(elapsed * 7.1 + i * 2.0))
+		var stretch := fire_strength * flame_heights[i] * (1.0 + pulse + 0.17 * sin(elapsed * 7.1 + i * 2.0)) * (1.0 + _flare)
 		flames[i].scale.y = stretch
 		flames[i].position.y = 0.24 + stretch * 0.5
 		flames[i].rotation.z = 0.17 * sin(elapsed * 4.1 + i * 1.8)

@@ -196,3 +196,14 @@ Tully, the man with the notebook (bible: Family-made characters). Look from Nick
 | props/tully_ladder.glb | Small ladder with carry straps, worn on his back | 2,070 | 01a260cf-5976-765f-a973-9f0f2211ceb4 |
 | props/tully_satchel.glb | Satchel of acorns and oak saplings | 3,245 | 01a260cf-5d0e-72f8-bf75-ad7b9363253e |
 | props/tully_notebook.glb | "Things That Could Be Better" notebook | 768 | 01a260cf-631b-7444-9a50-b9a93de47ea9 |
+
+## Hearth fire pits (2026-12-10)
+
+The village Hearth's fire pit grows with the Hearth level (stages in `game/world/data/hearth_pits.json`, code in `game/world/campfire.gd`). Reference pictures made with nano-banana-pro (`art/meshy/refs/hearth_pit_*_ref.jpg`), Nick approved them before 3D. meshy-t2 + meshy-7 texture, 1k JPEG.
+
+| File | What | Tris | Task id |
+|---|---|---|---|
+| decor/hearth_pit_1_dying.glb | Level 1: mossy broken stone ring, charred logs, ash | 3,956 | 01a26141-e829-7227-8686-2016be776278 |
+| decor/hearth_pit_2_ring.glb | Level 2: neat two-course stone ring, log teepee, spare logs | 5,256 | 01a26141-eceb-76f7-b684-e281687462b5 |
+| decor/hearth_pit_3_village.glb | Level 6: mortared round village hearth with sitting cap, iron grate, poker | 8,283 | 01a26141-f2b4-727f-a929-02ca061823b9 |
+| decor/hearth_pit_4_runes.glb | Level 16: ring of carved rune hearthstones around a wide stone ring | 10,762 | 01a26141-f810-738b-aadc-ac35d9d7dd6b |

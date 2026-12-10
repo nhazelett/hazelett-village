@@ -169,6 +169,14 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	_shown = acting
 	var unveil := not acting or t>=52
 	var level_up := not acting or t>=55
+	# The Hearth pit grows on the Mayor's cue, not the moment points land.
+	if acting and not is_in_group("hearth_director"):
+		add_to_group("hearth_director")
+	elif not acting and is_in_group("hearth_director"):
+		remove_from_group("hearth_director")
+	if acting:
+		for fire in get_tree().get_nodes_in_group("hearth_fire"):
+			fire.set_hearth_level(int(town.hearth.level) if level_up else 1)
 	survey.visible = unveil
 	var layout := str(town.claims.size())+str(town.stones)+str(NetTransport.registry.changes.size())+str(level_up)
 	if unveil and layout!=_survey_key:
