@@ -84,3 +84,14 @@ func test_baxter_chooses_nearby_family_stays_in_village_and_pauses_for_pets() ->
 	assert_true(Town.valid(town))
 	town.dog.to = [0,"broken"]
 	assert_false(Town.valid(town))
+
+
+func test_mayor_speech_keeps_reading_time_and_skips_missing_facts() -> void:
+	var empty := Town.speech_times({})
+	assert_eq(empty[4],empty[5],"Missing names take no time")
+	for facts in [{},{"first_wood":"Hazel","lamplighter":"Ezgi"}]:
+		var timing := Town.speech_times(facts)
+		for i in Town.catalog.speech.size():
+			var line := Town.line_at(i,facts)
+			var seconds := Town.Framing.read_seconds(line) if not line.is_empty() else 0.0
+			assert_almost_eq(timing[i+1]-timing[i],seconds,.0001)

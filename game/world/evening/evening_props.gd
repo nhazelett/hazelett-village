@@ -48,6 +48,14 @@ static func kit(parent: Node3D, id: String, at: Vector3) -> MeshInstance3D:
 	parent.add_child(item)
 	return item
 
+static func box_collider(body: PhysicsBody3D, center: Vector3, size: Vector3) -> void:
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	collider.position = center
+	body.add_child(collider)
+
 static func snore() -> AudioStreamWAV:
 	var rate := 16000
 	var pcm := PackedByteArray()

@@ -353,7 +353,8 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	var town_reason := preload("res://world/evening/village_morning.gd").build_reason(registry.town,volumes,actor)
 	# Road marker 1 sits inside the reserved shop lot (M4.6), which blocked
 	# every lantern near it in Nick's playtest. Mission road lanterns win.
-	if town_reason != "" and not (road_lantern and plan.piece == "lantern"):
+	var mission_lamp: bool = road_lantern and plan.piece in ["lantern","hanging_lantern"]
+	if town_reason != "" and not mission_lamp:
 		return town_reason
 	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes,registry.fixture_stage)
 	if reserved != "":
@@ -366,7 +367,7 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 			var deed: Array = registry.town.claims[actor].rect
 			if box.position.x>=deed[0] and box.position.z>=deed[1] and box.end.x<=deed[2] and box.end.z<=deed[3]:
 				error = ""
-		if error != "" and not (road_lantern and plan.piece == "lantern" and error == "Build in the village"):
+		if error != "" and not (mission_lamp and error == "Build in the village"):
 			return error
 	for id: String in registry.nearby(p):
 		if id == replacing:
