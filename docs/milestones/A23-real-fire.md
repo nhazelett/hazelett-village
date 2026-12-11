@@ -1,4 +1,4 @@
-# A23: a fire that looks like fire (v0.5.7, Claude)
+# A23: a fire that looks like fire (v0.5.8, Claude)
 
 Nick (2026-12-10): the only visual thing bothering him was the Hearth fire.
 The old flames were 5 solid low-poly cones that stretched and wobbled, plus
