@@ -148,17 +148,24 @@ class Family:
         assert all(s == snapshots[0] for s in snapshots)
         assert all("regrow_at" in snapshots[0]["sites"][id] for id in ids.values())
         self.step("move", targets={"local-2": [9, 7], "local-3": [10, 7]})
+        self.step("watch_combat", target=2)
         assert self.step("combat_damage", target=2, amount=15, kind="light")[0]["extra"]["hit"]
-        self.combat_until(lambda s: not s["down"] and s["health"]==85)
+        self.combat_until(lambda s: not s["down"] and s["health"]==85 and "move/HitLight" in s["clips"])
+        assert self.step("combat_damage", target=2, amount=10)[0]["extra"]["hit"]
+        self.combat_until(lambda s: not s["down"] and s["health"]==75 and "move/HitHeavy" in s["clips"])
         assert self.step("combat_damage", target=2, amount=100)[0]["extra"]["hit"]
-        fallen = self.combat_until(lambda s: s["down"] and s["health"]==0 and not s["bags"])
+        fallen = self.combat_until(lambda s: s["down"] and s["health"]==0 and not s["bags"]
+                                   and s["fall"] in s["clips"] and s["action"]==s["fall"])
         assert len({s["fall"] for s in fallen})==1 and fallen[0]["fall"].startswith("move/Down")
         self.step("combat_hold", actor=3, target=2, kind="help")
         # A start request cannot complete the two-second hold immediately.
         holding = self.step("combat_state")
         assert all(r["extra"]["down"] for r in holding)
         assert holding[0]["extra"]["corrections"]==fallen[0]["corrections"]
-        self.combat_until(lambda s: not s["down"] and s["health"]==50)
+        assert "Hold R to respawn" in holding[1]["extra"]["prompt"]
+        assert "Hold E to help up" in holding[2]["extra"]["prompt"]
+        get_up = "move/GetUpFront" if fallen[0]["fall"]=="move/Down3" else "move/GetUp"
+        self.combat_until(lambda s: not s["down"] and s["health"]==50 and get_up in s["clips"])
 
         self.step("combat_loot")
         self.step("move", targets={"local-2": [-82, -76], "local-3": [-65, -76]})
@@ -200,7 +207,8 @@ class Family:
         assert sum(r["verb"]=="player_helped_up" and r["actor"]=="local-3" and r["target"]=="local-2" for r in rows)==1
         assert sum(r["verb"]=="player_respawned" and r["actor"]=="local-2" for r in rows)==1
         print(f"PASS {self.count} players: shared speech, personal watch/skip, raced flag, late join, "
-              "owner-only build, Baxter rest/pet, persisted claims and Hearth, one welcome, spread-out harvest, help-up, respawn and owner satchel after reload", flush=True)
+              "owner-only build, Baxter rest/pet, persisted claims and Hearth, one welcome, spread-out harvest, "
+              "flinch and recovery animations on every peer, help and respawn prompts, owner satchel after reload", flush=True)
 
 
 def main():

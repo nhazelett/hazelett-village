@@ -7,6 +7,7 @@ var serial := int(OS.get_environment("HV_FAMILY_START"))
 var seat := 0
 var busy := false
 var denial := ""
+var combat_clips: Array[String] = []
 
 func _enter_tree() -> void:
 	# Seed a saved card for a real first connection in the front-door regression.
@@ -177,6 +178,11 @@ func apply(command: Dictionary) -> void:
 				NetTransport.build("place","floor",aim,0,"")
 				await get_tree().create_timer(.5).timeout
 				extra.denied = denial
+		"watch_combat":
+			for player in NetTransport._bodies.values():
+				if player.slot==command.target:
+					var animator: AnimationPlayer = player.get_node("Settler").animation
+					animator.animation_started.connect(func(clip: StringName): combat_clips.append(String(clip)))
 		"combat_damage":
 			if seat==1:
 				for player in NetTransport._bodies.values():
@@ -199,6 +205,8 @@ func apply(command: Dictionary) -> void:
 			var c := NetTransport.combat
 			extra.health = c.get_vitals(target).health
 			extra.bags = c.bags
+			extra.clips = combat_clips
+			extra.prompt = $Session.combat_hud.help.text
 			if c.world:
 				extra.carried = c.world.carried.get("local-2",[])
 				if NetTransport._links.has(target):
