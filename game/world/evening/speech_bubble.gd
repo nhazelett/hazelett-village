@@ -67,3 +67,18 @@ func say(who: String, words: String,addressee := "",shade := "",mood := "",gestu
 	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 	set_meta("speaker",who)
 	show()
+
+
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var camera := get_viewport().get_camera_3d()
+	if not camera or camera.is_position_behind(global_position):
+		return
+	var anchor := camera.unproject_position(global_position)
+	var per_metre := anchor.distance_to(camera.unproject_position(global_position+camera.global_basis.y))
+	var ui_scale := clampf(get_viewport().get_visible_rect().size.y/960.0,.60,1.0)
+	pixel_size = clampf(ui_scale/maxf(1.0,per_metre),.0015,.026)
+	var pixels := pixel_size*per_metre
+	var overflow := maxf(0.0,surface.size.y*pixels+8.0-anchor.y)
+	offset.y = surface.size.y*.5-overflow/maxf(.001,pixels)

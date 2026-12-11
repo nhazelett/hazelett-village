@@ -96,6 +96,7 @@ func _animate_dog(clip: String,phase: float,hold := false) -> void:
 func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	var t: float = maxf(0,clock-town.start)
 	var acting := live and not skipped
+	var cues := Town.speech_times(town.facts)
 	if acting and not _shown and music.stream:
 		music.play(t)
 	elif not acting and music.playing:
@@ -103,22 +104,23 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	var landing := Vector2(park.x+.15,park.z-1.90)
 	var landing3 := Town.ground(landing)
 	var speaking := Town.ground(Town.MAYOR)
-	var walking := acting and t>=3 and t<8
+	var heading := atan2(speaking.x-landing3.x,speaking.z-landing3.z)
+	var walking := acting and t>=2.3 and t<8
 	# One clip per frame: switching back and forth restarts the clip.
 	var clip: StringName = &"Walk" if walking else &"Idle"
 	mayor.rotation = Vector3.ZERO
-	if acting and t<3:
+	if acting and t<2.3:
 		var f := clampf((t-.4)/1.9,0,1)
 		mayor.position = (park+Vector3(.13,.95,-.53)).lerp(landing3,f)+Vector3.UP*(sin(PI*f)*.38)
-		mayor.rotation.y = 2.7
+		mayor.rotation.y = lerp_angle(2.7,heading,smoothstep(1.2,2.3,t))
 		mayor.rotation.z = lerpf(-1.25,0,f)+.37*sin(TAU*f)
 		if not _thumped and t>1:
 			_thumped = true
 			_sound()
 	elif walking:
-		var f := (t-3)/5
+		var f := (t-2.3)/5.7
 		mayor.position = Town.ground(landing.lerp(Town.MAYOR,f))
-		mayor.rotation.y = atan2(speaking.x-landing3.x,speaking.z-landing3.z)
+		mayor.rotation.y = heading
 	else:
 		var state := Town.mayor_state(town,clock)
 		var at: Vector2 = state.pos
@@ -133,20 +135,31 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 			var d := Town.mayor_at(town,clock+.2)-at
 			mayor.rotation.y = atan2(d.x,d.y)
 			clip = &"Walk"
-	if face_target.is_finite() and clip == &"Idle" and not acting:
-		mayor.rotation.y = atan2(face_target.x-mayor.position.x,face_target.z-mayor.position.z)
+	var audience := face_target
+	var listener := get_tree().get_first_node_in_group("local_player") as Node3D
+	if acting and t >= 8.0 and listener:
+		audience = listener.global_position
+	if audience.is_finite() and clip == &"Idle":
+		var turn := atan2(audience.x-mayor.position.x,audience.z-mayor.position.z)
+		mayor.rotation.y = lerp_angle(heading,turn,smoothstep(8.0,8.6,t)) if acting else turn
 	mayor.set_meta("seated",clip == &"Sit")
 	mayor.play(clip)
 	ribbon.visible = acting and t<8
-	scrapbook.visible = acting and t>=32 and t<40
+	scrapbook.visible = acting and t>=cues[4] and t<cues[6]
 	var dog: Dictionary = town.dog
 	baxter.rotation = Vector3.ZERO
 	baxter.visible = not acting or t>=1.7
-	if acting and t<5:
-		var f := clampf((t-2)/1.3,0,1)
-		baxter.position = (park+Vector3(.45,.8,-.5)).lerp(landing3+Vector3.RIGHT*.65,f)+Vector3.UP*sin(f*PI)*.36
-		baxter.rotation.y = -.95
-		_animate_dog("Walking" if f<1 else "WagTail",t)
+	if acting and t<9.0:
+		var dog_landing := landing+Vector2.RIGHT*.65
+		var home := Town.dog_at(dog,clock)
+		var travel := home-dog_landing
+		if t<3.3:
+			var f := clampf((t-2)/1.3,0,1)
+			baxter.position = (park+Vector3(.45,.8,-.5)).lerp(Town.ground(dog_landing),f)+Vector3.UP*sin(f*PI)*.36
+		else:
+			baxter.position = Town.ground(dog_landing.lerp(home,smoothstep(3.3,9,t)))
+		baxter.rotation.y = atan2(travel.x,travel.y)
+		_animate_dog("Walking",t)
 	else:
 		baxter.position = Town.ground(Town.dog_at(dog,clock))
 		baxter.rotation.y = float(dog.get("yaw",0))
@@ -168,7 +181,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	if acting:
 		var next := 0
 		for i in Town.catalog.speech.size():
-			if t>=float(Town.catalog.speech[i][0]):
+			if t>=cues[i]:
 				next = i
 		if _line != next:
 			_line = next
@@ -180,14 +193,14 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 				bubble.say("mayor",words,"","",str(row[2]) if row.size() > 2 else "",str(row[3]) if row.size() > 3 else "")
 		bubble.position = mayor.position+Vector3.UP*1.97
 		if watching:
-			var target := mayor.position+Vector3.UP*1.15
-			camera.position = target+(Vector3(2.1,1.6,-4.7) if t<5 else Vector3(-2.8,1.05,4.8))
-			camera.look_at(target)
+			var target := mayor.position+Vector3.UP*1.52
+			var offset := Vector3(-3.5,1.35,4.9).lerp(Vector3(-2.6,1.08,4.6),smoothstep(2,8,t))
+			Town.Framing.frame(camera,target,offset)
 	elif _shown:
 		skip()
 	_shown = acting
-	var unveil := not acting or t>=52
-	var level_up := not acting or t>=55
+	var unveil := not acting or t>=cues[8]
+	var level_up := not acting or t>=cues[8]+2.0
 	# The Hearth pit grows on the Mayor's cue, not the moment points land.
 	if acting and not is_in_group("hearth_director"):
 		add_to_group("hearth_director")
