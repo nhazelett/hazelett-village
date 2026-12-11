@@ -1,6 +1,6 @@
 extends Node3D
 
-const LENGTH := 5.1
+const LENGTH := 4.0 # Nick feel lab 2026-12-11
 const MIN_DISTANCE := 1.15
 const CAMERA_BLOCKERS := 4
 const RADIUS := 0.23
@@ -10,7 +10,7 @@ const EXTEND_RATE := 5.0
 # Over-the-shoulder framing (Nick 2026-12-10): the reticle sits beside the
 # head, not on it. h_offset slides the view without moving the camera, so the
 # boom, collision and aim ray math stay the same.
-const SHOULDER := 0.62
+const SHOULDER := 1.2
 const Feel = preload("res://world/feel.gd")
 
 var yaw := 0.0

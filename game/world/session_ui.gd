@@ -374,6 +374,10 @@ func _show_menu(message: String) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_node_ready():
 		return
+	if event is InputEventKey and typing(get_viewport()):
+		# A text box (F8 report, chat, names) owns the keyboard: letters like
+		# T (tracker) and B (build) must reach it, not the game (Nick 2026-12-11).
+		return
 	if panels.visible:
 		if event.is_action_pressed("ui_cancel"):
 			panels.back()
@@ -406,6 +410,12 @@ func _input(event: InputEvent) -> void:
 			hint.record("menu")
 		_set_paused(not $Pause.visible)
 		get_viewport().set_input_as_handled()
+
+
+## True while a text box has keyboard focus.
+static func typing(viewport: Viewport) -> bool:
+	var focus := viewport.gui_get_focus_owner() if viewport else null
+	return focus is LineEdit or focus is TextEdit
 
 
 func _combat_input(event: InputEvent, body) -> bool:

@@ -24,23 +24,26 @@ Claude moves rows to **Done** when it merges.
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
-| No clipping: arms, seats, fingers, held instruments, living motion | Claude | (PR #82) | `claude/no-clipping` |
+| A25 Fix Bramble's banjo arms (Astra) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) | `codex/a25-banjo-arm` (#83) |
+| A24 Song map (Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) | `codex/a24-song-map` (#85) |
+| C4a Combo Studio (F6) | Claude | (PR #84) | `claude/combo-studio` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| A25 Fix Bramble's banjo arms (Astra, Nick asked directly) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) |
-| A24 Song map: band and dancers move with the music (GPT-6.3 Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) |
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
-| C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
+| C4b sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| No clipping: arms, seats, fingers, held instruments, living motion | v0.6.7 | #82 |
+| W1 foe moves: Mossback clips, Thornling hops | v0.6.6 | #80 |
+| v0.6.3 playtest fixes: camera, F8 typing, brightness, fireflies, Shift+Ctrl dodge | v0.6.5 | #79 |
 | W1 Whisperwood foes: Thornling and Mossback | v0.6.4 | #78 |
 | C2 chopping and mining feel (two-handed swings) | v0.6.3 | #77 |
 | C1 feel lab (F7 sliders + move picker) | v0.6.3 (with C2) | #75 |
