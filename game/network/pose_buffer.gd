@@ -2,6 +2,7 @@ extends RefCounted
 ## Draw on the sender's timeline. The local monotonic clocks can have different origins.
 const DELAY_MS := 100
 const CAPACITY := 12
+var delay_ms := DELAY_MS
 var _times: Array[int] = []
 var _poses: Array[Vector4] = []
 var _offset := 0
@@ -30,7 +31,7 @@ func has_pose() -> bool:
 
 
 func sample(now: int) -> Vector4:
-	_cursor = maxi(_cursor, now - _offset - DELAY_MS)
+	_cursor = maxi(_cursor, now - _offset - delay_ms)
 	while _times.size() > 1 and _times[1] <= _cursor:
 		_times.pop_front()
 		_poses.pop_front()

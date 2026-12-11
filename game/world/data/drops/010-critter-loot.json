@@ -1,0 +1,11 @@
+{
+ "format": 1,
+ "ops": [],
+ "loot": {
+  "hare": [{"id":"hide_scraps","kind":"fur","count":1}, {"id":"meat","kind":"food","count":1}],
+  "deer": [{"id":"hide","kind":"fur","count":1}, {"id":"meat","kind":"food","count":2}],
+  "stag": [{"id":"hide","kind":"fur","count":1}, {"id":"meat","kind":"food","count":2}],
+  "boar": [{"id":"hide","kind":"fur","count":1}, {"id":"meat","kind":"food","count":2}, {"id":"tusk","kind":"material","count":1}],
+  "whisperwood_boar": [{"id":"hide","kind":"fur","count":1}, {"id":"meat","kind":"food","count":2}, {"id":"tusk","kind":"material","count":1}]
+ }
+}
