@@ -414,14 +414,19 @@ func _process(delta: float) -> void:
 		for body in _bodies.values():
 			_capture(body)
 		_world.save("autosave")
-	if state in [State.HOST, State.CLIENT] and now >= _next_ping:
-		_next_ping = now + 10000
+	if state not in [State.HOST, State.CLIENT]:
+		return
+	if now >= _next_ping:
+		_next_ping = now + LinkStats.REPORT_INTERVAL_MS
 		_report_movement()
 		if state == State.HOST and evening.data.flags.has("bright_fire"):
 			for peer: int in _links:
 				music_clock.rpc_id(peer,gathering.play_seconds)
-		for id: int in _links:
-			_log(_links[id].report(id))
+	# Each guest gets a full first interval, even if they join just before the host clock ticks.
+	for id: int in _links:
+		var report := _links[id].interval_report(id, now)
+		if not report.is_empty():
+			_log(report)
 
 
 # Measure a complete ten seconds with the full roster. ENet counts actual bytes sent to all clients.
