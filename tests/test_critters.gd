@@ -137,6 +137,47 @@ func test_every_authored_critter_is_outside_village_and_plots() -> void:
 		assert_true(herd._in_wilds(boar.position))
 		assert_true(herd._valid_place(boar.position))
 
+func test_uphill_loot_uses_the_same_reach_for_guest_and_host() -> void:
+	var path := "user://critter-pickup-%d"%Time.get_ticks_usec()
+	var game := TestNet.new()
+	game._world = Store.new(path)
+	assert_true(game._world.open_world())
+	assert_true(game.registry.load_layers())
+	game._world.object_changes = game.registry.changes
+	game.combat = Combat.new()
+	autofree(game.combat)
+	game.combat.net = game
+	game.combat.world = game._world.combat
+	var guest := Player.instantiate()
+	guest.stable_id = "local-2"
+	add_child_autofree(guest)
+	game._bodies[2] = guest
+	# The uphill bundle and guest pose from the failed four-player run.
+	var center := Vector3(-166.15326,17.12445,-32.70859)
+	var bundle := "loot-uphill"
+	var items: Array = Data.loot.boar
+	assert_true(game.change_world_object("local-2",bundle,{"op":"add","fields":{
+		"kind":"critter_loot","pos":[-165.84531,17.40389,-30.21472],"loot":items}}))
+	var herd := Herd.new()
+	autofree(herd)
+	herd.net = game
+	herd.world = game._world
+	assert_eq(herd.nearby_loot(center),bundle)
+	game._motion[2] = {"position":center+Vector3.FORWARD}
+	herd._take(2,bundle)
+	assert_true(game.registry.objects.has(bundle),"The host's own out-of-range pose denies pickup.")
+	assert_false(game._world.combat.carried.has("local-2"))
+	game._motion[2].position = center
+	herd._take(2,bundle)
+	assert_false(game.registry.objects.has(bundle),"The host accepts the same pose that offered the prompt.")
+	assert_eq(game._world.combat.carried.get("local-2",[]),items)
+	herd._take(2,bundle)
+	assert_eq(game._world.combat.carried.get("local-2",[]),items,"A repeated request does not grant more loot.")
+	game._world.events.close()
+	for name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(name))
+	DirAccess.remove_absolute(path)
+
 
 func test_death_creates_loot_events_and_survives_world_reload() -> void:
 	var path := "user://critter-save-%d"%Time.get_ticks_usec()

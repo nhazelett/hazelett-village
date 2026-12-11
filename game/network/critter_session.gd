@@ -149,13 +149,14 @@ func _player_positions() -> Dictionary:
 	var available := {}
 	for peer: int in net._bodies:
 		if net._motion.has(peer) and not net.combat.is_down(peer):
-			available[peer] = _player_position(peer)
+			available[peer] = _player_feet(peer)
 	return available
 
-func _player_position(peer: int) -> Vector3:
-	var at: Vector3 = net._bodies[peer].position if peer == SERVER else net._motion[peer].position
-	at.y -= Movement.HALF_HEIGHT
-	return at
+func _player_center(peer: int) -> Vector3:
+	return net._bodies[peer].position if peer == SERVER else net._motion[peer].position
+
+func _player_feet(peer: int) -> Vector3:
+	return _player_center(peer)-Vector3.UP*Movement.HALF_HEIGHT
 
 func _physics_process(_delta: float) -> void:
 	if not world or net.state != net.State.HOST:
@@ -219,7 +220,7 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 	var body := brains[id]
 	if body.health <= 0 or net.combat.is_down(peer) or not is_finite(amount) or amount <= 0 or kind not in ["light","heavy"]:
 		return false
-	body.hurt(amount,peer,_player_position(peer),kind == "heavy",_now,tokens)
+	body.hurt(amount,peer,_player_feet(peer),kind == "heavy",_now,tokens)
 	var actor: String = net._bodies[peer].stable_id
 	var location := Data.coords(body.position)
 	var sector: int = net.registry.sector_at(body.position).get("number",1)
@@ -340,7 +341,7 @@ func _debug(peer: int, spawn: bool) -> void:
 	if not Preferences.testing_enabled() or not net._motion.has(peer) or not net._bodies.has(peer) or net.combat.is_down(peer):
 		return
 	var test: Dictionary = Data.rules.testing
-	var at := _player_position(peer)
+	var at := _player_feet(peer)
 	if spawn:
 		var yaw: float = net._bodies[peer].rotation.y if peer == SERVER else net._motion[peer].yaw
 		var point := _ground(at+Vector3.FORWARD.rotated(Vector3.UP,yaw)*float(test.boar_distance))
@@ -362,15 +363,15 @@ func _debug(peer: int, spawn: bool) -> void:
 		_test_hits[peer] = presses
 		damage(closest.id,test.damage,peer,"heavy" if presses%int(test.heavy_every) == 0 else "light")
 
-func nearby_loot(at: Vector3) -> String:
+func nearby_loot(center: Vector3) -> String:
 	if not net.registry:
 		return ""
 	var chosen := ""
 	var reach: float = Data.rules.loot_reach
-	for id: String in net.registry.nearby(at):
+	for id: String in net.registry.nearby(center):
 		var row: Dictionary = net.registry.objects[id]
 		if row.kind == "critter_loot":
-			var distance := at.distance_to(Data.point(row.pos))
+			var distance := center.distance_to(Data.point(row.pos))
 			if distance <= reach:
 				chosen = id
 				reach = distance
@@ -395,7 +396,7 @@ func _take(peer: int, id: String) -> void:
 	if not net._motion.has(peer) or not net._bodies.has(peer) or net.combat.is_down(peer):
 		return
 	var row: Dictionary = net.registry.objects.get(id,{})
-	if row.get("kind") != "critter_loot" or _player_position(peer).distance_to(Data.point(row.pos)) > float(Data.rules.loot_reach):
+	if row.get("kind") != "critter_loot" or _player_center(peer).distance_to(Data.point(row.pos)) > float(Data.rules.loot_reach):
 		return
 	var actor: String = net._bodies[peer].stable_id
 	if net.change_world_object(actor,id,{"op":"remove"}):
