@@ -13,8 +13,16 @@ func _villager(id: String, height := 1.75) -> Node3D:
 func test_every_painted_villager_has_all_expressions() -> void:
 	for id in ["mayor","bramble","clem"]:
 		assert_true(FacePaint.has_face(id), id)
+		var remap: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/faces/%s/face.json" % id)).get("remap", {})
 		for name in ["blink","talk_a","talk_o","happy","surprised","sad","cross"]:
-			assert_true(ResourceLoader.exists("res://art/faces/%s/%s.webp" % [id, name]), "%s %s" % [id, name])
+			var shown: String = remap.get(name, name)
+			assert_true(ResourceLoader.exists("res://art/faces/%s/%s.webp" % [id, shown]), "%s %s" % [id, name])
+
+func test_the_mayor_always_looks_on_the_bright_side() -> void:
+	var body := _villager("mayor", 1.8)
+	for mood in ["surprised","sad","cross"]:
+		body.face.set_mood(StringName(mood))
+		assert_eq(body.face.mood, &"happy", mood)
 
 func test_face_is_projected_onto_the_front_of_the_head_only() -> void:
 	var body := _villager("mayor", 1.8)

@@ -19,6 +19,7 @@ var who := ""
 var view: MeshInstance3D
 var material := ShaderMaterial.new()
 var textures := {}
+var remap := {} # face.json "remap": moods this character never shows, and what to show instead
 var mood: StringName = &""
 var _mood_shown: StringName = &""
 var _mood_weight := 0.0
@@ -75,6 +76,7 @@ func _wire(pivot: Node3D, glb_path: String) -> void:
 	if not _meshes.has(glb_path):
 		_meshes[glb_path] = _projected(pivot, view, _setup())
 	view.mesh = _meshes[glb_path]
+	remap = _setup().get("remap", {})
 	var dir := DIR % who
 	for name: StringName in MOODS + MOUTHS + [&"blink"]:
 		var path := dir + str(name) + ".webp"
@@ -161,6 +163,7 @@ func say(text: String, with_mood := "") -> void:
 
 ## Hold an expression for `hold` seconds (0 = until changed).
 func set_mood(next: StringName, hold := 0.0) -> void:
+	next = StringName(remap.get(str(next), str(next)))
 	if next != &"" and not textures.has(next):
 		next = &""
 	mood = next

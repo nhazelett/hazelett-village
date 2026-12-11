@@ -10,6 +10,7 @@ Made by Claude, 2026-12-10:
 2. Meshy image_to_image (nano-banana-pro, nano-banana-2 or default when Pro
    refused) edits only the expression, keeping framing and style.
 3. Alpha = soft ellipses around eyes / brows / mouth (pixel regions per
-   character) times a soft "changed from neutral" mask; blink uses eyes only,
+   character, `tools/face_regions.json`) times a soft "changed from neutral"
+   mask (`tools/face_masks.py`); blink uses eyes only,
    talk mouths use the mouth only.
 Original work generated for this project (Meshy paid plan), commercial-safe.

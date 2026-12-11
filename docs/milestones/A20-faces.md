@@ -8,7 +8,7 @@ animate), so this pass is faces only.
 - The Mayor, Old Bramble and Clem **blink** every few seconds.
 - While a line is on screen (talk card or speech bubble) their **mouth moves**,
   hopping between an "ah", an "oo" and closed.
-- Each line can carry a **mood**: `happy`, `surprised`, `sad` or `cross`. The
+- Each line can carry a **mood**: `happy`, `surprised`, `sad` or `cross` (the Mayor is always positive: `face.json` "remap" shows every mood as happy). The
   face eases into it while the line is said and eases back about 1.6 s later.
 - Lines with no mood get a gentle guess from the words (`FacePaint.mood_for`):
   "!" reads happy, "Oh..." / "What..." surprised, "sorry/miss/lost..." sad,
