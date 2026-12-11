@@ -27,6 +27,10 @@ func interval_report(id: int, now: int) -> String:
 	return report(id)
 
 
+func is_silent(now: int, joined_at: int, limit_ms: int) -> bool:
+	return now - maxi(_arrived, joined_at) >= limit_ms
+
+
 func header(now: int) -> PackedInt64Array:
 	_sent += 1
 	return PackedInt64Array([_sent, now, _remote_stamp, now - _arrived])

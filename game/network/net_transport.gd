@@ -36,6 +36,7 @@ const PORT := 27463
 const LOOPBACK := "127.0.0.1"
 const SERVER := 1
 const AUTOJOIN_MS := 20000
+const HOST_SILENCE_MS := 15000
 const WorldRegistry = preload("res://world/world_registry.gd")
 const WorldSave = preload("res://persistence/world_save.gd")
 const MotionState = preload("res://network/motion_state.gd")
@@ -72,6 +73,7 @@ var _address: String
 var _retry: bool
 var _deadline: int
 var _next_attempt: int
+var _client_joined_at: int
 var _next_ping: int
 var _links: Dictionary[int, LinkStats] = {}
 var _wire: MultiplayerPeer
@@ -423,6 +425,12 @@ func _process(delta: float) -> void:
 		_world.save("autosave")
 	if state not in [State.HOST, State.CLIENT]:
 		return
+	if state == State.CLIENT and _links[SERVER].is_silent(now, _client_joined_at, HOST_SILENCE_MS):
+		# The world stream continues while players stand still. Its silence also
+		# detects an abrupt host loss while the wire is still retrying.
+		_log("No world updates from host for %d ms" % HOST_SILENCE_MS)
+		_host_gone("Host left the world.")
+		return
 	if now >= _next_ping:
 		_next_ping = now + LinkStats.REPORT_INTERVAL_MS
 		_report_movement()
@@ -553,6 +561,7 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		_next_ping = Time.get_ticks_msec() + 10000
 		_log("Joined world peer=%d" % _local_peer)
 		joined.emit()
+		_client_joined_at = Time.get_ticks_msec()
 
 
 func _apply_object(event: Dictionary) -> void:
