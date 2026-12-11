@@ -13,6 +13,9 @@ var keep_clear := true # false only for before/after captures
 ## While sitting: the global height of the seat's top surface. The hips are
 ## placed on it whatever the Sit clip or the body's size (NAN = not on a seat).
 var seat_y := NAN
+var seat_depth := 0.0 # center to front lip, metres
+var _outfit: MeshInstance3D
+var _seated_material: ShaderMaterial
 const SEAT_GAP := 0.03
 var _pivot: Node3D
 ## Finger curl per hand, 0 = flat, 1 = closed fist. Re-applied every frame,
@@ -53,6 +56,7 @@ func setup(glb_path: String, height_m: float) -> void:
 	var views := model.find_children("*","MeshInstance3D",true,false)
 	for view: MeshInstance3D in views:
 		if view.skin:
+			_outfit = view
 			guard = BodyGuard.build(skeleton, view)
 			break
 	_find_fingers()
@@ -202,8 +206,11 @@ func keep_arms_clear() -> void:
 func sit_on_seat() -> void:
 	if not _pivot:
 		return
-	_pivot.position.y = 0.0
+	_pivot.position = Vector3.ZERO
 	if is_nan(seat_y) or _base != &"Sit" or not is_inside_tree():
+		if seat_depth > 0.0:
+			clear_seat()
+			seat_depth = 0.0
 		return
 	var hips := skeleton.find_bone("Hips")
 	var t := skeleton.get_bone_pose(hips)
@@ -213,6 +220,50 @@ func sit_on_seat() -> void:
 		parent = skeleton.get_bone_parent(parent)
 	var hips_y := (skeleton.global_transform * t.origin).y
 	_pivot.position.y = (seat_y + SEAT_GAP - hips_y) / maxf(global_basis.get_scale().y, 0.001)
+	if seat_depth > 0.0:
+		_pivot.position.z = seat_depth - .03
+		var edge := global_position + global_basis.z * seat_depth
+		edge.y = seat_y
+		if guard and keep_clear and not arms_busy:
+			guard.clear_seat(skeleton.to_local(edge), skeleton.global_basis.inverse() * global_basis.z)
+		fit_seat(edge)
+
+
+func fit_seat(edge: Vector3) -> void:
+	if not _outfit:
+		return
+	if not _seated_material:
+		var base := _outfit.mesh.surface_get_material(0) as StandardMaterial3D
+		if not base:
+			return
+		_seated_material = ShaderMaterial.new()
+		_seated_material.shader = preload("res://characters/seat_contact.gdshader")
+		_seated_material.set_shader_parameter("cloth", base.albedo_texture)
+		_seated_material.set_shader_parameter("tint", base.albedo_color)
+	_seated_material.set_shader_parameter("edge", edge)
+	_seated_material.set_shader_parameter("forward", global_basis.z.normalized())
+	if _outfit.material_override != _seated_material:
+		_outfit.material_override = _seated_material
+
+
+func clear_seat() -> void:
+	if _outfit and _seated_material and _outfit.material_override == _seated_material:
+		_outfit.material_override = null
+
+
+## The log ends stand higher than the middle. Measure the surface under
+## the sitter in seat space once, independent of the bench's world yaw.
+static func seat_edge(seat: Node3D) -> Vector3:
+	var edge := Vector3.ZERO
+	for view: MeshInstance3D in seat.find_children("*", "MeshInstance3D", true, false):
+		var local := seat.global_transform.affine_inverse() * view.global_transform
+		for surface in view.mesh.get_surface_count():
+			var vertices: PackedVector3Array = view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			for point in local * vertices:
+				if absf(point.x) < .22:
+					edge.y = maxf(edge.y, point.y)
+					edge.z = maxf(edge.z, point.z)
+	return edge
 
 
 ## Top of a seat's mesh (global y): the highest point of its meshes' bounds.

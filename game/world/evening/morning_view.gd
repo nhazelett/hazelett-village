@@ -23,6 +23,7 @@ var _thumped := false
 var _dog_clip := ""
 var _survey_key := ""
 var _bench: Node3D
+var _seat_edge := Vector3.ZERO
 
 func _ready() -> void:
 	add_child(mayor)
@@ -221,6 +222,9 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 func _bench_top() -> float:
 	if not is_instance_valid(_bench):
 		_bench = get_tree().root.find_child("bench_e", true, false) as Node3D
+		if _bench:
+			_seat_edge = Human.seat_edge(_bench)
 	if _bench:
-		return Human.seat_top(_bench)
+		mayor.seat_depth = _seat_edge.z
+		return _bench.to_global(_seat_edge).y
 	return mayor.global_position.y + .5 # no bench built yet: a stump-height seat

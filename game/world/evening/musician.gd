@@ -19,8 +19,11 @@ var bench: MeshInstance3D
 var riding := false
 var seat_weight := 1.0
 var _bench_top := 0.0
+var _bench_front := 0.0
 var _palm_frames := {}
 var _thumb_rest := {}
+var _pick_tip: String
+var _thumb_tip := {}
 var _phase := 0.0
 var audience := Vector3.INF
 var _bone := {}
@@ -59,6 +62,7 @@ func setup(id: String) -> void:
 	var wood := bench.mesh if bench else preload("res://world/build_mesh.gd").mesh("bench")
 	# The seat plank is the uppermost part of the backless log bench.
 	_bench_top = wood.get_aabb().end.y
+	_bench_front = wood.get_aabb().end.z
 	for side: String in ["Left","Right"]:
 		var wrist := skeleton.get_bone_global_rest(_bone[side+"Hand"])
 		var tip := skeleton.get_bone_global_rest(_bone[side+"MiddleProximal"])
@@ -66,6 +70,9 @@ func setup(id: String) -> void:
 		_palm_frames[side] = wrist.basis.orthonormalized().inverse()*Basis.looking_at(axis,Vector3.UP)
 	var banjo := id=="bramble"
 	if banjo:
+		_pick_tip = _finger_end("Right", "Middle")
+		for side in ["Right", "Left"]:
+			_thumb_tip[side] = _finger_end(side, "Thumb")
 		# Thumb tracks are absent from the carry clips.
 		for joint in ["RightThumbProximal", "RightThumbDistal", "LeftThumbMetacarpal", "LeftThumbProximal", "LeftThumbDistal"]:
 			var index: int = _bone[joint]
@@ -90,6 +97,11 @@ func setup(id: String) -> void:
 	model.pose_sampled.connect(_pose)
 	set_pose(0)
 
+func _finger_end(side: String, finger: String) -> String:
+	var end := "mixamorig_" + side + "Hand" + finger + "4"
+	return end if _bone.has(end) else side + finger + "Distal"
+
+
 func _body() -> Vector3:
 	return DRUM if who=="bramble" else Vector3(0,-.29,0)
 
@@ -105,11 +117,11 @@ func _held(neck: Vector3, face: Vector3) -> Basis:
 ## right thigh, fiddle tucked under the chin) and the hands reach for it.
 func _play_place() -> Transform3D:
 	if who=="bramble":
-		var axes := _held(Vector3(.89,.46,.035),Vector3(-.1,.17,1))
+		var axes := _held(Vector3(.89,.49,.326),Vector3(-.43,.17,1))
 		# Follow the thigh, not a point between the two knees. The trouser
 		# surface here is 15 cm above the bone and the pot radius is 16 cm.
 		var thigh := _joint("RightUpperLeg").lerp(_joint("RightLowerLeg"), .72)
-		var drum := thigh + Vector3(-.003, .310, .018)
+		var drum := thigh + Vector3(-.013, .314, .004)
 		return Transform3D(axes,drum-axes*_body())
 	var axes := _held(Vector3(.72,.10,.69),Vector3(-.55,.83,0))
 	var chin := _joint("Neck")+Vector3(.075,-.085,.10)
@@ -195,21 +207,29 @@ func _play_banjo(prop: Transform3D, stroke: float) -> void:
 	var face := (prop.basis * Basis(Vector3.RIGHT, -NECK_TILT)).orthonormalized()
 	# Let the collarbone follow the reach. With the shoulder held back the
 	# only way to reach the strings is straight through the pot.
-	_aim("RightShoulder", "RightUpperArm", Vector3(-.85, .20, .85))
+	var shoulder: int = _bone["RightShoulder"]
+	var rest := skeleton.get_bone_rest(shoulder).basis.get_rotation_quaternion()
+	skeleton.set_bone_pose_rotation(shoulder, rest)
+	_aim("RightShoulder", "RightUpperArm", Vector3(-1, 0, .65))
+	var reach := skeleton.get_bone_pose_rotation(shoulder)
+	var weight := deg_to_rad(15.0) / maxf(.001, rest.angle_to(reach))
+	skeleton.set_bone_pose_rotation(shoulder, rest.slerp(reach, minf(1.0, weight)))
 	# The pad extends about 2 cm past the tip joint. Strum across the
 	# strings while keeping the back of the hand toward the audience.
 	var pick := prop * PICK + face * Vector3(.011 * stroke, 0, .020)
-	_contact("Right", pick, "mixamorig_RightHandMiddle4",
-		face * Vector3(1, .04, -.235), -face.z + face.y*.015, Vector3(-1, .39, 0))
+	_contact("Right", pick, _pick_tip,
+		face * Vector3(1, .04, -.235), -face.z + face.y*.015, Vector3(-1, .58, -.12))
 	_aim("RightThumbProximal", "RightThumbDistal", face.x*.64 + face.y*.66 - face.z*.62)
-	_aim("RightThumbDistal", "mixamorig_RightHandThumb4", face.x*.9 - face.z*.83)
+	if _thumb_tip.Right != "RightThumbDistal":
+		_aim("RightThumbDistal", _thumb_tip.Right, face.x*.9 - face.z*.83)
 	# Cup the neck from below. The thumb opposes the four fingers.
 	var grip := prop * _left_grip + face * Vector3(.109, 0, -.040)
 	_contact("Left", grip, "LeftHand",
 		face.z - face.x*.35 + face.y*.12, -face.x, Vector3(.32, -1, 0))
 	_aim("LeftThumbMetacarpal", "LeftThumbProximal", -face.x + face.y*.3 - face.z*1.55)
 	_aim("LeftThumbProximal", "LeftThumbDistal", -face.x - face.z*.20)
-	_aim("LeftThumbDistal", "mixamorig_LeftHandThumb4", -face.x + face.z*.18)
+	if _thumb_tip.Left != "LeftThumbDistal":
+		_aim("LeftThumbDistal", _thumb_tip.Left, -face.x + face.z*.18)
 
 func _bend(arm: String,forearm: String,hand: String,goal: Vector3,guide: Vector3) -> void:
 	var shoulder := _joint(arm)
@@ -265,14 +285,18 @@ func _relax_fingers() -> void:
 func _pose() -> void:
 	_relax_fingers()
 	model.position.y = 0
-	model.position.z = .16*seat_weight if seated and not riding else 0.0
+	model.position.z = (_bench_front - .03)*seat_weight if seated and not riding else 0.0
 	_rig = global_transform.affine_inverse()*skeleton.global_transform
 	if seated:
 		var surface := _bench_top
 		if bench and not riding:
 			surface = to_local(bench.to_global(Vector3.UP*_bench_top)).y
-		model.position.y = (surface+.028-_joint("Hips").y)*seat_weight
+		model.position.y = (surface+.044-_joint("Hips").y)*seat_weight
 	_rig = global_transform.affine_inverse()*skeleton.global_transform
+	if seated and not riding and seat_weight>=.99 and bench:
+		model.fit_seat(bench.to_global(Vector3(0, _bench_top, _bench_front)))
+	else:
+		model.clear_seat()
 	if seated and not riding and seat_weight>=.99:
 		for side: String in ["Left","Right"]:
 			var foot := _joint(side+"Foot")
