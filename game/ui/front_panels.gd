@@ -194,7 +194,7 @@ func _make_settings() -> void:
 	godmode.toggled.connect(func(on): _change("invulnerable",on))
 	testing_options.add_child(godmode)
 	inputs["invulnerable"] = godmode
-	var hint := label(testing_options,"F9 · Take a test hit\nF7 · Feel lab: tune movement, dodges, camera, pick moves")
+	var hint := label(testing_options,"F9 · Take a test hit\nF7 · Feel lab: tune movement, dodges, camera, pick moves\nF6 · Combo Studio: time hits and pose them")
 	hint.modulate = Style.MUTED
 	var critter_hint := label(testing_options,"F10 · Hit a nearby critter\nF11 · Cycle practice creatures in the wilds")
 	critter_hint.modulate = Style.MUTED

@@ -9,6 +9,7 @@ const Movement = preload("res://world/movement.gd")
 const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
 const TwoHandSwing = preload("res://world/two_hand_swing.gd")
+const ComboPose = preload("res://world/combo_pose.gd")
 const TWO_HAND := &"two_hand" # feel.json clips.chop/mine value for the hand-built swings
 ## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
 ## source clips' root motion. Tuned in the practice yard.
@@ -33,6 +34,7 @@ var _tool_kind := ""
 var _tool_left := 0.0
 var _fall := &""
 var swing: TwoHandSwing
+var combo: ComboPose # C4 Combo Studio poses (and, later, real combos)
 @onready var _standing_transform: Transform3D = $Model.transform
 
 
@@ -46,6 +48,12 @@ func _ready() -> void:
 		swing.settler = self
 		swing.active = false
 		skeleton.add_child(swing)
+		combo = ComboPose.new()
+		combo.name = "ComboPose"
+		combo.model = $Model
+		combo.base = _standing_transform
+		combo.active = false
+		skeleton.add_child(combo)
 	_last_yaw = global_rotation.y
 
 
