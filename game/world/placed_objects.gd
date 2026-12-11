@@ -394,7 +394,9 @@ func _land(event: Dictionary, record: Dictionary, placement: Transform3D, actor:
 			Effects.sound(_effects, placement.origin, "break")
 			Effects.pop(_effects, event, 0.04)
 		"gather_hit":
-			var view := get_node(NodePath(id + "/HarvestMesh")) as MeshInstance3D
+			var view := get_node_or_null(NodePath(id + "/HarvestMesh")) as MeshInstance3D
+			if not view:
+				return # out of view, or felled by another hit before this one landed
 			if record.kind == "pine":
 				view.set_meta("shaking", true)
 				view.material_override = _solid["pine%d" % int(record.variant)]
