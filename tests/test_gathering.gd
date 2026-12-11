@@ -178,6 +178,27 @@ func test_target_stays_solid_and_highlighted_across_hits_and_trunk_has_no_fade_m
 	assert_false(view.has_node("stone-01/HarvestMesh"))
 
 
+func test_aimed_and_hit_rocks_keep_their_size() -> void:
+	var registry := Registry.new()
+	assert_true(registry.load_layers())
+	var view := preload("res://world/placed_objects.gd").new()
+	add_child_autofree(view)
+	view.display(registry, gather)
+	var id := "stone-01"
+	var rock: Dictionary = registry.objects[id]
+	rock.scale = 1.4
+	view._replace(id, rock)
+	view.set_target(id)
+	var aimed := (view.get_node(id + "/HarvestMesh") as Node3D).global_transform.basis.get_scale().x
+	assert_almost_eq(aimed, 1.4, 0.001, "Aiming shows the boulder at its real size")
+	var row := gather.hit_event("nick", Gather.point(rock.pos), id, rock, 0)
+	gather.apply_event(row, 0)
+	view._land(row, rock, view.get_node(id).transform, null)
+	var hit := (view.get_node(id + "/HarvestMesh") as Node3D).global_transform.basis.get_scale().x
+	assert_lt(hit, aimed, "The first hit only ever wears it down")
+	assert_gt(hit, aimed * 0.8)
+
+
 func test_instant_pickup_race_and_saved_respawn_deadlines() -> void:
 	var registry := Registry.new()
 	assert_true(registry.load_layers())

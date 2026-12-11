@@ -36,6 +36,20 @@ const SECTIONS := [
 		["roll", "safe_seconds", "Can't be hit for (s)", 0.0, 1.0, 0.01],
 		["roll", "cooldown", "Wait before the next (s)", 0.0, 1.0, 0.02],
 	]],
+	["Chopping and mining", [
+		["gather", "repeat_seconds", "Time between swings (s)", 0.4, 2.5, 0.05],
+		["gather", "chop_seconds", "Chop animation length (s)", 0.4, 2.5, 0.05],
+		["gather", "chop_from", "Chop: skip the start (s)", 0.0, 1.2, 0.01],
+		["gather", "chop_contact", "Chop: axe lands at (clip s)", 0.2, 2.4, 0.01],
+		["gather", "mine_seconds", "Mine animation length (s)", 0.4, 2.5, 0.05],
+		["gather", "mine_from", "Mine: skip the start (s)", 0.0, 1.2, 0.01],
+		["gather", "mine_contact", "Mine: pick lands at (clip s)", 0.2, 2.4, 0.01],
+		["gather", "hitstop_seconds", "Freeze on hit (s)", 0.0, 0.25, 0.01],
+		["gather", "shake", "Camera shake on hit", 0.0, 0.4, 0.01],
+		["gather", "chips", "Chips per hit", 0.0, 40.0, 1.0],
+		["gather", "fall_seconds", "Tree fall time (s)", 0.5, 4.0, 0.1],
+		["gather", "rest_seconds", "Fallen tree stays (s)", 0.0, 4.0, 0.1],
+	]],
 	["Stamina", [
 		["stamina", "max", "Stamina bar size", 50.0, 300.0, 5.0],
 		["stamina", "refill_per_second", "Refill per second", 5.0, 80.0, 1.0],
@@ -83,6 +97,8 @@ const SLOTS := [
 	["fall", "Falling down", ["random", "Down"]],
 	["get_up", "Getting up (from the back)", ["GetUp"]],
 	["get_up_front", "Getting up (from the knees)", ["GetUp"]],
+	["chop", "Chopping a tree", ["two_hand", "ChopSide", "Chop", "HammerSwing", "MineDown"]],
+	["mine", "Mining a rock", ["two_hand", "MineDown", "HammerSwing", "ChopSide", "Chop"]],
 ]
 const NAMES := {
 	"Idle": "Idle", "move/IdleB": "Idle B", "move/Breath": "Catching breath",
@@ -92,6 +108,9 @@ const NAMES := {
 	"move/GetUp": "Stand up", "move/GetUpFront": "Stand up from knees",
 	"move/GetUpB": "Stand up B", "move/GetUpC": "Stand up C",
 	"random": "Random (all 3 falls)",
+	"two_hand": "Two-hand swing (made for us)",
+	"move/ChopSide": "Side chop", "move/Chop": "Charged chop (kneels)",
+	"move/MineDown": "Overhead strike", "move/HammerSwing": "Hammer smash",
 }
 
 var panel := PanelContainer.new()
@@ -283,8 +302,8 @@ func choices(slot: String) -> Array[String]:
 			names.append("move/" + String(clip))
 		names.append("Idle")
 	for prefix in prefixes:
-		if prefix == "random":
-			found.append("random")
+		if prefix == "random" or prefix == "two_hand":
+			found.append(prefix)
 			continue
 		var group: Array[String] = []
 		for clip in names:
@@ -318,6 +337,11 @@ func preview(slot: String) -> void:
 	if not settler:
 		return
 	var clip := String(Feel.get_value("clips", slot))
+	if clip == "two_hand":
+		var player := settler.get_parent()
+		if player and player.has_method("play_gather"):
+			player.play_gather("stone_pick" if slot == "mine" else "stone_axe", player.global_position - player.global_transform.basis.z * 2.0)
+		return
 	if clip == "random":
 		clip = "move/Down1"
 	if not settler.has_clip(StringName(clip)):

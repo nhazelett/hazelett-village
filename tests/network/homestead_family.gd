@@ -120,7 +120,7 @@ func apply(command: Dictionary) -> void:
 			var id: String = command.ids[body.stable_id]
 			for i in 6:
 				NetTransport.gather(id)
-				await get_tree().create_timer(.75).timeout
+				await get_tree().create_timer(preload("res://world/gathering.gd").swing_ms() / 1000.0 + .05).timeout
 			extra["at"] = [body.position.x,body.position.z]
 		"forest_state":
 			extra = {"sites":NetTransport.gathering.sites,"stockpile":NetTransport.gathering.stockpile}

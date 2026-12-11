@@ -8,6 +8,8 @@ extends Node3D
 const Movement = preload("res://world/movement.gd")
 const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
+const TwoHandSwing = preload("res://world/two_hand_swing.gd")
+const TWO_HAND := &"two_hand" # feel.json clips.chop/mine value for the hand-built swings
 ## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
 ## source clips' root motion. Tuned in the practice yard.
 ## Keyed by slot: a clip picked in the feel lab borrows its slot's number, and
@@ -24,13 +26,26 @@ var _action_left := 0.0
 var _turn_left := 0.0
 var _last_yaw := 0.0
 var _downed := false
+var _hitstop_left := 0.0
+var _resume_scale := 1.0
+var _tool: Node3D
+var _tool_kind := ""
+var _tool_left := 0.0
 var _fall := &""
+var swing: TwoHandSwing
 @onready var _standing_transform: Transform3D = $Model.transform
 
 
 func _ready() -> void:
 	animation.add_animation_library(&"move", MOVE)
 	animation.play(&"Idle")
+	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
+	if skeleton.find_bone("LeftHand") >= 0:
+		swing = TwoHandSwing.new()
+		swing.name = "TwoHandSwing"
+		swing.settler = self
+		swing.active = false
+		skeleton.add_child(swing)
 	_last_yaw = global_rotation.y
 
 
@@ -48,15 +63,93 @@ func tint_clothing(color: Color) -> void:
 ## last `seconds`. Locomotion resumes when it ends, unless `hold` is true:
 ## then the last frame stays (lying down after move/Down1) until
 ## release_action() or the next play_action (move/GetUp).
-func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false) -> void:
+func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false, from := 0.0) -> void:
 	if not animation.has_animation(clip):
 		return
 	var length := animation.get_animation(clip).length
+	from = clampf(from, 0.0, length * 0.9)
 	action = clip
 	_action_left = INF if hold else seconds
 	animation.play(clip, blend)
-	animation.seek(0.0, true)
-	animation.speed_scale = length / maxf(seconds, 0.05)
+	animation.seek(from, true)
+	animation.speed_scale = (length - from) / maxf(seconds, 0.05)
+	_hitstop_left = 0.0
+
+
+## C2: freeze the pose for a moment at the hit (hit-stop), then carry on.
+func hit_stop(seconds: float) -> void:
+	if swing and action == TWO_HAND:
+		swing.freeze(seconds)
+	if seconds <= 0.0 or action == &"":
+		return
+	_resume_scale = animation.speed_scale if _hitstop_left <= 0.0 else _resume_scale
+	_hitstop_left = seconds
+	animation.speed_scale = 0.02
+
+
+## C2 round 2: swing `tool` with both hands (two_hand_swing.gd), standing in
+## the idle stance. Returns the seconds until it lands (0 if it can't).
+func play_two_hand(tool: String, seconds: float, hold: float) -> float:
+	if not swing or not has_clip(&"Idle"):
+		return 0.0
+	hold_tool("")
+	var contact := swing.start(tool, seconds, hold)
+	if contact <= 0.0:
+		return 0.0
+	play_action(&"Idle", seconds, 0.12)
+	action = TWO_HAND
+	return contact
+
+
+## C2: a tool (feel.json tools.<kind>) in the right hand while swinging.
+## kind "" puts it away.
+func hold_tool(kind: String, seconds := 0.0) -> void:
+	_tool_left = seconds
+	if kind == _tool_kind:
+		return
+	_tool_kind = kind
+	if _tool:
+		_tool.queue_free()
+		_tool = null
+	var spec: Variant = Feel.get_value("tools", kind)
+	if kind == "" or not (spec is Dictionary) or not ResourceLoader.exists(str(spec.model)):
+		return
+	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
+	if skeleton.find_bone("RightHand") < 0:
+		return
+	var hand := BoneAttachment3D.new()
+	hand.name = "ToolHand"
+	hand.bone_name = "RightHand"
+	skeleton.add_child(hand)
+	_tool = hand
+	hand.add_child(tool_mesh(spec))
+
+
+## The tool model laid along the hand: grip at the hand, head along +Y
+## before feel.json's "turn" (degrees) fits it to the hand bone.
+static func tool_mesh(spec: Dictionary) -> Node3D:
+	var model: Node3D = load(str(spec.model)).instantiate()
+	var box := AABB()
+	var first := true
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var part: AABB = mesh.transform * mesh.get_aabb()
+		box = part if first else box.merge(part)
+		first = false
+	var s := float(spec.length) / maxf(box.size.x, 0.001)
+	var head := 1.0 if float(spec.head) >= 0.0 else -1.0
+	var butt_x := box.get_center().x - head * box.size.x * 0.5
+	var grip := Vector3(butt_x + head * box.size.x * float(spec.grip), box.get_center().y, box.get_center().z)
+	var holder := Node3D.new()
+	holder.name = "Tool"
+	var turn: Array = spec.get("turn", [0, 0, 0])
+	holder.rotation_degrees = Vector3(turn[0], turn[1], turn[2])
+	var align := Node3D.new()
+	align.rotation.z = PI * 0.5 * head
+	holder.add_child(align)
+	align.add_child(model)
+	model.scale = Vector3.ONE * s
+	model.position = -grip * s
+	return holder
 
 
 func has_clip(clip: StringName) -> bool:
@@ -66,6 +159,8 @@ func has_clip(clip: StringName) -> bool:
 ## Let go of a held action; locomotion takes over on the next update.
 func release_action() -> void:
 	action = &""
+	if swing:
+		swing.stop()
 	_action_left = 0.0
 
 
@@ -110,6 +205,15 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 	var yaw := global_rotation.y
 	var turn_rate := angle_difference(_last_yaw, yaw) / maxf(delta, 0.001)
 	_last_yaw = yaw
+	if _hitstop_left > 0.0:
+		_hitstop_left -= delta
+		if _hitstop_left <= 0.0:
+			animation.speed_scale = _resume_scale
+		return
+	if _tool_kind != "":
+		_tool_left -= delta
+		if _tool_left <= 0.0:
+			hold_tool("")
 	if action != &"":
 		_action_left -= delta
 		if _action_left > 0.0:
@@ -118,6 +222,8 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 	if _downed:
 		return
 	var speed := Vector2(motion.x, motion.z).length()
+	if swing and speed > 0.4 and swing.swinging() and action != TWO_HAND:
+		swing.stop() # walking off puts the tool away
 	var next := locomotion_clip(speed, grounded, motion.y > 0.25)
 	# Turning on the spot: a small step turn instead of sliding round.
 	_turn_left -= delta

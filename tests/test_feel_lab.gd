@@ -67,7 +67,7 @@ func test_picked_clips_play_and_every_choice_exists() -> void:
 		assert_gt(options.size(), 1, "%s offers more than one move" % entry[0])
 		assert_eq(options[0], String(Feel.default_value("clips", entry[0])), "The game's pick comes first")
 		for clip in options:
-			assert_true(clip == "random" or visual.has_clip(StringName(clip)), "%s can play %s" % [entry[0], clip])
+			assert_true(clip in ["random", "two_hand"] or visual.has_clip(StringName(clip)), "%s can play %s" % [entry[0], clip])
 	assert_eq(visual.locomotion_clip(Movement.WALK, true, false), &"move/Jog")
 	Feel.set_value("clips", "jog", "move/JogB")
 	assert_eq(visual.locomotion_clip(Movement.WALK, true, false), &"move/JogB", "The picker swaps the running clip")

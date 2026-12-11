@@ -3,7 +3,7 @@ extends RefCounted
 const Events = preload("res://persistence/event_log.gd")
 const Registry = preload("res://world/world_registry.gd")
 const REACH := 2.75
-const SWING_MS := 650
+const SWING_MS := 1000 # matches feel.json gather.repeat_seconds
 const STARTER_TOOLS := {"pine":"stone_axe", "boulder":"stone_pick"}
 const TOOL_DAMAGE := {"stone_axe":1, "stone_pick":1}
 const MATERIAL := {"pine":"wood", "boulder":"stone"}
@@ -20,6 +20,12 @@ var play_seconds := 0.0
 var regrow_seconds := 1200.0
 var pickup_respawn_seconds := 600.0
 var _ready_at := {} # One cooldown per actor across both tools and all targets.
+const Feel = preload("res://world/feel.gd")
+
+
+## C2: time between swings (feel.json gather.repeat_seconds, feel lab).
+static func swing_ms() -> int:
+	return roundi(Feel.number("gather", "repeat_seconds", SWING_MS / 1000.0) * 1000.0)
 
 
 static func strength(record: Dictionary) -> int:
@@ -110,7 +116,7 @@ func apply_event(event: Dictionary, now_ms := -1) -> void:
 	else:
 		sites[event.target] = details.site
 		if now_ms >= 0 and details.has("tool"):
-			_ready_at[event.actor] = now_ms + SWING_MS
+			_ready_at[event.actor] = now_ms + swing_ms()
 	if details.has("material"):
 		stockpile[details.material] = int(details.total)
 
