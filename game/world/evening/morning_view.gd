@@ -14,6 +14,8 @@ var survey := Survey.new()
 var ribbon := Node3D.new()
 var scrapbook := Node3D.new()
 var watching := false
+## A19: while the local player talks with the Mayor he turns to face them.
+var face_target := Vector3.INF
 var skipped := false
 var _line := -1
 var _shown := false
@@ -131,6 +133,9 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 			var d := Town.mayor_at(town,clock+.2)-at
 			mayor.rotation.y = atan2(d.x,d.y)
 			clip = &"Walk"
+	if face_target.is_finite() and clip == &"Idle" and not acting:
+		mayor.rotation.y = atan2(face_target.x-mayor.position.x,face_target.z-mayor.position.z)
+	mayor.set_meta("seated",clip == &"Sit")
 	mayor.play(clip)
 	ribbon.visible = acting and t<8
 	scrapbook.visible = acting and t>=32 and t<40
