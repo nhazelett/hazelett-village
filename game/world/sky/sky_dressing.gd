@@ -13,6 +13,8 @@ static func materials() -> void:
 		return
 	mountains = ShaderMaterial.new()
 	mountains.shader = BACKDROP
+	mountains.set_shader_parameter("haze_near",220.0)
+	mountains.set_shader_parameter("haze_far",1250.0)
 	clouds = ShaderMaterial.new()
 	clouds.shader = BACKDROP
 	clouds.set_shader_parameter("haze_near",60.0)
@@ -35,9 +37,9 @@ func _process(delta: float) -> void:
 ## with ridged noise for crests and gullies, colored per facet by height and
 ## slope: forest on the low slopes, bare rock on steep faces, snow on high ground.
 const RANGES := [
-	{"inner": 92.0, "outer": 128.0, "peak": 20.0, "rows": 7, "cols": 150, "seed": 11, "snow": 2.0, "rock": .42},
-	{"inner": 140.0, "outer": 185.0, "peak": 46.0, "rows": 8, "cols": 170, "seed": 23, "snow": .78, "rock": .62},
-	{"inner": 200.0, "outer": 270.0, "peak": 96.0, "rows": 9, "cols": 190, "seed": 37, "snow": .55, "rock": .74},
+	{"inner": 466.0, "outer": 590.0, "peak": 90.0, "rows": 7, "cols": 150, "seed": 11, "snow": 2.0, "rock": .42},
+	{"inner": 615.0, "outer": 780.0, "peak": 180.0, "rows": 8, "cols": 170, "seed": 23, "snow": .78, "rock": .62},
+	{"inner": 805.0, "outer": 1080.0, "peak": 340.0, "rows": 9, "cols": 190, "seed": 37, "snow": .55, "rock": .74},
 ]
 const FOREST := [Color("#2f5038"), Color("#44683f")]
 const ROCK := [Color("#5f6378"), Color("#77798f")]
@@ -62,7 +64,7 @@ func _mountains(rng: RandomNumberGenerator) -> MeshInstance3D:
 		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 		noise.fractal_octaves = 4
-		noise.frequency = .018 * (1.0 if layer == 0 else .75 if layer == 1 else .55)
+		noise.frequency = .0044 * (1.0 if layer == 0 else .75 if layer == 1 else .55)
 		# A17: twice the detail and smooth shading, so the ranges read as real
 		# slopes behind the painted Meshy forest instead of paper facets.
 		var rows: int = cfg.rows * 2

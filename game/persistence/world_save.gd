@@ -6,7 +6,7 @@ const Movement = preload("res://world/movement.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Gathering = preload("res://world/gathering.gd")
 const Evening = preload("res://world/evening/first_evening.gd")
-const VERSION := 12
+const VERSION := 13
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -70,6 +70,10 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 		document.missions["town"] = Evening.Morning.fresh()
 	if from_version<11 and Registry.valid_changes(document.get("object_changes")):
 		document.terrain_pins = Movement.Ground.legacy_pins(document.object_changes)
+	if from_version<13 and Registry.valid_changes(document.get("object_changes")) and document.get("terrain_pins",{}) is Dictionary:
+		var preserved: Dictionary = document.get("terrain_pins",{})
+		Movement.Ground.preserve_foundations(preserved,document.object_changes)
+		document.terrain_pins = preserved
 	document["schema_version"] = VERSION
 	return document
 
@@ -126,6 +130,8 @@ func _read(path: String) -> Dictionary:
 	if not Gathering.valid(data.get("gathering")):
 		result.error = "invalid gathering layer"
 		return result
+	if int(version)<13:
+		Evening.Morning.grow_claims(data.missions.town)
 	result.data = data
 	return result
 

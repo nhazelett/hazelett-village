@@ -22,12 +22,22 @@ var _object_batch := {}
 var _trunk := CylinderShape3D.new()
 var _rocks: Array[Shape3D] = []
 var _suppressed := {}
+const ForestMeshes = preload("res://world/forest_meshes.gd")
+const CHUNK := 32.0
+var _far_mesh: Mesh
+var _far_batches := {}
+var _wild_cells := {}
+var _wild_membership := {}
+var _active := {}
+var _clearance: Registry.Fixtures.Clearance
+var _poll := 0.0
 var _target := ""
 var _solid := {} # batch key -> the model's own material (selected and falling trees)
 var _outline := ShaderMaterial.new()
 
 
 func _ready() -> void:
+	_far_mesh = ForestMeshes.pine(18)
 	add_child(footings)
 	add_child(_effects)
 	_trunk.height = 6.9
@@ -56,15 +66,75 @@ func _batch(key: String, mesh: Mesh) -> void:
 	add_child(batch)
 
 
+func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x/CHUNK),floori(p.z/CHUNK))
+
+func _resource_batch(kind: String, cell: Vector2i) -> String:
+	var key := "%s/%d/%d"%[kind,cell.x,cell.y]
+	if _batches.has(key):
+		return key
+	_batch(key,_batches[kind].mesh)
+	var near_view := get_child(-1) as MultiMeshInstance3D
+	near_view.visibility_range_end = 58.0
+	near_view.visibility_range_end_margin = 3
+	if kind.begins_with("pine"):
+		var far_view := MultiMeshInstance3D.new()
+		far_view.multimesh = MultiMesh.new()
+		far_view.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		far_view.multimesh.mesh = _far_mesh
+		far_view.visibility_range_begin = 58.0
+		far_view.visibility_range_end = 242.0
+		far_view.visibility_range_begin_margin = 3
+		far_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_far_batches[key] = far_view.multimesh
+		add_child(far_view)
+	return key
+
+func _process(delta: float) -> void:
+	if not _registry or _wild_cells.is_empty():
+		return
+	_poll -= delta
+	if _poll>0:
+		return
+	_poll = .20
+	var wanted := {}
+	for body in NetTransport._bodies.values():
+		var center := _cell(body.position)
+		for dx in range(-1,2):
+			for dz in range(-1,2):
+				var cell := center+Vector2i(dx,dz)
+				if _wild_cells.has(cell):
+					wanted[cell] = true
+	if wanted == _active:
+		return
+	var before := _active
+	_active = wanted
+	for cell: Vector2i in before:
+		if not wanted.has(cell):
+			for id: String in _wild_cells[cell]:
+				var old := get_node_or_null(NodePath(id))
+				if old:
+					remove_child(old)
+					old.queue_free()
+	for cell: Vector2i in wanted:
+		if not before.has(cell):
+			for id: String in _wild_cells[cell]:
+				_place(id,_registry.objects[id])
+
 func _refresh(key: String) -> void:
 	var data: Dictionary = _transforms[key]
 	var mesh: MultiMesh = _batches[key]
 	mesh.instance_count = data.size() - int(data.has(_target))
+	var distant: MultiMesh = _far_batches.get(key)
+	if distant:
+		distant.instance_count = mesh.instance_count
 	var index := 0
 	for id: String in data:
 		if id == _target:
 			continue
 		mesh.set_instance_transform(index, data[id])
+		if distant:
+			distant.set_instance_transform(index,data[id])
 		index += 1
 
 
@@ -84,15 +154,21 @@ func display(registry: Registry, gathering: Gathering = null) -> void:
 	for key in _transforms:
 		_transforms[key].clear()
 	_object_batch.clear()
+	_wild_membership.clear()
+	_wild_cells.clear()
+	_active.clear()
 	_suppressed.clear()
 	_joint_batches.clear()
 	_joinery = Joinery.new()
 	for id: String in registry.objects:
 		_joinery.add_wall(id, registry.objects[id])
 	footings.reset()
+	_clearance = Registry.Fixtures.clearance(registry)
 	for id: String in registry.objects:
 		_place(id, registry.objects[id])
-		footings.update_piece(id,registry.objects[id],registry)
+		if registry.objects[id].kind=="building":
+			footings.update_piece(id,registry.objects[id],registry)
+	_clearance = null
 	footings.flush()
 	for socket: Vector4i in _joinery.sockets:
 		_draw_join(socket, {})
@@ -129,9 +205,18 @@ func _place(id: String, record: Dictionary) -> void:
 	var at: Array = record.pos
 	var placement := Transform3D(Registry.Build.basis_for(record).scaled(Vector3.ONE * record.scale), Vector3(at[0], at[1], at[2]))
 	var node: Node3D
-	if _registry.Fixtures.resource_blocked(_registry,record):
+	var wild: bool = id.begins_with("wild-") and record.kind in _registry.Fixtures.NATURAL
+	var cell := _cell(placement.origin)
+	var nearby: bool = not wild or _active.has(cell)
+	if wild and not _wild_membership.has(id):
+		_wild_membership[id] = cell
+		if not _wild_cells.has(cell):
+			_wild_cells[cell] = {}
+		_wild_cells[cell][id] = true
+	if _registry.Fixtures.resource_blocked(_registry,record,_clearance):
 		_suppressed[id] = true
-		_mount(Node3D.new(),id,record,placement)
+		if nearby:
+			_mount(Node3D.new(),id,record,placement)
 		return
 	_suppressed.erase(id)
 	var site := _gathering.site_for(id, record)
@@ -146,6 +231,8 @@ func _place(id: String, record: Dictionary) -> void:
 		"crate":
 			node = Crate.instantiate()
 		"loose_stone", "fallen_stick":
+			if not nearby:
+				return
 			node = Node3D.new()
 			if not site.has("regrow_at"):
 				Effects.loose_item(node, record.kind)
@@ -153,6 +240,12 @@ func _place(id: String, record: Dictionary) -> void:
 			var pine: bool = record.kind == "pine"
 			var rock_look := Nature.rock_variant(id)
 			var key := "pine%d" % int(record.variant) if pine else "boulder%d" % rock_look
+			key = _resource_batch(key,cell)
+			if site.is_empty():
+				_object_batch[id] = key
+				_transforms[key][id] = placement
+			if not nearby:
+				return
 			if site.has("regrow_at"):
 				node = Effects.stump() if pine else Node3D.new()
 				_mount(node, id, record, placement)
@@ -164,10 +257,7 @@ func _place(id: String, record: Dictionary) -> void:
 			if pine:
 				hit.position.y = 3.45
 			body.add_child(hit)
-			if site.is_empty():
-				_object_batch[id] = key
-				_transforms[key][id] = placement
-			else:
+			if not site.is_empty():
 				var view := Effects.instance(body, _batches[key].mesh)
 				view.name = "HarvestMesh"
 				if not pine:
@@ -245,7 +335,10 @@ func _style_target(id: String, selected: bool) -> void:
 func on_gather(event: Dictionary) -> void:
 	var id: String = event.target
 	var record: Dictionary = _registry.objects[id]
-	var old: Node3D = get_node(NodePath(id))
+	var old := get_node_or_null(NodePath(id)) as Node3D
+	if not old:
+		_replace(id,record)
+		return
 	var placement := old.transform
 	_replace(id, record)
 	if event.verb == "resource_regrown":
@@ -302,13 +395,21 @@ func on_event(event: Dictionary) -> void:
 				forest.refresh_scatter(_registry,previous)
 
 func refresh_resources(ids: Array) -> void:
+	if ids.size()>64:
+		_clearance = Registry.Fixtures.clearance(_registry)
 	for id: String in ids:
 		var record: Dictionary = _registry.objects.get(id,{})
-		if record.get("kind") in Registry.Fixtures.NATURAL and _suppressed.has(id) != Registry.Fixtures.resource_blocked(_registry,record):
+		if record.get("kind") in Registry.Fixtures.NATURAL and _suppressed.has(id) != Registry.Fixtures.resource_blocked(_registry,record,_clearance):
 			_replace(id,record)
+
+	_clearance = null
 
 func _replace(id: String, record: Dictionary) -> void:
 	var dirty := {}
+	if _wild_membership.has(id):
+		var cell: Vector2i = _wild_membership[id]
+		_wild_cells[cell].erase(id)
+		_wild_membership.erase(id)
 	var changed_sockets := {}
 	for socket: Vector4i in _joinery.wall_ends.get(id, []):
 		changed_sockets[socket] = true

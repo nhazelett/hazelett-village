@@ -1,6 +1,8 @@
 extends RefCounted
 ## One link, both directions. Each 20 Hz update carries a sequence number, send time and
 ## an echo of the latest incoming timestamp with the receiver's time spent holding it.
+const REPORT_INTERVAL_MS := 10000
+var _next_report: int
 var _sent := 0
 var _last_sequence := 0
 var _remote_stamp := -1
@@ -12,6 +14,17 @@ var missing := 0
 var corrections := 0
 var samples := 0
 var rtt_sum_ms := 0
+
+
+func _init(connected_ms := Time.get_ticks_msec()) -> void:
+	_next_report = connected_ms + REPORT_INTERVAL_MS
+
+
+func interval_report(id: int, now: int) -> String:
+	if now < _next_report:
+		return ""
+	_next_report = now + REPORT_INTERVAL_MS
+	return report(id)
 
 
 func header(now: int) -> PackedInt64Array:

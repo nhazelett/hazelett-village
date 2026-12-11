@@ -194,6 +194,7 @@ func run_internet() -> bool:
 		while OS.is_process_running(children[index]) and Time.get_ticks_msec() < until:
 			await create_timer(0.1).timeout
 		if OS.is_process_running(children[index]) or OS.get_process_exit_code(children[index]) != 0:
+			print("Guest process ", index, " did not exit cleanly after the host left.")
 			return stop_children()
 	return copy_internet_logs() and verify_internet_logs(all_players)
 
@@ -243,12 +244,17 @@ func verify_internet_logs(slots: Array) -> bool:
 	for slot in slots:
 		var contents := FileAccess.get_file_as_string(output.path_join("instance-%d.log" % slot))
 		if not contents.contains("Internet shim enabled: RTT=150ms") or contents.contains("[ERROR]") or contents.contains("Rejected move") or contents.contains("RPC correct_move"):
+			print("Instance ", slot, " shim active: ", contents.contains("Internet shim enabled: RTT=150ms"))
+			for line in contents.split("\n"):
+				if line.contains("[ERROR]") or line.contains("Rejected move") or line.contains("RPC correct_move"):
+					print(line)
 			return false
 		# Only count the uninterrupted four-player run, before intentional disconnects.
 		var measured := contents.get_slice("Probe converged", 0)
 		var windows := {}
 		for row in pattern.search_all(measured):
 			if row.get_string(2).to_int() != 0 or row.get_string(5).to_int() <= 0:
+				print("Instance ", slot, " failed a link window: ", row.get_string())
 				return false
 			var peer := row.get_string(1)
 			windows[peer] = windows.get(peer, 0) + 1

@@ -8,16 +8,16 @@
   "bounds": [
     {
       "id": "first",
-      "radius": 40,
+      "radius": 104,
       "count": 12,
-      "side": 12,
+      "side": 24,
       "stone": "clearing"
     },
     {
       "id": "outer",
-      "radius": 55,
+      "radius": 140,
       "count": 16,
-      "side": 10,
+      "side": 24,
       "stone": "outer-boundary"
     }
   ],
@@ -125,39 +125,57 @@
   "speech": [
     [
       0,
-      "I'm up! I'm up. Is it morning? It's morning. Hello! Oh, hello!"
+      "I'm up! I'm up. Is it morning? It's morning. Hello! Oh, hello!",
+      "happy",
+      "Wave"
     ],
     [
       6,
-      "Friends. My name is Barnaby Hale, and I am, as of about thirty seconds ago, very wide awake."
+      "Friends. My name is Barnaby Hale, and I am, as of about thirty seconds ago, very wide awake.",
+      "",
+      "Talk"
     ],
     [
       12,
-      "When Bramble wrote me, he said there was a family out here worth building a town for. Now, Bramble once called a thunderstorm 'a bit of weather,' so I figured I'd better come see for myself."
+      "When Bramble wrote me, he said there was a family out here worth building a town for. Now, Bramble once called a thunderstorm 'a bit of weather,' so I figured I'd better come see for myself.",
+      "",
+      "Talk"
     ],
     [
       21,
-      "And look at this. A cabin. A garden, which, in my experience, is how every good town starts. Lanterns on the road, which is how I got here without driving into a pond."
+      "And look at this. A cabin. A garden, which, in my experience, is how every good town starts. Lanterns on the road, which is how I got here without driving into a pond.",
+      "",
+      "Point"
     ],
     [
       30,
-      "I hear {first_wood} brought in the very first log. And {lamplighter} lit the last lantern that brought us home. I'm going to remember that. I'm going to write it down, actually."
+      "I hear {first_wood} brought in the very first log. And {lamplighter} lit the last lantern that brought us home. I'm going to remember that. I'm going to write it down, actually.",
+      "",
+      "Proud"
     ],
     [
       37,
-      "Hang on, this pen is a turnip."
+      "Hang on, this pen is a turnip.",
+      "happy",
+      "Laugh"
     ],
     [
       40,
-      "Here's what I believe. A town isn't buildings. It's people who decide to stay. And you stayed."
+      "Here's what I believe. A town isn't buildings. It's people who decide to stay. And you stayed.",
+      "happy",
+      "Talk"
     ],
     [
       45,
-      "So. If you'll have me, I'd like to help. I've got a wagon full of bunting, a lot of opinions about flowerboxes, and one very good idea: every one of you deserves a place to call your own."
+      "So. If you'll have me, I'd like to help. I've got a wagon full of bunting, a lot of opinions about flowerboxes, and one very good idea: every one of you deserves a place to call your own.",
+      "",
+      "Talk"
     ],
     [
       52,
-      "Pick a spot. Any spot. Well, not the middle, I've got plans for the middle. But anywhere else! Plant your flag, and it's yours."
+      "Pick a spot. Any spot. Well, not the middle, I've got plans for the middle. But anywhere else! Plant your flag, and it's yours.",
+      "happy",
+      "Point"
     ]
   ],
   "idle": [

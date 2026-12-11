@@ -43,7 +43,8 @@ func accept(next: Vector3, angle: float, now_ms: int, missed := 0, sent_ms := -1
 	_last_ms = now_ms
 	# Credit longer silences only when the movement stream skipped updates and host time elapsed.
 	var window := minf(MAX_SAMPLE_WINDOW, JITTER_WINDOW + minf(elapsed, missed * SEND_INTERVAL))
-	_horizontal_credit = minf(_horizontal_credit + elapsed * HORIZONTAL_LIMIT, HORIZONTAL_LIMIT * window)
+	var limit := HORIZONTAL_LIMIT * Movement.surface_speed(position)
+	_horizontal_credit = minf(_horizontal_credit + elapsed * limit, limit * window)
 	_vertical_credit = minf(_vertical_credit + elapsed * VERTICAL_LIMIT, VERTICAL_LIMIT * window)
 	if not next.is_finite() or not is_finite(angle):
 		return false

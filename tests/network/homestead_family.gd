@@ -90,6 +90,31 @@ func apply(command: Dictionary) -> void:
 		"talk":
 			if command.targets.has(body.stable_id):
 				NetTransport.converse(command.targets[body.stable_id])
+		"forest_targets":
+			var wild: bool = command.wild
+			var targets := {}
+			for occupant in int(command.count):
+				var angle := TAU*occupant/float(command.count)
+				var aim := Vector2.RIGHT.rotated(angle)*(225.0 if wild else 30.0)
+				var closest := INF
+				for id: String in NetTransport.registry.objects:
+					var tree: Dictionary = NetTransport.registry.objects[id]
+					if tree.kind!="pine" or id.begins_with("wild-")!=wild or NetTransport.gathering.blocked(tree):
+						continue
+					var pos := Vector2(tree.pos[0],tree.pos[2])
+					var distance := pos.distance_squared_to(aim)
+					if distance<closest:
+						closest = distance
+						targets["local-%d"%(occupant+1)] = {"id":id,"position":[pos.x+1.4,pos.y]}
+			extra = targets
+		"chop":
+			var id: String = command.ids[body.stable_id]
+			for i in 6:
+				NetTransport.gather(id)
+				await get_tree().create_timer(.75).timeout
+			extra["at"] = [body.position.x,body.position.z]
+		"forest_state":
+			extra = {"sites":NetTransport.gathering.sites,"stockpile":NetTransport.gathering.stockpile}
 		"garden_start":
 			if seat==1:
 				NetTransport.evening.data.index = 2

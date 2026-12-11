@@ -102,6 +102,13 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	var claimed := {}
 	for c: Dictionary in town.claims.values():
 		claimed[c.id] = true
+		var deed := Town.rect(c.rect)
+		# Low corner stakes show the full buildable footprint from the mailbox.
+		for corner: Vector2 in [deed.position,Vector2(deed.end.x,deed.position.y),deed.end,Vector2(deed.position.x,deed.end.y)]:
+			var foot := Town.ground(corner)
+			var tip := foot+Vector3.UP*.72
+			_stick(foot,tip,.13,"916d4a")
+			_stick(tip,tip+Vector3.UP*.11,.15,"e1bd7d")
 		var marker := Fit.fit(load(MARKER),1.4)
 		_canvas.add_child(marker)
 		var place := Town.marker(c.rect)

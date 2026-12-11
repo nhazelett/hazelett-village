@@ -362,6 +362,10 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	var close_fit := solids(plan, true)
 	for box in volumes:
 		var error := zone(box)
+		if error == "Build in the village" and registry.town.get("claims",{}).has(actor):
+			var deed: Array = registry.town.claims[actor].rect
+			if box.position.x>=deed[0] and box.position.z>=deed[1] and box.end.x<=deed[2] and box.end.z<=deed[3]:
+				error = ""
 		if error != "" and not (road_lantern and plan.piece == "lantern" and error == "Build in the village"):
 			return error
 	for id: String in registry.nearby(p):
