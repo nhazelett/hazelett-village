@@ -28,13 +28,17 @@ const SECTIONS := [
 		["sidestep", "anim_seconds", "Animation length (s)", 0.2, 1.5, 0.05],
 		["sidestep", "safe_seconds", "Can't be hit for (s)", 0.0, 0.8, 0.01],
 		["sidestep", "cooldown", "Wait before the next (s)", 0.0, 1.0, 0.02],
+		["sidestep", "lift", "Lift off the ground (m)", 0.0, 1.2, 0.02],
+		["sidestep", "air_seconds", "Time in the air (s)", 0.1, 1.0, 0.02],
 	]],
-	["Roll (Shift + C)", [
+	["Roll (Shift+Ctrl, or Shift+C)", [
 		["roll", "metres", "Distance (m)", 1.0, 7.0, 0.1],
 		["roll", "seconds", "Time it takes (s)", 0.2, 1.2, 0.01],
 		["roll", "anim_seconds", "Animation length (s)", 0.3, 2.0, 0.05],
 		["roll", "safe_seconds", "Can't be hit for (s)", 0.0, 1.0, 0.01],
 		["roll", "cooldown", "Wait before the next (s)", 0.0, 1.0, 0.02],
+		["roll", "lift", "Lift off the ground (m)", 0.0, 1.2, 0.02],
+		["roll", "air_seconds", "Time in the air (s)", 0.1, 1.0, 0.02],
 	]],
 	["Chopping and mining", [
 		["gather", "repeat_seconds", "Time between swings (s)", 0.4, 2.5, 0.05],
@@ -78,7 +82,7 @@ const SECTIONS := [
 	]],
 	["Camera", [
 		["camera", "distance", "Distance behind you (m)", 2.5, 9.0, 0.1],
-		["camera", "shoulder", "Over the shoulder (m)", -1.2, 1.2, 0.02],
+		["camera", "shoulder", "Over the shoulder (m)", -3.0, 3.0, 0.02],
 		["camera", "height", "Height (m)", 0.2, 1.4, 0.02],
 		["camera", "fov", "Field of view", 45.0, 95.0, 1.0],
 	]],
@@ -145,7 +149,7 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", Style.GOLD)
 	column.add_child(title)
 	var note := Label.new()
-	note.text = "Changes work right away. Keep moving (WASD, C to dodge) while you tune. F7 closes."
+	note.text = "Changes work right away. Keep moving (WASD, Shift+Ctrl or C to dodge) while you tune. F7 closes."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Style.MUTED)
 	column.add_child(note)
