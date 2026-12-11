@@ -1,0 +1,322 @@
+extends SkeletonModifier3D
+## C4 Combo Studio (Nick's idea, 2026-12-11). A combo is a list of beats: the
+## moments a hit lands, timed from Nick's own clicks. Each beat holds a body
+## pose made with sliders (waist, arms, crouch, feet tucked) plus whole-body
+## travel, jump height and spins on any axis. This modifier blends the beats
+## on the settler's skeleton, so the same data drives the studio preview and,
+## later, the real attacks on LMB / RMB / the spell button.
+##
+## Combo data: res://world/data/combos.json (the game's), overridden by name
+## from user://combos.json (what Nick saved in the studio; Claude copies it in).
+##
+## Space: the settler's own (+Z forward, +X their left, +Y up).
+
+const DATA := "res://world/data/combos.json"
+static var user_path := "user://combos.json"
+const TYPES := ["swing", "heavy", "spell", "dodge"]
+## [key, label, min, max, step]. Angles in degrees, distances in metres,
+## spins in whole turns (3 = three full spins by that beat).
+const PARAMS := [
+	["Body", [
+		["twist", "Waist twist (left +)", -120.0, 120.0, 1.0],
+		["bend", "Bend forward", -45.0, 80.0, 1.0],
+		["lean", "Lean sideways (left +)", -45.0, 45.0, 1.0],
+		["crouch", "Crouch (m)", 0.0, 0.6, 0.01],
+		["tuck", "Pull feet up (m, in the air)", 0.0, 0.6, 0.01],
+		["head", "Head turn (left +)", -70.0, 70.0, 1.0],
+	]],
+	["Right arm (weapon)", [
+		["r_lift", "Lift out to the side", -20.0, 180.0, 1.0],
+		["r_reach", "Swing forward (180 = overhead)", -60.0, 200.0, 1.0],
+		["r_elbow", "Elbow bend", 0.0, 150.0, 1.0],
+	]],
+	["Left arm", [
+		["l_lift", "Lift out to the side", -20.0, 180.0, 1.0],
+		["l_reach", "Swing forward (180 = overhead)", -60.0, 200.0, 1.0],
+		["l_elbow", "Elbow bend", 0.0, 150.0, 1.0],
+	]],
+	["Whole body", [
+		["height", "Jump height (m)", 0.0, 3.0, 0.05],
+		["forward", "Travel forward (m)", -4.0, 8.0, 0.05],
+		["side", "Travel sideways (m, left +)", -6.0, 6.0, 0.05],
+		["spin_y", "Spin round (turns)", -5.0, 5.0, 0.05],
+		["spin_x", "Flip forward (turns)", -3.0, 3.0, 0.05],
+		["spin_z", "Cartwheel (turns)", -3.0, 3.0, 0.05],
+	]],
+]
+const SPINS := ["spin_y", "spin_x", "spin_z"]
+const KEEP := ["forward", "side"] # travel stays where the combo ended
+const SPINE := [["Hips", 0.25], ["Spine", 0.25], ["Chest", 0.25], ["UpperChest", 0.25]]
+const PIVOT := Vector3(0, 1.0, 0) # spins turn round the middle of the body
+
+var model: Node3D # the node to move for travel, height and spins
+var base := Transform3D() # model's standing transform
+var combo: Dictionary = {}
+var time := 0.0
+var speed := 1.0
+var playing := false
+var frozen := false # studio: hold the pose at `time`
+
+
+static func keys() -> Array:
+	var out := []
+	for group in PARAMS:
+		for spec in group[1]:
+			out.append(spec[0])
+	return out
+
+
+static func neutral() -> Dictionary:
+	var pose := {}
+	for key in keys():
+		pose[key] = 0.0
+	return pose
+
+
+static func new_beat(at: float) -> Dictionary:
+	return {"at": at, "type": "swing", "hit": true, "pose": neutral()}
+
+
+## Every combo the game knows: the shipped file, then Nick's saved ones on top.
+static func load_all() -> Array:
+	var by_name := {}
+	var order := []
+	for path in [DATA, user_path]:
+		if not FileAccess.file_exists(path):
+			continue
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not (parsed is Dictionary):
+			continue
+		for item: Dictionary in parsed.get("combos", []):
+			var name := str(item.get("name", "Combo"))
+			if not by_name.has(name):
+				order.append(name)
+			by_name[name] = tidy(item)
+	var out := []
+	for name in order:
+		out.append(by_name[name])
+	return out
+
+
+## Fill missing fields so older or hand-written combos always work.
+static func tidy(item: Dictionary) -> Dictionary:
+	var out := item.duplicate(true)
+	out["name"] = str(out.get("name", "Combo"))
+	out["recover"] = float(out.get("recover", 0.45))
+	var beats := []
+	for beat: Dictionary in out.get("beats", []):
+		var b := new_beat(float(beat.get("at", 0.0)))
+		b.type = str(beat.get("type", "swing")) if str(beat.get("type", "swing")) in TYPES else "swing"
+		b.hit = bool(beat.get("hit", true))
+		var pose: Dictionary = beat.get("pose", {})
+		for key in keys():
+			b.pose[key] = float(pose.get(key, 0.0))
+		beats.append(b)
+	beats.sort_custom(func(a, b): return float(a.at) < float(b.at))
+	out["beats"] = beats
+	return out
+
+
+## Save Nick's combos (and a dated copy next to it, like the feel lab).
+static func save_all(combos: Array) -> String:
+	var text := JSON.stringify({"combos": combos}, "\t")
+	var file := FileAccess.open(user_path, FileAccess.WRITE)
+	if not file:
+		return ""
+	file.store_string(text)
+	file.close()
+	var folder := user_path.get_base_dir().path_join("combos")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	var copy := FileAccess.open(folder.path_join("combos_%s.json" % stamp), FileAccess.WRITE)
+	if copy:
+		copy.store_string(text)
+	return ProjectSettings.globalize_path(user_path)
+
+
+static func length_of(item: Dictionary) -> float:
+	var beats: Array = item.get("beats", [])
+	if beats.is_empty():
+		return 0.0
+	return float(beats[-1].at) + float(item.get("recover", 0.45))
+
+
+## The body's pose at time t (seconds from the start of the combo). Starts and
+## ends standing; jumps land; spins end on whole turns; travel is kept.
+static func sample(item: Dictionary, t: float) -> Dictionary:
+	var beats: Array = item.get("beats", [])
+	if beats.is_empty():
+		return neutral()
+	var frames := []
+	if float(beats[0].at) > 0.001:
+		frames.append({"at": 0.0, "pose": neutral()})
+	for beat in beats:
+		frames.append(beat)
+	var last: Dictionary = beats[-1].pose
+	var rest := neutral()
+	for key in KEEP:
+		rest[key] = last[key]
+	for key in SPINS:
+		rest[key] = round(float(last[key]))
+	frames.append({"at": float(beats[-1].at) + float(item.get("recover", 0.45)), "pose": rest})
+	var a: Dictionary = frames[0]
+	var b: Dictionary = a
+	for i in range(1, frames.size()):
+		b = frames[i]
+		if t <= float(b.at):
+			break
+		a = b
+	var span := float(b.at) - float(a.at)
+	var f := 1.0 if span <= 0.0 else clampf((t - float(a.at)) / span, 0.0, 1.0)
+	var smooth := f * f * (3.0 - 2.0 * f)
+	var pose := {}
+	for key in keys():
+		var from := float(a.pose.get(key, 0.0))
+		var to := float(b.pose.get(key, 0.0))
+		# Spins and travel keep an even speed through a beat; the body eases.
+		var g := f if key in SPINS or key in KEEP else smooth
+		if key == "height":
+			# A jump arcs: up fast, hang, come down.
+			g = sin(f * PI * 0.5) if to > from else 1.0 - cos(f * PI * 0.5)
+		pose[key] = lerpf(from, to, g)
+	return pose
+
+
+func play(item: Dictionary, play_speed := 1.0) -> void:
+	combo = item
+	time = 0.0
+	speed = play_speed
+	playing = true
+	frozen = false
+	active = true
+
+
+func hold(item: Dictionary, at: float) -> void:
+	combo = item
+	time = at
+	playing = false
+	frozen = true
+	active = true
+
+
+func stop() -> void:
+	playing = false
+	frozen = false
+	active = false
+	if is_instance_valid(model):
+		model.transform = base
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	if combo.is_empty() or not (playing or frozen):
+		return
+	if playing:
+		time += delta * speed
+		if time >= length_of(combo):
+			apply(sample(combo, length_of(combo)))
+			stop()
+			return
+	apply(sample(combo, time))
+
+
+## Put the skeleton (and the model, for travel/jumps/spins) into `pose`.
+func apply(pose: Dictionary) -> void:
+	var sk := get_skeleton()
+	if not sk:
+		return
+	# The settler's own space is the model's parent (the model itself may be
+	# turned round to face forward).
+	var space: Node3D = model.get_parent() if is_instance_valid(model) else sk
+	# Character space -> skeleton space (rotation only).
+	var to_skel := (space.global_transform.affine_inverse() * sk.global_transform).basis.inverse().orthonormalized()
+	# Feet stay planted while the hips crouch; tucked feet lift toward the hips.
+	var feet := {}
+	for side in ["Left", "Right"]:
+		var foot := sk.find_bone(side + "Foot")
+		if foot >= 0:
+			feet[side] = sk.get_bone_global_pose(foot)
+	var hips := sk.find_bone("Hips")
+	if hips >= 0 and float(pose.crouch) > 0.0:
+		var g := sk.get_bone_global_pose(hips)
+		sk.set_bone_global_pose(hips, Transform3D(g.basis, g.origin + to_skel * Vector3(0, -float(pose.crouch), 0)))
+	var turn := Basis(Vector3.UP, deg_to_rad(float(pose.twist))) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend))) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean)))
+	for entry in SPINE:
+		var bone := sk.find_bone(entry[0])
+		if bone < 0:
+			continue
+		var share: float = entry[1]
+		var r := Basis(Vector3.UP, deg_to_rad(float(pose.twist) * share)) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend) * share)) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean) * share))
+		var g := sk.get_bone_global_pose(bone)
+		sk.set_bone_global_pose(bone, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
+	for side in feet:
+		var target: Vector3 = feet[side].origin + to_skel * Vector3(0, float(pose.tuck), float(pose.tuck) * 0.3)
+		var knee := to_skel * Vector3(0.2 if side == "Left" else -0.2, 0, 1)
+		_two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot", target, knee)
+	# Arms: aim the upper arm, then bend the elbow. Angles are in the body's
+	# space, so they ride along with the waist twist.
+	for side in ["Right", "Left"]:
+		var p := "r_" if side == "Right" else "l_"
+		var out_sign := -1.0 if side == "Right" else 1.0
+		var upper := turn * (Basis(Vector3.RIGHT, -deg_to_rad(float(pose[p + "reach"]))) * Basis(Vector3.BACK, out_sign * deg_to_rad(float(pose[p + "lift"]))) * Vector3.DOWN)
+		# The elbow folds the forearm toward the front of the chest.
+		var toward := turn * Vector3(-out_sign * 0.6, 0.4, 1.0)
+		var perp := toward - upper * upper.dot(toward)
+		if perp.length_squared() < 0.0001:
+			perp = turn * Vector3.UP
+		perp = perp.normalized()
+		var bend := deg_to_rad(float(pose[p + "elbow"]))
+		var fore := upper * cos(bend) + perp * sin(bend)
+		_aim(sk, side + "UpperArm", side + "LowerArm", to_skel * upper)
+		_aim(sk, side + "LowerArm", side + "Hand", to_skel * fore)
+	var neck := sk.find_bone("Head")
+	if neck >= 0:
+		var g := sk.get_bone_global_pose(neck)
+		var r := Basis(Vector3.UP, deg_to_rad(float(pose.head)))
+		sk.set_bone_global_pose(neck, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
+	if is_instance_valid(model):
+		var spin := Basis(Vector3.UP, float(pose.spin_y) * TAU) * Basis(Vector3.RIGHT, float(pose.spin_x) * TAU) * Basis(Vector3.BACK, float(pose.spin_z) * TAU)
+		var move := Vector3(float(pose.side), float(pose.height), float(pose.forward))
+		var origin := base.origin + move + PIVOT - spin * PIVOT
+		model.transform = Transform3D(spin * base.basis, origin)
+
+
+func _aim(sk: Skeleton3D, bone_name: String, child_name: String, direction: Vector3) -> void:
+	var bone := sk.find_bone(bone_name)
+	var child := sk.find_bone(child_name)
+	if bone < 0 or child < 0 or direction.length_squared() < 0.0001:
+		return
+	var g := sk.get_bone_global_pose(bone)
+	var now := (sk.get_bone_global_pose(child).origin - g.origin).normalized()
+	var q := Quaternion(now, direction.normalized())
+	sk.set_bone_global_pose(bone, Transform3D(Basis(q) * g.basis, g.origin))
+
+
+func _two_bone(sk: Skeleton3D, upper_name: String, lower_name: String, end_name: String, target: Vector3, pole: Vector3) -> void:
+	var upper := sk.find_bone(upper_name)
+	var lower := sk.find_bone(lower_name)
+	var end := sk.find_bone(end_name)
+	if upper < 0 or lower < 0 or end < 0:
+		return
+	var gu := sk.get_bone_global_pose(upper)
+	var gl := sk.get_bone_global_pose(lower)
+	var ge := sk.get_bone_global_pose(end)
+	var s := gu.origin
+	var a := s.distance_to(gl.origin)
+	var b := gl.origin.distance_to(ge.origin)
+	var to := target - s
+	var d := clampf(to.length(), absf(a - b) + 0.01, a + b - 0.002)
+	var u := to.normalized()
+	var v := pole - u * pole.dot(u)
+	if v.length_squared() < 0.0001:
+		v = u.cross(Vector3.RIGHT)
+	v = v.normalized()
+	var cos_a := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+	var middle := s + (u * cos_a + v * sqrt(1.0 - cos_a * cos_a)) * a
+	var tip := s + u * d
+	var q1 := Quaternion((gl.origin - s).normalized(), (middle - s).normalized())
+	sk.set_bone_global_pose(upper, Transform3D(Basis(q1) * gu.basis, s))
+	gl = sk.get_bone_global_pose(lower)
+	ge = sk.get_bone_global_pose(end)
+	var q2 := Quaternion((ge.origin - gl.origin).normalized(), (tip - gl.origin).normalized())
+	sk.set_bone_global_pose(lower, Transform3D(Basis(q2) * gl.basis, gl.origin))
+	sk.set_bone_global_pose(end, Transform3D(ge.basis, sk.get_bone_global_pose(end).origin))
