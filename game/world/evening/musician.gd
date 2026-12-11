@@ -218,7 +218,7 @@ func _play_banjo(prop: Transform3D, stroke: float) -> void:
 	# strings while keeping the back of the hand toward the audience.
 	var pick := prop * PICK + face * Vector3(.011 * stroke, 0, .020)
 	_contact("Right", pick, _pick_tip,
-		face * Vector3(1, .04, -.235), -face.z + face.y*.015, Vector3(-1, .58, -.12))
+		face * Vector3(1, .04, -.30), -face.z + face.y*.015, Vector3(-1, .58, -.12))
 	_aim("RightThumbProximal", "RightThumbDistal", face.x*.64 + face.y*.66 - face.z*.62)
 	if _thumb_tip.Right != "RightThumbDistal":
 		_aim("RightThumbDistal", _thumb_tip.Right, face.x*.9 - face.z*.83)
