@@ -134,7 +134,7 @@ func test_one_press_repeats_only_on_the_locked_target_and_cancel_requires_a_new_
 	assert_false(input.swing_due("rock", true, true, 4700))
 
 
-func test_target_stays_solid_and_highlighted_across_hits_and_trunk_has_no_fade_mask() -> void:
+func test_target_keeps_see_through_crown_and_highlight_across_hits_and_trunk_has_no_fade_mask() -> void:
 	var registry := Registry.new()
 	assert_true(registry.load_layers())
 	var view := preload("res://world/placed_objects.gd").new()
@@ -146,7 +146,7 @@ func test_target_stays_solid_and_highlighted_across_hits_and_trunk_has_no_fade_m
 	view.set_target(id)
 	assert_eq(batch.instance_count, count - 1)
 	var selected := view.get_node(id + "/HarvestMesh") as MeshInstance3D
-	assert_true(selected.material_override is StandardMaterial3D)
+	assert_null(selected.material_override, "Aiming never snaps a tree solid (Nick, v0.6.3)")
 	assert_not_null(selected.material_overlay)
 	# A17: the fade mask is height-based. Everything below trunk_top stays solid,
 	# and the baked tree stands on its own base with a trunk under that line.
@@ -168,14 +168,40 @@ func test_target_stays_solid_and_highlighted_across_hits_and_trunk_has_no_fade_m
 	gather.apply_event(row, 0)
 	view.on_gather(row)
 	selected = view.get_node(id + "/HarvestMesh")
-	assert_true(selected.material_override is StandardMaterial3D)
+	assert_null(selected.material_override, "A struck tree keeps the same crown")
 	assert_not_null(selected.material_overlay)
 	view.set_target("stone-01")
 	assert_null(selected.material_overlay)
-	assert_true(selected.material_override is StandardMaterial3D, "a neighboring player's strike also keeps the pine solid")
+	assert_null(selected.material_override)
 	assert_not_null(view.get_node("stone-01/HarvestMesh").material_overlay)
 	view.set_target("")
 	assert_false(view.has_node("stone-01/HarvestMesh"))
+
+
+func test_aimed_tree_never_goes_missing_when_its_body_is_rebuilt() -> void:
+	# Nick v0.6.3: a tree stayed invisible until another tree was chopped.
+	var registry := Registry.new()
+	assert_true(registry.load_layers())
+	var view := preload("res://world/placed_objects.gd").new()
+	add_child_autofree(view)
+	view.display(registry, gather)
+	var id := "pine-001"
+	var batch: MultiMesh = view._batches[view._object_batch[id]]
+	var count := batch.instance_count
+	view.set_target(id)
+	assert_eq(batch.instance_count, count - 1, "the aimed copy stands in for it")
+	view._replace(id, registry.objects[id])
+	var shown := batch.instance_count + int(view.has_node(id + "/HarvestMesh"))
+	assert_eq(shown, count, "rebuilt while aimed: drawn exactly once")
+	view.set_target("")
+	assert_eq(batch.instance_count, count)
+	# Walking away unloads the tree's cell while it is still aimed at.
+	view.set_target(id)
+	var body := view.get_node(id)
+	view.remove_child(body)
+	body.free()
+	view.set_target("")
+	assert_eq(batch.instance_count, count, "the batch draws it again once nothing stands in for it")
 
 
 func test_aimed_and_hit_rocks_keep_their_size() -> void:

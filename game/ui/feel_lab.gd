@@ -133,7 +133,7 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", Style.GOLD)
 	column.add_child(title)
 	var note := Label.new()
-	note.text = "Changes work right away. Keep moving (WASD, C to dodge) while you tune. F7 closes."
+	note.text = "Changes work right away. Keep moving (WASD, Shift+Ctrl or C to dodge) while you tune. F7 closes."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Style.MUTED)
 	column.add_child(note)

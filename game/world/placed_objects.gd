@@ -127,18 +127,27 @@ func _process(delta: float) -> void:
 func _refresh(key: String) -> void:
 	var data: Dictionary = _transforms[key]
 	var mesh: MultiMesh = _batches[key]
-	mesh.instance_count = data.size() - int(data.has(_target))
+	# Leave the aimed object out only while its own promoted copy is really on
+	# screen. Otherwise a tree whose body was rebuilt (cell reload, regrow) went
+	# invisible until something else refreshed the batch (Nick, v0.6.3 playtest).
+	var hidden := _target if data.has(_target) and _promoted(_target) else ""
+	mesh.instance_count = data.size() - int(not hidden.is_empty())
 	var distant: MultiMesh = _far_batches.get(key)
 	if distant:
 		distant.instance_count = mesh.instance_count
 	var index := 0
 	for id: String in data:
-		if id == _target:
+		if id == hidden:
 			continue
 		mesh.set_instance_transform(index, data[id])
 		if distant:
 			distant.set_instance_transform(index,data[id])
 		index += 1
+
+
+func _promoted(id: String) -> bool:
+	var body := get_node_or_null(NodePath(id))
+	return body != null and body.get_node_or_null("HarvestMesh") != null
 
 
 func display(registry: Registry, gathering: Gathering = null) -> void:
@@ -316,28 +325,34 @@ func _style_target(id: String, selected: bool) -> void:
 		return
 	var body := get_node_or_null(NodePath(id)) as Node3D
 	if not body:
+		if _object_batch.has(id):
+			_refresh(_object_batch[id])
 		return
 	var view := body.get_node_or_null("HarvestMesh") as MeshInstance3D
 	if _object_batch.has(id):
-		# Promote only the selected instance. Its mesh bypasses the camera fade entirely.
+		# Promote only the selected instance.
 		var key: String = _object_batch[id]
-		_refresh(key)
 		if not selected:
 			if view:
 				body.remove_child(view)
 				view.queue_free()
+			_refresh(key)
 			return
+		if view:
+			body.remove_child(view)
+			view.queue_free()
 		view = Effects.instance(body, _batches[key].mesh)
 		view.name = "HarvestMesh"
 		# Keep the record's size: a big boulder must not shrink when aimed at
 		# and then jump back up on the first hit (Nick, C2 playtest).
 		var rec: Dictionary = _registry.objects[id]
 		view.transform.basis = body.transform.basis.inverse()*Registry.Build.visual_basis(rec).scaled(Vector3.ONE*float(rec.get("scale", 1.0)))
+		_refresh(key)
 	if view:
 		view.material_overlay = _outline if selected else null
-		if _registry.objects[id].kind == "pine":
-			var solid: Material = _solid["pine%d" % int(_registry.objects[id].variant)]
-			view.material_override = solid if selected or view.has_meta("shaking") else null
+		# Aimed and struck trees keep the see-through crown like every other
+		# tree. Turning them solid made trees "snap into full view" (Nick, v0.6.3).
+		view.material_override = null
 
 
 func on_gather(event: Dictionary) -> void:
@@ -397,19 +412,10 @@ func _land(event: Dictionary, record: Dictionary, placement: Transform3D, actor:
 			var view := get_node_or_null(NodePath(id + "/HarvestMesh")) as MeshInstance3D
 			if not view:
 				return # out of view, or felled by another hit before this one landed
-			if record.kind == "pine":
-				view.set_meta("shaking", true)
-				view.material_override = _solid["pine%d" % int(record.variant)]
 			var shake := view.create_tween()
 			shake.tween_property(view, "rotation:z", 0.055, 0.055)
 			shake.tween_property(view, "rotation:z", -0.032, 0.075)
 			shake.tween_property(view, "rotation:z", 0.0, 0.11)
-			if record.kind == "pine":
-				shake.tween_interval(0.75)
-				shake.tween_callback(func() -> void:
-					view.remove_meta("shaking")
-					if id != _target:
-						view.material_override = null)
 
 
 func on_event(event: Dictionary) -> void:
