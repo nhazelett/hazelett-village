@@ -36,6 +36,8 @@ var dodging: StringName = &"" # &"sidestep" or &"roll" while one is moving the b
 var _dodge_left := 0.0
 var _dodge_ready := 0.0
 var _dodge_velocity := Vector3.ZERO
+var _step_left := 0.0 # C2: stepping to striking distance
+var _step_velocity := Vector3.ZERO
 var _safe_until := 0.0
 var _clock := 0.0
 var downed := false
@@ -131,6 +133,11 @@ func _physics_process(delta: float) -> void:
 	var dodge_key := Input.is_action_just_pressed("dodge") or (in_combat and Input.is_action_just_pressed("jump"))
 	if controls_enabled and is_on_floor() and dodge_key and dodging == &"" and _clock >= _dodge_ready:
 		start_dodge(heading, Input.is_action_pressed("run"))
+	if _step_left > 0.0:
+		_step_left -= delta
+		if direction == Vector2.ZERO and dodging == &"":
+			velocity.x = _step_velocity.x
+			velocity.z = _step_velocity.z
 	if dodging != &"":
 		_dodge_left -= delta
 		velocity.x = _dodge_velocity.x
@@ -228,7 +235,7 @@ func get_up_clip(fall: String) -> StringName:
 ## C2: swing the tool at a tree or rock. Turns to face it, plays the chop or
 ## mine clip with the tool in hand, and returns the seconds until the tool
 ## connects (effects, hit-stop and shake wait for it).
-func play_gather(tool: String, target: Vector3) -> float:
+func play_gather(tool: String, target: Vector3, radius := 0.0) -> float:
 	var slot := "mine" if tool == "stone_pick" else "chop"
 	var seconds := Feel.number("gather", slot + "_seconds", 1.0)
 	var from := Feel.number("gather", slot + "_from", 0.0)
@@ -237,7 +244,17 @@ func play_gather(tool: String, target: Vector3) -> float:
 	away.y = 0.0
 	if away.length_squared() > 0.0001:
 		rotation.y = atan2(-away.x, -away.z)
-	if downed or not $Settler.has_clip(clip):
+		# Step in (or back) so the tool really lands on the trunk or rock.
+		var stand := radius + Feel.number("gather", slot + "_stand", 0.0)
+		var off := away.length() - stand
+		if orbit and stand > 0.0 and absf(off) > 0.12 and absf(off) < 1.8:
+			_step_left = 0.2
+			_step_velocity = away.normalized() * off / _step_left
+	if downed:
+		return 0.0
+	if clip == $Settler.TWO_HAND:
+		return $Settler.play_two_hand(tool, seconds, Feel.number("gather", "rest_seconds", 1.4))
+	if not $Settler.has_clip(clip):
 		return 0.0
 	var length: float = $Settler.animation.get_animation(clip).length
 	$Settler.play_action(clip, seconds, 0.06, false, from)

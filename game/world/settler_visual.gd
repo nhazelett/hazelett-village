@@ -8,6 +8,8 @@ extends Node3D
 const Movement = preload("res://world/movement.gd")
 const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
+const TwoHandSwing = preload("res://world/two_hand_swing.gd")
+const TWO_HAND := &"two_hand" # feel.json clips.chop/mine value for the hand-built swings
 ## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
 ## source clips' root motion. Tuned in the practice yard.
 ## Keyed by slot: a clip picked in the feel lab borrows its slot's number, and
@@ -30,12 +32,20 @@ var _tool: Node3D
 var _tool_kind := ""
 var _tool_left := 0.0
 var _fall := &""
+var swing: TwoHandSwing
 @onready var _standing_transform: Transform3D = $Model.transform
 
 
 func _ready() -> void:
 	animation.add_animation_library(&"move", MOVE)
 	animation.play(&"Idle")
+	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
+	if skeleton.find_bone("LeftHand") >= 0:
+		swing = TwoHandSwing.new()
+		swing.name = "TwoHandSwing"
+		swing.settler = self
+		swing.active = false
+		skeleton.add_child(swing)
 	_last_yaw = global_rotation.y
 
 
@@ -68,11 +78,27 @@ func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false,
 
 ## C2: freeze the pose for a moment at the hit (hit-stop), then carry on.
 func hit_stop(seconds: float) -> void:
+	if swing and action == TWO_HAND:
+		swing.freeze(seconds)
 	if seconds <= 0.0 or action == &"":
 		return
 	_resume_scale = animation.speed_scale if _hitstop_left <= 0.0 else _resume_scale
 	_hitstop_left = seconds
 	animation.speed_scale = 0.02
+
+
+## C2 round 2: swing `tool` with both hands (two_hand_swing.gd), standing in
+## the idle stance. Returns the seconds until it lands (0 if it can't).
+func play_two_hand(tool: String, seconds: float, hold: float) -> float:
+	if not swing or not has_clip(&"Idle"):
+		return 0.0
+	hold_tool("")
+	var contact := swing.start(tool, seconds, hold)
+	if contact <= 0.0:
+		return 0.0
+	play_action(&"Idle", seconds, 0.12)
+	action = TWO_HAND
+	return contact
 
 
 ## C2: a tool (feel.json tools.<kind>) in the right hand while swinging.
@@ -133,6 +159,8 @@ func has_clip(clip: StringName) -> bool:
 ## Let go of a held action; locomotion takes over on the next update.
 func release_action() -> void:
 	action = &""
+	if swing:
+		swing.stop()
 	_action_left = 0.0
 
 
@@ -194,6 +222,8 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 	if _downed:
 		return
 	var speed := Vector2(motion.x, motion.z).length()
+	if swing and speed > 0.4 and swing.swinging() and action != TWO_HAND:
+		swing.stop() # walking off puts the tool away
 	var next := locomotion_clip(speed, grounded, motion.y > 0.25)
 	# Turning on the spot: a small step turn instead of sliding round.
 	_turn_left -= delta

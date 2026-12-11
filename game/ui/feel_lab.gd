@@ -85,8 +85,8 @@ const SLOTS := [
 	["fall", "Falling down", ["random", "Down"]],
 	["get_up", "Getting up (from the back)", ["GetUp"]],
 	["get_up_front", "Getting up (from the knees)", ["GetUp"]],
-	["chop", "Chopping a tree", ["ChopSide", "Chop", "HammerSwing", "MineDown"]],
-	["mine", "Mining a rock", ["MineDown", "HammerSwing", "ChopSide", "Chop"]],
+	["chop", "Chopping a tree", ["two_hand", "ChopSide", "Chop", "HammerSwing", "MineDown"]],
+	["mine", "Mining a rock", ["two_hand", "MineDown", "HammerSwing", "ChopSide", "Chop"]],
 ]
 const NAMES := {
 	"Idle": "Idle", "move/IdleB": "Idle B", "move/Breath": "Catching breath",
@@ -96,6 +96,7 @@ const NAMES := {
 	"move/GetUp": "Stand up", "move/GetUpFront": "Stand up from knees",
 	"move/GetUpB": "Stand up B", "move/GetUpC": "Stand up C",
 	"random": "Random (all 3 falls)",
+	"two_hand": "Two-hand swing (made for us)",
 	"move/ChopSide": "Side chop", "move/Chop": "Charged chop (kneels)",
 	"move/MineDown": "Overhead strike", "move/HammerSwing": "Hammer smash",
 }
@@ -289,8 +290,8 @@ func choices(slot: String) -> Array[String]:
 			names.append("move/" + String(clip))
 		names.append("Idle")
 	for prefix in prefixes:
-		if prefix == "random":
-			found.append("random")
+		if prefix == "random" or prefix == "two_hand":
+			found.append(prefix)
 			continue
 		var group: Array[String] = []
 		for clip in names:
@@ -324,6 +325,11 @@ func preview(slot: String) -> void:
 	if not settler:
 		return
 	var clip := String(Feel.get_value("clips", slot))
+	if clip == "two_hand":
+		var player := settler.get_parent()
+		if player and player.has_method("play_gather"):
+			player.play_gather("stone_pick" if slot == "mine" else "stone_axe", player.global_position - player.global_transform.basis.z * 2.0)
+		return
 	if clip == "random":
 		clip = "move/Down1"
 	if not settler.has_clip(StringName(clip)):

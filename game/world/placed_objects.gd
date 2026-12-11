@@ -361,7 +361,8 @@ func on_gather(event: Dictionary) -> void:
 	var actor := get_node_or_null(NodePath("../Players/" + str(event.actor)))
 	var contact := 0.0
 	if actor and actor.has_method("play_gather"):
-		contact = actor.play_gather(str(event.details.tool), placement.origin)
+		var radius := 0.3 if record.kind == "pine" else float(Nature.ROCKS[Nature.rock_variant(id)].width) * 0.4 * float(record.get("scale", 1.0))
+		contact = actor.play_gather(str(event.details.tool), placement.origin, radius)
 		Effects.sound(_effects, placement.origin, "swing", -6.0)
 	else:
 		Effects.swing(_effects, event)

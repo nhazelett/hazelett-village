@@ -59,3 +59,19 @@ chips per hit, tree fall time, how long the fallen tree stays.
   `tests/network/chop_capture.tscn` (real game, fells a pine and works a
   boulder; record `--write-movie <dir>/chop.avi --fixed-fps 30` for sound),
   `tests/network/clip_sheet.tscn -- <clip> <dir> <frames>` (frame sheet).
+
+## Round 2 (Nick's first playtest, 2026-12-11)
+
+- Nick: axe swings sideways from the waist with BOTH hands and stops dead in
+  the trunk; pickaxe is two-handed, up over the head and straight down.
+- `game/world/two_hand_swing.gd` (a SkeletonModifier3D on the player rig):
+  the tool follows key poses in `feel.json swings.<tool>` (waist twist/bend,
+  lower-hand grip, handle direction; ease per key: inout/in/out/hold); both
+  arms reach the handle with a two-bone solve and the fingers close. feel.json
+  `clips.chop/mine = "two_hand"` picks it; the old clips stay in the feel lab.
+- The swing holds in the trunk ("hold" key) and the hit-stop freezes it too.
+- The local player steps to `gather.chop_stand` / `mine_stand` (plus the
+  trunk/rock radius) so the tool really lands on it.
+- Fixed: an aimed-at boulder drew at the wrong size (dropped its scale), so
+  the first hit looked like it grew.
+- Frame checks: `tests/network/swing_sheet.tscn -- <stone_axe|stone_pick> <camera angle>`.

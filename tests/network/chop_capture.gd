@@ -36,8 +36,8 @@ func stand_by(id: String, side: Vector3) -> void:
 	hero.correct_pose(spot, atan2(-(at - spot).x, -(at - spot).z))
 	# A side-on camera so the swing, the hit and the fall all show.
 	var across := (at - spot).cross(Vector3.UP).normalized()
-	var eye := spot.lerp(at, 0.4) + across * 4.2 - (at - spot).normalized() * 1.2
-	eye.y = Movement.Ground.height_at(eye.x, eye.z) + 1.9
+	var eye := spot.lerp(at, 0.4) + across * 2.8 - (at - spot).normalized() * 0.6
+	eye.y = Movement.Ground.height_at(eye.x, eye.z) + 1.5
 	lens.position = eye
 	lens.look_at(spot.lerp(at, 0.5) + Vector3.UP * 0.6)
 	lens.fov = 58
@@ -49,6 +49,9 @@ func work(id: String) -> void:
 		if NetTransport.gathering.site_for(id, record).has("regrow_at"):
 			return
 		NetTransport.gather(id)
+		get_tree().create_timer(0.6).timeout.connect(func():
+			var p: Vector3 = Gather.point(record.pos)
+			print("CAPTURE distance ", Vector2(hero.position.x - p.x, hero.position.z - p.z).length()))
 		await get_tree().create_timer(Gather.swing_ms() / 1000.0 + 0.05).timeout
 
 func run() -> void:

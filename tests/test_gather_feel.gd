@@ -27,7 +27,8 @@ func test_swing_faces_the_target_and_lands_inside_the_swing() -> void:
 	assert_gt(contact, 0.05, "The axe lands after a wind-up")
 	assert_lt(contact, Feel.number("gather", "chop_seconds"), "...and before the swing ends")
 	assert_almost_eq(body.rotation.y, atan2(-2.0, 0.0), 0.001, "Turned to face the tree")
-	assert_not_null(visual.get_node_or_null("Model/Rig/GeneralSkeleton/ToolHand/Tool"), "Axe in the right hand")
+	var held = visual.get_node_or_null("Model/Rig/GeneralSkeleton/ToolHand/Tool") if visual.action != visual.TWO_HAND else visual.swing.tool
+	assert_not_null(held, "Axe in hand")
 	var pick: float = body.play_gather("stone_pick", Vector3(0, 0, -2))
 	assert_eq(visual.action, Feel.clip("mine"))
 	assert_gt(pick, 0.05)
@@ -66,3 +67,26 @@ func test_swing_rate_and_sounds_come_from_feel_and_files() -> void:
 	for key in ["stone_axe", "stone_pick", "fall", "break", "swing"]:
 		assert_gt(Effects.recorded(key).size(), 0, "%s has a recorded sound" % key)
 	assert_gt(Effects.recorded("stone_axe").size(), 1, "Chops take turns so they don't repeat")
+
+
+func test_two_hand_swing_puts_both_hands_on_the_handle() -> void:
+	var body := spawn()
+	var visual = body.get_node("Settler")
+	var checked := 0
+	for tool in ["stone_axe", "stone_pick"]:
+		assert_eq(Feel.clip("chop" if tool == "stone_axe" else "mine"), visual.TWO_HAND)
+		var contact: float = body.play_gather(tool, Vector3(0, 0, -2))
+		var swing = visual.swing
+		assert_almost_eq(contact, swing.contact_fraction() * swing.seconds, 0.001)
+		assert_not_null(swing.tool, "%s held" % tool)
+		for step in 40:
+			await get_tree().process_frame
+			if step % 6 != 5 or swing.weight < 0.99:
+				continue
+			assert_lt(swing.last_error, 0.07, "%s both hands on the handle at %.2f" % [tool, swing.time])
+			checked += 1
+		swing.stop()
+		for step in 30:
+			await get_tree().process_frame
+		assert_false(swing.tool.visible, "Put away after the swing")
+	assert_gt(checked, 6, "Hands were checked mid-swing")
