@@ -649,6 +649,7 @@ func _process(delta: float) -> void:
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
 		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
+	band.sync_dancers(welcome_live or arriving or talk.active)
 	_lock_for_scene(welcome_live or (arriving and watch))
 	bubble_time -= delta
 	if bubble_time <= 0:

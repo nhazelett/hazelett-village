@@ -97,3 +97,23 @@ func update(flags: Dictionary, clock: float) -> void:
 			source.stream = audio
 		if float(plan.offset) < audio.get_length() and (switched or not source.playing or absf(source.get_playback_position()-float(plan.offset)) > .35):
 			source.play(plan.offset)
+
+
+## The fire is at the world origin. Leave the Mayor on his log and other
+## villagers on their marks. Conversations and the welcome take priority.
+func sync_dancers(paused: bool) -> void:
+	for body in get_tree().get_nodes_in_group("hearth_villagers"):
+		if body.arms_busy:
+			continue
+		var here: Vector3 = body.global_position
+		var nearby := Vector2(here.x, here.z).length() <= 5.5
+		var join: bool = score != null and nearby and not paused and body._gesture == &"" and body._base in [&"Idle", &"Sit"]
+		if join:
+			body.dancing = true
+			body.beat_time = song_time - score.offset
+			body.bpm = score.bpm
+			body.groove = score.groove(song_time)
+		elif body.dancing:
+			body.dancing = false
+			body.beat_time = NAN
+			body.groove = 0.0

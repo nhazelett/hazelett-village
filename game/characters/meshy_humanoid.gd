@@ -4,6 +4,7 @@ extends Node3D
 const Model = preload("res://art/meshy/meshy_model.gd")
 const CLIPS = preload("res://characters/villager_clips.res")
 const FacePaint = preload("res://characters/face_paint.gd")
+const Dance = preload("res://characters/hearth_dance.gd")
 const BodyGuard = preload("res://characters/body_guard.gd")
 var skeleton: Skeleton3D
 var animation: AnimationPlayer
@@ -34,6 +35,7 @@ var _life_t := 0.0
 var _seed := 0.0
 var _life_before := {}
 var _life_written := {}
+var dancing := false
 var arms_busy := false # A21: musicians hold their instruments, so no waving or pointing
 var _elapsed := 0.0
 var _elapsed_last := 0.0
@@ -65,6 +67,7 @@ func setup(glb_path: String, height_m: float) -> void:
 	play(&"Idle")
 	animation.advance(0)
 	face = FacePaint.attach(self, model, glb_path)
+	add_to_group("hearth_villagers")
 	add_to_group("speaker_" + glb_path.get_file().get_basename())
 
 ## The base clip this villager should be in (Idle, Walk, Sit...). A gesture
@@ -113,6 +116,8 @@ func _process(delta: float) -> void:
 		curl_hands()
 		_life_t += _elapsed_last
 		add_life(_life_t)
+		if dancing and not arms_busy and _gesture == &"" and _base in [&"Idle", &"Sit"]:
+			Dance.pose(skeleton, beat_time * bpm / 60.0, groove)
 		keep_arms_clear()
 		pose_sampled.emit()
 

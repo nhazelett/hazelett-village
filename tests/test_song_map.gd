@@ -167,3 +167,51 @@ func test_silent_spans_hold_the_actual_hand_at_60_fps() -> void:
 		assert_lt(worst, .0005)
 	for player in band.players.values():
 		player.stop()
+
+
+func test_shared_dance_follows_the_band_and_yields_to_talk_and_walking() -> void:
+	var band := _band()
+	var bramble := _musician("bramble")
+	for id in ["mayor", "clem"]:
+		var body := Musician.Human.new()
+		add_child_autofree(body)
+		body.setup("res://art/meshy/characters/%s.glb" % id, 1.8)
+		body.position = Vector3(-2.86, 0, 3.17)
+		if id == "mayor":
+			body.play(&"Sit")
+			body.seat_y = .565
+			body.seat_depth = .26
+		var low := INF
+		var high := -INF
+		var worst := 0.0
+		for frame in 180:
+			var t := 20.3 + frame / 60.0
+			band.update(FLAGS, FLAGS.duet_at + t)
+			bramble.follow_band(band)
+			band.sync_dancers(false)
+			body._process(1.0 / 60)
+			assert_true(body.dancing)
+			assert_false(bramble.model.dancing)
+			assert_eq(body.beat_time, bramble.model.beat_time)
+			assert_eq(body.bpm, bramble.model.bpm)
+			worst = maxf(worst, body.guard.worst())
+			var wrist := body.skeleton.get_bone_global_pose(body.skeleton.find_bone("RightHand"))
+			low = minf(low, wrist.origin.y)
+			high = maxf(high, wrist.origin.y)
+		assert_gt(high - low, .1, "Dance actually lifts the wrist")
+		assert_lt(worst, .006, id + " keeps both arms clear")
+		band.sync_dancers(true)
+		assert_false(body.dancing)
+		body.position.x = 12
+		band.sync_dancers(false)
+		assert_false(body.dancing)
+		body.position.x = 1
+		body.play(&"Walk")
+		band.sync_dancers(false)
+		assert_false(body.dancing)
+		body.play(&"Idle")
+		body.gesture(&"Wave")
+		band.sync_dancers(false)
+		assert_false(body.dancing)
+	for player in band.players.values():
+		player.stop()
