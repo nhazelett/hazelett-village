@@ -30,7 +30,7 @@ Claude moves rows to **Done** when it merges.
 | Task | Owner | File |
 | --- | --- | --- |
 | W1 Whisperwood foes: Thornling and Mossback | Codex | [W1-whisperwood-foes.md](tasks/W1-whisperwood-foes.md) |
-| Foe animation clips (thornling, mossback) | Claude | (art; W1 falls back until they land) |
+| A24 Song map: band and dancers move with the music (GPT-6.3 Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
 ## Done (newest first)
