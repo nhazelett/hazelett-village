@@ -2,6 +2,9 @@ extends StaticBody3D
 
 const Effects = preload("res://world/gather_effects.gd")
 const Kit = preload("res://world/build_mesh.gd")
+const Meshy = preload("res://art/meshy/meshy_model.gd")
+## Two burlap sacks lean on the crate's left end (decor only, no collision).
+const SACKS := "res://art/meshy/decor/burlap_sacks.glb"
 var supplies := Node3D.new()
 var label := Label3D.new()
 
@@ -9,6 +12,11 @@ var label := Label3D.new()
 func _ready() -> void:
 	Effects.instance(self, Kit.mesh("stockpile"))
 	add_child(supplies)
+	var sacks := Meshy.fit(load(SACKS), .72)
+	sacks.name = "Sacks"
+	sacks.position = Vector3(-1.02, 0, .12)
+	sacks.rotation.y = .5
+	add_child(sacks)
 	label.position = Vector3(0, 1.72, 0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 24

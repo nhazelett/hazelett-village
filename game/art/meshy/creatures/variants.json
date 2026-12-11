@@ -1,0 +1,5 @@
+{
+ "note": "Nick (2026-12-10): enemies of one kind spawn with a random look from their list. Same stats, same behavior, same animations; only the skin differs. Add a look = add a row.",
+ "mossback": ["res://art/meshy/creatures/mossback.glb", "res://art/meshy/creatures/mossback_bare.glb"],
+ "thornling": ["res://art/meshy/creatures/thornling.glb", "res://art/meshy/creatures/thornling_dry.glb"]
+}

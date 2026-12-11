@@ -241,3 +241,17 @@ The painted forest that replaced the blocky procedural pines and boulders. Baked
 | nature/rock_granite.glb | Rounded granite boulder with moss and lichen | meshy-t2 2k, 1k JPEG | 01a2618a-efaa-71b2-b719-eab20b28513b |
 | nature/rock_slate.glb | Flat layered slate rock with thick moss | meshy-t2 2.5k, 1k JPEG | 01a2618a-f4cb-7459-8cab-3ca272d71298 |
 | nature/bush_wild.glb | Round wild shrub with small white flowers | meshy-t2 1.5k, 1k JPEG | 01a2618a-f97c-735f-aa1a-16a2a5788c65 |
+
+## Lantern posts, sacks and enemy variants (v0.5.6, 2026-12-10)
+
+Nick picked these from the Meshy community library (CC0). We remade our own instead of downloading: a screenshot of each pick went through `image_to_image` (nano-banana-pro) for a clean reference, then `image_to_3d` meshy-t2 + meshy-7 texture, shrunk to 1k JPEG.
+
+| File | What | Tris | Rig | Task |
+| --- | --- | --- | --- | --- |
+| decor/lantern_post.glb | Rustic rope-lashed log post on stones, lantern on a side arm. The buildable `lantern` piece and the Hearth's posts | 3,022 | none | 01a2628f-ea8e-73c9-8e25-e0d33d7974b9 (ref 01a2628e-cf50-76c1-a5de-7adef3d191fd) |
+| decor/lantern_post_stone.glb | Dark post on a carved stone pedestal, wrought-iron lantern. Hearth posts from level 11 | 2,889 | none | 01a2628f-ef23-701f-b319-77c555954345 (ref 01a2628e-d9ec-7328-809f-1d20eda083a6) |
+| decor/burlap_sacks.glb | Two burlap grain sacks. Beside the stockpile | 2,209 | none | 01a2628f-f410-733b-ad54-ad9b7b53e659 (ref 01a2628e-e87b-7301-a294-52ef75d1b576) |
+| creatures/mossback_bare.glb | Mossback variant: bare bristle hide, no moss (Nick: mix looks in one area) | 8,555 | Meshy quadruped + `Walking` | rig 01a26298-e55a-7355-bb13-323ddf741082 (retexture 01a2628f-7b52-76ad-9936-423ae4f4dd9a) |
+| creatures/thornling_dry.glb | Thornling variant: dry autumn bramble | 4,449 | none | retexture 01a2628f-85a8-76cc-9bb2-0ac8c89eee34 |
+
+Variants are the same mesh retextured (`texture_model` on an uploaded GLB), so they fight the same; `creatures/variants.json` lists them.

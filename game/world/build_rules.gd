@@ -208,7 +208,8 @@ static func boxes(piece: String, opened := false) -> Array:
 		"flat_roof": return [[Vector3(0,.075,0),Vector3(2,.15,2),0.0]]
 		"garden_bed": return [[Vector3(0,.14,0),Vector3(2,.28,2),0.0]]
 		"ridge": return [[Vector3(0, 0.07, 0), Vector3(2, 0.18, 0.23), 0.0]]
-		"lantern": return [[Vector3(0, 0.55, 0), Vector3(0.17, 1.1, 0.17), 0.0], [Vector3(0, 1.36, 0), Vector3(0.36, 0.56, 0.36), 0.0]]
+		# The rustic post: only the upright is solid; the footing stones and side lantern are walk-through.
+		"lantern": return [[Vector3(0, 1.15, 0), Vector3(0.24, 2.3, 0.24), 0.0]]
 		"hanging_lantern":
 			return [[Vector3(0, -0.035, 0.15), Vector3(0.07, 0.07, 0.3), 0.0],
 				[Vector3(0, -0.45, 0.29), Vector3(0.36, 0.56, 0.36), 0.0]]

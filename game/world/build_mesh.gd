@@ -3,6 +3,9 @@ extends RefCounted
 const Rules = preload("res://world/build_rules.gd")
 const Kit = preload("res://art/cabin/cabin-kit.glb")
 const GardenBed = preload("res://art/meshy/props/garden_bed.glb")
+const LanternPost = preload("res://world/lantern_post.gd")
+## The buildable post lantern is the rustic Meshy post (v0.5.6, Nick).
+const LANTERN_HEIGHT := 2.3
 static var shapes := {}
 static var meshes := {}
 
@@ -12,6 +15,7 @@ static func mesh(piece: String, opened := false) -> ArrayMesh:
 		for part: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
 			meshes[str(part.name)] = part.mesh
 		kit.free()
+		meshes["lantern"] = LanternPost.mesh("rustic", LANTERN_HEIGHT)
 	if piece == "garden_bed" and not meshes.has(piece):
 		var planter := GardenBed.instantiate()
 		var source := planter.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
@@ -68,12 +72,14 @@ static func body(record: Dictionary, show_mesh := true) -> StaticBody3D:
 		hit.position = box[0]
 		hit.rotation.x = box[2]
 		node.add_child(hit)
-	if record.piece in ["lantern", "hanging_lantern"]:
+	if record.piece == "lantern":
+		LanternPost.add_light(node, LanternPost.lamp("rustic", LANTERN_HEIGHT))
+	elif record.piece == "hanging_lantern":
 		var light := OmniLight3D.new()
 		light.light_color = Color("#ffc47f")
 		light.light_energy = 1.3
 		light.omni_range = 4.5
-		light.position = Vector3(0, 1.4, 0) if record.piece == "lantern" else Vector3(0, -0.44, 0.29)
+		light.position = Vector3(0, -0.44, 0.29)
 		light.distance_fade_enabled = true
 		light.distance_fade_begin = 12
 		light.distance_fade_length = 4

@@ -36,7 +36,7 @@ func test_every_piece_stays_clear_of_seats_spawns_road_and_each_other() -> void:
 		for other: Dictionary in pieces.slice(i + 1):
 			var gap := at.distance_to(Vector2(other.pos[0], other.pos[1]))
 			assert_gt(gap, clear + float(other.get("clear", .5)) - .001, "%s and %s apart" % [piece.id, other.id])
-		if not str(piece.model).begins_with("kit:") and not str(piece.model).begins_with("pole:"):
+		if not str(piece.model).begins_with("kit:") and not str(piece.model).begins_with("pole:") and not str(piece.model).begins_with("post:"):
 			assert_true(ResourceLoader.exists(piece.model), piece.model)
 
 func test_levels_add_pieces_and_never_take_them_back() -> void:

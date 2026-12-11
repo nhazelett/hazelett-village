@@ -1,5 +1,5 @@
 {
- "note": "Decor around the village Hearth, shown by Hearth level (docs/hearth-levels.md). Positions are meters from the Hearth; face = fire (local +Z toward the fire) or tangent (long side around the ring); turn = extra degrees. keep_clear, road and the 8 spawn points must stay free: tests/test_hearth_decor.gd checks every piece. A piece that would land on a player build is skipped.",
+ "note": "Decor around the village Hearth, shown by Hearth level (docs/hearth-levels.md). Positions are meters from the Hearth; face = fire (local +Z toward the fire) or tangent (long side around the ring); turn = extra degrees. keep_clear, road and the 8 spawn points must stay free: tests/test_hearth_decor.gd checks every piece. A piece that would land on a player build is skipped. upgrade = {level, model}: the piece swaps in place at that Hearth level (rustic lantern posts become stone posts at 11, village square era). post:rustic / post:stone = Meshy lantern posts (world/lantern_post.gd), arm turned toward the fire.",
  "pit_radius": 1.85,
  "road_half_width": 1.1,
  "road": [
@@ -166,14 +166,15 @@
     1.6,
     7.48
    ],
-   "clear": 0.3,
-   "model": "kit:lantern",
+   "clear": 0.45,
+   "model": "post:rustic",
    "face": "fire",
-   "light": [
-    0,
-    1.4,
-    0
-   ]
+   "height": 2.3,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "lantern_e",
@@ -182,14 +183,15 @@
     7.99,
     -3.14
    ],
-   "clear": 0.3,
-   "model": "kit:lantern",
+   "clear": 0.45,
+   "model": "post:rustic",
    "face": "fire",
-   "light": [
-    0,
-    1.4,
-    0
-   ]
+   "height": 2.3,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "lantern_s",
@@ -198,14 +200,15 @@
     2.7,
     -7.95
    ],
-   "clear": 0.3,
-   "model": "kit:lantern",
+   "clear": 0.45,
+   "model": "post:rustic",
    "face": "fire",
-   "light": [
-    0,
-    1.4,
-    0
-   ]
+   "height": 2.3,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "lantern_w",
@@ -214,14 +217,15 @@
     -7.92,
     2.12
    ],
-   "clear": 0.3,
-   "model": "kit:lantern",
+   "clear": 0.45,
+   "model": "post:rustic",
    "face": "fire",
-   "light": [
-    0,
-    1.4,
-    0
-   ]
+   "height": 2.3,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "seat_mags",
@@ -266,11 +270,17 @@
     7.06,
     10.31
    ],
-   "clear": 0.3,
-   "model": "pole:3.2",
+   "clear": 0.55,
+   "model": "post:rustic",
    "face": "fire",
    "anchor": 3.05,
-   "solid": 0.12
+   "solid": 0.12,
+   "height": 3.2,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "lights_se",
@@ -279,11 +289,17 @@
     8.49,
     -9.17
    ],
-   "clear": 0.3,
-   "model": "pole:3.2",
+   "clear": 0.55,
+   "model": "post:rustic",
    "face": "fire",
    "anchor": 3.05,
-   "solid": 0.12
+   "solid": 0.12,
+   "height": 3.2,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "lights_sw",
@@ -292,11 +308,17 @@
     -8.73,
     -8.94
    ],
-   "clear": 0.3,
-   "model": "pole:3.2",
+   "clear": 0.55,
+   "model": "post:rustic",
    "face": "fire",
    "anchor": 3.05,
-   "solid": 0.12
+   "solid": 0.12,
+   "height": 3.2,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "lights_nw",
@@ -305,11 +327,17 @@
     -10.04,
     7.44
    ],
-   "clear": 0.3,
-   "model": "pole:3.2",
+   "clear": 0.55,
+   "model": "post:rustic",
    "face": "fire",
    "anchor": 3.05,
-   "solid": 0.12
+   "solid": 0.12,
+   "height": 3.2,
+   "turn": -90,
+   "upgrade": {
+    "level": 11,
+    "model": "post:stone"
+   }
   },
   {
    "id": "jar_1",

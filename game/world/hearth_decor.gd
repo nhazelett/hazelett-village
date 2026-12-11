@@ -5,6 +5,7 @@ extends Node3D
 const Meshy = preload("res://art/meshy/meshy_model.gd")
 const Kit = preload("res://world/build_mesh.gd")
 const Ground = preload("res://world/ground.gd")
+const LanternPost = preload("res://world/lantern_post.gd")
 const DATA_PATH := "res://world/data/hearth_decor.json"
 
 var level := 0
@@ -41,8 +42,15 @@ func show_level(hearth_level: int) -> void:
 		var at := Vector2(piece.pos[0], piece.pos[1])
 		posts[piece.id] = piece
 		var wanted := int(piece.level) <= level and not _on_build(at, float(piece.get("clear", .5)), blocked)
+		var model := model_for(piece, level)
+		if wanted and _shown.has(piece.id) and _shown[piece.id].get_meta("model", "") != model:
+			# An upgrade row swaps the piece in place (rustic -> stone lantern posts).
+			# Detach first so the new piece keeps the plain id as its node name.
+			remove_child(_shown[piece.id])
+			_shown[piece.id].queue_free()
+			_shown.erase(piece.id)
 		if wanted and not _shown.has(piece.id):
-			_shown[piece.id] = _place(piece)
+			_shown[piece.id] = _place(piece, model)
 		elif not wanted and _shown.has(piece.id):
 			_shown[piece.id].queue_free()
 			_shown.erase(piece.id)
@@ -90,11 +98,22 @@ func _ground(at: Vector2) -> Vector3:
 	return Vector3(at.x, Ground.height_at(origin.x + at.x, origin.z + at.y) - origin.y, at.y)
 
 
-func _place(piece: Dictionary) -> Node3D:
+## The model a piece shows at a Hearth level: "upgrade": {"level", "model"}
+## swaps it in place once the Hearth gets there.
+static func model_for(piece: Dictionary, hearth_level: int) -> String:
+	var up: Dictionary = piece.get("upgrade", {})
+	if not up.is_empty() and hearth_level >= int(up.level):
+		return str(up.model)
+	return str(piece.model)
+
+
+func _place(piece: Dictionary, model: String) -> Node3D:
 	var at := Vector2(piece.pos[0], piece.pos[1])
 	var node: Node3D
-	var model: String = piece.model
-	if model.begins_with("pole:"):
+	if model.begins_with("post:"):
+		# A Meshy lantern post (post:rustic or post:stone), lit, at its height.
+		node = LanternPost.make(model.trim_prefix("post:"), float(piece.get("height", 2.3)))
+	elif model.begins_with("pole:"):
 		# A plain peeled-log pole for bunting and light strings.
 		node = Node3D.new()
 		var tall := float(model.trim_prefix("pole:"))
@@ -121,6 +140,7 @@ func _place(piece: Dictionary) -> Node3D:
 	else:
 		node = Meshy.fit(load(model), float(piece.get("height", 1.0)))
 	node.name = piece.id
+	node.set_meta("model", model)
 	node.position = _ground(at)
 	var toward := atan2(-at.x, -at.y)
 	match piece.get("face", ""):
