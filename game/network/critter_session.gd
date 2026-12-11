@@ -22,6 +22,7 @@ var _test_hits := {}
 var _root: Node3D
 var _sent_revisions := {}
 var _sent_poses := {}
+var _spawn_waits := {}
 var _send_at := 0.0
 var _now := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -44,6 +45,7 @@ func reset() -> void:
 	tokens.holders.clear()
 	_sent_revisions.clear()
 	_sent_poses.clear()
+	_spawn_waits.clear()
 	_test_hits.clear()
 	for id: String in views.keys():
 		_remove_view(id)
@@ -51,6 +53,7 @@ func reset() -> void:
 func start(save, zones: Array) -> void:
 	reset()
 	world = save
+	_rng.seed = hash(world.created_at)
 	_now = world.gathering.play_seconds
 	for ring: Dictionary in Morning.catalog.bounds:
 		for index in int(ring.count):
@@ -87,13 +90,15 @@ func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain
 	return body
 
 func _spawn_slot(id: String, zone: Dictionary, index: int) -> void:
-	var center := Vector3(zone.center[0],0,zone.center[1])
-	for attempt in int(Data.rules.limits.spawn_attempts):
-		var heading := Vector3.FORWARD.rotated(Vector3.UP,_rng.randf_range(-PI,PI))
-		var point := _ground(center+heading*sqrt(_rng.randf())*float(zone.radius))
-		if _valid_place(point) and _clear_of_critters(point,id):
-			_new_brain(id,zone.species[index],zone.id,point)
-			return
+	if brains.has(id) or brains.size() < int(Data.rules.limits.population):
+		var center := Vector3(zone.center[0],0,zone.center[1])
+		for attempt in int(Data.rules.limits.spawn_attempts):
+			var heading := Vector3.FORWARD.rotated(Vector3.UP,_rng.randf_range(-PI,PI))
+			var point := _ground(center+heading*sqrt(_rng.randf())*float(zone.radius))
+			if _valid_place(point) and _clear_of_critters(point,id):
+				_new_brain(id,zone.species[index],zone.id,point)
+				return
+	_spawn_waits[id] = {"zone":zone,"index":index,"at":_now+float(Data.rules.limits.spawn_retry_seconds)}
 
 static func _ground(point: Vector3) -> Vector3:
 	return Vector3(point.x,Ground.height_at(point.x,point.z),point.z)
@@ -157,6 +162,11 @@ func _physics_process(_delta: float) -> void:
 		return
 	_now = world.gathering.play_seconds
 	var ticks: Dictionary = Data.rules.ticks
+	for id: String in _spawn_waits.keys():
+		var wait: Dictionary = _spawn_waits[id]
+		if _now >= float(wait.at):
+			_spawn_waits.erase(id)
+			_spawn_slot(id,wait.zone,wait.index)
 	var people := _player_positions()
 	for body: Brain in brains.values():
 		if body.health <= 0:
@@ -191,7 +201,8 @@ func _update_dead(body: Brain) -> void:
 		brains.erase(body.id)
 	elif _now >= body.respawn_at:
 		var zone: Dictionary = _zones[body.zone]
-		_spawn_slot(body.id,zone,int(body.id.get_slice("-",body.id.get_slice_count("-")-1)))
+		if not _spawn_waits.has(body.id):
+			_spawn_slot(body.id,zone,int(body.id.get_slice("-",body.id.get_slice_count("-")-1)))
 
 func capture() -> void:
 	if not world:
@@ -217,7 +228,7 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 		var wait: Array = Data.rules.death.respawn_seconds
 		body.respawn_at = _now+_rng.randf_range(wait[0],wait[1])
 		var loot_id := "loot-"+Crypto.new().generate_random_bytes(12).hex_encode()
-		var loot: Array = Data.loot[body.species]
+		var loot: Array = net.registry.critter_loot_tables.get(body.species,Data.loot[body.species])
 		var placed: bool = net.change_world_object(actor,loot_id,
 			{"op":"add","fields":{"kind":"critter_loot","pos":location,"loot":loot}})
 		world.events.append(actor,"critter_killed",id,location,
@@ -230,6 +241,7 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 func _metadata(body: Brain) -> Dictionary:
 	return {"species":body.species,"at":body.position,"yaw":body.yaw,"state":body.state,"target":body.target,
 		"age":_now-body.since,"health":body.health,"hurt_age":_now-body.last_hit,
+		"stagger":maxf(0.0,body.stagger_until-body.last_hit) if is_finite(body.last_hit) else 0.0,
 		"action":body.action,"serial":body.action_serial}
 
 func sync_peer(peer: int) -> void:

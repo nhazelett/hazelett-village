@@ -1,6 +1,7 @@
 """Run the live boar and loot checks with independently connected game copies."""
 import argparse
 import json
+import math
 import time
 from pathlib import Path
 
@@ -41,9 +42,17 @@ def verify(family):
     family.round("restart")
     for slot in range(2, family.count + 1):
         family.start(slot)
-    await_state(family, ident, lambda s: "species" not in s and s["loot"] == {loot_id: loot})
-    family.step("move", targets={"local-2": loot["at"]})
-    assert family.step("critter_take", actor=2)[1]["extra"]["took"]
+    await_state(family, ident, lambda s: "species" not in s and set(s["loot"]) == {loot_id}
+                and s["loot"][loot_id]["items"] == loot["items"]
+                and math.dist(s["loot"][loot_id]["at"], loot["at"]) < 0.01)
+    x, z = loot["at"]
+    # Approach from another side if uneven terrain or a rock blocks the first route.
+    for dx, dz in ((0, 0), (1.4, 0), (-1.4, 0), (0, 1.4), (0, -1.4)):
+        family.step("move", targets={"local-2": [x + dx, z + dz]})
+        result = family.step("critter_take", actor=2)[1]["extra"]
+        if result["took"]:
+            break
+    assert result["took"], (loot_id, loot["at"], result)
     taken = await_state(family, ident, lambda s: not s["loot"])
     assert {row["id"]: row["count"] for row in taken[0]["carried"]} == {"hide": 1, "meat": 2, "tusk": 1}
     family.stop()

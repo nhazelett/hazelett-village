@@ -19,12 +19,32 @@ var _legs: Array[Node3D] = []
 var _neck: Array[Node3D] = []
 var _materials: Array[StandardMaterial3D] = []
 var _animation: AnimationPlayer
-var _bar := Sprite3D.new()
+var _bar: Sprite3D
 var _state_at := 0.0
 var _last_hit := -INF
+var _stagger := 0.0
 var _once_until := 0.0
 var _clock := 0.0
 var _viewer: Node3D
+
+
+static func loot_bundle() -> Node3D:
+	var bag := Node3D.new()
+	for part: Array in P.loot_shape:
+		var geometry := SphereMesh.new()
+		geometry.radius = 0.5
+		geometry.height = 1.0
+		geometry.radial_segments = P.mesh_segments
+		geometry.rings = P.mesh_rings
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(part[0])
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = geometry
+		mesh.material_override = material
+		mesh.position = Data.point(part[1])
+		mesh.scale = Data.point(part[2])
+		bag.add_child(mesh)
+	return bag
 
 
 func configure(animal: String) -> void:
@@ -46,6 +66,7 @@ func configure(animal: String) -> void:
 		_own_materials(body)
 	else:
 		_placeholder()
+	_bar = Sprite3D.new()
 	_bar.pixel_size = P.bar_pixel_size
 	_bar.position.y = float(_profile.height)+float(P.bar_margin)
 	_bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -103,6 +124,7 @@ func update_state(stamp: int, row: Dictionary) -> void:
 	health = row.health
 	_state_at = _clock-float(row.age)
 	_last_hit = _clock-float(row.hurt_age)
+	_stagger = row.stagger
 	var hostile := target != 0 and state in ["chase","attack"]
 	if hostile and not is_in_group("hostile"):
 		add_to_group("hostile")
@@ -149,6 +171,8 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_viewer):
 		_viewer = get_tree().get_first_node_in_group("local_player") as Node3D
 	visible = is_instance_valid(_viewer) and position.distance_to(_viewer.position) <= float(Data.rules.ticks.render_range)
+	if _animation and _animation.active != visible:
+		_animation.active = visible
 	if not visible:
 		return
 	if state == "dead":
@@ -160,9 +184,20 @@ func _process(delta: float) -> void:
 	_bar.modulate.a = opacity
 	var running := state in ["flee","chase"]
 	var moving := running or state == "wander"
+	if not _animation or not _animation.has_animation(&"Hit"):
+		var hit_age := _clock-_last_hit
+		var heavy := _stagger > float(Data.rules.behavior.light_stagger_seconds)
+		var angle: float = P.heavy_flinch_degrees if heavy else P.light_flinch_degrees
+		_visual.rotation.x = deg_to_rad(angle)*sin(PI*hit_age/_stagger) if hit_age < _stagger else 0.0
 	if _animation:
 		if _clock >= _once_until:
 			var idle_clip := &"Run" if running else (&"Walk" if moving else &"Idle")
+			if state == "graze" and _animation.has_animation(&"Graze"):
+				idle_clip = &"Graze"
+			elif state == "alert" and _animation.has_animation(&"Alert"):
+				idle_clip = &"Alert"
+			elif state == "chase" and _animation.has_animation(&"Charge"):
+				idle_clip = &"Charge"
 			if _animation.assigned_animation != idle_clip:
 				_play(idle_clip)
 	else:

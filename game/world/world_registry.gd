@@ -16,6 +16,7 @@ var objects := {}       # Stable ID -> resolved placement, including its sector 
 var changes := {}       # Sparse player layer, including dormant edits.
 var drop_ops: Array = [] # Ordered host-authored layer sent on admission.
 var critter_zones: Array = []
+var critter_loot_tables := {}
 var failure := ""
 var _spatial := {}
 const Build = preload("res://world/build_rules.gd")
@@ -203,6 +204,7 @@ func load_layers(root := ROOT, host_drops: Variant = null) -> bool:
 	_authored = next._authored
 	drop_ops = next.drop_ops
 	critter_zones = next.critter_zones
+	critter_loot_tables = next.critter_loot_tables
 	objects = _authored.duplicate()
 	changes = {}
 	_reindex()
@@ -245,10 +247,23 @@ func _read_layers(root: String, host_drops: Variant) -> bool:
 		for name in names:
 			if name.get_extension() == "json":
 				var path := folder.path_join(name)
-				if not _apply_drop(_read_rows(path, "ops")) or not failure.is_empty():
+				var data := _read_layer(path)
+				if not data.get("ops") is Array:
+					return _bad("Could not read drop operations from " + path)
+				if not _apply_drop(data.ops) or not _read_critter_loot(data.get("loot",{})):
 					return _bad("%s: %s" % [name, failure])
 	elif not host_drops is Array or not _apply_drop(host_drops):
 		return false
+	return true
+
+
+func _read_critter_loot(tables: Variant) -> bool:
+	if not tables is Dictionary:
+		return _bad("Expected critter loot tables.")
+	for species: Variant in tables:
+		if not CritterData.rules.species.has(species) or not CritterData.valid_items(tables[species]):
+			return _bad("Invalid loot for critter '%s'." % str(species))
+		critter_loot_tables[species] = tables[species]
 	return true
 
 

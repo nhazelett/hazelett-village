@@ -56,8 +56,7 @@ def generate():
 
 def document():
     lines = [json.dumps(r, separators=(",", ":")) for r in generate()]
-    critters = ROOT / "critters.json"
-    zones = json.loads(critters.read_text(encoding="utf-8"))["zones"] if critters.exists() else []
+    zones = json.loads((ROOT / "critters.json").read_text(encoding="utf-8"))["zones"]
     zones = json.dumps(zones, separators=(",", ":"))
     return '{"format":1,"critter_zones":' + zones + ',"objects":[\n' + ",\n".join(lines) + "\n]}\n"
 

@@ -278,6 +278,8 @@ func apply(command: Dictionary) -> void:
 						extra.hit = NetTransport.damage_critter(command.id,command.damage,player.peer_id,command.get("kind","heavy"))
 		"critter_take":
 			if seat==command.actor:
+				extra.position = [body.position.x,body.position.y,body.position.z]
+				extra.nearby = NetTransport.registry.nearby(body.position)
 				extra.took = NetTransport.critters.take_nearby(body)
 		"combat_f9":
 			if seat==command.actor:

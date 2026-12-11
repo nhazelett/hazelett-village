@@ -111,7 +111,7 @@ func _lose_target(tokens: Tokens, now: float) -> void:
 	enter("idle",now,_range(B.idle_seconds))
 
 func suspend(tokens: Tokens, now: float) -> void:
-	if target != 0:
+	if target != 0 or state != "idle":
 		_lose_target(tokens,now)
 
 func tick(delta: float, now: float, players: Dictionary, tokens: Tokens, advance: Callable, hit: Callable) -> void:
@@ -127,7 +127,7 @@ func tick(delta: float, now: float, players: Dictionary, tokens: Tokens, advance
 		if direction.is_zero_approx():
 			direction = Vector3.FORWARD.rotated(Vector3.UP,yaw)
 		enter("flee",now,B.flee_seconds)
-	elif profile.temper == "aggressive" and nearby != 0 and target == 0:
+	elif profile.temper == "aggressive" and nearby != 0 and target == 0 and flat(position-home).length() <= float(B.leash):
 		target = nearby
 		enter("alert",now,B.alert_seconds)
 	match state:
