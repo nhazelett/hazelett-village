@@ -96,6 +96,7 @@ func _physics_process(delta: float) -> void:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
 	var speed := Movement.RUN if Input.is_action_pressed("run") else Movement.WALK
+	speed *= Movement.surface_speed(position)
 	velocity.x = heading.x * speed
 	velocity.z = heading.z * speed
 	if controls_enabled and is_on_floor() and Input.is_action_just_pressed("jump"):

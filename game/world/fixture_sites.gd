@@ -30,7 +30,53 @@ static func build_reason(sites: Dictionary, part: Dictionary, boxes: Array, stag
 			return "Reserved for the "+str(NAMES[kind(id)])
 	return ""
 
-static func resource_blocked(world, record: Dictionary) -> bool:
+# Snapshot the same footprints for a full scenery refresh. Network admission
+# can refresh thousands of plants in one frame, while the deeds stay fixed.
+class Clearance:
+	const CELL := 16.0
+	var cells := {}
+
+	func index(area: Rect2, value: Variant) -> void:
+		for x in range(floori(area.position.x/CELL),floori(area.end.x/CELL)+1):
+			for z in range(floori(area.position.y/CELL),floori(area.end.y/CELL)+1):
+				var cell := Vector2i(x,z)
+				if not cells.has(cell):
+					cells[cell] = []
+				cells[cell].append(value)
+
+	func blocks(area: Rect2) -> bool:
+		for x in range(floori(area.position.x/CELL),floori(area.end.x/CELL)+1):
+			for z in range(floori(area.position.y/CELL),floori(area.end.y/CELL)+1):
+				for value in cells.get(Vector2i(x,z),[]):
+					if value is Rect2 and area.intersects(value):
+						return true
+					if value is Vector2 and area.grow(1.3).has_point(value):
+						return true
+		return false
+
+static func clearance(world) -> Clearance:
+	var result := Clearance.new()
+	if world.town.get("welcomed",false):
+		var morning = preload("res://world/evening/village_morning.gd")
+		var center: Rect2 = morning.rect(morning.catalog.center)
+		result.index(center,center)
+		for deed: Dictionary in world.town.claims.values():
+			var area: Rect2 = morning.rect(deed.rect)
+			result.index(area,area)
+		for edges: Array in morning.plots(world.town).values():
+			var flag: Vector2 = morning.marker(edges)
+			result.index(Rect2(flag,Vector2.ZERO).grow(1.3),flag)
+	for id: String in world.fixture_positions:
+		var area := rect(world.fixture_positions[id],HALF[kind(id)])
+		result.index(area,area)
+	for item: Dictionary in world.objects.values():
+		if item.kind=="building":
+			for box: AABB in world.Build.bounds(item):
+				var area := Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
+				result.index(area,area)
+	return result
+
+static func resource_blocked(world, record: Dictionary, snapshot: Clearance = null) -> bool:
 	if record.get("kind") not in NATURAL:
 		return false
 	var p: Vector3 = world.Build.point(record)
@@ -40,7 +86,7 @@ static func resource_blocked(world, record: Dictionary) -> bool:
 	elif record.kind == "boulder":
 		radius = .93
 	var area := rect([p.x,p.z],Vector2.ONE*radius*float(record.scale))
-	return ground_blocked(world,p,area)
+	return snapshot.blocks(area) if snapshot else ground_blocked(world,p,area)
 
 static func ground_blocked(world, p: Vector3, area: Rect2) -> bool:
 	if not world.town.is_empty() and world.town.welcomed:

@@ -8,16 +8,16 @@
   "bounds": [
     {
       "id": "first",
-      "radius": 40,
+      "radius": 104,
       "count": 12,
-      "side": 12,
+      "side": 24,
       "stone": "clearing"
     },
     {
       "id": "outer",
-      "radius": 55,
+      "radius": 140,
       "count": 16,
-      "side": 10,
+      "side": 24,
       "stone": "outer-boundary"
     }
   ],

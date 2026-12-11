@@ -8,9 +8,9 @@ const Dressing = preload("res://world/sky/sky_dressing.gd")
 const SUNRISE := Vector3(0.48,0.0,0.88)
 const NIGHT_SPIN := 0.9 # radians the stars turn across one night
 const PRESETS := {
-	"dusk": {"light": Color(.98,.80,.72), "energy": .56, "ambient": Color(.76,.75,.85), "ambient_energy": .59, "fog": Color(.42,.43,.55), "haze": Color(.58,.50,.62), "cloud": Color(1.0,.80,.76), "glow": .18, "fog_end": 77.0},
-	"day": {"light": Color("#ffe5bb"), "energy": .88, "ambient": Color(.80,.80,.86), "ambient_energy": .81, "fog": Color("#9fb3c8"), "haze": Color(.70,.81,.92), "cloud": Color(1,1,1), "glow": .12, "fog_end": 150.0},
-	"night": {"light": Color("#a9b3e0"), "energy": .24, "ambient": Color("#8792b6"), "ambient_energy": .43, "fog": Color("#2f3352"), "haze": Color(.16,.15,.33), "cloud": Color(.46,.45,.74), "glow": .30, "fog_end": 95.0},
+	"dusk": {"light": Color(.98,.80,.72), "energy": .56, "ambient": Color(.76,.75,.85), "ambient_energy": .59, "fog": Color(.42,.43,.55), "haze": Color(.58,.50,.62), "cloud": Color(1.0,.80,.76), "glow": .18, "fog_end": 325.0},
+	"day": {"light": Color("#ffe5bb"), "energy": .88, "ambient": Color(.80,.80,.86), "ambient_energy": .81, "fog": Color("#9fb3c8"), "haze": Color(.70,.81,.92), "cloud": Color(1,1,1), "glow": .12, "fog_end": 475.0},
+	"night": {"light": Color("#a9b3e0"), "energy": .24, "ambient": Color("#8792b6"), "ambient_energy": .43, "fog": Color("#2f3352"), "haze": Color(.16,.15,.33), "cloud": Color(.46,.45,.74), "glow": .30, "fog_end": 350.0},
 }
 
 var env: Environment
@@ -112,6 +112,7 @@ func apply(target: Dictionary, delta: float, clock: float) -> void:
 		sun.light_energy = current.energy
 	if Dressing.mountains:
 		Dressing.mountains.set_shader_parameter("haze",current.haze)
+		Dressing.mountains.set_shader_parameter("valley_fog",current.fog)
 		Dressing.mountains.set_shader_parameter("glow",.14 + float(current.night)*.1)
 		Dressing.clouds.set_shader_parameter("haze",current.haze)
 		Dressing.clouds.set_shader_parameter("tint",current.cloud)

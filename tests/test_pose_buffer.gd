@@ -46,3 +46,13 @@ func test_rtt_subtracts_remote_hold_time_and_loss_counts_missing_numbers_once() 
 	assert_true(b.observe(a.header(410), 9390))
 	assert_eq(b.missing, 0)
 	assert_eq(b.corrections, 0)
+
+
+func test_late_join_reports_full_intervals_including_silent_connections() -> void:
+	var guest := Stats.new(9900)
+	assert_eq(guest.interval_report(4, 10000), "")
+	assert_true(guest.observe(PackedInt64Array([1, 10200, 10100, 0]), 10300))
+	assert_eq(guest.interval_report(4, 19899), "")
+	assert_string_contains(guest.interval_report(4, 19900), "rtt_samples=1 rtt_sum_ms=200")
+	assert_eq(guest.interval_report(4, 20000), "")
+	assert_string_contains(guest.interval_report(4, 29900), "received=0 missing=0 rtt_samples=0")
