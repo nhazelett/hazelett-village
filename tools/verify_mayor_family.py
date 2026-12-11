@@ -148,11 +148,16 @@ class Family:
         assert all(s == snapshots[0] for s in snapshots)
         assert all("regrow_at" in snapshots[0]["sites"][id] for id in ids.values())
         self.step("move", targets={"local-2": [9, 7], "local-3": [10, 7]})
+        assert self.step("combat_damage", target=2, amount=15, kind="light")[0]["extra"]["hit"]
+        self.combat_until(lambda s: not s["down"] and s["health"]==85)
         assert self.step("combat_damage", target=2, amount=100)[0]["extra"]["hit"]
-        self.combat_until(lambda s: s["down"] and s["health"]==0 and not s["bags"])
+        fallen = self.combat_until(lambda s: s["down"] and s["health"]==0 and not s["bags"])
+        assert len({s["fall"] for s in fallen})==1 and fallen[0]["fall"].startswith("move/Down")
         self.step("combat_hold", actor=3, target=2, kind="help")
         # A start request cannot complete the two-second hold immediately.
-        assert all(r["extra"]["down"] for r in self.step("combat_state"))
+        holding = self.step("combat_state")
+        assert all(r["extra"]["down"] for r in holding)
+        assert holding[0]["extra"]["corrections"]==fallen[0]["corrections"]
         self.combat_until(lambda s: not s["down"] and s["health"]==50)
 
         self.step("combat_loot")

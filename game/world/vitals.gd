@@ -44,9 +44,9 @@ func tick(delta: float) -> void:
 func hit(amount: float, safe: bool, protected: bool) -> bool:
 	if is_down() or safe or not is_finite(amount) or amount <= 0.0:
 		return false
-	var before := health
-	health = maxf(1.0 if protected else 0.0,health-amount)
-	return before != health
+	var floor := float(Feel.get_value("health","testing_floor")) if protected else 0.0
+	health = maxf(floor,health-amount)
+	return true
 
 func recover(at_hearth: bool) -> void:
 	health = maximum_health() if at_hearth else maximum_health()*float(Feel.get_value("health","help_fraction"))

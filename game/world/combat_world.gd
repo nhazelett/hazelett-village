@@ -24,7 +24,9 @@ static func _number(value: Variant) -> bool:
 	return (value is float or value is int) and is_finite(value) and value >= 0
 
 static func _point_valid(value: Variant) -> bool:
-	return value is Array and value.size()==3 and value.all(func(n): return (n is int or n is float) and is_finite(n))
+	if not value is Array or value.size()!=3 or not value.all(func(n): return (n is int or n is float) and is_finite(n)):
+		return false
+	return maxf(absf(value[0]),absf(value[2])) <= Ground.HALF_SIZE
 
 static func _items_valid(value: Variant) -> bool:
 	return value is Array and value.all(_item_valid)
@@ -48,7 +50,10 @@ static func valid(data: Variant) -> bool:
 	for stack: Variant in data.carried.values():
 		if not _items_valid(stack):
 			return false
-	for bag: Variant in data.satchels.values():
+	for id: Variant in data.satchels:
+		var bag: Variant = data.satchels[id]
+		if not id is String or not id.is_valid_hex_number(false) or id.begins_with("-") or id.begins_with("+"):
+			return false
 		if not bag is Dictionary or not bag.get("owner") is String or not _point_valid(bag.get("at")) or not _items_valid(bag.get("items")):
 			return false
 	return true

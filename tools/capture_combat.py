@@ -1,6 +1,7 @@
 """Capture the C3 HUD from two actual game copies in a disposable local world."""
 import argparse
 from pathlib import Path
+import time
 
 from verify_mayor_family import Family
 
@@ -25,7 +26,8 @@ def capture(family):
     assert family.step("combat_state", target=1)[0]["extra"]["health"] == 100
     full = photo(1, "hud-full")
     assert full["health_visible"] == full["stamina_visible"] == 0
-    family.step("combat_testing", unlock=True, protected=True)
+    testing = family.step("combat_testing", unlock=True, protected=True)[0]["extra"]
+    assert all(testing.values()), testing
     family.step("combat_f9", actor=1, count=1)
     assert family.step("combat_state", target=1)[0]["extra"]["health"] == 75
     assert photo(1, "hud-hurt")["health_visible"] > 0.9
@@ -35,6 +37,8 @@ def capture(family):
     assert family.step("combat_state", target=1)[0]["extra"]["health"] == 1
     assert family.step("combat_damage", target=2, amount=100)[0]["extra"]["hit"]
     family.combat_until(lambda state: state["down"] and state["health"] == 0)
+    assert family.step("combat_camera", actor=2)[1]["extra"]["moved"]
+    time.sleep(2.6)
     assert "Hold E to help up" in photo(1, "friend-help")["prompt"]
     assert "Hold R to respawn" in photo(2, "respawn")["prompt"]
     family.stop()

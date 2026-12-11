@@ -814,7 +814,7 @@ func request_gather(id: String, pickup: bool, ticket: int) -> void:
 func _accept_gather(peer: int, id: String, pickup: bool, ticket := -1) -> bool:
 	if not _motion.has(peer) or not _bodies.has(peer):
 		return false
-	if combat.is_down(peer) or id.length()>80:
+	if combat.is_down(peer) or (not pickup and combat.is_staggered(peer)) or id.length()>80:
 		combat.gather_result(peer,ticket,false)
 		return false
 	var body: CharacterBody3D = _bodies[peer]

@@ -181,7 +181,7 @@ func apply(command: Dictionary) -> void:
 			if seat==1:
 				for player in NetTransport._bodies.values():
 					if player.slot==command.target:
-						extra.hit = NetTransport.apply_hit(player.peer_id,command.amount,"family-probe","heavy")
+						extra.hit = NetTransport.apply_hit(player.peer_id,command.amount,"family-probe",command.get("kind","heavy"))
 		"combat_hold":
 			if seat==command.actor:
 				for player in NetTransport._bodies.values():
@@ -194,11 +194,15 @@ func apply(command: Dictionary) -> void:
 					target = player.peer_id
 					extra.down = player.downed
 					extra.position = [player.position.x,player.position.y,player.position.z]
+					extra.fall = player._down_fall
+					extra.action = str(player.get_node("Settler").action)
 			var c := NetTransport.combat
 			extra.health = c.get_vitals(target).health
 			extra.bags = c.bags
 			if c.world:
 				extra.carried = c.world.carried.get("local-2",[])
+				if NetTransport._links.has(target):
+					extra.corrections = NetTransport._links[target].corrections
 		"combat_loot":
 			if seat==1:
 				var c := NetTransport.combat
@@ -212,8 +216,18 @@ func apply(command: Dictionary) -> void:
 				NetTransport.combat.take_bag(command.id)
 		"combat_testing":
 			if seat==1:
-				Preferences.set_option("testing_unlocked",command.unlock)
-				Preferences.set_option("invulnerable",command.protected)
+				var panels = $Session.panels
+				panels.open_settings()
+				await get_tree().process_frame
+				if command.unlock and not Preferences.testing_enabled():
+					panels.testing_unlock.pressed.emit()
+				panels.inputs.invulnerable.button_pressed = command.protected
+				await get_tree().process_frame
+				extra.unlocked = Preferences.testing_enabled()
+				extra.protected = Preferences.values.invulnerable
+				extra.world_setting = panels.world_options.is_visible_in_tree()
+				extra.done_visible = panels.frame.get_global_rect().encloses(panels.settings.get_child(-1).get_global_rect())
+				panels.back()
 		"combat_f9":
 			if seat==command.actor:
 				var key := InputEventKey.new()
@@ -228,6 +242,18 @@ func apply(command: Dictionary) -> void:
 		"combat_photo":
 			if seat==command.actor:
 				extra = await _combat_photo(body,command.file)
+		"combat_camera":
+			if seat==command.actor:
+				var before: float = body.orbit.yaw
+				var old_mode := Input.mouse_mode
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				var motion := InputEventMouseMotion.new()
+				motion.relative = Vector2(25,0)
+				motion.screen_relative = motion.relative
+				get_viewport().push_input(motion,true)
+				await get_tree().process_frame
+				Input.mouse_mode = old_mode
+				extra.moved = not is_equal_approx(before,body.orbit.yaw)
 		"finish":
 			pass
 	town = NetTransport.evening.data.town

@@ -20,6 +20,7 @@ var bags := {}
 var _bag_root: Node3D
 var _clock := 0.0
 var _dodges := {}
+var _stagger_until := {}
 var _holds := {}
 var _next_hit_log := {}
 var _test_hits := {}
@@ -35,6 +36,7 @@ func reset() -> void:
 	states.clear()
 	revisions.clear()
 	_dodges.clear()
+	_stagger_until.clear()
 	_holds.clear()
 	_next_hit_log.clear()
 	_test_hits.clear()
@@ -80,6 +82,7 @@ func remove_player(peer: int) -> void:
 	states.erase(peer)
 	revisions.erase(peer)
 	_dodges.erase(peer)
+	_stagger_until.erase(peer)
 	_holds.erase(peer)
 	_next_hit_log.erase(peer)
 	_test_hits.erase(peer)
@@ -214,7 +217,7 @@ func request_dodge(heading: Vector3, roll: bool, ticket: int) -> void:
 
 func _allow_dodge(peer: int, roll: bool, ticket: int) -> bool:
 	var action := "roll" if roll else "sidestep"
-	if float(_dodges.get(peer,{}).get("ready",0.0)) > _clock:
+	if is_staggered(peer) or float(_dodges.get(peer,{}).get("ready",0.0)) > _clock:
 		_publish(peer,"",[],ticket,true,false)
 		return false
 	if not spend(peer,action,ticket):
@@ -235,6 +238,9 @@ func show_dodge(peer: int, action: String) -> void:
 func dodge_safe(peer: int) -> bool:
 	return float(_dodges.get(peer,{}).get("safe",0.0)) > _clock
 
+func is_staggered(peer: int) -> bool:
+	return float(_stagger_until.get(peer,0.0)) > _clock
+
 func apply_hit(peer: int, amount: float, source: String, kind: String) -> bool:
 	if not world or not net._bodies.has(peer) or kind not in ["light","heavy"]:
 		return false
@@ -251,6 +257,7 @@ func apply_hit(peer: int, amount: float, source: String, kind: String) -> bool:
 	if defeat or kind=="heavy":
 		_dodges.erase(peer)
 		_holds.erase(peer)
+		_stagger_until[peer] = _clock+float(Feel.get_value("health","heavy_seconds"))
 	if defeat:
 		var clips: Array = Feel.get_value("health","down_clips")
 		vitals.fall = str(clips.pick_random())

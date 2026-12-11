@@ -21,6 +21,7 @@ var _return_to_settings := false
 var _loading := false
 var testing_unlock: Button
 var testing_options := VBoxContainer.new()
+var world_options := VBoxContainer.new()
 var drop_toggle := CheckButton.new()
 
 func _ready() -> void:
@@ -50,7 +51,8 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var width := minf(460,size.x-22)
-	var height := minf(495 if page=="settings" else 355,size.y-26)
+	var settings_height := heading.get_combined_minimum_size().y+settings.get_combined_minimum_size().y+30
+	var height := minf(maxf(495,settings_height) if page=="settings" else 355,size.y-26)
 	frame.position = ((size-Vector2(width,height))*.5).floor()
 	frame.size = Vector2(width,height)
 
@@ -173,12 +175,13 @@ func _make_settings() -> void:
 			indicators[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			slider.value_changed.connect(func(value): _change(key,value))
 			inputs[key] = slider
-	var world_label := label(settings,"World")
+	settings.add_child(world_options)
+	var world_label := label(world_options,"World")
 	world_label.modulate = Style.GOLD
 	drop_toggle.text = "Drop collected items when defeated"
 	drop_toggle.accessibility_name = drop_toggle.text
 	drop_toggle.toggled.connect(func(on): NetTransport.combat.set_drop_collected(on))
-	settings.add_child(drop_toggle)
+	world_options.add_child(drop_toggle)
 	var testing_label := label(settings,"Testing")
 	testing_label.modulate = Style.GOLD
 	testing_unlock = button(settings,"Unlock testing tools",func():
@@ -200,6 +203,8 @@ func _testing_settings() -> void:
 	testing_unlock.visible = not unlocked
 	testing_options.visible = unlocked
 	inputs.invulnerable.disabled = NetTransport.state not in [NetTransport.State.IDLE,NetTransport.State.HOST]
+	if visible:
+		_layout()
 
 func _change(key: String,value: Variant) -> void:
 	if indicators.has(key):
@@ -221,7 +226,7 @@ func open_settings() -> void:
 		else:
 			inputs[key].button_pressed = value
 	_loading = false
-	drop_toggle.disabled = NetTransport.state != NetTransport.State.HOST
+	world_options.visible = NetTransport.state == NetTransport.State.HOST
 	drop_toggle.set_pressed_no_signal(NetTransport.combat.world != null and NetTransport.combat.world.drop_collected)
 	_testing_settings()
 	show()

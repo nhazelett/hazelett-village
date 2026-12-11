@@ -364,6 +364,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if $HUD.visible and not $Pause.visible:
 		var own = get_tree().get_first_node_in_group("local_player")
+		if own and own.downed and event is InputEventMouseMotion:
+			# Let the player's orbit handle mouse look even while actions are locked.
+			return
 		if own and _combat_input(event,own):
 			get_viewport().set_input_as_handled()
 			return
@@ -393,8 +396,10 @@ func _combat_input(event: InputEvent, body) -> bool:
 		NetTransport.combat.testing_hit()
 		return true
 	if body.downed:
-		if construction.palette.visible:
+		if construction.active:
 			construction.close()
+		if evening_view and evening_view.talk.active:
+			evening_view.talk.end()
 		return not event.is_action_pressed("ui_cancel")
 	if event.is_action_pressed("gather_once"):
 		return NetTransport.combat.nearby_friend(body)!=0 or not NetTransport.combat.nearby_bag(body).is_empty()
@@ -470,6 +475,13 @@ func _setup_front() -> void:
 	panels.card_saved.connect(_card_saved)
 	panels.closed.connect(func(): _pending = Callable())
 	NetTransport.card_changed.connect(_refresh_identity)
+	NetTransport.combat.vitals_changed.connect(func(peer: int):
+		if NetTransport.is_local_player(peer) and NetTransport.combat.is_down(peer):
+			if construction.active:
+				construction.close()
+				_update_mouse()
+			if evening_view and evening_view.talk.active:
+				evening_view.talk.end())
 	$HUD/Messages.add_child(identity_label)
 	$HUD/Messages.move_child(identity_label,0)
 	identity_label.add_theme_constant_override("outline_size",4)
