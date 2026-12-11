@@ -270,3 +270,14 @@ Nick signed in to meshy.ai and these were downloaded straight from the community
 | decor/potato_sack.glb | Burlap sack of potatoes (not placed yet) | 8,401 | meshy.ai/s/egK9tS |
 | decor/rope_coil.glb | Coiled rope, docks (not placed yet) | 10,085 | meshy.ai/s/PV7JcB |
 | decor/book_stack.glb | Leather book stack (not placed yet) | 8,942 | meshy.ai/s/RAVNr4 |
+
+### C5 wild critters (Claude, 2026-12-11)
+
+Reference picture (nano-banana-2) -> image_to_3d meshy-t2.5 + meshy-n1 texture -> quadruped rig -> one animate_model call per clip, merged into one GLB per species (gltf-transform, 1k JPEG). All clips are roughly in place (the Die clips drift ~0.3 m, the boar Charge lunges ~0.15 m). Every file has `Idle`, `Walk`, `Run`, `Graze`, `Alert`, `Die`; the boar also has `Attack` and `Charge`. There is no `Hit` clip in Meshy's quadruped library: play a short procedural flinch (or `Alert`) instead.
+
+| File | Height | Model | Rig | Clips (Meshy quadruped action ids) |
+| --- | --- | --- | --- | --- |
+| animals/hare.glb | 0.45 m | 01a26534-9719-7131-8343-79f07c5c1d05 | 01a26535-6f39-7702-85e1-4bd7838ce865 | Idle 1229, Walk 1227, Run 1222, Graze 1226, Alert 1223, Die 1221 |
+| animals/deer.glb (doe) | 1.6 m | 01a26534-9b08-73fe-9dd8-a9bab74d72d7 | 01a26535-725f-7597-8c80-c93ce2c843d3 | Idle 1091, Walk 1094, Run 1093, Graze 1110, Alert 1064, Die 1250 |
+| animals/stag.glb | 2.2 m (antlers) | 01a26534-9e79-70b2-b199-33eff426951b | 01a26535-7555-731d-84fa-851d2894d5a7 | as the doe |
+| animals/boar.glb | 0.95 m | 01a26534-a365-74f3-9e43-96a8d47c7c7b | 01a26535-78ac-74cc-ba61-6bf19ace38be | Idle 1251, Walk 1259, Run 1257, Graze 1151, Alert 1249, Attack 1192, Charge 1196, Die 1250 |
