@@ -27,6 +27,8 @@ var _bridge: Vector3
 var _carry: Transform3D
 ## Where the strings sit under the bow, in the fiddle's own units.
 const STRINGS := Vector3(0,-.11,.072)
+## Banjo: where the picking fingers touch the strings, in the banjo's units.
+const PICK := Vector3(0,-.05,.23)
 
 func setup(id: String) -> void:
 	who = id
@@ -63,7 +65,7 @@ func setup(id: String) -> void:
 	var carry_at := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(.10,chest.origin.y+.12,.19)
 	_carry = chest.affine_inverse()*Transform3D(carry,carry_at-carry*_body())
 	instrument.transform = _carry
-	_left_grip = Vector3(0,.16,-.06) if banjo else Vector3(0,.30,-.035)
+	_left_grip = Vector3(0,.30,-.06) if banjo else Vector3(0,.30,-.035)
 	_bridge = Vector3(0,-.25,.23) if banjo else Vector3(0,-.17,.065)
 	if not banjo:
 		# The bow is its own solid stick: it lies on the strings and the
@@ -121,9 +123,9 @@ func _aim(joint: String, child: String, toward: Vector3) -> void:
 
 # Analytic two-bone reach. Leave the shoulder and the lengths from the UAL pose
 # intact, then turn the palm toward the contact instead of folding the wrist.
-func _reach(side: String, grip: Vector3, fingers: Vector3, sign_x: float) -> void:
+func _reach(side: String, grip: Vector3, fingers: Vector3, sign_x: float, elbow_guide := Vector3.ZERO) -> void:
 	var hand := side+"Hand"
-	var elbow := Vector3(sign_x*.45,-1,-.23)
+	var elbow := Vector3(sign_x*.45,-1,-.23) if elbow_guide==Vector3.ZERO else elbow_guide
 	var desired := fingers.normalized()
 	for pass_index in 2:
 		_bend(side+"UpperArm",side+"LowerArm",hand,grip-desired*.075,elbow)
@@ -174,12 +176,16 @@ func set_pose(t: float) -> void:
 	var clip := &"Sit" if seated else (&"Walk" if walking else &"Idle")
 	model.play(clip)
 	model.animation.advance(0)
+	model.curl_hands()
+	model.add_life(_phase)
 	_pose()
 
 # This reduced rig has a single fingertip on each hand. Preserve the
 # sculpted grip while the forearm and wrist aim the entire palm.
 func _relax_fingers() -> void:
 	var banjo := who=="bramble"
+	# Clem plays with her whole body; Bramble keeps an easy old-timer bob.
+	model.groove = ((.5 if banjo else 1.5) if playing else 0.0)
 	model.curl["Left"] = (.75 if banjo else .8) if playing else .35
 	model.curl["Right"] = (.45 if banjo else .55) if playing else .35
 	model.curl_hands()
@@ -229,7 +235,10 @@ func _pose() -> void:
 		bow.transform = Transform3D(Basis(axis,face,axis.cross(face)),frog)
 		_reach("Right",frog+axis*.05,(axis*.35-face*.65+Vector3.BACK*.2).normalized(),-1)
 	else:
-		_reach("Right",bridge+Vector3(0,.043*stroke,0),Vector3(.52,-.78,.24),-1)
+		# Picking hand between the bridge and the neck; the forearm drapes over
+		# the top of the rim (elbow out, back and up), like Nick's photo.
+		var pick := prop*(PICK+Vector3(0,.035*stroke,0))
+		_reach("Right",pick,Vector3(.35,-.85,.15),-1,Vector3(-.55,.55,-.55))
 	# Elbows roll out of the chest and belly; the hands stay on the strings.
 	if model.guard and model.keep_clear:
 		model.guard.swivel_clear("Left")

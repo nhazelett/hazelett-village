@@ -71,6 +71,8 @@ func run() -> void:
 				mayor.keep_clear = guarded
 				mayor.animation.play(clip)
 				mayor.animation.seek(i / FPS, true)
+				mayor.curl_hands()
+				mayor.add_life(i / FPS)
 				mayor.keep_arms_clear()
 				mayor.pose_sampled.emit()
 				await shot("%s/%s_%04d.png" % [out, "after" if guarded else "before", n])

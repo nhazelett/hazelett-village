@@ -26,6 +26,7 @@ func test_no_villager_arm_passes_through_their_body_in_any_clip() -> void:
 			for i in SAMPLES:
 				body.animation.play(clip)
 				body.animation.seek(length * i / SAMPLES, true)
+				body.curl_hands()
 				raw_worst = maxf(raw_worst, body.guard.worst())
 				body.keep_arms_clear()
 				worst = maxf(worst, body.guard.worst())
@@ -47,7 +48,7 @@ func test_band_elbows_stay_out_while_playing() -> void:
 			var worst := 0.0
 			for side in ["Left", "Right"]:
 				var points: Array = actor.model.guard.arm_points(side)
-				for i in points.size() - 2:
+				for i in 4:
 					worst = maxf(worst, float(actor.model.guard.depth(points[i]).depth))
 			assert_lt(worst, TOLERANCE, "%s at %.2f s: elbows and forearms outside the body" % [id, t])
 

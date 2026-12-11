@@ -49,7 +49,7 @@ func test_seated_feet_and_instrument_contacts_across_a_stroke() -> void:
 				var nearest := Geometry3D.get_closest_point_to_segment(bridge,actor.bow.to_global(Vector3.ZERO),actor.bow.to_global(Vector3.RIGHT*.54))
 				assert_lt(nearest.distance_to(bridge),.10,"Bow crosses the strings")
 			else:
-				assert_lt(actor._joint("RightHand").distance_to(actor.instrument.to_global(actor._bridge)),.14,"Strumming hand")
+				assert_lt(actor._joint("RightHand").distance_to(actor.instrument.to_global(actor.PICK)),.14,"Picking hand")
 		assert_true(actor.instrument.get_parent() is BoneAttachment3D)
 
 func test_wagon_ox_walks_by_distance_and_parks_at_the_first_frame() -> void:

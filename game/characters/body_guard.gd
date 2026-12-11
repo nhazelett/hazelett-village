@@ -12,7 +12,7 @@ extends RefCounted
 
 const TORSO := [&"Hips", &"Spine", &"Chest", &"UpperChest"]
 const BANDS := 10
-const PERCENTILE := 0.9
+const PERCENTILE := 0.98 # the belly bulge is where hands rest: measure almost all of it
 const ARM_MARGIN := 0.035 # half an arm's thickness, metres in skeleton space
 const STEPS := 6
 
@@ -186,6 +186,11 @@ func arm_points(side: String) -> Array[Vector3]:
 	var finger := StringName(side + "MiddleProximal")
 	if _bones.has(finger):
 		points.append(wrist.lerp(_global(_bones[finger]).origin, 0.6))
+	# Re-rigged hands have real fingers: test the knuckles and fingertips too.
+	for tip in ["IndexDistal", "MiddleDistal", "LittleDistal", "ThumbDistal"]:
+		var bone := StringName(side + tip)
+		if _bones.has(bone):
+			points.append(_global(_bones[bone]).origin)
 	return points
 
 
@@ -253,7 +258,7 @@ func swivel_clear(side: String) -> void:
 		var hit := {}
 		var at := Vector3.ZERO
 		var points := arm_points(side)
-		for i in points.size() - 2: # upper arm, elbow, forearm: not the pinned hand
+		for i in 4: # upper arm, elbow, forearm: not the pinned hand
 			var probe := depth(points[i])
 			if float(probe.depth) > deepest:
 				deepest = probe.depth

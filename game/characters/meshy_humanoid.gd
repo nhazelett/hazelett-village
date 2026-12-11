@@ -19,8 +19,19 @@ var _pivot: Node3D
 ## because the shared clips carry no finger tracks.
 var curl := {"Left": 0.3, "Right": 0.3}
 var _fingers := {} # side -> [[bone, local axis], ...]
+## Nick 2026-12-11: nobody should stand like a statue. Breathing, a slow
+## weight shift and small head turns run on top of every clip. `groove` adds
+## sway and head nods to a beat (musicians playing: 0 = still, 1 = lively).
+var alive := true
+var groove := 0.0
+var bpm := 112.0
+var _life_t := 0.0
+var _seed := 0.0
+var _life_before := {}
+var _life_written := {}
 var arms_busy := false # A21: musicians hold their instruments, so no waving or pointing
 var _elapsed := 0.0
+var _elapsed_last := 0.0
 var _base: StringName = &"Idle"
 var _gesture: StringName = &""
 var _gesture_left := 0.0
@@ -44,6 +55,7 @@ func setup(glb_path: String, height_m: float) -> void:
 			guard = BodyGuard.build(skeleton, view)
 			break
 	_find_fingers()
+	_seed = float(hash(glb_path) % 1000) / 1000.0 * TAU
 	play(&"Idle")
 	animation.advance(0)
 	face = FacePaint.attach(self, model, glb_path)
@@ -88,15 +100,17 @@ func _process(delta: float) -> void:
 				_gesture = &""
 				play(_base)
 		animation.advance(_elapsed)
+		_elapsed_last = _elapsed
 		_elapsed = 0
 		curl_hands()
+		_life_t += _elapsed_last
+		add_life(_life_t)
 		keep_arms_clear()
 		pose_sampled.emit()
 
 
 ## Characters re-rigged with fingers (mixamo_fingers.tres) curl them here.
-## The curl axis runs across the knuckles; its sign is picked so the fingertips
-## move toward the thumb (into the palm), whatever way the rig faces.
+## The curl axis runs across the knuckles (index to little finger).
 func _find_fingers() -> void:
 	for side in ["Left", "Right"]:
 		var chain := []
@@ -106,13 +120,9 @@ func _find_fingers() -> void:
 		if index < 0 or little < 0 or thumb < 0:
 			continue
 		var across := (skeleton.get_bone_global_rest(little).origin - skeleton.get_bone_global_rest(index).origin).normalized()
-		var thumb_at := skeleton.get_bone_global_rest(thumb).origin
-		var middle := skeleton.find_bone(side + "MiddleProximal")
-		var knuckle := skeleton.get_bone_global_rest(middle).origin
-		var tip := skeleton.get_bone_global_rest(skeleton.find_bone(side + "MiddleDistal")).origin
-		var sign := 1.0
-		if (knuckle + Quaternion(across, 1.2) * (tip - knuckle)).distance_to(thumb_at) > (knuckle + Quaternion(across, -1.2) * (tip - knuckle)).distance_to(thumb_at):
-			sign = -1.0
+		# Anatomy fixes the palm side: curling about Index->Little closes a left
+		# hand with a positive angle and a right hand with a negative one.
+		var sign := 1.0 if side == "Left" else -1.0
 		for finger in ["Index", "Middle", "Ring", "Little"]:
 			for part in ["Proximal", "Intermediate", "Distal"]:
 				var bone := skeleton.find_bone(side + finger + part)
@@ -129,6 +139,55 @@ func curl_hands() -> void:
 			var bone: int = pair[0]
 			var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 			skeleton.set_bone_pose_rotation(bone, rest * Quaternion(pair[1], amount * 1.35))
+
+
+## Small living motion on top of the sampled clip, at time t (seconds).
+## Bones the clip does not key keep their last pose, so the offset from the
+## previous frame is taken back off first: the motion never piles up.
+func add_life(t: float) -> void:
+	if not alive or not skeleton:
+		return
+	var k := t + _seed * 3.0
+	var breath := sin(k * TAU / 4.2)
+	var turns := {}
+	_add(turns, &"Chest", Vector3.RIGHT, -0.018 * breath)
+	_add(turns, &"UpperChest", Vector3.RIGHT, -0.022 * breath)
+	_add(turns, &"Spine", Vector3.FORWARD, 0.022 * sin(k * TAU / 7.3))
+	_add(turns, &"Spine", Vector3.UP, 0.035 * sin(k * TAU / 9.1 + 1.0))
+	_add(turns, &"Neck", Vector3.UP, 0.07 * sin(k * TAU / 11.0 + 2.0))
+	_add(turns, &"Head", Vector3.RIGHT, 0.025 * sin(k * TAU / 6.4 + 0.5))
+	if groove > 0.0:
+		var beat := t * bpm / 60.0 * TAU
+		_add(turns, &"Spine", Vector3.FORWARD, 0.07 * groove * sin(beat * 0.5))
+		_add(turns, &"Chest", Vector3.RIGHT, 0.05 * groove * (0.5 + 0.5 * sin(beat)))
+		_add(turns, &"Chest", Vector3.UP, 0.06 * groove * sin(beat * 0.25 + 0.7))
+		_add(turns, &"Head", Vector3.RIGHT, 0.08 * groove * maxf(0.0, sin(beat)))
+		_add(turns, &"Neck", Vector3.FORWARD, 0.06 * groove * sin(beat * 0.5 + 1.2))
+	for bone_name: StringName in [&"Spine", &"Chest", &"UpperChest", &"Neck", &"Head"]:
+		var bone := skeleton.find_bone(bone_name)
+		if bone < 0:
+			continue
+		var current := skeleton.get_bone_pose_rotation(bone)
+		if _life_written.has(bone) and current.is_equal_approx(_life_written[bone]):
+			current = _life_before[bone]
+		_life_before[bone] = current
+		var turn: Vector3 = turns.get(bone_name, Vector3.ZERO)
+		var next := current
+		if turn.length() > 0.00001:
+			# Axis given in the character's own space, turned into the parent's.
+			var parent := skeleton.get_bone_parent(bone)
+			var parent_basis := Basis()
+			while parent >= 0:
+				parent_basis = skeleton.get_bone_pose(parent).basis * parent_basis
+				parent = skeleton.get_bone_parent(parent)
+			var local := parent_basis.orthonormalized().inverse() * turn
+			next = (Quaternion(local.normalized(), local.length()) * current).normalized()
+		skeleton.set_bone_pose_rotation(bone, next)
+		_life_written[bone] = next
+
+
+func _add(turns: Dictionary, bone_name: StringName, axis: Vector3, angle: float) -> void:
+	turns[bone_name] = turns.get(bone_name, Vector3.ZERO) + axis * angle
 
 
 ## Call after sampling a pose by hand (seek, advance) to push arms out of the body.
