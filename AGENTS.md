@@ -16,6 +16,9 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 6. Godot version is pinned (see `docs/milestones/M1.md`). Don't upgrade without Fable.
 7. Tests run headless in CI on every PR. Don't skip or disable tests to get green.
 
+## You may propose a better way (Nick, 2026-12-11)
+- If you think a different approach would work better than the one in the task file, say "Can I try this instead?" in your PR description, explain why in plain words, and go ahead and try it on your own branch. You have permission. Claude reviews it, Nick decides.
+
 ## Docs
 - `docs/design.md`: pillars and roadmap.
 - `docs/milestones/M1.md`: current milestone spec and Nick's 5-minute acceptance test.

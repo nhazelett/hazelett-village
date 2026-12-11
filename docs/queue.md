@@ -30,6 +30,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
+| A25 Fix Bramble's banjo arms (Astra, Nick asked directly) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) |
 | A24 Song map: band and dancers move with the music (GPT-6.3 Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
