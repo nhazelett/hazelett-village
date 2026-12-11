@@ -9,7 +9,17 @@
   "idle": "Idle", "walk": "move/Walk", "jog": "move/Jog", "sprint": "move/Sprint",
   "sidestep": "move/Sidestep", "roll": "move/Roll",
   "hit_light": "move/HitLight", "hit_heavy": "move/HitHeavy",
-  "fall": "random", "get_up": "move/GetUp", "get_up_front": "move/GetUpFront"
+  "fall": "random", "get_up": "move/GetUp", "get_up_front": "move/GetUpFront",
+  "chop": "move/ChopSide", "mine": "move/MineDown"
+ },
+ "gather": {
+  "repeat_seconds": 1.0, "chop_seconds": 1.0, "mine_seconds": 1.0,
+  "chop_from": 0.33, "mine_from": 0.33, "chop_contact": 0.76, "mine_contact": 1.05,
+  "hitstop_seconds": 0.07, "shake": 0.08, "chips": 14, "fall_seconds": 1.7, "rest_seconds": 1.4
+ },
+ "tools": {
+  "stone_axe": {"model": "res://art/meshy/tools/stone_axe.glb", "length": 0.72, "head": -1, "grip": 0.12, "turn": [0, 0, 0]},
+  "stone_pick": {"model": "res://art/meshy/tools/stone_pick.glb", "length": 0.72, "head": -1, "grip": 0.12, "turn": [0, 0, 0]}
  },
  "camera": {"distance": 5.1, "shoulder": 0.62, "height": 0.58, "fov": 66.0},
  "stamina": {

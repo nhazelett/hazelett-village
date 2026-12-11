@@ -55,6 +55,9 @@ CLIPS = {
     # C2 (chopping, mining), kept here so the picker can preview them.
     "Chop": ("chop_237", False, 0, 0),
     "HammerSwing": ("hammer_128", False, 0, 0),
+    # C2: made with Meshy text_to_motion (prompts in docs/milestones/C2-gather-feel.md).
+    "ChopSide": ("chopmotion_c2", False, 0, 0),
+    "MineDown": ("minemotion_c2", False, 0, 0),
 }
 
 SAVE = '''extends SceneTree

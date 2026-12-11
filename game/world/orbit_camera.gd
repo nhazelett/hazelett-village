@@ -19,6 +19,7 @@ var camera := Camera3D.new()
 # Hear the world from the character, not the camera (Nick 2026-12-10).
 var listener := AudioListener3D.new()
 var _distance := LENGTH
+var _shake := 0.0 # C2/C4 camera punch, metres; fades out quickly
 var _sweep := PhysicsShapeQueryParameters3D.new()
 
 
@@ -97,6 +98,16 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 						break
 	_place_camera(offset)
 	camera.h_offset = Feel.number("camera","shoulder",SHOULDER) * smoothstep(MIN_DISTANCE, length * 0.6, _distance)
+	camera.v_offset = 0.0
+	if _shake > 0.001:
+		camera.h_offset += randf_range(-1.0, 1.0) * _shake
+		camera.v_offset = randf_range(-1.0, 1.0) * _shake
+		_shake = move_toward(_shake, 0.0, delta * maxf(_shake * 9.0, 0.2))
+
+
+## A short camera punch (hits, chops). Bigger kicks replace smaller ones.
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
 
 
 func _clear_distance(local_offset: Vector3) -> float:

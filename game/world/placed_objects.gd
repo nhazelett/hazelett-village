@@ -6,6 +6,8 @@ const Nature = preload("res://world/nature_meshes.gd")
 const Fire = preload("res://world/campfire.tscn")
 const Crate = preload("res://world/stockpile_crate.tscn")
 const Effects = preload("res://world/gather_effects.gd")
+const Gather = preload("res://world/gathering.gd")
+const Feel = preload("res://world/feel.gd")
 const Gathering = preload("res://world/gathering.gd")
 const Kit = preload("res://world/build_mesh.gd")
 const Joinery = preload("res://world/log_joinery.gd")
@@ -340,19 +342,47 @@ func on_gather(event: Dictionary) -> void:
 		_replace(id,record)
 		return
 	var placement := old.transform
-	_replace(id, record)
+	if event.verb in ["resource_regrown","item_picked_up"]:
+		_replace(id, record)
 	if event.verb == "resource_regrown":
 		return
 	if event.verb == "item_picked_up":
 		Effects.sound(_effects, placement.origin, "pickup")
 		Effects.pop(_effects, event, 0.0)
 		return
-	Effects.swing(_effects, event)
+	# C2: the swinger's body swings the tool; everything else waits for the
+	# moment it lands. Without a body (tests, far away) the old floating swing plays.
+	var actor := get_node_or_null(NodePath("../Players/" + str(event.actor)))
+	var contact := 0.0
+	if actor and actor.has_method("play_gather"):
+		contact = actor.play_gather(str(event.details.tool), placement.origin)
+		Effects.sound(_effects, placement.origin, "swing", -6.0)
+	else:
+		Effects.swing(_effects, event)
+	if contact > 0.0 and is_inside_tree():
+		var landing := get_tree().create_timer(contact)
+		landing.timeout.connect(_land.bind(event, record, placement, actor))
+		# The tree or rock must not change before the tool reaches it.
+		return
+	_land(event, record, placement, actor)
+
+
+func _land(event: Dictionary, record: Dictionary, placement: Transform3D, actor: Node) -> void:
+	var id: String = event.target
+	if not is_inside_tree() and not _registry:
+		return
+	_replace(id, _registry.objects.get(id, record))
+	var wood: bool = record.kind == "pine"
+	var from := Gather.point(event.details.actor_pos)
+	var hit_at := placement.origin + Vector3.UP * (1.2 if wood else 0.45) + (from - placement.origin).normalized() * (0.3 if wood else 0.5)
 	Effects.sound(_effects, placement.origin, event.details.tool)
+	Effects.chips(_effects, hit_at, from - placement.origin, wood, int(Feel.number("gather", "chips", 14)), event.verb == "rock_mined")
+	if is_instance_valid(actor) and actor.has_method("gather_contact"):
+		actor.gather_contact()
 	match event.verb:
 		"tree_felled":
 			Effects.fall(_effects, _batches["pine%d" % int(record.variant)].mesh, placement, event, _solid["pine%d" % int(record.variant)])
-			Effects.pop(_effects, event, 0.60)
+			Effects.pop(_effects, event, Feel.number("gather", "fall_seconds", 1.7))
 		"rock_mined":
 			Effects.sound(_effects, placement.origin, "break")
 			Effects.pop(_effects, event, 0.04)

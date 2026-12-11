@@ -3,6 +3,7 @@ extends RefCounted
 const Sounds = preload("res://world/camp_sounds.gd")
 const Gather = preload("res://world/gathering.gd")
 const CRACK = preload("res://world/rock_cracks.gdshader")
+const Feel = preload("res://world/feel.gd")
 static var _meshes := {}
 
 
@@ -113,18 +114,113 @@ static func damaged_rock(view: MeshInstance3D, damage: float, rock: Mesh = null)
 	view.material_override = mat
 
 
-static func sound(parent: Node3D, at: Vector3, key: String) -> void:
+## C2: recorded sounds in res://audio/sfx/gather/<key>*.ogg|wav win over the
+## made-up ones; several files for one key take turns at random.
+const SFX := "res://audio/sfx/gather/"
+const SFX_KEYS := {"stone_axe": "chop", "stone_pick": "mine", "fall": "tree_fall", "break": "rock_break", "swing": "swing"}
+static var _recorded := {}
+
+static func recorded(key: String) -> Array:
+	if _recorded.has(key):
+		return _recorded[key]
+	var found: Array = []
+	var name: String = SFX_KEYS.get(key, key)
+	for file in ResourceLoader.list_directory(SFX) if DirAccess.dir_exists_absolute(SFX) else PackedStringArray():
+		if file.begins_with(name) and (file.ends_with(".ogg") or file.ends_with(".wav")):
+			found.append(load(SFX + file))
+	_recorded[key] = found
+	return found
+
+
+static func sound(parent: Node3D, at: Vector3, key: String, volume_db := 0.0) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var player := AudioStreamPlayer3D.new()
 	player.bus = &"Effects"
-	player.stream = Sounds.harvest(key)
+	var takes := recorded(key)
+	if takes.is_empty() and key == "swing":
+		player.free()
+		return
+	player.stream = takes.pick_random() if not takes.is_empty() else Sounds.harvest(key)
+	player.volume_db = volume_db
+	player.pitch_scale = randf_range(0.94, 1.06)
 	player.position = at
 	player.unit_size = 4.5
 	player.max_distance = 36.0
 	parent.add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
+
+
+## C2: a burst of wood chips or stone bits (and a little dust) at the hit.
+static func chips(parent: Node3D, at: Vector3, toward: Vector3, wood: bool, count: int, big := false) -> void:
+	if DisplayServer.get_name() == "headless" or count <= 0:
+		return
+	var burst := CPUParticles3D.new()
+	parent.add_child(burst)
+	burst.global_position = at
+	burst.one_shot = true
+	burst.explosiveness = 0.95
+	burst.amount = count * (3 if big else 1)
+	burst.lifetime = 0.9 if big else 0.65
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.05, 0.015, 0.035) if wood else Vector3(0.04, 0.035, 0.04)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#c9a173") if wood else Color("#8f8d98")
+	mat.roughness = 1.0
+	chip.material = mat
+	burst.mesh = chip
+	var back := toward
+	back.y = 0.0
+	burst.direction = (back.normalized() if back.length_squared() > 0.001 else Vector3.UP) + Vector3.UP * 0.8
+	burst.spread = 55.0 if not big else 120.0
+	burst.initial_velocity_min = 1.6 if not big else 2.5
+	burst.initial_velocity_max = 3.4 if not big else 5.0
+	burst.gravity = Vector3(0, -11.0, 0)
+	burst.angular_velocity_min = -720.0
+	burst.angular_velocity_max = 720.0
+	burst.scale_amount_min = 0.6
+	burst.scale_amount_max = 1.5
+	burst.emitting = true
+	burst.finished.connect(burst.queue_free)
+	dust(parent, at, 0.5 if big else 0.25)
+
+
+static func dust(parent: Node3D, at: Vector3, size: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var puff := CPUParticles3D.new()
+	parent.add_child(puff)
+	puff.global_position = at
+	puff.one_shot = true
+	puff.explosiveness = 0.9
+	puff.amount = 10
+	puff.lifetime = 1.1
+	var ball := SphereMesh.new()
+	ball.radius = size * 0.5
+	ball.height = size
+	ball.radial_segments = 6
+	ball.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72, 0.66, 0.55, 0.35)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	ball.material = mat
+	puff.mesh = ball
+	puff.direction = Vector3.UP
+	puff.spread = 80.0
+	puff.initial_velocity_min = 0.3
+	puff.initial_velocity_max = 1.0
+	puff.gravity = Vector3(0, 0.25, 0)
+	puff.scale_amount_min = 0.7
+	puff.scale_amount_max = 1.6
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.8))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	puff.color_ramp = fade
+	puff.emitting = true
+	puff.finished.connect(puff.queue_free)
 
 
 static func swing(parent: Node3D, event: Dictionary) -> void:
@@ -175,10 +271,24 @@ static func fall(parent: Node3D, mesh: Mesh, placement: Transform3D, event: Dict
 	var axis := Vector3.UP.cross(away.normalized()).normalized()
 	if axis.length_squared() < 0.2:
 		axis = Vector3.RIGHT
+	# C2: a slow creak, then faster (gravity), a thud with a small bounce,
+	# a rest on the ground, then it sinks away. Times from feel.json gather.
+	var seconds := maxf(0.3, Feel.number("gather", "fall_seconds", 1.7))
+	var rest := Feel.number("gather", "rest_seconds", 1.4)
+	var lay := 1.5
+	var swing_down := func(angle: float) -> void:
+		tree.basis = placement.basis.rotated(axis, angle)
+	sound(parent, placement.origin, "fall")
 	var tip := tree.create_tween()
-	tip.tween_method(func(angle: float) -> void:
-		tree.basis = placement.basis.rotated(axis, angle), 0.0, 1.47, 0.60).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tip.tween_callback(sound.bind(parent, placement.origin, "fall"))
-	tip.tween_interval(0.15)
-	tip.tween_property(tree, "scale", Vector3.ONE * 0.001, 0.30)
+	tip.tween_method(swing_down, 0.0, 0.06, seconds * 0.22).set_trans(Tween.TRANS_SINE)
+	tip.tween_method(swing_down, 0.06, lay, seconds * 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tip.tween_callback(func() -> void:
+		var top := placement.origin + away.normalized() * 4.0 + Vector3.UP * 0.4
+		dust(parent, top, 1.4)
+		dust(parent, placement.origin + away.normalized() * 2.0 + Vector3.UP * 0.3, 1.1))
+	tip.tween_method(swing_down, lay, lay - 0.07, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tip.tween_method(swing_down, lay - 0.07, lay, 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tip.tween_interval(rest)
+	tip.tween_property(tree, "position", placement.origin - Vector3.UP * 0.9, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tip.parallel().tween_property(tree, "scale", Vector3.ONE * 0.6, 0.9)
 	tip.tween_callback(tree.queue_free)

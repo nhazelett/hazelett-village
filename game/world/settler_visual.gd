@@ -24,6 +24,11 @@ var _action_left := 0.0
 var _turn_left := 0.0
 var _last_yaw := 0.0
 var _downed := false
+var _hitstop_left := 0.0
+var _resume_scale := 1.0
+var _tool: Node3D
+var _tool_kind := ""
+var _tool_left := 0.0
 var _fall := &""
 @onready var _standing_transform: Transform3D = $Model.transform
 
@@ -48,15 +53,76 @@ func tint_clothing(color: Color) -> void:
 ## last `seconds`. Locomotion resumes when it ends, unless `hold` is true:
 ## then the last frame stays (lying down after move/Down1) until
 ## release_action() or the next play_action (move/GetUp).
-func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false) -> void:
+func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false, from := 0.0) -> void:
 	if not animation.has_animation(clip):
 		return
 	var length := animation.get_animation(clip).length
+	from = clampf(from, 0.0, length * 0.9)
 	action = clip
 	_action_left = INF if hold else seconds
 	animation.play(clip, blend)
-	animation.seek(0.0, true)
-	animation.speed_scale = length / maxf(seconds, 0.05)
+	animation.seek(from, true)
+	animation.speed_scale = (length - from) / maxf(seconds, 0.05)
+	_hitstop_left = 0.0
+
+
+## C2: freeze the pose for a moment at the hit (hit-stop), then carry on.
+func hit_stop(seconds: float) -> void:
+	if seconds <= 0.0 or action == &"":
+		return
+	_resume_scale = animation.speed_scale if _hitstop_left <= 0.0 else _resume_scale
+	_hitstop_left = seconds
+	animation.speed_scale = 0.02
+
+
+## C2: a tool (feel.json tools.<kind>) in the right hand while swinging.
+## kind "" puts it away.
+func hold_tool(kind: String, seconds := 0.0) -> void:
+	_tool_left = seconds
+	if kind == _tool_kind:
+		return
+	_tool_kind = kind
+	if _tool:
+		_tool.queue_free()
+		_tool = null
+	var spec: Variant = Feel.get_value("tools", kind)
+	if kind == "" or not (spec is Dictionary) or not ResourceLoader.exists(str(spec.model)):
+		return
+	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
+	if skeleton.find_bone("RightHand") < 0:
+		return
+	var hand := BoneAttachment3D.new()
+	hand.bone_name = "RightHand"
+	skeleton.add_child(hand)
+	_tool = hand
+	hand.add_child(tool_mesh(spec))
+
+
+## The tool model laid along the hand: grip at the hand, head along +Y
+## before feel.json's "turn" (degrees) fits it to the hand bone.
+static func tool_mesh(spec: Dictionary) -> Node3D:
+	var model: Node3D = load(str(spec.model)).instantiate()
+	var box := AABB()
+	var first := true
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var part: AABB = mesh.transform * mesh.get_aabb()
+		box = part if first else box.merge(part)
+		first = false
+	var s := float(spec.length) / maxf(box.size.x, 0.001)
+	var head := 1.0 if float(spec.head) >= 0.0 else -1.0
+	var butt_x := box.get_center().x - head * box.size.x * 0.5
+	var grip := Vector3(butt_x + head * box.size.x * float(spec.grip), box.get_center().y, box.get_center().z)
+	var holder := Node3D.new()
+	holder.name = "Tool"
+	var turn: Array = spec.get("turn", [0, 0, 0])
+	holder.rotation_degrees = Vector3(turn[0], turn[1], turn[2])
+	var align := Node3D.new()
+	align.rotation.z = PI * 0.5 * head
+	holder.add_child(align)
+	align.add_child(model)
+	model.scale = Vector3.ONE * s
+	model.position = -grip * s
+	return holder
 
 
 func has_clip(clip: StringName) -> bool:
@@ -110,6 +176,15 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 	var yaw := global_rotation.y
 	var turn_rate := angle_difference(_last_yaw, yaw) / maxf(delta, 0.001)
 	_last_yaw = yaw
+	if _hitstop_left > 0.0:
+		_hitstop_left -= delta
+		if _hitstop_left <= 0.0:
+			animation.speed_scale = _resume_scale
+		return
+	if _tool_kind != "":
+		_tool_left -= delta
+		if _tool_left <= 0.0:
+			hold_tool("")
 	if action != &"":
 		_action_left -= delta
 		if _action_left > 0.0:

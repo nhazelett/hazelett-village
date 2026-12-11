@@ -122,6 +122,8 @@ func _physics_process(delta: float) -> void:
 			else:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
+	if direction != Vector2.ZERO and $Settler.action in [Feel.clip("chop"), Feel.clip("mine")]:
+		$Settler.release_action()
 	var speed := Movement.sprint_speed() if Input.is_action_pressed("run") else Movement.jog_speed()
 	speed *= Movement.surface_speed(position)
 	velocity.x = heading.x * speed
@@ -221,6 +223,35 @@ func apply_combat_state(vitals, revision: int, action: String, placement: Array,
 func get_up_clip(fall: String) -> StringName:
 	var front: bool = fall in Feel.get_value("health","front_falls") and $Settler.has_clip(Feel.clip("get_up_front"))
 	return Feel.clip("get_up_front") if front else Feel.clip("get_up")
+
+
+## C2: swing the tool at a tree or rock. Turns to face it, plays the chop or
+## mine clip with the tool in hand, and returns the seconds until the tool
+## connects (effects, hit-stop and shake wait for it).
+func play_gather(tool: String, target: Vector3) -> float:
+	var slot := "mine" if tool == "stone_pick" else "chop"
+	var seconds := Feel.number("gather", slot + "_seconds", 1.0)
+	var from := Feel.number("gather", slot + "_from", 0.0)
+	var clip := Feel.clip(slot)
+	var away := target - global_position
+	away.y = 0.0
+	if away.length_squared() > 0.0001:
+		rotation.y = atan2(-away.x, -away.z)
+	if downed or not $Settler.has_clip(clip):
+		return 0.0
+	var length: float = $Settler.animation.get_animation(clip).length
+	$Settler.play_action(clip, seconds, 0.06, false, from)
+	$Settler.hold_tool(tool, seconds + Feel.number("gather", "rest_seconds", 1.4))
+	var contact := Feel.number("gather", slot + "_contact", length * 0.5)
+	return clampf((contact - from) / maxf(length - from, 0.01), 0.0, 1.0) * seconds
+
+
+## C2: the moment the tool lands. Only the swinger's own screen freezes and shakes.
+func gather_contact() -> void:
+	if not orbit:
+		return
+	$Settler.hit_stop(Feel.number("gather", "hitstop_seconds", 0.07))
+	orbit.shake(Feel.number("gather", "shake", 0.08))
 
 
 ## True during a dodge's safe window (C3 damage skips hits while this is on).
