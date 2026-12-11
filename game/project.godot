@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.6", "GL Compatibility")
 SessionLog="*res://logging/session_log.gd"
 Preferences="*res://ui/preferences.gd"
 NetTransport="*res://network/net_transport.gd"
+ProblemReport="*res://ui/problem_report.gd"
 
 [debug]
 
