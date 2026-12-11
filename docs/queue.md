@@ -23,6 +23,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
+| A25 Fix Bramble's banjo arms (Astra, Nick asked directly) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) | `codex/a25-banjo-arm` |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
 | No clipping: arms, seats, fingers, held instruments, living motion | Claude | (PR #82) | `claude/no-clipping` |
 
@@ -30,7 +31,6 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
-| A25 Fix Bramble's banjo arms (Astra, Nick asked directly) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) |
 | A24 Song map: band and dancers move with the music (GPT-6.3 Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) |
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |

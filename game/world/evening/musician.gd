@@ -18,6 +18,7 @@ var riding := false
 var seat_weight := 1.0
 var _bench_top := 0.0
 var _palm_frames := {}
+var _thumb_rest := {}
 var _phase := 0.0
 var audience := Vector3.INF
 var _bone := {}
@@ -27,8 +28,12 @@ var _bridge: Vector3
 var _carry: Transform3D
 ## Where the strings sit under the bow, in the fiddle's own units.
 const STRINGS := Vector3(0,-.11,.072)
-## Banjo: where the picking fingers touch the strings, in the banjo's units.
-const PICK := Vector3(0,-.05,.23)
+## The imported banjo leans back 28 degrees in its own coordinate system.
+const NECK_TILT := .49
+const DRUM := Vector3(0, -.29, .15)
+# After undoing the baked neck tilt: +X across the strings, +Y along
+# the neck and +Z out of the soundboard. Bridge at -.04, neck at .20.
+const PICK := Vector3(0, -.20348, .17412) # (.0, .065, .062) relative to the drum, before baking
 
 func setup(id: String) -> void:
 	who = id
@@ -58,6 +63,11 @@ func setup(id: String) -> void:
 		var axis := wrist.origin.direction_to(tip.origin)
 		_palm_frames[side] = wrist.basis.orthonormalized().inverse()*Basis.looking_at(axis,Vector3.UP)
 	var banjo := id=="bramble"
+	if banjo:
+		# Thumb tracks are absent from the carry clips.
+		for joint in ["RightThumbProximal", "RightThumbDistal", "LeftThumbMetacarpal", "LeftThumbProximal", "LeftThumbDistal"]:
+			var index: int = _bone[joint]
+			_thumb_rest[index] = skeleton.get_bone_pose_rotation(index)
 	instrument = (load(BANJO if banjo else FIDDLE) as PackedScene).instantiate()
 	_attach(instrument,&"UpperChest")
 	# Carried (walking, riding): the old chest-fixed placement.
@@ -65,8 +75,8 @@ func setup(id: String) -> void:
 	var carry_at := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(.10,chest.origin.y+.12,.19)
 	_carry = chest.affine_inverse()*Transform3D(carry,carry_at-carry*_body())
 	instrument.transform = _carry
-	_left_grip = Vector3(0,.30,-.06) if banjo else Vector3(0,.30,-.035)
-	_bridge = Vector3(0,-.25,.23) if banjo else Vector3(0,-.17,.065)
+	_left_grip = DRUM + Vector3(0, .55, .02).rotated(Vector3.RIGHT, -NECK_TILT) if banjo else Vector3(0,.30,-.035)
+	_bridge = DRUM + Vector3(0, -.04, .064).rotated(Vector3.RIGHT, -NECK_TILT) if banjo else Vector3(0,-.17,.065)
 	if not banjo:
 		# The bow is its own solid stick: it lies on the strings and the
 		# right hand follows its frog, so it can never cut through the fiddle.
@@ -79,7 +89,7 @@ func setup(id: String) -> void:
 	set_pose(0)
 
 func _body() -> Vector3:
-	return Vector3(0,-.29,.15) if who=="bramble" else Vector3(0,-.29,0)
+	return DRUM if who=="bramble" else Vector3(0,-.29,0)
 
 ## Instrument axes: neck along `neck`, strings facing `face`, scaled to size.
 func _held(neck: Vector3, face: Vector3) -> Basis:
@@ -87,14 +97,17 @@ func _held(neck: Vector3, face: Vector3) -> Basis:
 	neck = neck.normalized()
 	var across := neck.cross(face.normalized()).normalized()
 	var orientation := Basis(across,neck,across.cross(neck))
-	return orientation*Basis(Vector3.RIGHT,.49 if banjo else .06)*(.84 if banjo else .60)
+	return orientation*Basis(Vector3.RIGHT,NECK_TILT if banjo else .06)*(.70 if banjo else .60)
 
 ## Playing: the instrument has its own place on the body (banjo drum on the
 ## right thigh, fiddle tucked under the chin) and the hands reach for it.
 func _play_place() -> Transform3D:
 	if who=="bramble":
-		var axes := _held(Vector3(.84,.42,.34),Vector3(-.05,.35,1))
-		var drum := _joint("Hips").lerp(_joint("RightLowerLeg"),.55)+Vector3(.04,.15,.07)
+		var axes := _held(Vector3(.89,.46,.035),Vector3(-.1,.17,1))
+		# Follow the thigh, not a point between the two knees. The trouser
+		# surface here is 15 cm above the bone and the pot radius is 16 cm.
+		var thigh := _joint("RightUpperLeg").lerp(_joint("RightLowerLeg"), .72)
+		var drum := thigh + Vector3(-.003, .310, .018)
 		return Transform3D(axes,drum-axes*_body())
 	var axes := _held(Vector3(.72,.10,.69),Vector3(-.55,.83,0))
 	var chin := _joint("Neck")+Vector3(.075,-.085,.10)
@@ -159,6 +172,43 @@ func _orient_hand(side: String,fingers: Vector3) -> void:
 	var angle := relaxed.angle_to(goal)
 	skeleton.set_bone_pose_rotation(wrist,relaxed.slerp(goal,minf(1.0,.76/maxf(.001,angle))))
 
+## Hold a particular point of a curled hand against a prop. Use the knuckles
+## to measure the palm plane, then subtract the rotated fingertip offset
+## before solving the elbow. This also works with the wrist as the contact.
+func _contact(side: String, target: Vector3, tip: String, fingers: Vector3, palm: Vector3, guide: Vector3) -> void:
+	var hand := side + "Hand"
+	var knuckles := _joint(hand).direction_to(_joint(side+"MiddleProximal"))
+	var across := _joint(side+"IndexProximal").direction_to(_joint(side+"LittleProximal"))
+	var inside := across.cross(knuckles) * (1 if side=="Left" else -1)
+	var turn := Basis.looking_at(fingers, palm) * Basis.looking_at(knuckles, inside).inverse()
+	var goal := target - turn * (_joint(tip) - _joint(hand))
+	var wrist: int = _bone[hand]
+	var desired := _rig.basis.inverse() * turn * _rig.basis * skeleton.get_bone_global_pose(wrist).basis
+	_bend(side+"UpperArm",side+"LowerArm",hand,goal,guide)
+	var parent := skeleton.get_bone_parent(wrist)
+	var relative := skeleton.get_bone_global_pose(parent).basis.inverse() * desired
+	skeleton.set_bone_pose_rotation(wrist, relative.orthonormalized().get_rotation_quaternion())
+
+func _play_banjo(prop: Transform3D, stroke: float) -> void:
+	var face := (prop.basis * Basis(Vector3.RIGHT, -NECK_TILT)).orthonormalized()
+	# Let the collarbone follow the reach. With the shoulder held back the
+	# only way to reach the strings is straight through the pot.
+	_aim("RightShoulder", "RightUpperArm", Vector3(-.85, .20, .85))
+	# The pad extends about 2 cm past the tip joint. Strum across the
+	# strings while keeping the back of the hand toward the audience.
+	var pick := prop * PICK + face * Vector3(.011 * stroke, 0, .020)
+	_contact("Right", pick, "mixamorig_RightHandMiddle4",
+		face * Vector3(1, .04, -.235), -face.z + face.y*.015, Vector3(-1, .39, 0))
+	_aim("RightThumbProximal", "RightThumbDistal", face.x*.64 + face.y*.66 - face.z*.62)
+	_aim("RightThumbDistal", "mixamorig_RightHandThumb4", face.x*.9 - face.z*.83)
+	# Cup the neck from below. The thumb opposes the four fingers.
+	var grip := prop * _left_grip + face * Vector3(.109, 0, -.040)
+	_contact("Left", grip, "LeftHand",
+		face.z - face.x*.35 + face.y*.12, -face.x, Vector3(.32, -1, 0))
+	_aim("LeftThumbMetacarpal", "LeftThumbProximal", -face.x + face.y*.3 - face.z*1.55)
+	_aim("LeftThumbProximal", "LeftThumbDistal", -face.x - face.z*.20)
+	_aim("LeftThumbDistal", "mixamorig_LeftHandThumb4", -face.x + face.z*.18)
+
 func _bend(arm: String,forearm: String,hand: String,goal: Vector3,guide: Vector3) -> void:
 	var shoulder := _joint(arm)
 	var upper := shoulder.distance_to(_joint(forearm))
@@ -180,14 +230,17 @@ func set_pose(t: float) -> void:
 	model.add_life(_phase)
 	_pose()
 
-# This reduced rig has a single fingertip on each hand. Preserve the
-# sculpted grip while the forearm and wrist aim the entire palm.
+# Keep the fretting and picking shapes between songs, too.
 func _relax_fingers() -> void:
 	var banjo := who=="bramble"
 	# Clem plays with her whole body; Bramble keeps an easy old-timer bob.
 	model.groove = ((.5 if banjo else 1.5) if playing else 0.0)
-	model.curl["Left"] = (.75 if banjo else .8) if playing else .35
-	model.curl["Right"] = (.45 if banjo else .55) if playing else .35
+	if banjo and seated and not riding:
+		model.curl["Left"] = .47
+		model.curl["Right"] = .63
+	else:
+		model.curl["Left"] = (.75 if banjo else .8) if playing else .35
+		model.curl["Right"] = (.45 if banjo else .55) if playing else .35
 	model.curl_hands()
 
 func _pose() -> void:
@@ -221,11 +274,8 @@ func _pose() -> void:
 	(instrument.get_parent() as BoneAttachment3D).on_skeleton_update()
 	var prop := chest_now*instrument.transform
 	var stroke := sin(_phase*7.0) if playing else 0.0
-	var left := prop*_left_grip
-	var bridge := prop*_bridge
-	var fret := Vector3(-.50,.43,-.50) if bow else Vector3(-.25,.72,-.32)
-	_reach("Left",left,fret,1)
 	if bow:
+		_reach("Left",prop*_left_grip,Vector3(-.50,.43,-.50),1)
 		var face := prop.basis.z.normalized()
 		var axis := prop.basis.y.normalized().cross(face).normalized()
 		if axis.x<0:
@@ -234,10 +284,14 @@ func _pose() -> void:
 		var frog := contact+face*.019-axis*(.27+.15*stroke)
 		bow.transform = Transform3D(Basis(axis,face,axis.cross(face)),frog)
 		_reach("Right",frog+axis*.05,(axis*.35-face*.65+Vector3.BACK*.2).normalized(),-1)
+	elif seated and not riding:
+		_play_banjo(prop,stroke)
 	else:
-		# Picking hand between the bridge and the neck; the forearm drapes over
-		# the top of the rim (elbow out, back and up), like Nick's photo.
-		var pick := prop*(PICK+Vector3(0,.035*stroke,0))
+		# Retain the chest-mounted carry pose when off the bench.
+		for index in _thumb_rest:
+			skeleton.set_bone_pose_rotation(index, _thumb_rest[index])
+		_reach("Left",prop*Vector3(0,.30,-.06),Vector3(-.25,.72,-.32),1)
+		var pick := prop*Vector3(0,-.05,.23)
 		_reach("Right",pick,Vector3(.35,-.85,.15),-1,Vector3(-.55,.55,-.55))
 	# Elbows roll out of the chest and belly; the hands stay on the strings.
 	if model.guard and model.keep_clear:
