@@ -255,3 +255,18 @@ Nick picked these from the Meshy community library (CC0). We remade our own inst
 | creatures/thornling_dry.glb | Thornling variant: dry autumn bramble | 4,449 | none | retexture 01a2628f-85a8-76cc-9bb2-0ac8c89eee34 |
 
 Variants are the same mesh retextured (`texture_model` on an uploaded GLB), so they fight the same; `creatures/variants.json` lists them.
+
+### Downloaded community models (CC0, as-is; 2026-12-10)
+
+Nick signed in to meshy.ai and these were downloaded straight from the community library, then shrunk (1k JPEG textures; the pine and books simplified with gltf-transform).
+
+| File | What | Tris | Source |
+| --- | --- | --- | --- |
+| nature/felled_stump.glb | "Timeworn Stump": what a felled pine leaves (gather_effects.gd) | 17,626 | meshy.ai/s/XX9wtU |
+| decor/lantern_post_frozen.glb | Frozen lantern post, `LanternPost` kind `frozen` (winter area, not placed yet) | 9,758 | meshy.ai/s/y3DDzD |
+| nature/solitary_pine.glb | Solitary pine, hero tree (not placed yet) | 18,804 | meshy.ai/s/GscUND |
+| nature/snowy_pine.glb | Snowy pine, winter area (not placed yet) | 29,737 | meshy.ai/s/NHZ5HM |
+| decor/wall_torch.glb | Wall torch on an iron bracket (not placed yet) | 10,237 | meshy.ai/s/oG3NEf |
+| decor/potato_sack.glb | Burlap sack of potatoes (not placed yet) | 8,401 | meshy.ai/s/egK9tS |
+| decor/rope_coil.glb | Coiled rope, docks (not placed yet) | 10,085 | meshy.ai/s/PV7JcB |
+| decor/book_stack.glb | Leather book stack (not placed yet) | 8,942 | meshy.ai/s/RAVNr4 |

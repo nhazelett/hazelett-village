@@ -39,3 +39,7 @@ Old Bramble, Clem Dooley, Mayor Barnaby Hale, Mort Grubb, Gus Holloway, Duchess,
 The talking gestures in `game/characters/villager_clips.res` (A21, Meshy text_to_motion) and the painted expressions in `game/art/faces/` (A20) were made by Claude from in-game renders of the Meshy characters, edited with Meshy image_to_image on the same paid plan.
 
 - Title lettering uses Caveat by the Caveat Project Authors, distributed under the SIL Open Font License 1.1. The font and its license are in `game/ui/fonts/`. Source: https://github.com/google/fonts/tree/main/ofl/caveat
+
+## Meshy community library (CC0)
+
+Downloaded from the Meshy community library, where shared models are CC0 (public domain, commercial use allowed); shrunk for the game. Listed with their links in game/art/meshy/README.md: timeworn stump (felled pines), frozen lantern post, solitary pine, snowy pine, wall torch, sack of potatoes, coiled rope, leather book stack.

@@ -3,12 +3,15 @@ extends RefCounted
 ## rustic: rope-lashed log post on a few stones, lantern on a side arm.
 ## stone: dark post on a carved stone pedestal, wrought-iron lantern; the
 ## Hearth's posts turn into these when the village square era starts.
-## Model space is Meshy's normalized export (1 unit tall, centred). "post" is
-## where the upright stands, "lamp" is the middle of the lantern glass.
+## Model space is the GLB's own (Meshy exports are centred; "unit" is the
+## model's height, 1 unless given). "post" is where the upright stands, "lamp"
+## is the middle of the lantern glass.
 
 const KINDS := {
 	"rustic": {"scene": "res://art/meshy/decor/lantern_post.glb", "post": Vector2(-.08, 0), "lamp": Vector3(.19, .12, 0)},
 	"stone": {"scene": "res://art/meshy/decor/lantern_post_stone.glb", "post": Vector2(.064, 0), "lamp": Vector3(-.126, .25, 0)},
+	# Community pick (CC0, downloaded as-is): snow-capped post for a winter area.
+	"frozen": {"scene": "res://art/meshy/decor/lantern_post_frozen.glb", "post": Vector2(-.275, 0), "lamp": Vector3(.34, .094, 0), "unit": 1.903},
 }
 const GLOW := Color(1.3, .85, .35)
 const LIGHT := Color("#ffc47f")
@@ -42,7 +45,8 @@ static func lamp(kind: String, height_m: float) -> Vector3:
 	var spec: Dictionary = KINDS[kind]
 	var post: Vector2 = spec.post
 	var at: Vector3 = spec.lamp
-	return Vector3(at.x - post.x, at.y + .5, at.z - post.y) * height_m
+	var unit := float(spec.get("unit", 1.0))
+	return Vector3(at.x - post.x, at.y + unit * .5, at.z - post.y) * height_m / unit
 
 
 ## A warm light and a small glow dot inside the glass.

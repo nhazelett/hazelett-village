@@ -9,6 +9,9 @@ Nick browsed the Meshy community library and picked a lantern post, a fancier st
 - **Sacks**: two burlap sacks lean on the stockpile crate (decor only, in `stockpile_display.gd`).
 - **Enemy variants** (Nick's rule): one kind of enemy spawns with a random look from `art/meshy/creatures/variants.json`. Same stats, behavior and animations; only the skin differs. Mossback has a bare-hide look (rigged, `Walking` clip), Thornling a dry autumn look. No spawner exists yet: whoever builds combat/creature spawning picks the look from that file, deterministically from the creature's id so every player sees the same one.
 
+- **Felled pines** leave the Meshy "timeworn stump" (CC0 community model) instead of a plain cylinder (`gather_effects.gd`, same collision).
+- **Ready but not placed yet** (community CC0, see the README table): frozen lantern post (`LanternPost` kind `frozen`, for a winter area), solitary pine, snowy pine, wall torch, potato sack, rope coil, book stack. Place them when their area or job lands.
+
 ## Tests
 
 - `tests/test_lantern_posts.gd`: post bake height and footing, lamp inside the model and off to the side, buildable lantern uses the rustic post and lights its lamp, Hearth posts turn to stone at 11 in place.
