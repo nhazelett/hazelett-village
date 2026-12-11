@@ -251,7 +251,7 @@ func test_every_authored_critter_is_outside_village_and_plots() -> void:
 	autofree(herd)
 	herd.net = game
 	herd.start(game._world,game.registry.critter_zones)
-	var villagers := 0
+	var valley_critters := 0
 	var residents := 0
 	assert_false(herd._in_wilds(Vector3.ZERO))
 	for plot in herd._plots:
@@ -266,8 +266,8 @@ func test_every_authored_critter_is_outside_village_and_plots() -> void:
 		else:
 			assert_false(Areas.inside(boar.position))
 			assert_false(boar.profile.get("foe",false))
-			villagers += 1
-	assert_eq(villagers,22)
+			valley_critters += 1
+	assert_eq(valley_critters,22)
 	assert_eq(residents,int(Herd.W.population))
 	herd.start(game._world,[{"id":"no-foes","center":[-150.0,124.0],"radius":12.0,
 		"species":["thornling","mossback"]}])

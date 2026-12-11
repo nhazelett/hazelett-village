@@ -12,7 +12,7 @@
   "sign": [-158.8, 144.5], "sign_yaw": 1.40, "sign_height": 1.9, "sign_size": [2.56, 0.72, 0.12],
   "tree_clearance": 3.2, "stone_clearance": 1.1,
   "lantern": [-162.7, 137.9], "lantern_height": 2.5,
-  "wood": "#4a3828", "text": "#f6d9a0", "lantern_color": "#ffd088"
+  "wood": "#4a3828", "text": "#f6d9a0"
  },
  "mood": {
   "fog_begin": 11, "fog_end": 99, "fog_color": "#6d7b70", "ambient": "#b4c7ba", "sun": "#e2e9e2", "sun_scale": 0.84, "ambient_scale": 0.98,
