@@ -10,8 +10,10 @@ const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
 ## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
 ## source clips' root motion. Tuned in the practice yard.
-const NATIVE := {&"move/Walk": 1.45, &"move/Jog": 3.6, &"move/Sprint": 6.4}
-const WALK_TOP := 2.4 # below this: Walk
+## Keyed by slot: a clip picked in the feel lab borrows its slot's number, and
+## feel.json anim_rate.<slot> speeds or slows the legs to match.
+const NATIVE := {"walk": 1.45, "jog": 3.6, "sprint": 6.4}
+const WALK_TOP := 2.4 # below this: Walk (feel.json move.walk_below)
 const SPRINT_FROM := (Movement.WALK + Movement.RUN) * 0.5 # above this: Sprint
 const BLEND := 0.18
 
@@ -90,13 +92,18 @@ func set_downed(value: bool, fall: String, settled := false) -> void:
 func locomotion_clip(speed: float, grounded: bool, rising: bool) -> StringName:
 	if not grounded:
 		return &"Jump" if rising else &"Fall"
-	if speed > SPRINT_FROM:
-		return &"move/Sprint"
-	if speed > WALK_TOP:
-		return &"move/Jog"
+	var slot := locomotion_slot(speed)
+	return Feel.clip(slot) if has_clip(Feel.clip(slot)) else &"Idle"
+
+
+func locomotion_slot(speed: float) -> String:
+	if speed > (Movement.jog_speed() + Movement.sprint_speed()) * 0.5:
+		return "sprint"
+	if speed > Feel.number("move", "walk_below", WALK_TOP):
+		return "jog"
 	if speed > 0.18:
-		return &"move/Walk"
-	return &"Idle"
+		return "walk"
+	return "idle"
 
 
 func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void:
@@ -114,15 +121,17 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 	var next := locomotion_clip(speed, grounded, motion.y > 0.25)
 	# Turning on the spot: a small step turn instead of sliding round.
 	_turn_left -= delta
-	if next == &"Idle" and absf(turn_rate) > 3.0 and _turn_left <= 0.0:
+	var resting := has_clip(Feel.clip("idle")) and next == Feel.clip("idle") or next == &"Idle"
+	if resting and absf(turn_rate) > 3.0 and _turn_left <= 0.0:
 		next = &"move/TurnLeft" if turn_rate > 0.0 else &"move/TurnRight"
 		_turn_left = 0.45
-	elif next == &"Idle" and _turn_left > 0.0:
+	elif resting and _turn_left > 0.0:
 		next = animation.assigned_animation
 	if animation.assigned_animation != next:
 		animation.play(next, BLEND)
-	if NATIVE.has(next):
-		animation.speed_scale = clampf(speed / NATIVE[next], 0.7, 1.6)
+	var slot := locomotion_slot(speed)
+	if NATIVE.has(slot) and next == Feel.clip(slot):
+		animation.speed_scale = clampf(speed / NATIVE[slot], 0.7, 1.6) * Feel.number("anim_rate", slot, 1.0)
 	elif next == &"Jump":
 		animation.speed_scale = 2.0
 	else:

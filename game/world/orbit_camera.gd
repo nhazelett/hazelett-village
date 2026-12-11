@@ -11,6 +11,7 @@ const EXTEND_RATE := 5.0
 # head, not on it. h_offset slides the view without moving the camera, so the
 # boom, collision and aim ray math stay the same.
 const SHOULDER := 0.62
+const Feel = preload("res://world/feel.gd")
 
 var yaw := 0.0
 var pitch := -0.13
@@ -46,7 +47,10 @@ func rotate_view(motion: Vector2) -> void:
 
 
 func follow(body: CharacterBody3D, delta: float) -> void:
-	global_position = body.global_position + Vector3.UP * 0.58
+	# Feel lab (F7) can change these while Nick plays; defaults in feel.json.
+	var length := Feel.number("camera","distance",LENGTH)
+	camera.fov = Feel.number("camera","fov",66.0)
+	global_position = body.global_position + Vector3.UP * Feel.number("camera","height",0.58)
 	rotation.y = yaw
 	# At a steep angle a third-person boom runs into the floor. Sight along
 	# the player's eye line so a ceiling can be picked from either side.
@@ -61,14 +65,14 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 		camera.rotation = Vector3(pitch,0,0)
 		RenderingServer.global_shader_parameter_set("orbit_pivot", global_position)
 		# Still sample clearance so a walk outdoors can restore the boom.
-		_distance = _clear_distance(Vector3.BACK.rotated(Vector3.RIGHT,pitch)*LENGTH)
+		_distance = _clear_distance(Vector3.BACK.rotated(Vector3.RIGHT,pitch)*length)
 		return
 	var direction := Vector3.BACK.rotated(Vector3.RIGHT, pitch)
-	var reach := LENGTH + LOOK_AHEAD
+	var reach := length + LOOK_AHEAD
 	var clearance := _clear_distance(direction * reach)
 	# Start pulling in before contact. Only the physical sphere is a hard limit
 	# if a sudden turn would put this frame's camera inside solid geometry.
-	var target := clampf(clearance - LOOK_AHEAD, 0.0, LENGTH)
+	var target := clampf(clearance - LOOK_AHEAD, 0.0, length)
 	var rate := RETRACT_RATE if target < _distance else EXTEND_RATE
 	_distance = minf(lerpf(_distance, target, 1.0 - exp(-rate * delta)), clearance)
 	var offset := direction * _distance
@@ -92,7 +96,7 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 						offset = alternate
 						break
 	_place_camera(offset)
-	camera.h_offset = SHOULDER * smoothstep(MIN_DISTANCE, LENGTH * 0.6, _distance)
+	camera.h_offset = Feel.number("camera","shoulder",SHOULDER) * smoothstep(MIN_DISTANCE, length * 0.6, _distance)
 
 
 func _clear_distance(local_offset: Vector3) -> float:

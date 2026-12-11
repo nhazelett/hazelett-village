@@ -3,6 +3,15 @@
  "sidestep": {"seconds": 0.32, "metres": 1.8, "safe_seconds": 0.25, "anim_seconds": 0.5, "cooldown": 0.12},
  "roll": {"seconds": 0.55, "metres": 3.6, "safe_seconds": 0.4, "anim_seconds": 0.9, "cooldown": 0.2},
  "turn_speed": 14.0,
+ "move": {"jog_speed": 3.8, "sprint_speed": 6.6, "walk_below": 2.4},
+ "anim_rate": {"walk": 1.0, "jog": 1.0, "sprint": 1.0},
+ "clips": {
+  "idle": "Idle", "walk": "move/Walk", "jog": "move/Jog", "sprint": "move/Sprint",
+  "sidestep": "move/Sidestep", "roll": "move/Roll",
+  "hit_light": "move/HitLight", "hit_heavy": "move/HitHeavy",
+  "fall": "random", "get_up": "move/GetUp", "get_up_front": "move/GetUpFront"
+ },
+ "camera": {"distance": 5.1, "shoulder": 0.62, "height": 0.58, "fov": 66.0},
  "stamina": {
   "max": 100, "refill_per_second": 30, "rest_seconds": 0.8, "sprint_per_second": 0,
   "sidestep": 10, "roll": 18, "gather": 3, "light_attack": 5, "heavy_attack": 12, "blocked_hit": 6
@@ -11,7 +20,7 @@
   "max": 100, "help_fraction": 0.5, "help_seconds": 2, "respawn_seconds": 1.5,
   "help_reach": 2.5, "pickup_reach": 2.75, "hit_log_seconds": 0.35,
   "light_seconds": 0.25, "heavy_seconds": 0.6, "down_seconds": 2.3, "get_up_seconds": 2.6,
-  "down_clips": ["move/Down1", "move/Down2", "move/Down3"],
+  "down_clips": ["move/Down1", "move/Down2", "move/Down3"], "front_falls": ["move/Down3"],
   "testing_damage": 25, "testing_heavy_every": 3, "testing_floor": 1
  },
  "vitals_hud": {"fade_seconds": 0.2, "flash_seconds": 0.32}

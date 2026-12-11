@@ -11,6 +11,19 @@ const HALF_HEIGHT := 0.9
 const RADIUS := 0.4
 const EDGE := Ground.HALF_SIZE - RADIUS
 const JUMP_HEIGHT := JUMP * JUMP / (2.0 * GRAVITY)
+const Feel = preload("res://world/feel.gd")
+
+
+## Default pace and Shift pace. WALK/RUN are feel.json's shipped values; the
+## feel lab (F7) can change these while Nick tunes.
+static func jog_speed() -> float:
+	return Feel.number("move", "jog_speed", WALK)
+
+static func sprint_speed() -> float:
+	return Feel.number("move", "sprint_speed", RUN)
+
+static func top_speed() -> float:
+	return maxf(jog_speed(), sprint_speed())
 
 
 static func surface_speed(at: Vector3) -> float:
