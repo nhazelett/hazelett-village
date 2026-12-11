@@ -19,3 +19,12 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 ## Docs
 - `docs/design.md`: pillars and roadmap.
 - `docs/milestones/M1.md`: current milestone spec and Nick's 5-minute acceptance test.
+
+## Task queue
+- When Nick says "do the next task", follow `docs/queue.md`: take the top Codex row under "Up next" (or finish the one already "In progress"), read its file in `docs/tasks/`, and open one PR.
+
+## Versions
+- Never change `config/version` in `game/project.godot` or the version in `README.md` in a PR. Claude stamps the version when it merges (`python3 tools/set_version.py X.Y.Z`). This stops two PRs claiming the same number.
+
+## Problem reports
+- F8 in game saves a report to `user://reports/<time>/` (screenshot, note, log tail, info.json). Keep F8 free for it. See `docs/tasks/process.md`.

@@ -94,6 +94,8 @@ func _process(delta: float) -> void:
 			words = "Hold E to help up "+NetTransport._bodies[friend].player_name
 		elif not combat.nearby_bag(own).is_empty():
 			words = "Press E to recover your satchel"
+		elif not NetTransport.critters.nearby_loot(own.position).is_empty():
+			words = "Press E to collect critter loot"
 	help.text = words
 	prompt.visible = not words.is_empty()
 	progress.visible = not held.is_empty() and combat.hold_elapsed>0.0

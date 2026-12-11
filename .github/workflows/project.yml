@@ -142,6 +142,10 @@ jobs:
               2>&1 | tee "logs/homesteads-$count.log"
           done
 
+      - name: Fight a wild boar and recover its saved loot with four players
+        run: |
+          python3 tools/verify_critters.py --players 4 --output logs/wild-critters 2>&1 | tee logs/wild-critters.log
+
       - name: Render the first evening and verify the road hook, scene transitions and wagon collision
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/a6b-host"

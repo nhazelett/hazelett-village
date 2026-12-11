@@ -11,7 +11,7 @@ The origin of Hazelett Village is the campfire. Sector 1, **Campfire Clearing**,
 | 3 | `user://worlds/hazelett/world.json` → `object_changes` | The player's edits by stable ID. The host keeps character records separately in `players`. |
 | 3 | Same save → `gathering` | Shared wood and stone, the village play clock, and sparse harvest state keyed by placement ID. |
 
-The shipped drops folder starts empty of JSON files. The host validates the layers before opening the world. A malformed placement, unknown sector, duplicate addition or edit to a missing ID in a drop stops loading and identifies the problem. A joining guest uses the base data in the same game build and receives the host's ordered drop operations and sparse player layer in its reliable registration reply. Later edits arrive as host events on that same channel.
+The shipped drops folder includes the critter loot tables, whose placement operations list is empty. The host validates the layers before opening the world. A malformed placement, unknown sector, duplicate addition or edit to a missing ID in a drop stops loading and identifies the problem. A joining guest uses the base data in the same game build and receives the host's ordered drop operations and sparse player layer in its reliable registration reply. Later edits arrive as host events on that same channel.
 
 ## Sector and placement data
 

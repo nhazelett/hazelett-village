@@ -196,6 +196,8 @@ func _make_settings() -> void:
 	inputs["invulnerable"] = godmode
 	var hint := label(testing_options,"F9 · Take a test hit\nF7 · Feel lab: tune movement, dodges, camera, pick moves")
 	hint.modulate = Style.MUTED
+	var critter_hint := label(testing_options,"F10 · Hit a nearby critter\nF11 · Spawn a boar in the wilds")
+	critter_hint.modulate = Style.MUTED
 	button(settings,"Done",close_panel,true)
 
 func _testing_settings() -> void:

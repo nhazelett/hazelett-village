@@ -1,0 +1,244 @@
+extends Node3D
+
+const Data = preload("res://world/critter_data.gd")
+const Poses = preload("res://network/pose_buffer.gd")
+const Meshy = preload("res://art/meshy/meshy_model.gd")
+static var P: Dictionary = Data.rules.presentation
+
+var critter_id: String
+var species: String
+var state := "idle"
+var target := 0
+var health := 0.0
+var latest_action := ""
+var _action_serial := -1
+var _profile: Dictionary
+var _sample := Poses.new()
+var _visual := Node3D.new()
+var _model_mount: Node3D
+var _legs: Array[Node3D] = []
+var _neck: Array[Node3D] = []
+var _materials: Array[StandardMaterial3D] = []
+var _animation: AnimationPlayer
+var _bar: Sprite3D
+var _state_at := 0.0
+var _last_hit := -INF
+var _stagger := 0.0
+var _once_until := 0.0
+var _clock := 0.0
+var _viewer: Node3D
+
+
+static func loot_bundle() -> Node3D:
+	var bag := Node3D.new()
+	for part: Array in P.loot_shape:
+		var geometry := SphereMesh.new()
+		geometry.radius = 0.5
+		geometry.height = 1.0
+		geometry.radial_segments = P.mesh_segments
+		geometry.rings = P.mesh_rings
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(part[0])
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = geometry
+		mesh.material_override = material
+		mesh.position = Data.point(part[1])
+		mesh.scale = Data.point(part[2])
+		bag.add_child(mesh)
+	return bag
+
+
+func configure(animal: String) -> void:
+	species = animal
+	_profile = Data.rules.species[animal]
+	_sample.delay_ms = int(Data.rules.ticks.interpolation_ms)
+	add_child(_visual)
+	add_to_group("critter")
+	if DisplayServer.get_name() == "headless":
+		return
+	var path := "res://art/meshy/animals/%s.glb" % _profile.animal
+	var original := load(path) as PackedScene if ResourceLoader.exists(path,"PackedScene") else null
+	if original:
+		var body := Meshy.fit(original,_profile.height)
+		_visual.add_child(body)
+		_model_mount = body
+		for node in body.find_children("*","AnimationPlayer",true,false):
+			_animation = node
+			break
+		_own_materials(body)
+	else:
+		_placeholder()
+	_bar = Sprite3D.new()
+	_bar.pixel_size = P.bar_pixel_size
+	_bar.position.y = float(_profile.height)+float(P.bar_margin)
+	_bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bar.visible = false
+	add_child(_bar)
+
+func _own_materials(body: Node3D) -> void:
+	for mesh: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
+		for surface in mesh.mesh.get_surface_count():
+			var original := mesh.get_active_material(surface) as StandardMaterial3D
+			if original:
+				var material := original.duplicate() as StandardMaterial3D
+				mesh.set_surface_override_material(surface,material)
+				_materials.append(material)
+
+func _placeholder() -> void:
+	var mapping: Dictionary = Data.rules.placeholder
+	var parts: Array = mapping.deer.duplicate() if _profile.shape == "stag" else mapping[_profile.shape]
+	if _profile.shape == "stag":
+		parts.append_array(mapping.antlers)
+	var size := Data.point(_profile.size)
+	var proportions := Vector3(size.x,_profile.height,size.z)
+	for part: Array in parts:
+		var mesh := SphereMesh.new()
+		mesh.radial_segments = P.mesh_segments
+		mesh.rings = P.mesh_rings
+		mesh.radius = 0.5
+		mesh.height = 1.0
+		var model := MeshInstance3D.new()
+		model.mesh = mesh
+		model.position = Data.point(part[1])*proportions
+		model.scale = Data.point(part[2])*size
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		material.albedo_color = Color(_profile.color if part[3] == "fur" else P.colors[part[3]])
+		model.material_override = material
+		_materials.append(material)
+		_visual.add_child(model)
+		if part[0] == "leg":
+			_legs.append(model)
+		elif part[0] in ["head","snout","ear","antler","tusk"]:
+			_neck.append(model)
+
+func sample_pose(stamp: int, at: Vector3, yaw: float) -> void:
+	if not _sample.has_pose():
+		position = at
+		rotation.y = yaw
+	_sample.push(stamp,Time.get_ticks_msec(),at,yaw)
+
+func update_state(stamp: int, row: Dictionary) -> void:
+	sample_pose(stamp,row.at,row.yaw)
+	state = row.state
+	target = row.target
+	var old_health := health
+	health = row.health
+	_state_at = _clock-float(row.age)
+	_last_hit = _clock-float(row.hurt_age)
+	_stagger = row.stagger
+	var hostile := target != 0 and state in ["chase","attack"]
+	if hostile and not is_in_group("hostile"):
+		add_to_group("hostile")
+	elif not hostile and is_in_group("hostile"):
+		remove_from_group("hostile")
+	if DisplayServer.get_name() == "headless":
+		latest_action = row.action
+		return
+	if old_health != health and health > 0:
+		_draw_bar()
+	if _action_serial != int(row.serial):
+		_action_serial = int(row.serial)
+		latest_action = row.action
+		if latest_action == "Hit" and row.hurt_age < float(Data.rules.behavior.heavy_stagger_seconds):
+			_play("Hit",true)
+		elif latest_action == "Attack" and state == "attack":
+			_play("Attack",true)
+		elif latest_action == "Die" and state == "dead":
+			_play("Die",true)
+
+func _play(animation: StringName, once := false) -> void:
+	if _animation and _animation.has_animation(animation):
+		_animation.play(animation)
+		if once:
+			_once_until = _clock+_animation.get_animation(animation).length
+
+func _draw_bar() -> void:
+	var width := int(P.bar_size[0])
+	var height := int(P.bar_size[1])
+	var image := Image.create_empty(width,height,false,Image.FORMAT_RGBA8)
+	image.fill(Color(P.bar_border))
+	image.fill_rect(Rect2i(1,1,width-2,height-2),Color(P.bar_track))
+	image.fill_rect(Rect2i(1,1,roundi((width-2)*health/float(_profile.health)),height-2),Color(P.bar_fill))
+	_bar.texture = ImageTexture.create_from_image(image)
+
+func _process(delta: float) -> void:
+	_clock += delta
+	if _sample.has_pose():
+		var pose := _sample.sample(Time.get_ticks_msec())
+		position = Vector3(pose.x,pose.y,pose.z)
+		rotation.y = pose.w
+	if DisplayServer.get_name() == "headless":
+		return
+	if not is_instance_valid(_viewer):
+		_viewer = get_tree().get_first_node_in_group("local_player") as Node3D
+	visible = is_instance_valid(_viewer) and position.distance_to(_viewer.position) <= float(Data.rules.ticks.render_range)
+	if _animation and _animation.active != visible:
+		_animation.active = visible
+	if not visible:
+		return
+	if state == "dead":
+		_bar.hide()
+		_visual.rotation.x = 0.0
+		_ground_model()
+		_draw_death()
+		return
+	var opacity := clampf((float(P.bar_seconds)-(_clock-_last_hit))/float(P.bar_fade_seconds),0,1)
+	_bar.visible = opacity > 0
+	_bar.modulate.a = opacity
+	var running := state in ["flee","chase"]
+	var moving := running or state == "wander"
+	var reacting := _clock-_last_hit < _stagger
+	if not _animation or not _animation.has_animation(&"Hit"):
+		var hit_age := _clock-_last_hit
+		var heavy := _stagger > float(Data.rules.behavior.light_stagger_seconds)
+		var angle: float = P.heavy_flinch_degrees if heavy else P.light_flinch_degrees
+		_visual.rotation.x = deg_to_rad(angle)*sin(PI*hit_age/_stagger) if reacting else 0.0
+	if _animation:
+		if _clock >= _once_until:
+			var idle_clip := &"Run" if running else (&"Walk" if moving else &"Idle")
+			if reacting and _animation.has_animation(&"Alert"):
+				idle_clip = &"Alert"
+			elif state == "graze" and _animation.has_animation(&"Graze"):
+				idle_clip = &"Graze"
+			elif state == "alert" and _animation.has_animation(&"Alert"):
+				idle_clip = &"Alert"
+			if _animation.assigned_animation != idle_clip:
+				_play(idle_clip)
+		_ground_model()
+	else:
+		var speed: float = P.run_frequency if running else P.walk_frequency
+		var stride: float = P.run_oscillation if running else P.walk_oscillation
+		for index in _legs.size():
+			_legs[index].rotation.x = sin(_clock*speed+index*PI)*stride if moving else 0.0
+		for piece in _neck:
+			piece.rotation.x = deg_to_rad(P.graze_degrees) if state == "graze" else 0.0
+
+func _ground_model() -> void:
+	if not _model_mount or not _animation:
+		return
+	var calibration: Dictionary = Data.rules.art_ground.get(_profile.animal,{})
+	var correction := float(calibration.get("idle",0.0))
+	var clip := _animation.assigned_animation
+	var samples: Array = calibration.get(String(clip),[])
+	if not samples.is_empty() and _animation.has_animation(clip):
+		var duration := _animation.get_animation(clip).length
+		var progress := _animation.current_animation_position/duration if _animation.is_playing() else 1.0
+		var index := clampf(progress,0.0,1.0)*(samples.size()-1)
+		correction = lerpf(samples[floori(index)],samples[ceili(index)],fmod(index,1.0))
+	_model_mount.position.y = float(_profile.height)*correction
+
+
+func _draw_death() -> void:
+	var decay: Dictionary = Data.rules.death
+	var age := _clock-_state_at
+	var fall := smoothstep(0.0,float(decay.fall_seconds),age)
+	if not _animation or not _animation.has_animation(&"Die"):
+		_visual.rotation.z = deg_to_rad(P.corpse_roll_degrees)*fall
+		_visual.position.y = float(_profile.size[0])*float(P.corpse_lift)*fall
+	var fade_start: float = decay.fall_seconds+decay.rest_seconds
+	if age >= fade_start:
+		var alpha := clampf(1.0-(age-fade_start)/float(decay.fade_seconds),0,1)
+		for material in _materials:
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.albedo_color.a = alpha

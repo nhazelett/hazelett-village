@@ -56,6 +56,7 @@ var _players: Node3D
 const Gathering = preload("res://world/gathering.gd")
 var gathering: Gathering
 var combat := preload("res://network/combat_session.gd").new()
+var critters := preload("res://network/critter_session.gd").new()
 var _next_regrow_check := 0.0
 var registry: WorldRegistry
 var _fresh_requested := false
@@ -89,6 +90,8 @@ func _ready() -> void:
 	combat.name = "Combat"
 	combat.net = self
 	add_child(combat)
+	critters.net = self
+	add_child(critters)
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--internet-shim":
 			_shim_rtt = 150
@@ -112,6 +115,7 @@ func bind_world(spawner: MultiplayerSpawner, players: Node3D) -> void:
 	_spawner = spawner
 	_players = players
 	combat.bind_map(players)
+	critters.bind_map(players)
 	_spawner.spawn_limit = Slots.count()
 	_spawner.spawn_function = _make_body
 	_players.child_entered_tree.connect(_body_entered)
@@ -298,6 +302,7 @@ func _start_host() -> void:
 		evening.data.flags.duet_at = minf(evening.data.flags.duet_at,world.gathering.play_seconds)
 	gathering = world.gathering
 	gathering.habitat = loaded
+	critters.start(world,loaded.critter_zones)
 	gathering.regrow_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/regrow_seconds", 1200.0))
 	gathering.pickup_respawn_seconds = maxf(0.1, ProjectSettings.get_setting("gathering/pickup_respawn_seconds", 600.0))
 	_next_regrow_check = gathering.play_seconds
@@ -422,6 +427,7 @@ func _process(delta: float) -> void:
 		_next_save = now + WorldSave.INTERVAL_MS
 		for body in _bodies.values():
 			_capture(body)
+		critters.capture()
 		_world.save("autosave")
 	if state not in [State.HOST, State.CLIENT]:
 		return
@@ -531,6 +537,7 @@ func register_player(slot: int, display_name: String, preferred := 0) -> void:
 	_rpc_log("registration_accepted", "send", sender)
 	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
 	combat.sync_peer(sender)
+	critters.sync_peer(sender)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -781,6 +788,9 @@ func _safe_start(p: Vector3, embedded := false) -> Vector3:
 func apply_hit(target_peer: int, amount: float, source_id: String, kind: String) -> bool:
 	return combat.apply_hit(target_peer,amount,source_id,kind)
 
+func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String) -> bool:
+	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind)
+
 func spend_stamina(peer: int, action: String) -> bool:
 	return combat.spend(peer,action)
 
@@ -1017,6 +1027,7 @@ func _body_exiting(body: Node) -> void:
 	_finish_player(body)
 	_bodies.erase(body.peer_id)
 	combat.remove_player(body.peer_id)
+	critters.clear_peer(body.peer_id)
 	_cards.erase(body.peer_id)
 	_log("Despawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	player_disconnected.emit(body.peer_id, body.stable_id, body.player_name)
@@ -1186,6 +1197,7 @@ func _close_world(reason: String) -> void:
 	if _world:
 		for body in _bodies.values():
 			_finish_player(body)
+		critters.capture()
 		_world.save(reason)
 		_world.events.close()
 		_world = null
@@ -1202,6 +1214,7 @@ func _exit_tree() -> void:
 func leave() -> void:
 	_close_world("host_quit")
 	combat.reset()
+	critters.reset()
 	Build.Ground.set_deeds({})
 	Build.Ground.pins = {}
 	_host_lease.stop()
