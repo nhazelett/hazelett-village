@@ -19,6 +19,11 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 ## You may propose a better way (Nick, 2026-12-11)
 - If you think a different approach would work better than the one in the task file, say "Can I try this instead?" in your PR description, explain why in plain words, and go ahead and try it on your own branch. You have permission. Claude reviews it, Nick decides.
 
+## Reviews: one QA pass, and you may disagree (Nick, 2026-12-11)
+- Claude reviews each of your PRs ONCE (a `docs/tasks/<id>-review-1.md` file on your branch). There is no second round on minor fixes.
+- For each point, either fix it or NON-CONCUR: write "Non-concur:" and your reason in the PR description. Both are fine. Nick settles real disagreements.
+- After that pass, the PR merges once CI is green. Small leftovers become a new queue row, not another review loop.
+
 ## Docs
 - `docs/design.md`: pillars and roadmap.
 - `docs/milestones/M1.md`: current milestone spec and Nick's 5-minute acceptance test.

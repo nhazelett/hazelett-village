@@ -281,3 +281,12 @@ Reference picture (nano-banana-2) -> image_to_3d meshy-t2.5 + meshy-n1 texture -
 | animals/deer.glb (doe) | 1.6 m | 01a26534-9b08-73fe-9dd8-a9bab74d72d7 | 01a26535-725f-7597-8c80-c93ce2c843d3 | Idle 1091, Walk 1094, Run 1093, Graze 1110, Alert 1064, Die 1250 |
 | animals/stag.glb | 2.2 m (antlers) | 01a26534-9e79-70b2-b199-33eff426951b | 01a26535-7555-731d-84fa-851d2894d5a7 | as the doe |
 | animals/boar.glb | 0.95 m | 01a26534-a365-74f3-9e43-96a8d47c7c7b | 01a26535-78ac-74cc-ba61-6bf19ace38be | Idle 1251, Walk 1259, Run 1257, Graze 1151, Alert 1249, Attack 1192, Charge 1196, Die 1250 |
+
+### W1 foe moves (Claude, 2026-12-11)
+
+Both Mossback looks were re-rigged with Meshy's quadruped rig and given library clips, merged into one GLB each (back-to-back parts concatenated, root x/z pinned on Attack, AttackHeavy and Die so the body stays on its collider). Contact times live in `critters.json` `clip_contact`; the view lines each clip's hit up with the host's impact. Thornlings stay unrigged and move in code (`critters.json` `hop`).
+
+| File | Rig | Clips (Meshy quadruped action ids) |
+| --- | --- | --- |
+| creatures/mossback.glb | 01a26705-d09d-75b3-bfb6-dd0e1dcc62ff | Idle 1253, Walk 1259, Run 1257, Attack 1196 (quick lunge), AttackHeavy 1192 (big pounce slam), Die 1250, Alert 1249 |
+| creatures/mossback_bare.glb | 01a26705-d41b-7138-8675-d1895abca95c | same |

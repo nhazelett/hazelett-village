@@ -46,6 +46,8 @@
   "fade_seconds": 1.4,
   "respawn_seconds": [170, 240]
  },
+ "clip_contact": {"note": "Seconds into each attack clip where the blow lands; the view lines it up with the host impact.", "mossback": {"Attack": 0.33, "AttackHeavy": 1.5}},
+ "hop": {"note": "Thornlings have no skeleton: they bounce, squash, spin and crumble in code (critter_view.gd).", "walk_hops": 3.2, "run_hops": 5.5, "walk_height": 0.12, "run_height": 0.24, "idle_bob": 0.025, "squash": 0.22, "spin_turns": 2.0, "hit_squash": 0.3, "die_shrink": 0.55},
  "presentation": {
   "bar_seconds": 2.4,
   "bar_fade_seconds": 0.65,
@@ -108,7 +110,7 @@
   "mossback_slam": {"label": "Ground slam", "kind": "heavy", "parry": false, "windup": 1.03, "active": 0.34, "impact": 0.46, "radius": 3.45, "damage": 29, "recovery": 1.2}
  },
  "species": {
-  "thornling": {"health": 35, "temper": "aggressive", "notice": 17, "walk": 2.5, "run": 6.4, "height": 1.02, "size": [0.57, 0.62, 0.76], "color": "#514737", "animal": "thornling", "shape": "boar", "foe": true, "attacks": ["thornling_lunge", "thornling_spin"], "heavy_every": 3, "circle": true},
+  "thornling": {"health": 35, "temper": "aggressive", "notice": 17, "walk": 2.5, "run": 6.4, "height": 1.02, "size": [0.57, 0.62, 0.76], "color": "#514737", "animal": "thornling", "shape": "boar", "foe": true, "motion": "hop", "attacks": ["thornling_lunge", "thornling_spin"], "heavy_every": 3, "circle": true},
   "mossback": {"health": 140, "temper": "aggressive", "notice": 16, "walk": 1.3, "run": 3.2, "height": 1.85, "size": [1.28, 1.26, 1.7], "color": "#524c3a", "animal": "mossback", "shape": "boar", "foe": true, "attacks": ["mossback_swipe", "mossback_slam"], "heavy_every": 3},
   "hare": {"health": 25, "temper": "skittish", "notice": 7, "walk": 1.2, "run": 6.8, "height": 0.44, "size": [0.31, 0.28, 0.49], "color": "#ac8665", "animal": "hare", "shape": "hare"},
   "deer": {"health": 55, "temper": "skittish", "notice": 10, "walk": 1.7, "run": 7.5, "height": 1.53, "size": [0.49, 0.56, 1.22], "color": "#aa7047", "animal": "deer", "shape": "deer"},

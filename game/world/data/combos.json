@@ -1,0 +1,272 @@
+{
+	"combos": [
+		{
+			"name": "Three-hit chain",
+			"recover": 0.45,
+			"beats": [
+				{
+					"at": 0.22,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": -45.0,
+						"bend": 10.0,
+						"lean": 0.0,
+						"crouch": 0.08,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 60.0,
+						"r_reach": 70.0,
+						"r_elbow": 20.0,
+						"l_lift": 20.0,
+						"l_reach": 30.0,
+						"l_elbow": 60.0,
+						"height": 0.0,
+						"forward": 0.4,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.5,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 50.0,
+						"bend": 12.0,
+						"lean": 0.0,
+						"crouch": 0.1,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 40.0,
+						"r_reach": 95.0,
+						"r_elbow": 10.0,
+						"l_lift": 25.0,
+						"l_reach": 20.0,
+						"l_elbow": 70.0,
+						"height": 0.0,
+						"forward": 0.8,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.86,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": -10.0,
+						"bend": 35.0,
+						"lean": 0.0,
+						"crouch": 0.22,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 10.0,
+						"r_reach": 60.0,
+						"r_elbow": 5.0,
+						"l_lift": 10.0,
+						"l_reach": 40.0,
+						"l_elbow": 40.0,
+						"height": 0.0,
+						"forward": 1.3,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Spinning leap (3 spins)",
+			"recover": 0.5,
+			"beats": [
+				{
+					"at": 0.18,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 0.0,
+						"bend": 20.0,
+						"lean": 0.0,
+						"crouch": 0.25,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 30.0,
+						"r_reach": -30.0,
+						"r_elbow": 40.0,
+						"l_lift": 30.0,
+						"l_reach": -20.0,
+						"l_elbow": 40.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.42,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 0.0,
+						"bend": 0.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.3,
+						"head": 0.0,
+						"r_lift": 95.0,
+						"r_reach": 10.0,
+						"r_elbow": 0.0,
+						"l_lift": 95.0,
+						"l_reach": 10.0,
+						"l_elbow": 20.0,
+						"height": 1.1,
+						"forward": 1.4,
+						"side": 0.0,
+						"spin_y": 1.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.64,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 0.0,
+						"bend": 0.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.35,
+						"head": 0.0,
+						"r_lift": 95.0,
+						"r_reach": 10.0,
+						"r_elbow": 0.0,
+						"l_lift": 95.0,
+						"l_reach": 10.0,
+						"l_elbow": 20.0,
+						"height": 1.3,
+						"forward": 2.6,
+						"side": 0.0,
+						"spin_y": 2.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.86,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": 0.0,
+						"bend": 25.0,
+						"lean": 0.0,
+						"crouch": 0.2,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 60.0,
+						"r_reach": 80.0,
+						"r_elbow": 0.0,
+						"l_lift": 40.0,
+						"l_reach": 30.0,
+						"l_elbow": 50.0,
+						"height": 0.2,
+						"forward": 3.6,
+						"side": 0.0,
+						"spin_y": 3.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Swing, swing, spell",
+			"recover": 0.5,
+			"beats": [
+				{
+					"at": 0.22,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": -40.0,
+						"bend": 8.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 60.0,
+						"r_reach": 70.0,
+						"r_elbow": 20.0,
+						"l_lift": 20.0,
+						"l_reach": 30.0,
+						"l_elbow": 60.0,
+						"height": 0.0,
+						"forward": 0.4,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.5,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 45.0,
+						"bend": 10.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 40.0,
+						"r_reach": 95.0,
+						"r_elbow": 10.0,
+						"l_lift": 25.0,
+						"l_reach": 20.0,
+						"l_elbow": 70.0,
+						"height": 0.0,
+						"forward": 0.8,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.95,
+					"type": "spell",
+					"hit": true,
+					"pose": {
+						"twist": -15.0,
+						"bend": -5.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.0,
+						"head": 10.0,
+						"r_lift": 35.0,
+						"r_reach": -20.0,
+						"r_elbow": 40.0,
+						"l_lift": 20.0,
+						"l_reach": 95.0,
+						"l_elbow": 0.0,
+						"height": 0.0,
+						"forward": 0.9,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		}
+	]
+}
