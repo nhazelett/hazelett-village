@@ -26,6 +26,14 @@ CLIPS = {
     "Sidestep": ("step_157", False, 0, 0),
     "Roll": ("roll_159", False, 0, 0),
     "Breath": ("breath_31", True, 0, 0),
+    # C3 (Codex): getting hit, going down (dramatic, never comedy), getting up.
+    "HitLight": ("hit_178", False, 0, 0),
+    "HitHeavy": ("hit_171", False, 0, 0),
+    "Down1": ("down_185", False, 0, 0),
+    "Down2": ("down_190", False, 0, 0),
+    "Down3": ("down_188", False, 0, 0),
+    "GetUp": ("up_344", False, 0, 6.0),
+    "GetUpFront": ("up_345", False, 0, 0),
 }
 
 SAVE = '''extends SceneTree
@@ -44,6 +52,13 @@ func _initialize() -> void:
 		var player = scene.find_children("*", "AnimationPlayer", true, false)[0]
 		var clip: Animation = player.get_animation(player.get_animation_list()[0]).duplicate()
 		clip.loop_mode = Animation.LOOP_LINEAR if spec[1] else Animation.LOOP_NONE
+		if spec[2] > 0.0 and spec[2] < clip.length:
+			# Trim a long tail (e.g. idling after getting up).
+			for i in clip.get_track_count():
+				for k in range(clip.track_get_key_count(i)-1, -1, -1):
+					if clip.track_get_key_time(i, k) > spec[2]:
+						clip.track_remove_key(i, k)
+			clip.length = spec[2]
 		for i in range(clip.get_track_count()-1, -1, -1):
 			var path := String(clip.track_get_path(i))
 			if not known.has(clip.track_get_path(i).get_concatenated_subnames()):
@@ -60,7 +75,7 @@ func _initialize() -> void:
 		print(name, " ", snappedf(clip.length, 0.01), " s, tracks ", clip.get_track_count())
 		scene.free()
 	quit(ResourceSaver.save(library, "res://player_clips.res", ResourceSaver.FLAG_COMPRESS | ResourceSaver.FLAG_BUNDLE_RESOURCES))
-''' % (json.dumps({k: [v[0], v[1]] for k, v in CLIPS.items()}),)
+''' % (json.dumps({k: [v[0], v[1], v[3]] for k, v in CLIPS.items()}),)
 
 def main(engine, folder):
     import_settings = (ROOT / "game/art/meshy/characters/mayor.glb.import").read_text()

@@ -78,3 +78,15 @@ func test_hearth_tree_grows_every_level() -> void:
 		last = float(stage.size)
 		assert_true(ResourceLoader.exists(stage.model), stage.model)
 	assert_eq(Decor.tree_for(16, tree).id, "ancient")
+
+
+func test_musician_seats_and_their_instrument_stands_have_mesh_collision() -> void:
+	var set := preload("res://world/hearth_decor.gd").new()
+	add_child_autofree(set)
+	set.show_level(6)
+	for id: String in ["seat_mags","seat_tobin","seat_wren"]:
+		var piece: Node3D = set.get_node(id)
+		var body := piece.find_children("*","StaticBody3D",true,false)[0] as StaticBody3D
+		var hit := body.get_child(0) as CollisionShape3D
+		assert_eq(body.collision_layer,5)
+		assert_true(hit.shape is ConcavePolygonShape3D)

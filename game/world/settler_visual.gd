@@ -43,38 +43,45 @@ func tint_clothing(color: Color) -> void:
 
 
 ## Play a one-shot (move/Sidestep, move/Roll...) squeezed or stretched to
-## last `seconds`. Locomotion resumes when it ends.
-func play_action(clip: StringName, seconds: float, blend := 0.08) -> void:
+## last `seconds`. Locomotion resumes when it ends, unless `hold` is true:
+## then the last frame stays (lying down after move/Down1) until
+## release_action() or the next play_action (move/GetUp).
+func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false) -> void:
 	if not animation.has_animation(clip):
 		return
 	var length := animation.get_animation(clip).length
 	action = clip
-	_action_left = seconds
+	_action_left = INF if hold else seconds
 	animation.play(clip, blend)
 	animation.seek(0.0, true)
 	animation.speed_scale = length / maxf(seconds, 0.05)
 
 
-func clear_action() -> void:
+func has_clip(clip: StringName) -> bool:
+	return animation.has_animation(clip)
+
+
+## Let go of a held action; locomotion takes over on the next update.
+func release_action() -> void:
 	action = &""
 	_action_left = 0.0
+
 
 func set_downed(value: bool, fall: String, settled := false) -> void:
 	if value==_downed and (not value or _fall==StringName(fall)):
 		return
 	_downed = value
 	_fall = StringName(fall)
-	clear_action()
+	release_action()
 	$Model.transform = _standing_transform
 	if not value:
 		return
-	if animation.has_animation(_fall):
-		play_action(_fall,float(Feel.get_value("health","down_seconds")))
+	if has_clip(_fall):
+		play_action(_fall,float(Feel.get_value("health","down_seconds")),-1.0,true)
 		if settled:
 			animation.seek(animation.get_animation(_fall).length,true)
-			animation.pause()
 	else:
-		# Stand-in ground pose while C1's library has no fall clip.
+		# Older movement libraries can still show a quiet ground pose.
 		animation.play(&"Idle")
 		animation.seek(0.0,true)
 		animation.pause()
@@ -102,9 +109,6 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 			return
 		action = &""
 	if _downed:
-		if animation.has_animation(_fall) and animation.is_playing():
-			animation.seek(animation.get_animation(_fall).length,true)
-			animation.pause()
 		return
 	var speed := Vector2(motion.x, motion.z).length()
 	var next := locomotion_clip(speed, grounded, motion.y > 0.25)

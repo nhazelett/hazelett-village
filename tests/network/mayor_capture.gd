@@ -46,13 +46,25 @@ func run() -> void:
 			printerr("Morning did not start from this post-duet save")
 			get_tree().quit(1)
 			return
+		var probe := PhysicsShapeQueryParameters3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = .20
+		probe.shape = sphere
+		probe.collision_mask = 5
+		for time: float in [.2,1,1.62,2.35,4.8,7.8,8.2,20,40.4]:
+			await clock(time)
+			probe.transform.origin = view.morning.camera.global_position
+			var occupied: bool = not view.get_world_3d().direct_space_state.intersect_shape(probe,1).is_empty()
+			failed = failed or occupied or not view.morning.watching
+		print("MORNING_STAGE camera_clear=",not failed)
 		await clock(1.62)
 		var p: Vector3 = view.wagon.position
 		await shot("mayor-tumble",p+Vector3(2.55,2.1,-5.5),p+Vector3(.08,1.24,-1.05),42)
 		await clock(40.4)
 		await shot("mayor-speech",Vector3(-2.3,2.6,4.6),Vector3(1.15,1.6,-.95),43)
-		await clock(60)
 		var town: Dictionary = NetTransport.evening.data.town
+		await clock(view.Story.Morning.speech_times(town.facts)[-1]+.2)
+		failed = failed or not Preferences.seen(view.WELCOME_SCENE)
 		var id := ""
 		for candidate: String in view.Story.Morning.plots(town):
 			if view.Story.Morning.free_plot(town,view.Story.Morning.plots(town)[candidate],net.registry):

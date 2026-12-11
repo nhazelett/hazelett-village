@@ -27,4 +27,4 @@ The default is to keep carried items. The active host can enable **Drop collecte
 
 World schema 14 stores vitals, respawn points, carried items, satchels and the drop setting. It supplies defaults to older saves. The event log keeps its version and adds `player_hit` (per-target throttled), `player_downed`, `player_helped_up` (helper as actor, downed player as target), `player_respawned` and `satchel_recovered`.
 
-`tests/test_combat.gd` exercises the rules and the save round trip. The family check exercises remote defeat and help-up. The combat capture scene uses a disposable profile for HUD and prompt screenshots.
+`tests/test_combat.gd` exercises the rules and the save round trip. The family check exercises remote defeat, help-up, respawn, and owner satchels after restart. Run `tools/capture_combat.py` with two disposable local game copies to capture the real HUD and prompts.

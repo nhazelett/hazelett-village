@@ -72,3 +72,19 @@ func test_feel_file_holds_the_dodge_numbers() -> void:
 		for key in ["seconds", "metres", "safe_seconds", "anim_seconds", "cooldown"]:
 			assert_gt(float(Feel.get_value(kind, key)), 0.0, kind + " " + key)
 	assert_gt(float(Feel.get_value("roll", "metres")), float(Feel.get_value("sidestep", "metres")), "a roll goes further")
+
+
+func test_c3_hit_and_fall_clips_hold_until_released() -> void:
+	var visual = spawn_player(1).get_node("Settler")
+	for clip in [&"move/HitLight", &"move/HitHeavy", &"move/Down1", &"move/Down2", &"move/Down3", &"move/GetUp", &"move/GetUpFront"]:
+		assert_true(visual.has_clip(clip), "missing %s" % clip)
+	visual.play_action(&"move/Down2", 1.0, 0.08, true)
+	for i in 300:
+		visual.update_motion(Vector3.ZERO, true, 1.0 / 60.0)
+	assert_eq(visual.action, &"move/Down2", "a held fall stays down")
+	visual.play_action(&"move/GetUp", 0.5)
+	for i in 40:
+		visual.update_motion(Vector3.ZERO, true, 1.0 / 60.0)
+	assert_eq(visual.action, &"", "getting up hands back to locomotion")
+	visual.play_action(&"move/Nope", 1.0)
+	assert_eq(visual.action, &"", "a missing clip is skipped quietly")

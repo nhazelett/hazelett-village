@@ -191,9 +191,10 @@ func cancel_dodge() -> void:
 	_safe_until = 0.0
 	_dodge_velocity = Vector3.ZERO
 	if $Settler.action in [&"move/Roll",&"move/Sidestep"]:
-		$Settler.clear_action()
+		$Settler.release_action()
 
 func apply_combat_state(vitals, revision: int, action: String, placement: Array, initial := false) -> void:
+	var previous_fall := _down_fall
 	downed = vitals.is_down()
 	_down_fall = vitals.fall
 	motion_revision = revision
@@ -212,7 +213,9 @@ func apply_combat_state(vitals, revision: int, action: String, placement: Array,
 	match action:
 		"light": $Settler.play_action(&"move/HitLight",float(Feel.get_value("health","light_seconds")))
 		"heavy": $Settler.play_action(&"move/HitHeavy",float(Feel.get_value("health","heavy_seconds")))
-		"get_up": $Settler.play_action(&"move/GetUp",float(Feel.get_value("health","get_up_seconds")))
+		"get_up":
+			var front: bool = previous_fall=="move/Down3" and $Settler.has_clip(&"move/GetUpFront")
+			$Settler.play_action(&"move/GetUpFront" if front else &"move/GetUp",float(Feel.get_value("health","get_up_seconds")))
 
 
 ## True during a dodge's safe window (C3 damage skips hits while this is on).

@@ -10,7 +10,7 @@
  "health": {
   "max": 100, "help_fraction": 0.5, "help_seconds": 2, "respawn_seconds": 1.5,
   "help_reach": 2.5, "pickup_reach": 2.75, "hit_log_seconds": 0.35,
-  "light_seconds": 0.25, "heavy_seconds": 0.6, "down_seconds": 0.9, "get_up_seconds": 0.7,
+  "light_seconds": 0.25, "heavy_seconds": 0.6, "down_seconds": 2.3, "get_up_seconds": 2.6,
   "down_clips": ["move/Down1", "move/Down2", "move/Down3"],
   "testing_damage": 25, "testing_heavy_every": 3
  },

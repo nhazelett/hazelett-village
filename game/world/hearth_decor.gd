@@ -177,6 +177,21 @@ func _place(piece: Dictionary, model: String) -> Node3D:
 		hit.position.y = .5
 		body.add_child(hit)
 		node.add_child(body)
+	elif model.ends_with("/musician_seat.glb"):
+		# Keep the space between the seat and the instrument stand passable.
+		var view := node.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+		var relative := Transform3D.IDENTITY
+		var child: Node3D = view
+		while child != node:
+			relative = child.transform*relative
+			child = child.get_parent_node_3d()
+		var body := StaticBody3D.new()
+		body.collision_layer = 5
+		var hit := CollisionShape3D.new()
+		hit.shape = view.mesh.create_trimesh_shape()
+		hit.transform = relative
+		body.add_child(hit)
+		node.add_child(body)
 	add_child(node)
 	return node
 

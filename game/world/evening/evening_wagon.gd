@@ -13,6 +13,8 @@ var gait: AnimationPlayer
 var yoke: Node3D
 var shafts: Array[Node3D] = []
 var moving := false
+var cart_body := AnimatableBody3D.new()
+var ox_body := AnimatableBody3D.new()
 
 func _ready() -> void:
 	carriage = Model.fit(load(CART),2.4)
@@ -21,6 +23,34 @@ func _ready() -> void:
 	ox = Model.fit(load(OX),1.91)
 	add_child(ox)
 	ox.position.z = OX_LEAD
+	cart_body.name = "CartBody"
+	ox_body.name = "OxBody"
+	carriage.add_child(cart_body)
+	ox.add_child(ox_body)
+	for body in [cart_body,ox_body]:
+		body.sync_to_physics = false
+		body.collision_mask = 0
+	Props.box_collider(cart_body,Vector3(0,1.31,0),Vector3(2.34,1.89,1.35))
+	for axle: float in [-.80,.80]:
+		for side: float in [-.80,.80]:
+			var wheel := CollisionShape3D.new()
+			var disk := CylinderShape3D.new()
+			disk.radius = .45
+			disk.height = .15
+			wheel.shape = disk
+			wheel.rotation.x = PI/2
+			wheel.position = Vector3(axle,.45,side)
+			cart_body.add_child(wheel)
+	var solid := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = .45
+	capsule.height = 2.68
+	solid.shape = capsule
+	solid.rotation.x = PI/2
+	solid.position = Vector3(0,.96,.08)
+	ox_body.add_child(solid)
+	visibility_changed.connect(_update_collision)
+	_update_collision()
 	gait = ox.find_children("*","AnimationPlayer",true,false)[0]
 	gait.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	gait.play("Walking")
@@ -29,6 +59,10 @@ func _ready() -> void:
 	yoke = Props.box(ox,Vector3(0,1.48,.38),Vector3(1.22,.11,.11),"775536")
 	for side: float in [-1,1]:
 		shafts.append(Props.box(self,Vector3.ZERO,Vector3(.07,.07,1),"735338"))
+
+func _update_collision() -> void:
+	for body in [cart_body,ox_body]:
+		body.collision_layer = 5 if is_visible_in_tree() else 0
 
 func _surface(local: Vector3) -> float:
 	var point := to_global(local)

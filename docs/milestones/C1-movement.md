@@ -34,6 +34,29 @@ First step of the combat and feel plan (Claude Doc "Combat and feel plan").
 - `game/world/data/feel.json` + `game/world/feel.gd`: every dodge timing and
   distance in one tuning file.
 
+## C3 clips (for Codex's health/stamina/respawn work)
+
+Added to `move` on the same rig. All play through
+`$Settler.play_action(clip, seconds, blend := 0.08, hold := false)`.
+With `hold = true` the last frame stays (lying on the ground) until
+`release_action()` or the next `play_action` (normally `move/GetUp`).
+`play_action` on a missing clip does nothing; `has_clip(clip)` checks first.
+Preview: `tests/network/hit_capture.tscn` (movie mode like move_capture).
+
+| Clip | Meshy action id | Notes |
+| --- | --- | --- |
+| move/HitLight | 178 Hit Reaction | short flinch, ~0.6 s |
+| move/HitHeavy | 171 Hit Reaction to Waist | doubled-over stagger, ~1.2 s |
+| move/Down1 | 185 Shot and Slow Fall Backward | slow, heavy fall onto the back, ~2.4 s |
+| move/Down2 | 190 Knock Down 1 | knocked off the feet backwards, ~2 s |
+| move/Down3 | 188 Fall Dead from Abdominal Injury | crumple to the knees, then down, ~2.4 s |
+| move/GetUp | 344 Stand Up 1 (trimmed to 6 s) | from lying on the back (after Down1/Down2), ~3 s |
+| move/GetUpFront | 345 Stand Up 2 | from the crumpled pose (after Down3), ~2.4 s |
+
+Rules (Nick): defeat is dramatic, never comedy. Hips travel is stripped, so
+the body lies around the capsule; a small pop between the fall and the get-up
+is known and will be tuned in C6.
+
 ## Rules (Nick, 2026-12-10)
 
 - Space jumps. While `in_combat` (locked on, C4), Space dodges instead:
