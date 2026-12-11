@@ -6,6 +6,7 @@ extends Node3D
 ## tools/build_player_clips.py from Meshy's animation library.
 
 const Movement = preload("res://world/movement.gd")
+const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
 ## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
 ## source clips' root motion. Tuned in the practice yard.
@@ -20,6 +21,9 @@ var action: StringName = &"" # the one-shot playing now, if any
 var _action_left := 0.0
 var _turn_left := 0.0
 var _last_yaw := 0.0
+var _downed := false
+var _fall := &""
+@onready var _standing_transform: Transform3D = $Model.transform
 
 
 func _ready() -> void:
@@ -41,6 +45,8 @@ func tint_clothing(color: Color) -> void:
 ## Play a one-shot (move/Sidestep, move/Roll...) squeezed or stretched to
 ## last `seconds`. Locomotion resumes when it ends.
 func play_action(clip: StringName, seconds: float, blend := 0.08) -> void:
+	if not animation.has_animation(clip):
+		return
 	var length := animation.get_animation(clip).length
 	action = clip
 	_action_left = seconds
@@ -48,6 +54,31 @@ func play_action(clip: StringName, seconds: float, blend := 0.08) -> void:
 	animation.seek(0.0, true)
 	animation.speed_scale = length / maxf(seconds, 0.05)
 
+
+func clear_action() -> void:
+	action = &""
+	_action_left = 0.0
+
+func set_downed(value: bool, fall: String, settled := false) -> void:
+	if value==_downed and (not value or _fall==StringName(fall)):
+		return
+	_downed = value
+	_fall = StringName(fall)
+	clear_action()
+	$Model.transform = _standing_transform
+	if not value:
+		return
+	if animation.has_animation(_fall):
+		play_action(_fall,float(Feel.get_value("health","down_seconds")))
+		if settled:
+			animation.seek(animation.get_animation(_fall).length,true)
+			animation.pause()
+	else:
+		# Stand-in ground pose while C1's library has no fall clip.
+		animation.play(&"Idle")
+		animation.seek(0.0,true)
+		animation.pause()
+		$Model.rotate_x(-PI/2)
 
 func locomotion_clip(speed: float, grounded: bool, rising: bool) -> StringName:
 	if not grounded:
@@ -70,6 +101,11 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 		if _action_left > 0.0:
 			return
 		action = &""
+	if _downed:
+		if animation.has_animation(_fall) and animation.is_playing():
+			animation.seek(animation.get_animation(_fall).length,true)
+			animation.pause()
+		return
 	var speed := Vector2(motion.x, motion.z).length()
 	var next := locomotion_clip(speed, grounded, motion.y > 0.25)
 	# Turning on the spot: a small step turn instead of sliding round.

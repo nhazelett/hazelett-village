@@ -19,6 +19,9 @@ var apply_card: Button
 var _original_name := ""
 var _return_to_settings := false
 var _loading := false
+var testing_unlock: Button
+var testing_options := VBoxContainer.new()
+var drop_toggle := CheckButton.new()
 
 func _ready() -> void:
 	color = Color("#0e1613ae")
@@ -170,7 +173,33 @@ func _make_settings() -> void:
 			indicators[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			slider.value_changed.connect(func(value): _change(key,value))
 			inputs[key] = slider
+	var world_label := label(settings,"World")
+	world_label.modulate = Style.GOLD
+	drop_toggle.text = "Drop collected items when defeated"
+	drop_toggle.accessibility_name = drop_toggle.text
+	drop_toggle.toggled.connect(func(on): NetTransport.combat.set_drop_collected(on))
+	settings.add_child(drop_toggle)
+	var testing_label := label(settings,"Testing")
+	testing_label.modulate = Style.GOLD
+	testing_unlock = button(settings,"Unlock testing tools",func():
+		Preferences.set_option("testing_unlocked",true)
+		_testing_settings())
+	settings.add_child(testing_options)
+	var godmode := CheckButton.new()
+	godmode.text = "Can't be defeated"
+	godmode.accessibility_name = godmode.text
+	godmode.toggled.connect(func(on): _change("invulnerable",on))
+	testing_options.add_child(godmode)
+	inputs["invulnerable"] = godmode
+	var hint := label(testing_options,"F9 · Take a test hit")
+	hint.modulate = Style.MUTED
 	button(settings,"Done",close_panel,true)
+
+func _testing_settings() -> void:
+	var unlocked := Preferences.testing_enabled()
+	testing_unlock.visible = not unlocked
+	testing_options.visible = unlocked
+	inputs.invulnerable.disabled = NetTransport.state not in [NetTransport.State.IDLE,NetTransport.State.HOST]
 
 func _change(key: String,value: Variant) -> void:
 	if indicators.has(key):
@@ -192,6 +221,9 @@ func open_settings() -> void:
 		else:
 			inputs[key].button_pressed = value
 	_loading = false
+	drop_toggle.disabled = NetTransport.state != NetTransport.State.HOST
+	drop_toggle.set_pressed_no_signal(NetTransport.combat.world != null and NetTransport.combat.world.drop_collected)
+	_testing_settings()
 	show()
 	_layout()
 	settings.get_child(0).grab_focus()

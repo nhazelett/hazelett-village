@@ -6,7 +6,8 @@ const Movement = preload("res://world/movement.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Gathering = preload("res://world/gathering.gd")
 const Evening = preload("res://world/evening/first_evening.gd")
-const VERSION := 13
+const CombatWorld = preload("res://world/combat_world.gd")
+const VERSION := 14
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -21,6 +22,7 @@ var gathering := Gathering.new()
 var evening := Evening.new()
 var created_at := ""
 var events := Events.new()
+var combat := CombatWorld.new()
 var _previous := "" # Exact validated primary. Never back up a corrupt or unsupported file.
 
 
@@ -74,6 +76,8 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 		var preserved: Dictionary = document.get("terrain_pins",{})
 		Movement.Ground.preserve_foundations(preserved,document.object_changes)
 		document.terrain_pins = preserved
+	if from_version < 14:
+		document.combat = CombatWorld.new().snapshot()
 	document["schema_version"] = VERSION
 	return document
 
@@ -129,6 +133,9 @@ func _read(path: String) -> Dictionary:
 		return result
 	if not Gathering.valid(data.get("gathering")):
 		result.error = "invalid gathering layer"
+		return result
+	if not CombatWorld.valid(data.get("combat")):
+		result.error = "invalid player combat layer"
 		return result
 	if int(version)<13:
 		Evening.Morning.grow_claims(data.missions.town)
@@ -189,6 +196,7 @@ func open_world() -> bool:
 			continue
 		source = name
 		source_version = candidate.source_version
+		combat.restore(candidate.data.combat)
 		terrain_pins = candidate.data.get("terrain_pins",{})
 		object_changes = candidate.data.object_changes
 		gathering.restore(candidate.data.gathering)
@@ -244,7 +252,7 @@ func _stage(path: String, content: String) -> Error:
 func save(reason: String) -> bool:
 	var start := Time.get_ticks_usec()
 	var doc := {"schema_version": VERSION, "world": WORLD, "created_at": created_at,
-		"last_saved_at": Events.utc(), "players": players, "object_changes": object_changes, "gathering": gathering.snapshot(), "missions": evening.data, "terrain_pins":terrain_pins}
+		"last_saved_at": Events.utc(), "players": players, "object_changes": object_changes, "gathering": gathering.snapshot(), "missions": evening.data, "terrain_pins":terrain_pins,"combat":combat.snapshot()}
 	var content := JSON.stringify(doc, "\t", true, true) + "\n"
 	var bytes := content.to_utf8_buffer().size()
 	var path := directory.path_join("world.json")
