@@ -39,14 +39,28 @@ func tint_clothing(color: Color) -> void:
 
 
 ## Play a one-shot (move/Sidestep, move/Roll...) squeezed or stretched to
-## last `seconds`. Locomotion resumes when it ends.
-func play_action(clip: StringName, seconds: float, blend := 0.08) -> void:
+## last `seconds`. Locomotion resumes when it ends, unless `hold` is true:
+## then the last frame stays (lying down after move/Down1) until
+## release_action() or the next play_action (move/GetUp).
+func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false) -> void:
+	if not animation.has_animation(clip):
+		return
 	var length := animation.get_animation(clip).length
 	action = clip
-	_action_left = seconds
+	_action_left = INF if hold else seconds
 	animation.play(clip, blend)
 	animation.seek(0.0, true)
 	animation.speed_scale = length / maxf(seconds, 0.05)
+
+
+func has_clip(clip: StringName) -> bool:
+	return animation.has_animation(clip)
+
+
+## Let go of a held action; locomotion takes over on the next update.
+func release_action() -> void:
+	action = &""
+	_action_left = 0.0
 
 
 func locomotion_clip(speed: float, grounded: bool, rising: bool) -> StringName:
