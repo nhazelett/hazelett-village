@@ -9,6 +9,9 @@ static var _meshes := {}
 static func piece(key: String) -> Mesh:
 	if _meshes.has(key):
 		return _meshes[key]
+	if key == "stump":
+		_meshes[key] = _felled_stump()
+		return _meshes[key]
 	var mesh: PrimitiveMesh
 	var tint: Color
 	match key:
@@ -40,6 +43,22 @@ static func piece(key: String) -> Mesh:
 	return mesh
 
 
+## v0.5.6: a felled pine leaves the Meshy "timeworn stump" (Nick's community
+## pick, CC0), baked once at 0.66 m across with its feet at y = 0.
+static func _felled_stump() -> ArrayMesh:
+	var scene: Node = load("res://art/meshy/nature/felled_stump.glb").instantiate()
+	var source := scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var box := source.mesh.get_aabb()
+	var s := 0.66 / maxf(box.size.x, box.size.z)
+	var shift := Vector3(-box.get_center().x, -box.position.y, -box.get_center().z) * s
+	var surface := SurfaceTool.new()
+	surface.append_from(source.mesh, 0, Transform3D(Basis.from_scale(Vector3.ONE * s), shift))
+	surface.set_material(source.get_active_material(0))
+	var baked := surface.commit()
+	scene.free()
+	return baked
+
+
 static func instance(parent: Node3D, mesh: Mesh, at := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
@@ -57,7 +76,7 @@ static func stump() -> StaticBody3D:
 	hit.shape = shape
 	hit.position.y = 0.24
 	body.add_child(hit)
-	instance(body, piece("stump"), hit.position)
+	instance(body, piece("stump"))
 	return body
 
 
