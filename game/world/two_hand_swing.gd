@@ -11,7 +11,10 @@ extends SkeletonModifier3D
 ## hands close round the handle, and the body clip underneath keeps the legs.
 
 const Feel = preload("res://world/feel.gd")
-const SPINE := [["Hips", 0.2], ["Spine", 0.25], ["Chest", 0.3], ["UpperChest", 0.25]]
+## Bone, share of the waist turn/bend, how far ahead in the swing it moves
+## (the hips lead and the chest follows, so the power comes up from the legs).
+const SPINE := [["Hips", 0.3, 0.06], ["Spine", 0.25, 0.03], ["Chest", 0.25, 0.0], ["UpperChest", 0.2, -0.02]]
+const LEGS := [["Left", 0], ["Right", 1]]
 const PIVOT := Vector3(0, 1.05, -0.02)
 const BLEND_IN := 0.08
 const BLEND_OUT := 0.18
@@ -29,6 +32,7 @@ var _spec: Dictionary = {}
 var _hand_frames := {}
 var _curl_axes := {}
 var last_error := 0.0 # farthest hand from its grip on the last frame (tests)
+var foot_error := 0.0 # farthest foot from where it was planted (tests)
 
 
 ## Swing `tool_kind` over `swing_seconds`, then hold the ready pose for
@@ -105,7 +109,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		return
 	if weight <= 0.0:
 		return
-	apply(sample(minf(time / seconds, 1.0)))
+	apply(minf(time / seconds, 1.0))
 
 
 ## The pose at fraction `u` of the swing, in Settler space.
@@ -136,28 +140,59 @@ func sample(u: float) -> Dictionary:
 	var grip := _vec(a.grip).lerp(_vec(b.grip), f)
 	var dir := _vec(a.dir).normalized().slerp(_vec(b.dir).normalized(), f)
 	var turn := Basis(Vector3.UP, deg_to_rad(twist)) * Basis(Vector3.RIGHT, deg_to_rad(bend))
-	return {"twist": twist, "bend": bend, "turn": turn, "grip": PIVOT + turn * (grip - PIVOT), "dir": (turn * dir).normalized()}
+	var gap := lerpf(float(a.get("gap", _spec.get("gap", 0.24))), float(b.get("gap", _spec.get("gap", 0.24))), f)
+	var drop := lerpf(float(a.get("drop", 0)), float(b.get("drop", 0)), f)
+	var shift := _vec(a.get("shift", [0, 0, 0])).lerp(_vec(b.get("shift", [0, 0, 0])), f)
+	# Grips ride with the hips: keys are placed relative to the body.
+	return {"twist": twist, "bend": bend, "turn": turn, "grip": PIVOT + turn * (grip - PIVOT) + shift + Vector3(0, -drop, 0), "dir": (turn * dir).normalized(),
+		"gap": gap, "drop": drop, "shift": shift}
 
 
-func apply(pose: Dictionary) -> void:
+func apply(u: float) -> void:
 	var sk := get_skeleton()
 	if not sk or not is_instance_valid(settler):
 		return
+	var pose := sample(u)
 	# Settler space -> skeleton space (the model and rig are identity today).
 	var to_skel := (settler.global_transform.affine_inverse() * sk.global_transform).affine_inverse()
-	# 1. The waist turns and bends; the chest carries the arms round.
+	# 0. Where the feet stand before the hips move: planted, set wider apart.
+	var feet: Array[Transform3D] = []
+	var stance: Array = _spec.get("feet", [[0, 0], [0, 0]])
+	for leg in LEGS:
+		var foot := sk.find_bone(leg[0] + "Foot")
+		var g := sk.get_bone_global_pose(foot) if foot >= 0 else Transform3D()
+		var step: Array = stance[leg[1]]
+		g.origin += to_skel.basis * Vector3(float(step[0]), 0, float(step[1])) * weight
+		feet.append(g)
+	# 1. The hips drop and carry the weight forward or back, then the waist
+	# turns and bends, hips first and chest last.
+	var hips := sk.find_bone("Hips")
+	if hips >= 0:
+		var g := sk.get_bone_global_pose(hips)
+		var move: Vector3 = pose.shift + Vector3(0, -pose.drop, 0)
+		sk.set_bone_global_pose(hips, Transform3D(g.basis, g.origin + to_skel.basis * move * weight))
 	for entry in SPINE:
 		var bone := sk.find_bone(entry[0])
 		if bone < 0:
 			continue
+		var at := sample(clampf(u + float(entry[2]), 0.0, 1.0)) if u < 1.0 else pose
 		var share: float = entry[1] * weight
-		var r := Basis(Vector3.UP, deg_to_rad(pose.twist * share)) * Basis(Vector3.RIGHT, deg_to_rad(pose.bend * share))
+		var r := Basis(Vector3.UP, deg_to_rad(at.twist * share)) * Basis(Vector3.RIGHT, deg_to_rad(at.bend * share))
 		var g := sk.get_bone_global_pose(bone)
 		sk.set_bone_global_pose(bone, Transform3D(to_skel.basis * r * to_skel.basis.inverse() * g.basis, g.origin))
-	# 2. The tool, then both hands on its handle.
+	# 2. Legs reach back down to the planted feet: knees bend, feet stay flat.
+	for leg in LEGS:
+		var side: String = leg[0]
+		var knee := to_skel.basis * Vector3(0.25 if side == "Left" else -0.25, 0, 1)
+		_two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot", feet[leg[1]].origin, knee)
+		var foot := sk.find_bone(side + "Foot")
+		if foot >= 0:
+			var now := sk.get_bone_global_pose(foot)
+			sk.set_bone_global_pose(foot, Transform3D(feet[leg[1]].basis, now.origin))
+	# 3. The tool, then both hands on its handle.
 	var dir: Vector3 = pose.dir
 	var low: Vector3 = pose.grip
-	var high: Vector3 = low + dir * float(_spec.get("gap", 0.24))
+	var high: Vector3 = low + dir * float(pose.gap)
 	var axis := _vec(_spec.get("axis", [0, 1, 0]))
 	var edge: Vector3 = (pose.turn * axis).cross(dir)
 	if edge.length_squared() < 0.0001:
@@ -173,21 +208,26 @@ func apply(pose: Dictionary) -> void:
 	var lh := sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin
 	var rh := sk.get_bone_global_pose(sk.find_bone("RightHand")).origin
 	last_error = maxf(lh.distance_to(to_skel * low), rh.distance_to(to_skel * high))
+	foot_error = 0.0
+	for leg in LEGS:
+		var foot := sk.find_bone(leg[0] + "Foot")
+		if foot >= 0:
+			foot_error = maxf(foot_error, sk.get_bone_global_pose(foot).origin.distance_to(feet[leg[1]].origin))
 
 
-func _reach(sk: Skeleton3D, side: String, target: Vector3, along: Vector3, pole: Vector3) -> void:
-	var upper := sk.find_bone(side + "UpperArm")
-	var lower := sk.find_bone(side + "LowerArm")
-	var hand := sk.find_bone(side + "Hand")
-	if upper < 0 or lower < 0 or hand < 0:
-		return
+## Two-bone reach: bend the middle joint toward `pole` so the end lands on target.
+func _two_bone(sk: Skeleton3D, upper_name: String, lower_name: String, end_name: String, target: Vector3, pole: Vector3) -> Array:
+	var upper := sk.find_bone(upper_name)
+	var lower := sk.find_bone(lower_name)
+	var end := sk.find_bone(end_name)
+	if upper < 0 or lower < 0 or end < 0:
+		return []
 	var gu := sk.get_bone_global_pose(upper)
 	var gl := sk.get_bone_global_pose(lower)
-	var gh := sk.get_bone_global_pose(hand)
+	var ge := sk.get_bone_global_pose(end)
 	var s := gu.origin
 	var a := s.distance_to(gl.origin)
-	var b := gl.origin.distance_to(gh.origin)
-	target = gh.origin.lerp(target, weight)
+	var b := gl.origin.distance_to(ge.origin)
 	var to := target - s
 	var d := clampf(to.length(), absf(a - b) + 0.01, a + b - 0.002)
 	var u := to.normalized()
@@ -196,16 +236,29 @@ func _reach(sk: Skeleton3D, side: String, target: Vector3, along: Vector3, pole:
 		v = u.cross(Vector3.RIGHT)
 	v = v.normalized()
 	var cos_a := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
-	var elbow := s + (u * cos_a + v * sqrt(1.0 - cos_a * cos_a)) * a
-	var wrist := s + u * d
-	var q1 := Quaternion((gl.origin - s).normalized(), (elbow - s).normalized())
+	var middle := s + (u * cos_a + v * sqrt(1.0 - cos_a * cos_a)) * a
+	var tip := s + u * d
+	var q1 := Quaternion((gl.origin - s).normalized(), (middle - s).normalized())
 	sk.set_bone_global_pose(upper, Transform3D(Basis(q1) * gu.basis, s))
 	gl = sk.get_bone_global_pose(lower)
-	gh = sk.get_bone_global_pose(hand)
-	var q2 := Quaternion((gh.origin - gl.origin).normalized(), (wrist - gl.origin).normalized())
+	ge = sk.get_bone_global_pose(end)
+	var q2 := Quaternion((ge.origin - gl.origin).normalized(), (tip - gl.origin).normalized())
 	sk.set_bone_global_pose(lower, Transform3D(Basis(q2) * gl.basis, gl.origin))
+	return [middle, tip]
+
+
+func _reach(sk: Skeleton3D, side: String, target: Vector3, along: Vector3, pole: Vector3) -> void:
+	var hand := sk.find_bone(side + "Hand")
+	if hand < 0:
+		return
+	target = sk.get_bone_global_pose(hand).origin.lerp(target, weight)
+	var joints := _two_bone(sk, side + "UpperArm", side + "LowerArm", side + "Hand", target, pole)
+	if joints.is_empty():
+		return
+	var elbow: Vector3 = joints[0]
+	var wrist: Vector3 = joints[1]
 	# The hand closes round the handle: knuckles across it, thumb toward the head.
-	gh = sk.get_bone_global_pose(hand)
+	var gh := sk.get_bone_global_pose(hand)
 	var forearm := (wrist - elbow).normalized()
 	var fingers := forearm - along * forearm.dot(along)
 	if fingers.length_squared() < 0.0001:

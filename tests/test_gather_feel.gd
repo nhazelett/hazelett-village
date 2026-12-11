@@ -84,6 +84,7 @@ func test_two_hand_swing_puts_both_hands_on_the_handle() -> void:
 			if step % 6 != 5 or swing.weight < 0.99:
 				continue
 			assert_lt(swing.last_error, 0.07, "%s both hands on the handle at %.2f" % [tool, swing.time])
+			assert_lt(swing.foot_error, 0.05, "%s feet stay planted at %.2f" % [tool, swing.time])
 			checked += 1
 		swing.stop()
 		for step in 30:
