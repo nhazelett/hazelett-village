@@ -215,3 +215,25 @@ func _process(delta: float) -> void:
 		_blink_left -= delta
 		shut = clampf(1.0 - absf(_blink_left - 0.08)/0.08, 0.0, 1.0)
 	material.set_shader_parameter("blink", shut)
+
+
+## The settler has separately painted arms, eyes, face and hair. Keep the
+## base textures intact and layer complexion details in rest coordinates.
+static func paint_settler(view: MeshInstance3D, look: Dictionary, skin: Color, hair: Color, eye: Color) -> void:
+	for i in view.mesh.get_surface_count():
+		var base := view.mesh.surface_get_material(i) as StandardMaterial3D
+		if base.resource_name == "Hair":
+			var tint := base.duplicate() as StandardMaterial3D
+			tint.albedo_color = hair
+			view.set_surface_override_material(i,tint)
+			continue
+		var region := ["Arms","Face","Eyes"].find(base.resource_name)
+		if region<0:
+			continue
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://characters/settler_paint.gdshader")
+		paint.set_shader_parameter("paint",base.albedo_texture)
+		paint.set_shader_parameter("region",region)
+		paint.set_shader_parameter("pigment",eye if region==2 else skin)
+		paint.set_shader_parameter("style",look.face)
+		view.set_surface_override_material(i,paint)

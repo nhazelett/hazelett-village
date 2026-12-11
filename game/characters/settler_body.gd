@@ -27,12 +27,14 @@ var build: float
 var belly: float
 var shoulders: float
 var frame: float
+var face := 0
 var span: float
 var guard: RefCounted
 var rig: Skeleton3D
 
 
-func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary) -> void:
+func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary,face_set := 0, brows := 0) -> void:
+	face = face_set
 	rig = view.get_parent()
 	size = shape.height * .01 / source.get_aabb().size.y
 	build = shape.build * .01
@@ -41,7 +43,7 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary) -> void:
 	frame = shape.frame * .01
 	span = .014 + .032 * build + .051 * shoulders - .016 * frame
 	# Always start with the authored bind mesh. Never edit a shared resource.
-	if shape == LINEUP.default and standard:
+	if brows == 0 and face == 0 and shape == LINEUP.default and standard:
 		view.mesh = standard
 		guard = preload("res://characters/body_guard.gd").build(rig,view)
 		return
@@ -50,13 +52,39 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary) -> void:
 		var arrays := source.surface_get_arrays(i)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var surface := source.surface_get_material(i).resource_name
+		if surface=="Face":
+			var projection := PackedVector2Array()
+			for point in vertices:
+				projection.append(Vector2(point.x,point.y) if point.z>.018 else Vector2(-1,-1))
+			arrays[Mesh.ARRAY_TEX_UV2] = projection
+		if surface=="Hair":
+			# Quaternius groups the eyebrows with the scalp. Mark their
+			# triangles in rest space, so head pieces can hide just the scalp.
+			var mask := PackedVector2Array()
+			for j in vertices.size():
+				var p := vertices[j]
+				var brow := p.z>.035 and p.y<1.74 and absf(p.x)<.067
+				mask.append(Vector2.ONE if brow else Vector2.ZERO)
+				if brow and brows:
+					var t := clampf((absf(p.x)-.01)/.046,0.,1.)
+					var center := 1.707+.016*t
+					var offset := p.y-center
+					if brows==1:
+						p.y = 1.712+offset*.74
+					elif brows==2:
+						p.y = 1.712+offset*.65+.011*sin(PI*t)
+					else:
+						p.y = center+offset*1.25+.003
+					vertices[j] = p
+			arrays[Mesh.ARRAY_TEX_UV2] = mask
+			arrays[Mesh.ARRAY_VERTEX] = vertices
 		if surface not in ["Hair", "Eyes"]:
 			for j in vertices.size():
 				vertices[j] = _shape(vertices[j], surface)
 			arrays[Mesh.ARRAY_VERTEX] = vertices
 		fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		fitted.surface_set_material(i, source.surface_get_material(i))
-	if shape == LINEUP.default:
+	if brows == 0 and face == 0 and shape == LINEUP.default:
 		standard = fitted
 	view.mesh = fitted
 	guard = preload("res://characters/body_guard.gd").build(rig,view)
@@ -76,6 +104,11 @@ func _shape(p: Vector3, surface: String) -> Vector3:
 		var jaw := smoothstep(1.56,1.605,y) * (1.0-smoothstep(1.61,1.69,y))
 		p.x *= 1.0 + jaw * (.14*build - .18*frame)
 		p.z += jaw * .012 * build
+		var cheek := smoothstep(1.585,1.649,y)*(1.-smoothstep(1.65,1.704,y))
+		var nose := (1.-smoothstep(.008,.025,x))*smoothstep(.061,.09,p.z)
+		p.x *= 1.+cheek*float([0.,.14,-.08,.065,-.025,.04][face])+jaw*float([0.,.07,.12,-.06,.09,-.21][face])
+		p.z -= .009*frame*jaw
+		p.z += nose*cheek*float([0.,-.007,.01,-.004,.013,-.009][face])
 		return p
 	var sleeve := smoothstep(.155,.265,x) * smoothstep(1.23,1.34,y)
 	if surface == "Arms":

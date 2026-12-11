@@ -68,6 +68,23 @@ func save_card(label: String,shade: int,follow_persona := false) -> void:
 	config.set_value(card_key,"follow_persona",follow_persona)
 	save()
 
+func card_look() -> Dictionary:
+	var raw: Variant = config.get_value(card_key,"look",{})
+	return raw if raw is Dictionary else {}
+
+
+func join_look() -> Dictionary:
+	# A newly edited front-door card is an explicit request. On ordinary
+	# reconnects the world's last confirmed look wins over a stale device.
+	return {"requested":config.get_value(card_key,"look_changed",false),"value":card_look()}
+
+
+func save_look(value: Dictionary, pending_edit := false) -> void:
+	config.set_value(card_key,"look_changed",pending_edit)
+	config.set_value(card_key,"look",preload("res://characters/appearance.gd").clean(value))
+	save()
+
+
 func testing_enabled() -> bool:
 	return values.testing_unlocked or "--dev" in OS.get_cmdline_user_args() or "--dev" in OS.get_cmdline_args()
 

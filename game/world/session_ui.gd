@@ -355,6 +355,7 @@ func _close_room(look: Dictionary) -> void:
 	var body := get_tree().get_first_node_in_group("local_player")
 	if not look.is_empty() and body:
 		var shade := NetTransport.Slots.color_index(body.color.to_html(false))
+		Preferences.save_look(body.look.merged(look,true))
 		NetTransport.edit_card(body.player_name,shade,look)
 	_set_paused(false)
 
@@ -594,11 +595,12 @@ func _begin(action: Callable) -> void:
 	panels.open_card(Preferences.requested_color if Preferences.requested_color>0 else _slot)
 
 func _card_saved(label: String,shade: int) -> void:
+	Preferences.save_look(panels.creator.look,not $HUD.visible)
 	Preferences.save_card(label,shade,_prefs_path.get_file().begins_with("steam-") and label==_default_name)
 	_card_ready = true
 	_remember_name()
 	if $HUD.visible:
-		NetTransport.edit_card(label,shade)
+		NetTransport.edit_card(label,shade,panels.creator.look)
 	elif _pending.is_valid():
 		var next := _pending
 		_pending = Callable()
@@ -635,6 +637,7 @@ func _refresh_identity(peer: int) -> void:
 		return
 	var body: Node = NetTransport._bodies[peer]
 	identity_label.text = "●  "+str(body.player_name)
+	Preferences.save_look(body.look)
 	identity_label.modulate = body.color.lightened(.25)
 	if body.requested_color>0 and body.color!=NetTransport.Slots.color_for(body.requested_color):
 		var shade := NetTransport.Slots.color_index(body.color.to_html(false))

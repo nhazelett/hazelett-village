@@ -85,6 +85,13 @@ func run() -> void:
 	verify(session.panels.page=="card","First Play opens the card")
 	session.panels.name_field.text = "Hazel"
 	await click(session.panels.swatches[4])
+	var editor = session.panels.creator
+	await click(editor.tabs[1])
+	await click(editor.fields.skin[4])
+	await click(editor.fields.eyes[3])
+	await shot("creator-face")
+	await click(editor.tabs[0])
+	editor.fields.height[0].value = 169
 	await shot("player-card")
 	await click(session.panels.apply_card)
 	await frames(12)
@@ -94,6 +101,7 @@ func run() -> void:
 		get_tree().quit(1)
 		return
 	verify(body.player_name=="Hazel" and body.color==NetTransport.Slots.color_for(5),"Chosen identity reached the host")
+	verify(body.look.height==169 and body.look.skin==4 and body.look.eyes==3,"Custom look reaches host")
 	verify(body.first_visit and session.hint.visible,"First visit welcomed with controls")
 	verify(Engine.max_fps == title_fps, "Gameplay restores the original frame rate")
 	await get_tree().create_timer(.85).timeout
@@ -112,6 +120,8 @@ func run() -> void:
 	verify(session.hint.visible and session.hint.done.is_empty(),"Re-enabling the hint starts it again")
 	await click(session.panels.settings.get_child(0))
 	session.panels.name_field.text = "Juniper"
+	verify(editor.look.height==169 and editor.look.skin==4,"Pause card restores look")
+	editor.fields.height[0].value = 183
 	await click(session.panels.swatches[2])
 	await click(session.panels.apply_card)
 	verify(session.panels.page == "settings" and body.player_name == "Juniper","Save a live player card from Settings")
@@ -124,6 +134,7 @@ func run() -> void:
 	body = get_tree().get_first_node_in_group("local_player")
 	verify(body!=null and not body.first_visit,"Reload does not welcome the same player twice")
 	verify(body != null and body.player_name == "Juniper" and body.color == NetTransport.Slots.color_for(3),"Edited card survives reload")
+	verify(body.look.height==183 and body.look.eyes==3,"New shape and earlier face survive reload")
 	print("FRONT_DOOR errors=",errors)
 	await session._leave()
 	await frames(3)

@@ -73,7 +73,7 @@ func apply(command: Dictionary) -> void:
 					extra["height"] = body.get_node("Settler").shape.height
 		"shapes":
 			for player in NetTransport._bodies.values():
-				extra[player.stable_id] = player.get_node("Settler").shape
+				extra[player.stable_id] = player.get_node("Settler").appearance
 		"cards":
 			var roster := {}
 			for player in NetTransport._bodies.values():
