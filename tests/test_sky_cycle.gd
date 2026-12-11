@@ -35,7 +35,7 @@ func test_sky_agrees_with_gameplay_night() -> void:
 
 func test_first_evening_looks_keep_the_old_dusk_light() -> void:
 	var dusk := SkyCycle.dusk_look()
-	assert_almost_eq(float(dusk.energy),.56,.001)
+	assert_almost_eq(float(dusk.energy),.64,.001)
 	assert_eq(dusk.fog,Color(.42,.43,.55))
 	var night := SkyCycle.night_look(0.0)
 	assert_almost_eq(float(night.night),1.0,.001)
@@ -51,8 +51,8 @@ func test_driver_eases_light_and_sky() -> void:
 	driver.setup(env,light)
 	driver.apply(SkyCycle.dusk_look(),-1,0)
 	driver.apply(SkyCycle.night_look(0),.1,0)
-	assert_between(light.light_energy,.24,.56,"halfway between dusk and night, no pop")
+	assert_between(light.light_energy,.32,.64,"halfway between dusk and night, no pop")
 	for i in 200:
 		driver.apply(SkyCycle.night_look(0),.1,0)
-	assert_almost_eq(light.light_energy,.24,.01)
+	assert_almost_eq(light.light_energy,.32,.01)
 	assert_almost_eq(float(driver.material.get_shader_parameter("night")),1.0,.01)

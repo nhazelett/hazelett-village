@@ -23,12 +23,13 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
+| W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
+| No clipping: arms, seats, fingers, held instruments | Claude | (PR #82) | `claude/no-clipping` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| W2 Whisperwood, the place (area, entrance, mood, natural spawns, leash) | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) |
 | Foe animation clips (thornling, mossback) | Claude | (art; W1 falls back until they land) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
@@ -36,6 +37,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| v0.6.3 playtest fixes (camera, F8 typing, dodge, brightness, fireflies, trees) | v0.6.5 | #79 |
 | W1 Whisperwood foes: Thornling and Mossback | v0.6.4 | #78 |
 | C2 chopping and mining feel (two-handed swings) | v0.6.3 | #77 |
 | C1 feel lab (F7 sliders + move picker) | v0.6.3 (with C2) | #75 |

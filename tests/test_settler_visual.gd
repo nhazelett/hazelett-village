@@ -40,7 +40,7 @@ func test_imported_clips_follow_motion_and_ground_contact() -> void:
 	for sample in [
 		[Vector3.ZERO, true, &"Idle"], [Vector3.RIGHT * 1.5, true, &"move/Walk"],
 		[Vector3.RIGHT * Movement.WALK, true, &"move/Jog"],
-		[Vector3.RIGHT * Movement.RUN, true, &"move/Sprint"], [Vector3.UP * Movement.JUMP, false, &"Jump"],
+		[Vector3.RIGHT * Movement.RUN, true, &"move/SprintB"], [Vector3.UP * Movement.JUMP, false, &"Jump"],
 		[Vector3.DOWN, false, &"Fall"], [Vector3.ZERO, true, &"Idle"]
 	]:
 		visual.update_motion(sample[0], sample[1])
@@ -64,6 +64,19 @@ func test_dodges_play_over_locomotion_and_hand_back() -> void:
 	for clip in [&"move/Sidestep", &"move/Roll", &"move/TurnLeft", &"move/TurnRight"]:
 		assert_true(visual.animation.has_animation(clip), String(clip))
 		assert_eq(visual.animation.get_animation(clip).loop_mode, Animation.LOOP_NONE)
+
+
+func test_dodges_lift_the_body_and_land_it() -> void:
+	# Nick 2026-12-11: lift the player off the ground a little when dodging.
+	var body := spawn_player(1)
+	var visual: Node3D = body.get_node("Settler")
+	body.show_dodge("roll")
+	var peak := 0.0
+	for i in 60:
+		await get_tree().process_frame
+		peak = maxf(peak, visual.position.y)
+	assert_gt(peak, 0.15, "the roll leaves the ground")
+	assert_almost_eq(visual.position.y, 0.0, 0.001, "and lands back exactly")
 
 
 func test_feel_file_holds_the_dodge_numbers() -> void:

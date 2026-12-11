@@ -3,6 +3,8 @@ extends Node3D
 ## leaves by day. Particles live in world space; the emitters follow the local player.
 
 var fireflies := CPUParticles3D.new()
+## Nick 2026-12-11: fewer fireflies at knee height, more drifting up high.
+var high_fireflies: CPUParticles3D
 var leaves := CPUParticles3D.new()
 var _firefly_mat := StandardMaterial3D.new()
 
@@ -43,7 +45,7 @@ static func dot_mesh(size: float, material: Material) -> QuadMesh:
 func _ready() -> void:
 	_firefly_mat = glow_material(Color(1,1,1))
 	fireflies.mesh = dot_mesh(.16,_firefly_mat)
-	fireflies.amount = 140
+	fireflies.amount = 55
 	fireflies.lifetime = 7.0
 	fireflies.local_coords = false
 	fireflies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
@@ -63,6 +65,11 @@ func _ready() -> void:
 	fireflies.color_ramp = blink
 	fireflies.emitting = false
 	add_child(fireflies)
+	high_fireflies = fireflies.duplicate()
+	high_fireflies.amount = 85
+	high_fireflies.lifetime = 9.0
+	high_fireflies.emission_box_extents = Vector3(18,2.5,18)
+	add_child(high_fireflies)
 
 	var leaf := StandardMaterial3D.new()
 	leaf.vertex_color_use_as_albedo = true
@@ -98,6 +105,8 @@ func _ready() -> void:
 func update(follow: Vector3, night: float) -> void:
 	fireflies.global_position = Vector3(follow.x,follow.y+1.0,follow.z)
 	leaves.global_position = Vector3(follow.x,follow.y+9.0,follow.z)
+	high_fireflies.global_position = Vector3(follow.x,follow.y+5.5,follow.z)
 	fireflies.emitting = night > .55
+	high_fireflies.emitting = fireflies.emitting
 	_firefly_mat.albedo_color = Color(1,1,1).lerp(Color(0,0,0),1.0-clampf(night,0,1))
 	leaves.emitting = night < .5

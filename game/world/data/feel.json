@@ -1,12 +1,12 @@
 {
  "note": "Movement and combat feel. Times are in seconds, distances in metres.",
- "sidestep": {"seconds": 0.32, "metres": 1.8, "safe_seconds": 0.25, "anim_seconds": 0.5, "cooldown": 0.12},
- "roll": {"seconds": 0.55, "metres": 3.6, "safe_seconds": 0.4, "anim_seconds": 0.9, "cooldown": 0.2},
+ "sidestep": {"seconds": 0.32, "metres": 1.8, "safe_seconds": 0.25, "anim_seconds": 0.5, "cooldown": 0.12, "lift": 0.2, "air_seconds": 0.3},
+ "roll": {"seconds": 0.2, "metres": 3.6, "safe_seconds": 0.4, "anim_seconds": 0.6, "cooldown": 0.56, "lift": 0.35, "air_seconds": 0.45},
  "turn_speed": 14.0,
  "move": {"jog_speed": 3.8, "sprint_speed": 6.6, "walk_below": 2.4},
  "anim_rate": {"walk": 1.0, "jog": 1.0, "sprint": 1.0},
  "clips": {
-  "idle": "Idle", "walk": "move/Walk", "jog": "move/Jog", "sprint": "move/Sprint",
+  "idle": "Idle", "walk": "move/Walk", "jog": "move/Jog", "sprint": "move/SprintB",
   "sidestep": "move/Sidestep", "roll": "move/Roll",
   "hit_light": "move/HitLight", "hit_heavy": "move/HitHeavy",
   "fall": "random", "get_up": "move/GetUp", "get_up_front": "move/GetUpFront",
@@ -15,7 +15,7 @@
  "gather": {
   "repeat_seconds": 1.0, "chop_seconds": 1.0, "mine_seconds": 1.0,
   "chop_from": 0.33, "mine_from": 0.33, "chop_stand": 0.95, "mine_stand": 0.62, "chop_contact": 0.76, "mine_contact": 1.05,
-  "hitstop_seconds": 0.07, "shake": 0.08, "chips": 14, "fall_seconds": 1.7, "rest_seconds": 1.4
+  "hitstop_seconds": 0.07, "shake": 0.08, "chips": 14, "fall_seconds": 1.7, "rest_seconds": 1.5
  },
  "tools": {
   "stone_axe": {"model": "res://art/meshy/tools/felling_axe.glb", "length": 0.8, "head": -1, "grip": 0.07, "turn": [0, 0, 0]},
@@ -44,7 +44,7 @@
    {"t": 1.0, "twist": 0, "bend": 8, "drop": 0.12, "shift": [0, 0, 0.03], "grip": [0.02, 1.12, 0.2], "dir": [-0.1, 0.85, 0.5]}
   ]}
  },
- "camera": {"distance": 5.1, "shoulder": 0.62, "height": 0.58, "fov": 66.0},
+ "camera": {"distance": 4.0, "shoulder": 1.2, "height": 0.78, "fov": 64.0},
  "stamina": {
   "max": 100, "refill_per_second": 30, "rest_seconds": 0.8, "sprint_per_second": 0,
   "sidestep": 10, "roll": 18, "gather": 3, "light_attack": 5, "heavy_attack": 12, "blocked_hit": 6
