@@ -42,6 +42,9 @@ var _state_at := 0.0
 var _last_hit := -INF
 var _stagger := 0.0
 var _once_until := 0.0
+var _pending_clip := ""
+var _pending_at := 0.0
+var _pending_speed := 1.0
 var _clock := 0.0
 var _viewer: Node3D
 
@@ -176,11 +179,39 @@ func update_state(stamp: int, row: Dictionary) -> void:
 		if latest_action == "Hit" and attack_phase.is_empty() and row.hurt_age < float(Data.rules.behavior.heavy_stagger_seconds):
 			_play("Hit",true)
 		elif latest_action in ["Attack", "AttackHeavy"] and state == "attack":
-			_play(latest_action,true)
+			_play_strike(latest_action)
 		elif latest_action == "Die" and state == "dead":
 			_play("Die",true)
 
+## Line the clip's own contact frame up with the host's impact moment: a clip
+## whose hit comes early waits out the start of the wind-up (the glow builds
+## meanwhile); one whose hit comes late plays faster. critters.json "clip_contact".
+func _play_strike(clip: String) -> void:
+	var contact := float(Data.rules.get("clip_contact", {}).get(_profile.animal, {}).get(clip, -1.0))
+	var attack: Dictionary = Data.rules.attacks.get(attack_id, {})
+	if contact <= 0.0 or attack.is_empty() or not _animation or not _animation.has_animation(clip):
+		_play(clip, true)
+		return
+	var elapsed := maxf(0.0, _clock - _phase_at) if attack_phase == "windup" else 0.0
+	var hit_in := maxf(0.05, float(attack.windup) + float(attack.impact) * float(attack.active) - elapsed)
+	var speed := maxf(1.0, contact / hit_in)
+	_pending_clip = clip
+	_pending_speed = speed
+	_pending_at = _clock + maxf(0.0, hit_in - contact / speed)
+	_once_until = INF # hold the current pose until the strike starts
+
+func _start_pending() -> void:
+	if _pending_clip.is_empty() or _clock < _pending_at:
+		return
+	if state == "attack" and _animation:
+		_animation.play(_pending_clip, -1, _pending_speed)
+		_once_until = _clock + _animation.get_animation(_pending_clip).length / _pending_speed
+	else:
+		_once_until = 0.0
+	_pending_clip = ""
+
 func _play(animation: StringName, once := false) -> void:
+	_pending_clip = ""
 	if _animation and _animation.has_animation(animation):
 		_animation.play(animation)
 		if once:
@@ -230,6 +261,10 @@ func _process(delta: float) -> void:
 		var angle: float = P.heavy_flinch_degrees if heavy else P.light_flinch_degrees
 		_visual.rotation.x = deg_to_rad(angle)*sin(PI*hit_age/_stagger) if reacting else 0.0
 	if _animation:
+		_start_pending()
+		if state != "attack" and not _pending_clip.is_empty():
+			_pending_clip = ""
+			_once_until = 0.0
 		if _clock >= _once_until:
 			var idle_clip := &"Run" if running else (&"Walk" if moving else &"Idle")
 			if reacting and _animation.has_animation(&"Alert"):
@@ -255,6 +290,32 @@ func _process(delta: float) -> void:
 			piece.rotation.x = deg_to_rad(P.graze_degrees) if state == "graze" else 0.0
 	if _glow:
 		_draw_tell()
+	_hop(moving, running, reacting)
+
+## Thornlings have no skeleton (Meshy bramble ball): bounce while moving,
+## squash on landing and when hit, spin through a red attack. All numbers in
+## critters.json "hop".
+func _hop(moving: bool, running: bool, reacting: bool) -> void:
+	if _profile.get("motion", "") != "hop" or not _model_mount:
+		return
+	var H: Dictionary = Data.rules.hop
+	var height := float(_profile.height)
+	var lift := 0.0
+	var squash := 0.0
+	if moving:
+		var phase := fmod(_clock * float(H.run_hops if running else H.walk_hops), 1.0)
+		lift = sin(PI * phase) * float(H.run_height if running else H.walk_height) * height
+		squash = float(H.squash) * maxf(0.0, 1.0 - phase * 6.0) # just landed
+	else:
+		lift = (0.5 + 0.5 * sin(_clock * 2.7)) * float(H.idle_bob) * height
+	if reacting:
+		squash = maxf(squash, float(H.hit_squash) * sin(PI * clampf((_clock - _last_hit) / maxf(_stagger, 0.01), 0.0, 1.0)))
+	var spin := 0.0
+	if telegraph_kind == "red" and attack_phase == "active" and _phase_duration > 0.0:
+		spin = TAU * float(H.spin_turns) * clampf((_clock - _phase_at) / _phase_duration, 0.0, 1.0)
+	_model_mount.position.y = lift
+	_model_mount.rotation.y = spin
+	_model_mount.scale = Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5)
 
 func _make_slam_ring() -> void:
 	_slam_ring = MeshInstance3D.new()
@@ -340,7 +401,13 @@ func _draw_death() -> void:
 	var decay: Dictionary = Data.rules.death
 	var age := _clock-_state_at
 	var fall := smoothstep(0.0,float(decay.fall_seconds),age)
-	if not _animation or not _animation.has_animation(&"Die"):
+	if _profile.get("motion", "") == "hop" and _model_mount:
+		# A thornling collapses into itself instead of rolling over.
+		var shrink := 1.0 - float(Data.rules.hop.die_shrink) * fall
+		_model_mount.scale = Vector3(1.0 + 0.3 * fall, shrink * (1.0 - 0.35 * fall), 1.0 + 0.3 * fall)
+		_model_mount.rotation.y = 0.0
+		_model_mount.position.y = 0.0
+	elif not _animation or not _animation.has_animation(&"Die"):
 		_visual.rotation.z = deg_to_rad(P.corpse_roll_degrees)*fall
 		_visual.position.y = float(_profile.size[0])*float(P.corpse_lift)*fall
 	var fade_start: float = decay.fall_seconds+decay.rest_seconds
