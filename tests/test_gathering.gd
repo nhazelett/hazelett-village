@@ -119,13 +119,13 @@ func test_v3_migration_retains_world_edits_and_rejects_corrupt_v4_gather_layer()
 	assert_false(Gather.valid(migrated.gathering))
 
 
-func test_one_press_repeats_only_on_the_locked_target_and_cancel_requires_a_new_press() -> void:
+func test_one_press_repeats_only_on_the_locked_target_until_moving() -> void:
 	var input := preload("res://world/gather_input.gd").new()
 	assert_true(input.swing_due("pine", true, false, 0))
 	assert_true(input.swing_due("pine", false, false, 650))
-	assert_false(input.swing_due("pine", true, false, 1300), "second press cancels")
-	assert_false(input.swing_due("pine", false, false, 1950))
-	assert_true(input.swing_due("pine", true, false, 2000))
+	assert_true(input.swing_due("pine", true, false, 1300), "extra clicks keep swinging (Nick)")
+	assert_true(input.swing_due("pine", false, false, 1950))
+	assert_true(input.swing_due("pine", true, false, 2100))
 	assert_false(input.swing_due("pine", false, true, 2650), "movement or jump takes priority")
 	assert_false(input.swing_due("pine", false, false, 3300))
 	assert_true(input.swing_due("pine", true, false, 4000))
