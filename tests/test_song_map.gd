@@ -215,3 +215,17 @@ func test_shared_dance_follows_the_band_and_yields_to_talk_and_walking() -> void
 		assert_false(body.dancing)
 	for player in band.players.values():
 		player.stop()
+
+
+func test_short_render_frame_on_release_parks_the_wrist_immediately() -> void:
+	var band := _band()
+	var actor := _musician("clem")
+	for t in [35.52, 35.56, 35.571]:
+		band.update(FLAGS, FLAGS.duet_at + t)
+		actor.follow_band(band)
+		actor.model._process(.011 if t > 35.57 else .04)
+	var hand := actor._joint("RightHand")
+	actor.model._process(.018)
+	assert_lt(hand.distance_to(actor._joint("RightHand")), .0005)
+	for player in band.players.values():
+		player.stop()

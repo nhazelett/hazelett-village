@@ -544,6 +544,9 @@ func register_player(slot: int, display_name: String, preferred := 0) -> void:
 func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionary, story: Dictionary, speaking := false, terrain_pins := {}, cards := {}) -> void:
 	_rpc_log("registration_accepted", "receive", SERVER)
 	if state == State.REGISTERING:
+		# Timestamp the snapshot on receipt. Building the village can take
+		# longer than a banjo note, and the host keeps playing meanwhile.
+		var received_at := Time.get_ticks_msec()
 		for id: int in cards:
 			_receive_card(id,cards[id])
 		Build.Ground.set_deeds(story.town.claims)
@@ -562,7 +565,7 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		registry.fixture_positions = story.get("fixture_positions",{})
 		registry.fixture_stage = int(story.index)
 		gathering.habitat = registry
-		music_clock(gathering.play_seconds)
+		_clock_offset = gathering.play_seconds - received_at / 1000.0
 		_log("World registry joined objects=%d drops=%d changes=%d" % [registry.objects.size(), drops.size(), changes.size()])
 		state = State.CLIENT
 		_next_ping = Time.get_ticks_msec() + 10000

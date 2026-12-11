@@ -37,6 +37,7 @@ var _life_before := {}
 var _life_written := {}
 var dancing := false
 var arms_busy := false # A21: musicians hold their instruments, so no waving or pointing
+var _holding := false
 var _elapsed := 0.0
 var _elapsed_last := 0.0
 var _base: StringName = &"Idle"
@@ -101,7 +102,10 @@ func gesture(name: StringName) -> void:
 func _process(delta: float) -> void:
 	if animation and is_visible_in_tree():
 		_elapsed += delta
-		if _elapsed < 1.0 / 60.0:
+		# A short render frame can straddle a release. Sample both edges
+		# of the hold immediately even if the 60 Hz pose is not due yet.
+		var hold := arms_busy and _base == &"Sit" and _gesture == &"" and body_motion == 0.0
+		if _elapsed < 1.0 / 60.0 and hold == _holding:
 			return
 		if _gesture != &"":
 			_gesture_left -= _elapsed
@@ -109,7 +113,7 @@ func _process(delta: float) -> void:
 				_gesture = &""
 				play(_base)
 		# Keep the Sit clip itself from nudging the instrument through a rest.
-		var hold := arms_busy and _base == &"Sit" and _gesture == &"" and body_motion == 0.0
+		_holding = hold
 		animation.advance(0.0 if hold else _elapsed)
 		_elapsed_last = _elapsed
 		_elapsed = 0
