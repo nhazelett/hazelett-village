@@ -32,7 +32,8 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
-| A26 Sword moves: make every move look great in Combo Studio (Astra; after A24) | Codex | [A26-sword-moves.md](tasks/A26-sword-moves.md) |
+| P1 Character creator: bodies + lineup (P1a), creator screen (P1b), hair/beards/hats (P1c). Astra runs it, Claude reviews and makes the Meshy pieces | Codex | [P1-character-creator.md](tasks/P1-character-creator.md) |
+| A26 Sword moves: make every move look great in Combo Studio, on the P1 lineup bodies (Astra; after P1a) | Codex | [A26-sword-moves.md](tasks/A26-sword-moves.md) |
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
