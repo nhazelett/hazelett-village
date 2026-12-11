@@ -23,8 +23,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| C1 feel lab (F7 sliders + move picker) | Claude | [C1-feel-lab.md](milestones/C1-feel-lab.md) | `claude/feel-lab`, PR #75 |
-| C2 chopping and mining feel | Claude | (doc comes with the PR) | `claude/c2-gather-feel` |
+| C2 chopping and mining feel (round 2: two-handed swings) | Claude | [C2-gather-feel.md](milestones/C2-gather-feel.md) | `claude/c2-gather-feel`, PR #77 |
 
 ## Up next
 
@@ -38,6 +37,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C1 feel lab (F7 sliders + move picker) | v0.6.3 (with C2) | #75 |
 | Process: queue, versions at merge, F8 reports | (no bump) | #74 |
 | C5 wild critters | v0.6.2 | #73 |
 | C5 art: hare, deer, stag, boar models | (art only) | #72 |
