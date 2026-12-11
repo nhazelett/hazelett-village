@@ -104,3 +104,66 @@ func test_every_note_reverses_the_visible_stroke_and_rests_hold() -> void:
 				assert_almost_eq(sample, start, .0005, part + " holds during rests")
 	for player in band.players.values():
 		player.stop()
+
+
+func test_instruments_wait_for_players_and_for_the_wagon_to_settle() -> void:
+	var band := _band()
+	band.update(FLAGS, FLAGS.duet_at + 22.0)
+	for id in Band.INSTRUMENT:
+		var actor := _musician(id)
+		actor.follow_band(band, true)
+		assert_false(actor.playing)
+		actor.riding = true
+		actor.follow_band(band)
+		assert_false(actor.playing)
+		actor.riding = false
+		actor.walking = true
+		actor.follow_band(band)
+		assert_false(actor.playing)
+		actor.walking = false
+		actor.follow_band(band)
+		assert_true(actor.playing)
+		band.players[id].stop()
+		band.players.erase(id)
+		actor.follow_band(band)
+		assert_false(actor.playing)
+		assert_true(is_nan(actor.model.beat_time))
+
+
+func test_silent_spans_hold_the_actual_hand_at_60_fps() -> void:
+	var band := _band()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Band.SongMap.ROOT + SONG + ".json"))
+	for id: String in Band.INSTRUMENT:
+		var actor := _musician(id)
+		var part: String = Band.INSTRUMENT[id]
+		var rests: Array = data[part].rests
+		var span := 0
+		var checked := 0
+		var worst := 0.0
+		var previous := Vector3.INF
+		var previous_stroke := INF
+		for frame in ceili(band.length_of(SONG) * 60):
+			var t := frame / 60.0
+			band.update(FLAGS, FLAGS.duet_at + t)
+			actor.follow_band(band)
+			actor._process(1.0 / 60)
+			actor.model._process(1.0 / 60)
+			if t > rests[span][1]:
+				span += 1
+				previous = Vector3.INF
+			if t < rests[span][0]:
+				continue
+			var hand := actor._joint("RightHand")
+			if previous.is_finite():
+				worst = maxf(worst, hand.distance_to(previous))
+				assert_eq(actor._mapped_stroke, previous_stroke, "No drift along strings")
+			else:
+				checked += 1
+			previous = hand
+			previous_stroke = actor._mapped_stroke
+		print("%s silent spans checked at 60 fps: %d, worst wrist movement %.4f mm/frame" % [part, checked, worst * 1000])
+		assert_eq(checked, rests.size())
+		assert_gt(checked, 0)
+		assert_lt(worst, .0005)
+	for player in band.players.values():
+		player.stop()

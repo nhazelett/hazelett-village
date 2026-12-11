@@ -630,9 +630,9 @@ func _process(delta: float) -> void:
 	# A16: after the welcome the band plays on Hearth nights, not all day.
 	var gathered := Nights.gather(state.town,clock) >= 1.0
 	band.update(state.flags if gathered else {},clock)
-	bramble.follow_band(band)
+	bramble.follow_band(band, arriving)
 	if clem.model:
-		clem.follow_band(band)
+		clem.follow_band(band, arriving)
 	if state.flags.has("wagon_arrived") and (arriving or not wagon_parked):
 		_cinema(maxf(0.0,clock-float(state.flags.wagon_arrived)))
 	if morning and NetTransport.welcome_active() and not morning.skipped and not morning.watching:

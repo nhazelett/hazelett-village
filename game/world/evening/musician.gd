@@ -244,11 +244,17 @@ func _bend(arm: String,forearm: String,hand: String,goal: Vector3,guide: Vector3
 	_aim(forearm,hand,goal-_joint(forearm))
 
 ## Read the same position as the two stems before the model samples its clip.
-func follow_band(band: Band) -> void:
-	playing = band.players[who].stream != null
+func follow_band(band: Band, arriving := false) -> void:
+	var player := band.players.get(who) as AudioStreamPlayer3D
+	playing = player != null and player.stream != null and seated and not (walking or riding or arriving)
+	if not model:
+		return
+	model.body_motion = 1.0
 	if playing and band.score:
 		var t := band.song_time
-		_mapped_stroke = band.score.stroke(band.INSTRUMENT[who], t)
+		var part: String = band.INSTRUMENT[who]
+		_mapped_stroke = band.score.stroke(part, t)
+		model.body_motion = band.score.motion(part, t)
 		model.beat_time = t - band.score.offset
 		model.bpm = band.score.bpm
 		model.groove = band.score.groove(t) * (.5 if who == "bramble" else 1.0)

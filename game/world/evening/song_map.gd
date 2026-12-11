@@ -19,27 +19,53 @@ func _init(song: String) -> void:
 
 
 func _curve(track: Dictionary, bowed: bool) -> Dictionary:
-	# Alternating extrema at the recorded attacks. A flat pair of keys holds
-	# the hand at neutral through a rest, with room to prepare the next note.
-	var keys := {0.0: 0.0}
+	# A rest begins at the release and ends at the next attack. Between
+	# consecutive notes with no gap, the next attack is the release.
 	var notes: Array = track.notes
+	var releases := {}
+	for rest in track.rests:
+		releases[float(rest[1])] = float(rest[0])
+	var keys := {}
 	for i in notes.size():
+		var onset := float(notes[i])
+		var next := float(notes[i+1]) if i + 1 < notes.size() else float(sections.back().end)
+		var finish := float(releases.get(next, next))
 		var distance := 1.0
 		if bowed:
-			# Quick ornaments only need a short length of bow.
-			var before: float = notes[i] - notes[i - 1] if i > 0 else INF
-			var after: float = notes[i + 1] - notes[i] if i + 1 < notes.size() else INF
-			distance = clampf(minf(before, after) / .43, .3, 1.0)
-		keys[float(notes[i])] = distance if i % 2 == 0 else -distance
-	for rest in track.rests:
-		keys[float(rest[0])] = 0.0
-		keys[float(rest[1])] = 0.0
+			var before: float = onset - notes[i-1] if i > 0 else INF
+			distance = clampf(minf(before, finish - onset) / .43, .3, 1.0)
+		var peak := distance if i % 2 == 0 else -distance
+		if releases.has(onset) or i == 0:
+			# Stop just short of the turnaround. Take up pressure over
+			# the first 33 ms of sound, never during the preceding silence.
+			var parked := peak * .97
+			keys[float(releases.get(onset, 0.0))] = parked
+			keys[onset] = parked
+			keys[onset + minf(1.0 / 30, (finish - onset) * .45)] = peak
+		else:
+			keys[onset] = peak
+		if i == notes.size() - 1:
+			keys[finish] = -peak
 	var times := keys.keys()
 	times.sort()
 	var values := PackedFloat32Array()
 	for time in times:
 		values.append(keys[time])
-	return {"times": times, "values": values}
+	return {"times": times, "values": values, "rests": track.rests}
+
+
+# The fiddle follows the chin. Ease the torso sway down on either side
+# of a gap so the stationary bow doesn't drift with the upper body.
+func motion(part: String, seconds: float) -> float:
+	if not _tracks.has(part):
+		return 0.0
+	var room := INF
+	for span in _tracks[part].rests:
+		if seconds <= span[1]:
+			room = minf(room, float(span[0]) - seconds)
+			break
+		room = seconds - float(span[1])
+	return smoothstep(0.0, .14, room)
 
 
 func stroke(part: String, seconds: float) -> float:

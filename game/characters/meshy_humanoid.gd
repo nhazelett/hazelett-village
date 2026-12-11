@@ -27,6 +27,7 @@ var _fingers := {} # side -> [[bone, local axis], ...]
 ## sway and head nods to a beat (musicians playing: 0 = still, 1 = lively).
 var alive := true
 var groove := 0.0
+var body_motion := 1.0 # Rest the instrument without freezing head turns or nods.
 var bpm := 112.0
 var beat_time := NAN # Song seconds since downbeat. Breathing still uses local time.
 var _life_t := 0.0
@@ -104,7 +105,9 @@ func _process(delta: float) -> void:
 			if _gesture_left <= 0.0:
 				_gesture = &""
 				play(_base)
-		animation.advance(_elapsed)
+		# Keep the Sit clip itself from nudging the instrument through a rest.
+		var hold := arms_busy and _base == &"Sit" and _gesture == &"" and body_motion == 0.0
+		animation.advance(0.0 if hold else _elapsed)
 		_elapsed_last = _elapsed
 		_elapsed = 0
 		curl_hands()
@@ -177,6 +180,8 @@ func add_life(t: float) -> void:
 			current = _life_before[bone]
 		_life_before[bone] = current
 		var turn: Vector3 = turns.get(bone_name, Vector3.ZERO)
+		if bone_name in [&"Spine", &"Chest", &"UpperChest"]:
+			turn *= body_motion
 		var next := current
 		if turn.length() > 0.00001:
 			# Axis given in the character's own space, turned into the parent's.
