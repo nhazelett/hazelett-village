@@ -31,6 +31,8 @@ var _freeze := 0.0
 var _spec: Dictionary = {}
 var _hand_frames := {}
 var _curl_axes := {}
+var _palm_points := {}
+var _palms := {}
 var last_error := 0.0 # farthest hand from its grip on the last frame (tests)
 var foot_error := 0.0 # farthest foot from where it was planted (tests)
 
@@ -205,8 +207,8 @@ func apply(u: float) -> void:
 	var outward: Vector3 = pose.turn * Vector3(1, -1.2, -0.4)
 	_reach(sk, "Left", to_skel * low, to_skel.basis * dir, to_skel.basis * outward)
 	_reach(sk, "Right", to_skel * high, to_skel.basis * dir, to_skel.basis * (outward * Vector3(-1, 1, 1)))
-	var lh := sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin
-	var rh := sk.get_bone_global_pose(sk.find_bone("RightHand")).origin
+	var lh: Vector3 = _palms.get("Left", Vector3.ZERO)
+	var rh: Vector3 = _palms.get("Right", Vector3.ZERO)
 	last_error = maxf(lh.distance_to(to_skel * low), rh.distance_to(to_skel * high))
 	foot_error = 0.0
 	for leg in LEGS:
@@ -251,25 +253,45 @@ func _reach(sk: Skeleton3D, side: String, target: Vector3, along: Vector3, pole:
 	var hand := sk.find_bone(side + "Hand")
 	if hand < 0:
 		return
-	target = sk.get_bone_global_pose(hand).origin.lerp(target, weight)
-	var joints := _two_bone(sk, side + "UpperArm", side + "LowerArm", side + "Hand", target, pole)
-	if joints.is_empty():
-		return
-	var elbow: Vector3 = joints[0]
-	var wrist: Vector3 = joints[1]
-	# The hand closes round the handle: knuckles across it, thumb toward the head.
+	var goal := sk.get_bone_global_pose(hand).origin.lerp(target, weight)
+	var wrist_goal := goal
+	var grip_basis := Basis()
+	# Two passes: aim the wrist, then pull it back so the handle runs through
+	# the closed fist (the palm sits a hand's length past the wrist bone).
+	for _round in 2:
+		var joints := _two_bone(sk, side + "UpperArm", side + "LowerArm", side + "Hand", wrist_goal, pole)
+		if joints.is_empty():
+			return
+		var elbow: Vector3 = joints[0]
+		var wrist: Vector3 = joints[1]
+		# Knuckles across the handle, thumb toward the head.
+		var forearm := (wrist - elbow).normalized()
+		var fingers := forearm - along * forearm.dot(along)
+		if fingers.length_squared() < 0.0001:
+			return
+		fingers = fingers.normalized()
+		var want := Basis(fingers.cross(along), fingers, along)
+		grip_basis = (want * _hand_frame(sk, hand)).orthonormalized()
+		wrist_goal = goal - grip_basis * _palm(sk, side, hand) * weight
 	var gh := sk.get_bone_global_pose(hand)
-	var forearm := (wrist - elbow).normalized()
-	var fingers := forearm - along * forearm.dot(along)
-	if fingers.length_squared() < 0.0001:
-		return
-	fingers = fingers.normalized()
-	var frame := _hand_frame(sk, hand)
-	var want := Basis(fingers.cross(along), fingers, along)
-	var grip_basis := (want * frame).orthonormalized()
 	var now := gh.basis.orthonormalized()
-	sk.set_bone_global_pose(hand, Transform3D(Basis(now.get_rotation_quaternion().slerp(grip_basis.get_rotation_quaternion(), weight)), gh.origin))
+	var turned := Basis(now.get_rotation_quaternion().slerp(grip_basis.get_rotation_quaternion(), weight))
+	sk.set_bone_global_pose(hand, Transform3D(turned, gh.origin))
+	_palms[side] = gh.origin + turned * _palm(sk, side, hand)
 	_curl(sk, side, weight)
+
+
+## Where the closed fist holds a handle, in the hand bone's own space: most of
+## the way to the knuckles and a little toward the palm.
+func _palm(sk: Skeleton3D, side: String, hand: int) -> Vector3:
+	if _palm_points.has(hand):
+		return _palm_points[hand]
+	var rest := sk.get_bone_global_rest(hand)
+	var knuckle := sk.find_bone(side + "MiddleProximal")
+	var reach := 0.1 if knuckle < 0 else rest.origin.distance_to(sk.get_bone_global_rest(knuckle).origin)
+	var down := (rest.basis.orthonormalized().inverse() * Vector3.DOWN).normalized()
+	_palm_points[hand] = Vector3.UP * reach * float(_spec.get("palm", 0.8)) + down * 0.03
+	return _palm_points[hand]
 
 
 ## Rest-pose hand axes: +Y runs along the hand; the handle of a held tool

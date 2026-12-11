@@ -19,7 +19,8 @@ func _ready() -> void:
 	body.position = Vector3(0, 0.9, 0)
 	body.rotation.y = 0.0
 	var a := deg_to_rad(angle)
-	lens.position = Vector3(sin(a) * 3.6, 1.3, -cos(a) * 3.6 - 0.6)
+	var far := float(args[2]) if args.size() > 2 else 3.6
+	lens.position = Vector3(sin(a) * far, 1.3, -cos(a) * far - 0.6)
 	lens.look_at(Vector3(0, 1.05, -0.6))
 	var post := MeshInstance3D.new()
 	var shape: PrimitiveMesh = CylinderMesh.new() if tool == "stone_axe" else SphereMesh.new()
