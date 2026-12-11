@@ -23,6 +23,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
+| C4b Sword and shield on the buttons, parry, lock-on | Claude | [C4b-sword.md](milestones/C4b-sword.md) | `claude/sword-combat` |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
 | A25 Fix Bramble's banjo arms (Astra) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) | `codex/a25-banjo-arm` (#83) |
 | A24 Song map (Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) | `codex/a24-song-map` (#85) |
@@ -31,10 +32,10 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
+| A26 Sword moves: make every move look great in Combo Studio (Astra; after A24) | Codex | [A26-sword-moves.md](tasks/A26-sword-moves.md) |
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
-| C4b sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
 ## Done (newest first)
 

@@ -38,7 +38,7 @@ Hit times are the beat `at` values; damage happens on beats with `hit: true`.
 | `Sword riposte` | LMB right after a PARRY | Shield bash forward then a straight thrust. Snappy, it's the reward. | 0.10 / 0.26 | 0.40 | one, 2.4 m |
 | `Sword dodge counter` | LMB right after a PERFECT DODGE | Slide back in and cut low to high in one move, 1.5 m travel. | 0.14 | 0.36 | one, 2.6 m |
 | `Spell burst` | spell side button | Palm thrust with the free hand, sword pulled back. Works on its own. | 0.20 | 0.40 | cone in front, 6 m |
-| `Swing, swing, spell` | LMB, LMB, then spell button | Light 1, light 2, then the palm burst as a finisher (spell inside a combo). | per beat | 0.45 | |
+| `Spell finisher` | spell button right after a light hit | Bigger two-handed-feel palm blast that ends the chain (spell inside a combo). Big step in, sword hand flung back. | 0.24 | 0.45 | cone in front, 6.5 m |
 | `Spell then dash` | LMB right after Spell burst | Push off the blast into a fast dash cut, 2.5 m. | 0.14 | 0.35 | one, 2.6 m |
 
 Shield poses (the code holds block while RMB is down):
@@ -62,3 +62,15 @@ Shield poses (the code holds block while RMB is down):
 2. Clipping checks pass on the poses you touched.
 3. PR has a short video or contact sheet of each move from two angles.
 4. You tell Nick in plain words which buttons to try.
+
+## What Claude already checked (C4b), so you know where the rough edges are
+- Every move above has a rough pose set in `combos.json`, checked frame by
+  frame with `tests/network/sword_capture.tscn` (two angles per beat; frames to
+  `HV_SWORD_SHOTS`, default `/tmp/sword`). Use it for your proof sheet too.
+- Known rough spots: the shield sits edge-on in `Shield parry` (it should face
+  the foe; you may change `feel.json` `tools.shield.turn` too); the spells push
+  with the shield hand, which reads as a shield blast (fine, or make it a palm
+  in front of the shield); light 4 and the leap spin, but the sword arm could
+  sweep wider.
+- `tests/test_sword_play.gd` drives the real player with the real buttons. Keep
+  it green.
