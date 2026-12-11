@@ -18,11 +18,11 @@
   "hitstop_seconds": 0.07, "shake": 0.08, "chips": 14, "fall_seconds": 1.7, "rest_seconds": 1.4
  },
  "tools": {
-  "stone_axe": {"model": "res://art/meshy/tools/stone_axe.glb", "length": 0.72, "head": -1, "grip": 0.12, "turn": [0, 0, 0]},
-  "stone_pick": {"model": "res://art/meshy/tools/stone_pick.glb", "length": 0.72, "head": -1, "grip": 0.12, "turn": [0, 0, 0]}
+  "stone_axe": {"model": "res://art/meshy/tools/felling_axe.glb", "length": 0.8, "head": -1, "grip": 0.07, "turn": [0, 0, 0]},
+  "stone_pick": {"model": "res://art/meshy/tools/iron_pick.glb", "length": 0.82, "head": -1, "grip": 0.07, "turn": [0, 0, 0]}
  },
  "swings": {
-  "stone_axe": {"gap": 0.2, "axis": [0, 1, 0], "roll": -90, "curl": 75, "contact": 0.56,
+  "stone_axe": {"gap": 0.2, "axis": [0, 1, 0], "roll": 90, "curl": 75, "contact": 0.56,
    "feet": [[0.14, 0.28], [-0.17, -0.24]],
    "keys": [
    {"t": 0.0, "twist": 0, "bend": 10, "drop": 0.1, "shift": [0, 0, 0.02], "grip": [0.02, 1.12, 0.2], "dir": [-0.24, 0.83, 0.44]},
