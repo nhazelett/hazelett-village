@@ -1,5 +1,8 @@
 # A25 review, round 1 (Claude)
 
+> This is the ONLY review pass (Nick's rule). Fix each point or write "Non-concur:" with your reason in the PR description. After that, Claude merges once CI is green; no second round.
+
+
 Verdict: good work. The approach (a contact solve that puts a chosen point of
 the curled hand on the prop, the drum following the thigh, and an orbit
 capture) is the right direction, and Claude's tests pass on the branch
