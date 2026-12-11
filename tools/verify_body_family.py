@@ -1,0 +1,52 @@
+"""Run with the Godot executable and a fresh output directory, after copying tests."""
+import sys
+import time
+from pathlib import Path
+from verify_mayor_family import Family
+
+
+def check(session, expected):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        seen = [r["extra"] for r in session.step("shapes")]
+        if all(roster == expected for roster in seen):
+            print(f"PASS {session.commands.name} {len(seen)} peers see {len(expected)} fitted rigs", flush=True)
+            return
+        time.sleep(.15)
+    raise AssertionError((expected, seen))
+
+
+def run(session):
+    session.root.mkdir(parents=True)
+    session.env["HV_FAMILY_CARD"] = "1"
+    session.round("create")
+    preview = session.step("fitting_room")[0]["extra"]
+    print(preview, flush=True)
+    assert preview == {"height": 155, "board": "board"}
+    expected = {}
+    for seat in range(1, 9):
+        if seat > 1:
+            session.start(seat)
+        look = dict(height=155 + 5*seat, build=20*seat - 90, belly=seat*12,
+                    shoulders=100 - 25*seat, frame=12*seat)
+        session.step("edit_card", seat=seat, label=f"Camper {seat}", shade=seat,
+                     look=dict(look, ignored="never replicate"))
+        expected[f"local-{seat}"] = look
+        check(session, expected)
+    session.stop()
+    session.round("reload")
+    for seat in range(2, 9):
+        session.start(seat)
+    check(session, expected)
+    session.stop()
+
+
+if __name__ == "__main__":
+    family = Family(sys.argv[1], Path("game").resolve(), Path(sys.argv[2]).resolve(), 8)
+    try:
+        run(family)
+    finally:
+        for child in family.procs:
+            if child.poll() is None:
+                child.kill()
+            child.wait()
