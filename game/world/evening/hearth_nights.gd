@@ -25,7 +25,10 @@ static func gather(town: Dictionary, now: float) -> float:
 		return 1.0
 	var into := t - day * DAY_SECONDS
 	# Day one starts with the Mayor's speech at the fire.
-	var leave := SCENE_SECONDS + 6.0 if day == 0 else 0.0
+	var leave := 0.0
+	if day == 0:
+		var morning = load("res://world/evening/village_morning.gd")
+		leave = maxf(SCENE_SECONDS,morning.speech_times(town.get("facts",{}))[-1]) + 6.0
 	if into < leave:
 		return 1.0
 	var out := 1.0 - clampf((into - leave) / WALK, 0.0, 1.0)

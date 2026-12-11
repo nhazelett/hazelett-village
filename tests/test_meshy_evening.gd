@@ -79,3 +79,52 @@ func test_playing_for_a_full_song_preserves_the_imported_bone_scales() -> void:
 			var pose := actor.skeleton.get_bone_global_pose(palm)
 			assert_true(pose.is_finite(),id+" palm")
 			assert_lt(pose.basis.get_scale().distance_to(start_scales[palm]),.001,id+" palm scale")
+
+func test_performance_keeps_hips_on_the_actual_seat_and_hand_tips_at_rest() -> void:
+	for id in ["bramble","clem"]:
+		var actor := Musician.new()
+		add_child_autofree(actor)
+		var stage := Node3D.new()
+		add_child_autofree(stage)
+		actor.bench = Musician.Props.kit(stage,"bench",Vector3(.3,.08,.7))
+		actor.position = actor.bench.position
+		actor.setup(id)
+		for t in [0,.37,1.2,2.3]:
+			actor.model.animation.seek(t,true)
+			actor.set_pose(t)
+			var hip := actor.to_global(actor._joint("Hips"))
+			var top := actor.bench.to_global(Vector3.UP*actor.bench.mesh.get_aabb().end.y).y
+			assert_between(hip.y-top,0.0,.05,id+" hips over seat")
+			for side: String in ["Left","Right"]:
+				var toe := actor.to_global(actor._joint(side+"Toes"))
+				assert_between(toe.y-preload("res://world/ground.gd").height_at(toe.x,toe.z),.0,.075,id+" boot sole")
+				var tip := actor.skeleton.find_bone(side+"MiddleProximal")
+				assert_true(actor.skeleton.get_bone_pose_rotation(tip).is_equal_approx(actor.skeleton.get_bone_rest(tip).basis.get_rotation_quaternion()),id+" hand tip")
+
+func test_cart_wheels_and_ox_block_a_player_in_motion_and_at_rest() -> void:
+	var wagon := Wagon.new()
+	add_child_autofree(wagon)
+	var player := CharacterBody3D.new()
+	add_child_autofree(player)
+	player.collision_layer = 2
+	player.collision_mask = 1
+	var capsule := CollisionShape3D.new()
+	capsule.shape = CapsuleShape3D.new()
+	player.add_child(capsule)
+	for travel in [true,false]:
+		wagon.position = Vector3(12,0,3) if travel else Vector3(22,0,9)
+		wagon.rotation.y = .71
+		wagon.place_on_road(1.1,travel)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		for body: PhysicsBody3D in [wagon.cart_body,wagon.ox_body]:
+			var axis := wagon.global_basis.x
+			player.global_position = body.global_position+Vector3.UP+axis*2.5
+			var hit := player.move_and_collide(-axis*3,true)
+			assert_not_null(hit,"Player reaches %s (driving=%s)"%[body.name,travel])
+			if hit:
+				assert_same(hit.get_collider(),body)
+	assert_eq(wagon.cart_body.get_child_count(),5,"Cart and four wheels")
+	wagon.hide()
+	assert_eq(wagon.cart_body.collision_layer,0)
+	assert_eq(wagon.ox_body.collision_layer,0)
