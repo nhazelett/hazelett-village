@@ -142,11 +142,16 @@ func apply(command: Dictionary) -> void:
 								NetTransport.build("place","gate",Town.ground(Town.point(command.aim)),0,id)
 								break
 					break
+		"road_lantern":
+			if seat==command.seat:
+				var aim := Town.ground(Town.point(command.aim))
+				NetTransport.build("place","hanging_lantern",aim,0,"")
 		"garden_state":
 			var records := {}
 			for id: String in NetTransport.registry.changes:
 				records[id] = NetTransport.registry.objects[id]
-			extra = {"pieces":records,"stockpile":NetTransport.gathering.stockpile,"stage":NetTransport.evening.data.index}
+			extra = {"pieces":records,"stockpile":NetTransport.gathering.stockpile,"stage":NetTransport.evening.data.index,
+				"lit":NetTransport.evening.data.lit,"road":NetTransport.evening.road()}
 		"wait_claims":
 			while NetTransport.evening.data.town.claims.size() < int(command.count):
 				await get_tree().create_timer(.08).timeout

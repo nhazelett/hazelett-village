@@ -15,7 +15,8 @@ const Board = preload("res://art/meshy/props/request_board.glb")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
 const Band = preload("res://world/evening/camp_band.gd")
 const Nights = preload("res://world/evening/hearth_nights.gd")
-const SEAT_YAW := {"bramble": -.72, "clem": .95}
+const SEAT_YAW := {"bramble": -1.82, "clem": .95}
+const Framing = preload("res://world/evening/scene_framing.gd")
 const Talk = preload("res://world/evening/talk_focus.gd")
 ## A19: story scenes play for everyone, no button. A scene can be skipped
 ## only on a device that has already seen it (Preferences "scenes").
@@ -44,6 +45,7 @@ var trail := Curve3D.new()
 var board_open := false
 var watch := false
 var arriving := false
+var wagon_parked := false
 var scene_line := 0
 var queue := []
 var bubble_time := 0.0
@@ -73,17 +75,24 @@ func set_stage(world: Node3D) -> void:
 	for id: String in ["bramble","clem"]:
 		var actor := bramble if id == "bramble" else clem
 		actor.position = Home.point(NetTransport.evening.position_of(id))
-		actor.rotation.y = -.72 if id == "bramble" else .95
+		actor.rotation.y = SEAT_YAW[id]
+		positions[id] = actor.position
+		actor.bench = Props.kit(self,"bench",actor.position)
+		actor.bench.rotation.y = actor.rotation.y
 		if id == "bramble":
 			actor.setup(id)
-		positions[id] = actor.position
-		var seat := Props.kit(self,"bench",actor.position)
-		seat.rotation.y = actor.rotation.y
 	clem.hide()
 	board = Meshy.fit(Board,2.2)
 	add_child(board)
 	board.position = Home.point(NetTransport.evening.position_of("board"))
 	board.rotation.y = .50
+	var backing := StaticBody3D.new()
+	backing.name = "BoardBody"
+	backing.collision_layer = 5
+	board.add_child(backing)
+	var board_mesh := board.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+	var bounds := board.global_transform.affine_inverse()*board_mesh.global_transform*board_mesh.mesh.get_aabb()
+	Props.box_collider(backing,bounds.get_center(),Vector3(bounds.size.x*.89,bounds.size.y,bounds.size.z*.66))
 	add_child(gap_beacons)
 	gap_beacons.multimesh = MultiMesh.new()
 	gap_beacons.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -210,14 +219,15 @@ func refresh() -> void:
 	if wagon:
 		wagon.visible = arrived
 	clem.visible = arrived
-	if arrived and not arriving:
-		wagon.position = Home.point(NetTransport.evening.position_of("park"))
-		wagon.rotation.y = -1.74
-		wagon.place_on_road(0,false)
-		clem.position = Home.point(NetTransport.evening.position_of("clem"))
+	if arrived and not arriving and NetTransport.evening_time()-float(s.flags.wagon_arrived)>=Story.chain.scene.seat_seconds:
+		_stage_wagon(trail.get_baked_length(),false)
+		wagon_parked = true
+		clem.position = clem.bench.position
 		clem.seated = true
+		clem.riding = false
+		clem.seat_weight = 1.0
 		clem.walking = false
-		clem.rotation.y = .95
+		clem.rotation.y = SEAT_YAW.clem
 		_snore()
 	var m: Dictionary = model.mission()
 	if s.town.welcomed:
@@ -405,16 +415,13 @@ func _build_trail() -> void:
 
 func _road() -> void:
 	for i in NetTransport.evening.road().size():
-		var p := Home.point(NetTransport.evening.road()[i])
+		var marker: Array = NetTransport.evening.road()[i]
 		var mark := Node3D.new()
 		markers.add_child(mark)
-		mark.position = Home.point([p.x-.34,p.z])
+		mark.position = NetTransport.RoadPost.base(marker)
 		mark.set_meta("marker",i)
-		Props.cylinder(mark,Vector3.UP*.73,.075,.063,1.46,"78644e")
-		Props.beam(mark,Vector3(0,1.38,0),Vector3(.27,1.38,0),.052,"514e49")
-		Props.beam(mark,Vector3(.27,1.38,0),Vector3(.27,1.24,0),.047,"514e49")
-		Props.beam(mark,Vector3(.27,1.24,0),Vector3(.21,1.20,0),.045,"514e49")
-		var glow := Props.cylinder(mark,Vector3(0,1.28,0),.078,.073,.065,"b99151")
+		NetTransport.RoadPost.draw(mark)
+		var glow := Props.cylinder(mark,Vector3(0,1.62,0),.107,.107,.042,"b99151")
 		var patina := Props.material("b99151",true).duplicate() as StandardMaterial3D
 		patina.emission_energy_multiplier = .55
 		glow.material_override = patina
@@ -438,8 +445,7 @@ func changed(lines: Array, arrival: bool) -> void:
 		talk.end()
 		camera.make_current()
 		scene_line = 0
-		bramble.seated = false
-		bramble.set_pose(0)
+		wagon_parked = false
 		queue.clear()
 		bubble_time = 0
 	for entry: Dictionary in lines:
@@ -450,8 +456,13 @@ func changed(lines: Array, arrival: bool) -> void:
 	refresh()
 
 func _say(speaker: String, line: String,addressee := "",shade := "",mood := "",gesture := "") -> void:
+	if not arriving and speaker in ["bramble","clem"]:
+		var listener := get_tree().get_first_node_in_group("local_player") as Node3D
+		if listener:
+			var actor := clem if speaker == "clem" else bramble
+			actor.audience = listener.global_position
 	bubble.say(speaker,line,addressee,shade,mood,gesture)
-	bubble_time = clampf(1.25+line.length()*.041,2.2,6.0)
+	bubble_time = Framing.read_seconds(line)
 	bubble.show()
 
 func _settle() -> void:
@@ -459,61 +470,84 @@ func _settle() -> void:
 		Preferences.mark_seen(WAGON_SCENE)
 	arriving = false
 	watch = false
+	bubble.hide()
+	bubble_time = 0.0
+	bramble.audience = Vector3.INF
+	clem.audience = Vector3.INF
 	if camera.current:
 		camera.clear_current()
 		var body := get_tree().get_first_node_in_group("local_player")
 		if body and body.orbit:
 			body.orbit.camera.make_current()
-	bramble.seated = true
-	bramble.rotation.y = -.72
-	bramble.set_pose(0)
 	refresh()
-	clem.set_pose(0)
 
-func _cinema(t: float) -> void:
-	var scene: Dictionary = Story.chain.scene
-	var length := trail.get_baked_length()
-	var along := clampf(t/float(scene.drive_seconds),0,1)*length
+func _stage_wagon(along: float, driving: bool) -> void:
 	var a := trail.sample_baked(maxf(0,along-.4))
-	var b := trail.sample_baked(minf(length,along+.4))
+	var b := trail.sample_baked(minf(trail.get_baked_length(),along+.4))
 	wagon.position = trail.sample_baked(along)
 	wagon.position.y = Home.Build.Ground.height_at(wagon.position.x,wagon.position.z)
 	wagon.rotation.y = atan2(b.x-a.x,b.z-a.z)
-	wagon.place_on_road(along,t < float(scene.drive_seconds))
-	var at_fire := t >= float(scene.seat_seconds)
-	if bramble.seated != at_fire:
-		bramble.seated = at_fire
-		bramble.set_pose(t)
-	bramble.rotation.y = -.72 if at_fire else 1.4
-	var riding := t < float(scene.drive_seconds)+1
-	clem.seated = t < float(scene.drive_seconds)-2 or t >= float(scene.seat_seconds)
-	if riding:
-		clem.position = wagon.rider_position()
-		clem.rotation.y = wagon.rotation.y
-	else:
-		var from := wagon.to_global(Vector3(-1.40,0,.88))
-		var to := Home.point(NetTransport.evening.position_of("clem"))
-		var fraction := clampf((t-35)/8,0,1)
-		clem.walking = fraction > 0 and fraction < 1
-		clem.rotation.y = atan2(to.x-from.x,to.z-from.z) if clem.walking else .95
-		clem.position = from.lerp(to,fraction)
-		clem.position.y = Home.Build.Ground.height_at(clem.position.x,clem.position.z)
-	clem.set_pose(t)
-	if t >= 12:
+	wagon.place_on_road(along,driving)
+
+func _cinema(t: float) -> void:
+	var scene: Dictionary = Story.chain.scene
+	var drive := float(scene.drive_seconds)
+	var sitting := float(scene.seat_seconds)
+	var phase := clampf(t/drive,0,1)
+	# Constant travel until the final stretch, then ease the wheels and ox to rest.
+	var travel := (phase if phase<=.85 else .85+(phase-.85)*(1.0-(phase-.85)/.30))/.925
+	if not wagon_parked:
+		_stage_wagon(travel*trail.get_baked_length(),t<drive)
+		_stage_clem(t,drive,sitting)
+		wagon_parked = t>=sitting
+	if t >= drive:
 		_snore()
-	if watch:
-		var target := wagon.position+Vector3.UP*1.4 if riding else (clem.position+bramble.position)*.5+Vector3.UP*1.05
-		camera.position = target + (Vector3(-4,2.0,6.5) if riding else Vector3(2.1,1.5,6.2))
-		camera.look_at(target)
-	while scene_line < scene.lines.size() and t >= float(scene.lines[scene_line][0]):
+	if not arriving:
+		return
+	bramble.audience = clem.global_position
+	clem.audience = bramble.global_position if not clem.walking and t>=drive else Vector3.INF
+	var mix := smoothstep(drive,drive+3.5,t)
+	var speakers := (clem.position+bramble.position)*.5+Vector3.UP*1.08
+	var target := (wagon.position+Vector3.UP*1.35).lerp(speakers,mix)
+	Framing.frame(camera,target,Vector3(-4,1.8,6.5).lerp(Vector3(1.2,1.15,5.4),mix))
+	if scene_line < scene.lines.size() and t >= float(scene.lines[scene_line][0]):
+		# If a peer receives the event late, show the line currently being spoken.
+		while scene_line+1 < scene.lines.size() and t >= float(scene.lines[scene_line+1][0]):
+			scene_line += 1
 		var line: Array = scene.lines[scene_line]
 		scene_line += 1
-		if line[1] == "hint":
-			_say("bramble",line[2])
-		else:
-			_say(line[1],line[2],"","",str(line[3]) if line.size() > 3 else "",str(line[4]) if line.size() > 4 else "")
-	if t > 56:
+		var speaker: String = "bramble" if line[1] == "hint" else line[1]
+		_say(speaker,line[2],"","",line[3],line[4])
+		bubble_time = maxf(0.0,bubble_time-(t-float(line[0])))
+	var last: Array = scene.lines.back()
+	if t >= float(last[0])+Framing.read_seconds(last[2]):
 		_settle()
+
+func _stage_clem(t: float, drive: float, sitting: float) -> void:
+	var seat := clem.bench.position
+	var step := wagon.to_global(Vector3(-1.25,0,.80))
+	step.y = Home.Build.Ground.height_at(step.x,step.z)
+	var rider := wagon.rider_position()
+	var walk_time := maxf(1.0,step.distance_to(seat)/1.45)
+	var walking := clampf((t-(sitting-walk_time))/walk_time,0,1)
+	var greeting := atan2(bramble.position.x-step.x,bramble.position.z-step.z)
+	clem.riding = t<drive+1.2
+	clem.walking = not clem.riding and walking>0 and walking<1
+	clem.seated = t<drive+.6 or t>=sitting-.40
+	clem.seat_weight = 1.0-smoothstep(drive,drive+.6,t) if t<drive+.6 else smoothstep(sitting-.40,sitting,t)
+	if t<drive:
+		clem.position = rider
+		clem.rotation.y = wagon.rotation.y
+	elif clem.riding:
+		var down := smoothstep(drive,drive+1.2,t)
+		clem.position = rider.lerp(step,down)+Vector3.UP*.12*sin(PI*down)
+		clem.rotation.y = lerp_angle(wagon.rotation.y,greeting,down)
+	else:
+		clem.position = step.lerp(seat,walking)
+		clem.position.y = Home.Build.Ground.height_at(clem.position.x,clem.position.z)
+		var heading := lerp_angle(greeting,atan2(seat.x-step.x,seat.z-step.z),smoothstep(0,.14,walking))
+		clem.rotation.y = lerp_angle(heading,SEAT_YAW.clem,smoothstep(.85,1,walking))
+	clem.set_pose(t)
 
 func handle(event: InputEvent, at: Vector3) -> bool:
 	if talk.active and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -603,8 +637,8 @@ func _process(delta: float) -> void:
 		_pose_play = true
 		bramble.playing = _last_song != ""
 		clem.playing = _last_song == "two_old_friends"
-	if arriving:
-		_cinema(clock-float(state.flags.wagon_arrived))
+	if state.flags.has("wagon_arrived") and (arriving or not wagon_parked):
+		_cinema(maxf(0.0,clock-float(state.flags.wagon_arrived)))
 	if morning and NetTransport.welcome_active() and not morning.skipped and not morning.watching:
 		talk.end()
 		morning.watch()
@@ -615,15 +649,18 @@ func _process(delta: float) -> void:
 			var me := get_tree().get_first_node_in_group("local_player") as Node3D
 			if me:
 				morning.face_target = me.position
-		var was_live := welcome_live
+		var was_watching := morning.watching
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
-		if was_live and not (NetTransport.welcome_active() and not morning.skipped):
+		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
 	_lock_for_scene(welcome_live or (arriving and watch))
 	bubble_time -= delta
 	if bubble_time <= 0:
 		if queue.is_empty():
 			bubble.hide()
+			if not arriving and not talk.active:
+				bramble.audience = Vector3.INF
+				clem.audience = Vector3.INF
 		else:
 			var entry: Dictionary = queue.pop_front()
 			_say(entry.speaker,entry.text,entry.get("addressee",""),entry.get("color",""),str(entry.get("mood","")),str(entry.get("gesture","")))
@@ -659,6 +696,7 @@ func _process(delta: float) -> void:
 		if talk.who in ["bramble","clem"]:
 			var actor: Musician = bramble if talk.who == "bramble" else clem
 			talk.villager_moved(actor.position,actor.seated)
+			actor.audience = body.global_position
 			if not actor.seated and not actor.walking:
 				actor.rotation.y = atan2(body.position.x-actor.position.x,body.position.z-actor.position.z)
 		elif talk.who == "mayor" and morning:

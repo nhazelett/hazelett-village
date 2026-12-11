@@ -1,6 +1,7 @@
 extends RefCounted
 ## Horizontal footprints extend through both wood storeys. Authored markers may
 ## lie on the old road beyond the town; replacement sites are inside the village.
+const RoadPost = preload("res://world/evening/road_post.gd")
 const HALF := {"board":Vector2(1.65,1.12),"bramble":Vector2(.96,.88),"clem":Vector2(.96,.88),
 	"park":Vector2(2.78,1.52),"marker":Vector2(.53,.53)}
 const NAMES := {"board":"request board","bramble":"Bramble's seat","clem":"Clem's seat",
@@ -19,14 +20,16 @@ static func overlaps(boxes: Array, area: Rect2) -> bool:
 			return true
 	return false
 
-static func intended(id: String, part: Dictionary, stage: int) -> bool:
-	if kind(id) == "marker":
-		return stage >= 3 and part.piece == "lantern"
-	return false
+static func intended(id: String, marker: Array, part: Dictionary, stage: int) -> bool:
+	if kind(id) != "marker":
+		return false
+	if stage >= 3 and part.piece == "hanging_lantern":
+		return Vector3(part.pos[0],part.pos[1],part.pos[2]).is_equal_approx(RoadPost.mount(marker))
+	return stage >= 3 and part.piece == "lantern"
 
 static func build_reason(sites: Dictionary, part: Dictionary, boxes: Array, stage := -1) -> String:
 	for id: String in sites:
-		if overlaps(boxes,rect(sites[id],HALF[kind(id)])) and not intended(id,part,stage):
+		if overlaps(boxes,rect(sites[id],HALF[kind(id)])) and not intended(id,sites[id],part,stage):
 			return "Reserved for the "+str(NAMES[kind(id)])
 	return ""
 
@@ -120,7 +123,7 @@ static func clear(world, sites: Dictionary, id: String, pair: Array, moving: boo
 			return false
 	for nearby_id: String in world.nearby(p):
 		var other: Dictionary = world.objects[nearby_id]
-		if other.kind == "building" and overlaps(world.Build.bounds(other),area) and not intended(id,other,world.fixture_stage):
+		if other.kind == "building" and overlaps(world.Build.bounds(other),area) and not intended(id,pair,other,world.fixture_stage):
 			return false
 		if other.kind in ["campfire","crate"] and area.intersects(rect([other.pos[0],other.pos[2]],Vector2(.78,.78))):
 			return false

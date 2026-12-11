@@ -4,6 +4,23 @@ const Nights = preload("res://world/evening/hearth_nights.gd")
 static var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/mayor_morning.json"))
 static var _rings := {}
 const SCENE_SECONDS := 59.0
+const Framing = preload("res://world/evening/scene_framing.gd")
+static var _speech_facts := {}
+static var _speech_times := PackedFloat32Array()
+
+# The last entry is the end of the scene. Empty fact lines take no time.
+static func speech_times(facts: Dictionary) -> PackedFloat32Array:
+	if _speech_times.is_empty() or facts != _speech_facts:
+		_speech_facts = facts.duplicate()
+		_speech_times.clear()
+		var elapsed := 0.0
+		for i in catalog.speech.size():
+			_speech_times.append(elapsed)
+			var words := line_at(i,facts)
+			if not words.is_empty():
+				elapsed += Framing.read_seconds(words)
+		_speech_times.append(elapsed)
+	return _speech_times
 const DAY_SECONDS := 300.0
 const HEARTH := Vector2.ZERO
 const MAYOR := Vector2(1.8,-1.65)
@@ -241,12 +258,12 @@ static func mayor_at(town: Dictionary, now: float) -> Vector2:
 ## A16: by day the Mayor makes his rounds; at night he sits by the fire.
 static func mayor_state(town: Dictionary, now: float) -> Dictionary:
 	var route := mayor_route(town, now)
-	if now - float(town.get("start", 0.0)) < SCENE_SECONDS + 6.0:
+	if now - float(town.get("start", 0.0)) < maxf(SCENE_SECONDS,speech_times(town.get("facts",{}))[-1]) + 6.0:
 		return {"pos": route, "seated": false, "walking": false, "yaw": -.7}
 	return Nights.villager("mayor", town, now, route, {})
 
 static func mayor_route(town: Dictionary, now: float) -> Vector2:
-	var elapsed := maxf(0,now-town.start-SCENE_SECONDS)
+	var elapsed := maxf(0,now-town.start-maxf(SCENE_SECONDS,speech_times(town.get("facts",{}))[-1]))
 	var spots := [MAYOR,Vector2(4.5,1.4),Vector2(1.3,4.6)]
 	var step := floori(elapsed/30.0)
 	var start: Vector2 = spots[step%spots.size()]
