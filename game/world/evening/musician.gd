@@ -206,6 +206,12 @@ func _pose() -> void:
 		bow.transform = right.affine_inverse()*Transform3D(Basis(axis,normal.cross(axis),normal),palm)
 	else:
 		_reach("Right",bridge+Vector3(0,.043*stroke,0),Vector3(.52,-.78,.24),-1)
+	# Elbows roll out of the chest and belly; the hands stay on the strings.
+	if model.guard and model.keep_clear:
+		model.guard.swivel_clear("Left")
+		model.guard.swivel_clear("Right")
+		if bow:
+			(bow.get_parent() as BoneAttachment3D).on_skeleton_update()
 
 func _process(delta: float) -> void:
 	_phase += delta
