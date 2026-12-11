@@ -48,6 +48,34 @@ func run() -> void:
 		if not names.has(rules.slots[key]):
 			names.append(rules.slots[key])
 	var model: Node3D = settler.get_node("Model")
+	if OS.get_environment("HV_SWORD_PLAY") != "":
+		# Play every move at full speed in a row (30 fps frames for a video).
+		var frame := 0
+		for name: String in names:
+			var item := SwordPlay.combo_for(name)
+			if name.begins_with("Shield"):
+				continue
+			settler.combo.body_travel = false
+			var label := Label.new()
+			label.text = name
+			label.add_theme_font_size_override("font_size", 28)
+			add_child(label)
+			var steps := int(ceil(ComboPose.length_of(item) * 30.0)) + 8
+			for f in steps:
+				settler.combo.hold(item, minf(f / 30.0, ComboPose.length_of(item)))
+				await RenderingServer.frame_post_draw
+				var mid := Vector3(0, 0.9, 0) + model.global_position * Vector3(0, 0, 1)
+				var at := model.global_position
+				at.y = lerpf(body.global_position.y, model.global_position.y, 0.7)
+				lens.global_position = at + Vector3(-3.6, 1.0, -3.6)
+				lens.look_at(at + Vector3(0, 0.2, 0))
+				get_viewport().get_texture().get_image().save_png("%s/play_%04d.png" % [out, frame])
+				frame += 1
+			settler.combo.stop()
+			label.queue_free()
+		print("SWORD_CAPTURE done")
+		get_tree().quit()
+		return
 	var file := FileAccess.open(out + "/index.txt", FileAccess.WRITE)
 	for name: String in names:
 		var item := SwordPlay.combo_for(name)
