@@ -329,7 +329,10 @@ func _style_target(id: String, selected: bool) -> void:
 			return
 		view = Effects.instance(body, _batches[key].mesh)
 		view.name = "HarvestMesh"
-		view.transform.basis = body.transform.basis.inverse()*Registry.Build.visual_basis(_registry.objects[id])
+		# Keep the record's size: a big boulder must not shrink when aimed at
+		# and then jump back up on the first hit (Nick, C2 playtest).
+		var rec: Dictionary = _registry.objects[id]
+		view.transform.basis = body.transform.basis.inverse()*Registry.Build.visual_basis(rec).scaled(Vector3.ONE*float(rec.get("scale", 1.0)))
 	if view:
 		view.material_overlay = _outline if selected else null
 		if _registry.objects[id].kind == "pine":
