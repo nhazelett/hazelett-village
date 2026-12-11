@@ -25,6 +25,7 @@ var _fingers := {} # side -> [[bone, local axis], ...]
 var alive := true
 var groove := 0.0
 var bpm := 112.0
+var beat_time := NAN # Song seconds since downbeat. Breathing still uses local time.
 var _life_t := 0.0
 var _seed := 0.0
 var _life_before := {}
@@ -157,7 +158,7 @@ func add_life(t: float) -> void:
 	_add(turns, &"Neck", Vector3.UP, 0.07 * sin(k * TAU / 11.0 + 2.0))
 	_add(turns, &"Head", Vector3.RIGHT, 0.025 * sin(k * TAU / 6.4 + 0.5))
 	if groove > 0.0:
-		var beat := t * bpm / 60.0 * TAU
+		var beat := (t if is_nan(beat_time) else beat_time) * bpm / 60.0 * TAU
 		_add(turns, &"Spine", Vector3.FORWARD, 0.07 * groove * sin(beat * 0.5))
 		_add(turns, &"Chest", Vector3.RIGHT, 0.05 * groove * (0.5 + 0.5 * sin(beat)))
 		_add(turns, &"Chest", Vector3.UP, 0.06 * groove * sin(beat * 0.25 + 0.7))

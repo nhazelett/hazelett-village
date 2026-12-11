@@ -1,5 +1,6 @@
 extends Node3D
 
+const Band = preload("res://world/evening/camp_band.gd")
 const Human = preload("res://characters/meshy_humanoid.gd")
 const Props = preload("res://world/evening/evening_props.gd")
 const BANJO := "res://art/meshy/props/banjo.glb"
@@ -8,6 +9,7 @@ var who: String
 var seated := true
 var walking := false
 var playing := false
+var _mapped_stroke := NAN
 var model: Human
 var skeleton: Skeleton3D
 var instrument: Node3D
@@ -221,6 +223,22 @@ func _bend(arm: String,forearm: String,hand: String,goal: Vector3,guide: Vector3
 	_aim(arm,forearm,elbow-shoulder)
 	_aim(forearm,hand,goal-_joint(forearm))
 
+## Read the same position as the two stems before the model samples its clip.
+func follow_band(band: Band) -> void:
+	playing = band.players[who].stream != null
+	if playing and band.score:
+		var t := band.song_time
+		_mapped_stroke = band.score.stroke(band.INSTRUMENT[who], t)
+		model.beat_time = t - band.score.offset
+		model.bpm = band.score.bpm
+		model.groove = band.score.groove(t) * (.5 if who == "bramble" else 1.0)
+	else:
+		_mapped_stroke = NAN
+		model.beat_time = NAN
+		model.bpm = 112.0
+		model.groove = (.5 if who == "bramble" else 1.5) if playing else 0.0
+
+
 func set_pose(t: float) -> void:
 	_phase = t
 	var clip := &"Sit" if seated else (&"Walk" if walking else &"Idle")
@@ -234,7 +252,8 @@ func set_pose(t: float) -> void:
 func _relax_fingers() -> void:
 	var banjo := who=="bramble"
 	# Clem plays with her whole body; Bramble keeps an easy old-timer bob.
-	model.groove = ((.5 if banjo else 1.5) if playing else 0.0)
+	if is_nan(_mapped_stroke):
+		model.groove = ((.5 if banjo else 1.5) if playing else 0.0)
 	if banjo and seated and not riding:
 		model.curl["Left"] = .47
 		model.curl["Right"] = .63
@@ -273,7 +292,10 @@ func _pose() -> void:
 	instrument.transform = chest_now.affine_inverse()*_play_place() if seated and not riding else _carry
 	(instrument.get_parent() as BoneAttachment3D).on_skeleton_update()
 	var prop := chest_now*instrument.transform
-	var stroke := sin(_phase*7.0) if playing else 0.0
+	var stroke := _mapped_stroke
+	if is_nan(stroke):
+		# Keep the original idle strum for songs without a map.
+		stroke = sin(_phase*7.0) if playing else 0.0
 	if bow:
 		_reach("Left",prop*_left_grip,Vector3(-.50,.43,-.50),1)
 		var face := prop.basis.z.normalized()
