@@ -26,6 +26,7 @@ func setup(id: String) -> void:
 	add_child(model)
 	model.setup("res://art/meshy/characters/%s.glb" % id,1.65 if id=="bramble" else 1.75)
 	skeleton = model.skeleton
+	model.arms_busy = true # always holding the banjo or fiddle
 	for i in skeleton.get_bone_count():
 		_bone[skeleton.get_bone_name(i)] = i
 	_chest = _bone[&"UpperChest"]

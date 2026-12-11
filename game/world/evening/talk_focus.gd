@@ -6,6 +6,7 @@ extends Node
 ## last line is read, E steps back out. Esc leaves at any time.
 ## All of this is local presentation: the host still decides what is said.
 
+const Speech = preload("res://characters/speech.gd")
 const NAMES := {"bramble":"Old Bramble","clem":"Clem Dooley","mayor":"Mayor Barnaby Hale"}
 const EASE := 0.45 # seconds for the camera to settle into the two-shot
 const WAIT := 1.6 # seconds to wait for the host's first line before giving up
@@ -153,6 +154,7 @@ func _show(entry: Dictionary) -> void:
 		words.add_text(text)
 	card.show()
 	_refresh_hint()
+	Speech.say(get_tree() if is_inside_tree() else null, str(entry.get("speaker",who)), text, str(entry.get("mood","")), str(entry.get("gesture","")))
 
 func _refresh_hint() -> void:
 	hint.text = "E  ·  Next" if not lines.is_empty() else "E  ·  Goodbye"
