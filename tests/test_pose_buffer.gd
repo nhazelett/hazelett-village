@@ -56,3 +56,16 @@ func test_late_join_reports_full_intervals_including_silent_connections() -> voi
 	assert_string_contains(guest.interval_report(4, 19900), "rtt_samples=1 rtt_sum_ms=200")
 	assert_eq(guest.interval_report(4, 20000), "")
 	assert_string_contains(guest.interval_report(4, 29900), "received=0 missing=0 rtt_samples=0")
+
+
+func test_only_fresh_world_packets_extend_host_liveness() -> void:
+	var link := Stats.new(100)
+	var joined_at := 1000
+	var limit := 15000
+	assert_false(link.is_silent(15999, joined_at, limit))
+	assert_true(link.is_silent(16000, joined_at, limit))
+	var update := PackedInt64Array([1, 900, -1, 0])
+	assert_true(link.observe(update, 1200))
+	assert_false(link.observe(update, 15000))
+	assert_false(link.is_silent(16199, joined_at, limit))
+	assert_true(link.is_silent(16200, joined_at, limit))

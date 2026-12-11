@@ -7,6 +7,7 @@ var serial := int(OS.get_environment("HV_FAMILY_START"))
 var seat := 0
 var busy := false
 var denial := ""
+var combat_clips: Array[String] = []
 
 func _enter_tree() -> void:
 	# Seed a saved card for a real first connection in the front-door regression.
@@ -177,6 +178,90 @@ func apply(command: Dictionary) -> void:
 				NetTransport.build("place","floor",aim,0,"")
 				await get_tree().create_timer(.5).timeout
 				extra.denied = denial
+		"watch_combat":
+			for player in NetTransport._bodies.values():
+				if player.slot==command.target:
+					var animator: AnimationPlayer = player.get_node("Settler").animation
+					animator.animation_started.connect(func(clip: StringName): combat_clips.append(String(clip)))
+		"combat_damage":
+			if seat==1:
+				for player in NetTransport._bodies.values():
+					if player.slot==command.target:
+						extra.hit = NetTransport.apply_hit(player.peer_id,command.amount,"family-probe",command.get("kind","heavy"))
+		"combat_hold":
+			if seat==command.actor:
+				for player in NetTransport._bodies.values():
+					if player.slot==command.target:
+						NetTransport.combat.request_hold.rpc_id(1,command.kind,player.peer_id)
+		"combat_state":
+			var target := 0
+			for player in NetTransport._bodies.values():
+				if player.slot==int(command.get("target",2)):
+					target = player.peer_id
+					extra.down = player.downed
+					extra.position = [player.position.x,player.position.y,player.position.z]
+					extra.fall = player._down_fall
+					extra.action = str(player.get_node("Settler").action)
+			var c := NetTransport.combat
+			extra.health = c.get_vitals(target).health
+			extra.bags = c.bags
+			extra.clips = combat_clips
+			extra.prompt = $Session.combat_hud.help.text
+			if c.world:
+				extra.carried = c.world.carried.get("local-2",[])
+				if NetTransport._links.has(target):
+					extra.corrections = NetTransport._links[target].corrections
+		"combat_loot":
+			if seat==1:
+				var c := NetTransport.combat
+				c.set_drop_collected(true)
+				for player in NetTransport._bodies.values():
+					if player.slot==2:
+						c.add_collected(player.peer_id,{"id":"wood","kind":"material","count":2})
+						c.add_collected(player.peer_id,{"id":"axe","kind":"tool","count":1})
+		"combat_bag":
+			if seat==command.actor:
+				NetTransport.combat.take_bag(command.id)
+		"combat_testing":
+			if seat==1:
+				var panels = $Session.panels
+				panels.open_settings()
+				await get_tree().process_frame
+				if command.unlock and not Preferences.testing_enabled():
+					panels.testing_unlock.pressed.emit()
+				panels.inputs.invulnerable.button_pressed = command.protected
+				await get_tree().process_frame
+				extra.unlocked = Preferences.testing_enabled()
+				extra.protected = Preferences.values.invulnerable
+				extra.world_setting = panels.world_options.is_visible_in_tree()
+				extra.done_visible = panels.frame.get_global_rect().encloses(panels.settings.get_child(-1).get_global_rect())
+				panels.back()
+		"combat_f9":
+			if seat==command.actor:
+				var key := InputEventKey.new()
+				key.physical_keycode = KEY_F9
+				key.pressed = true
+				for i in int(command.count):
+					$Session._input(key)
+		"combat_spend":
+			if seat==1:
+				for i in int(command.count):
+					NetTransport.spend_stamina(body.peer_id,command.cost)
+		"combat_photo":
+			if seat==command.actor:
+				extra = await _combat_photo(body,command.file)
+		"combat_camera":
+			if seat==command.actor:
+				var before: float = body.orbit.yaw
+				var old_mode := Input.mouse_mode
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				var motion := InputEventMouseMotion.new()
+				motion.relative = Vector2(25,0)
+				motion.screen_relative = motion.relative
+				get_viewport().push_input(motion,true)
+				await get_tree().process_frame
+				Input.mouse_mode = old_mode
+				extra.moved = not is_equal_approx(before,body.orbit.yaw)
 		"finish":
 			pass
 	town = NetTransport.evening.data.town
@@ -199,3 +284,23 @@ func apply(command: Dictionary) -> void:
 		await get_tree().create_timer(.15).timeout
 		get_tree().quit()
 	busy = false
+
+func _combat_photo(viewer, filename: String) -> Dictionary:
+	var target: Vector3 = viewer.position
+	var friend: int = NetTransport.combat.nearby_friend(viewer)
+	if friend!=0 and not viewer.downed:
+		target = NetTransport._bodies[friend].position
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.fov = 54
+	camera.global_position = target+Vector3(-2.7,1.65,3.2)
+	camera.look_at(target+Vector3.DOWN*.23)
+	get_window().size = Vector2i(1280,720)
+	camera.make_current()
+	for frame in 10:
+		await RenderingServer.frame_post_draw
+	var hud = $Session.combat_hud
+	var folder := OS.get_environment("HV_C3_CAPTURES")
+	var saved := get_viewport().get_texture().get_image().save_png(folder.path_join(filename+".png"))
+	camera.queue_free()
+	return {"saved":saved==OK,"prompt":hud.help.text,"health_visible":hud.health.modulate.a,"stamina_visible":hud.stamina.modulate.a}

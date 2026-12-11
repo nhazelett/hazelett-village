@@ -38,6 +38,11 @@ var _dodge_ready := 0.0
 var _dodge_velocity := Vector3.ZERO
 var _safe_until := 0.0
 var _clock := 0.0
+var downed := false
+var _down_fall := ""
+var motion_revision := 0
+var respawn_at := Vector3.INF
+var _practice_vitals := preload("res://world/vitals.gd").new()
 
 
 func configure(data: Dictionary) -> void:
@@ -69,9 +74,12 @@ func apply_card(label: String,shade: int,requested: int) -> void:
 
 func _ready() -> void:
 	$Settler.tint_clothing(color)
+	$Settler.set_downed(downed,_down_fall,true)
 	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":
 		$Footstep.stream = Sounds.footstep()
+	if downed and not NetTransport.is_local_player(peer_id):
+		$Name.text = player_name+" · Downed"
 	if NetTransport.is_local_player(peer_id):
 		add_to_group("local_player")
 		orbit = Orbit.new()
@@ -80,7 +88,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if orbit and controls_enabled and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if orbit and (controls_enabled or downed) and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		orbit.rotate_view(event.screen_relative)
 
 
@@ -94,16 +102,25 @@ func _physics_process(delta: float) -> void:
 		$Settler.update_motion(_remote_velocity, grounded, delta)
 		_footfalls(grounded)
 		return
+	_clock += delta
+	_practice_vitals.tick(delta)
+	var using_help := false
+	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+		using_help = NetTransport.combat.input_tick(self,delta)
+	if downed:
+		velocity = Vector3.ZERO
+		orbit.follow(self,delta)
+		$Settler.update_motion(Vector3.ZERO,true,delta)
+		return
 	var direction := Vector2.ZERO
 	if controls_enabled:
 		direction = Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
-		if not building and Engine.get_physics_frames() > speaker_input_until:
+		if not building and not using_help and Engine.get_physics_frames() > speaker_input_until:
 			if not door_target.is_empty() and Input.is_action_just_pressed("gather_once"):
 				NetTransport.build("door","",position,0,door_target)
 				performed.emit("gather_once")
 			else:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
-	_clock += delta
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
 	var speed := Movement.RUN if Input.is_action_pressed("run") else Movement.WALK
 	speed *= Movement.surface_speed(position)
@@ -143,8 +160,15 @@ func _physics_process(delta: float) -> void:
 ## C1: Space (or C) sidesteps; with Shift held it rolls. The direction is the
 ## one you're pressing, or straight back when you press nothing. A sidestep
 ## keeps you facing forward; a roll turns you into it.
-func start_dodge(heading: Vector3, roll: bool) -> void:
+func start_dodge(heading: Vector3, roll: bool) -> bool:
 	var kind := &"roll" if roll else &"sidestep"
+	if downed or dodging!=&"" or _clock<_dodge_ready or not heading.is_finite():
+		return false
+	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+		if not NetTransport.combat.begin_dodge(self,heading,roll):
+			return false
+	elif not _practice_vitals.spend(String(kind)):
+		return false
 	var way := heading.normalized() if heading.length_squared() > 0.0001 else Vector3.BACK.rotated(Vector3.UP, rotation.y)
 	var seconds := float(Feel.get_value(String(kind), "seconds"))
 	dodging = kind
@@ -154,13 +178,49 @@ func start_dodge(heading: Vector3, roll: bool) -> void:
 	if roll:
 		rotation.y = atan2(-way.x, -way.z)
 	cancel_gather()
-	$Settler.play_action(&"move/Roll" if roll else &"move/Sidestep", float(Feel.get_value(String(kind), "anim_seconds")))
+	show_dodge(String(kind))
 	performed.emit(String(kind))
+	return true
+
+func show_dodge(kind: String) -> void:
+	$Settler.play_action(&"move/Roll" if kind=="roll" else &"move/Sidestep",float(Feel.get_value(kind,"anim_seconds")))
+
+func cancel_dodge() -> void:
+	dodging = &""
+	_dodge_left = 0.0
+	_safe_until = 0.0
+	_dodge_velocity = Vector3.ZERO
+	if $Settler.action in [&"move/Roll",&"move/Sidestep"]:
+		$Settler.release_action()
+
+func apply_combat_state(vitals, revision: int, action: String, placement: Array, initial := false) -> void:
+	var previous_fall := _down_fall
+	downed = vitals.is_down()
+	_down_fall = vitals.fall
+	motion_revision = revision
+	respawn_at = vitals.respawn_at
+	if not placement.is_empty():
+		_poses = PoseBuffer.new()
+		_remote_velocity = Vector3.ZERO
+		correct_pose(Vector3(placement[0],placement[1],placement[2]),placement[3])
+	if not is_node_ready():
+		return
+	if downed or action in ["heavy","get_up"]:
+		cancel_dodge()
+		cancel_gather()
+	$Settler.set_downed(downed,vitals.fall,initial or action.is_empty())
+	$Name.text = player_name+" · Downed" if downed and not orbit else player_name
+	match action:
+		"light": $Settler.play_action(&"move/HitLight",float(Feel.get_value("health","light_seconds")))
+		"heavy": $Settler.play_action(&"move/HitHeavy",float(Feel.get_value("health","heavy_seconds")))
+		"get_up":
+			var front: bool = previous_fall=="move/Down3" and $Settler.has_clip(&"move/GetUpFront")
+			$Settler.play_action(&"move/GetUpFront" if front else &"move/GetUp",float(Feel.get_value("health","get_up_seconds")))
 
 
 ## True during a dodge's safe window (C3 damage skips hits while this is on).
 func is_dodge_safe() -> bool:
-	return _clock < _safe_until
+	return _clock < _safe_until or (NetTransport.state==NetTransport.State.HOST and NetTransport.combat.dodge_safe(peer_id))
 
 
 func cancel_gather() -> void:
@@ -191,7 +251,9 @@ func _gather_input(interrupted: bool) -> void:
 			gather_target = ""
 			_next_target_scan = 0
 	elif gather_input.swing_due(gather_target, pressed, interrupted, now):
-		NetTransport.gather(gather_input.locked)
+		if not NetTransport.gather(gather_input.locked):
+			cancel_gather()
+			return
 		if pressed:
 			performed.emit("gather_once" if interact else "gather_click")
 

@@ -1,7 +1,7 @@
 extends Node
 ## Device preferences. Each local copy uses its own file, and Steam cards are per account.
 signal changed(option: String)
-const DEFAULTS := {"sensitivity":1.0,"invert_y":false,"master":1.0,"music":.72,"effects":.85,"fullscreen":false,"hint":true}
+const DEFAULTS := {"sensitivity":1.0,"invert_y":false,"master":1.0,"music":.72,"effects":.85,"fullscreen":false,"hint":true,"testing_unlocked":false,"invulnerable":false}
 var config := ConfigFile.new()
 var path := ""
 var values := DEFAULTS.duplicate()
@@ -67,6 +67,9 @@ func save_card(label: String,shade: int,follow_persona := false) -> void:
 	config.set_value(card_key,"ready",true)
 	config.set_value(card_key,"follow_persona",follow_persona)
 	save()
+
+func testing_enabled() -> bool:
+	return values.testing_unlocked or "--dev" in OS.get_cmdline_user_args() or "--dev" in OS.get_cmdline_args()
 
 func generation() -> int:
 	return int(config.get_value("settings","hint_generation",0))

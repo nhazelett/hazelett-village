@@ -36,10 +36,12 @@ const PORT := 27463
 const LOOPBACK := "127.0.0.1"
 const SERVER := 1
 const AUTOJOIN_MS := 20000
+const HOST_SILENCE_MS := 15000
 const WorldRegistry = preload("res://world/world_registry.gd")
 const WorldSave = preload("res://persistence/world_save.gd")
 const MotionState = preload("res://network/motion_state.gd")
 const SEND_INTERVAL := MotionState.SEND_INTERVAL
+const Movement = preload("res://world/movement.gd")
 const PLAYER = preload("res://world/player.tscn")
 
 enum State { IDLE, LOBBY, CONNECTING, REGISTERING, HOST, CLIENT }
@@ -53,6 +55,7 @@ var _spawner: MultiplayerSpawner
 var _players: Node3D
 const Gathering = preload("res://world/gathering.gd")
 var gathering: Gathering
+var combat := preload("res://network/combat_session.gd").new()
 var _next_regrow_check := 0.0
 var registry: WorldRegistry
 var _fresh_requested := false
@@ -70,6 +73,7 @@ var _address: String
 var _retry: bool
 var _deadline: int
 var _next_attempt: int
+var _client_joined_at: int
 var _next_ping: int
 var _links: Dictionary[int, LinkStats] = {}
 var _wire: MultiplayerPeer
@@ -82,6 +86,9 @@ var _bodies: Dictionary = {}
 
 
 func _ready() -> void:
+	combat.name = "Combat"
+	combat.net = self
+	add_child(combat)
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--internet-shim":
 			_shim_rtt = 150
@@ -104,6 +111,7 @@ func _ready() -> void:
 func bind_world(spawner: MultiplayerSpawner, players: Node3D) -> void:
 	_spawner = spawner
 	_players = players
+	combat.bind_map(players)
 	_spawner.spawn_limit = Slots.count()
 	_spawner.spawn_function = _make_body
 	_players.child_entered_tree.connect(_body_entered)
@@ -278,6 +286,7 @@ func _start_host() -> void:
 	world.object_changes = registry.changes
 	_log("World registry loaded objects=%d drops=%d changes=%d" % [registry.objects.size(), registry.drop_ops.size(), registry.changes.size()])
 	_world = world
+	combat.start(world.combat)
 	evening = world.evening
 	registry.town = evening.data.town
 	welcome_live = false
@@ -416,6 +425,12 @@ func _process(delta: float) -> void:
 		_world.save("autosave")
 	if state not in [State.HOST, State.CLIENT]:
 		return
+	if state == State.CLIENT and _links[SERVER].is_silent(now, _client_joined_at, HOST_SILENCE_MS):
+		# The world stream continues while players stand still. Its silence also
+		# detects an abrupt host loss while the wire is still retrying.
+		_log("No world updates from host for %d ms" % HOST_SILENCE_MS)
+		_host_gone("Host left the world.")
+		return
 	if now >= _next_ping:
 		_next_ping = now + LinkStats.REPORT_INTERVAL_MS
 		_report_movement()
@@ -515,6 +530,7 @@ func register_player(slot: int, display_name: String, preferred := 0) -> void:
 	_spawn_player(sender, key, slot, display_name, preferred)
 	_rpc_log("registration_accepted", "send", sender)
 	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
+	combat.sync_peer(sender)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -545,6 +561,7 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 		_next_ping = Time.get_ticks_msec() + 10000
 		_log("Joined world peer=%d" % _local_peer)
 		joined.emit()
+		_client_joined_at = Time.get_ticks_msec()
 
 
 func _apply_object(event: Dictionary) -> void:
@@ -567,6 +584,8 @@ func request_fence_run(start: Vector2, finish: Vector2) -> void:
 		_place_fence_run(multiplayer.get_remote_sender_id(),start,finish)
 
 func _place_fence_run(peer: int, start: Vector2, finish: Vector2) -> void:
+	if combat.is_down(peer):
+		return
 	if not _motion.has(peer) or not _bodies.has(peer) or not start.is_finite() or not finish.is_finite():
 		return
 	var origin: Vector3 = _bodies[peer].position if peer==SERVER else _motion[peer].position
@@ -621,6 +640,8 @@ func building_denied(reason: String) -> void:
 
 
 func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn: float, target: String, normal: Vector3) -> void:
+	if combat.is_down(peer):
+		return
 	if not _motion.has(peer) or not _bodies.has(peer) or target.length() > 80 or not aim.is_finite() or not is_finite(turn) or absf(turn) > TAU + 0.01:
 		return
 	var positions := []
@@ -757,46 +778,89 @@ func _safe_start(p: Vector3, embedded := false) -> Vector3:
 	return Vector3(0,0.94,2.2)
 
 
-func gather(id: String, pickup := false) -> void:
-	if state == State.HOST:
-		_accept_gather(SERVER, id, pickup)
-	elif state == State.CLIENT:
-		request_gather.rpc_id(SERVER, id, pickup)
+func apply_hit(target_peer: int, amount: float, source_id: String, kind: String) -> bool:
+	return combat.apply_hit(target_peer,amount,source_id,kind)
 
+func spend_stamina(peer: int, action: String) -> bool:
+	return combat.spend(peer,action)
+
+func can_spend_stamina(peer: int, action: String) -> bool:
+	return combat.can_spend(peer,action)
+
+func set_respawn_at(peer: int, at: Vector3) -> bool:
+	return combat.set_respawn_at(peer,at)
+
+func combat_floor(peer: int, at: Vector3) -> Vector3:
+	var floor := Vector3(at.x,Build.Ground.height_at(at.x,at.z),at.z)
+	var from := at
+	var query := PhysicsRayQueryParameters3D.create(from,floor-Vector3.UP*Movement.HALF_HEIGHT,1,[_bodies[peer].get_rid()])
+	var hit := _players.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		floor = hit.position
+	return floor+Vector3.UP*Movement.HALF_HEIGHT
+
+func combat_relocate(peer: int, at: Vector3, yaw: float) -> void:
+	var motion := MotionState.new(at,Time.get_ticks_msec())
+	motion.yaw = yaw
+	_motion[peer] = motion
+
+func gather(id: String, pickup := false) -> bool:
+	if state == State.HOST:
+		return _accept_gather(SERVER,id,pickup)
+	if state == State.CLIENT:
+		var ticket := -1 if pickup else combat.predict("gather")
+		if not pickup and ticket<0:
+			return false
+		request_gather.rpc_id(SERVER,id,pickup,ticket)
+		return true
+	return false
 
 @rpc("any_peer", "call_remote", "reliable")
-func request_gather(id: String, pickup: bool) -> void:
+func request_gather(id: String, pickup: bool, ticket: int) -> void:
 	if state == State.HOST:
-		_accept_gather(multiplayer.get_remote_sender_id(), id, pickup)
+		_accept_gather(multiplayer.get_remote_sender_id(),id,pickup,ticket)
 
-
-func _accept_gather(peer: int, id: String, pickup: bool) -> void:
-	if not _motion.has(peer) or not _bodies.has(peer) or id.length() > 80:
-		return
+func _accept_gather(peer: int, id: String, pickup: bool, ticket := -1) -> bool:
+	if not _motion.has(peer) or not _bodies.has(peer):
+		return false
+	if combat.is_down(peer) or (not pickup and combat.is_staggered(peer)) or id.length()>80:
+		combat.gather_result(peer,ticket,false)
+		return false
 	var body: CharacterBody3D = _bodies[peer]
 	var origin: Vector3 = body.position if peer == SERVER else _motion[peer].position
 	var now := Time.get_ticks_msec()
 	var record: Dictionary = registry.objects.get(id, {})
-	var row: Dictionary
-	if pickup:
-		row = gathering.pickup_event(body.stable_id, origin, id, record)
-	else:
-		row = gathering.hit_event(body.stable_id, origin, id, record, now)
-	if not row.is_empty():
-		var dependent := _supported_item(id)
-		if dependent != "":
-			_build_reason(peer, "Pick up the %s first" % dependent)
-			return
-		_publish_gather(row, now)
+	var row := gathering.pickup_event(body.stable_id,origin,id,record) if pickup else gathering.hit_event(body.stable_id,origin,id,record,now)
+	if row.is_empty():
+		combat.gather_result(peer,ticket,false)
+		return false
+	var dependent := _supported_item(id)
+	if dependent!="":
+		_build_reason(peer,"Pick up the %s first" % dependent)
+		combat.gather_result(peer,ticket,false)
+		return false
+	if not pickup and not combat.can_spend(peer,"gather"):
+		combat.gather_result(peer,ticket,false,true)
+		return false
+	if pickup and _world.combat.drop_collected:
+		row.details.carried = true
+		row.details.total = gathering.stockpile[row.details.material]
+	var accepted := _publish_gather(row,now)
+	if not pickup:
+		combat.gather_result(peer,ticket,accepted)
+	return accepted
 
-
-func _publish_gather(row: Dictionary, now := -1) -> void:
+func _publish_gather(row: Dictionary, now := -1) -> bool:
 	if _world.events.write(row):
 		gathering.apply_event(row, now)
+		if row.details.get("carried",false):
+			_world.combat.add(row.actor,{"id":row.details.material,"kind":"loose_pickup","count":row.details.amount})
 		for peer: int in _links:
 			gather_changed.rpc_id(peer, row)
 		gather_event.emit(row)
 		_advance_evening(row)
+		return true
+	return false
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -932,6 +996,9 @@ func _make_body(data: Variant) -> Node:
 
 func _body_entered(body: Node) -> void:
 	_bodies[body.peer_id] = body
+	combat.attach_player(body)
+	if state==State.HOST:
+		combat._publish(body.peer_id)
 	if _cards.has(body.peer_id):
 		var card: Dictionary = _cards[body.peer_id]
 		body.apply_card(card.name,card.shade,card.preferred)
@@ -949,6 +1016,7 @@ func _body_exiting(body: Node) -> void:
 	_cost_start_us = 0
 	_finish_player(body)
 	_bodies.erase(body.peer_id)
+	combat.remove_player(body.peer_id)
 	_cards.erase(body.peer_id)
 	_log("Despawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	player_disconnected.emit(body.peer_id, body.stable_id, body.player_name)
@@ -964,7 +1032,7 @@ func _physics_process(delta: float) -> void:
 	var own: CharacterBody3D = _bodies[_local_peer]
 	if state == State.CLIENT:
 		_count_movement(SERVER, 1, 0)
-		submit_move.rpc_id(SERVER, own.position, own.rotation.y, _links[SERVER].header(Time.get_ticks_msec()))
+		submit_move.rpc_id(SERVER, own.position, own.rotation.y, _links[SERVER].header(Time.get_ticks_msec()), own.motion_revision)
 		return
 	var own_state: MotionState = _motion[SERVER]
 	if not _clear_of_geometry(own.position,8):
@@ -977,7 +1045,7 @@ func _physics_process(delta: float) -> void:
 		var motion: MotionState = _motion[id]
 		var pose := Vector4(motion.position.x, motion.position.y, motion.position.z, motion.yaw)
 		# Keep the sample time across relays. Sending an old pose again must not restart its blend.
-		poses[id] = [motion.pose_ms, pose]
+		poses[id] = [motion.pose_ms, pose, combat.revisions.get(id,0)]
 	for id: int in _motion:
 		if id != SERVER:
 			_count_movement(id, 0, 1)
@@ -985,7 +1053,7 @@ func _physics_process(delta: float) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func submit_move(next: Vector3, yaw: float, timing: PackedInt64Array) -> void:
+func submit_move(next: Vector3, yaw: float, timing: PackedInt64Array, revision := 0) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	_count_movement(sender, 1, 0)
 	if state != State.HOST or not _motion.has(sender):
@@ -994,6 +1062,8 @@ func submit_move(next: Vector3, yaw: float, timing: PackedInt64Array) -> void:
 	var now := Time.get_ticks_msec()
 	var link := _links[sender]
 	if not link.observe(timing, now):
+		return
+	if combat.is_down(sender) or revision!=int(combat.revisions.get(sender,0)):
 		return
 	if motion.accept(next, yaw, now, link.gap, timing[1], Build.ceiling_at(registry,next) if next.is_finite() and absf(next.x)<80 and absf(next.z)<80 else -INF):
 		if not _clear_of_geometry(next,8):
@@ -1016,6 +1086,8 @@ func world_poses(poses: Dictionary, timing: PackedInt64Array) -> void:
 	for id: int in poses:
 		if id != _local_peer and _bodies.has(id):
 			var sample: Array = poses[id]
+			if int(sample[2])!=_bodies[id].motion_revision:
+				continue
 			var pose: Vector4 = sample[1]
 			_bodies[id].receive_pose(Vector3(pose.x, pose.y, pose.z), pose.w, sample[0], now)
 
@@ -1090,6 +1162,7 @@ func _drop_peer() -> void:
 func _capture(body: Node) -> void:
 	if not _motion.has(body.peer_id):
 		return
+	combat.capture(body)
 	var motion: MotionState = _motion[body.peer_id]
 	var pos: Vector3 = body.position if body.peer_id == SERVER else motion.position
 	var yaw: float = body.rotation.y if body.peer_id == SERVER else motion.yaw
@@ -1128,6 +1201,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	combat.reset()
 	Build.Ground.set_deeds({})
 	Build.Ground.pins = {}
 	_host_lease.stop()
@@ -1266,6 +1340,8 @@ func ask_speaker(who: String, request: String) -> void:
 		_talk(multiplayer.get_remote_sender_id(),who,request)
 
 func _talk(peer: int, who: String, request: String) -> void:
+	if combat.is_down(peer):
+		return
 	if not _motion.has(peer) or not _bodies.has(peer) or who.length()>60 or request.length() > 64:
 		return
 	var body = _bodies[peer]

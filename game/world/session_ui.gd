@@ -14,6 +14,7 @@ const Styling = preload("res://ui/village_theme.gd")
 const TitleClearing = preload("res://ui/title_clearing.gd")
 var title_camera: Camera3D
 @onready var panels = $Overlay/FrontPanels
+var combat_hud := preload("res://ui/combat_hud.gd").new()
 var hint := preload("res://ui/controls_hint.gd").new()
 var identity_label := Label.new()
 var _pending := Callable()
@@ -361,6 +362,14 @@ func _input(event: InputEvent) -> void:
 			panels.back()
 			get_viewport().set_input_as_handled()
 		return
+	if $HUD.visible and not $Pause.visible:
+		var own = get_tree().get_first_node_in_group("local_player")
+		if own and own.downed and event is InputEventMouseMotion:
+			# Let the player's orbit handle mouse look even while actions are locked.
+			return
+		if own and _combat_input(event,own):
+			get_viewport().set_input_as_handled()
+			return
 	if is_node_ready() and $HUD.visible and not $Pause.visible and evening_view:
 		var body := get_tree().get_first_node_in_group("local_player")
 		if body and (not body.building or (event is InputEventKey and event.keycode == KEY_T)) and evening_view.handle(event, body.position):
@@ -381,6 +390,20 @@ func _input(event: InputEvent) -> void:
 		_set_paused(not $Pause.visible)
 		get_viewport().set_input_as_handled()
 
+
+func _combat_input(event: InputEvent, body) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F9:
+		NetTransport.combat.testing_hit()
+		return true
+	if body.downed:
+		if construction.active:
+			construction.close()
+		if evening_view and evening_view.talk.active:
+			evening_view.talk.end()
+		return not event.is_action_pressed("ui_cancel")
+	if event.is_action_pressed("gather_once"):
+		return NetTransport.combat.nearby_friend(body)!=0 or not NetTransport.combat.nearby_bag(body).is_empty()
+	return false
 
 func _set_paused(paused: bool) -> void:
 	$Pause.visible = paused
@@ -452,10 +475,19 @@ func _setup_front() -> void:
 	panels.card_saved.connect(_card_saved)
 	panels.closed.connect(func(): _pending = Callable())
 	NetTransport.card_changed.connect(_refresh_identity)
+	NetTransport.combat.vitals_changed.connect(func(peer: int):
+		if NetTransport.is_local_player(peer) and NetTransport.combat.is_down(peer):
+			if construction.active:
+				construction.close()
+				_update_mouse()
+			if evening_view and evening_view.talk.active:
+				evening_view.talk.end())
 	$HUD/Messages.add_child(identity_label)
 	$HUD/Messages.move_child(identity_label,0)
 	identity_label.add_theme_constant_override("outline_size",4)
+	$HintLayer.add_child(combat_hud)
 	$HintLayer.add_child(hint)
+	combat_hud.session = self
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hint.offset_left = 12
