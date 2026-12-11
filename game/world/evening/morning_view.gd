@@ -22,13 +22,11 @@ var _shown := false
 var _thumped := false
 var _dog_clip := ""
 var _survey_key := ""
-var _seat_drop := 0.0
+var _bench: Node3D
 
 func _ready() -> void:
 	add_child(mayor)
 	mayor.setup("res://art/meshy/characters/mayor.glb",1.8)
-	var rig := mayor.global_transform.affine_inverse()*mayor.skeleton.global_transform
-	_seat_drop = (rig*mayor.skeleton.get_bone_global_rest(mayor.skeleton.find_bone("Hips"))).origin.y - .56
 	mayor.add_child(ribbon)
 	for i in 12:
 		var a := TAU*i/6
@@ -130,7 +128,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 			# A16: his evening seat on the log bench by the fire.
 			clip = &"Sit"
 			mayor.rotation.y = float(state.yaw)
-			mayor.position.y -= _seat_drop
+			mayor.seat_y = _bench_top()
 		elif not acting and at.distance_to(Town.mayor_at(town,clock+.2))>.01:
 			var d := Town.mayor_at(town,clock+.2)-at
 			mayor.rotation.y = atan2(d.x,d.y)
@@ -142,6 +140,8 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	if audience.is_finite() and clip == &"Idle":
 		var turn := atan2(audience.x-mayor.position.x,audience.z-mayor.position.z)
 		mayor.rotation.y = lerp_angle(heading,turn,smoothstep(8.0,8.6,t)) if acting else turn
+	if clip != &"Sit":
+		mayor.seat_y = NAN
 	mayor.set_meta("seated",clip == &"Sit")
 	mayor.play(clip)
 	ribbon.visible = acting and t<8
@@ -214,3 +214,13 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	if unveil and layout!=_survey_key:
 		_survey_key = layout
 		survey.refresh(town,NetTransport.registry,level_up and town.hearth.level>=2)
+
+
+## The Mayor's log bench (Hearth decor "bench_e"): its real top, so he sits on
+## it instead of sinking in or hovering (Nick, clipping pass).
+func _bench_top() -> float:
+	if not is_instance_valid(_bench):
+		_bench = get_tree().root.find_child("bench_e", true, false) as Node3D
+	if _bench:
+		return Human.seat_top(_bench)
+	return mayor.global_position.y + .5 # no bench built yet: a stump-height seat
