@@ -37,6 +37,7 @@ func test_hearth_posts_turn_to_stone_in_the_village_square_era() -> void:
 	assert_eq(posts.size(), 8, "4 lanterns + 4 light-string posts")
 	var hearth: Node3D = load("res://world/campfire.tscn").instantiate()
 	hearth.name = "hearth-01"
+	hearth.add_to_group("hearth_director") # hold the level we set
 	add_child_autofree(hearth)
 	var decor: Node3D = hearth.get_node("Decor")
 	hearth.set_hearth_level(6)
@@ -47,7 +48,6 @@ func test_hearth_posts_turn_to_stone_in_the_village_square_era() -> void:
 	for node: Node3D in shown:
 		assert_eq(node.get_meta("model"), "post:rustic", node.name)
 	hearth.set_hearth_level(11)
-	await get_tree().process_frame
 	assert_eq(_posts(decor).size(), shown.size(), "same posts, swapped in place")
 	for node: Node3D in _posts(decor):
 		assert_eq(node.get_meta("model"), "post:stone", node.name)
