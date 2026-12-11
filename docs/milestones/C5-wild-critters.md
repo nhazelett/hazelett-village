@@ -6,7 +6,7 @@ Version 0.6.2 brings hares, deer, stags, and home boars to the valley. Look for 
 
 In Settings, unlock Testing. Head into the wilds beyond the homestead ring. **F11** tries to place a home boar 10 m in the direction your character is facing. The spot must be clear of plots, trees, structures, the river, and other critters. **F10** hits the nearest critter within 4 m. Every third successful press is heavy. A home boar fights back when you hit it. Try dodging through a strike. When the boar falls, stand near the bundle and press **E** to collect the loot.
 
-Hurt critters briefly show a thin health bar. Corpse animations settle on the ground for a few seconds and fade out. Hares drop hide scraps and meat. Deer and stags drop hide and meat. Boars also drop a tusk. C5 uses the hare, deer, stag, and boar models from the art branch when present. Missing models use low-poly bodies. The current models use a short procedural recoil for hits.
+Hurt critters briefly show a thin health bar. Corpse animations settle on the ground for a few seconds and fade out. The loot bundle appears beside the body when there's room. Hares drop hide scraps and meat. Deer and stags drop hide and meat. Boars also drop a tusk. C5 uses the hare, deer, stag, and boar models from the art branch when present. Missing models use low-poly bodies. The current models use a short procedural recoil for hits and measured ground offsets for the grazing and fall clips.
 
 ## Gameplay and networking
 
@@ -14,7 +14,7 @@ Hurt critters briefly show a thin health bar. Corpse animations settle on the gr
 - Every critter view has a stable `critter_id` and belongs to the `critter` group. A critter pursuing or attacking a player also belongs to `hostile`. The `target` field is that player's current peer ID.
 - A critter reserves an attack token for its target before winding up. The default is two tokens per player. A third critter can circle at short range. Tokens release when the attack ends, is interrupted, or loses its target. The actual strike goes through C3's `apply_hit`, including the dodge safe window.
 - The host simulates idle, wander, graze, alert, flee, chase, attack, recover, and dead states. It steps nearby critters frequently, distant critters slowly, and puts critters beyond every player to sleep. The host sends state changes and one-shots reliably and sends compact position and facing updates for interpolation. Late guests get a current roster.
-- The event log keeps version 1 and adds `critter_hit`, `critter_killed`, and `critter_loot_collected`. It records the acting player, stable critter or loot ID, position, and sector.
+- The event log keeps version 1 and adds `critter_hit`, `critter_killed`, `critter_loot_collected`, and `critter_spawned` for F11. It records the acting player, stable critter or loot ID, position, and sector.
 
 ## Data and saves
 

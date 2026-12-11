@@ -15,6 +15,7 @@ var _action_serial := -1
 var _profile: Dictionary
 var _sample := Poses.new()
 var _visual := Node3D.new()
+var _model_mount: Node3D
 var _legs: Array[Node3D] = []
 var _neck: Array[Node3D] = []
 var _materials: Array[StandardMaterial3D] = []
@@ -60,6 +61,7 @@ func configure(animal: String) -> void:
 	if original:
 		var body := Meshy.fit(original,_profile.height)
 		_visual.add_child(body)
+		_model_mount = body
 		for node in body.find_children("*","AnimationPlayer",true,false):
 			_animation = node
 			break
@@ -177,6 +179,8 @@ func _process(delta: float) -> void:
 		return
 	if state == "dead":
 		_bar.hide()
+		_visual.rotation.x = 0.0
+		_ground_model()
 		_draw_death()
 		return
 	var opacity := clampf((float(P.bar_seconds)-(_clock-_last_hit))/float(P.bar_fade_seconds),0,1)
@@ -184,22 +188,24 @@ func _process(delta: float) -> void:
 	_bar.modulate.a = opacity
 	var running := state in ["flee","chase"]
 	var moving := running or state == "wander"
+	var reacting := _clock-_last_hit < _stagger
 	if not _animation or not _animation.has_animation(&"Hit"):
 		var hit_age := _clock-_last_hit
 		var heavy := _stagger > float(Data.rules.behavior.light_stagger_seconds)
 		var angle: float = P.heavy_flinch_degrees if heavy else P.light_flinch_degrees
-		_visual.rotation.x = deg_to_rad(angle)*sin(PI*hit_age/_stagger) if hit_age < _stagger else 0.0
+		_visual.rotation.x = deg_to_rad(angle)*sin(PI*hit_age/_stagger) if reacting else 0.0
 	if _animation:
 		if _clock >= _once_until:
 			var idle_clip := &"Run" if running else (&"Walk" if moving else &"Idle")
-			if state == "graze" and _animation.has_animation(&"Graze"):
+			if reacting and _animation.has_animation(&"Alert"):
+				idle_clip = &"Alert"
+			elif state == "graze" and _animation.has_animation(&"Graze"):
 				idle_clip = &"Graze"
 			elif state == "alert" and _animation.has_animation(&"Alert"):
 				idle_clip = &"Alert"
-			elif state == "chase" and _animation.has_animation(&"Charge"):
-				idle_clip = &"Charge"
 			if _animation.assigned_animation != idle_clip:
 				_play(idle_clip)
+		_ground_model()
 	else:
 		var speed: float = P.run_frequency if running else P.walk_frequency
 		var stride: float = P.run_oscillation if running else P.walk_oscillation
@@ -207,6 +213,21 @@ func _process(delta: float) -> void:
 			_legs[index].rotation.x = sin(_clock*speed+index*PI)*stride if moving else 0.0
 		for piece in _neck:
 			piece.rotation.x = deg_to_rad(P.graze_degrees) if state == "graze" else 0.0
+
+func _ground_model() -> void:
+	if not _model_mount or not _animation:
+		return
+	var calibration: Dictionary = Data.rules.art_ground.get(_profile.animal,{})
+	var correction := float(calibration.get("idle",0.0))
+	var clip := _animation.assigned_animation
+	var samples: Array = calibration.get(String(clip),[])
+	if not samples.is_empty() and _animation.has_animation(clip):
+		var duration := _animation.get_animation(clip).length
+		var progress := _animation.current_animation_position/duration if _animation.is_playing() else 1.0
+		var index := clampf(progress,0.0,1.0)*(samples.size()-1)
+		correction = lerpf(samples[floori(index)],samples[ceili(index)],fmod(index,1.0))
+	_model_mount.position.y = float(_profile.height)*correction
+
 
 func _draw_death() -> void:
 	var decay: Dictionary = Data.rules.death

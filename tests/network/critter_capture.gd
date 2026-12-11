@@ -70,6 +70,7 @@ func run() -> void:
 	hero = NetTransport._bodies[1]
 	NetTransport.gathering.play_seconds = 135.0
 	$Session.evening_view.sky.apply(SkyDriver.look(135),-1,135)
+	await frames(5)
 	camera = Camera3D.new()
 	add_child(camera)
 	camera.fov = 49
@@ -89,7 +90,15 @@ func run() -> void:
 		deer.enter("graze",herd._now,10.0)
 		deer.next_tick = herd._now+5.0
 	herd._publish()
-	if not await shot("deer-grazing",center+Vector3(-3.8,2.6,10.0),center+Vector3.UP*.65,78):
+	await frames(24)
+	for id: String in group:
+		if not check(herd.views[id].state=="graze","The deer left its grazing pose before capture"):
+			return
+		var animator: AnimationPlayer = herd.views[id]._animation
+		if animator and animator.has_animation(&"Graze"):
+			animator.play(&"Graze")
+			animator.seek(animator.get_animation(&"Graze").length*.47,true)
+	if not await shot("deer-grazing",center+Vector3(6.0,2.5,9.3),center+Vector3.UP*.68,5):
 		return
 
 	var hunt := point_near(Vector3(-153,0,79),Vector3.ZERO)
@@ -132,7 +141,8 @@ func run() -> void:
 	boar.enter("chase",herd._now)
 	herd._publish()
 	var stage := hunt+forward*3.2
-	if not await shot("boar-charge",hunt+right*5.4+Vector3.UP*2.4-forward*2.6,stage+Vector3.UP*.7,41):
+	await get_tree().create_timer(.72).timeout
+	if not await shot("boar-charge",hunt-right*5.1+Vector3.UP*2.3-forward*1.7,stage+Vector3.UP*.7,8):
 		return
 
 	stage_player(boar.position-forward*2.9,angle)
@@ -154,9 +164,12 @@ func run() -> void:
 	await get_tree().create_timer(1.8).timeout
 	if not check(herd.views[id].state=="dead","The corpse should still be visible"):
 		return
-	if not check(NetTransport.registry.objects.values().any(func(row): return row.kind=="critter_loot"),"Loot missing"):
+	var loot: Array = NetTransport.registry.objects.values().filter(func(row): return row.kind=="critter_loot")
+	if not check(not loot.is_empty(),"Loot missing"):
 		return
-	if not await shot("boar-loot",at+right*2.6+Vector3.UP*2.2+forward*2.5,at+Vector3.UP*.22,11):
+	var bundle := Data.point(loot[0].pos)
+	var center_loot := at.lerp(bundle,.45)
+	if not await shot("boar-loot",center_loot+right*2.8+Vector3.UP*2.4+forward*2.5,center_loot+Vector3.UP*.2,11):
 		return
 	await get_tree().create_timer(herd._decay_seconds()-1.6).timeout
 	if not check(not herd.views.has(id),"The corpse did not fade away"):

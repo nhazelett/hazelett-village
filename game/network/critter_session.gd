@@ -230,13 +230,21 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 		var loot_id := "loot-"+Crypto.new().generate_random_bytes(12).hex_encode()
 		var loot: Array = net.registry.critter_loot_tables.get(body.species,Data.loot[body.species])
 		var placed: bool = net.change_world_object(actor,loot_id,
-			{"op":"add","fields":{"kind":"critter_loot","pos":location,"loot":loot}})
+			{"op":"add","fields":{"kind":"critter_loot","pos":Data.coords(_loot_position(body)),"loot":loot}})
 		world.events.append(actor,"critter_killed",id,location,
 			{"species":body.species,"sector":sector,"loot":loot_id if placed else ""})
 		capture()
 		world.save("critter killed")
 	_publish()
 	return true
+
+func _loot_position(body: Brain) -> Vector3:
+	var offset := Vector3.RIGHT.rotated(Vector3.UP,body.yaw)*float(Data.rules.death.loot_offset)
+	for side in [1.0,-1.0]:
+		var at := _ground(body.position+offset*float(side))
+		if _valid_place(at):
+			return at
+	return body.position
 
 func _metadata(body: Brain) -> Dictionary:
 	return {"species":body.species,"at":body.position,"yaw":body.yaw,"state":body.state,"target":body.target,
@@ -337,7 +345,10 @@ func _debug(peer: int, spawn: bool) -> void:
 		var yaw: float = net._bodies[peer].rotation.y if peer == SERVER else net._motion[peer].yaw
 		var point := _ground(at+Vector3.FORWARD.rotated(Vector3.UP,yaw)*float(test.boar_distance))
 		if brains.size() < int(Data.rules.limits.population) and _valid_place(point) and _clear_of_critters(point,""):
-			_new_brain("test-"+Crypto.new().generate_random_bytes(8).hex_encode(),"boar","",point)
+			var id := "test-"+Crypto.new().generate_random_bytes(8).hex_encode()
+			_new_brain(id,"boar","",point)
+			world.events.append(net._bodies[peer].stable_id,"critter_spawned",id,Data.coords(point),
+				{"species":"boar","testing":true,"sector":net.registry.sector_at(point).get("number",1)})
 		return
 	var closest: Brain
 	var range_m: float = test.reach
