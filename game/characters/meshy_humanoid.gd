@@ -1,5 +1,5 @@
 extends Node3D
-## Import Mixamo characters with mixamo_humanoid.tres on their Skeleton3D.
+## Import Mixamo characters with mixamo_fingers.tres (full fingers) or mixamo_humanoid.tres on their Skeleton3D.
 ## Their canonical bone rests accept the same Godot animation library as the cast.
 const Model = preload("res://art/meshy/meshy_model.gd")
 const CLIPS = preload("res://characters/villager_clips.res")
@@ -15,6 +15,10 @@ var keep_clear := true # false only for before/after captures
 var seat_y := NAN
 const SEAT_GAP := 0.03
 var _pivot: Node3D
+## Finger curl per hand, 0 = flat, 1 = closed fist. Re-applied every frame,
+## because the shared clips carry no finger tracks.
+var curl := {"Left": 0.3, "Right": 0.3}
+var _fingers := {} # side -> [[bone, local axis], ...]
 var arms_busy := false # A21: musicians hold their instruments, so no waving or pointing
 var _elapsed := 0.0
 var _base: StringName = &"Idle"
@@ -39,6 +43,7 @@ func setup(glb_path: String, height_m: float) -> void:
 		if view.skin:
 			guard = BodyGuard.build(skeleton, view)
 			break
+	_find_fingers()
 	play(&"Idle")
 	animation.advance(0)
 	face = FacePaint.attach(self, model, glb_path)
@@ -84,8 +89,46 @@ func _process(delta: float) -> void:
 				play(_base)
 		animation.advance(_elapsed)
 		_elapsed = 0
+		curl_hands()
 		keep_arms_clear()
 		pose_sampled.emit()
+
+
+## Characters re-rigged with fingers (mixamo_fingers.tres) curl them here.
+## The curl axis runs across the knuckles; its sign is picked so the fingertips
+## move toward the thumb (into the palm), whatever way the rig faces.
+func _find_fingers() -> void:
+	for side in ["Left", "Right"]:
+		var chain := []
+		var index := skeleton.find_bone(side + "IndexProximal")
+		var little := skeleton.find_bone(side + "LittleProximal")
+		var thumb := skeleton.find_bone(side + "ThumbDistal")
+		if index < 0 or little < 0 or thumb < 0:
+			continue
+		var across := (skeleton.get_bone_global_rest(little).origin - skeleton.get_bone_global_rest(index).origin).normalized()
+		var thumb_at := skeleton.get_bone_global_rest(thumb).origin
+		var middle := skeleton.find_bone(side + "MiddleProximal")
+		var knuckle := skeleton.get_bone_global_rest(middle).origin
+		var tip := skeleton.get_bone_global_rest(skeleton.find_bone(side + "MiddleDistal")).origin
+		var sign := 1.0
+		if (knuckle + Quaternion(across, 1.2) * (tip - knuckle)).distance_to(thumb_at) > (knuckle + Quaternion(across, -1.2) * (tip - knuckle)).distance_to(thumb_at):
+			sign = -1.0
+		for finger in ["Index", "Middle", "Ring", "Little"]:
+			for part in ["Proximal", "Intermediate", "Distal"]:
+				var bone := skeleton.find_bone(side + finger + part)
+				if bone >= 0:
+					var local := skeleton.get_bone_global_rest(bone).basis.orthonormalized().inverse() * across * sign
+					chain.append([bone, local.normalized()])
+		_fingers[side] = chain
+
+
+func curl_hands() -> void:
+	for side in _fingers:
+		var amount: float = curl[side]
+		for pair in _fingers[side]:
+			var bone: int = pair[0]
+			var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(bone, rest * Quaternion(pair[1], amount * 1.35))
 
 
 ## Call after sampling a pose by hand (seek, advance) to push arms out of the body.

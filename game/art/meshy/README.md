@@ -5,9 +5,9 @@ Each model is one mesh with one baked color texture (meshy-7 texture). Source re
 
 | File | What | Triangles | Rig | Meshy task |
 |---|---|---|---|---|
-| characters/bramble.glb | Old Bramble, banjo player | 8,374 | Mixamo humanoid, 28 joints, no clips | rig 01a25dde-5040-7353-9efb-9eb31a4afe2e (model 01a25ddb-e1de-7400-9a3a-859997946392) |
-| characters/clem.glb | Clem Dooley, fiddler | 8,498 | Mixamo humanoid, 28 joints, no clips | rig 01a25dde-54b6-73b1-a6f6-a2dd8dad765d (model 01a25ddb-d41c-7598-94f9-fb15cd4ce54b) |
-| characters/mayor.glb | Mayor Barnaby Hale | 8,126 | Mixamo humanoid, 28 joints, no clips | rig 01a25dde-5ae1-7332-8e53-fb673b2ed008 (model 01a25ddb-db4f-755c-9512-b460adb17adf) |
+| characters/bramble.glb | Old Bramble, banjo player | 8,374 | Mixamo humanoid with fingers (66 joints, mixamo_fingers.tres), no clips | rig 01a26725-18e7-77d6-aa8b-a674c13f6a20 (old 28-joint rig 01a25dde-5040-7353-9efb-9eb31a4afe2e) (model 01a25ddb-e1de-7400-9a3a-859997946392) |
+| characters/clem.glb | Clem Dooley, fiddler | 8,498 | Mixamo humanoid with fingers (66 joints, mixamo_fingers.tres), no clips | rig 01a26725-1c1f-773a-9462-3d2539e06fa4 (old 01a25dde-54b6-73b1-a6f6-a2dd8dad765d) (model 01a25ddb-d41c-7598-94f9-fb15cd4ce54b) |
+| characters/mayor.glb | Mayor Barnaby Hale | 8,126 | Mixamo humanoid with fingers (72 joints, mixamo_fingers.tres), no clips | rig 01a26725-14f8-75a7-8539-1f90564aaaa8 (old 01a25dde-5ae1-7332-8e53-fb673b2ed008) (model 01a25ddb-db4f-755c-9512-b460adb17adf) |
 | characters/ox.glb | Wagon ox | 6,034 | Meshy quadruped, 39 joints, `Walking` clip | rig 01a25de3-06aa-72ac-ab2b-d9673b28550b (model 01a25de1-b15d-76ab-a147-015b2586798e) |
 | props/banjo.glb | Bramble's banjo | 1,968 | none | 01a25ddd-6185-7724-b0a6-bc236c3f57ae |
 | props/fiddle.glb | Clem's fiddle (no bow; make a simple bow in code) | 2,584 | none | 01a25de0-6438-7156-9a77-3288a5441be0 |

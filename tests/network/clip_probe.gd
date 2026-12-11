@@ -50,6 +50,9 @@ func run() -> void:
 		actor.bench.queue_free()
 		actor.queue_free()
 		await get_tree().process_frame
+	if OS.get_environment("HV_BAND_ONLY") != "":
+		get_tree().quit()
+		return
 	var mayor := Human.new()
 	add_child(mayor)
 	mayor.setup("res://art/meshy/characters/mayor.glb", 1.8)

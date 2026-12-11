@@ -24,6 +24,9 @@ var _bone := {}
 var _rig: Transform3D
 var _left_grip: Vector3
 var _bridge: Vector3
+var _carry: Transform3D
+## Where the strings sit under the bow, in the fiddle's own units.
+const STRINGS := Vector3(0,-.11,.072)
 
 func setup(id: String) -> void:
 	who = id
@@ -55,27 +58,45 @@ func setup(id: String) -> void:
 	var banjo := id=="bramble"
 	instrument = (load(BANJO if banjo else FIDDLE) as PackedScene).instantiate()
 	_attach(instrument,&"UpperChest")
-	# The banjo's baked neck tilts back 28 degrees. Align its strings before
-	# fitting the drum against his lap. The fiddle's strings face upward.
-	var neck := Vector3(.86,.47,.17).normalized() if banjo else Vector3(.72,-.15,.68).normalized()
-	var face := Vector3.BACK if banjo else Vector3.UP
-	var across := neck.cross(face).normalized()
-	var orientation := Basis(across,neck,across.cross(neck))
-	var body := Vector3(0,-.29,.15) if banjo else Vector3(0,-.29,0)
-	var size := .84 if banjo else .60
-	var axes := orientation * Basis(Vector3.RIGHT,.49 if banjo else .06) * size
-	var rest_center := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(.07,chest.origin.y+.095,.145)
-	instrument.transform = chest.affine_inverse()*Transform3D(axes,rest_center-axes*body)
-	_left_grip = Vector3(0,.16,-.08) if banjo else Vector3(0,.10,-.018)
+	# Carried (walking, riding): the old chest-fixed placement.
+	var carry := _held(Vector3(.86,.47,.17),Vector3.BACK) if banjo else _held(Vector3(.62,.22,.75),Vector3.UP)
+	var carry_at := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(.10,chest.origin.y+.12,.19)
+	_carry = chest.affine_inverse()*Transform3D(carry,carry_at-carry*_body())
+	instrument.transform = _carry
+	_left_grip = Vector3(0,.16,-.06) if banjo else Vector3(0,.30,-.035)
 	_bridge = Vector3(0,-.25,.23) if banjo else Vector3(0,-.17,.065)
 	if not banjo:
+		# The bow is its own solid stick: it lies on the strings and the
+		# right hand follows its frog, so it can never cut through the fiddle.
 		bow = Node3D.new()
-		_attach(bow,&"RightHand")
+		add_child(bow)
 		Props.beam(bow,Vector3.ZERO,Vector3.RIGHT*.54,.013,"65462e")
 		Props.beam(bow,Vector3(0,-.017,0),Vector3(.54,-.011,0),.006,"eedfc4")
 		Props.box(bow,Vector3(.035,-.009,0),Vector3(.05,.018,.016),"393327")
 	model.pose_sampled.connect(_pose)
 	set_pose(0)
+
+func _body() -> Vector3:
+	return Vector3(0,-.29,.15) if who=="bramble" else Vector3(0,-.29,0)
+
+## Instrument axes: neck along `neck`, strings facing `face`, scaled to size.
+func _held(neck: Vector3, face: Vector3) -> Basis:
+	var banjo := who=="bramble"
+	neck = neck.normalized()
+	var across := neck.cross(face.normalized()).normalized()
+	var orientation := Basis(across,neck,across.cross(neck))
+	return orientation*Basis(Vector3.RIGHT,.49 if banjo else .06)*(.84 if banjo else .60)
+
+## Playing: the instrument has its own place on the body (banjo drum on the
+## right thigh, fiddle tucked under the chin) and the hands reach for it.
+func _play_place() -> Transform3D:
+	if who=="bramble":
+		var axes := _held(Vector3(.84,.42,.34),Vector3(-.05,.35,1))
+		var drum := _joint("Hips").lerp(_joint("RightLowerLeg"),.55)+Vector3(.04,.15,.07)
+		return Transform3D(axes,drum-axes*_body())
+	var axes := _held(Vector3(.72,.10,.69),Vector3(-.55,.83,0))
+	var chin := _joint("Neck")+Vector3(.075,-.085,.10)
+	return Transform3D(axes,chin-axes*_body())
 
 func _attach(prop: Node3D, joint: StringName) -> void:
 	var mount := BoneAttachment3D.new()
@@ -158,9 +179,10 @@ func set_pose(t: float) -> void:
 # This reduced rig has a single fingertip on each hand. Preserve the
 # sculpted grip while the forearm and wrist aim the entire palm.
 func _relax_fingers() -> void:
-	for side in ["Left","Right"]:
-		var finger: int = _bone[side+"MiddleProximal"]
-		skeleton.set_bone_pose_rotation(finger,skeleton.get_bone_rest(finger).basis.get_rotation_quaternion())
+	var banjo := who=="bramble"
+	model.curl["Left"] = (.75 if banjo else .8) if playing else .35
+	model.curl["Right"] = (.45 if banjo else .55) if playing else .35
+	model.curl_hands()
 
 func _pose() -> void:
 	_relax_fingers()
@@ -188,30 +210,30 @@ func _pose() -> void:
 		var neck: int = _bone["Neck"]
 		var rest := skeleton.get_bone_rest(neck).basis.get_rotation_quaternion()
 		skeleton.set_bone_pose_rotation(neck,skeleton.get_bone_pose_rotation(neck).slerp(rest*Quaternion(Vector3.UP,turn),.8))
+	var chest_now := _rig*skeleton.get_bone_global_pose(_chest)
+	instrument.transform = chest_now.affine_inverse()*_play_place() if seated and not riding else _carry
 	(instrument.get_parent() as BoneAttachment3D).on_skeleton_update()
-	var prop := _rig*skeleton.get_bone_global_pose(_chest)*instrument.transform
+	var prop := chest_now*instrument.transform
 	var stroke := sin(_phase*7.0) if playing else 0.0
 	var left := prop*_left_grip
 	var bridge := prop*_bridge
 	var fret := Vector3(-.50,.43,-.50) if bow else Vector3(-.25,.72,-.32)
 	_reach("Left",left,fret,1)
 	if bow:
-		var axis := Vector3(.73,.33,-.60).normalized()
-		var grip := bridge-axis*(.25+.095*stroke)+Vector3.UP*.014
-		_reach("Right",grip,Vector3(.80,.08,.45),-1)
-		(bow.get_parent() as BoneAttachment3D).on_skeleton_update()
-		var right := _rig*skeleton.get_bone_global_pose(_bone[&"RightHand"])
-		var palm := _joint("RightHand").lerp(_joint("RightMiddleProximal"),.48)
-		var normal := axis.cross(Vector3.UP).normalized()
-		bow.transform = right.affine_inverse()*Transform3D(Basis(axis,normal.cross(axis),normal),palm)
+		var face := prop.basis.z.normalized()
+		var axis := prop.basis.y.normalized().cross(face).normalized()
+		if axis.x<0:
+			axis = -axis # frog on the player's right, tip over to the left
+		var contact := prop*STRINGS
+		var frog := contact+face*.019-axis*(.27+.15*stroke)
+		bow.transform = Transform3D(Basis(axis,face,axis.cross(face)),frog)
+		_reach("Right",frog+axis*.05,(axis*.35-face*.65+Vector3.BACK*.2).normalized(),-1)
 	else:
 		_reach("Right",bridge+Vector3(0,.043*stroke,0),Vector3(.52,-.78,.24),-1)
 	# Elbows roll out of the chest and belly; the hands stay on the strings.
 	if model.guard and model.keep_clear:
 		model.guard.swivel_clear("Left")
 		model.guard.swivel_clear("Right")
-		if bow:
-			(bow.get_parent() as BoneAttachment3D).on_skeleton_update()
 
 func _process(delta: float) -> void:
 	_phase += delta
