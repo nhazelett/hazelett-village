@@ -10,6 +10,7 @@ const Gathering = preload("res://world/gathering.gd")
 const Kit = preload("res://world/build_mesh.gd")
 const Joinery = preload("res://world/log_joinery.gd")
 const Supports = preload("res://world/build_supports.gd")
+const CritterView = preload("res://world/critter_view.gd")
 var footings := Supports.new()
 var _joinery := Joinery.new()
 var _joint_batches := {}
@@ -230,6 +231,8 @@ func _place(id: String, record: Dictionary) -> void:
 			node.get_node("Logs").set_meta("world_id", id)
 		"crate":
 			node = Crate.instantiate()
+		"critter_loot":
+			node = CritterView.loot_bundle()
 		"loose_stone", "fallen_stick":
 			if not nearby:
 				return

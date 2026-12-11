@@ -395,6 +395,7 @@ func input_tick(body, delta: float) -> bool:
 		if not bag.is_empty():
 			take_bag(bag)
 			return true
+		return net.critters.take_nearby(body)
 	return friend!=0 and holding_e
 
 func set_drop_collected(enabled: bool) -> void:
