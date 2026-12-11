@@ -1,5 +1,5 @@
 extends Sprite3D
-const FacePaint = preload("res://characters/face_paint.gd")
+const Speech = preload("res://characters/speech.gd")
 ## A transparent, on-demand viewport keeps the rounded speech card and tail
 ## readable against the fire, forest, or sky. Only new dialogue redraws it.
 var surface := SubViewport.new()
@@ -40,8 +40,8 @@ func _ready() -> void:
 	texture = surface.get_texture()
 	hide()
 
-func say(who: String, words: String,addressee := "",shade := "",mood := "") -> void:
-	FacePaint.speak(get_tree() if is_inside_tree() else null, who, words, mood)
+func say(who: String, words: String,addressee := "",shade := "",mood := "",gesture := "") -> void:
+	Speech.say(get_tree() if is_inside_tree() else null, who, words, mood, gesture)
 	var font := line.get_theme_font("normal_font")
 	var width := clampf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,29).x + 6,155,455)
 	var height := ceilf(font.get_multiline_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,width,29).y) + 10
