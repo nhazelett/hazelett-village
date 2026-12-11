@@ -73,7 +73,9 @@ class Family:
         deadline = time.monotonic()+timeout
         while time.monotonic()<deadline:
             reports = [r["extra"] for r in self.step("combat_state")]
-            if all(predicate(item) for item in reports):
+            # A peer that hasn't spawned the target body yet reports no
+            # "down"/"position": that peer just hasn't converged.
+            if all("down" in item and predicate(item) for item in reports):
                 return reports
             time.sleep(.1)
         raise AssertionError(f"Combat did not converge: {reports}")
