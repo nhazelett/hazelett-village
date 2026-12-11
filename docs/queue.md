@@ -32,6 +32,9 @@ Claude moves rows to **Done** when it merges.
 | --- | --- | --- |
 | A25 Fix Bramble's banjo arms (Astra, Nick asked directly) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) |
 | A24 Song map: band and dancers move with the music (GPT-6.3 Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) |
+| F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
+| W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
+| S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
 ## Done (newest first)
