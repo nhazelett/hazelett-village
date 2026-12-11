@@ -72,11 +72,44 @@
  "testing": {
   "reach": 4,
   "boar_distance": 10,
+  "foe_group_size": 3,
+  "foe_group_spacing": 2.45,
+  "extra_capacity": 5,
+  "notice_seconds": 2,
+  "cycle": [{"species": "boar", "label": "Home boar"}, {"species": "thornling", "label": "Thornling group"}, {"species": "mossback", "label": "Mossback"}],
+  "search_offsets": [[0, 0], [0, 2.8], [0, -2.8], [2.8, 0], [-2.8, 0], [2.8, 2.8], [-2.8, 2.8],
+   [6, 0], [-6, 0], [0, 6], [6, 6], [-6, 6], [9, 3], [-9, 3], [0, 9]],
   "damage": 25,
   "heavy_every": 3
  },
  "loot_reach": 2.75,
+ "foes": {
+  "tick_seconds": 0.032,
+  "circle_distance": 3.5,
+  "feint_depth": 0.55,
+  "feint_seconds": 0.34,
+  "feint_gap": [1.1, 2.1],
+  "circle_steering": 1.7,
+  "lunge_stop": 0.66,
+  "retreat_seconds": 0.22,
+  "retreat_distance": 0.51,
+  "face_arc_cosine": 0.15,
+  "tell": {
+   "gold": "#ffc33f", "red": "#ff4c3f", "minimum": 0.14, "maximum": 0.92,
+   "flash": 1.48, "flash_seconds": 0.14, "rim_power": 1.4,
+   "lean_degrees": 13.0, "squash": 0.12, "follow_through": 0.28,
+   "ring_lift": 0.035, "ring_width": 0.1, "ring_segments": 64
+  }
+ },
+ "attacks": {
+  "thornling_lunge": {"label": "Lunge scratch", "kind": "light", "parry": true, "windup": 0.48, "active": 0.28, "impact": 0.58, "reach": 1.4, "lunge": 1.35, "damage": 10, "recovery": 0.56},
+  "thornling_spin": {"label": "Thorn spin", "kind": "heavy", "parry": false, "windup": 0.72, "active": 0.31, "impact": 0.55, "reach": 2.05, "damage": 19, "recovery": 0.76},
+  "mossback_swipe": {"label": "Arm swipe", "kind": "light", "parry": true, "windup": 0.68, "active": 0.31, "impact": 0.58, "reach": 2.4, "damage": 18, "recovery": 0.84},
+  "mossback_slam": {"label": "Ground slam", "kind": "heavy", "parry": false, "windup": 1.03, "active": 0.34, "impact": 0.46, "radius": 3.45, "damage": 29, "recovery": 1.2}
+ },
  "species": {
+  "thornling": {"health": 35, "temper": "aggressive", "notice": 17, "walk": 2.5, "run": 6.4, "height": 1.02, "size": [0.57, 0.62, 0.76], "color": "#514737", "animal": "thornling", "shape": "boar", "foe": true, "attacks": ["thornling_lunge", "thornling_spin"], "heavy_every": 3, "circle": true},
+  "mossback": {"health": 140, "temper": "aggressive", "notice": 16, "walk": 1.3, "run": 3.2, "height": 1.85, "size": [1.28, 1.26, 1.7], "color": "#524c3a", "animal": "mossback", "shape": "boar", "foe": true, "attacks": ["mossback_swipe", "mossback_slam"], "heavy_every": 3},
   "hare": {"health": 25, "temper": "skittish", "notice": 7, "walk": 1.2, "run": 6.8, "height": 0.44, "size": [0.31, 0.28, 0.49], "color": "#ac8665", "animal": "hare", "shape": "hare"},
   "deer": {"health": 55, "temper": "skittish", "notice": 10, "walk": 1.7, "run": 7.5, "height": 1.53, "size": [0.49, 0.56, 1.22], "color": "#aa7047", "animal": "deer", "shape": "deer"},
   "stag": {"health": 70, "temper": "skittish", "notice": 11, "walk": 1.7, "run": 7.5, "height": 2.0, "size": [0.58, 0.68, 1.4], "color": "#8c583b", "animal": "stag", "shape": "stag"},

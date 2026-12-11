@@ -23,13 +23,12 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| C2 chopping and mining feel (round 2: two-handed swings) | Claude | [C2-gather-feel.md](milestones/C2-gather-feel.md) | `claude/c2-gather-feel`, PR #77 |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| W1 Whisperwood foes: Thornling and Mossback | Codex | [W1-whisperwood-foes.md](tasks/W1-whisperwood-foes.md) |
+| W2 Whisperwood, the place (area, entrance, mood, natural spawns, leash) | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) |
 | Foe animation clips (thornling, mossback) | Claude | (art; W1 falls back until they land) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
@@ -37,6 +36,8 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| W1 Whisperwood foes: Thornling and Mossback | v0.6.4 | #78 |
+| C2 chopping and mining feel (two-handed swings) | v0.6.3 | #77 |
 | C1 feel lab (F7 sliders + move picker) | v0.6.3 (with C2) | #75 |
 | Process: queue, versions at merge, F8 reports | (no bump) | #74 |
 | C5 wild critters | v0.6.2 | #73 |

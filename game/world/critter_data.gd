@@ -2,8 +2,16 @@ extends RefCounted
 
 const PATH := "res://world/data/critters.json"
 const LOOT_PATH := "res://world/data/drops/010-critter-loot.json"
+const VARIANTS_PATH := "res://art/meshy/creatures/variants.json"
 static var rules: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 static var loot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LOOT_PATH)).loot
+static var variants: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(VARIANTS_PATH))
+
+static func model_path(species: String, id: String) -> String:
+	var looks: Array = variants.get(species, [])
+	if looks.is_empty():
+		return "res://art/meshy/animals/%s.glb" % rules.species[species].animal
+	return looks[posmod(id.hash(), looks.size())]
 
 static func valid_items(value: Variant) -> bool:
 	return value is Array and not value.is_empty() and value.all(func(item):
