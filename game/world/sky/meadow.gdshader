@@ -53,8 +53,8 @@ void fragment() {
 	// Grass: three greens in broad soft patches, warmer on rises.
 	float big = fbm(p * 0.035);
 	float mid = fbm(p * 0.16 + 7.0);
-	vec3 deep = vec3(0.29, 0.42, 0.22);
-	vec3 meadow = vec3(0.42, 0.56, 0.27);
+	vec3 deep = vec3(0.30, 0.40, 0.22);
+	vec3 meadow = vec3(0.45, 0.54, 0.29);
 	vec3 sun = vec3(0.62, 0.66, 0.33);
 	vec3 grass = mix(deep, meadow, smoothstep(0.3, 0.6, big));
 	grass = mix(grass, sun, smoothstep(0.55, 0.8, mid) * 0.55);

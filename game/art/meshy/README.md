@@ -228,3 +228,16 @@ Nick's idea and concept art: a tree by the bonfire that grows from a sapling int
 | nature/hearth_tree_2_young.glb | Young oak (level 6) | meshy-t2.5 10k, 1k JPEG | 01a26164-5976-7700-8d3e-75d0e118105c |
 | nature/hearth_tree_3_mature.glb | Mature spreading oak (level 11) | meshy-t2.5 20k, 2k JPEG | 01a26164-5f8d-7005-a0c7-c1dcb9cf79c9 |
 | nature/hearth_tree_4_ancient.glb | Ancient umbrella oak with faint glowing teal veins, roots over mossy stones (level 16) | meshy-t2.5 30k, 2k JPEG | 01a26164-6591-7511-9573-4ebcbf9e68d3 |
+
+## Forest and rocks (A17, v0.5.1)
+
+The painted forest that replaced the blocky procedural pines and boulders. Baked to meters at load by `game/world/nature_meshes.gd` (heights, widths and palette tints live there). References: `art/meshy/refs/forest_*_ref.jpg`, `rock_*_ref.jpg`, `bush_wild_ref.jpg`.
+
+| File | What | Model | Task id |
+|---|---|---|---|
+| nature/forest_spruce.glb | Tall old spruce, gold-tipped needles (pine variant 0) | meshy-t2.5 5k, 1k JPEG | 01a2618b-fb4d-70b1-ad4c-e2adf3fa6043 |
+| nature/forest_fir.glb | Tall Douglas fir, red trunk (pine variant 1) | meshy-t2.5 5k, 1k JPEG | 01a2618a-e702-7124-841f-6d78fb83b5cf |
+| nature/forest_young_fir.glb | Young bushy fir (pine variant 2) | meshy-t2.5 5k, 1k JPEG | 01a2618a-eacc-76ea-b3a9-408c139f252b |
+| nature/rock_granite.glb | Rounded granite boulder with moss and lichen | meshy-t2 2k, 1k JPEG | 01a2618a-efaa-71b2-b719-eab20b28513b |
+| nature/rock_slate.glb | Flat layered slate rock with thick moss | meshy-t2 2.5k, 1k JPEG | 01a2618a-f4cb-7459-8cab-3ca272d71298 |
+| nature/bush_wild.glb | Round wild shrub with small white flowers | meshy-t2 1.5k, 1k JPEG | 01a2618a-f97c-735f-aa1a-16a2a5788c65 |

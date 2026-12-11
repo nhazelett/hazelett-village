@@ -148,11 +148,21 @@ func test_target_stays_solid_and_highlighted_across_hits_and_trunk_has_no_fade_m
 	var selected := view.get_node(id + "/HarvestMesh") as MeshInstance3D
 	assert_true(selected.material_override is StandardMaterial3D)
 	assert_not_null(selected.material_overlay)
-	var arrays := selected.mesh.surface_get_arrays(0)
-	var mask: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	# Seven trunk quads extend through the full height of the tree.
-	assert_eq(mask.count(Vector2.ZERO), 7 * 6)
-	assert_eq(mask.count(Vector2.RIGHT), mask.size() - 42)
+	# A17: the fade mask is height-based. Everything below trunk_top stays solid,
+	# and the baked tree stands on its own base with a trunk under that line.
+	var fade := selected.mesh.surface_get_material(0) as ShaderMaterial
+	assert_not_null(fade)
+	var trunk_top: float = fade.get_shader_parameter("trunk_top")
+	assert_gt(trunk_top, 0.5)
+	assert_not_null(fade.get_shader_parameter("albedo_tex"))
+	var box := selected.mesh.get_aabb()
+	assert_almost_eq(box.position.y, 0.0, 0.01)
+	assert_gt(box.size.y, trunk_top * 3.0)
+	var heights: PackedVector3Array = selected.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var trunk := 0
+	for v in heights:
+		trunk += int(v.y < trunk_top)
+	assert_gt(trunk, 0)
 	var tree: Dictionary = registry.objects[id]
 	var row := gather.hit_event("nick", Gather.point(tree.pos), id, tree, 0)
 	gather.apply_event(row, 0)

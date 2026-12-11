@@ -70,3 +70,13 @@ func save_card(label: String,shade: int,follow_persona := false) -> void:
 
 func generation() -> int:
 	return int(config.get_value("settings","hint_generation",0))
+
+## A19: story scenes this device has already watched (skippable next time).
+func seen(scene: String) -> bool:
+	return bool(config.get_value("scenes",scene,false))
+
+func mark_seen(scene: String) -> void:
+	if seen(scene):
+		return
+	config.set_value("scenes",scene,true)
+	save()

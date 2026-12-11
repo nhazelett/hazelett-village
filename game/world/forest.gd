@@ -3,6 +3,7 @@ extends Node3D
 const Ground = preload("res://world/ground.gd")
 const Shapes = preload("res://world/forest_meshes.gd")
 const Fixtures = preload("res://world/fixture_sites.gd")
+const Nature = preload("res://world/nature_meshes.gd")
 const CELL_SIZE := 8.0
 var scatter_cells := {}
 var rng := RandomNumberGenerator.new()
@@ -47,7 +48,25 @@ func _ready() -> void:
 		var mesh: ArrayMesh = kinds[key]
 		mesh.surface_set_material(0, sway)
 		_batch(mesh, places[key])
+	_bushes(road)
 	_backdrop()
+
+
+## A17: painted wild shrubs, thicker toward the tree line. Own seed, so the grass
+## and flower layout above stays exactly where it was.
+func _bushes(road: PackedVector2Array) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1717
+	var poses: Array[Transform3D] = []
+	for i in 900:
+		var p := Vector2(dice.randf_range(-62,62), dice.randf_range(-62,62))
+		var keep := clampf((p.length() - 16.0) / 26.0, 0.0, 1.0) * 0.55
+		var size := dice.randf_range(0.7, 1.35)
+		if dice.randf() > keep or Ground.on_path(p.x,p.y,road,2.2):
+			continue
+		var height := Ground.height_at(p.x, p.y) if maxf(absf(p.x), absf(p.y)) <= Ground.HALF_SIZE else -1.5
+		poses.append(Transform3D(Basis(Vector3.UP, dice.randf_range(0.0, TAU)).scaled(Vector3(size, size * dice.randf_range(0.75, 1.0), size)), Vector3(p.x, height - 0.05, p.y)))
+	_batch(Nature.bush(), poses)
 
 
 func _placement(p: Vector2, s: float) -> Transform3D:
