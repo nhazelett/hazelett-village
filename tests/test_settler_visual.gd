@@ -66,6 +66,19 @@ func test_dodges_play_over_locomotion_and_hand_back() -> void:
 		assert_eq(visual.animation.get_animation(clip).loop_mode, Animation.LOOP_NONE)
 
 
+func test_dodges_lift_the_body_and_land_it() -> void:
+	# Nick 2026-12-11: lift the player off the ground a little when dodging.
+	var body := spawn_player(1)
+	var visual: Node3D = body.get_node("Settler")
+	body.show_dodge("roll")
+	var peak := 0.0
+	for i in 60:
+		await get_tree().process_frame
+		peak = maxf(peak, visual.position.y)
+	assert_gt(peak, 0.15, "the roll leaves the ground")
+	assert_almost_eq(visual.position.y, 0.0, 0.001, "and lands back exactly")
+
+
 func test_feel_file_holds_the_dodge_numbers() -> void:
 	var Feel = load("res://world/feel.gd")
 	for kind in ["sidestep", "roll"]:

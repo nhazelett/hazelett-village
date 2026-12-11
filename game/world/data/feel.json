@@ -1,7 +1,7 @@
 {
  "note": "Movement and combat feel. Times are in seconds, distances in metres.",
- "sidestep": {"seconds": 0.32, "metres": 1.8, "safe_seconds": 0.25, "anim_seconds": 0.5, "cooldown": 0.12},
- "roll": {"seconds": 0.2, "metres": 3.6, "safe_seconds": 0.4, "anim_seconds": 0.6, "cooldown": 0.56},
+ "sidestep": {"seconds": 0.32, "metres": 1.8, "safe_seconds": 0.25, "anim_seconds": 0.5, "cooldown": 0.12, "lift": 0.2, "air_seconds": 0.3},
+ "roll": {"seconds": 0.2, "metres": 3.6, "safe_seconds": 0.4, "anim_seconds": 0.6, "cooldown": 0.56, "lift": 0.35, "air_seconds": 0.45},
  "turn_speed": 14.0,
  "move": {"jog_speed": 3.8, "sprint_speed": 6.6, "walk_below": 2.4},
  "anim_rate": {"walk": 1.0, "jog": 1.0, "sprint": 1.0},

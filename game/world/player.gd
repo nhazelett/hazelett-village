@@ -176,6 +176,8 @@ static func shift_ctrl_dodge() -> bool:
 ## C1: Space (or C) sidesteps; with Shift held it rolls. The direction is the
 ## one you're pressing, or straight back when you press nothing. A sidestep
 ## keeps you facing forward; a roll turns you into it.
+var _lift_tween: Tween
+
 func start_dodge(heading: Vector3, roll: bool) -> bool:
 	var kind := &"roll" if roll else &"sidestep"
 	if downed or dodging!=&"" or _clock<_dodge_ready or not heading.is_finite():
@@ -200,6 +202,17 @@ func start_dodge(heading: Vector3, roll: bool) -> bool:
 
 func show_dodge(kind: String) -> void:
 	$Settler.play_action(Feel.clip(kind),float(Feel.get_value(kind,"anim_seconds")))
+	# Nick 2026-12-11: dodges lift the body off the ground. Visual only, so the
+	# collision capsule and network position stay exactly where they were.
+	var lift := Feel.number(kind, "lift", 0.0)
+	var air := maxf(Feel.number(kind, "air_seconds", 0.3), 0.05)
+	if _lift_tween:
+		_lift_tween.kill()
+	$Settler.position.y = 0.0
+	if lift > 0.0:
+		_lift_tween = create_tween()
+		_lift_tween.tween_property($Settler, "position:y", lift, air * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_lift_tween.tween_property($Settler, "position:y", 0.0, air * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func cancel_dodge() -> void:
 	dodging = &""

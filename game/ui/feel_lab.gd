@@ -28,13 +28,17 @@ const SECTIONS := [
 		["sidestep", "anim_seconds", "Animation length (s)", 0.2, 1.5, 0.05],
 		["sidestep", "safe_seconds", "Can't be hit for (s)", 0.0, 0.8, 0.01],
 		["sidestep", "cooldown", "Wait before the next (s)", 0.0, 1.0, 0.02],
+		["sidestep", "lift", "Lift off the ground (m)", 0.0, 1.2, 0.02],
+		["sidestep", "air_seconds", "Time in the air (s)", 0.1, 1.0, 0.02],
 	]],
-	["Roll (Shift + C)", [
+	["Roll (Shift+Ctrl, or Shift+C)", [
 		["roll", "metres", "Distance (m)", 1.0, 7.0, 0.1],
 		["roll", "seconds", "Time it takes (s)", 0.2, 1.2, 0.01],
 		["roll", "anim_seconds", "Animation length (s)", 0.3, 2.0, 0.05],
 		["roll", "safe_seconds", "Can't be hit for (s)", 0.0, 1.0, 0.01],
 		["roll", "cooldown", "Wait before the next (s)", 0.0, 1.0, 0.02],
+		["roll", "lift", "Lift off the ground (m)", 0.0, 1.2, 0.02],
+		["roll", "air_seconds", "Time in the air (s)", 0.1, 1.0, 0.02],
 	]],
 	["Chopping and mining", [
 		["gather", "repeat_seconds", "Time between swings (s)", 0.4, 2.5, 0.05],
