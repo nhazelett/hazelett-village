@@ -1,14 +1,31 @@
 extends Node3D
+## C1: the player's body animation. Locomotion picks Walk, Jog or Sprint from
+## speed and scales each clip to the ground it covers; one-shot actions
+## (sidestep, roll, later swings) play over it and hand back when done.
+## Clips: the settler's own Idle/Jump/Fall plus the "move" library built by
+## tools/build_player_clips.py from Meshy's animation library.
 
 const Movement = preload("res://world/movement.gd")
-const RUN_THRESHOLD := (Movement.WALK + Movement.RUN) * 0.5
+const MOVE = preload("res://characters/player_clips.res")
+## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
+## source clips' root motion. Tuned in the practice yard.
+const NATIVE := {&"move/Walk": 1.45, &"move/Jog": 3.6, &"move/Sprint": 6.4}
+const WALK_TOP := 2.4 # below this: Walk
+const SPRINT_FROM := (Movement.WALK + Movement.RUN) * 0.5 # above this: Sprint
+const BLEND := 0.18
 
 @onready var animation: AnimationPlayer = $Model/AnimationPlayer
-@onready var mesh: MeshInstance3D = $Model/Rig/Skeleton3D/SettlerMesh
+@onready var mesh: MeshInstance3D = $Model/Rig/GeneralSkeleton/SettlerMesh
+var action: StringName = &"" # the one-shot playing now, if any
+var _action_left := 0.0
+var _turn_left := 0.0
+var _last_yaw := 0.0
 
 
 func _ready() -> void:
+	animation.add_animation_library(&"move", MOVE)
 	animation.play(&"Idle")
+	_last_yaw = global_rotation.y
 
 
 func tint_clothing(color: Color) -> void:
@@ -21,23 +38,66 @@ func tint_clothing(color: Color) -> void:
 			return
 
 
-func update_motion(motion: Vector3, grounded: bool) -> void:
-	var speed := Vector2(motion.x, motion.z).length()
-	var next := &"Idle"
+## Play a one-shot (move/Sidestep, move/Roll...) squeezed or stretched to
+## last `seconds`. Locomotion resumes when it ends, unless `hold` is true:
+## then the last frame stays (lying down after move/Down1) until
+## release_action() or the next play_action (move/GetUp).
+func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false) -> void:
+	if not animation.has_animation(clip):
+		return
+	var length := animation.get_animation(clip).length
+	action = clip
+	_action_left = INF if hold else seconds
+	animation.play(clip, blend)
+	animation.seek(0.0, true)
+	animation.speed_scale = length / maxf(seconds, 0.05)
+
+
+func has_clip(clip: StringName) -> bool:
+	return animation.has_animation(clip)
+
+
+## Let go of a held action; locomotion takes over on the next update.
+func release_action() -> void:
+	action = &""
+	_action_left = 0.0
+
+
+func locomotion_clip(speed: float, grounded: bool, rising: bool) -> StringName:
 	if not grounded:
-		next = &"Jump" if motion.y > 0.25 else &"Fall"
-	elif speed > RUN_THRESHOLD:
-		next = &"Run"
-	elif speed > 0.18:
-		next = &"Walk"
+		return &"Jump" if rising else &"Fall"
+	if speed > SPRINT_FROM:
+		return &"move/Sprint"
+	if speed > WALK_TOP:
+		return &"move/Jog"
+	if speed > 0.18:
+		return &"move/Walk"
+	return &"Idle"
+
+
+func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void:
+	var yaw := global_rotation.y
+	var turn_rate := angle_difference(_last_yaw, yaw) / maxf(delta, 0.001)
+	_last_yaw = yaw
+	if action != &"":
+		_action_left -= delta
+		if _action_left > 0.0:
+			return
+		action = &""
+	var speed := Vector2(motion.x, motion.z).length()
+	var next := locomotion_clip(speed, grounded, motion.y > 0.25)
+	# Turning on the spot: a small step turn instead of sliding round.
+	_turn_left -= delta
+	if next == &"Idle" and absf(turn_rate) > 3.0 and _turn_left <= 0.0:
+		next = &"move/TurnLeft" if turn_rate > 0.0 else &"move/TurnRight"
+		_turn_left = 0.45
+	elif next == &"Idle" and _turn_left > 0.0:
+		next = animation.assigned_animation
 	if animation.assigned_animation != next:
-		animation.play(next, 0.12)
-	match next:
-		&"Walk":
-			animation.speed_scale = clampf(1.55 * speed / Movement.WALK, 0.8, 1.8)
-		&"Run":
-			animation.speed_scale = clampf(speed / Movement.RUN, 0.85, 1.2)
-		&"Jump":
-			animation.speed_scale = 2.0
-		_:
-			animation.speed_scale = 1.0
+		animation.play(next, BLEND)
+	if NATIVE.has(next):
+		animation.speed_scale = clampf(speed / NATIVE[next], 0.7, 1.6)
+	elif next == &"Jump":
+		animation.speed_scale = 2.0
+	else:
+		animation.speed_scale = 1.0

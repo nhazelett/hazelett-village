@@ -29,6 +29,15 @@ var last_step_position: Vector3
 var step_index := 0
 var _remote_velocity := Vector3.ZERO
 var _floor_probe := PhysicsRayQueryParameters3D.new()
+const Feel = preload("res://world/feel.gd")
+## C1 dodges. in_combat is set by lock-on (C4): then Space dodges instead of jumping.
+var in_combat := false
+var dodging: StringName = &"" # &"sidestep" or &"roll" while one is moving the body
+var _dodge_left := 0.0
+var _dodge_ready := 0.0
+var _dodge_velocity := Vector3.ZERO
+var _safe_until := 0.0
+var _clock := 0.0
 
 
 func configure(data: Dictionary) -> void:
@@ -82,7 +91,7 @@ func _physics_process(delta: float) -> void:
 		_floor_probe.from = global_position
 		_floor_probe.to = global_position - Vector3.UP * (Movement.HALF_HEIGHT + 0.12)
 		var grounded := not get_world_3d().direct_space_state.intersect_ray(_floor_probe).is_empty()
-		$Settler.update_motion(_remote_velocity, grounded)
+		$Settler.update_motion(_remote_velocity, grounded, delta)
 		_footfalls(grounded)
 		return
 	var direction := Vector2.ZERO
@@ -94,19 +103,30 @@ func _physics_process(delta: float) -> void:
 				performed.emit("gather_once")
 			else:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
+	_clock += delta
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
 	var speed := Movement.RUN if Input.is_action_pressed("run") else Movement.WALK
 	speed *= Movement.surface_speed(position)
 	velocity.x = heading.x * speed
 	velocity.z = heading.z * speed
-	if controls_enabled and is_on_floor() and Input.is_action_just_pressed("jump"):
+	var dodge_key := Input.is_action_just_pressed("dodge") or (in_combat and Input.is_action_just_pressed("jump"))
+	if controls_enabled and is_on_floor() and dodge_key and dodging == &"" and _clock >= _dodge_ready:
+		start_dodge(heading, Input.is_action_pressed("run"))
+	if dodging != &"":
+		_dodge_left -= delta
+		velocity.x = _dodge_velocity.x
+		velocity.z = _dodge_velocity.z
+		if _dodge_left <= 0.0:
+			_dodge_ready = _clock + float(Feel.get_value(String(dodging), "cooldown"))
+			dodging = &""
+	if controls_enabled and is_on_floor() and Input.is_action_just_pressed("jump") and not in_combat and dodging == &"":
 		velocity.y = Movement.JUMP
 		performed.emit("jump")
 	else:
 		velocity.y = maxf(-Movement.FALL_LIMIT, velocity.y - Movement.GRAVITY * delta)
-	if heading.length_squared() > 0.0001:
+	if heading.length_squared() > 0.0001 and dodging == &"":
 		var facing := atan2(-heading.x, -heading.z)
-		rotation.y = lerp_angle(rotation.y, facing, 1.0 - exp(-14.0 * delta))
+		rotation.y = lerp_angle(rotation.y, facing, 1.0 - exp(-float(Feel.get_value("turn_speed")) * delta))
 	var before := position
 	move_and_slide()
 	if direction!=Vector2.ZERO and Vector2(position.x-before.x,position.z-before.z).length_squared()>.000001:
@@ -116,8 +136,31 @@ func _physics_process(delta: float) -> void:
 	position.x = clampf(position.x, -Movement.EDGE, Movement.EDGE)
 	position.z = clampf(position.z, -Movement.EDGE, Movement.EDGE)
 	orbit.follow(self, delta)
-	$Settler.update_motion(get_real_velocity(), is_on_floor())
+	$Settler.update_motion(get_real_velocity(), is_on_floor(), delta)
 	_footfalls(is_on_floor())
+
+
+## C1: Space (or C) sidesteps; with Shift held it rolls. The direction is the
+## one you're pressing, or straight back when you press nothing. A sidestep
+## keeps you facing forward; a roll turns you into it.
+func start_dodge(heading: Vector3, roll: bool) -> void:
+	var kind := &"roll" if roll else &"sidestep"
+	var way := heading.normalized() if heading.length_squared() > 0.0001 else Vector3.BACK.rotated(Vector3.UP, rotation.y)
+	var seconds := float(Feel.get_value(String(kind), "seconds"))
+	dodging = kind
+	_dodge_left = seconds
+	_dodge_velocity = way * float(Feel.get_value(String(kind), "metres")) / seconds
+	_safe_until = _clock + float(Feel.get_value(String(kind), "safe_seconds"))
+	if roll:
+		rotation.y = atan2(-way.x, -way.z)
+	cancel_gather()
+	$Settler.play_action(&"move/Roll" if roll else &"move/Sidestep", float(Feel.get_value(String(kind), "anim_seconds")))
+	performed.emit(String(kind))
+
+
+## True during a dodge's safe window (C3 damage skips hits while this is on).
+func is_dodge_safe() -> bool:
+	return _clock < _safe_until
 
 
 func cancel_gather() -> void:

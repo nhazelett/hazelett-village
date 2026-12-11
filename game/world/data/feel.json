@@ -1,0 +1,6 @@
+{
+ "note": "C1 feel tuning: every timing and distance for how the player moves. Seconds and metres. Change a number, restart, try it in the practice yard.",
+ "sidestep": {"seconds": 0.32, "metres": 1.8, "safe_seconds": 0.25, "anim_seconds": 0.5, "cooldown": 0.12},
+ "roll": {"seconds": 0.55, "metres": 3.6, "safe_seconds": 0.4, "anim_seconds": 0.9, "cooldown": 0.2},
+ "turn_speed": 14.0
+}

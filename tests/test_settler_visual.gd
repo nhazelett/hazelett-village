@@ -38,8 +38,9 @@ func test_imported_clips_follow_motion_and_ground_contact() -> void:
 	var visual = spawn_player(1).get_node("Settler")
 	var player: AnimationPlayer = visual.animation
 	for sample in [
-		[Vector3.ZERO, true, &"Idle"], [Vector3.RIGHT * Movement.WALK, true, &"Walk"],
-		[Vector3.RIGHT * Movement.RUN, true, &"Run"], [Vector3.UP * Movement.JUMP, false, &"Jump"],
+		[Vector3.ZERO, true, &"Idle"], [Vector3.RIGHT * 1.5, true, &"move/Walk"],
+		[Vector3.RIGHT * Movement.WALK, true, &"move/Jog"],
+		[Vector3.RIGHT * Movement.RUN, true, &"move/Sprint"], [Vector3.UP * Movement.JUMP, false, &"Jump"],
 		[Vector3.DOWN, false, &"Fall"], [Vector3.ZERO, true, &"Idle"]
 	]:
 		visual.update_motion(sample[0], sample[1])
@@ -49,3 +50,41 @@ func test_imported_clips_follow_motion_and_ground_contact() -> void:
 		assert_gt(clip.get_track_count(), 1)
 		if sample[2] != &"Jump":
 			assert_eq(clip.loop_mode, Animation.LOOP_LINEAR)
+
+
+func test_dodges_play_over_locomotion_and_hand_back() -> void:
+	var body := spawn_player(1)
+	var visual = body.get_node("Settler")
+	visual.play_action(&"move/Roll", 0.9)
+	assert_eq(visual.animation.assigned_animation, &"move/Roll")
+	visual.update_motion(Vector3.RIGHT * Movement.WALK, true, 0.5)
+	assert_eq(visual.animation.assigned_animation, &"move/Roll", "a roll isn't cut short by running")
+	visual.update_motion(Vector3.RIGHT * Movement.WALK, true, 0.5)
+	assert_eq(visual.animation.assigned_animation, &"move/Jog", "then running takes over again")
+	for clip in [&"move/Sidestep", &"move/Roll", &"move/TurnLeft", &"move/TurnRight"]:
+		assert_true(visual.animation.has_animation(clip), String(clip))
+		assert_eq(visual.animation.get_animation(clip).loop_mode, Animation.LOOP_NONE)
+
+
+func test_feel_file_holds_the_dodge_numbers() -> void:
+	var Feel = load("res://world/feel.gd")
+	for kind in ["sidestep", "roll"]:
+		for key in ["seconds", "metres", "safe_seconds", "anim_seconds", "cooldown"]:
+			assert_gt(float(Feel.get_value(kind, key)), 0.0, kind + " " + key)
+	assert_gt(float(Feel.get_value("roll", "metres")), float(Feel.get_value("sidestep", "metres")), "a roll goes further")
+
+
+func test_c3_hit_and_fall_clips_hold_until_released() -> void:
+	var visual = spawn_player(1).get_node("Settler")
+	for clip in [&"move/HitLight", &"move/HitHeavy", &"move/Down1", &"move/Down2", &"move/Down3", &"move/GetUp", &"move/GetUpFront"]:
+		assert_true(visual.has_clip(clip), "missing %s" % clip)
+	visual.play_action(&"move/Down2", 1.0, 0.08, true)
+	for i in 300:
+		visual.update_motion(Vector3.ZERO, true, 1.0 / 60.0)
+	assert_eq(visual.action, &"move/Down2", "a held fall stays down")
+	visual.play_action(&"move/GetUp", 0.5)
+	for i in 40:
+		visual.update_motion(Vector3.ZERO, true, 1.0 / 60.0)
+	assert_eq(visual.action, &"", "getting up hands back to locomotion")
+	visual.play_action(&"move/Nope", 1.0)
+	assert_eq(visual.action, &"", "a missing clip is skipped quietly")
