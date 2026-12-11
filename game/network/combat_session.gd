@@ -246,7 +246,7 @@ func apply_hit(peer: int, amount: float, source: String, kind: String) -> bool:
 		return false
 	var body = net._bodies[peer]
 	var vitals := get_vitals(peer)
-	var protected: bool = peer==SERVER and Preferences.testing_enabled() and Preferences.values.invulnerable
+	var protected: bool = peer==SERVER and Preferences.testing_enabled() and Preferences.values.invulnerable and not _lab_knockdown
 	if not vitals.hit(amount,body.is_dodge_safe(),protected):
 		return false
 	var origin := _position(peer)
@@ -260,7 +260,9 @@ func apply_hit(peer: int, amount: float, source: String, kind: String) -> bool:
 		_stagger_until[peer] = _clock+float(Feel.get_value("health","heavy_seconds"))
 	if defeat:
 		var clips: Array = Feel.get_value("health","down_clips")
-		vitals.fall = str(clips.pick_random())
+		var picked := String(Feel.clip("fall"))
+		# Feel lab: "random" uses every fall in down_clips; a clip name forces one.
+		vitals.fall = picked if picked.begins_with("move/") else str(clips.pick_random())
 		var floor: Vector3 = net.combat_floor(peer,origin)
 		var dropped := world.drop(body.stable_id,floor-Vector3.UP*Movement.HALF_HEIGHT)
 		_log(source,"player_downed",body.stable_id,floor,{"kind":kind,"satchel":dropped})
@@ -449,21 +451,33 @@ func _draw_bags(visible: Dictionary) -> void:
 	bags = visible
 	satchels_changed.emit()
 
-func testing_hit() -> void:
+## F9 cycles light, light, heavy. The feel lab (F7) asks for one kind:
+## "light", "heavy" or "down" (knocked down even with Can't be defeated on).
+func testing_hit(kind := "") -> void:
 	if not Preferences.testing_enabled():
 		return
 	if world:
-		_testing_hit(SERVER)
+		_testing_hit(SERVER,kind)
 	elif net.state == net.State.CLIENT:
-		request_testing_hit.rpc_id(SERVER)
+		request_testing_hit.rpc_id(SERVER,kind)
 
 @rpc("any_peer","call_remote","reliable")
-func request_testing_hit() -> void:
+func request_testing_hit(kind := "") -> void:
 	if world:
-		_testing_hit(multiplayer.get_remote_sender_id())
+		_testing_hit(multiplayer.get_remote_sender_id(),str(kind))
 
-func _testing_hit(peer: int) -> void:
+var _lab_knockdown := false
+
+func _testing_hit(peer: int, kind := "") -> void:
 	if not Preferences.testing_enabled() or not net._bodies.has(peer) or is_down(peer):
+		return
+	if kind == "down":
+		_lab_knockdown = true
+		apply_hit(peer,get_vitals(peer).health+1.0,"testing","heavy")
+		_lab_knockdown = false
+		return
+	if kind in ["light","heavy"]:
+		apply_hit(peer,float(Feel.get_value("health","testing_damage")),"testing",kind)
 		return
 	var count := int(_test_hits.get(peer,0))+1
 	_test_hits[peer] = count

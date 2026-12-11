@@ -122,7 +122,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
-	var speed := Movement.RUN if Input.is_action_pressed("run") else Movement.WALK
+	var speed := Movement.sprint_speed() if Input.is_action_pressed("run") else Movement.jog_speed()
 	speed *= Movement.surface_speed(position)
 	velocity.x = heading.x * speed
 	velocity.z = heading.z * speed
@@ -183,14 +183,14 @@ func start_dodge(heading: Vector3, roll: bool) -> bool:
 	return true
 
 func show_dodge(kind: String) -> void:
-	$Settler.play_action(&"move/Roll" if kind=="roll" else &"move/Sidestep",float(Feel.get_value(kind,"anim_seconds")))
+	$Settler.play_action(Feel.clip(kind),float(Feel.get_value(kind,"anim_seconds")))
 
 func cancel_dodge() -> void:
 	dodging = &""
 	_dodge_left = 0.0
 	_safe_until = 0.0
 	_dodge_velocity = Vector3.ZERO
-	if $Settler.action in [&"move/Roll",&"move/Sidestep"]:
+	if $Settler.action in [Feel.clip("roll"),Feel.clip("sidestep")]:
 		$Settler.release_action()
 
 func apply_combat_state(vitals, revision: int, action: String, placement: Array, initial := false) -> void:
@@ -211,11 +211,16 @@ func apply_combat_state(vitals, revision: int, action: String, placement: Array,
 	$Settler.set_downed(downed,vitals.fall,initial or action.is_empty())
 	$Name.text = player_name+" · Downed" if downed and not orbit else player_name
 	match action:
-		"light": $Settler.play_action(&"move/HitLight",float(Feel.get_value("health","light_seconds")))
-		"heavy": $Settler.play_action(&"move/HitHeavy",float(Feel.get_value("health","heavy_seconds")))
+		"light": $Settler.play_action(Feel.clip("hit_light"),float(Feel.get_value("health","light_seconds")))
+		"heavy": $Settler.play_action(Feel.clip("hit_heavy"),float(Feel.get_value("health","heavy_seconds")))
 		"get_up":
-			var front: bool = previous_fall=="move/Down3" and $Settler.has_clip(&"move/GetUpFront")
-			$Settler.play_action(&"move/GetUpFront" if front else &"move/GetUp",float(Feel.get_value("health","get_up_seconds")))
+			$Settler.play_action(get_up_clip(previous_fall),float(Feel.get_value("health","get_up_seconds")))
+
+
+## Down3 (and its picks) end crumpled face-down: those stand up with get_up_front.
+func get_up_clip(fall: String) -> StringName:
+	var front: bool = fall in Feel.get_value("health","front_falls") and $Settler.has_clip(Feel.clip("get_up_front"))
+	return Feel.clip("get_up_front") if front else Feel.clip("get_up")
 
 
 ## True during a dodge's safe window (C3 damage skips hits while this is on).

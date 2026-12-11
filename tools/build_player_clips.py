@@ -34,6 +34,27 @@ CLIPS = {
     "Down3": ("down_188", False, 0, 0),
     "GetUp": ("up_344", False, 0, 6.0),
     "GetUpFront": ("up_345", False, 0, 0),
+    # Feel lab move picker (F7): alternates Nick can swap in per slot.
+    "IdleB": ("idle_0", True, 0, 0),
+    "WalkB": ("walk_30", True, 0, 0),
+    "JogB": ("run_15", True, 0, 0),
+    "JogC": ("runwalk_116", True, 0, 0),
+    "SprintB": ("sprint_16", True, 0, 0),
+    "SidestepB": ("step_156", False, 0, 0),
+    "SidestepC": ("step_162", False, 0, 0),
+    "SidestepD": ("step_164", False, 0, 0),
+    "RollB": ("roll_158", False, 0, 0),
+    "RollC": ("roll_160", False, 0, 0),
+    "RollD": ("roll_161", False, 0, 0),
+    "RollE": ("roll_163", False, 0, 0),
+    "HitLightB": ("hit_179", False, 0, 0),
+    "Down4": ("down_187", False, 0, 0),
+    "Down5": ("down_189", False, 0, 0),
+    "GetUpB": ("up_3", False, 0, 0),
+    "GetUpC": ("up_346", False, 0, 0),
+    # C2 (chopping, mining), kept here so the picker can preview them.
+    "Chop": ("chop_237", False, 0, 0),
+    "HammerSwing": ("hammer_128", False, 0, 0),
 }
 
 SAVE = '''extends SceneTree
