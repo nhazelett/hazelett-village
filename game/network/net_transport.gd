@@ -791,6 +791,12 @@ func apply_hit(target_peer: int, amount: float, source_id: String, kind: String)
 func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String) -> bool:
 	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind)
 
+func parry_window(critter_id: String) -> bool:
+	return state == State.HOST and critters.parry_window(critter_id)
+
+func stagger_critter(critter_id: String, seconds: float) -> bool:
+	return state == State.HOST and critters.stagger_critter(critter_id,seconds)
+
 func spend_stamina(peer: int, action: String) -> bool:
 	return combat.spend(peer,action)
 

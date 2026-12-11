@@ -7,6 +7,7 @@ const PICKUP_HINTS := {"fallen_stick":"E · Pick up fallen stick", "loose_stone"
 @onready var address_field: LineEdit = %Address
 @onready var status: Label = %Status
 @onready var notice: Label = %Notice
+@onready var testing_notice: Label = %TestingNotice
 const EveningView = preload("res://world/evening/evening_view.gd")
 var evening_view: EveningView
 var construction := preload("res://world/build_controls.gd").new()
@@ -33,6 +34,7 @@ var _invite_id := 0
 signal leave_finished
 var _leaving := false
 var _quitting := false
+var _testing_notice_serial := 0
 
 
 func _ready() -> void:
@@ -59,6 +61,7 @@ func _ready() -> void:
 	NetTransport.online_worlds.connect(_show_worlds)
 	NetTransport.online_invite.connect(_invited)
 	NetTransport.online_notice.connect(_online_notice)
+	NetTransport.critters.testing_notice.connect(_show_testing_notice)
 	%InviteFriends.pressed.connect(NetTransport.invite_friends)
 	%SwitchWorld.confirmed.connect(_switch_world)
 	%Transport.item_selected.connect(_select_transport)
@@ -231,6 +234,15 @@ func _invited(id: int) -> void:
 func _switch_world() -> void:
 	await _leave()
 	_enter_lobby(_invite_id)
+
+
+func _show_testing_notice(message: String, seconds: float) -> void:
+	_testing_notice_serial += 1
+	var serial := _testing_notice_serial
+	testing_notice.text = message
+	await get_tree().create_timer(seconds).timeout
+	if serial == _testing_notice_serial:
+		testing_notice.text = ""
 
 
 func _online_notice(message: String) -> void:

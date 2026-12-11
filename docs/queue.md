@@ -23,13 +23,13 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| C2 chopping and mining feel (round 2: two-handed swings) | Claude | [C2-gather-feel.md](milestones/C2-gather-feel.md) | `claude/c2-gather-feel`, PR #77 |
+| W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
+| No clipping: arms, seats, fingers, held instruments, living motion | Claude | (PR #82) | `claude/no-clipping` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| W1 Whisperwood foes: Thornling and Mossback | Codex | [W1-whisperwood-foes.md](tasks/W1-whisperwood-foes.md) |
 | A24 Song map: band and dancers move with the music (GPT-6.3 Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
@@ -37,6 +37,8 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| W1 Whisperwood foes: Thornling and Mossback | v0.6.4 | #78 |
+| C2 chopping and mining feel (two-handed swings) | v0.6.3 | #77 |
 | C1 feel lab (F7 sliders + move picker) | v0.6.3 (with C2) | #75 |
 | Process: queue, versions at merge, F8 reports | (no bump) | #74 |
 | C5 wild critters | v0.6.2 | #73 |

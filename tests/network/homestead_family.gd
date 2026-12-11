@@ -8,6 +8,7 @@ var seat := 0
 var busy := false
 var denial := ""
 var combat_clips: Array[String] = []
+var foe_phases := {}
 
 func _enter_tree() -> void:
 	# Seed a saved card for a real first connection in the front-door regression.
@@ -26,6 +27,13 @@ func _ready() -> void:
 		if arg.begins_with("--instance="):
 			seat = int(arg.get_slice("=",1))
 	NetTransport.build_hint.connect(func(words): denial = words)
+	NetTransport.critters.foe_phase_changed.connect(_record_foe_phase)
+
+func _record_foe_phase(id: String, attack: String, phase: String, peer: int, glow: String) -> void:
+	var target = NetTransport._bodies.get(peer)
+	if not foe_phases.has(id):
+		foe_phases[id] = []
+	foe_phases[id].append([attack,phase,target.slot if target else 0,glow])
 
 func _process(_dt: float) -> void:
 	if busy or NetTransport.state not in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
@@ -281,6 +289,18 @@ func apply(command: Dictionary) -> void:
 				extra.position = [body.position.x,body.position.y,body.position.z]
 				extra.nearby = NetTransport.registry.nearby(body.position)
 				extra.took = NetTransport.critters.take_nearby(body)
+		"foe_roster":
+			var foes := {}
+			for id: String in NetTransport.critters.views:
+				var view = NetTransport.critters.views[id]
+				if view.species in ["thornling","mossback"]:
+					foes[id] = {"species":view.species,"health":view.health,"variant":view.variant_path,
+						"hostile":view.is_in_group("hostile"),"critter":view.is_in_group("critter"),
+						"at":[view.position.x,view.position.z],"phases":foe_phases.get(id,[])}
+			var health := {}
+			for player in NetTransport._bodies.values():
+				health[player.stable_id] = NetTransport.combat.get_vitals(player.peer_id).health
+			extra = {"foes":foes,"health":health,"notice":$Session.testing_notice.text}
 		"combat_f9":
 			if seat==command.actor:
 				var key := InputEventKey.new()
