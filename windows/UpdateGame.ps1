@@ -101,8 +101,12 @@ function Install-Game($folders) {
         if ($running.Count) {
             if (!(Confirm-GameClose $running)) { return }
             foreach ($p in $running) { if (!$p.HasExited) { [void]$p.CloseMainWindow() } }
+            # One shared deadline: a busy PC (or eight windows on a slow one) can
+            # take a while to save and close every copy.
+            $deadline = [DateTime]::UtcNow.AddSeconds(90)
             foreach ($p in $running) {
-                if (!$p.WaitForExit(12000)) { throw 'A game window is still open. Close it, then run Update Game again.' }
+                $left = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+                if (!$p.WaitForExit($left)) { throw 'A game window is still open. Close it, then run Update Game again.' }
             }
         }
         if ([IO.Directory]::Exists($game)) {

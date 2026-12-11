@@ -37,6 +37,12 @@ import_script/path="res://art/meshy/finish_model.gd"
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={"nodes":{"PATH:Armature/Skeleton3D":{"retarget/bone_map":Resource("res://characters/mixamo_humanoid.tres")}}}
+_subresources={
+"nodes": {
+"PATH:Armature/Skeleton3D": {
+"retarget/bone_map": Resource("res://characters/mixamo_humanoid.tres")
+}
+}
+}
 gltf/naming_version=2
 gltf/embedded_image_handling=2
