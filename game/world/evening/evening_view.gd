@@ -16,6 +16,13 @@ const Meshy = preload("res://art/meshy/meshy_model.gd")
 const Band = preload("res://world/evening/camp_band.gd")
 const Nights = preload("res://world/evening/hearth_nights.gd")
 const SEAT_YAW := {"bramble": -.72, "clem": .95}
+const Talk = preload("res://world/evening/talk_focus.gd")
+## A19: story scenes play for everyone, no button. A scene can be skipped
+## only on a device that has already seen it (Preferences "scenes").
+const WAGON_SCENE := "wagon_arrival"
+const WELCOME_SCENE := "mayor_welcome"
+var talk := Talk.new()
+var _scene_lock := false
 var bramble := Musician.new()
 var clem := Musician.new()
 var band := Band.new()
@@ -102,6 +109,8 @@ func set_stage(world: Node3D) -> void:
 	camera.current = false
 	add_child(hud)
 	_make_hud()
+	add_child(talk)
+	talk.setup(hud,self)
 	fire = world.get_node_or_null("Objects/hearth-01")
 	_sun = world.get_node_or_null("Lighting/LastLight")
 	var light := world.get_node_or_null("Lighting/Environment") as WorldEnvironment
@@ -425,12 +434,19 @@ func _snore() -> void:
 func changed(lines: Array, arrival: bool) -> void:
 	if arrival:
 		arriving = true
+		watch = true
+		talk.end()
+		camera.make_current()
 		scene_line = 0
 		bramble.seated = false
 		bramble.set_pose(0)
 		queue.clear()
 		bubble_time = 0
-	queue.append_array(lines)
+	for entry: Dictionary in lines:
+		if talk.active and not arriving and str(entry.get("speaker","")) == talk.who:
+			talk.say(entry)
+		else:
+			queue.append(entry)
 	refresh()
 
 func _say(speaker: String, line: String,addressee := "",shade := "") -> void:
@@ -439,6 +455,8 @@ func _say(speaker: String, line: String,addressee := "",shade := "") -> void:
 	bubble.show()
 
 func _settle() -> void:
+	if arriving:
+		Preferences.mark_seen(WAGON_SCENE)
 	arriving = false
 	watch = false
 	if camera.current:
@@ -498,24 +516,35 @@ func _cinema(t: float) -> void:
 		_settle()
 
 func handle(event: InputEvent, at: Vector3) -> bool:
+	if talk.active and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		talk.advance()
+		_skip_physics = Engine.get_physics_frames()+2
+		return true
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return false
+	if talk.active:
+		if event.keycode == KEY_ESCAPE:
+			talk.end()
+		elif event.keycode in [KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER] or event.is_action_pressed("gather_once"):
+			talk.advance()
+		else:
+			return false
+		_skip_physics = Engine.get_physics_frames()+2
+		return true
 	if morning and NetTransport.welcome_active() and not morning.skipped:
-		if event.keycode == KEY_V:
-			morning.watch()
-			return true
-		if event.keycode == KEY_X or (morning.watching and event.keycode == KEY_ESCAPE):
-			morning.skip()
+		if event.keycode == KEY_X:
+			# Only a scene this device has already seen can be skipped.
+			if Preferences.seen(WELCOME_SCENE):
+				morning.skip()
+			else:
+				morning.watch()
 			return true
 	if event.keycode == KEY_T and not board_open:
 		tracker_open = not tracker_open
 		refresh()
 		return true
-	if arriving and event.keycode in [KEY_V,KEY_X] or watch and event.keycode == KEY_ESCAPE:
-		if event.keycode == KEY_V:
-			watch = true
-			camera.make_current()
-		else:
+	if arriving and event.keycode == KEY_X:
+		if Preferences.seen(WAGON_SCENE):
 			_settle()
 		return true
 	if board_open:
@@ -543,9 +572,19 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 			bell.finished.connect(bell.queue_free)
 			bell.play()
 		else:
+			if speaker in Talk.NAMES:
+				var spot := _villager(speaker)
+				talk.begin(speaker,get_tree().get_first_node_in_group("local_player"),spot.pos,spot.seated)
 			NetTransport.converse(speaker)
 		return true
 	return false
+
+## Where a villager stands right now, for the conversation camera.
+func _villager(id: String) -> Dictionary:
+	if id == "mayor" and morning:
+		return {"pos":morning.mayor.position,"seated":morning.mayor.get_meta("seated",false)}
+	var actor: Musician = bramble if id == "bramble" else clem
+	return {"pos":actor.position,"seated":actor.seated}
 
 func _process(delta: float) -> void:
 	if gap_ink:
@@ -566,8 +605,21 @@ func _process(delta: float) -> void:
 		clem.playing = _last_song == "two_old_friends"
 	if arriving:
 		_cinema(clock-float(state.flags.wagon_arrived))
+	if morning and NetTransport.welcome_active() and not morning.skipped and not morning.watching:
+		talk.end()
+		morning.watch()
+	var welcome_live := morning != null and NetTransport.welcome_active() and not morning.skipped
 	if morning:
+		morning.face_target = Vector3.INF
+		if talk.active and talk.who == "mayor":
+			var me := get_tree().get_first_node_in_group("local_player") as Node3D
+			if me:
+				morning.face_target = me.position
+		var was_live := welcome_live
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
+		if was_live and not (NetTransport.welcome_active() and not morning.skipped):
+			Preferences.mark_seen(WELCOME_SCENE)
+	_lock_for_scene(welcome_live or (arriving and watch))
 	bubble_time -= delta
 	if bubble_time <= 0:
 		if queue.is_empty():
@@ -601,10 +653,20 @@ func _process(delta: float) -> void:
 	if speaker != "board" and board_open:
 		board_open = false
 		board_panel.hide()
-	if morning and NetTransport.welcome_active() and not morning.skipped:
-		prompt.text = "The Mayor is speaking at the fire, come listen?   V · Watch     X · Skip"
+	if talk.active:
+		prompt.text = ""
+		tracker.visible = false
+		if talk.who in ["bramble","clem"]:
+			var actor: Musician = bramble if talk.who == "bramble" else clem
+			talk.villager_moved(actor.position,actor.seated)
+			if not actor.seated and not actor.walking:
+				actor.rotation.y = atan2(body.position.x-actor.position.x,body.position.z-actor.position.z)
+		elif talk.who == "mayor" and morning:
+			talk.villager_moved(morning.mayor.position,morning.mayor.get_meta("seated",false))
+	elif morning and NetTransport.welcome_active() and not morning.skipped:
+		prompt.text = "X  ·  Skip" if Preferences.seen(WELCOME_SCENE) else ""
 	elif arriving:
-		prompt.text = "X  ·  Skip" if watch else "Come watch?   V  ·  Watch     X  ·  Skip"
+		prompt.text = "X  ·  Skip" if Preferences.seen(WAGON_SCENE) else ""
 	elif not board_open and speaker != "" and not body.building:
 		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
@@ -640,3 +702,17 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	ambience.set_night(float(sky.current.get("night",0.0)))
 	var me := get_tree().get_first_node_in_group("local_player") as Node3D
 	life.update(me.global_position if me else Vector3.ZERO,float(sky.current.get("night",0.0)))
+
+## A19: while a story scene plays, the local player stands still and watches.
+func _lock_for_scene(on: bool) -> void:
+	var body := get_tree().get_first_node_in_group("local_player")
+	if not body:
+		return
+	if on:
+		body.controls_enabled = false
+		body.cancel_gather()
+	elif _scene_lock:
+		var root := get_parent().get_parent() if get_parent() else null
+		var pause := root.get_node_or_null("Pause") as CanvasItem if root else null
+		body.controls_enabled = not (pause and pause.visible)
+	_scene_lock = on

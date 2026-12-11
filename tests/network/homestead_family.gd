@@ -65,8 +65,12 @@ func apply(command: Dictionary) -> void:
 			extra = {"candidates":candidates}
 		"prompt":
 			var view = $Session.evening_view
+			# A19: scenes play by themselves; X skips only a scene this
+			# device has seen before. Even seats have seen the welcome.
+			if seat%2==0:
+				Preferences.mark_seen("mayor_welcome")
 			var input := InputEventKey.new()
-			input.keycode = KEY_V if seat%2==1 else KEY_X
+			input.keycode = KEY_X
 			input.pressed = true
 			extra.handled = view.handle(input,body.position)
 			extra.watching = view.morning.watching
