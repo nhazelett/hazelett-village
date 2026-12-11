@@ -11,6 +11,7 @@ const MOVE = preload("res://characters/player_clips.res")
 const TwoHandSwing = preload("res://world/two_hand_swing.gd")
 const ComboPose = preload("res://world/combo_pose.gd")
 const TWO_HAND := &"two_hand" # feel.json clips.chop/mine value for the hand-built swings
+const SWORD := &"sword" # C4b: a sword move (combo_pose.gd) is playing
 ## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
 ## source clips' root motion. Tuned in the practice yard.
 ## Keyed by slot: a clip picked in the feel lab borrows its slot's number, and
@@ -33,6 +34,7 @@ var _tool: Node3D
 var _tool_kind := ""
 var _tool_left := 0.0
 var _fall := &""
+var _shield: Node3D
 var swing: TwoHandSwing
 var combo: ComboPose # C4 Combo Studio poses (and, later, real combos)
 @onready var _standing_transform: Transform3D = $Model.transform
@@ -88,6 +90,8 @@ func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false,
 func hit_stop(seconds: float) -> void:
 	if swing and action == TWO_HAND:
 		swing.freeze(seconds)
+	if combo and action == SWORD:
+		combo.pause_left = maxf(combo.pause_left, seconds)
 	if seconds <= 0.0 or action == &"":
 		return
 	_resume_scale = animation.speed_scale if _hitstop_left <= 0.0 else _resume_scale
@@ -107,6 +111,88 @@ func play_two_hand(tool: String, seconds: float, hold: float) -> float:
 	play_action(&"Idle", seconds, 0.12)
 	action = TWO_HAND
 	return contact
+
+
+## C4b: play a sword move (a combo from combos.json) over the idle stance.
+## The model jumps and spins; the player walks the travel (combo.travel).
+func play_move(item: Dictionary) -> void:
+	if not combo or item.is_empty():
+		return
+	if swing:
+		swing.stop()
+	play_action(&"Idle", ComboPose.length_of(item) + 0.05, 0.1)
+	action = SWORD
+	combo.body_travel = true
+	combo.pause_left = 0.0
+	combo.play(item)
+
+
+## C4b: hold one beat of a move over whatever the legs are doing (the shield
+## up while RMB is down: you can still walk, the feet follow the walk).
+func hold_move(item: Dictionary, at: float) -> void:
+	if not combo or item.is_empty():
+		return
+	if action == SWORD:
+		action = &""
+		_action_left = 0.0
+	combo.body_travel = true
+	combo.hold(item, at)
+
+
+func end_move() -> void:
+	if combo and (combo.playing or combo.frozen):
+		combo.stop()
+	if action == SWORD:
+		action = &""
+		_action_left = 0.0
+
+
+## C4b: sword in the right hand and shield on the left arm for `seconds`
+## (refreshed by every move); 0 puts them away.
+func arm(seconds: float) -> void:
+	hold_tool("sword" if seconds > 0.0 else "", seconds)
+	_show_shield(seconds > 0.0)
+
+
+func armed() -> bool:
+	return _tool_kind == "sword"
+
+
+func _show_shield(on: bool) -> void:
+	if not on:
+		if _shield:
+			_shield.queue_free()
+			_shield = null
+		return
+	if _shield:
+		return
+	var spec: Variant = Feel.get_value("tools", "shield")
+	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
+	if not (spec is Dictionary) or not ResourceLoader.exists(str(spec.model)) or skeleton.find_bone(str(spec.bone)) < 0:
+		return
+	var arm_bone := BoneAttachment3D.new()
+	arm_bone.name = "ShieldArm"
+	arm_bone.bone_name = str(spec.bone)
+	skeleton.add_child(arm_bone)
+	var model: Node3D = load(str(spec.model)).instantiate()
+	var box := AABB()
+	var first := true
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var piece: AABB = part.transform * part.get_aabb()
+		box = piece if first else box.merge(piece)
+		first = false
+	var s := float(spec.size) / maxf(maxf(box.size.x, box.size.y), 0.001)
+	var holder := Node3D.new()
+	holder.name = "Shield"
+	var turn: Array = spec.get("turn", [0, 0, 0])
+	var offset: Array = spec.get("offset", [0, 0, 0])
+	holder.rotation_degrees = Vector3(turn[0], turn[1], turn[2])
+	holder.position = Vector3(offset[0], offset[1], offset[2])
+	holder.add_child(model)
+	model.scale = Vector3.ONE * s
+	model.position = -box.get_center() * s
+	arm_bone.add_child(holder)
+	_shield = arm_bone
 
 
 ## C2: a tool (feel.json tools.<kind>) in the right hand while swinging.
@@ -143,16 +229,22 @@ static func tool_mesh(spec: Dictionary) -> Node3D:
 		var part: AABB = mesh.transform * mesh.get_aabb()
 		box = part if first else box.merge(part)
 		first = false
-	var s := float(spec.length) / maxf(box.size.x, 0.001)
+	# The tool's long axis: x (the C2 tools) or y (upright weapons like the sword).
+	var axis := 1 if str(spec.get("axis", "x")) == "y" else 0
+	var s := float(spec.length) / maxf(box.size[axis], 0.001)
 	var head := 1.0 if float(spec.head) >= 0.0 else -1.0
-	var butt_x := box.get_center().x - head * box.size.x * 0.5
-	var grip := Vector3(butt_x + head * box.size.x * float(spec.grip), box.get_center().y, box.get_center().z)
+	var butt := box.get_center()[axis] - head * box.size[axis] * 0.5
+	var grip := box.get_center()
+	grip[axis] = butt + head * box.size[axis] * float(spec.grip)
 	var holder := Node3D.new()
 	holder.name = "Tool"
 	var turn: Array = spec.get("turn", [0, 0, 0])
 	holder.rotation_degrees = Vector3(turn[0], turn[1], turn[2])
 	var align := Node3D.new()
-	align.rotation.z = PI * 0.5 * head
+	if axis == 0:
+		align.rotation.z = PI * 0.5 * head
+	elif head < 0.0:
+		align.rotation.z = PI
 	holder.add_child(align)
 	align.add_child(model)
 	model.scale = Vector3.ONE * s
@@ -166,6 +258,8 @@ func has_clip(clip: StringName) -> bool:
 
 ## Let go of a held action; locomotion takes over on the next update.
 func release_action() -> void:
+	if action == SWORD and combo:
+		combo.stop()
 	action = &""
 	if swing:
 		swing.stop()
@@ -222,6 +316,7 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 		_tool_left -= delta
 		if _tool_left <= 0.0:
 			hold_tool("")
+			_show_shield(false)
 	if action != &"":
 		_action_left -= delta
 		if _action_left > 0.0:
