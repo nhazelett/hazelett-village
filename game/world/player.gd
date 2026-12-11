@@ -130,7 +130,7 @@ func _physics_process(delta: float) -> void:
 	speed *= Movement.surface_speed(position)
 	velocity.x = heading.x * speed
 	velocity.z = heading.z * speed
-	var dodge_key := Input.is_action_just_pressed("dodge") or (in_combat and Input.is_action_just_pressed("jump"))
+	var dodge_key := Input.is_action_just_pressed("dodge") or (in_combat and Input.is_action_just_pressed("jump")) or shift_ctrl_dodge()
 	if controls_enabled and is_on_floor() and dodge_key and dodging == &"" and _clock >= _dodge_ready:
 		start_dodge(heading, Input.is_action_pressed("run"))
 	if _step_left > 0.0:
@@ -166,9 +166,18 @@ func _physics_process(delta: float) -> void:
 	_footfalls(is_on_floor())
 
 
+## Nick 2026-12-11: Shift+Ctrl dodges (a roll, since Shift is held), in either
+## press order. C still works. Ctrl alone stays free for lock-on (C4).
+static func shift_ctrl_dodge() -> bool:
+	return (Input.is_action_just_pressed("dodge_chord") and Input.is_action_pressed("run")) \
+		or (Input.is_action_just_pressed("run") and Input.is_action_pressed("dodge_chord"))
+
+
 ## C1: Space (or C) sidesteps; with Shift held it rolls. The direction is the
 ## one you're pressing, or straight back when you press nothing. A sidestep
 ## keeps you facing forward; a roll turns you into it.
+var _lift_tween: Tween
+
 func start_dodge(heading: Vector3, roll: bool) -> bool:
 	var kind := &"roll" if roll else &"sidestep"
 	if downed or dodging!=&"" or _clock<_dodge_ready or not heading.is_finite():
@@ -193,6 +202,17 @@ func start_dodge(heading: Vector3, roll: bool) -> bool:
 
 func show_dodge(kind: String) -> void:
 	$Settler.play_action(Feel.clip(kind),float(Feel.get_value(kind,"anim_seconds")))
+	# Nick 2026-12-11: dodges lift the body off the ground. Visual only, so the
+	# collision capsule and network position stay exactly where they were.
+	var lift := Feel.number(kind, "lift", 0.0)
+	var air := maxf(Feel.number(kind, "air_seconds", 0.3), 0.05)
+	if _lift_tween:
+		_lift_tween.kill()
+	$Settler.position.y = 0.0
+	if lift > 0.0:
+		_lift_tween = create_tween()
+		_lift_tween.tween_property($Settler, "position:y", lift, air * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_lift_tween.tween_property($Settler, "position:y", 0.0, air * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func cancel_dodge() -> void:
 	dodging = &""
