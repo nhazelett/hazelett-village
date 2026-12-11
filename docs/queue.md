@@ -23,12 +23,12 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
+| W2 Whisperwood, the place (area, entrance, mood, natural spawns, leash) | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| W2 Whisperwood, the place (area, entrance, mood, natural spawns, leash) | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) |
 | Foe animation clips (thornling, mossback) | Claude | (art; W1 falls back until they land) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 

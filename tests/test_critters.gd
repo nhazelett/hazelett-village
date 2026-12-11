@@ -8,6 +8,7 @@ const Combat = preload("res://network/combat_session.gd")
 const Store = preload("res://persistence/world_save.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Player = preload("res://world/player.tscn")
+const Areas = preload("res://world/world_areas.gd")
 
 var hits := []
 var tokens: Tokens
@@ -250,7 +251,8 @@ func test_every_authored_critter_is_outside_village_and_plots() -> void:
 	autofree(herd)
 	herd.net = game
 	herd.start(game._world,game.registry.critter_zones)
-	assert_eq(herd.brains.size(),22)
+	var villagers := 0
+	var residents := 0
 	assert_false(herd._in_wilds(Vector3.ZERO))
 	for plot in herd._plots:
 		var center := plot.get_center()
@@ -258,10 +260,110 @@ func test_every_authored_critter_is_outside_village_and_plots() -> void:
 	for boar: Brain in herd.brains.values():
 		assert_true(herd._in_wilds(boar.position))
 		assert_true(herd._valid_place(boar.position))
-		assert_false(boar.profile.get("foe",false))
+		if herd._resident(boar):
+			assert_true(Areas.inside(boar.position))
+			residents += 1
+		else:
+			assert_false(Areas.inside(boar.position))
+			assert_false(boar.profile.get("foe",false))
+			villagers += 1
+	assert_eq(villagers,22)
+	assert_eq(residents,int(Herd.W.population))
 	herd.start(game._world,[{"id":"no-foes","center":[-150.0,124.0],"radius":12.0,
 		"species":["thornling","mossback"]}])
 	assert_true(herd.brains.is_empty(),"Testing foes cannot be placed by an authored valley zone.")
+
+func test_whisperwood_has_a_safe_named_entrance_past_the_homesteads() -> void:
+	var registry := Registry.new()
+	assert_true(registry.load_layers())
+	var entry := Areas.point(Areas.whisperwood.entrance)
+	assert_eq(Areas.bounds.size,Vector2(120,120))
+	assert_gt(entry.length(),150.0)
+	assert_false(Areas.bounds.has_point(entry))
+	assert_true(Areas.foe_range(Vector3(entry.x,0,entry.y),Herd.W.entrance_leash))
+	var center := Areas.bounds.get_center()
+	assert_eq(registry.sector_at(Vector3(center.x,0,center.y)).name,"Whisperwood")
+	for row: Dictionary in Herd.Ground.plot_catalog.bounds:
+		for i in int(row.count):
+			var plot := (Vector2.RIGHT.rotated(TAU*i/float(row.count))*float(row.radius)).round()
+			var half := Vector2.ONE*float(row.side)*0.5
+			assert_false(Areas.bounds.intersects(Rect2(plot-half,half*2.0)))
+
+func test_resident_drops_target_and_walks_back_when_player_clears_the_entrance_leash() -> void:
+	var game := TestNet.new()
+	game._world = Store.new()
+	game.gathering = game._world.gathering
+	var herd := Herd.new()
+	autofree(herd)
+	herd.net = game
+	herd.world = game._world
+	var home := herd._ground(Vector3(-166,0,140))
+	var foe := herd._new_brain("gate-0","thornling","gate",home)
+	foe.position = herd._ground(Vector3(-158,0,140))
+	foe.target = 2
+	foe.health = 4
+	foe.enter("chase",0)
+	assert_true(herd.tokens.acquire(2,foe.id))
+	assert_false(Areas.foe_range(Vector3(-148,0,140),Herd.W.entrance_leash))
+	herd._tick_resident(foe,0.05,{})
+	assert_eq(foe.state,"return")
+	assert_eq(foe.target,0)
+	assert_false(herd.tokens.holders.has(2))
+	assert_gt(foe.position.x,home.x)
+	for i in 120:
+		if foe.state=="idle":
+			break
+		herd._now += 0.05
+		herd._tick_resident(foe,0.05,{})
+	assert_eq(foe.state,"idle")
+	assert_eq(foe.health,35.0)
+	assert_eq(foe.position,home)
+
+func test_area_events_are_edge_triggered_and_empty_woods_reset_inhabitants() -> void:
+	var path := "user://whisperwood-%d"%Time.get_ticks_usec()
+	var game := TestNet.new()
+	game._world = Store.new(path)
+	assert_true(game._world.open_world())
+	game.gathering = game._world.gathering
+	assert_true(game.registry.load_layers())
+	var herd := Herd.new()
+	autofree(herd)
+	herd.net = game
+	herd.start(game._world,game.registry.critter_zones)
+	var foe: Brain = herd.brains["whisperwood-gate-0"]
+	foe.health = 11.0
+	var body := Player.instantiate()
+	add_child_autofree(body)
+	body.stable_id = "local-1"
+	game._bodies[1] = body
+	game._motion[1] = {"position":Vector3.ZERO}
+	body.position = Vector3(-160,0,140)
+	herd._track_woods()
+	body.position = Vector3(-165,0,140)
+	herd._track_woods()
+	herd._now += float(Herd.W.empty_reset_seconds)+1.0
+	herd._track_woods()
+	assert_eq(foe.health,11.0,"An occupied wood keeps its encounter.")
+	body.position = Vector3(-160,0,140)
+	herd._track_woods()
+	herd._now += float(Herd.W.empty_reset_seconds)-0.1
+	herd._track_woods()
+	assert_eq(foe.health,11.0)
+	herd._now += 0.2
+	herd._track_woods()
+	assert_eq(foe.health,35.0)
+	assert_eq(foe.position,foe.home)
+	var verbs := []
+	for row in FileAccess.get_file_as_string(path.path_join("events.jsonl")).split("\n",false):
+		var event: Dictionary = JSON.parse_string(row)
+		if event.target==Areas.WHISPERWOOD:
+			assert_eq(event.actor,"local-1")
+			verbs.append(event.verb)
+	assert_eq(verbs,["area_entered","area_left"])
+	game._world.events.close()
+	for name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(name))
+	DirAccess.remove_absolute(path)
 
 func test_uphill_loot_uses_the_same_reach_for_guest_and_host() -> void:
 	var path := "user://critter-pickup-%d"%Time.get_ticks_usec()

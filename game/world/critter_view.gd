@@ -222,7 +222,7 @@ func _process(delta: float) -> void:
 	_bar.visible = opacity > 0
 	_bar.modulate.a = opacity
 	var running := state in ["flee","chase"]
-	var moving := running or state in ["wander", "circle"]
+	var moving := running or state in ["wander", "circle", "return"]
 	var reacting := _clock-_last_hit < _stagger
 	if not _animation or not _animation.has_animation(&"Hit"):
 		var hit_age := _clock-_last_hit

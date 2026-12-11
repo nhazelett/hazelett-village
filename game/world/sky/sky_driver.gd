@@ -17,6 +17,7 @@ var env: Environment
 var sun: DirectionalLight3D
 var material: ShaderMaterial
 var current := {}
+var clear_fog_begin := 38.0
 
 static func arc(t: float, rise: Vector3, height: float) -> Vector3:
 	# t 0 = rising, 0.5 = highest, 1 = setting on the far side.
@@ -85,6 +86,7 @@ func setup(environment: Environment, light: DirectionalLight3D) -> void:
 		env.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	if env:
 		env.background_energy_multiplier = 1.0
+		clear_fog_begin = env.fog_depth_begin
 
 func apply(target: Dictionary, delta: float, clock: float) -> void:
 	## Ease toward target so switches (dusk -> night) never pop.
@@ -121,4 +123,5 @@ func apply(target: Dictionary, delta: float, clock: float) -> void:
 		env.ambient_light_color = current.ambient
 		env.ambient_light_energy = current.ambient_energy
 		env.fog_light_color = current.fog
+		env.fog_depth_begin = current.get("fog_begin",clear_fog_begin)
 		env.fog_depth_end = current.fog_end

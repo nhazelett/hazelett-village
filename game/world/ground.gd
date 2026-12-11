@@ -1,6 +1,7 @@
 extends StaticBody3D
 
 const Valley = preload("res://world/valley.gd")
+const Areas = preload("res://world/world_areas.gd")
 const HALF_SIZE := Valley.HALF_SIZE
 const GRID := 2.0
 const TILE := 32 # cells per terrain tile
@@ -148,6 +149,19 @@ static func meadow() -> ShaderMaterial:
 	if _meadow == null:
 		_meadow = ShaderMaterial.new()
 		_meadow.shader = preload("res://world/sky/meadow.gdshader")
+		var trail := Areas.trail()
+		_meadow.set_shader_parameter("trail_count",trail.size())
+		var trail_box := Rect2(trail[0],Vector2.ZERO)
+		for p in trail:
+			trail_box = trail_box.expand(p)
+		trail_box = trail_box.grow(float(Areas.woods.path_width)+1.0)
+		_meadow.set_shader_parameter("trail_bounds",Vector4(trail_box.position.x,trail_box.position.y,trail_box.end.x,trail_box.end.y))
+		trail.resize(16)
+		_meadow.set_shader_parameter("trail_points",trail)
+		_meadow.set_shader_parameter("trail_width",Areas.woods.path_width)
+		_meadow.set_shader_parameter("wood_bounds",Vector4(Areas.bounds.position.x,Areas.bounds.position.y,Areas.bounds.end.x,Areas.bounds.end.y))
+		_meadow.set_shader_parameter("wood_edge",Areas.woods.forest.edge_blend)
+		_meadow.set_shader_parameter("wood_tint",Color(Areas.woods.forest.soil_tint))
 	return _meadow
 
 static func set_paths(points: PackedVector2Array) -> void:

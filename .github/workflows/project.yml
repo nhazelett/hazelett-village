@@ -150,6 +150,10 @@ jobs:
         run: |
           python3 tools/verify_whisperwood.py --output logs/whisperwood 2>&1 | tee logs/whisperwood.log
 
+      - name: Cross the Whisperwood entrance and verify the leash and respawn with four players
+        run: |
+          python3 tools/verify_whisperwood_place.py --output logs/whisperwood-place 2>&1 | tee logs/whisperwood-place.log
+
       - name: Render the first evening and verify the road hook, scene transitions and wagon collision
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/a6b-host"

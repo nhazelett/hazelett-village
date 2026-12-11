@@ -12,17 +12,21 @@ SPACING = 8
 
 
 
-def near_road(x, z, track):
+def near_road(x, z, track, width=3):
     for (ax, az), (bx, bz) in zip(track, track[1:]):
         dx, dz = bx - ax, bz - az
         t = max(0, min(1, ((x - ax)*dx + (z - az)*dz) / (dx*dx + dz*dz)))
-        if math.hypot(x - ax - t*dx, z - az - t*dz) < 3:
+        if math.hypot(x - ax - t*dx, z - az - t*dz) < width:
             return True
     return False
 
 
 def generate():
     track = json.loads((ROOT / "chains/bramble.json").read_text())["track"]
+    woods = json.loads((ROOT / "whisperwood.json").read_text())
+    west, north, east, south = next(area["bounds"] for area in json.loads(
+        (ROOT / "areas.json").read_text())["areas"] if area["id"] == "whisperwood")
+    forest = woods["forest"]
     rows = []
     for iz in range(-39, 40):
         for ix in range(-39, 40):
@@ -46,11 +50,32 @@ def generate():
                 kind = "fallen_stick"
             elif roll < pine_chance + .13:
                 kind = "loose_stone"
+            elif west < x < east and north < z < south and roll < forest["density"]:
+                kind = "pine"
             else:
                 continue
+            yaw = round(rng.uniform(-math.pi, math.pi), 3)
+            scale = rng.uniform(.78, 1.21)
+            variant = rng.randrange(3)
+            inset = min(x - west, east - x, z - north, south - z)
+            if inset > 0 and kind == "pine":
+                blend = min(1, inset / forest["edge_blend"])
+                scale *= 1 + (forest["pine_scale"] - 1)*blend
+            # Keep every existing site's identifier. Move path-side trunks and
+            # rocks to a shoulder so the trail remains walkable.
+            if kind in ("pine", "boulder") and near_road(x, z, woods["path"], woods["path_width"] + .8):
+                for offset in (3.5, -3.5, 6.0, -6.0):
+                    if not near_road(x, z + offset, woods["path"], woods["path_width"] + .8):
+                        z = round(z + offset, 2)
+                        break
+            if kind == "pine":
+                for sx, sz, *_ in woods["gateway"]["stones"]:
+                    gap = woods["gateway"]["tree_clearance"]
+                    if math.hypot(x - sx, z - sz) < gap:
+                        side = math.copysign(1, sz - woods["threshold"][1])
+                        z = round(sz + side * gap, 2)
             rows.append(dict(id=f"wild-{kind.replace('_','-')}-{ix+39:02}-{iz+39:02}", kind=kind,
-                             pos=[x, 0, z], yaw=round(rng.uniform(-math.pi, math.pi), 3),
-                             scale=round(rng.uniform(.78, 1.21), 3), variant=rng.randrange(3)))
+                             pos=[x, 0, z], yaw=yaw, scale=round(scale, 3), variant=variant))
     return rows
 
 

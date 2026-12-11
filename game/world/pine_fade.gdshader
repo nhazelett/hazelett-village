@@ -7,13 +7,19 @@ global uniform vec3 orbit_pivot;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float trunk_top = 1.4;
+uniform vec4 wood_bounds;
+uniform float wood_edge;
+uniform vec4 wood_tint;
 varying flat float coverage;
+varying flat float woods;
 varying float crown;
 
 void vertex() {
 	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	vec3 sight = orbit_pivot - eye;
 	vec3 base = MODEL_MATRIX[3].xyz;
+	vec2 inset = min(base.xz - wood_bounds.xy, wood_bounds.zw - base.xz);
+	woods = smoothstep(0.0, wood_edge, min(inset.x, inset.y));
 	float size = length(MODEL_MATRIX[1].xyz);
 	float t = clamp(dot(base.xz - eye.xz, sight.xz) / max(dot(sight.xz, sight.xz), 0.0001), 0.0, 1.0);
 	vec3 nearest = eye + t * sight;
@@ -37,6 +43,6 @@ void fragment() {
 	if (crown > 0.5 && coverage < (bayer[pixel.y * 4 + pixel.x] + 0.5) / 16.0) {
 		discard;
 	}
-	ALBEDO = texture(albedo_tex, UV).rgb * tint.rgb;
+	ALBEDO = texture(albedo_tex, UV).rgb * tint.rgb * mix(vec3(1.0), wood_tint.rgb, woods * 0.83);
 	ROUGHNESS = 1.0;
 }
