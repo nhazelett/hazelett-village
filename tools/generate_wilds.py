@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1] / "game/world/data"
 SPACING = 8
 
 
+
 def near_road(x, z, track):
     for (ax, az), (bx, bz) in zip(track, track[1:]):
         dx, dz = bx - ax, bz - az
@@ -55,7 +56,10 @@ def generate():
 
 def document():
     lines = [json.dumps(r, separators=(",", ":")) for r in generate()]
-    return '{"format":1,"objects":[\n' + ",\n".join(lines) + "\n]}\n"
+    critters = ROOT / "critters.json"
+    zones = json.loads(critters.read_text(encoding="utf-8"))["zones"] if critters.exists() else []
+    zones = json.dumps(zones, separators=(",", ":"))
+    return '{"format":1,"critter_zones":' + zones + ',"objects":[\n' + ",\n".join(lines) + "\n]}\n"
 
 
 if __name__ == "__main__":

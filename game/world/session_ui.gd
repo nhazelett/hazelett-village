@@ -401,8 +401,12 @@ func _combat_input(event: InputEvent, body) -> bool:
 		if evening_view and evening_view.talk.active:
 			evening_view.talk.end()
 		return not event.is_action_pressed("ui_cancel")
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_F10,KEY_F11]:
+		NetTransport.critters.debug_action(event.physical_keycode==KEY_F11)
+		return true
 	if event.is_action_pressed("gather_once"):
-		return NetTransport.combat.nearby_friend(body)!=0 or not NetTransport.combat.nearby_bag(body).is_empty()
+		return (NetTransport.combat.nearby_friend(body)!=0 or not NetTransport.combat.nearby_bag(body).is_empty()
+			or not NetTransport.critters.nearby_loot(body.position).is_empty())
 	return false
 
 func _set_paused(paused: bool) -> void:

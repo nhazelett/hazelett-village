@@ -1,4 +1,4 @@
-{"format":1,"objects":[
+{"format":1,"critter_zones":[{"id":"west-meadow","center":[-119,42],"radius":20,"species":["deer","deer","deer","stag","hare"]},{"id":"north-grass","center":[59,-134],"radius":20,"species":["deer","deer","hare","hare"]},{"id":"pinehollow","center":[-72,-106],"radius":17,"species":["boar","boar","hare"]},{"id":"south-bank","center":[119,95],"radius":19,"species":["boar","hare","deer"]},{"id":"old-ridge","center":[-170,-48],"radius":20,"species":["boar","hare","deer","stag"]},{"id":"east-bluff","center":[256,-30],"radius":20,"species":["hare","deer","boar"]}],"objects":[
 {"id":"wild-pine-00-00","kind":"pine","pos":[-309.44,0,-312.9],"yaw":-0.139,"scale":1.175,"variant":0},
 {"id":"wild-boulder-01-00","kind":"boulder","pos":[-301.68,0,-311.95],"yaw":0.206,"scale":0.964,"variant":1},
 {"id":"wild-pine-02-00","kind":"pine","pos":[-295.74,0,-314.06],"yaw":-2.761,"scale":1.127,"variant":0},

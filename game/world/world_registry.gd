@@ -2,10 +2,11 @@ extends RefCounted
 ## Resolves authored content and sparse player edits. All records use JSON-compatible values.
 const ROOT := "res://world/data"
 const CELL_METRES := 32
-const KINDS := ["pine", "boulder", "campfire", "crate", "fallen_stick", "loose_stone", "building"]
-const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open","builder","paid","up","supports","span","rise"]
+const KINDS := ["pine", "boulder", "campfire", "crate", "fallen_stick", "loose_stone", "building", "critter_loot"]
+const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open","builder","paid","up","supports","span","rise","loot"]
 const VERBS := {"add": "object_added", "change": "object_changed", "remove": "object_removed"}
 const Events = preload("res://persistence/event_log.gd")
+const CritterData = preload("res://world/critter_data.gd")
 
 const Fixtures = preload("res://world/fixture_sites.gd")
 var fixture_positions := {}
@@ -14,6 +15,7 @@ var town := {}
 var objects := {}       # Stable ID -> resolved placement, including its sector number.
 var changes := {}       # Sparse player layer, including dormant edits.
 var drop_ops: Array = [] # Ordered host-authored layer sent on admission.
+var critter_zones: Array = []
 var failure := ""
 var _spatial := {}
 const Build = preload("res://world/build_rules.gd")
@@ -126,6 +128,9 @@ static func _fields_ok(fields: Variant, full: bool) -> bool:
 			"variant":
 				if not _integer(value) or value < 0 or value > 2:
 					return false
+			"loot":
+				if not CritterData.valid_items(value):
+					return false
 			_:
 				return false
 	return true
@@ -156,13 +161,18 @@ func _bad(message: String) -> bool:
 	return false
 
 
-func _read_rows(path: String, key: String) -> Array:
+func _read_layer(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file:
 		var json := JSON.new()
-		if json.parse(file.get_as_text()) == OK and json.data is Dictionary:
-			if json.data.get("format") == 1 and json.data.get(key) is Array:
-				return json.data[key]
+		if json.parse(file.get_as_text()) == OK and json.data is Dictionary and json.data.get("format") == 1:
+			return json.data
+	return {}
+
+func _read_rows(path: String, key: String) -> Array:
+	var data := _read_layer(path)
+	if data.get(key) is Array:
+		return data[key]
 	_bad("Could not read %s from %s." % [key, path])
 	return []
 
@@ -192,6 +202,7 @@ func load_layers(root := ROOT, host_drops: Variant = null) -> bool:
 	_cells = next._cells
 	_authored = next._authored
 	drop_ops = next.drop_ops
+	critter_zones = next.critter_zones
 	objects = _authored.duplicate()
 	changes = {}
 	_reindex()
@@ -205,7 +216,11 @@ func _read_layers(root: String, host_drops: Variant) -> bool:
 		return false
 	var base := _read_rows(root.path_join("clearing.json"), "objects")
 	if root==ROOT or FileAccess.file_exists(root.path_join("wilds.json")):
-		base.append_array(_read_rows(root.path_join("wilds.json"), "objects"))
+		var wilds := _read_layer(root.path_join("wilds.json"))
+		if not wilds.get("objects") is Array or not wilds.get("critter_zones",[]) is Array:
+			return _bad("Could not read the wilds layer.")
+		base.append_array(wilds.objects)
+		critter_zones = wilds.get("critter_zones",[])
 		# Keep original sector numbers; outer cells have permanent row-major numbers.
 		for z in range(-10,11):
 			for x in range(-10,11):
@@ -270,6 +285,8 @@ func _resolve(table: Dictionary, id: Variant, edit: Dictionary) -> Variant:
 		return {}
 	var record: Dictionary = table.get(id, {"yaw":0.0, "scale":1.0, "variant":0}).duplicate()
 	record.merge(edit.fields, true)
+	if (record.kind == "critter_loot") != record.has("loot"):
+		return null
 	if record.kind == "building" and not record.has_all(["piece","level","paid","builder","open"]):
 		return null
 	if record.has("span") != record.has("rise") or (record.has("span") and record.get("piece") not in Build.RAILS):

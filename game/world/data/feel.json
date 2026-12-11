@@ -14,5 +14,6 @@
   "down_clips": ["move/Down1", "move/Down2", "move/Down3"],
   "testing_damage": 25, "testing_heavy_every": 3, "testing_floor": 1
  },
- "vitals_hud": {"fade_seconds": 0.2, "flash_seconds": 0.32}
+ "vitals_hud": {"fade_seconds": 0.2, "flash_seconds": 0.32},
+ "critters": {"max_attackers": 2}
 }

@@ -236,6 +236,49 @@ func apply(command: Dictionary) -> void:
 				extra.world_setting = panels.world_options.is_visible_in_tree()
 				extra.done_visible = panels.frame.get_global_rect().encloses(panels.settings.get_child(-1).get_global_rect())
 				panels.back()
+		"critters_enable":
+			Preferences.set_option("testing_unlocked",true)
+		"critter_find":
+			if seat==1:
+				var critters = NetTransport.critters
+				for model in critters.brains.values():
+					if model.species==command.species and model.zone==command.zone and model.health>0:
+						extra = {"id":model.id,"at":[model.position.x,model.position.z]}
+						for i in 12:
+							var direction := Vector3.FORWARD.rotated(Vector3.UP,TAU*i/12.0)
+							var from: Vector3 = critters._ground(model.position+direction*3.6)
+							if critters._valid_place(from):
+								extra.approach = [from.x,from.z]
+								break
+						break
+		"critter_key":
+			if seat==command.actor:
+				var key := InputEventKey.new()
+				key.physical_keycode = KEY_F11 if command.get("spawn",false) else KEY_F10
+				key.pressed = true
+				$Session._input(key)
+		"critter_read":
+			var model = NetTransport.critters.views.get(command.id)
+			if model:
+				var target = NetTransport._bodies.get(model.target)
+				extra = {"species":model.species,"state":model.state,"target":target.slot if target else 0,
+					"health":model.health,"hostile":model.is_in_group("hostile"),"critter":model.is_in_group("critter"),
+					"at":[model.position.x,model.position.z],"action":model.latest_action}
+			extra.loot = {}
+			for id: String in NetTransport.registry.objects:
+				var record: Dictionary = NetTransport.registry.objects[id]
+				if record.kind=="critter_loot":
+					extra.loot[id] = {"at":[record.pos[0],record.pos[2]],"items":record.loot}
+			if seat==1:
+				extra.carried = NetTransport.combat.world.carried.get("local-2",[])
+		"critter_hit":
+			if seat==1:
+				for player in NetTransport._bodies.values():
+					if player.slot==command.actor:
+						extra.hit = NetTransport.damage_critter(command.id,command.damage,player.peer_id,command.get("kind","heavy"))
+		"critter_take":
+			if seat==command.actor:
+				extra.took = NetTransport.critters.take_nearby(body)
 		"combat_f9":
 			if seat==command.actor:
 				var key := InputEventKey.new()
