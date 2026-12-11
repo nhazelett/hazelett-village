@@ -23,22 +23,23 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| C5 wild critters: fix the CI loot-pickup failure, then merge | Codex | [C5-wild-critters.md](tasks/C5-wild-critters.md) | `codex/c5-wild-critters`, PR #73 |
-| Process: queue, version stamping, F8 problem reports | Claude | [process.md](tasks/process.md) | `claude/process` |
+| C1 feel lab (F7 sliders + move picker) | Claude | [C1-feel-lab.md](milestones/C1-feel-lab.md) | `claude/feel-lab`, PR #75 |
+| C2 chopping and mining feel | Claude | (doc comes with the PR) | `claude/c2-gather-feel` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| C1 tuning + practice yard (walk/run/dodge feel) | Claude | docs/milestones/C1-movement.md |
-| C4 sword and shield, lock-on | Claude | (Claude writes it) |
-
-Claude adds the next Codex task as soon as C5 merges.
+| W1 Whisperwood foes: Thornling and Mossback | Codex | [W1-whisperwood-foes.md](tasks/W1-whisperwood-foes.md) |
+| Foe animation clips (thornling, mossback) | Claude | (art; W1 falls back until they land) |
+| C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| Process: queue, versions at merge, F8 reports | (no bump) | #74 |
+| C5 wild critters | v0.6.2 | #73 |
 | C5 art: hare, deer, stag, boar models | (art only) | #72 |
 | C3 health, stamina, getting back up | v0.6.1 | #71 |
 | C1 movement foundation | v0.6.0 | #70 |
