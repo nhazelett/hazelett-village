@@ -26,7 +26,6 @@ Claude moves rows to **Done** when it merges.
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
 | A25 Fix Bramble's banjo arms (Astra) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) | `codex/a25-banjo-arm` (#83) |
 | A24 Song map (Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) | `codex/a24-song-map` (#85) |
-| C4a Combo Studio (F6) | Claude | (PR #84) | `claude/combo-studio` |
 
 ## Up next
 
@@ -41,6 +40,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C4a Combo Studio (F6): tap the rhythm, pose each hit, play it back | v0.6.8 | #84 |
 | No clipping: arms, seats, fingers, held instruments, living motion | v0.6.7 | #82 |
 | W1 foe moves: Mossback clips, Thornling hops | v0.6.6 | #80 |
 | v0.6.3 playtest fixes: camera, F8 typing, brightness, fireflies, Shift+Ctrl dodge | v0.6.5 | #79 |
