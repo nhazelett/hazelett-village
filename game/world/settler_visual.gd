@@ -92,6 +92,7 @@ func hold_tool(kind: String, seconds := 0.0) -> void:
 	if skeleton.find_bone("RightHand") < 0:
 		return
 	var hand := BoneAttachment3D.new()
+	hand.name = "ToolHand"
 	hand.bone_name = "RightHand"
 	skeleton.add_child(hand)
 	_tool = hand

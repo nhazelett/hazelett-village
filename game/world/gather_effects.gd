@@ -125,7 +125,7 @@ static func recorded(key: String) -> Array:
 		return _recorded[key]
 	var found: Array = []
 	var name: String = SFX_KEYS.get(key, key)
-	for file in ResourceLoader.list_directory(SFX) if DirAccess.dir_exists_absolute(SFX) else PackedStringArray():
+	for file in ResourceLoader.list_directory(SFX):
 		if file.begins_with(name) and (file.ends_with(".ogg") or file.ends_with(".wav")):
 			found.append(load(SFX + file))
 	_recorded[key] = found
@@ -183,7 +183,7 @@ static func chips(parent: Node3D, at: Vector3, toward: Vector3, wood: bool, coun
 	burst.scale_amount_max = 1.5
 	burst.emitting = true
 	burst.finished.connect(burst.queue_free)
-	dust(parent, at, 0.5 if big else 0.25)
+	dust(parent, at, 1.1 if big else 0.55)
 
 
 static func dust(parent: Node3D, at: Vector3, size: float) -> void:
@@ -196,16 +196,15 @@ static func dust(parent: Node3D, at: Vector3, size: float) -> void:
 	puff.explosiveness = 0.9
 	puff.amount = 10
 	puff.lifetime = 1.1
-	var ball := SphereMesh.new()
-	ball.radius = size * 0.5
-	ball.height = size
-	ball.radial_segments = 6
-	ball.rings = 3
+	var ball := QuadMesh.new()
+	ball.size = Vector2.ONE * size
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.72, 0.66, 0.55, 0.35)
+	mat.albedo_color = Color(0.62, 0.55, 0.43, 0.22)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _soft_dot()
 	ball.material = mat
 	puff.mesh = ball
 	puff.direction = Vector3.UP
@@ -221,6 +220,25 @@ static func dust(parent: Node3D, at: Vector3, size: float) -> void:
 	puff.color_ramp = fade
 	puff.emitting = true
 	puff.finished.connect(puff.queue_free)
+
+
+static var _dot: Texture2D
+
+static func _soft_dot() -> Texture2D:
+	if _dot:
+		return _dot
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = fade
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 64
+	tex.height = 64
+	_dot = tex
+	return _dot
 
 
 static func swing(parent: Node3D, event: Dictionary) -> void:
