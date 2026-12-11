@@ -37,6 +37,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| W1 foe moves: Mossback clips, Thornling hops | v0.6.6 | #80 |
 | v0.6.3 playtest fixes: camera, F8 typing, brightness, fireflies, Shift+Ctrl dodge | v0.6.5 | #79 |
 | v0.6.3 playtest fixes (camera, F8 typing, dodge, brightness, fireflies, trees) | v0.6.5 | #79 |
 | W1 Whisperwood foes: Thornling and Mossback | v0.6.4 | #78 |
