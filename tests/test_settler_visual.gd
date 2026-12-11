@@ -40,7 +40,7 @@ func test_imported_clips_follow_motion_and_ground_contact() -> void:
 	for sample in [
 		[Vector3.ZERO, true, &"Idle"], [Vector3.RIGHT * 1.5, true, &"move/Walk"],
 		[Vector3.RIGHT * Movement.WALK, true, &"move/Jog"],
-		[Vector3.RIGHT * Movement.RUN, true, &"move/Sprint"], [Vector3.UP * Movement.JUMP, false, &"Jump"],
+		[Vector3.RIGHT * Movement.RUN, true, &"move/SprintB"], [Vector3.UP * Movement.JUMP, false, &"Jump"],
 		[Vector3.DOWN, false, &"Fall"], [Vector3.ZERO, true, &"Idle"]
 	]:
 		visual.update_motion(sample[0], sample[1])

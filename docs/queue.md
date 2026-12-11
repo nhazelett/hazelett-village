@@ -23,7 +23,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| C2 chopping and mining feel (round 2: two-handed swings) | Claude | [C2-gather-feel.md](milestones/C2-gather-feel.md) | `claude/c2-gather-feel`, PR #77 |
+| v0.6.3 playtest fixes (camera, F8 typing, brightness, fireflies) | Claude | (this list) | `claude/playtest-fixes` |
 
 ## Up next
 
@@ -37,6 +37,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C2 chopping and mining feel (two-handed swings) | v0.6.3 | #77 |
 | C1 feel lab (F7 sliders + move picker) | v0.6.3 (with C2) | #75 |
 | Process: queue, versions at merge, F8 reports | (no bump) | #74 |
 | C5 wild critters | v0.6.2 | #73 |

@@ -66,7 +66,7 @@ const SECTIONS := [
 	]],
 	["Camera", [
 		["camera", "distance", "Distance behind you (m)", 2.5, 9.0, 0.1],
-		["camera", "shoulder", "Over the shoulder (m)", -1.2, 1.2, 0.02],
+		["camera", "shoulder", "Over the shoulder (m)", -3.0, 3.0, 0.02],
 		["camera", "height", "Height (m)", 0.2, 1.4, 0.02],
 		["camera", "fov", "Field of view", 45.0, 95.0, 1.0],
 	]],
