@@ -39,8 +39,8 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "nodes": {
-"PATH:Armature/Skeleton3D": {
-"retarget/bone_map": Resource("res://characters/mixamo_humanoid.tres"),
+"PATH:SmartRigArmature/Skeleton3D": {
+"retarget/bone_map": Resource("res://characters/mixamo_fingers.tres"),
 "retarget/rest_fixer/fix_silhouette/enable": true
 }
 }
