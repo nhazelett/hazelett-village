@@ -20,6 +20,7 @@ class TestNet extends RefCounted:
 	var _bodies := {}
 	var _motion := {}
 	var _links := {}
+	var _local_peer := 1
 	var combat: Combat
 
 	func change_world_object(actor: String, id: String, edit: Dictionary) -> bool:
@@ -39,8 +40,129 @@ func _walk(at: Vector3, stride: Vector3) -> Vector3:
 	return at+stride
 
 
-func _hit(peer: int, amount: float, source: String, kind: String) -> void:
+func _hit(peer: int, amount: float, source: String, kind: String) -> bool:
 	hits.append([peer,amount,source,kind])
+	return true
+
+
+func _tick_foe(foe: Brain, now: float, people: Dictionary, strike: Callable = Callable()) -> void:
+	foe.tick(float(Data.rules.foes.tick_seconds),now,people,tokens,_walk,strike if strike.is_valid() else _hit)
+
+
+func _start_attack(foe: Brain, people: Dictionary, now := 1.0) -> void:
+	_tick_foe(foe,now,people)
+	_tick_foe(foe,now+float(Data.rules.behavior.alert_seconds),people)
+	_tick_foe(foe,now+float(Data.rules.behavior.alert_seconds)+0.1,people)
+
+
+func test_thornling_pursues_then_spends_a_token_to_lunge() -> void:
+	var thorn := Brain.new("thorn","thornling","",Vector3.ZERO)
+	var people := {2: Vector3.RIGHT*5}
+	_start_attack(thorn,people)
+	assert_eq(thorn.state,"chase")
+	assert_eq(thorn.target,2)
+	assert_gt(thorn.position.x,0.0)
+	assert_false(tokens.holders.has(2))
+	people[2] = Vector3.RIGHT*2
+	_tick_foe(thorn,2.0,people)
+	assert_eq(thorn.attack_id,"thornling_lunge")
+	assert_eq(thorn.attack_phase,"windup")
+	assert_eq(tokens.holders[2].keys(),["thorn"])
+	_tick_foe(thorn,thorn.phase_until,people)
+	var active_at := thorn.phase_since
+	for tick in 8:
+		_tick_foe(thorn,active_at+0.033*(tick+1),people)
+	assert_eq(hits,[[2,10.0,"thorn","light"]])
+
+
+func test_third_thornling_orbits_and_feints_without_attacking() -> void:
+	var actors: Array[Brain] = [
+		Brain.new("first","thornling","",Vector3.RIGHT*2),
+		Brain.new("second","thornling","",Vector3.LEFT*2),
+		Brain.new("third","thornling","",Vector3.BACK*3.5)]
+	var people := {2:Vector3.ZERO}
+	for foe in actors:
+		_start_attack(foe,people)
+	assert_eq(tokens.holders[2].size(),2)
+	var waiting := actors[2]
+	assert_eq(waiting.state,"circle")
+	assert_eq(waiting.action,"Feint")
+	assert_eq(waiting.attack_phase,"")
+	for step in 28:
+		_tick_foe(waiting,1.51+0.032*step,people)
+	assert_ne(waiting.position.x,0.0,"The waiting Thornling moved sideways.")
+	assert_between(waiting.position.length(),3.0,4.0)
+	assert_true(hits.is_empty())
+
+
+func test_gold_window_and_host_stagger_cancel_damage() -> void:
+	var herd := Herd.new()
+	autofree(herd)
+	herd.net = TestNet.new()
+	herd.world = Store.new()
+	tokens = herd.tokens
+	var thorn := Brain.new("thorn","thornling","",Vector3.ZERO)
+	herd.brains[thorn.id] = thorn
+	var people := {2:Vector3.RIGHT}
+	assert_false(herd.parry_window(thorn.id))
+	_start_attack(thorn,people)
+	assert_false(thorn.parry_window(thorn.phase_since + 0.01))
+	_tick_foe(thorn,thorn.phase_until,people)
+	herd.world.gathering.play_seconds = thorn.phase_since
+	assert_eq(thorn.attack_phase,"active")
+	assert_true(herd.parry_window(thorn.id))
+	assert_false(thorn.parry_window(thorn.phase_until))
+	var scheduled_strike := thorn.strike_at
+	assert_true(herd.stagger_critter(thorn.id,0.75))
+	assert_eq(thorn.action,"Hit")
+	assert_eq(thorn.state,"recover")
+	assert_eq(thorn.attack_phase,"")
+	assert_false(tokens.holders.has(2))
+	assert_false(herd.parry_window(thorn.id))
+	_tick_foe(thorn,scheduled_strike+0.01,people)
+	assert_true(hits.is_empty())
+
+
+func test_red_mossback_slam_hits_all_in_range_except_dodge_safe_player() -> void:
+	var mossback := Brain.new("mossback","mossback","",Vector3.ZERO)
+	mossback._next_attack = int(mossback.profile.heavy_every)-1
+	var people := {2:Vector3.RIGHT,3:Vector3.BACK*2,4:Vector3.LEFT*3,5:Vector3.FORWARD*4}
+	var game := TestNet.new()
+	var path := "user://slam-%d"%Time.get_ticks_usec()
+	game._world = Store.new(path)
+	assert_true(game._world.open_world())
+	var combat := Combat.new()
+	autofree(combat)
+	combat.net = game
+	combat.world = game._world.combat
+	for peer: int in people:
+		var body := Player.instantiate()
+		add_child_autofree(body)
+		body.stable_id = "slam-%d"%peer
+		game._bodies[peer] = body
+		game._motion[peer] = {"position":people[peer]}
+	assert_true(game._bodies[3].start_dodge(Vector3.FORWARD,false))
+	_start_attack(mossback,people)
+	assert_eq(mossback.attack_id,"mossback_slam")
+	assert_false(mossback.parry_window(mossback.phase_since))
+	_tick_foe(mossback,mossback.phase_until,people,combat.apply_hit)
+	assert_eq(mossback.attack_phase,"active")
+	assert_false(mossback.parry_window(mossback.phase_since + 0.01))
+	var attack_rows := []
+	mossback.report_attack = func(_body, outcomes, _result): attack_rows.append(outcomes)
+	_tick_foe(mossback,mossback.strike_at,people,combat.apply_hit)
+	_tick_foe(mossback,mossback.phase_until,people,combat.apply_hit)
+	assert_eq(combat.get_vitals(2).health,71.0)
+	assert_eq(combat.get_vitals(3).health,100.0)
+	assert_eq(combat.get_vitals(4).health,71.0)
+	assert_eq(combat.get_vitals(5).health,100.0)
+	assert_eq(attack_rows,[{2:"hit",3:"dodged",4:"hit"}])
+	assert_eq(mossback.attack_phase,"recover")
+	assert_false(mossback.parry_window(mossback.phase_since + 0.01))
+	game._world.events.close()
+	for name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(name))
+	DirAccess.remove_absolute(path)
 
 
 func test_hare_flees_when_a_nearby_player_approaches() -> void:
@@ -136,6 +258,10 @@ func test_every_authored_critter_is_outside_village_and_plots() -> void:
 	for boar: Brain in herd.brains.values():
 		assert_true(herd._in_wilds(boar.position))
 		assert_true(herd._valid_place(boar.position))
+		assert_false(boar.profile.get("foe",false))
+	herd.start(game._world,[{"id":"no-foes","center":[-150.0,124.0],"radius":12.0,
+		"species":["thornling","mossback"]}])
+	assert_true(herd.brains.is_empty(),"Testing foes cannot be placed by an authored valley zone.")
 
 func test_uphill_loot_uses_the_same_reach_for_guest_and_host() -> void:
 	var path := "user://critter-pickup-%d"%Time.get_ticks_usec()

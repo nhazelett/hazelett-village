@@ -3,12 +3,14 @@ extends RefCounted
 const Feel = preload("res://world/feel.gd")
 var holders := {}
 
-func acquire(target: int, id: String) -> bool:
+func available(target: int, id: String) -> bool:
 	var group: Dictionary = holders.get(target,{})
-	if group.has(id):
-		return true
-	if group.size() >= int(Feel.get_value("critters","max_attackers")):
+	return group.has(id) or group.size() < int(Feel.get_value("critters","max_attackers"))
+
+func acquire(target: int, id: String) -> bool:
+	if not available(target,id):
 		return false
+	var group: Dictionary = holders.get(target,{})
 	group[id] = true
 	holders[target] = group
 	return true

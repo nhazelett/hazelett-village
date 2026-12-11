@@ -25,12 +25,12 @@ Claude moves rows to **Done** when it merges.
 | --- | --- | --- | --- |
 | C1 feel lab (F7 sliders + move picker) | Claude | [C1-feel-lab.md](milestones/C1-feel-lab.md) | `claude/feel-lab`, PR #75 |
 | C2 chopping and mining feel | Claude | (doc comes with the PR) | `claude/c2-gather-feel` |
+| W1 Whisperwood foes: Thornling and Mossback | Codex | [W1-whisperwood-foes.md](tasks/W1-whisperwood-foes.md) | `codex/w1-whisperwood` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| W1 Whisperwood foes: Thornling and Mossback | Codex | [W1-whisperwood-foes.md](tasks/W1-whisperwood-foes.md) |
 | Foe animation clips (thornling, mossback) | Claude | (art; W1 falls back until they land) |
 | C4 sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
 

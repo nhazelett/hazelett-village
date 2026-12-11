@@ -50,6 +50,18 @@ const SECTIONS := [
 		["health", "down_seconds", "Fall length (s)", 0.8, 5.0, 0.1],
 		["health", "get_up_seconds", "Getting up length (s)", 0.8, 6.0, 0.1],
 	]],
+	["Whisperwood foes", [
+		["thornling_lunge", "windup", "Lunge scratch wind-up (s)", 0.2, 1.8, 0.02],
+		["thornling_lunge", "recovery", "Lunge scratch recovery (s)", 0.24, 2.4, 0.02],
+		["thornling_lunge", "lunge", "Lunge scratch distance (m)", 0.4, 3.0, 0.05],
+		["thornling_spin", "windup", "Thorn spin wind-up (s)", 0.2, 1.8, 0.02],
+		["thornling_spin", "recovery", "Thorn spin recovery (s)", 0.24, 2.4, 0.02],
+		["mossback_swipe", "windup", "Arm swipe wind-up (s)", 0.2, 1.8, 0.02],
+		["mossback_swipe", "recovery", "Arm swipe recovery (s)", 0.24, 2.4, 0.02],
+		["mossback_slam", "windup", "Ground slam wind-up (s)", 0.2, 1.8, 0.02],
+		["mossback_slam", "recovery", "Ground slam recovery (s)", 0.24, 2.4, 0.02],
+		["mossback_slam", "radius", "Ground slam radius (m)", 1.5, 5.0, 0.05],
+	]],
 	["Camera", [
 		["camera", "distance", "Distance behind you (m)", 2.5, 9.0, 0.1],
 		["camera", "shoulder", "Over the shoulder (m)", -1.2, 1.2, 0.02],

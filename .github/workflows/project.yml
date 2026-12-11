@@ -146,6 +146,10 @@ jobs:
         run: |
           python3 tools/verify_critters.py --players 4 --output logs/wild-critters 2>&1 | tee logs/wild-critters.log
 
+      - name: Synchronize Whisperwood attacks with four players and reload
+        run: |
+          python3 tools/verify_whisperwood.py --output logs/whisperwood 2>&1 | tee logs/whisperwood.log
+
       - name: Render the first evening and verify the road hook, scene transitions and wagon collision
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/a6b-host"

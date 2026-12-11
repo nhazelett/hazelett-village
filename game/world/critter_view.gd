@@ -3,7 +3,10 @@ extends Node3D
 const Data = preload("res://world/critter_data.gd")
 const Poses = preload("res://network/pose_buffer.gd")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
+const Ground = preload("res://world/ground.gd")
+const FoeGlow = preload("res://world/foe_glow.gdshader")
 static var P: Dictionary = Data.rules.presentation
+static var TELL: Dictionary = Data.rules.foes.tell
 
 var critter_id: String
 var species: String
@@ -11,6 +14,14 @@ var state := "idle"
 var target := 0
 var health := 0.0
 var latest_action := ""
+var attack_id := ""
+var attack_phase := ""
+var telegraph_kind := ""
+var variant_path := ""
+var _phase_at := 0.0
+var _phase_duration := 0.0
+var _impact := 0.0
+var _radius := 0.0
 var _action_serial := -1
 var _profile: Dictionary
 var _sample := Poses.new()
@@ -19,6 +30,12 @@ var _model_mount: Node3D
 var _legs: Array[Node3D] = []
 var _neck: Array[Node3D] = []
 var _materials: Array[StandardMaterial3D] = []
+var _meshes: Array[Node] = []
+var _glow: ShaderMaterial
+var _slam_ring: MeshInstance3D
+var _ring_material: StandardMaterial3D
+var _ring_center := Vector3.INF
+var _ring_radius := 0.0
 var _animation: AnimationPlayer
 var _bar: Sprite3D
 var _state_at := 0.0
@@ -52,12 +69,12 @@ func configure(animal: String) -> void:
 	species = animal
 	_profile = Data.rules.species[animal]
 	_sample.delay_ms = int(Data.rules.ticks.interpolation_ms)
+	variant_path = Data.model_path(species, critter_id)
 	add_child(_visual)
 	add_to_group("critter")
 	if DisplayServer.get_name() == "headless":
 		return
-	var path := "res://art/meshy/animals/%s.glb" % _profile.animal
-	var original := load(path) as PackedScene if ResourceLoader.exists(path,"PackedScene") else null
+	var original := load(variant_path) as PackedScene if ResourceLoader.exists(variant_path,"PackedScene") else null
 	if original:
 		var body := Meshy.fit(original,_profile.height)
 		_visual.add_child(body)
@@ -68,6 +85,13 @@ func configure(animal: String) -> void:
 		_own_materials(body)
 	else:
 		_placeholder()
+	if _profile.get("foe", false):
+		_meshes = _visual.find_children("*", "MeshInstance3D", true, false)
+		_glow = ShaderMaterial.new()
+		_glow.shader = FoeGlow
+		_glow.set_shader_parameter("rim_power",TELL.rim_power)
+		if species == "mossback":
+			_make_slam_ring()
 	_bar = Sprite3D.new()
 	_bar.pixel_size = P.bar_pixel_size
 	_bar.position.y = float(_profile.height)+float(P.bar_margin)
@@ -127,7 +151,16 @@ func update_state(stamp: int, row: Dictionary) -> void:
 	_state_at = _clock-float(row.age)
 	_last_hit = _clock-float(row.hurt_age)
 	_stagger = row.stagger
-	var hostile := target != 0 and state in ["chase","attack"]
+	attack_id = row.get("attack_id", "")
+	attack_phase = row.get("phase", "")
+	_phase_at = _clock - float(row.get("phase_age", 0.0))
+	_phase_duration = row.get("phase_duration", 0.0)
+	_impact = row.get("impact", 0.0)
+	_radius = row.get("radius", 0.0)
+	telegraph_kind = ""
+	if attack_phase in ["windup", "active"]:
+		telegraph_kind = "gold" if row.parry else "red"
+	var hostile: bool = (_profile.get("foe", false) and health > 0) or (target != 0 and state in ["chase","attack"])
 	if hostile and not is_in_group("hostile"):
 		add_to_group("hostile")
 	elif not hostile and is_in_group("hostile"):
@@ -140,10 +173,10 @@ func update_state(stamp: int, row: Dictionary) -> void:
 	if _action_serial != int(row.serial):
 		_action_serial = int(row.serial)
 		latest_action = row.action
-		if latest_action == "Hit" and row.hurt_age < float(Data.rules.behavior.heavy_stagger_seconds):
+		if latest_action == "Hit" and attack_phase.is_empty() and row.hurt_age < float(Data.rules.behavior.heavy_stagger_seconds):
 			_play("Hit",true)
-		elif latest_action == "Attack" and state == "attack":
-			_play("Attack",true)
+		elif latest_action in ["Attack", "AttackHeavy"] and state == "attack":
+			_play(latest_action,true)
 		elif latest_action == "Die" and state == "dead":
 			_play("Die",true)
 
@@ -180,6 +213,8 @@ func _process(delta: float) -> void:
 	if state == "dead":
 		_bar.hide()
 		_visual.rotation.x = 0.0
+		if _glow:
+			_draw_tell()
 		_ground_model()
 		_draw_death()
 		return
@@ -187,7 +222,7 @@ func _process(delta: float) -> void:
 	_bar.visible = opacity > 0
 	_bar.modulate.a = opacity
 	var running := state in ["flee","chase"]
-	var moving := running or state == "wander"
+	var moving := running or state in ["wander", "circle"]
 	var reacting := _clock-_last_hit < _stagger
 	if not _animation or not _animation.has_animation(&"Hit"):
 		var hit_age := _clock-_last_hit
@@ -203,7 +238,12 @@ func _process(delta: float) -> void:
 				idle_clip = &"Graze"
 			elif state == "alert" and _animation.has_animation(&"Alert"):
 				idle_clip = &"Alert"
-			if _animation.assigned_animation != idle_clip:
+			if _glow and not _animation.has_animation(idle_clip):
+				if moving and _animation.has_animation(&"Walking"):
+					idle_clip = &"Walking"
+				elif _animation.is_playing():
+					_animation.pause()
+			if _animation.assigned_animation != idle_clip or (_glow and not _animation.is_playing()):
 				_play(idle_clip)
 		_ground_model()
 	else:
@@ -213,6 +253,73 @@ func _process(delta: float) -> void:
 			_legs[index].rotation.x = sin(_clock*speed+index*PI)*stride if moving else 0.0
 		for piece in _neck:
 			piece.rotation.x = deg_to_rad(P.graze_degrees) if state == "graze" else 0.0
+	if _glow:
+		_draw_tell()
+
+func _make_slam_ring() -> void:
+	_slam_ring = MeshInstance3D.new()
+	_slam_ring.top_level = true
+	_slam_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring_material = StandardMaterial3D.new()
+	_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_slam_ring.material_override = _ring_material
+	_slam_ring.hide()
+	add_child(_slam_ring)
+	_slam_ring.global_transform = Transform3D.IDENTITY
+
+func _draw_slam_ring(strength: float) -> void:
+	if not _ring_center.is_equal_approx(position) or not is_equal_approx(_ring_radius,_radius):
+		_ring_center = position
+		_ring_radius = _radius
+		var mesh := ImmediateMesh.new()
+		mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		var segments := int(TELL.ring_segments)
+		for i in range(segments+1):
+			var radial := Vector3.BACK.rotated(Vector3.UP,TAU*i/segments)
+			for range_m: float in [_radius-float(TELL.ring_width),_radius]:
+				var point := _ring_center+radial*range_m
+				point.y = Ground.height_at(point.x,point.z)+float(TELL.ring_lift)
+				mesh.surface_add_vertex(point)
+		mesh.surface_end()
+		_slam_ring.mesh = mesh
+	var color := Color(TELL.red)
+	color.a = strength
+	_ring_material.albedo_color = color
+
+func _draw_tell() -> void:
+	var power := 0.0
+	var lean := 0.0
+	var thrust := 0.0
+	var phase_age := maxf(0.0, _clock - _phase_at)
+	if attack_phase == "windup":
+		lean = smoothstep(0.0, 1.0, clampf(phase_age / _phase_duration, 0.0, 1.0))
+		power = lerpf(float(TELL.minimum), float(TELL.maximum), lean)
+	elif attack_phase == "active":
+		var since_impact := phase_age - _phase_duration * _impact
+		if since_impact < 0.0:
+			power = float(TELL.maximum)
+			lean = clampf(-since_impact / (_phase_duration * _impact), 0.0, 1.0)
+		else:
+			thrust = 1.0 - clampf(since_impact / float(TELL.flash_seconds), 0.0, 1.0)
+			power = float(TELL.flash) * thrust
+	if not telegraph_kind.is_empty():
+		_glow.set_shader_parameter("tint",Color(TELL[telegraph_kind]))
+		_glow.set_shader_parameter("strength",power)
+	for mesh: MeshInstance3D in _meshes:
+		mesh.material_overlay = _glow if power > 0.0 else null
+	var strike_clip := &"Attack" if telegraph_kind == "gold" else &"AttackHeavy"
+	if not _animation or not _animation.has_animation(strike_clip):
+		if lean > 0.0 or thrust > 0.0:
+			_visual.rotation.x = deg_to_rad(float(TELL.lean_degrees)) * (thrust - lean)
+		_visual.scale.y = 1.0 - float(TELL.squash) * lean
+		if state != "dead":
+			_visual.position.z = float(TELL.follow_through) * thrust
+	if _slam_ring:
+		_slam_ring.visible = _radius > 0.0 and thrust > 0.0
+		if _slam_ring.visible:
+			_draw_slam_ring(thrust)
 
 func _ground_model() -> void:
 	if not _model_mount or not _animation:

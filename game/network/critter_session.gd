@@ -1,5 +1,8 @@
 extends Node
 
+signal testing_notice(message: String, seconds: float)
+signal foe_phase_changed(id: String, attack: String, phase: String, target: int, glow: String)
+
 const Data = preload("res://world/critter_data.gd")
 const Brain = preload("res://world/critter_brain.gd")
 const Tokens = preload("res://world/critter_tokens.gd")
@@ -19,6 +22,7 @@ var tokens := Tokens.new()
 var _zones := {}
 var _plots: Array[Rect2] = []
 var _test_hits := {}
+var _test_cycle := {}
 var _root: Node3D
 var _sent_revisions := {}
 var _sent_poses := {}
@@ -47,6 +51,7 @@ func reset() -> void:
 	_sent_poses.clear()
 	_spawn_waits.clear()
 	_test_hits.clear()
+	_test_cycle.clear()
 	for id: String in views.keys():
 		_remove_view(id)
 
@@ -63,11 +68,13 @@ func start(save, zones: Array) -> void:
 	for zone: Dictionary in zones:
 		_zones[zone.id] = zone
 		for index in zone.species.size():
+			if Data.rules.species[zone.species[index]].get("foe",false):
+				continue
 			if brains.size() >= int(Data.rules.limits.population):
 				break
 			var id := "%s-%d" % [zone.id,index]
 			var row: Dictionary = world.critters.get(id,{})
-			if row.is_empty():
+			if row.is_empty() or Data.rules.species[row.species].get("foe",false):
 				_spawn_slot(id,zone,index)
 			else:
 				var brain := _new_brain(id,row.species,zone.id,Data.point(row.at))
@@ -82,6 +89,8 @@ func start(save, zones: Array) -> void:
 
 func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain:
 	var body := Brain.new(id,species,zone,at)
+	if body.profile.get("foe",false):
+		body.report_attack = _report_foe_attack
 	body.until += _now
 	body.last_tick = _now
 	brains[id] = body
@@ -90,7 +99,9 @@ func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain
 	return body
 
 func _spawn_slot(id: String, zone: Dictionary, index: int) -> void:
-	if brains.has(id) or brains.size() < int(Data.rules.limits.population):
+	if Data.rules.species[zone.species[index]].get("foe",false):
+		return
+	if brains.has(id) or brains.size()-_debug_count() < int(Data.rules.limits.population):
 		var center := Vector3(zone.center[0],0,zone.center[1])
 		for attempt in int(Data.rules.limits.spawn_attempts):
 			var heading := Vector3.FORWARD.rotated(Vector3.UP,_rng.randf_range(-PI,PI))
@@ -169,6 +180,8 @@ func _physics_process(_delta: float) -> void:
 			_spawn_waits.erase(id)
 			_spawn_slot(id,wait.zone,wait.index)
 	var people := _player_positions()
+	var wild_people: Variant = null
+	var phase_changed := false
 	for body: Brain in brains.values():
 		if body.health <= 0:
 			_update_dead(body)
@@ -176,16 +189,29 @@ func _physics_process(_delta: float) -> void:
 		if _now < body.next_tick:
 			continue
 		var near := Brain.nearest(body.position,people,ticks.near_range)
-		var interval: float = ticks.near_seconds if near != 0 else ticks.far_seconds
+		var foe: bool = body.profile.get("foe",false)
+		var interval: float = ticks.far_seconds
+		if near != 0:
+			interval = Data.rules.foes.tick_seconds if foe else ticks.near_seconds
 		body.next_tick = _now+interval
 		var delta := minf(_now-body.last_tick,interval)
 		body.last_tick = _now
+		var phase := body.attack_phase
 		if near == 0 and Brain.nearest(body.position,people,ticks.sleep_range) == 0:
 			body.suspend(tokens,_now)
+		elif foe:
+			if wild_people == null:
+				wild_people = {}
+				for peer: int in people:
+					if _in_wilds(people[peer]):
+						wild_people[peer] = people[peer]
+			body.tick(delta,_now,wild_people,tokens,_advance,net.apply_hit)
 		else:
 			body.tick(delta,_now,people,tokens,_advance,net.apply_hit)
-	if _now >= _send_at:
-		_send_at = _now+float(ticks.snapshot_seconds)
+		phase_changed = phase_changed or phase != body.attack_phase
+	if phase_changed or _now >= _send_at:
+		if _now >= _send_at:
+			_send_at = _now+float(ticks.snapshot_seconds)
 		_publish()
 
 func _decay_seconds() -> float:
@@ -228,16 +254,43 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 	if body.health <= 0:
 		var wait: Array = Data.rules.death.respawn_seconds
 		body.respawn_at = _now+_rng.randf_range(wait[0],wait[1])
-		var loot_id := "loot-"+Crypto.new().generate_random_bytes(12).hex_encode()
-		var loot: Array = net.registry.critter_loot_tables.get(body.species,Data.loot[body.species])
-		var placed: bool = net.change_world_object(actor,loot_id,
-			{"op":"add","fields":{"kind":"critter_loot","pos":Data.coords(_loot_position(body)),"loot":loot}})
+		var loot_id := ""
+		var loot: Array = net.registry.critter_loot_tables.get(body.species,Data.loot.get(body.species,[]))
+		if not loot.is_empty():
+			var candidate := "loot-"+Crypto.new().generate_random_bytes(12).hex_encode()
+			if net.change_world_object(actor,candidate,
+				{"op":"add","fields":{"kind":"critter_loot","pos":Data.coords(_loot_position(body)),"loot":loot}}):
+				loot_id = candidate
 		world.events.append(actor,"critter_killed",id,location,
-			{"species":body.species,"sector":sector,"loot":loot_id if placed else ""})
+			{"species":body.species,"sector":sector,"loot":loot_id})
 		capture()
 		world.save("critter killed")
 	_publish()
 	return true
+
+func parry_window(id: String) -> bool:
+	return world != null and brains.has(id) and brains[id].parry_window(world.gathering.play_seconds)
+
+func stagger_critter(id: String, seconds: float) -> bool:
+	if not world or not brains.has(id) or brains[id].health <= 0.0 or not is_finite(seconds) or seconds <= 0.0:
+		return false
+	_now = world.gathering.play_seconds
+	brains[id].stagger(seconds,_now,tokens)
+	_publish()
+	return true
+
+func _report_foe_attack(body: Brain, outcomes: Dictionary, resolution: String) -> void:
+	var targets := {}
+	for peer: int in outcomes:
+		if net._bodies.has(peer):
+			targets[net._bodies[peer].stable_id] = outcomes[peer]
+	var target := ""
+	if net._bodies.has(body.target):
+		target = net._bodies[body.target].stable_id
+	var result := str(targets.get(target,"missed")) if resolution == "resolved" else resolution
+	world.events.append(body.id,"foe_attack",target,Data.coords(body.position),{
+		"attack":body.attack_id,"kind":body.attack.kind,"result":result,"targets":targets,
+		"sector":net.registry.sector_at(body.position).get("number",1)})
 
 func _loot_position(body: Brain) -> Vector3:
 	var offset := Vector3.RIGHT.rotated(Vector3.UP,body.yaw)*float(Data.rules.death.loot_offset)
@@ -248,10 +301,15 @@ func _loot_position(body: Brain) -> Vector3:
 	return body.position
 
 func _metadata(body: Brain) -> Dictionary:
-	return {"species":body.species,"at":body.position,"yaw":body.yaw,"state":body.state,"target":body.target,
+	var row := {"species":body.species,"at":body.position,"yaw":body.yaw,"state":body.state,"target":body.target,
 		"age":_now-body.since,"health":body.health,"hurt_age":_now-body.last_hit,
 		"stagger":maxf(0.0,body.stagger_until-body.last_hit) if is_finite(body.last_hit) else 0.0,
 		"action":body.action,"serial":body.action_serial}
+	if not body.attack_phase.is_empty():
+		row.merge({"attack_id":body.attack_id,"phase":body.attack_phase,
+			"phase_age":maxf(0.0,_now-body.phase_since),"phase_duration":body.phase_until-body.phase_since,
+			"parry":body.attack.parry,"impact":body.attack.impact,"radius":body.attack.get("radius",0.0)})
+	return row
 
 func sync_peer(peer: int) -> void:
 	var rows := {}
@@ -303,7 +361,11 @@ func receive_states(stamp: int, rows: Dictionary) -> void:
 				model.configure(row.species)
 				_root.add_child(model)
 				views[id] = model
-			views[id].update_state(stamp,row)
+			var model := views[id]
+			var previous := model.attack_phase
+			model.update_state(stamp,row)
+			if model.attack_phase != previous and not model.attack_phase.is_empty():
+				foe_phase_changed.emit(id,model.attack_id,model.attack_phase,model.target,model.telegraph_kind)
 
 @rpc("authority","call_remote","unreliable_ordered",2)
 func receive_poses(stamp: int, poses: Dictionary) -> void:
@@ -323,6 +385,7 @@ func _remove_view(id: String) -> void:
 
 func clear_peer(peer: int) -> void:
 	_test_hits.erase(peer)
+	_test_cycle.erase(peer)
 
 func debug_action(spawn: bool) -> void:
 	if not Preferences.testing_enabled():
@@ -343,13 +406,7 @@ func _debug(peer: int, spawn: bool) -> void:
 	var test: Dictionary = Data.rules.testing
 	var at := _player_feet(peer)
 	if spawn:
-		var yaw: float = net._bodies[peer].rotation.y if peer == SERVER else net._motion[peer].yaw
-		var point := _ground(at+Vector3.FORWARD.rotated(Vector3.UP,yaw)*float(test.boar_distance))
-		if brains.size() < int(Data.rules.limits.population) and _valid_place(point) and _clear_of_critters(point,""):
-			var id := "test-"+Crypto.new().generate_random_bytes(8).hex_encode()
-			_new_brain(id,"boar","",point)
-			world.events.append(net._bodies[peer].stable_id,"critter_spawned",id,Data.coords(point),
-				{"species":"boar","testing":true,"sector":net.registry.sector_at(point).get("number",1)})
+		_spawn_testing(peer,at,test)
 		return
 	var closest: Brain
 	var range_m: float = test.reach
@@ -362,6 +419,58 @@ func _debug(peer: int, spawn: bool) -> void:
 		var presses := int(_test_hits.get(peer,0))+1
 		_test_hits[peer] = presses
 		damage(closest.id,test.damage,peer,"heavy" if presses%int(test.heavy_every) == 0 else "light")
+
+func _debug_count() -> int:
+	var count := 0
+	for body: Brain in brains.values():
+		if body.zone.is_empty():
+			count += 1
+	return count
+
+func _spawn_testing(peer: int, at: Vector3, test: Dictionary) -> void:
+	var index: int = _test_cycle.get(peer,0)
+	var choice: Dictionary = test.cycle[index]
+	var count := int(test.foe_group_size) if choice.species=="thornling" else 1
+	if _debug_count()+count > int(test.extra_capacity):
+		_send_testing_notice(peer,"Finish the current practice encounters before spawning more.")
+		return
+	var yaw: float = net._bodies[peer].rotation.y if peer == SERVER else net._motion[peer].yaw
+	var forward := Vector3.FORWARD.rotated(Vector3.UP,yaw)
+	var right := Vector3.RIGHT.rotated(Vector3.UP,yaw)
+	var ahead := at+forward*float(test.boar_distance)
+	for offset: Array in test.search_offsets:
+		var center := ahead+right*float(offset[0])+forward*float(offset[1])
+		var positions: Array[Vector3] = []
+		for member in count:
+			var spread := Vector3.ZERO
+			if count > 1:
+				spread = right.rotated(Vector3.UP,TAU*member/count)*float(test.foe_group_spacing)
+			var point := _ground(center+spread)
+			if not _valid_place(point) or not _clear_of_critters(point,""):
+				break
+			positions.append(point)
+		if positions.size() != count:
+			continue
+		for point in positions:
+			var id := "test-"+Crypto.new().generate_random_bytes(8).hex_encode()
+			_new_brain(id,choice.species,"",point)
+			world.events.append(net._bodies[peer].stable_id,"critter_spawned",id,Data.coords(point),
+				{"species":choice.species,"testing":true,"sector":net.registry.sector_at(point).get("number",1)})
+		_test_cycle[peer] = (index+1)%test.cycle.size()
+		_publish()
+		_send_testing_notice(peer,"Spawned "+str(choice.label))
+		return
+	_send_testing_notice(peer,"Find a clear spot in the wilds beyond the homesteads.")
+
+func _send_testing_notice(peer: int, message: String) -> void:
+	if peer == SERVER:
+		receive_testing_notice(message)
+	else:
+		receive_testing_notice.rpc_id(peer,message)
+
+@rpc("authority","call_remote","reliable")
+func receive_testing_notice(message: String) -> void:
+	testing_notice.emit(message,float(Data.rules.testing.notice_seconds))
 
 func nearby_loot(center: Vector3) -> String:
 	if not net.registry:
