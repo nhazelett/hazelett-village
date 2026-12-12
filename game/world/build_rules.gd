@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Ground = preload("res://world/ground.gd")
+const Zones = preload("res://world/public_zones.gd")
 const STORY := 2.4
 const REACH := 11.0
 const WALLS := ["wall", "doorway", "window"]
@@ -233,17 +234,10 @@ static func bounds(record: Dictionary) -> Array[AABB]:
 	return result
 
 static func zone(box: AABB) -> String:
-	var data: Dictionary = catalog.village
-	var center := Vector2(data.center[0], data.center[1])
-	for x: float in [box.position.x, box.end.x]:
-		for z: float in [box.position.z, box.end.z]:
-			if center.distance_to(Vector2(x, z)) > data.radius:
-				return "Build in the village"
-	for lot: Dictionary in data.lots:
-		var r: Array = lot.bounds
-		if box.end.x > r[0] and box.position.x < r[2] and box.end.z > r[1] and box.position.z < r[3]:
-			return "Reserved for the town"
-	return ""
+	var area := Zones.footprint(box)
+	if Zones.overlaps(area):
+		return Zones.RESERVED
+	return Zones.land_reason(area)
 
 # The player is a vertical capsule. Its rounded ends and corners matter when
 # restoring a character standing next to a floor tile on uneven ground.
@@ -350,25 +344,15 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	if origin.distance_to(p) > REACH:
 		return "Move closer"
 	var volumes := bounds(plan)
-	var town_reason := preload("res://world/evening/village_morning.gd").build_reason(registry.town,volumes,actor)
-	# Road marker 1 sits inside the reserved shop lot (M4.6), which blocked
-	# every lantern near it in Nick's playtest. Mission road lanterns win.
 	var mission_lamp: bool = road_lantern and plan.piece in ["lantern","hanging_lantern"]
-	if town_reason != "" and not mission_lamp:
-		return town_reason
 	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes,registry.fixture_stage)
 	if reserved != "":
 		return reserved
+	var town_reason := preload("res://world/evening/village_morning.gd").build_reason(registry.town,volumes,actor,false,mission_lamp)
+	if town_reason != "":
+		return town_reason
 	var proposed := solids(plan)
 	var close_fit := solids(plan, true)
-	for box in volumes:
-		var error := zone(box)
-		if error == "Build in the village" and registry.town.get("claims",{}).has(actor):
-			var deed: Array = registry.town.claims[actor].rect
-			if box.position.x>=deed[0] and box.position.z>=deed[1] and box.end.x<=deed[2] and box.end.z<=deed[3]:
-				error = ""
-		if error != "" and not (mission_lamp and error == "Build in the village"):
-			return error
 	for id: String in registry.nearby(p):
 		if id == replacing:
 			continue

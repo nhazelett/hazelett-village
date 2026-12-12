@@ -2,6 +2,12 @@ shader_type spatial;
 // A10 meadow ground: painterly grass patches, wildflower specks, a worn clearing
 // around the Hearth and soft dirt paths along the wagon road. All world-space.
 
+uniform sampler2D reserve_map : filter_linear, repeat_disable;
+uniform vec4 reserve_uv = vec4(0.0);
+uniform bool surveying = false;
+uniform bool unveiled = false;
+uniform vec4 home_rect = vec4(0.0);
+uniform bool home_free = false;
 uniform vec2 path_points[24];
 uniform int path_count = 0;
 uniform float path_width = 1.15;
@@ -90,6 +96,25 @@ void fragment() {
 	// Grass fringe: a darker, lusher rim right at the edge of worn ground.
 	float rim = smoothstep(0.0, 0.35, wear) * (1.0 - smoothstep(0.35, 0.8, wear));
 	col = mix(col * (1.0 - 0.18 * rim), dirt, smoothstep(0.35, 0.75, wear));
+	if ((unveiled || surveying) && reserve_uv.z > 0.0) {
+		vec2 uv = (p - reserve_uv.xy) * reserve_uv.zw;
+		float inside = texture(reserve_map,uv).r;
+		if (inside > 0.0) {
+			vec2 step_uv = reserve_uv.zw * 0.32;
+			float inner = min(min(texture(reserve_map,uv+vec2(step_uv.x,0)).r, texture(reserve_map,uv-vec2(step_uv.x,0)).r),
+				min(texture(reserve_map,uv+vec2(0,step_uv.y)).r, texture(reserve_map,uv-vec2(0,step_uv.y)).r));
+			vec3 lawn = col * vec3(0.87,1.08,0.94) * (0.97 + 0.06 * sin(p.y * 2.5));
+			col = mix(col,surveying ? mix(col,vec3(0.71,0.33,0.2),0.32) : lawn,inside*(1.0-wear));
+			col = mix(col,vec3(0.92,0.76,0.45),inside*(1.0-inner)*0.89);
+		}
+	}
+	if (home_rect.z > home_rect.x) {
+		vec2 side = min(p-home_rect.xy,home_rect.zw-p);
+		float margin = min(side.x,side.y);
+		if (margin >= 0.0) {
+			col = mix(col,home_free ? vec3(0.41,0.90,0.65) : vec3(1.0,0.36,0.27), margin < 0.20 ? 0.96 : 0.18);
+		}
+	}
 	vec3 bank = mix(vec3(.39,.34,.26),vec3(.67,.60,.43),mid+.16*vnoise(p*2.6));
 	ALBEDO = to_linear(mix(bank,col,COLOR.a));
 	ROUGHNESS = 1.0;

@@ -31,7 +31,8 @@ static func set_deeds(claims: Dictionary) -> void:
 	for claim: Dictionary in claims.values():
 		var r: Array = claim.rect
 		var area := Rect2(r[0],r[1],r[2]-r[0],r[3]-r[1])
-		if area.get_center().length() < 75.0:
+		# Free-choice deeds never participate in the legacy terrain migration.
+		if not str(claim.get("id","")).begins_with("home-") and area.get_center().length() < 75.0:
 			old_deeds.append(area)
 
 static func preserve_foundations(preserved: Dictionary, changes: Dictionary) -> void:

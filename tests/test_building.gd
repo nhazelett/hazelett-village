@@ -7,7 +7,7 @@ const Gathering = preload("res://world/gathering.gd")
 const Store = preload("res://persistence/world_save.gd")
 var world: Registry
 var harvest: Gathering
-var origin := Vector3(38, 0, 10)
+var origin := Vector3(-48, 0, 32)
 
 func before_each() -> void:
 	world = Registry.new()
@@ -76,9 +76,9 @@ func test_rotated_sockets_and_clearance_in_a_two_floor_cabin() -> void:
 	assert_eq(Rules.point(Rules.snap("floor", p + Vector3.LEFT, 0, tile)), p + 2 * Vector3.LEFT)
 
 func test_whole_footprint_zones_budget_overlap_and_players() -> void:
-	for blocked: Vector3 in [Vector3(64, 0, 0), Vector3.ZERO, Vector3(42, 0, -10)]:
+	for blocked: Vector3 in [Vector3(8, 0, 60), Vector3.ZERO, Vector3(42, 0, -10)]:
 		var plan := Rules.snap("floor", blocked, 0, {})
-		assert_eq(Rules.validate(plan, world, harvest, blocked, []),"Build in the village" if blocked.x == 64 else "Reserved for the town")
+		assert_eq(Rules.validate(plan, world, harvest, blocked, []),Rules.Zones.RESERVED)
 	var plan := Rules.snap("wall", origin, 0, {})
 	assert_eq(Rules.validate(plan, world, harvest, origin, [Rules.point(plan) + Vector3.UP]),"Player in the way")
 	assert_eq(Rules.validate(plan, world, harvest, origin + Vector3.RIGHT * 14, []),"Move closer")

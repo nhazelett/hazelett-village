@@ -92,7 +92,7 @@
       "id": "cabin",
       "title": "A roof over your heads",
       "condition": "enclosed_cabin",
-      "objective": "Enclose and roof a floor. Fit a door.",
+      "objective": "Outside the gold border, enclose and roof a floor. Fit a door.",
       "accept": [
         "Nights get cold out here. Nothing fancy. Four walls, a roof, a door that shuts."
       ],
@@ -110,7 +110,7 @@
       "id": "garden",
       "title": "Greens by spring",
       "condition": "fenced_bed",
-      "objective": "Build a garden bed anywhere in the village. Fence it or not, your call.",
+      "objective": "Place a garden bed outside the reserved grounds. Fencing is optional.",
       "accept": [
         "Rabbits round here have no manners, but they're cheerful company. Knock together a garden bed wherever you like. We'll have greens by spring."
       ],

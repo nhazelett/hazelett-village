@@ -24,7 +24,8 @@ static func speech_times(facts: Dictionary) -> PackedFloat32Array:
 const DAY_SECONDS := 300.0
 const HEARTH := Vector2.ZERO
 const MAYOR := Vector2(1.8,-1.65)
-const RESERVED := "That spot's reserved for the village"
+const Zones = preload("res://world/public_zones.gd")
+const RESERVED := Zones.RESERVED
 
 static func fresh() -> Dictionary:
 	return {"welcomed":false,"start":0.0,"facts":{},"claims":{},"stones":["clearing"],"hearth":{"points":0,"level":1},"dog":{}}
@@ -82,7 +83,7 @@ static func valid(town: Variant) -> bool:
 	return true
 
 static func rect(edges: Array) -> Rect2:
-	return Rect2(edges[0],edges[1],edges[2]-edges[0],edges[3]-edges[1])
+	return Zones.rect(edges)
 
 static func ground(p: Vector2) -> Vector3:
 	return Vector3(p.x,Ground.height_at(p.x,p.y),p.y)
@@ -156,7 +157,7 @@ static func plots(town: Dictionary) -> Dictionary:
 				continue
 			var center := (Vector2.RIGHT.rotated(TAU*i/float(ring.count))*float(ring.radius)).round()
 			var area := Rect2(center-Vector2.ONE*float(ring.side)/2.0,Vector2.ONE*float(ring.side))
-			if not _reserved(area) and not occupied.any(func(other: Rect2): return other.intersects(area)):
+			if not Zones.overlaps(area) and Zones.land_reason(area)=="" and not _reserved(area) and not occupied.any(func(other: Rect2): return other.intersects(area)):
 				result[id] = _edges(area)
 	if _rings.size()>=32:
 		_rings.clear()
@@ -173,40 +174,68 @@ static func intersects(boxes: Array, area: Rect2) -> bool:
 			return true
 	return false
 
-static func build_reason(town: Dictionary, boxes: Array, actor: String, removing := false) -> String:
-	if town.is_empty():
+static func build_reason(town: Dictionary, boxes: Array, actor: String, removing := false, mission_lamp := false) -> String:
+	var claims: Dictionary = town.get("claims",{})
+	for owner: String in claims:
+		if owner != actor and intersects(boxes,rect(claims[owner].rect)):
+			return "This is %s's homestead" % claims[owner].name
+	if removing:
 		return ""
-	if not town.welcomed:
-		# Keep room for the future lots during the first evening. The existing
-		# campfire green and town hall already have their own building checks.
-		if not removing:
-			for lot: Dictionary in catalog.lots:
-				if lot.id != "hall" and intersects(boxes,rect(lot.rect)):
-					return RESERVED
-		return ""
-	if not removing and intersects(boxes,rect(catalog.center)):
-		return RESERVED
-	for owner: String in town.claims:
-		if owner != actor and intersects(boxes,rect(town.claims[owner].rect)):
-			return "This is %s's homestead" % town.claims[owner].name
+	for box: AABB in boxes:
+		var area := Zones.footprint(box)
+		# Previously deeded land wins only for the owner and only inside it.
+		if claims.has(actor) and rect(claims[actor].rect).encloses(area):
+			continue
+		var why := Zones.land_reason(area)
+		if why != "":
+			return why
+		if not mission_lamp and Zones.overlaps(area):
+			return RESERVED
 	return ""
+
+static func occupied(area: Rect2, town: Dictionary, world) -> bool:
+	for c: Dictionary in town.claims.values():
+		if rect(c.rect).intersects(area):
+			return true
+	for item: Dictionary in world.objects.values():
+		if item.kind=="building" and intersects(world.Build.bounds(item),area):
+			return true
+	return false
 
 static func free_plot(town: Dictionary, edges: Array, world) -> bool:
 	var area := rect(edges)
-	for c: Dictionary in town.claims.values():
-		if rect(c.rect).intersects(area):
+	if Zones.overlaps(area) or _reserved(area) or Zones.land_reason(area)!="":
+		return false
+	for id: String in world.fixture_positions:
+		if area.intersects(world.Fixtures.rect(world.fixture_positions[id],world.Fixtures.HALF[world.Fixtures.kind(id)])):
 			return false
-	for item: Dictionary in world.objects.values():
-		if item.kind=="building" and intersects(world.Build.bounds(item),area):
-			return false
-	return true
+	return not occupied(area,town,world)
+
+## The visitor picks the center by standing there. Only the grid coordinates
+## travel over the wire. The host reconstructs the full deed and checks reach.
+static func home_id(at: Vector3) -> String:
+	return "home-%d_%d" % [roundi(at.x),roundi(at.z)]
+
+static func home_edges(id: String) -> Array:
+	var parts := id.trim_prefix("home-").split("_")
+	if parts.size()!=2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return []
+	var p := Vector2(parts[0].to_int(),parts[1].to_int())
+	if absf(p.x)>Ground.HALF_SIZE or absf(p.y)>Ground.HALF_SIZE or home_id(Vector3(p.x,0,p.y))!=id:
+		return []
+	var side := float(catalog.bounds[0].side)
+	return _edges(Rect2(p-Vector2.ONE*side*.5,Vector2.ONE*side))
 
 static func claim(story, world, actor: String, name_tag: String, id: String, at: Vector3) -> bool:
 	var town: Dictionary = story.data.town
 	if not town.welcomed or town.claims.has(actor):
 		return false
-	var edges: Array = plots(town).get(id,[])
-	if edges.is_empty() or at.distance_to(ground(marker(edges)))>3.0 or not free_plot(town,edges,world):
+	var custom := id.begins_with("home-")
+	var edges: Array = home_edges(id) if custom else plots(town).get(id,[])
+	if edges.is_empty() or not at.is_finite():
+		return false
+	var target := rect(edges).get_center() if custom else marker(edges)
+	if at.distance_to(ground(target))>3.0 or not free_plot(town,edges,world):
 		return false
 	town.claims[actor] = {"id":id,"rect":edges.duplicate(),"name":name_tag}
 	var p := ground(marker(edges))

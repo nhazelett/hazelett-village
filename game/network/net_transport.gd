@@ -730,7 +730,7 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 		_commit_object(event)
 	elif not reason.is_empty():
 		_log("Build check %s actor=%s piece=%s aim=%s: %s" % [action,actor,piece,aim,reason])
-		if reason == "Build in the village" and piece == "lantern" and evening.sites_ready() and int(evening.data.index) == 3:
+		if reason == Morning.RESERVED and piece == "lantern" and evening.sites_ready() and int(evening.data.index) == 3:
 			evening.apply({"verb":"lantern_missed","actor":actor,"target":"","pos":[aim.x,aim.y,aim.z],
 				"details":{"piece":"lantern","sector":registry.sector_at(aim).get("number",0)}},
 				registry,evening_roster(),gathering.play_seconds)
@@ -1303,7 +1303,7 @@ func road_permit(plan: Dictionary) -> bool:
 	var at := Build.point(plan)
 	if plan.piece == "hanging_lantern" and int(evening.data.index) == 3:
 		return lantern_snap(plan.piece,at).is_equal_approx(at)
-	return plan.piece == "lantern" and int(evening.data.index) >= 3 and Evening.Home.marker_index(
+	return plan.piece == "lantern" and int(evening.data.index) == 3 and Evening.Home.marker_index(
 		at, evening.road(), Evening.chain.marker_radius) >= 0
 
 func evening_time() -> float:
@@ -1372,12 +1372,15 @@ func _talk(peer: int, who: String, request: String) -> void:
 	var body = _bodies[peer]
 	var p: Vector3 = body.position if peer == SERVER else _motion[peer].position
 	var now := Time.get_ticks_msec()
-	if who.is_empty() or nearby_speaker(p,body.stable_id) != who or now < int(_talk_time.get(peer,0)):
+	var survey := who.begins_with("flag-home-")
+	if who.is_empty() or now < int(_talk_time.get(peer,0)) or (not survey and nearby_speaker(p,body.stable_id) != who):
 		return
 	_talk_time[peer] = now + 450
 	if who.begins_with("flag-"):
 		if Morning.claim(evening,registry,body.stable_id,body.player_name,who.trim_prefix("flag-"),p):
 			_publish_evening()
+		elif survey:
+			_build_reason(peer,"Choose open land outside the public grounds, roads and existing homes")
 		return
 	if who in ["mayor","baxter"]:
 		var town: Dictionary = evening.data.town

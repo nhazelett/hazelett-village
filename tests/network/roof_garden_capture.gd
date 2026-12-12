@@ -37,7 +37,7 @@ func run() -> void:
 	story.apply({"verb":"tree_felled","actor":"local-1","target":"sample-wood","pos":[0,0,2],
 		"details":{"sector":1,"material":"wood","amount":10}},NetTransport.registry,["local-1"],0)
 	NetTransport._publish_evening()
-	var base := Story.Home.point([-2,-8])+Vector3.UP*.18
+	var base := Story.Home.point([-48,32])+Vector3.UP*.18
 	player.position = base+Vector3(2,1,-4)
 	var floors := []
 	var walls := []
@@ -67,7 +67,7 @@ func run() -> void:
 	var roof_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(base+Vector3.UP*5,base,1))
 	var roof_id := preload("res://world/build_placement.gd").surface_id(roof_hit.collider) if not roof_hit.is_empty() else ""
 	passed = passed and NetTransport.registry.objects.get(roof_id,{}).get("piece")=="flat_roof" and roof_hit.normal.y>.999
-	var bed := Story.Home.point([-1,-14])
+	var bed := Story.Home.point([-47,26])
 	player.position = bed+Vector3(0,1,-4)
 	await build_part("garden_bed",bed,.16)
 	# Nick 2026-12-10: the bed alone finishes the garden; fences are optional.

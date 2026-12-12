@@ -115,8 +115,14 @@ static func clear(world, sites: Dictionary, id: String, pair: Array, moving: boo
 	var area := rect(pair,HALF[kind(id)])
 	var p := Vector3(pair[0],0,pair[1])
 	if moving:
-		var box := AABB(Vector3(area.position.x,0,area.position.y),Vector3(area.size.x,1,area.size.y))
-		if world.Build.zone(box) != "":
+		# Story fixtures may be rerouted WITHIN public land. Never route
+		# one onto a saved deed or move a build to make space for it.
+		if world.Build.Zones.land_reason(area) != "":
+			return false
+		for claim: Dictionary in world.town.get("claims",{}).values():
+			if area.intersects(world.Build.Zones.rect(claim.rect)):
+				return false
+		if area.intersects(Rect2(-3,-3,6,6)):
 			return false
 	for other: String in sites:
 		if other != id and area.intersects(rect(sites[other],HALF[kind(other)])):

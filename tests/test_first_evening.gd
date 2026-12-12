@@ -224,10 +224,10 @@ func test_real_v3_and_v7_files_upgrade_once_with_their_existing_world_data() -> 
 			DirAccess.remove_absolute(folder.path_join(path))
 		DirAccess.remove_absolute(folder)
 
-func test_outside_village_only_active_road_lanterns_get_the_exception() -> void:
+func test_only_active_road_lanterns_pass_the_hearth() -> void:
 	var net_story = NetTransport.evening
 	NetTransport.evening = story
-	var p := Story.Home.point(Story.chain.road.back())
+	var p := Story.Home.point(Story.chain.road[0])
 	var plan := {"piece":"lantern","pos":[p.x,p.y,p.z],"yaw":0.0,"error":"","level":0}
 	var pile := preload("res://world/gathering.gd").new()
 	pile.stockpile.assign({"wood":8,"stone":8})
@@ -235,7 +235,7 @@ func test_outside_village_only_active_road_lanterns_get_the_exception() -> void:
 	story.data.index = 3
 	assert_true(NetTransport.road_permit(plan))
 	assert_eq(Registry.Build.validate(plan,world,pile,p,[],true),"")
-	assert_eq(Registry.Build.validate(plan,world,pile,p,[],false),"Build in the village")
+	assert_eq(Registry.Build.validate(plan,world,pile,p,[],false),Registry.Build.Zones.RESERVED)
 	plan.piece = "fence"
 	assert_false(NetTransport.road_permit(plan))
 	plan.piece = "lantern"

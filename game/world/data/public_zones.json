@@ -1,0 +1,8 @@
+{
+  "hearth_radius": 32,
+  "lane_half_width": 10,
+  "market_half_width": 176,
+  "market_start": 72,
+  "market_bend": 30,
+  "market_depth": 128
+}
