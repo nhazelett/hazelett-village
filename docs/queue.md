@@ -33,11 +33,13 @@ Claude moves rows to **Done** when it merges.
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
+| A28 Hammer moves: make the six hammer swings look heavy and great on the lineup bodies (after A26) | Codex | [A28-hammer-moves.md](tasks/A28-hammer-moves.md) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C4c hammers: 12 Meshy tiers, slow heavy two-handed swings that hit groups and stun (keys 1/2); swords single-target | v0.6.19 | #116 |
 | Build mode feel: steadier snaps, doorway targeting, quick pieces, indoor camera, walls face out, steadier updater test | v0.6.18 | #96 |
 | Area music: 4-track Whisperwood rotation + daytime valley music with the dusk handoff to the band | v0.6.17 | #111 |
 | W2 Whisperwood, the place: darker cooler woods, resident encounters, gold and red warnings | v0.6.16 | #81 |

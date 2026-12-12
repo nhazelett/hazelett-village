@@ -24,7 +24,7 @@ Each Play starts a new log session. Rejoining appends to that player's existing 
 
 With a fence selected, click the first and last posts or hold and drag. The preview shows the whole run and its wood cost. Aim a gate at an existing fence to swap it and recover that fence’s wood.
 
-## Play online with Steam friends (v0.6.18)
+## Play online with Steam friends (v0.6.19)
 
 Sign in to Steam and open Hazelett Village. Choose **Play** to open your world for up to eight people, including you. Your Steam friends choose **Join**, then click your world’s name. **Refresh** checks again. To invite someone, press Esc and choose **Invite Steam friends**. With the game running, a friend can also accept an invitation or use Steam’s **Join Game**. Having everyone open the game first avoids Steam launching Spacewar for the shared test app ID.
 
