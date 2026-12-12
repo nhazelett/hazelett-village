@@ -24,8 +24,6 @@ Claude moves rows to **Done** when it merges.
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
-| A25 Fix Bramble's banjo arms (Astra) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) | `codex/a25-banjo-arm` (#83) |
-| A24 Song map (Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) | `codex/a24-song-map` (#85) |
 
 ## Up next
 
@@ -40,6 +38,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| A24 song map: band plays and villagers groove to Two Old Friends (includes A25 banjo arm) | v0.6.13 | #85 (+#83) |
 | v0.6.10 playtest fixes: one-click gather survives host cooldown, new rocks | v0.6.12 | #94 |
 | P1c hair, beards and hats in the creator | v0.6.11 | #92 |
 | P1b character creator screen | v0.6.10 | #90 |
