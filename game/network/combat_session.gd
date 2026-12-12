@@ -16,6 +16,11 @@ var net
 var world: Saved
 var states := {}
 var revisions := {}
+const Stones = preload("res://world/waystones.gd")
+var lit := {}
+var locations := {}
+var selected := 0
+var stone_root: Node3D
 var bags := {}
 var _bag_root: Node3D
 var _clock := 0.0
@@ -33,6 +38,12 @@ var hold_elapsed := 0.0
 
 func reset() -> void:
 	world = null
+	selected = 0
+	lit = {}
+	locations = {}
+	if is_instance_valid(stone_root):
+		stone_root.queue_free()
+		stone_root = null
 	states.clear()
 	revisions.clear()
 	_dodges.clear()
@@ -52,6 +63,7 @@ func reset() -> void:
 func start(host_world: Saved) -> void:
 	reset()
 	world = host_world
+	receive_stones(world.lit)
 	_draw_bags(world.visible_bags())
 
 func bind_map(players: Node3D) -> void:
@@ -63,6 +75,7 @@ func bind_map(players: Node3D) -> void:
 	var visible := bags
 	bags = {}
 	_draw_bags(visible)
+	receive_stones(lit)
 
 func attach_player(body) -> void:
 	var id: int = body.peer_id
@@ -122,6 +135,7 @@ func sync_peer(peer: int) -> void:
 	for id: int in states:
 		rows[id] = _snapshot(id)
 	receive_session.rpc_id(peer,rows,world.visible_bags())
+	receive_stones.rpc_id(peer,world.lit)
 
 @rpc("authority","call_remote","reliable")
 func receive_session(rows: Dictionary, satchels: Dictionary) -> void:
@@ -315,14 +329,21 @@ func request_hold(kind: String, target: int) -> void:
 		_start_hold(multiplayer.get_remote_sender_id(),kind,target)
 
 func _start_hold(peer: int, kind: String, target: int) -> void:
+	var destination := ""
 	if kind=="respawn":
+		if target<0:
+			if -target>Stones.rows.size():
+				return
+			destination = Stones.rows[-target-1].id
+			if not lit.has(destination) or not locations.has(destination):
+				return
 		target = peer
 	if not _valid_hold(peer,kind,target):
 		_holds.erase(peer)
 		return
-	if not _holds.has(peer) or _holds[peer].kind!=kind or _holds[peer].target!=target:
+	if not _holds.has(peer) or _holds[peer].kind!=kind or _holds[peer].target!=target or _holds[peer].destination!=destination:
 		var seconds := float(Feel.get_value("health",kind+"_seconds"))
-		_holds[peer] = {"kind":kind,"target":target,"end":_clock+seconds}
+		_holds[peer] = {"kind":kind,"target":target,"destination":destination,"end":_clock+seconds}
 
 func _valid_hold(peer: int, kind: String, target: int) -> bool:
 	if not states.has(peer) or not states.has(target) or not net._motion.has(peer) or not net._motion.has(target):
@@ -349,7 +370,11 @@ func _advance_hold(peer: int) -> void:
 	vitals.recover(respawn)
 	if respawn:
 		var at: Vector3 = net._safe_start(vitals.respawn_at)
-		_log(body.stable_id,"player_respawned",body.stable_id,at,{})
+		if lit.has(hold.destination) and locations.has(hold.destination):
+			var p: Vector3 = locations[hold.destination]+Vector3.RIGHT*1.6
+			p.y = Stones.Ground.height_at(p.x,p.z)+.93
+			at = net._safe_start(p)
+		_log(body.stable_id,"player_respawned",body.stable_id,at,{"waystone":hold.destination})
 		_relocate(target,at,"get_up")
 	else:
 		var at := _position(target)
@@ -384,8 +409,15 @@ func input_tick(body, delta: float) -> bool:
 	var live_input: bool = get_window().has_focus() and (body.controls_enabled or body.downed) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 	var friend := nearby_friend(body) if live_input and not body.downed else 0
 	var holding_e := live_input and Input.is_physical_key_pressed(KEY_E)
+	if not body.downed:
+		selected = 0
+	elif live_input and not lit.is_empty() and not Input.is_physical_key_pressed(KEY_R):
+		var step := int(Input.is_action_just_pressed("ui_down"))-int(Input.is_action_just_pressed("ui_up"))
+		if step!=0:
+			var choices := destinations()
+			selected = choices[posmod(choices.find(selected)+step,choices.size())]
 	if live_input and body.downed and Input.is_physical_key_pressed(KEY_R):
-		set_hold("respawn")
+		set_hold("respawn",-selected)
 	elif holding_e and friend!=0:
 		set_hold("help",friend)
 	else:
@@ -396,6 +428,13 @@ func input_tick(body, delta: float) -> bool:
 		var bag := nearby_bag(body)
 		if not bag.is_empty():
 			take_bag(bag)
+			return true
+		var stone := nearby_stone(body)
+		if stone!="":
+			if world:
+				_light(SERVER,stone)
+			else:
+				request_stone.rpc_id(SERVER,stone)
 			return true
 		return net.critters.take_nearby(body)
 	return friend!=0 and holding_e
@@ -483,3 +522,52 @@ func _testing_hit(peer: int, kind := "") -> void:
 	_test_hits[peer] = count
 	var heavy := count % int(Feel.get_value("health","testing_heavy_every")) == 0
 	apply_hit(peer,float(Feel.get_value("health","testing_damage")),"testing","heavy" if heavy else "light")
+
+func destinations() -> Array:
+	var result := [0]
+	for i in Stones.rows.size():
+		if lit.has(Stones.rows[i].id):
+			result.append(i+1)
+	return result
+
+func nearby_stone(body) -> String:
+	for id: String in locations:
+		if not lit.has(id) and body.position.distance_to(locations[id])<3:
+			return id
+	return ""
+
+@rpc("any_peer","call_remote","reliable")
+func request_stone(id: String) -> void:
+	if world:
+		_light(multiplayer.get_remote_sender_id(),id)
+
+func _light(peer: int,id: String) -> void:
+	if not net._motion.has(peer) or not net._bodies.has(peer) or is_down(peer) or lit.has(id) or not locations.has(id):
+		return
+	var p: Vector3 = locations[id]
+	if _position(peer).distance_to(p)>=3:
+		return
+	var actor: String = net._bodies[peer].stable_id
+	var event := preload("res://persistence/event_log.gd").row(actor,"waystone_lit",id,[p.x,p.y,p.z],{})
+	if not net._world.events.write(event):
+		return
+	world.lit[id] = true
+	receive_stones(world.lit)
+	for guest: int in net._links:
+		receive_stones.rpc_id(guest,lit)
+	net._world.save("waystone lit")
+
+@rpc("authority","call_remote","reliable")
+func receive_stones(shared: Dictionary) -> void:
+	lit = shared.duplicate()
+	locations = Stones.locations(Saved.areas)
+	if not is_instance_valid(_bag_root):
+		return
+	if is_instance_valid(stone_root):
+		stone_root.queue_free()
+	stone_root = Node3D.new()
+	_bag_root.get_parent().add_child(stone_root)
+	for id: String in locations:
+		var marker := Stones.marker(lit.has(id))
+		stone_root.add_child(marker)
+		marker.position = locations[id]

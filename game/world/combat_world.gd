@@ -9,14 +9,16 @@ var drop_collected := false
 var players := {}
 var carried := {}
 var satchels := {}
+var lit := {}
 
 func snapshot() -> Dictionary:
-	return {"drop_collected":drop_collected,"players":players,"carried":carried,"satchels":satchels}
+	return {"lit":lit.duplicate(),"drop_collected":drop_collected,"players":players,"carried":carried,"satchels":satchels}
 
 func restore(data: Dictionary) -> void:
 	drop_collected = data.get("drop_collected",false)
 	players = data.get("players",{}).duplicate(true)
 	carried = data.get("carried",{}).duplicate(true)
+	lit = data.get("lit",{}).duplicate()
 	satchels = data.get("satchels",{}).duplicate(true)
 
 static func _number(value: Variant) -> bool:
@@ -38,6 +40,11 @@ static func _item_valid(item: Variant) -> bool:
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("drop_collected") is bool:
 		return false
+	if not data.get("lit",{}) is Dictionary:
+		return false
+	for key in data.get("lit",{}):
+		if not key is String or data.lit[key]!=true:
+			return false
 	for section in ["players","carried","satchels"]:
 		if not data.get(section) is Dictionary:
 			return false
