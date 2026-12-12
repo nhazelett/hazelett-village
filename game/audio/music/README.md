@@ -27,5 +27,7 @@ Whisperwood shuffles these (`whisperwood.json` music.streams): every track once 
 | --- | --- | --- |
 | morning_over_hazelett.ogg | Morning Over Hazelett, take A | dc8e8b01-ac75-45bd-946b-ad03d45c97da |
 | morning_over_hazelett_b.ogg | Morning Over Hazelett, take B | 5093ae61-17a2-466e-9908-a4c72bd900fa |
+| long_afternoon.ogg | Long Afternoon, take C | 5974ef65-4e0e-4983-be57-813aa5800f5b |
+| long_afternoon_b.ogg | Long Afternoon, take D | ce73deaa-9c02-4b5c-aa18-f8ae7b78acfd |
 
 `game/world/sky/day_music.gd` + `game/world/data/valley_music.json`: plays only by day after the Mayor's morning, softly (-9 dB under the band, -20 LUFS files), shuffled with 20-45 s quiet gaps, no new song late in the day, 7 s fade out at dusk before the band gathers, first song a few seconds after dawn, dips 10 dB while someone talks or a scene plays, silent inside Whisperwood.

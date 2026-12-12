@@ -3,7 +3,7 @@ extends GutTest
 const Day = preload("res://world/sky/day_music.gd")
 
 func test_tracks_ship_and_sit_under_the_band() -> void:
-	assert_eq(Day.rotation().size(), 2)
+	assert_eq(Day.rotation().size(), 4)
 	assert_lt(float(Day.data.volume_db), -6.0, "day music stays quieter than the band")
 
 func test_plays_by_day_only_and_never_in_the_woods() -> void:
