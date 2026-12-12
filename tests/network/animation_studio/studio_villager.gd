@@ -13,6 +13,7 @@ var _actor: Human
 var _bench: MeshInstance3D
 var _musician: StudioMusician
 var _band: Band
+var _seat_clock := PackedFloat64Array()
 var _posture: SkeletonModifier3D
 var face_delta := Vector3.INF
 
@@ -96,7 +97,8 @@ func seek(clip: String, t: float) -> void:
 	if not player.is_playing() or player.assigned_animation != base:
 		player.play(base, 0.0)
 	var length := player.get_animation(base).length
-	player.seek(clampf(t, 0.0, length) if base == &"Wave" else fposmod(t, length), true)
+	if song == "":
+		player.seek(clampf(t, 0.0, length) if base == &"Wave" else fposmod(t, length), true)
 	if _musician:
 		_perform(song, base, t)
 	else:
@@ -113,11 +115,15 @@ func _perform(song: String, base: StringName, t: float) -> void:
 	# Supply the real stem assignment and score without starting playback.
 	if _band.active != song:
 		_band.active = song
+		_seat_clock.clear()
 		var mapped := song != "" and FileAccess.file_exists(Band.SongMap.ROOT + song + ".json")
 		_band.score = Band.SongMap.new(song) if mapped else null
 		var id := _musician.who
 		_band.players[id].stream = _band._part(song, id)
 	_band.song_time = t
+	if song != "":
+		var length := _actor.animation.get_animation(base).length
+		_actor.animation.seek(fposmod(_seat_time(t), length), true)
 	_musician.seated = base == &"Sit"
 	_musician.walking = base == &"Walk"
 	_musician.targets.clear()
@@ -125,6 +131,25 @@ func _perform(song: String, base: StringName, t: float) -> void:
 		_musician.set("_has_live_frame", false)
 	_musician.follow_band(_band)
 	_musician.set_pose(t)
+
+
+# The live model pauses Sit while a scored hand rests, except when Clem
+# lowers her fiddle. Cache the accumulated clip time at the game's 60 Hz
+# pose ticks so seeking backwards does not require replaying the skeleton.
+func _seat_time(t: float) -> float:
+	if not _band.score:
+		return t
+	var part: String = Band.INSTRUMENT[_musician.who]
+	var frame := clampf(t, 0.0, _band.length_of(_band.active)) * 60.0
+	var index := floori(frame)
+	while _seat_clock.size() <= index + 1:
+		var at := _seat_clock.size() / 60.0
+		var elapsed := 0.0 if _seat_clock.is_empty() else _seat_clock[-1]
+		var hold := _band.score.motion(part, at) == 0.0
+		if hold and _musician.bow and _band.score.has_method("fiddle_lift"):
+			hold = _band.score.call("fiddle_lift", at) == 1.0
+		_seat_clock.append(elapsed if hold else elapsed + 1.0 / 60.0)
+	return lerpf(_seat_clock[index], _seat_clock[index+1], frame - index)
 
 
 func _pose_mayor(base: StringName, t: float) -> void:

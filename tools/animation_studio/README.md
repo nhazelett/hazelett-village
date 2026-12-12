@@ -16,6 +16,14 @@ Solo selects a rig and action. Compare runs both on the same time in seconds wit
 
 Use the mouse to inspect the figures. Space toggles play. Arrow keys move a frame. Square brackets set a loop. H hides controls. Music plays at normal speed with Sound on. Mark spot, click the image, type a note and press Ctrl+S. Reports opens the local folder. Open frame restores the paired JSON with the same actors and clips. A saved frame contains configuration and a screenshot, not a copy of the models. Review with the same version of the assets.
 
+## Clem’s movement
+
+With the performance scripts from #128, select Clem as the first actor. **Compare original** keeps two copies on one clock. A uses zero strength and B uses the current mood and strength. **Replay cue** loops 36.5–48.5 seconds of *Two Old Friends* at normal speed. Enable **Sound** to hear both parts. Use **Full** to leave the loop. Older game checkouts skip the movement controls.
+
+Auto responds to the score. Quiet softens the accents. Bright lifts them. Focused keeps the player's attention on the instrument. The slider blends the character layer between zero and full strength. Saved frames include the mood, strength and comparison switch. Older frames open with the layer off. Each reported check in a comparison identifies the take.
+
+The studio accumulates the seated animation time at 60 Hz using the score's actual rest rules. A held bow should be stationary on a short rest even when dragging the timeline backwards. After lowering, the seated animation can move again. Look for consecutive frames on either side of a hold, especially around 50.48 s.
+
 ## Checks
 
 Check clip evaluates the visible actors at 60 Hz and writes JSON. In Compare the check covers the time common to the takes. Next jumps to a flagged sample. All runs every installed primary build on the five actions and the blend, all villager clips, and additional takes. A report distinguishes available measurements from unsupported checks. Warnings are intervals for visual inspection. A heel roll, a gesture or an estimated contact speed can generate a flag.
@@ -30,6 +38,8 @@ For a development run, set `HV_STUDIO_JOB` to one of the following and `HV_FRAME
 
 | Job | Output |
 | --- | --- |
+| actorproof | Requires #128. Checks all moods, zero strength, replay and restoring new and old frames. Captures both takes |
+| person | Includes actorproof and renders 720 consecutive comparison frames at 60 fps starting at 36.50 s |
 | proof | Checks audio, action changes, repeatable camera and marker restoration, timeline, props, all eight builds, and captures labeled PNGs |
 | batch | Writes the combined cast measurements and exits. Pose warnings are reported separately from runtime errors |
 | benchmark | Measures one and eight visible figures after 30 warmup frames over 180 rendered frames. Disable vsync for this run |

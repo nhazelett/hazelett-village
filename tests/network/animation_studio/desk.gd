@@ -158,6 +158,23 @@ func _ready() -> void:
 	button("next","Next",172,525,76,"Jump to the next flagged frame")
 	label("notice","",286,74,958,15,IVORY)
 	label("hint","Drag to turn     ·     Scroll to zoom     ·     Right drag to pan     ·     H hides controls",287,553,925,13,SUB)
+	var bar := Panel.new()
+	bar.add_theme_stylebox_override("panel",box(Color("#102328f7"),LINE,8))
+	_place(bar,"acting_bar",286,527,970,49)
+	label("acting_title","CLEM’S MOVEMENT",302,537,167,13,GOLD)
+	menu("mood",464,533,148)
+	label("gain_label","Strength",637,537,85,15,IVORY)
+	var gain := HSlider.new()
+	gain.min_value = 0
+	gain.max_value = 100
+	gain.step = 1
+	gain.focus_mode = Control.FOCUS_NONE
+	gain.tooltip_text = "Blend in the performance. Zero restores the original pose."
+	gain.value_changed.connect(func(v): action.emit("gain",v))
+	_place(gain,"gain",718,539,133,25)
+	label("amount","",853,537,59,15,MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button("cue","Replay cue",931,534,122,"Loop the 12 seconds from Bramble’s solo through Clem’s entrance at normal speed")
+	button("acting","Compare original",1061,534,182,"See the same pose and clock with and without the movement profile")
 	_place(strip,"timeline",24,594,1232,52)
 	strip.draw.connect(_ruler)
 	strip.gui_input.connect(_scrub)

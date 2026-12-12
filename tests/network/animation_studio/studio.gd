@@ -50,6 +50,11 @@ var batch_step := ""
 var destination := ""
 var job := OS.get_environment("HV_STUDIO_JOB")
 var errors := 0
+const MOODS := ["Auto","Quiet","Focused","Bright"]
+var mood_index := 0
+var strength := 100
+var comparing := false
+var has_acting := false
 
 
 func _ready() -> void:
@@ -122,6 +127,7 @@ func _ready() -> void:
 	desk.options("other",labels,second)
 	desk.refs.line.disabled = lineup.is_empty()
 	desk.refs.line.tooltip_text = "%d / 8 external rigs loaded" % lineup.size()
+	has_acting = "movement_amount" in cast[0].node.get("_actor")
 	live = true
 	_rebuild(true)
 	if lineup.size() < 8:
@@ -147,6 +153,34 @@ func _duplicate_actor() -> Dictionary:
 	twin.node = actor
 	twin.fit = null
 	return twin
+
+
+# Use property checks so the studio also runs against builds without profiles.
+func _acting_controls() -> void:
+	var show_controls := has_acting and lead == 0 and mode != "line"
+	if not show_controls or mode != "pair" or second != lead or motion != other:
+		comparing = false
+	for key in ["acting_bar","acting_title","mood","gain_label","gain","amount","acting","cue"]:
+		desk.refs[key].visible = show_controls
+	desk.refs.hint.visible = not show_controls
+	desk.options("mood", MOODS, mood_index)
+	desk.refs.acting.text = "Back to solo" if comparing else "Compare original"
+	desk.paint(desk.refs.acting, comparing)
+	desk.refs.other.disabled = comparing
+	desk.refs.otherclip.disabled = comparing
+	_apply_acting()
+
+
+func _apply_acting() -> void:
+	desk.refs.gain.set_value_no_signal(strength)
+	desk.refs.amount.text = str(strength) + "%"
+	if not has_acting: return
+	for i in slots.size():
+		if slots[i].source != "clem": continue
+		var human: Node = slots[i].node.get("_actor")
+		var original := comparing and i == 0
+		human.set("movement_amount", 0.0 if original else strength / 100.0)
+		human.set("movement_mood", StringName(MOODS[mood_index].to_lower()))
 
 
 func _rebuild(restart: bool) -> void:
@@ -202,6 +236,7 @@ func _rebuild(restart: bool) -> void:
 	desk.refs.motion.text = "04    MOTION CHECK" if mode=="pair" else "03    MOTION CHECK"
 	for key in ["solo","pair","line"]:
 		desk.paint(desk.refs[key],key==mode)
+	_acting_controls()
 	stage.arrange(slots.size(),takes.all(func(s):return s in MUSICAL or s=="Sit"))
 	if "Jump" in takes or "Fall" in takes:
 		stage.extent = 3.05
@@ -211,7 +246,7 @@ func _rebuild(restart: bool) -> void:
 		desk.refs.hint.text = "Stand    /    Walk    /    Run    /    Walk    /    Stand         ·         0.24 s studio blends"
 	duration = cast[lead].node.duration(motion)
 	if restart:
-		clock = 18. if motion=="Two Old Friends" else 0.
+		clock = (36.5 if has_acting and lead==0 else 18.) if motion=="Two Old Friends" else 0.
 		left = 0.
 		right = duration
 		stage.pan_x = 0.
@@ -241,6 +276,11 @@ func _invalidate() -> void:
 	_notice("")
 
 
+func _review_label(i: int) -> String:
+	if comparing: return "Clem A" if i == 0 else "Clem B"
+	return slots[i].label
+
+
 func _display() -> void:
 	var full := not layer.visible
 	stage.frame(Vector2(1280,720),0 if full else Desk.WIDTH,0 if full else Desk.BOTTOM,0 if full else Desk.TOP)
@@ -263,11 +303,13 @@ func _display() -> void:
 		if mode!="solo":
 			var screen := stage.camera.unproject_position(actor.position) - desk.board.position
 			var s: String = slots[i].label
-			if mode=="line":
+			if comparing:
+				s = "A    /    Original" if i==0 else "B    /    Clem   ·   %s   %d%%" % [MOODS[mood_index],strength]
+			elif mode=="line":
 				s = ("M" if slots[i].build < 4 else "F") + " · " + BUILDS[slots[i].build%4]
 			else:
 				s = ("A   " if i==0 else "B   ")+s+"   /   "+takes[i]
-			desk.shots.append({"text":s,"pos":Vector2(screen.x,39),"focus":slots[i].label==spot})
+			desk.shots.append({"text":s,"pos":Vector2(screen.x,39),"focus":_review_label(i)==spot})
 	desk.board.queue_redraw()
 	desk.update_clock(clock,duration,left,right)
 	desk.refs.play.text = "Pause" if playing else "Play"
@@ -320,7 +362,33 @@ func _action(key: String, value = null) -> void:
 		if key=="audit": cancel_scan = true
 		return
 	match key:
+		"cue":
+			motion = "Two Old Friends"
+			if comparing: other = motion
+			playing = true
+			rate = 1.
+			desk.refs.rate.select(3)
+			_rebuild(true)
+			left = 36.5
+			right = 48.5
+			clock = left
+			_sound(true)
+		"acting":
+			comparing = not comparing
+			mode = "pair" if comparing else "solo"
+			second = lead
+			other = motion
+			_rebuild(false)
+		"gain","mood":
+			if key=="gain": strength = int(value)
+			else:
+				mood_index = int(value)
+				desk.refs.mood.select(mood_index)
+				desk.refs.mood.tooltip_text = MOODS[mood_index]
+			_apply_acting()
+			_invalidate()
 		"solo","pair","line":
+			comparing = false
 			mode = key
 			if mode=="line": lead = lineup[0]
 			elif mode=="pair":
@@ -328,6 +396,8 @@ func _action(key: String, value = null) -> void:
 				other = motion
 			_rebuild(mode=="line")
 		"actor","other":
+			if comparing: mode = "solo"
+			comparing = false
 			if key=="actor": lead = value
 			else:
 				second = value
@@ -477,6 +547,7 @@ func _metadata() -> Dictionary:
 	return {"schema":1,"view":mode,"actors":players,"frame_60":roundi(clock*60),"time":clock,"length":duration,
 		"rate":rate,"loop":[left,right],"prop":prop,"skeleton":bones,"camera":lens,"note":desk.input_note.text,
 		"mark_1280x720":[desk.marker.x+Desk.WIDTH,desk.marker.y+Desk.TOP] if desk.marker.x>=0 else [],
+		"acting":{"mood":MOODS[mood_index],"strength":strength if has_acting else 0,"compare":comparing},
 		"engine":Engine.get_version_info().string}
 
 
@@ -529,6 +600,7 @@ func _scan() -> void:
 			c.set_meta("was_disabled",c.disabled)
 			c.disabled = true
 	desk.refs.height.editable = false
+	desk.refs.gain.editable = false
 	var reports := []
 	var flags := []
 	for i in slots.size():
@@ -558,13 +630,15 @@ func _scan() -> void:
 				await get_tree().process_frame
 		if cancel_scan: break
 		var report := audit.summary()
-		report["actor"] = c.label
+		report["actor"] = _review_label(i)
+		if has_acting and c.source=="clem":
+			report["acting"] = {"mood":MOODS[mood_index],"strength":0 if comparing and i==0 else strength}
 		report["travel_mps"] = speed
 		report["ground_checked"] = ground
 		reports.append(report)
 		for item in report.flags:
 			var flag: Dictionary = item.duplicate()
-			flag.actor = c.label
+			flag.actor = _review_label(i)
 			var at: float = flag.get("peak_time",flag.time)
 			if mode=="line": at *= duration/span
 			if at<=duration:
@@ -576,6 +650,7 @@ func _scan() -> void:
 			c.remove_meta("was_disabled")
 	desk.refs.height.editable = mode=="solo" and cast[lead].build>=0
 	scanning = false
+	desk.refs.gain.editable = true
 	desk.refs.audit.text = "Check clip"
 	if cancel_scan:
 		_notice("Check cancelled")
@@ -652,6 +727,15 @@ func _apply_frame(saved: Variant) -> bool:
 		if typeof(number) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(number)): return false
 	for part in data.actors:
 		if typeof(part.get("height_cm")) not in [TYPE_INT,TYPE_FLOAT]: return false
+	var acting: Variant = data.get("acting",{"mood":"Auto","strength":0,"compare":false})
+	if not acting is Dictionary or not MOODS.has(acting.get("mood")): return false
+	if typeof(acting.get("strength")) not in [TYPE_INT,TYPE_FLOAT]: return false
+	if not is_finite(acting.strength) or acting.strength<0 or acting.strength>100: return false
+	if typeof(acting.get("compare"))!=TYPE_BOOL: return false
+	if acting.compare and (not has_acting or data.view!="pair" or ids!=[0,0] or data.actors[0].clip!=data.actors[1].clip): return false
+	comparing = acting.compare
+	strength = roundi(acting.strength)
+	mood_index = MOODS.find(acting.mood)
 	mode = data.view
 	lead = ids[0]
 	motion = data.actors[0].clip
@@ -695,6 +779,9 @@ func _shot(name_tag: String) -> void:
 func _test() -> void:
 	_action("pause")
 	if lineup.size()!=8: errors+=1
+	if job=="person" or job=="actorproof":
+		await _acting_review()
+		return
 	if job=="reel":
 		await _reel()
 		return
@@ -879,4 +966,69 @@ func _benchmark() -> void:
 		measurements.append({"actors":slots.size(),"median_ms":times[90],"p95_ms":times[170]})
 	print("BENCH ",measurements)
 	_json(_filename("Performance"),{"measurements":measurements,"viewport":get_viewport().get_texture().get_size()})
+	_quit()
+
+
+func _acting_review() -> void:
+	if not has_acting:
+		errors += 1
+		_quit()
+		return
+	_action("cue")
+	_action("pause")
+	if not is_equal_approx(left,36.5) or not is_equal_approx(right,48.5): errors += 1
+	_action("seek",38.0)
+	_action("acting")
+	var rig: Skeleton3D = slots[1].node.get("skeleton")
+	var head := rig.find_bone("Head")
+	var poses: Array[Quaternion] = []
+	for i in MOODS.size():
+		_action("mood",i)
+		var current := rig.get_bone_pose_rotation(head)
+		for previous in poses:
+			if current.angle_to(previous) < .002: errors += 1
+		poses.append(current)
+	_action("gain",0)
+	var original: Skeleton3D = slots[0].node.get("skeleton")
+	if original.get_bone_pose_rotation(head).angle_to(rig.get_bone_pose_rotation(head)) > .002: errors += 1
+	_action("mood",2)
+	_action("gain",65)
+	var saved := _metadata()
+	_action("solo")
+	_action("gain",0)
+	_action("mood",3)
+	if not _apply_frame(JSON.parse_string(JSON.stringify(saved))): errors += 1
+	if not comparing or strength!=65 or mood_index!=2 or slots.size()!=2: errors += 1
+	if slots[0].node.get("_actor").get("movement_amount")!=0.: errors += 1
+	if slots[1].node.get("_actor").get("movement_amount")!=.65: errors += 1
+	saved.erase("acting")
+	if not _apply_frame(saved) or comparing or strength!=0: errors += 1
+	_action("solo")
+	_action("mood",0)
+	_action("gain",100)
+	_action("acting")
+	_action("front")
+	_action("seek",38.0)
+	await _shot("acting")
+	_action("seek",42.6)
+	await _shot("perform")
+	layer.hide()
+	stage.pitch = .065
+	stage.zoom = 1.16
+	stage.offset = .22
+	yaw = .23
+	for i in [37.5,38.7,40.72,41.3,42.66,45.8]:
+		clock = i
+		_display()
+		await _shot("acting-%d" % roundi(i*60.0))
+	if job=="person":
+		for i in 720:
+			clock = 36.5 + i / FPS
+			_display()
+			await RenderingServer.frame_post_draw
+			var shot := get_viewport().get_texture().get_image()
+			if shot.save_jpg(destination.path_join("pair%04d.jpg" % i),.965)!=OK:
+				errors += 1
+				break
+	print("ACTING COMPLETE ", errors, " errors")
 	_quit()
