@@ -99,7 +99,24 @@ func run() -> void:
 	bang_shot = true
 	var sign_at := Vector3(-4, preload("res://world/ground.gd").height_at(-4, 68.5), 68.5)
 	await shot("trailhead-sign", sign_at + Vector3(2.6, 2.0, -4.2), sign_at + Vector3.UP * 1.6, 55)
-	var passed := meet_first and bramble_bang and whisper_goal and painted and opened and full and zoomed and west and closed and following and compass and bang_shot and corner_on and corner_hidden and corner_back and turned
+	# Landmarks stand in the world, one shot each.
+	var ground := preload("res://world/ground.gd")
+	var marks := 0
+	for mark: Dictionary in preload("res://world/landmarks.gd").land.landmarks:
+		var node := stage.find_child("Landmark_" + str(mark.id), true, false) as Node3D
+		if node == null or node.get_node_or_null("Model") == null:
+			push_error("Landmark missing: " + str(mark.id))
+			continue
+		marks += 1
+		var h := float(mark.height)
+		var at := node.global_position
+		# Seen from the village side, the way the family first spots it.
+		var home := Vector3(-at.x, 0, -at.z).normalized()
+		var eye := at + home * (h * 1.6 + 10.0)
+		eye.y = maxf(ground.height_at(eye.x, eye.z) + 1.8, at.y + 2.0)
+		await shot("landmark-" + str(mark.id), eye, at + Vector3.UP * h * .45, 55)
+	var landmarks_ok := marks == 4
+	var passed := landmarks_ok and meet_first and bramble_bang and whisper_goal and painted and opened and full and zoomed and west and closed and following and compass and bang_shot and corner_on and corner_hidden and corner_back and turned
 	print("MAP_VERIFIED meet_first=", meet_first, " bang=", bramble_bang, " whisper_goal=", whisper_goal,
-		" painted=", painted, " opened=", opened, " closed=", closed, " following=", following, " corner=", corner_on, corner_hidden, corner_back, " passed=", passed)
+		" painted=", painted, " opened=", opened, " closed=", closed, " following=", following, " corner=", corner_on, corner_hidden, corner_back, " landmarks=", marks, " passed=", passed)
 	get_tree().quit(0 if passed else 4)

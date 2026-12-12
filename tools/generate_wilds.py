@@ -27,6 +27,9 @@ def generate():
     west, north, east, south = next(area["bounds"] for area in json.loads(
         (ROOT / "areas.json").read_text())["areas"] if area["id"] == "whisperwood")
     forest = woods["forest"]
+    # Landmarks (land.json) keep a clearing; skipped sites never renumber others.
+    landmarks = [(*mark["at"], mark.get("clear", 0)) for mark in
+                 json.loads((ROOT / "land.json").read_text())["landmarks"]]
     rows = []
     for iz in range(-39, 40):
         for ix in range(-39, 40):
@@ -38,6 +41,8 @@ def generate():
                 continue
             channel = 198 + 28 * math.sin(z * .014 - .65) + 10 * math.sin(z * .033)
             if abs(x - channel) < 13:
+                continue
+            if any(math.hypot(x - lx, z - lz) < clear for lx, lz, clear in landmarks):
                 continue
             cover = math.sin(x * .028) * math.cos(z * .036) + .4 * math.sin((x + z) * .047)
             roll = rng.random()

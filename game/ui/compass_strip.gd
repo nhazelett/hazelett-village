@@ -12,6 +12,9 @@ const SPAN := 100.0      # degrees either side of straight ahead
 const WIDTH := 640.0
 const HEIGHT := 40.0
 
+const LANDMARK_RANGE := 260.0   # metres; farther landmarks stay off the strip
+static var landmarks: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://world/data/land.json")) as Dictionary).get("landmarks", [])
+
 var finder
 var hud: Control   # the game HUD; the strip shows only while it does
 
@@ -70,6 +73,20 @@ func _draw() -> void:
 			draw_circle(at, 10, Color("#faecc8"))
 			draw_arc(at, 10, 0, TAU, 20, INK, 2.0)
 			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(-5, 5), at + Vector2(5, 5)]), Color("#d66028"))
+	# Landmarks: a small red diamond, named when nearly straight ahead.
+	for mark: Dictionary in landmarks:
+		var spot := Vector2(mark.at[0], mark.at[1])
+		var far := me.distance_to(spot)
+		if far < 15.0 or far > LANDMARK_RANGE:
+			continue
+		var bearing := Way.bearing(me, spot)
+		var lx := _x_for(bearing, facing)
+		if lx == INF:
+			continue
+		var y := HEIGHT - 9.0
+		draw_colored_polygon(PackedVector2Array([Vector2(lx, y - 6), Vector2(lx + 5, y), Vector2(lx, y + 6), Vector2(lx - 5, y)]), Color("#a83a24"))
+		if absf(fposmod(bearing - facing + 540.0, 360.0) - 180.0) < 14.0:
+			_centered(str(mark.name), Vector2(lx, 9), 13, Color("#82281a"), true, Color(PAPER, .9))
 	for body: Dictionary in finder.family:
 		if body.me or me.distance_to(body.at) < 4.0:
 			continue

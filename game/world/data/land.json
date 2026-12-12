@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "note": "Land plan for the valley (DRAFT for Nick, 2026-12-12). Shapes are in metres from the Hearth, north is -z. kind: woods (dense pines), grove (a few trees), plains (open grass, rare lone trees), meadow (open grass + wildflowers), rocky (boulders and loose stone, sparse pines), pond (water). Paths are walkable dirt tracks; posts are fingerposts at forks.",
+ "zones": [
+  {"id": "hearthmeadow", "name": "Hearthmeadow", "kind": "plains", "circle": [0, 0, 165]},
+  {"id": "pinehollow", "name": "Pinehollow", "kind": "woods", "poly": [[-150, -150], [-40, -175], [-20, -120], [-45, -80], [-110, -95], [-150, -110]]},
+  {"id": "northwood", "name": "Northwood", "kind": "woods", "poly": [[-320, -320], [320, -320], [320, -230], [150, -205], [40, -215], [-60, -200], [-180, -190], [-320, -200]]},
+  {"id": "ridge-pines", "name": "Old Ridge", "kind": "woods", "poly": [[-320, -200], [-180, -190], [-150, -150], [-150, -110], [-185, -95], [-200, -60], [-320, -60]]},
+  {"id": "old-ridge-crags", "name": "Old Ridge Crags", "kind": "rocky", "circle": [-136, -80, 28]},
+  {"id": "southwood", "name": "Southwood", "kind": "woods", "poly": [[-320, 215], [-120, 200], [40, 230], [160, 215], [200, 320], [-320, 320]]},
+  {"id": "aldergrove", "name": "Alder Grove", "kind": "grove", "poly": [[-320, 32], [-200, 40], [-160, 120], [-200, 200], [-320, 215]]},
+  {"id": "deer-meadow", "name": "Deer Meadow", "kind": "meadow", "circle": [-118, 45, 38]},
+  {"id": "north-grass", "name": "North Grass", "kind": "plains", "circle": [55, -140, 50]},
+  {"id": "copperleaf", "name": "Copperleaf Wood", "kind": "woods", "poly": [[120, -200], [175, -200], [168, -110], [140, -110], [115, -150]]},
+  {"id": "south-bank", "name": "South Bank", "kind": "meadow", "circle": [125, 110, 42]},
+  {"id": "riverside", "name": "Riverside", "kind": "grove", "poly": [[175, -320], [215, -320], [235, 320], [195, 320], [155, 120], [165, -60]]},
+  {"id": "east-bluff-woods-n", "name": "East Bluff", "kind": "woods", "poly": [[240, -320], [320, -320], [320, -40], [245, -60], [225, -160]]},
+  {"id": "east-bluff-rocks", "name": "East Bluff Rocks", "kind": "rocky", "circle": [268, -30, 26]},
+  {"id": "bluff-top", "name": "Bluff Top", "kind": "meadow", "circle": [258, 40, 34]},
+  {"id": "east-bluff-woods-s", "name": "East Bluff", "kind": "woods", "poly": [[245, 90], [320, 80], [320, 320], [240, 320], [235, 180]]},
+  {"id": "willow-pond", "name": "Willow Pond", "kind": "pond", "circle": [-55, 150, 14]},
+  {"id": "frog-pond", "name": "Frog Pond", "kind": "pond", "circle": [92, -168, 10]}
+ ],
+ "paths": [
+  {"id": "ridge-path", "name": "Ridge path", "points": [[-12, -62], [-40, -68], [-80, -72], [-112, -78]]},
+  {"id": "mill-path", "name": "Mill path", "points": [[20, -60], [55, -70], [95, -72], [128, -80], [142, -82]]},
+  {"id": "ford-path", "name": "North ford", "points": [[128, -80], [148, -64], [175, -58], [205, -60], [232, -54]]},
+  {"id": "east-road", "name": "East road", "points": [[68, 8.5], [95, 30], [130, 62], [168, 95], [200, 112], [228, 110], [248, 80], [256, 58]]},
+  {"id": "well-path", "name": "Well path", "points": [[-112, 76], [-114, 58], [-112, 42]]},
+  {"id": "pond-path", "name": "Pond path", "points": [[-6, 62], [-14, 90], [-30, 118], [-46, 138]]}
+ ],
+ "posts": [
+  {"id": "ridge-fork", "at": [-14, -66], "boards": [{"text": "Old Watchtower", "toward": [-40, -68]}, {"text": "Hearth", "toward": [0, 0]}]},
+  {"id": "mill-fork", "at": [22, -64], "boards": [{"text": "Old Mill", "toward": [55, -70]}, {"text": "Hearth", "toward": [0, 0]}]},
+  {"id": "east-fork", "at": [72, 12], "boards": [{"text": "Giant Oak", "toward": [95, 30]}, {"text": "Hearth", "toward": [0, 0]}]},
+  {"id": "well-fork", "at": [-108, 80], "boards": [{"text": "Old Well", "toward": [-114, 58]}, {"text": "Whisperwood", "toward": [-150, 90]}]},
+  {"id": "pond-fork", "at": [-1, 64], "boards": [{"text": "Willow Pond", "toward": [-14, 90]}, {"text": "Whisperwood", "toward": [-50, 72]}]}
+ ],
+ "landmarks": [
+  {"id": "old-watchtower", "name": "Old Watchtower", "at": [-122, -78], "model": "res://art/meshy/landmarks/old_watchtower.glb", "height": 13.0, "yaw": 0.6, "clear": 9, "collider": {"box": [4.6, 13.0, 5.6]}},
+  {"id": "old-mill", "name": "Old Mill", "at": [150, -84], "model": "res://art/meshy/landmarks/old_mill.glb", "height": 9.0, "yaw": -1.9, "clear": 10, "collider": {"box": [7.6, 6.0, 7.2]}},
+  {"id": "old-well", "name": "Old Well", "at": [-112, 36], "model": "res://art/meshy/landmarks/old_well.glb", "height": 3.6, "yaw": 0.3, "clear": 7, "collider": {"cylinder": [1.5, 1.4]}},
+  {"id": "giant-oak", "name": "Giant Oak", "at": [258, 40], "model": "res://art/meshy/landmarks/giant_oak.glb", "height": 22.0, "yaw": 0.0, "clear": 14, "collider": {"cylinder": [1.6, 8.0]}}
+ ]
+}

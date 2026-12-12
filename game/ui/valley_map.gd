@@ -29,6 +29,7 @@ var _texture: ImageTexture
 var _task := -1
 var _image: Image
 var _signature := ""
+static var landmarks: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://world/data/land.json")) as Dictionary).get("landmarks", [])
 static var labels: Array = (JSON.parse_string(FileAccess.get_file_as_string(LABELS_PATH)) as Dictionary).get("labels", [])
 
 func _ready() -> void:
@@ -322,6 +323,10 @@ class MapView extends Control:
 		for row: Dictionary in owner_map.labels:
 			var tint := Color(str(row.get("color", "#4a321e")))
 			_label(str(row.text), to_screen(Vector2(row.at[0], row.at[1])), int(float(row.get("size", 20)) * .72 * clampf(zoom, 1.0, 1.6) * size.x / 1000.0 + 6.0), Color(tint, .85))
+		for mark: Dictionary in owner_map.landmarks:
+			var spot := to_screen(Vector2(mark.at[0], mark.at[1]))
+			_landmark(str(mark.id), spot, k)
+			_label(str(mark.name), spot + Vector2(0, -24) * k, int(15 * k), Color("#82281a"))
 		var finder = owner_map.finder
 		if not finder or not finder.active:
 			return
@@ -414,6 +419,36 @@ class MapView extends Control:
 					draw_circle(at + Vector2(0, -12) * k, 4.5 * k, Color("#78f0c8"))
 			"home":
 				pass  # drawn with the claims
+
+	func _landmark(id: String, at: Vector2, k: float) -> void:
+		var stone := Color("#a89a86")
+		var wood := Color("#8d6a45")
+		match id:
+			"old-watchtower":
+				var tower := PackedVector2Array([at + Vector2(-6, 10) * k, at + Vector2(-4, -12) * k, at + Vector2(4, -12) * k, at + Vector2(6, 10) * k])
+				draw_colored_polygon(tower, stone)
+				draw_polyline(tower + PackedVector2Array([tower[0]]), INK, 1.5)
+				draw_line(at + Vector2(-7, -12) * k, at + Vector2(7, -12) * k, INK, 2.5)
+				draw_line(at + Vector2(-2, -7) * k, at + Vector2(-2, -3) * k, INK, 2.0)
+			"old-mill":
+				draw_rect(Rect2(at + Vector2(-9, -4) * k, Vector2(14, 13) * k), wood)
+				draw_rect(Rect2(at + Vector2(-9, -4) * k, Vector2(14, 13) * k), INK, false, 1.5)
+				draw_colored_polygon(PackedVector2Array([at + Vector2(-11, -4) * k, at + Vector2(-2, -12) * k, at + Vector2(7, -4) * k]), Color("#5d5248"))
+				draw_arc(at + Vector2(7, 5) * k, 6 * k, 0, TAU, 20, INK, 2.0)
+				draw_line(at + Vector2(1, 5) * k, at + Vector2(13, 5) * k, INK, 1.2)
+				draw_line(at + Vector2(7, -1) * k, at + Vector2(7, 11) * k, INK, 1.2)
+			"old-well":
+				draw_circle(at + Vector2(0, 4) * k, 7 * k, stone)
+				draw_arc(at + Vector2(0, 4) * k, 7 * k, 0, TAU, 24, INK, 1.5)
+				draw_circle(at + Vector2(0, 4) * k, 3.5 * k, Color("#3c5a6e"))
+				draw_line(at + Vector2(-6, 2) * k, at + Vector2(-6, -9) * k, INK, 2.0)
+				draw_line(at + Vector2(6, 2) * k, at + Vector2(6, -9) * k, INK, 2.0)
+				draw_colored_polygon(PackedVector2Array([at + Vector2(-9, -8) * k, at + Vector2(0, -14) * k, at + Vector2(9, -8) * k]), Color("#5d5248"))
+			"giant-oak":
+				draw_rect(Rect2(at + Vector2(-2.5, -2) * k, Vector2(5, 12) * k), Color("#5a4330"))
+				for blob: Vector3 in [Vector3(0, -9, 9), Vector3(-7, -4, 6.5), Vector3(7, -4, 6.5)]:
+					draw_circle(at + Vector2(blob.x, blob.y) * k, blob.z * k, Color("#4f7a44"))
+					draw_arc(at + Vector2(blob.x, blob.y) * k, blob.z * k, 0, TAU, 20, Color(INK, .8), 1.2)
 
 	func _person(at: Vector2, k: float, who: String) -> void:
 		draw_circle(at, 6 * k, Color("#966e46"))

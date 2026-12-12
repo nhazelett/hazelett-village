@@ -325,6 +325,7 @@ func _start_story_if_clear() -> void:
 	wayfinder.evening_view = evening_view
 	# Fingerposts live with the story stage so they leave with the world.
 	evening_view.add_child(preload("res://world/trail_signs.gd").new())
+	evening_view.add_child(preload("res://world/landmarks.gd").new())
 	# Paint the parchment a moment after arrival, once joining has settled.
 	get_tree().create_timer(4.0).timeout.connect(func():
 		if is_instance_valid(evening_view):
