@@ -26,4 +26,4 @@ godot --headless --path game -- --market-walk --verify-walk
 python3 tests/market/check_family.py /tmp/market-study-new-directory
 ```
 
-The preview workflow uses a disposable checkout with its own project name and starting scene. The scene lives in the game’s studies folder. The normal Windows export still excludes the tests directory.
+The preview workflow uses a disposable checkout with the regular game name, entry scene and Windows export preset. The optional scene lives in the game’s studies folder. The normal Windows export still excludes the tests directory.
