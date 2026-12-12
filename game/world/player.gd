@@ -566,6 +566,8 @@ func _start_move(move: String, heading: Vector3) -> void:
 		$Settler.play_weapon_swing(str(sword.combo.swing), sword.length)
 	else:
 		$Settler.play_move(sword.combo)
+		if ComboPose.LightMotion.supports(sword.combo):
+			$Settler.combo.pending_contact = float(sword.combo.beats[1].at)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.show_move(self, move)
 	Fx.sound(get_parent(), global_position, "swing", -4.0)
@@ -618,6 +620,8 @@ func _walk_travel(delta: float) -> void:
 
 ## A hit beat: the host decides damage; this screen gets the punch.
 func _land(beat: int) -> void:
+	if $Settler.combo:
+		$Settler.combo.pending_contact = INF
 	var stats := SwordPlay.stats(sword.current)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.strike(self, sword.current, beat, _move_serial)

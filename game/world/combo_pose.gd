@@ -88,6 +88,9 @@ var frozen := false # studio: hold the pose at `time`
 var body_travel := false
 var travel := Vector3.ZERO
 var pause_left := 0.0 # hit-stop: hold the pose this many seconds
+# Only the local player arms this marker. The render tick can get ahead of
+# physics. Hold the contact pose until due_hits reports a hit or a miss.
+var pending_contact := INF
 
 
 static func keys() -> Array:
@@ -255,11 +258,12 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
+	pending_contact = INF
 	focus_y = INF
 	_lowering = false
 	_guard_anchor.clear()
 	if body_travel and playing and str(combo.get("name", "")).begins_with("Sword light") and str(item.get("name", "")).begins_with("Sword light"):
-		var previous := sample(combo, time)
+		var previous := sample(combo, display_time())
 		for key in KEEP + SPINS:
 			previous[key] = 0.0
 		item = item.duplicate()
@@ -274,6 +278,7 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 
 
 func hold(item: Dictionary, at: float) -> void:
+	pending_contact = INF
 	focus_y = INF
 	var returning := combo.has("_return") and playing
 	_lowering = false
@@ -300,6 +305,7 @@ func lower_guard() -> void:
 
 
 func stop() -> void:
+	pending_contact = INF
 	_light_feet.reset()
 	_guard_anchor.clear()
 	_lowering = false
@@ -310,6 +316,10 @@ func stop() -> void:
 	active = false
 	if is_instance_valid(model):
 		model.transform = base
+
+
+func display_time() -> float:
+	return minf(time, pending_contact)
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -335,7 +345,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			apply(sample(combo, length_of(combo)))
 			stop()
 			return
-	apply(sample(combo, time))
+	apply(sample(combo, display_time()))
 
 
 ## Put the skeleton (and the model, for travel/jumps/spins) into `pose`.
@@ -361,9 +371,10 @@ func apply(pose: Dictionary) -> void:
 		if foot >= 0:
 			feet[side] = sk.get_bone_global_pose(foot)
 	var hips := sk.find_bone("Hips")
-	if hips >= 0 and float(pose.crouch) > 0.0:
+	if hips >= 0 and (light or float(pose.crouch) > 0.0):
 		var g := sk.get_bone_global_pose(hips)
-		sk.set_bone_global_pose(hips, Transform3D(g.basis, g.origin + to_skel * Vector3(float(pose.get("sway", 0.0)), -float(pose.crouch), 0)))
+		var shift := Vector3(float(pose.get("sway", 0.0)), -float(pose.crouch), float(pose.get("drive", 0.0)))
+		sk.set_bone_global_pose(hips, Transform3D(g.basis, g.origin + to_skel * shift))
 	var turn := Basis(Vector3.UP, deg_to_rad(float(pose.twist))) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend))) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean)))
 	for entry in SPINE:
 		var bone := sk.find_bone(entry[0])
@@ -371,6 +382,9 @@ func apply(pose: Dictionary) -> void:
 			continue
 		var share: float = entry[1]
 		var lead := float(pose.get("hip_lead",0.)) * (1. if entry[0]=="Hips" else -1. if entry[0]=="Spine" else 0.)
+		if light and entry[0] != "Hips":
+			# Let the full spine absorb the difference between hip and chest yaw.
+			lead = -float(pose.hip_lead) / 3.0
 		var r := Basis(Vector3.UP, deg_to_rad(float(pose.twist) * share + lead)) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend) * share)) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean) * share))
 		var g := sk.get_bone_global_pose(bone)
 		sk.set_bone_global_pose(bone, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
@@ -417,6 +431,8 @@ func apply(pose: Dictionary) -> void:
 	if neck >= 0:
 		var g := sk.get_bone_global_pose(neck)
 		var r := Basis(Vector3.UP, deg_to_rad(float(pose.head)))
+		if light:
+			r = Basis(Vector3.RIGHT, deg_to_rad(-float(pose.bend) * 0.64)) * r
 		sk.set_bone_global_pose(neck, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
 	if is_instance_valid(model):
 		var spin := Basis(Vector3.UP, float(pose.spin_y) * TAU) * Basis(Vector3.RIGHT, float(pose.spin_x) * TAU) * Basis(Vector3.BACK, float(pose.spin_z) * TAU)

@@ -47,6 +47,7 @@ var painted := false
 var adapt: SkeletonModifier3D
 var swing: TwoHandSwing
 var sword_hand: SwordHand
+var _flinch: ArmedFlinch
 var combo: ComboPose # C4 Combo Studio poses (and, later, real combos)
 @onready var _standing_transform: Transform3D = $Model.transform
 
@@ -70,6 +71,9 @@ func _ready() -> void:
 		combo.base = _standing_transform
 		combo.active = false
 		skeleton.add_child(combo)
+		_flinch = ArmedFlinch.new()
+		_flinch.active = false
+		skeleton.add_child(_flinch)
 		# Fit the fingers after the body and combat layers finish moving the wrist.
 		sword_hand = SwordHand.new()
 		sword_hand.name = "SwordHand"
@@ -117,6 +121,16 @@ func tint_clothing(color: Color) -> void:
 func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false, from := 0.0) -> void:
 	if not animation.has_animation(clip):
 		return
+	# Keep the configured action time. The stock full-body clips reset the
+	# hips and feet in the middle of a swing. Custom F7 clips still play.
+	if _flinch and _tool_kind == "sword" and not _downed and clip in [&"move/HitLight", &"move/HitHeavy"]:
+		action = clip
+		_action_left = seconds
+		if _hitstop_left > 0.0:
+			animation.speed_scale = _resume_scale
+			_hitstop_left = 0.0
+		_flinch.start(seconds, clip == &"move/HitHeavy")
+		return
 	var length := animation.get_animation(clip).length
 	from = clampf(from, 0.0, length * 0.9)
 	action = clip
@@ -159,6 +173,8 @@ func play_two_hand(tool: String, seconds: float, hold: float) -> float:
 func play_move(item: Dictionary) -> void:
 	if not combo or item.is_empty():
 		return
+	if _flinch:
+		_flinch.active = false
 	if swing:
 		swing.stop()
 	var duration := ComboPose.length_of(item) + 0.05
@@ -182,6 +198,8 @@ func play_move(item: Dictionary) -> void:
 func hold_move(item: Dictionary, at: float) -> void:
 	if not combo or item.is_empty():
 		return
+	if _flinch:
+		_flinch.active = false
 	if action == SWORD:
 		action = &""
 		_action_left = 0.0
@@ -397,6 +415,8 @@ func release_action() -> void:
 func set_downed(value: bool, fall: String, settled := false) -> void:
 	if value==_downed and (not value or _fall==StringName(fall)):
 		return
+	if _flinch:
+		_flinch.active = false
 	_downed = value
 	_fall = StringName(fall)
 	release_action()
@@ -478,3 +498,39 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 		animation.speed_scale = 2.0
 	else:
 		animation.speed_scale = 1.0
+
+
+## React on top of the current pose without replacing its grounded legs.
+## Run after the combo and before the sword-hand contact probe.
+class ArmedFlinch extends SkeletonModifier3D:
+	var elapsed := 0.0
+	var duration := 0.0
+	var start_angle := 0.0
+	var peak_angle := 0.0
+	var angle := 0.0
+
+	func start(seconds: float, heavy: bool) -> void:
+		elapsed = 0.0
+		duration = seconds
+		start_angle = angle if active else 0.0
+		peak_angle = 24.0 if heavy else 15.0
+		active = true
+
+	func _process_modification_with_delta(delta: float) -> void:
+		elapsed += delta
+		if elapsed >= duration:
+			active = false
+			return
+		var rise := minf(0.09, duration * 0.27)
+		angle = lerpf(start_angle, peak_angle, smoothstep(0.0, rise, elapsed))
+		angle *= 1.0 - smoothstep(rise, duration, elapsed)
+		var sk := get_skeleton()
+		# The shoulders roll back with the chest. Keep the chin tucked.
+		for joint in [["Spine", 0.55], ["Chest", 0.45], ["Neck", -0.55]]:
+			var bone := sk.find_bone(joint[0])
+			if bone < 0:
+				continue
+			var pose := sk.get_bone_global_pose(bone)
+			var amount := deg_to_rad(angle * float(joint[1]))
+			pose.basis = Basis(Vector3.UP, -amount * 0.35) * Basis(Vector3.RIGHT, -amount) * pose.basis
+			sk.set_bone_global_pose(bone, pose)

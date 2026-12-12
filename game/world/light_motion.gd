@@ -61,12 +61,12 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 	for k in _clip.channels.size():
 		var key: String = _clip.channels[k]
 		var value := lerpf(float(_clip.frames[low][k]), float(_clip.frames[high][k]), frame - low)
-		if key in ["crouch", "sway"]:
+		if key in ["crouch", "sway", "drive", "lift_l", "pass_l", "lift_r", "pass_r"]:
 			value *= 0.01
 		# On a held chain the last hit can feed light one again. Keep the
 		# outgoing hand position and blend into the new windup instead of
 		# passing through idle for a single frame.
-		if key in ["twist", "pelvis", "bend", "lean", "crouch", "sway", "head"]:
+		if key in ["twist", "pelvis", "bend", "lean", "crouch", "sway", "head", "drive"]:
 			value *= weight
 			if looping:
 				value = lerpf(float(previous[key]), value, enter)
@@ -78,8 +78,8 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 	pose.hip_lead = pose.pelvis - pose.twist * 0.25
 	pose.forward = float(item.beats[1].pose.forward) * smoothstep(0.05, 1.0, phase)
 	if index == 4:
-		pose.spin_y = smoothstep(0.04, 1.0, phase)
-		pose.height = 0.09 * sin(PI * clampf((phase - 0.12) / 0.77, 0.0, 1.0))
+		pose.spin_y = smoothstep(0.09, 0.96, phase)
+		pose.height = 0.075 * sin(PI * clampf((phase - 0.26) / 0.52, 0.0, 1.0))
 
 
 ## Targets relative to the two shoulders adapt to limb lengths and torso shape.

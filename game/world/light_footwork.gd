@@ -49,6 +49,7 @@ func apply(modifier, sk: Skeleton3D, feet: Dictionary, pose: Dictionary) -> bool
 		_start = _last.duplicate()
 		_landed.clear()
 	var delta := actor.origin - _origin
+	var stride := delta.dot(axes.z) / size
 	for side: String in feet:
 		var ankle := sk.find_bone(side + "Foot")
 		var sign_x := 1.0 if side == "Left" else -1.0
@@ -67,12 +68,12 @@ func apply(modifier, sk: Skeleton3D, feet: Dictionary, pose: Dictionary) -> bool
 		elif index < 4 and not lead:
 			goal = _push_off(_start[side], rest, axes, size, actor.origin, phase)
 		else:
-			goal = _step(_start[side], rest, axes, size, sign_x, delta, phase, lead, turn)
+			goal = _step(_start[side], rest, axes, size, sign_x, delta, stride, pose, lead, turn)
 		if phase >= 1.0 and not _landed.has(side):
 			_landed[side] = goal
 		# If the next light wasn't queued, gather the rear foot first, then
 		# settle the front one. A queued light instead inherits the live pair.
-		var knee := flat.basis.inverse() * axes * Vector3(0.23 * sign_x, 0, 1)
+		var knee := flat.basis.inverse() * axes * Vector3((0.24 if lead else 0.49) * sign_x, 0, 1)
 		if phase > 1.0:
 			var settle := smoothstep(1.48, 2.0, phase) if lead else smoothstep(1.08, 1.60, phase)
 			var lift := minf(0.075 * size, goal.origin.distance_to(idle.origin) * 0.32)
@@ -111,27 +112,37 @@ func _push_off(plant: Transform3D, rest: Transform3D, axes: Basis,
 
 
 func _step(start: Transform3D, rest: Transform3D, axes: Basis, size: float, sign_x: float,
-		delta: Vector3, phase: float, lead: bool, turn: Transform3D) -> Transform3D:
+		delta: Vector3, stride: float, pose: Dictionary, lead: bool, turn: Transform3D) -> Transform3D:
 	var finish := _index == 4
-	var reach := 0.15 + 0.09 * smoothstep(0.02, 0.36, delta.length() / size)
+	var phase := float(pose.phase)
+	var left := sign_x > 0.0
+	var lift := float(pose.lift_l if left else pose.lift_r)
+	var swing := float(pose.pass_l if left else pose.pass_r)
+	# If we run out of room, the second step opens to the side and back.
+	# The third can then drive off this foot rather than marching on the spot.
+	var retreat := 0.0
+	if _index == 2:
+		retreat = 1.0 - smoothstep(0.17, 0.39, stride)
+	var reach := 0.31 if _index == 1 else 0.35
+	if not lead:
+		reach = -0.21
+	elif _index == 2:
+		reach = lerpf(0.30, -0.18, retreat)
+	var spread := (0.11 if lead else 0.085) + 0.05 * retreat
 	var landing := rest
-	landing.origin += axes * Vector3(0.085 * sign_x, 0, reach if lead else -0.16) * size
-	landing.basis = Basis(axes.y, sign_x * 0.13) * rest.basis
-	# Carry the airborne leg with the moving root, independent of step length.
-	start.origin += delta * smoothstep(0.0, 0.3, phase)
-	var progress := smoothstep(0.1, 0.89, phase) if finish else smoothstep(0.0, 1.0, phase)
+	landing.origin += axes * Vector3(spread * sign_x, 0, reach) * size
+	landing.basis = Basis(axes.y, sign_x * (0.10 + retreat * 0.49)) * rest.basis
+	var progress := smoothstep(0.02, 0.91, phase)
+	if finish:
+		# Split take-off and touchdown across the turn. Let the back foot
+		# stay on its plant while the forward knee comes up.
+		progress = smoothstep(0.05, 0.82, phase) if lead else smoothstep(0.23, 0.95, phase)
+	start.origin += delta * smoothstep(0.0, 0.35, phase)
 	var foot := start.interpolate_with(landing, progress)
-	var arc := sin(PI * progress)
-	var height := 0.11 if _index == 3 else 0.08
+	foot.origin += (axes.y * lift + axes.z * swing) * size
+	foot.basis = Basis(axes.x, minf(lift * (3.6 if finish else 2.0), 0.60)) * foot.basis
 	if finish:
-		height = 0.15 if lead else 0.09
-		foot.origin += axes.z * (0.08 if lead else -0.10) * arc * size
-	foot.origin += axes.y * height * arc * size
-	foot.basis = Basis(axes.x, (0.39 if finish else 0.21) * arc) * foot.basis
-	if finish:
-		# Both feet leave the floor during the turn. Catch the lead foot on
-		# landing while the torso completes the last few degrees of rotation.
-		var contact := smoothstep(0.76, 0.90, phase) if lead else smoothstep(0.82, 1.0, phase)
-		var airborne := smoothstep(0.04, 0.18, phase) * (1.0 - contact)
-		foot = foot.interpolate_with(turn * foot, airborne)
+		var launch := smoothstep(0.06, 0.25, phase) if lead else smoothstep(0.24, 0.39, phase)
+		var touch := smoothstep(0.61, 0.77, phase) if lead else smoothstep(0.72, 0.91, phase)
+		foot = foot.interpolate_with(turn * foot, launch * (1.0 - touch))
 	return foot
