@@ -84,9 +84,13 @@ var _elapsed := 0.0
 var _clearance_probe: PhysicsShapeQueryParameters3D
 var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
 var _bodies: Dictionary = {}
+var memories := preload("res://memories/smoke_session.gd").new()
 
 
 func _ready() -> void:
+	memories.name = "SmokeMemories"
+	memories.net = self
+	add_child(memories)
 	combat.name = "Combat"
 	combat.net = self
 	add_child(combat)
@@ -314,6 +318,7 @@ func _start_host() -> void:
 	_log("Hosted on %s peer=1" % endpoint)
 	var key := str(steam_id) if online else "local-%d" % _slot
 	var slot := _online_slot(key, _slot) if online else _slot
+	memories.start(world)
 	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
 	_send_farm(SERVER)
 	hosted.emit()
@@ -540,6 +545,7 @@ func register_player(slot: int, display_name: String, preferred := 0, appearance
 	_send_farm(sender)
 	combat.sync_peer(sender)
 	critters.sync_peer(sender)
+	memories.sync_peer(sender)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1132,6 +1138,7 @@ func _physics_process(delta: float) -> void:
 	own_state.position = own.position
 	own_state.yaw = own.rotation.y
 	own_state.pose_ms = Time.get_ticks_msec()
+	memories.tick()
 	var poses := {}
 	for id: int in _motion:
 		var motion: MotionState = _motion[id]
@@ -1195,6 +1202,7 @@ func correct_move(next: Vector3, yaw: float) -> void:
 func _on_peer_disconnected(id: int) -> void:
 	_log("Peer disconnected id=%d" % id)
 	if state == State.HOST:
+		memories.forget_peer(id)
 		_links.erase(id)
 		if _bodies.has(id):
 			_finish_player(_bodies[id])
@@ -1280,6 +1288,7 @@ func _close_world(reason: String) -> void:
 			_finish_player(body)
 		critters.capture()
 		_world.save(reason)
+		memories.finish()
 		_world.events.close()
 		_world = null
 
@@ -1294,6 +1303,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	memories.reset()
 	combat.reset()
 	critters.reset()
 	Build.Ground.set_deeds({})

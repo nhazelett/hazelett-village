@@ -1,0 +1,207 @@
+extends Node3D
+## Local-only spectator view. Nothing in a memory is submitted to the host.
+## World/Players stays simulated, even while its render branch is hidden.
+
+const Duet = preload("res://memories/stage_duet.gd")
+const Moments = preload("res://memories/smoke_moments.gd")
+const Echo = preload("res://memories/stage_echo.gd")
+const Wisps = preload("res://memories/stage_wisps.gd")
+const Framing = preload("res://world/evening/scene_framing.gd")
+const Ground = preload("res://world/ground.gd")
+var camera := Camera3D.new()
+var echoes := {}
+var _wisps := Wisps.new()
+var duet: Duet
+var _lights: Wisps
+var _song_at := 0.0
+var _clip: Dictionary
+var _viewer: Camera3D
+var _live: Node3D
+var _was_visible := false
+var _label_layers := {}
+var _start: Transform3D
+var _subject := ""
+var _focus := Vector3.ZERO
+var _angle := 0.0
+var _center := Vector3.ZERO
+var _range := 0.0
+var _last := -INF
+var _watching := false
+var _turn := 0.0
+var _lift := 0.0
+var _zoom := 1.0
+
+
+func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
+	_clip = clip
+	_viewer = viewer_camera
+	_start = _viewer.get_camera_transform()
+	_live = get_parent().get_node_or_null("Players") as Node3D
+	if _live:
+		_was_visible = _live.visible
+		_live.hide()
+	# Keep live notices out of the shot without changing the visibility
+	# state that gameplay updates while this viewer is watching.
+	for label: Label3D in get_parent().find_children("*", "Label3D", true, false):
+		_label_layers[label] = label.layers
+		label.layers = 0
+	_watching = true
+	for key: String in clip.people:
+		var echo := Echo.new()
+		add_child(echo)
+		echo.dress(clip.people[key])
+		echoes[key] = echo
+	add_child(_wisps)
+	for event: Dictionary in clip.events:
+		if event.verb == "hearth_song":
+			_song_at = event.t
+			_lights = Wisps.new()
+			add_child(_lights)
+			duet = Duet.new()
+			add_child(duet)
+			duet.begin(view, clip)
+			break
+	camera.near = 0.07
+	add_child(camera)
+	camera.global_transform = _start
+	camera.make_current()
+	_choose_shot()
+	render_at(0.0, 0.0)
+
+
+func finish() -> void:
+	if not _watching:
+		return
+	_watching = false
+	if duet:
+		duet.finish()
+	for label in _label_layers:
+		if is_instance_valid(label):
+			label.layers = _label_layers[label]
+	_label_layers.clear()
+	if is_instance_valid(_live):
+		_live.visible = _was_visible
+	if is_instance_valid(_viewer) and _viewer.is_inside_tree() and camera.current:
+		_viewer.make_current()
+	hide()
+
+
+func _exit_tree() -> void:
+	finish()
+
+
+func _index(seconds: float) -> int:
+	var frames: Array = _clip.frames
+	var lo := 0
+	var hi := frames.size()
+	while lo + 1 < hi:
+		var mid := (lo + hi) >> 1
+		if float(frames[mid][0]) <= seconds:
+			lo = mid
+		else:
+			hi = mid
+	return lo
+
+
+func _choose_shot() -> void:
+	var xyz: Array = _clip.focus
+	_focus = Vector3(xyz[0], xyz[1], xyz[2])
+	_focus.y = maxf(_focus.y, Ground.height_at(_focus.x, _focus.z) + 0.9)
+	var cast: Dictionary = _clip.frames[_index(_clip.moment)][1]
+	var nearest := INF
+	for key: String in cast:
+		var point: Array = cast[key]
+		var distance := Vector3(point[0], point[1], point[2]).distance_squared_to(_focus)
+		if distance < nearest:
+			nearest = distance
+			_subject = key
+	for event: Dictionary in _clip.events:
+		var trigger: bool = event.verb in Moments.TRIGGERS and absf(event.t - _clip.moment) < .025
+		if (trigger or (event.verb == "mission_completed" and event.target == _clip.id)) and cast.has(event.actor):
+			_subject = event.actor
+			break
+	if cast.has(_subject):
+		# Look toward the face at the celebration, not over the shoulder.
+		_angle = float(cast[_subject][3]) + PI + 0.41
+
+
+func render_at(seconds: float, delta: float) -> void:
+	if not _watching:
+		return
+	var frames: Array = _clip.frames
+	var idx := _index(seconds)
+	var a: Array = frames[idx]
+	var b: Array = frames[mini(idx + 1, frames.size() - 1)]
+	var u := clampf((seconds - float(a[0])) / maxf(0.001, float(b[0]) - float(a[0])), 0, 1)
+	var present: Dictionary = a[1]
+	var upcoming: Dictionary = b[1]
+	for key: String in echoes:
+		var echo: Echo = echoes[key]
+		echo.visible = present.has(key)
+		if echo.visible:
+			echo.pose(present[key], upcoming.get(key, present[key]), u)
+	_direct(seconds, delta)
+	_wisps.drift(seconds, _center, _clip.events)
+	if _lights:
+		_lights.song(seconds - _song_at)
+	_last = seconds
+
+
+func compose(motion: Vector2, wheel: float) -> void:
+	_turn -= motion.x * 0.008
+	_lift = clampf(_lift + motion.y * 0.004, -0.32, 0.95)
+	_zoom = clampf(_zoom * pow(1.13, wheel), 0.55, 1.6)
+	_direct(_last, 0.0)
+
+
+func reset_composition() -> void:
+	_turn = 0.0
+	_lift = 0.0
+	_zoom = 1.0
+
+
+func _direct(seconds: float, delta: float) -> void:
+	var lead := _focus
+	var actor := echoes.get(_subject) as Node3D
+	if actor and actor.visible:
+		lead = actor.global_position
+	# Use the fire as our measure when the family surrounds it. The people
+	# on opposite benches can be twice the Hearth radius apart.
+	var fire := Vector3.UP * 0.9
+	var around_fire := 1.0 - smoothstep(4.6, 6.0, lead.distance_to(fire))
+	var middle := lead
+	var weight := 1.0
+	var group := {}
+	for echo: Node3D in echoes.values():
+		if not echo.visible or echo == actor:
+			continue
+		var gap := echo.global_position.distance_to(lead)
+		var near_fire := 1.0 - smoothstep(4.6, 6.0, echo.global_position.distance_to(fire))
+		var influence := maxf(1.0 - smoothstep(3.8, 6.0, gap), around_fire * near_fire)
+		middle += echo.global_position * influence
+		weight += influence
+		group[echo] = influence
+	middle /= weight
+	var spread := lead.distance_to(middle)
+	for echo: Node3D in group:
+		spread = maxf(spread, echo.global_position.distance_to(middle) * float(group[echo]))
+	var from_event := seconds - float(_clip.moment)
+	var close := 1.0 - smoothstep(1.0, 6.0, absf(from_event))
+	var distance := 5.1 + spread * 1.24 - close * 0.85
+	var seek := seconds < _last or seconds - _last > 0.4 or delta <= 0.0
+	var damping := 1.0 if seek else 1.0 - exp(-delta * 5.2)
+	_center = _center.lerp(middle, damping)
+	_range = lerpf(_range, distance, damping)
+	var angle := _angle + _turn + 0.30 * sin(from_event * 0.17)
+	var height := 0.38 - close * 0.13 + 0.22 * smoothstep(1.8, 4.0, spread) + _lift
+	var offset := Vector3(sin(angle), height, cos(angle)) * _range * _zoom
+	var target := _center + Vector3.UP * 0.11
+	Framing.frame(camera, target, offset)
+	var intro := minf(2.4, minf(float(_clip.duration) * 0.24, float(_clip.moment) * 0.8))
+	var drift := smoothstep(0.0, intro, seconds) if intro >= 0.1 else 1.0
+	if drift < 1.0:
+		var end := camera.global_transform
+		var travel := _start.interpolate_with(end, drift)
+		travel.origin.y += sin(drift * PI) * minf(12.0, _start.origin.distance_to(end.origin) * 0.22)
+		camera.global_transform = travel
+	camera.fov = lerpf(_viewer.fov, 46.0 - 3.0 * close, drift)

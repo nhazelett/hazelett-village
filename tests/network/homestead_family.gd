@@ -10,6 +10,7 @@ var denial := ""
 var combat_clips: Array[String] = []
 var foe_phases := {}
 
+var smoke_probe
 var red_box_events := []
 
 func _red_box_seen(finder: String, mine: bool) -> void:
@@ -422,6 +423,11 @@ func apply(command: Dictionary) -> void:
 				await get_tree().process_frame
 				Input.mouse_mode = old_mode
 				extra.moved = not is_equal_approx(before,body.orbit.yaw)
+		"smoke":
+			# Other standalone CI probes copy only this driver.
+			if smoke_probe == null:
+				smoke_probe = load("res://tests/network/smoke_probe.gd").new()
+			extra = smoke_probe.run(command, seat)
 		"finish":
 			pass
 	town = NetTransport.evening.data.town
