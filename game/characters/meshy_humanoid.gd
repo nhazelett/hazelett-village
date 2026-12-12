@@ -28,6 +28,7 @@ var _fingers := {} # side -> [[bone, local axis], ...]
 ## sway and head nods to a beat (musicians playing: 0 = still, 1 = lively).
 var alive := true
 var groove := 0.0
+var fiddle_expression := false # Musician sets this only for Clem, seated at the Hearth.
 var body_motion := 1.0 # Rest the instrument without freezing head turns or nods.
 var bpm := 112.0
 var beat_time := NAN # Song seconds since downbeat. Breathing still uses local time.
@@ -173,6 +174,11 @@ func add_life(t: float) -> void:
 	_add(turns, &"Spine", Vector3.UP, 0.035 * sin(k * TAU / 9.1 + 1.0))
 	_add(turns, &"Neck", Vector3.UP, 0.07 * sin(k * TAU / 11.0 + 2.0))
 	_add(turns, &"Head", Vector3.RIGHT, 0.025 * sin(k * TAU / 6.4 + 0.5))
+	if fiddle_expression:
+		# Look across the fire, then glance down toward the fingerboard.
+		_add(turns, &"Head", Vector3.RIGHT, .205 + .072 * sin(k * TAU / 5.8))
+		_add(turns, &"Head", Vector3.BACK, -.11)
+		_add(turns, &"Neck", Vector3.UP, .12 * sin(k * TAU / 6.9))
 	if groove > 0.0:
 		var beat := (t if is_nan(beat_time) else beat_time) * bpm / 60.0 * TAU
 		_add(turns, &"Spine", Vector3.FORWARD, 0.07 * groove * sin(beat * 0.5))
@@ -180,6 +186,16 @@ func add_life(t: float) -> void:
 		_add(turns, &"Chest", Vector3.UP, 0.06 * groove * sin(beat * 0.25 + 0.7))
 		_add(turns, &"Head", Vector3.RIGHT, 0.08 * groove * maxf(0.0, sin(beat)))
 		_add(turns, &"Neck", Vector3.FORWARD, 0.06 * groove * sin(beat * 0.5 + 1.2))
+		if fiddle_expression:
+			# Compress into a beat, rebound through the sternum, then let the
+			# head catch up. All rotations precede instrument and hand IK.
+			var pulse := cos(beat - .34) * .72 + cos(2.0 * beat - .68) * .28
+			var accent := groove
+			_add(turns, &"Spine", Vector3.RIGHT, accent * (.055 + .060 * pulse))
+			_add(turns, &"UpperChest", Vector3.FORWARD, accent * .043 * sin(beat * .5 - .52))
+			_add(turns, &"Chest", Vector3.UP, accent * .045 * sin(beat * .5 + .36))
+			_add(turns, &"Neck", Vector3.RIGHT, accent * .035 * cos(beat - .80))
+			_add(turns, &"Head", Vector3.RIGHT, accent * (.073 + .054 * cos(beat - 1.01)))
 	for bone_name: StringName in [&"Spine", &"Chest", &"UpperChest", &"Neck", &"Head"]:
 		var bone := skeleton.find_bone(bone_name)
 		if bone < 0:
