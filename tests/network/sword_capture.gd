@@ -55,11 +55,18 @@ func run() -> void:
 	if OS.get_environment("HV_SWORD_PLAY") != "":
 		# Play every move at full speed in a row (30 fps frames for a video).
 		var frame := 0
-		var guard = preload("res://characters/body_guard.gd").build(settler.mesh.get_parent(),settler.mesh)
+		var guard = settler.physique.guard
+		# Skeleton3D restores the animated pose after all modifiers finish.
+		# Measure the live studio result before that restoration.
+		var probe := {"depth":0.0,"samples":0}
+		settler.combo.modification_processed.connect(func():
+			probe.depth = maxf(probe.depth,guard.worst())
+			probe.samples += 1)
 		var side := OS.get_environment("HV_SWORD_ANGLE")=="side"
 		for name: String in names:
 			var item := SwordPlay.combo_for(name)
-			var worst := 0.0
+			probe.depth = 0.0
+			probe.samples = 0
 			settler.combo.body_travel = false
 			var label := Label.new()
 			label.text = shape_name+"  /  "+name
@@ -72,11 +79,9 @@ func run() -> void:
 				lens.global_position = at + (Vector3(-4.5,.35,0) if side else Vector3(0,.35,-4.5))
 				lens.look_at(at)
 				await RenderingServer.frame_post_draw
-				if guard and guard.ready:
-					worst = maxf(worst,guard.worst())
 				get_viewport().get_texture().get_image().save_png("%s/play_%04d.png" % [out, frame])
 				frame += 1
-			print("CLEARANCE ",shape_name," ",name," measured=",guard!=null and guard.ready," worst=",worst)
+			print("CLEARANCE ",shape_name," ",name," measured=",guard.ready and probe.samples>0," worst=",probe.depth)
 			settler.combo.stop()
 			label.queue_free()
 		print("SWORD_CAPTURE done")

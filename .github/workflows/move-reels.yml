@@ -37,6 +37,12 @@ jobs:
               ffmpeg -loglevel error -framerate 30 -i "$HV_SWORD_SHOTS/play_%04d.png" -pix_fmt yuv420p -preset fast "frames/$body-$angle.mp4"
             done
           done
+          python3 - <<'PY'
+          import glob,re
+          for path in glob.glob("frames/*-*.log"):
+              rows = re.findall("measured=(true|false) worst=([0-9.e+-]+)", open(path).read())
+              assert len(rows)==15 and all(ok=="true" and float(d)<=.006 for ok,d in rows), (path,rows)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
