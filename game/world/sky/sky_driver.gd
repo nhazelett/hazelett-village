@@ -92,8 +92,13 @@ func setup(environment: Environment, light: DirectionalLight3D) -> void:
 func apply(target: Dictionary, delta: float, clock: float) -> void:
 	## Ease toward target so switches (dusk -> night) never pop.
 	var k := 1.0 if current.is_empty() or delta < 0 else clampf(delta*.6,0,1)
+	# A ten-metre transition already eases spatially. The long weather fade
+	# would otherwise continue for several seconds beyond the forest edge.
+	if target.get("under_canopy",false) or current.get("under_canopy",false):
+		k = 1.0 if delta < 0.0 else 1.0-exp(-12.0*delta)
 	if current.is_empty():
 		current = target.duplicate()
+	current.under_canopy = target.get("under_canopy",false)
 	for key in target:
 		var v = target[key]
 		if v is float:

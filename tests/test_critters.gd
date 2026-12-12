@@ -295,8 +295,12 @@ func _gate_offset(metres: float) -> Vector3:
 
 
 func test_market_trail_keeps_whisperwood_and_its_leash_clear_of_the_entire_west_wing() -> void:
-	# Same public land data as the host, ground paint and preview in #99.
-	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/public_zones.json"))
+	# #99 owns the plan. Exercise the agreed boundary here even before it lands,
+	# then follow the actual district if it grows or moves.
+	const ZONES := "res://world/data/public_zones.json"
+	var plan := {"market_half_width":176,"market_start":72,"market_bend":30,"lane_half_width":10}
+	if FileAccess.file_exists(ZONES):
+		plan = JSON.parse_string(FileAccess.get_file_as_string(ZONES))
 	var west := -float(plan.market_half_width)
 	var wing := Vector2(west, float(plan.market_start) + float(plan.market_bend))
 	var trail := Areas.trail()

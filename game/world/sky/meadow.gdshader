@@ -76,7 +76,7 @@ void fragment() {
 	vec3 col = mix(grass, petal, flower);
 	vec2 inset = min(p - wood_bounds.xy, wood_bounds.zw - p);
 	float woods = smoothstep(0.0, wood_edge, min(inset.x, inset.y));
-	col = mix(col, mix(grass, wood_tint.rgb, 0.43), woods);
+	col = mix(col, mix(grass, wood_tint.rgb, 0.74), woods);
 	// Paths and the Hearth clearing: packed earth with soft ragged edges.
 	float d = 1e5;
 	for (int i = 0; i < 23; i++) {
