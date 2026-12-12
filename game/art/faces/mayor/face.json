@@ -1,3 +1,4 @@
 {"height": 1.8, "center_y": 1.625, "size": 0.26,
+ "bind_projection": true,
  "note": "Nick: the Mayor is always positive. Every mood shows as happy.",
  "remap": {"surprised": "happy", "sad": "happy", "cross": "happy"}}

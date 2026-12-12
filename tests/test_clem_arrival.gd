@@ -32,6 +32,8 @@ func test_sleeping_passenger_rides_and_is_released_only_once() -> void:
 	wagon.board_mayor()
 	assert_same(wagon.sleeper,mayor)
 	assert_true(mayor.face.asleep)
+	assert_true(mayor.face.material.get_shader_parameter("sleep_smile"))
+	assert_eq(mayor.face.material.get_shader_parameter("blink"),1.0)
 	var local := mayor.transform
 	wagon.position = Vector3(8,.25,4)
 	wagon.rotation.y = -1.1
@@ -44,6 +46,8 @@ func test_sleeping_passenger_rides_and_is_released_only_once() -> void:
 	assert_same(mayor,passenger)
 	assert_almost_eq(passenger.global_position,old,Vector3.ONE*.001)
 	assert_false(passenger.face.asleep)
+	assert_false(passenger.face.material.get_shader_parameter("sleep_smile"))
+	assert_eq(passenger.face.material.get_shader_parameter("blink"),0.0)
 	assert_null(wagon.disembark())
 
 func test_fiddle_only_comes_up_for_the_seated_duet() -> void:
@@ -87,3 +91,27 @@ func test_hearth_returns_have_distinct_clear_positions() -> void:
 	var other := NetTransport._hearth_spot(1,reserved,space,query)
 	assert_true(other.is_finite() and not reserved.has(other))
 	NetTransport.registry = saved
+
+func test_wheels_roll_with_the_road_and_keep_their_phase_when_parked() -> void:
+	var wagon := Wagon.new()
+	add_child_autofree(wagon)
+	assert_eq(wagon.wheels.size(),4)
+	wagon.place_on_road(0,true)
+	for rim in wagon.wheels:
+		assert_almost_eq(rim.mesh.get_aabb().size.y,2.0*Wagon.WHEEL_RADIUS,.005)
+		assert_almost_eq(rim.position.y,Wagon.WHEEL_RADIUS,.002)
+	# A point on the top of each rim must move toward the ox.
+	wagon.place_on_road(PI*.5*Wagon.WHEEL_RADIUS,true)
+	for rim in wagon.wheels:
+		assert_almost_eq(rim.basis*Vector3.UP,Vector3.LEFT,Vector3.ONE*.001)
+	wagon.rotation.y = -1.2
+	wagon.place_on_road(66,false)
+	var parked: Array[Transform3D] = []
+	for rim in wagon.wheels:
+		var angle := (66.0 + 1.2*rim.position.z)/Wagon.WHEEL_RADIUS
+		assert_almost_eq(rim.basis*Vector3.RIGHT,Vector3(cos(angle),sin(angle),0),Vector3.ONE*.001)
+		parked.append(rim.transform)
+	wagon.place_on_road(60,true)
+	wagon.place_on_road(66,false)
+	for i in wagon.wheels.size():
+		assert_eq(wagon.wheels[i].transform,parked[i])

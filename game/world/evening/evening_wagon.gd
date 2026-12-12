@@ -8,10 +8,12 @@ const Props = preload("res://world/evening/evening_props.gd")
 const WALK_SPEED := 1.24 # metres per second along the last stretch
 const BRAKE := 1.6
 const OX_LEAD := 3.05
+const WHEEL_RADIUS := .425
 # The planted hoof travels about 6.8 cm per 1/20 of a cycle at this scale.
 const STRIDE_METRES := 1.36
 var sleeper: Human
 var carriage: Node3D
+var wheels: Array[MeshInstance3D] = []
 var ox: Node3D
 var gait: AnimationPlayer
 var yoke: Node3D
@@ -29,7 +31,10 @@ static func road_distance(length: float, elapsed: float, duration: float) -> flo
 	return maxf(0.0,length-WALK_SPEED*left)
 
 func _ready() -> void:
-	carriage = Model.fit(load(CART),2.4)
+	# The cart is authored in metres at its original fitted height (2.4 m).
+	carriage = load(CART).instantiate()
+	for wheel: MeshInstance3D in carriage.find_children("Wheel*","MeshInstance3D",true,false):
+		wheels.append(wheel)
 	carriage.rotation.y = PI/2
 	add_child(carriage)
 	# Permanent rear seat, including worlds loaded after the welcome.
@@ -89,6 +94,11 @@ func place_on_road(distance: float, driving: bool) -> void:
 	var front := _surface(Vector3(0,0,.86))
 	carriage.position.y = (rear+front)*.5
 	carriage.rotation = Vector3(0,PI/2,-atan2(front-rear,1.72))
+	# Local -X is forward, +Z is across the axle. The inside wheel travels
+	# a shorter arc. This trail's heading stays between -PI and 0, so use
+	# absolute distance and yaw to reproduce the same roll on a late join.
+	for rim in wheels:
+		rim.rotation.z = (distance - rotation.y * rim.position.z) / WHEEL_RADIUS
 	var hind := _surface(Vector3(0,0,OX_LEAD-.66))
 	var fore := _surface(Vector3(0,0,OX_LEAD+.66))
 	ox.position.y = (hind+fore)*.5
@@ -134,7 +144,7 @@ func _doze() -> void:
 	var sk := sleeper.skeleton
 	var neck := sk.find_bone("Neck")
 	var rest := sk.get_bone_rest(neck).basis.get_rotation_quaternion()
-	sk.set_bone_pose_rotation(neck, rest * Quaternion(Vector3.RIGHT,.39) * Quaternion(Vector3.BACK,.18))
+	sk.set_bone_pose_rotation(neck, rest * Quaternion(Vector3.RIGHT,.71) * Quaternion(Vector3.BACK,.29))
 
 func disembark() -> Human:
 	var passenger := sleeper
