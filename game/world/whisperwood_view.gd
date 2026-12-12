@@ -113,6 +113,8 @@ func _mist() -> void:
 func _process(delta: float) -> void:
 	var player = NetTransport._bodies.get(NetTransport._local_peer)
 	_update_music(is_instance_valid(player) and Areas.inside(player.global_position))
+	if _inside and music.playing:
+		music.volume_db = -18.0 * NetTransport.stag.quiet
 	if _inside and _gap > 0.0:
 		_gap -= delta
 		if _gap <= 0.0:

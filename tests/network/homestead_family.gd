@@ -425,6 +425,8 @@ func apply(command: Dictionary) -> void:
 				extra.moved = not is_equal_approx(before,body.orbit.yaw)
 		"whales":
 			extra = load("res://tests/network/whale_probe.gd").run(command, seat)
+		"stag":
+			extra = load("res://tests/network/stag_probe.gd").run(command, seat)
 		"smoke":
 			# Other standalone CI probes copy only this driver.
 			if smoke_probe == null:

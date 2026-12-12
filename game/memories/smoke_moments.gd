@@ -5,7 +5,7 @@ const SONG := "hearth-song"
 const LISTEN := 8.0
 const WONDERS := {
 	"sky_whales": "Whales above the valley",
-	"glowing_deer": "The deer that glowed",
+	"glowing_deer": "When the Forest Remembered Us",
 	"firefly_swarm": "A field of fireflies"
 }
 const TRIGGERS := ["boss_defeated", "critter_killed", "weapon_found", "profession_awarded",

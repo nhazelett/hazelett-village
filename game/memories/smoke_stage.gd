@@ -3,6 +3,9 @@ extends Node3D
 ## World/Players stays simulated, even while its render branch is hidden.
 
 const Pair = preload("res://wonders/whale_pair.gd")
+const Spirit = preload("res://wonders/stag_spirit.gd")
+const StagPath = preload("res://wonders/stag_path.gd")
+const StagCrouch = preload("res://wonders/stag_crouch.gd")
 const Duet = preload("res://memories/stage_duet.gd")
 const Moments = preload("res://memories/smoke_moments.gd")
 const Echo = preload("res://memories/stage_echo.gd")
@@ -14,6 +17,8 @@ var echoes := {}
 var _wisps := Wisps.new()
 var duet: Duet
 var whales: Pair
+var stag: Spirit
+var _visit := {}
 var _ears: AudioListener3D
 var _live_ears: AudioListener3D
 var _crossing := 0.0
@@ -51,7 +56,7 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 		_label_layers[label] = label.layers
 		label.layers = 0
 	_watching = true
-	# A live flight must not drift through an older, unrelated recording.
+	# Keep live wonders out of the recording.
 	NetTransport.whales.watching = true
 	for key: String in clip.people:
 		var echo := Echo.new()
@@ -60,6 +65,11 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 		echoes[key] = echo
 	add_child(_wisps)
 	for event: Dictionary in clip.events:
+		if event.verb == "wonder_witnessed" and event.target == "glowing_deer" and clip.id == "wonder-glowing_deer":
+			_visit = event.merged({"approach":true}, true)
+			stag = Spirit.new()
+			add_child(stag)
+			break
 		if event.verb == "wonder_witnessed" and event.target == "sky_whales" and clip.id == "wonder-sky_whales":
 			_crossing = event.flight_time - event.t
 			whales = Pair.new()
@@ -77,9 +87,9 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 	add_child(camera)
 	camera.global_transform = _start
 	camera.make_current()
-	if whales:
+	if whales or stag:
 		# The normal listener belongs to the villager still at the fire.
-		# Only this viewer should hear the calls from up beside the pair.
+		# The viewer should hear the scene through the memory camera.
 		_live_ears = get_viewport().get_audio_listener_3d()
 		_ears = AudioListener3D.new()
 		camera.add_child(_ears)
@@ -94,10 +104,12 @@ func finish() -> void:
 	_watching = false
 	if whales:
 		whales.fly(-1.0, false)
-		if _ears.is_inside_tree() and _ears.is_current():
-			_ears.clear_current()
-			if is_instance_valid(_live_ears) and _live_ears.is_inside_tree():
-				_live_ears.make_current()
+	if stag:
+		stag.silence()
+	if _ears and _ears.is_inside_tree() and _ears.is_current():
+		_ears.clear_current()
+		if is_instance_valid(_live_ears) and _live_ears.is_inside_tree():
+			_live_ears.make_current()
 	NetTransport.whales.watching = false
 	if duet:
 		duet.finish()
@@ -168,6 +180,11 @@ func render_at(seconds: float, delta: float) -> void:
 			echo.pose(present[key], upcoming.get(key, present[key]), u)
 	if whales:
 		whales.fly(seconds + _crossing, delta > 0.0 and DisplayServer.get_name() != "headless")
+	if stag:
+		var t := _visit_time(seconds)
+		stag.show_at(_visit, t, delta > 0.0 and DisplayServer.get_name() != "headless")
+		if echoes.has(_visit.actor):
+			StagCrouch.apply(echoes[_visit.actor], StagPath.kneel(_visit, t))
 	_direct(seconds, delta)
 	_wisps.drift(seconds, _center, _clip.events)
 	if _lights:
@@ -235,6 +252,32 @@ func _direct(seconds: float, delta: float) -> void:
 	camera.fov = lerpf(_viewer.fov, 46.0 - 3.0 * close, drift)
 	if whales and seconds + _crossing >= 0.0:
 		_follow_whales(seconds, from_event)
+	if stag:
+		_follow_stag(_visit_time(seconds), lead, drift)
+
+
+func _visit_time(seconds: float) -> float:
+	return seconds - float(_visit.t) + float(_visit.visit_time)
+
+
+# Ease around to the villager's side. A profile keeps the offered hand,
+# muzzle and antlers clear of each other as the two heads come down.
+func _follow_stag(t: float, lead: Vector3, drift: float) -> void:
+	var blend := drift * smoothstep(0.0, 3.5, t) * (1.0 - smoothstep(0.0, 3.0, t - StagPath.DURATION))
+	if blend <= 0.0:
+		return
+	var before := camera.global_transform
+	var axis := Vector3(_visit.axis[0], 0.0, _visit.axis[1])
+	var feet := StagPath.place(_visit, clampf(t, 0.0, StagPath.DURATION))
+	var close := stag.bow_weight
+	var sparks := smoothstep(21.0, 25.5, t)
+	var target := lead.lerp(feet, 0.54) + Vector3.UP * (0.94 - 0.20 * close + 0.50 * sparks)
+	var radius := 3.95 + 0.56 * maxf(lead.distance_to(feet) - 2.0, 0.0) - 0.65 * close
+	var angle := -1.98 + 0.55 * smoothstep(2.0, 20.0, t) + _turn
+	var arm := axis.rotated(Vector3.UP, angle) + Vector3.UP * (0.07 + _lift)
+	Framing.frame(camera, target, arm * radius * _zoom)
+	camera.global_transform = before.interpolate_with(camera.global_transform, blend)
+	camera.fov = lerpf(camera.fov, 46.0, blend)
 
 
 # Leave the family in the foreground for the lead-in. Drift up for the

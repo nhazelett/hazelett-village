@@ -411,6 +411,8 @@ func _process(delta: float) -> void:
 			_pause.text = "Replay"
 	if stage and stage.whales and paused:
 		stage.whales.calls.update_flight(0.0, Vector3.ZERO, Vector3.ZERO, false)
+	if stage and stage.stag and paused:
+		stage.stag.silence()
 	if stage and stage.duet:
 		stage.duet.render_at(elapsed, not paused)
 
