@@ -31,6 +31,7 @@ var _mouth_goal := 0.0
 # Ambient, closed-mouth expression. Dialogue always has priority.
 var music_smile := 0.0
 var _smile := 0.0
+var _smile_index := -1
 var _blink_next := 2.0
 var _blink_left := 0.0
 
@@ -77,7 +78,7 @@ func _wire(pivot: Node3D, glb_path: String) -> void:
 	add_to_group("face_" + who)
 	view = pivot.find_children("*","MeshInstance3D",true,false)[0]
 	if not _meshes.has(glb_path):
-		_meshes[glb_path] = _projected(pivot, view, _setup())
+		_meshes[glb_path] = _projected(pivot, view, _setup(), who == "clem")
 	view.mesh = _meshes[glb_path]
 	remap = _setup().get("remap", {})
 	var dir := DIR % who
@@ -89,8 +90,8 @@ func _wire(pivot: Node3D, glb_path: String) -> void:
 	material.render_priority = 1
 	if textures.has(&"blink"):
 		material.set_shader_parameter("blink_tex", textures[&"blink"])
-	if textures.has(&"happy"):
-		material.set_shader_parameter("smile_tex", textures[&"happy"])
+	if who == "clem":
+		_smile_index = view.find_blend_shape_by_name(&"MusicSmile")
 	view.material_overlay = material
 	_blink_next = randf_range(1.0, 4.0)
 
@@ -100,7 +101,7 @@ func _setup() -> Dictionary:
 ## Rebuild the mesh with UV2 = where each vertex lands in the front-view face
 ## pictures, measured in the skeleton's rest pose (the pose the pictures were
 ## rendered in). Surfaces facing away from the camera get UV2 outside 0..1.
-static func _projected(pivot: Node3D, view: MeshInstance3D, setup: Dictionary) -> ArrayMesh:
+static func _projected(pivot: Node3D, view: MeshInstance3D, setup: Dictionary, clem := false) -> ArrayMesh:
 	var source := view.mesh
 	var skin := view.skin
 	var skeleton := view.get_node_or_null(view.skeleton) as Skeleton3D
@@ -120,6 +121,9 @@ static func _projected(pivot: Node3D, view: MeshInstance3D, setup: Dictionary) -
 			binds.append(rig * skeleton.get_bone_global_rest(bone) * skin.get_bind_pose(i))
 	var plain := _to(view, pivot)
 	var mesh := ArrayMesh.new()
+	if clem:
+		mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		mesh.add_blend_shape(&"MusicSmile")
 	for s in source.get_surface_count():
 		var arrays := source.surface_get_arrays(s)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -150,10 +154,40 @@ static func _projected(pivot: Node3D, view: MeshInstance3D, setup: Dictionary) -
 			uv2[v] = uv
 		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 		var flags: int = source.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-		mesh.add_surface_from_arrays(source.surface_get_primitive_type(s), arrays, [], {}, flags)
+		var shapes: Array[Array] = []
+		if clem:
+			shapes.append(_clem_smile(arrays, plain, scale))
+		mesh.add_surface_from_arrays(source.surface_get_primitive_type(s), arrays, shapes, {}, flags)
 		mesh.surface_set_material(s, source.surface_get_material(s))
 		mesh.surface_set_name(s, source.surface_get_name(s))
 	return mesh
+
+# A small closed smile, built once in Clem's original 1.75 m pose.
+# Move both lips together at the corners and carry the cheek with them.
+# Duplicate seam vertices get the same delta, regardless of their UV island.
+static func _clem_smile(arrays: Array, plain: Transform3D, scale: float) -> Array:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
+	var to_mesh := plain.basis.inverse() * scale
+	for i in points.size():
+		var p: Vector3 = (plain * points[i]) / scale - Vector3(-.00135, 1.455, 0)
+		if p.z < .084 or absf(p.x) > .071 or p.y < -.036 or p.y > .062:
+			continue
+		var x := absf(p.x)
+		var front := smoothstep(.084, .117, p.z)
+		var lip := smoothstep(.002, .026, x) * (1.0 - smoothstep(.027, .053, x))
+		lip *= 1.0 - smoothstep(.006, .034, absf(p.y))
+		var cheek := 1.0 - smoothstep(.0, 1.0, Vector2((x - .039) / .031, (p.y - .023) / .038).length())
+		var lift := .0048 * lip + .0025 * cheek
+		var pull := signf(p.x) * (.0021 * lip + .0006 * cheek)
+		var delta := Vector3(pull, lift, .0014 * cheek - .0018 * lip)
+		points[i] += to_mesh * delta * front * (1.0 if p.x < 0.0 else .83)
+	var shape := []
+	shape.resize(Mesh.ARRAY_MAX)
+	shape[Mesh.ARRAY_VERTEX] = points
+	shape[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
+	shape[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
+	return shape
+
 
 static func _to(node: Node3D, root: Node3D) -> Transform3D:
 	var xf := Transform3D.IDENTITY
@@ -193,10 +227,10 @@ func _process(delta: float) -> void:
 	elif mood != &"":
 		_mood_weight = minf(1.0, _mood_weight + delta*FADE)
 	material.set_shader_parameter("mood", _mood_weight)
-	if music_smile > 0.0 or _smile > 0.0:
+	if _smile_index >= 0 and (music_smile > 0.0 or _smile > 0.0):
 		var free := mood == &"" and _mood_weight <= 0.0 and _mood_left <= 0.0 and _talk_left <= 0.0 and _mouth_weight <= 0.0
-		_smile = move_toward(_smile, music_smile, delta * 1.55) if free and textures.has(&"happy") else 0.0
-		material.set_shader_parameter("smile", _smile)
+		_smile = move_toward(_smile, music_smile, delta * 1.55) if free else 0.0
+		view.set_blend_shape_value(_smile_index, _smile)
 	# Mouth: hop between "ah", "oo" and closed while a line is being said.
 	if _talk_left > 0.0:
 		_talk_left -= delta

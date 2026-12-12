@@ -120,3 +120,52 @@ func test_music_yields_to_dialogue_and_blink_reaches_full_closure() -> void:
 	for i in 55:
 		face._process(.1)
 	assert_gt(face._smile, .7)
+
+
+func test_clem_music_moves_the_original_lips_without_paint_or_shared_pose() -> void:
+	var clem := _villager("clem")
+	var second := _villager("clem")
+	var view: MeshInstance3D = clem.face.view
+	var shape := view.find_blend_shape_by_name(&"MusicSmile")
+	assert_eq(shape, 0)
+	assert_eq(second.face.view.mesh, view.mesh)
+	assert_eq(_villager("bramble").face.view.get_blend_shape_count(), 0)
+	if shape < 0:
+		return
+	clem.face.music_smile = .9
+	clem.face._process(.7)
+	assert_almost_eq(view.get_blend_shape_value(shape), .9, .001)
+	assert_eq(second.face.view.get_blend_shape_value(shape), 0.0)
+	assert_eq(float(clem.face.material.get_shader_parameter("mood")), 0.0)
+	assert_eq(float(clem.face.material.get_shader_parameter("mouth")), 0.0)
+	clem.face.say("Your turn.")
+	clem.face._process(.1)
+	assert_eq(view.get_blend_shape_value(shape), 0.0)
+	# Check the actual model in its authored pose, including co-located UV seams.
+	var arrays := view.mesh.surface_get_arrays(0)
+	var base: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var xf := FacePaint._to(view, clem._pivot)
+	var moved: PackedVector3Array = FacePaint._clem_smile(arrays, xf, 1.0)[Mesh.ARRAY_VERTEX]
+	var corners := Vector2.ZERO
+	var cheek := 0.0
+	var untouched := 0.0
+	var seam_error := 0.0
+	var by_position := {}
+	for i in base.size():
+		var p := xf * base[i]
+		var delta := xf.basis * (moved[i] - base[i])
+		if p.z < .08 or absf(p.x) > .075 or p.y > 1.52 or p.y < 1.415:
+			untouched = maxf(untouched, delta.length())
+		elif absf(p.y - 1.456) < .008 and absf(p.x) > .02:
+			var side := 0 if p.x < 0.0 else 1
+			corners[side] = maxf(corners[side], delta.y)
+		elif p.y > 1.48 and absf(p.x) > .03:
+			cheek = maxf(cheek, delta.y)
+		if by_position.has(p):
+			seam_error = maxf(seam_error, delta.distance_to(by_position[p]))
+		by_position[p] = delta
+	assert_between(corners.x, .003, .007)
+	assert_between(corners.y, .003, .007)
+	assert_gt(cheek, .001)
+	assert_lt(untouched, .00001)
+	assert_lt(seam_error, .00001)
