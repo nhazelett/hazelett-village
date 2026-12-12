@@ -3,6 +3,9 @@ var net = NetTransport
 var server := OS.get_environment("PROBE")=="host"
 
 func _ready() -> void:
+	var objects := Node3D.new()
+	objects.name = "Objects"
+	add_child(objects)
 	var players := Node3D.new()
 	players.name = "Players"
 	add_child(players)
