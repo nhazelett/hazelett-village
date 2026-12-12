@@ -45,3 +45,8 @@ C2 chopping and mining (2026-12-11): the stone axe and stone pickaxe (`game/art/
 ## Meshy community library (CC0)
 
 Downloaded from the Meshy community library, where shared models are CC0 (public domain, commercial use allowed); shrunk for the game. Listed with their links in game/art/meshy/README.md: timeworn stump (felled pines), frozen lantern post, solitary pine, snowy pine, wall torch, sack of potatoes, coiled rope, leather book stack.
+
+
+## Make your settler • mountain porch
+
+The dusk porch backdrop (`game/ui/porch/valley.png`) was made for Hazelett Village with OpenAI image generation on December 12, 2026. The frame, glass, fitting step and silhouette drawings are original. The existing animated settler and fitted headwear appear in both cameras.
