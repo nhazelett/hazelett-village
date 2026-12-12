@@ -35,6 +35,8 @@ var phase_since := 0.0
 var phase_until := 0.0
 var attack: Dictionary = {}
 var report_attack: Callable
+## C4b: the host's guard check (peer, brain) -> "dodged"/"parried"/"blocked"/"".
+var guard: Callable
 var _next_attack := 0
 var _lunge_left := 0.0
 var _feint_at := INF
@@ -281,7 +283,11 @@ func _foe_strike(delta: float, now: float, players: Dictionary, tokens: Tokens, 
 				in_reach = toward.length() <= float(attack.reach) and (
 					flat(toward).is_zero_approx() or flat(toward).normalized().dot(heading) >= float(F.face_arc_cosine))
 			if in_reach:
-				outcomes[peer] = "hit" if hit.call(peer,attack.damage,id,attack.kind) else "dodged"
+				var guarded: String = str(guard.call(peer,self)) if guard.is_valid() else ""
+				if not guarded.is_empty():
+					outcomes[peer] = guarded
+				else:
+					outcomes[peer] = "hit" if hit.call(peer,attack.damage,id,attack.kind) else "dodged"
 		if report_attack.is_valid():
 			report_attack.call(self,outcomes,"resolved")
 	if now >= phase_until:
