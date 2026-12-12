@@ -4,6 +4,8 @@ shader_type spatial;
 // Each layer's alpha is a soft mask around the eyes, brows or mouth.
 render_mode blend_mix, depth_draw_never, cull_back;
 
+uniform sampler2D smile_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform float smile : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D mood_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D blink_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D mouth_tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -23,6 +25,17 @@ void fragment() {
 		discard;
 	}
 	vec4 c = vec4(0.0);
+	if (smile > 0.0) {
+		// Clem's left lip corner leads. Keep her eyes mostly open while
+		// playing and leave the existing blink and speaking layers on top.
+		float lead = 1.0 - smoothstep(0.40, 0.59, uv.x);
+		float lips = smoothstep(0.58, 0.63, uv.y);
+		float grin = smoothstep(0.0, 0.84, smile * (0.70 + 0.78 * lead));
+		vec2 face_uv = uv;
+		face_uv.y += lips * grin * 0.013 * smoothstep(0.025, 0.10, abs(uv.x - 0.493));
+		vec4 s = texture(smile_tex, face_uv);
+		c = vec4(s.rgb, s.a * mix(0.25 * smoothstep(0.50, 1.0, smile), grin, lips));
+	}
 	if (mood > 0.0) {
 		vec4 m = texture(mood_tex, uv);
 		c = over(c, vec4(m.rgb, m.a * mood));

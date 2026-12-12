@@ -73,3 +73,50 @@ func test_untagged_lines_get_a_gentle_guess() -> void:
 func test_villagers_without_pictures_are_left_alone() -> void:
 	assert_false(FacePaint.has_face("hazel"))
 	assert_null(FacePaint.attach(autofree(Node3D.new()), autofree(Node3D.new()), "res://art/meshy/characters/hazel.glb"))
+
+
+func test_painted_features_use_the_same_space_as_the_original_face() -> void:
+	for id in ["bramble", "clem", "mayor"]:
+		var body := _villager(id, 1.8 if id == "mayor" else 1.75)
+		var face = body.face
+		var config: Dictionary = face._setup()
+		var arrays: Array = face.view.mesh.surface_get_arrays(0)
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var source := FacePaint._to(face.view, body._pivot)
+		var worst := 0.0
+		var seen := 0
+		for i in vertices.size():
+			if uv[i].y < .25 or uv[i].y > .8 or absf(uv[i].x - .5) > .24:
+				continue
+			var p := source * vertices[i]
+			var expected := Vector2(p.x, float(config.center_y) - p.y) / float(config.size) + Vector2(.5,.5)
+			worst = maxf(worst, uv[i].distance_to(expected))
+			seen += 1
+		assert_gt(seen, 10, id)
+		assert_lt(worst, .002, id + " painted lids align in the original portrait")
+
+
+func test_music_yields_to_dialogue_and_blink_reaches_full_closure() -> void:
+	var face = _villager("clem").face
+	face.music_smile = .80
+	face._process(.6)
+	assert_almost_eq(face._smile, .8, .001)
+	for delta in [1.0/60, 1.0/30, .16]:
+		face._blink_next = .001
+		var closed := false
+		for i in ceili(.30 / delta):
+			face._process(delta)
+			closed = closed or float(face.material.get_shader_parameter("blink")) >= .999
+		assert_true(closed)
+		assert_eq(float(face.material.get_shader_parameter("blink")), 0.0)
+	face.say("I remember that song.")
+	face._process(.1)
+	assert_eq(face._smile, 0.0)
+	face.say("I missed you.", "sad")
+	face._process(.1)
+	assert_eq(face.mood, &"sad")
+	assert_eq(face._smile, 0.0)
+	for i in 55:
+		face._process(.1)
+	assert_gt(face._smile, .7)

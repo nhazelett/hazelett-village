@@ -28,6 +28,9 @@ var _talk_left := 0.0
 var _mouth_next := 0.0
 var _mouth_weight := 0.0
 var _mouth_goal := 0.0
+# Ambient, closed-mouth expression. Dialogue always has priority.
+var music_smile := 0.0
+var _smile := 0.0
 var _blink_next := 2.0
 var _blink_left := 0.0
 
@@ -86,6 +89,8 @@ func _wire(pivot: Node3D, glb_path: String) -> void:
 	material.render_priority = 1
 	if textures.has(&"blink"):
 		material.set_shader_parameter("blink_tex", textures[&"blink"])
+	if textures.has(&"happy"):
+		material.set_shader_parameter("smile_tex", textures[&"happy"])
 	view.material_overlay = material
 	_blink_next = randf_range(1.0, 4.0)
 
@@ -104,7 +109,9 @@ static func _projected(pivot: Node3D, view: MeshInstance3D, setup: Dictionary) -
 	var size := float(setup.size) * scale
 	var center_y := float(setup.center_y) * scale
 	var binds: Array[Transform3D] = []
-	if skin and skeleton:
+	# Some paintings predate retargeting. In that case both the point
+	# and the surface normal must come from the source mesh.
+	if skin and skeleton and not setup.get("source_pose", false):
 		var rig := _to(skeleton, pivot)
 		for i in skin.get_bind_count():
 			var bone := skin.get_bind_bone(i)
@@ -186,6 +193,10 @@ func _process(delta: float) -> void:
 	elif mood != &"":
 		_mood_weight = minf(1.0, _mood_weight + delta*FADE)
 	material.set_shader_parameter("mood", _mood_weight)
+	if music_smile > 0.0 or _smile > 0.0:
+		var free := mood == &"" and _mood_weight <= 0.0 and _mood_left <= 0.0 and _talk_left <= 0.0 and _mouth_weight <= 0.0
+		_smile = move_toward(_smile, music_smile, delta * 1.55) if free and textures.has(&"happy") else 0.0
+		material.set_shader_parameter("smile", _smile)
 	# Mouth: hop between "ah", "oo" and closed while a line is being said.
 	if _talk_left > 0.0:
 		_talk_left -= delta
@@ -208,12 +219,16 @@ func _process(delta: float) -> void:
 	# Blink every few seconds (a quick close and open).
 	_blink_next -= delta
 	if _blink_next <= 0.0:
-		_blink_left = 0.16
+		_blink_left = .205
 		_blink_next = randf_range(2.4, 5.5)
 	var shut := 0.0
 	if _blink_left > 0.0:
-		_blink_left -= delta
-		shut = clampf(1.0 - absf(_blink_left - 0.08)/0.08, 0.0, 1.0)
+		# Fast close, a few frames fully shut, then a slower return.
+		var before := _blink_left
+		_blink_left = maxf(0.0, _blink_left - delta)
+		shut = (1.0 - smoothstep(.145, .205, _blink_left)) * smoothstep(0.0, .105, _blink_left)
+		if before >= .145 and _blink_left < .105:
+			shut = 1.0 # One sample even on a long render frame.
 	material.set_shader_parameter("blink", shut)
 
 

@@ -297,7 +297,8 @@ func test_clem_listens_on_the_solo_and_prepares_only_for_a_real_entrance() -> vo
 		_position(clem, band, t)
 		assert_eq(clem._lift, 1.0)
 		var up := clem.to_local(clem.instrument.global_transform * clem._body())
-		assert_almost_eq(up.y, clem._joint("Neck").y - .085, .002)
+		var anchor := clem._joint("Neck") + Vector3(.064, -.028, .118)
+		assert_lt(up.distance_to(anchor), .052)
 	_position(clem, band, 13.78)
 	assert_between(clem._lift, .4, .6)
 	_position(clem, band, 35.57 + .525)
@@ -307,5 +308,45 @@ func test_clem_listens_on_the_solo_and_prepares_only_for_a_real_entrance() -> vo
 	clem._process(.5)
 	assert_eq(clem._lift, 0.0)
 	assert_eq(clem.model.groove, 0.0)
+	for player in band.players.values():
+		player.stop()
+
+
+func test_instruments_turn_with_the_player_and_keep_contact() -> void:
+	var band := _band()
+	for id in ["clem","bramble"]:
+		var actor := _musician(id)
+		var first := Vector3.ZERO
+		var swing := 0.0
+		var gap := 0.0
+		var smile := 0.0
+		var chin_gap := 0.0
+		for i in 240:
+			var t := 20.0 + i / 60.0
+			_position(actor, band, t)
+			var axis := actor.instrument.global_basis.y.normalized()
+			if i == 0:
+				first = axis
+			swing = maxf(swing, axis.angle_to(first))
+			if actor.bow:
+				var local := actor.bow.to_local(actor.instrument.to_global(actor.STRINGS))
+				gap = maxf(gap, Vector2(local.y + .019, local.z).length())
+				smile = maxf(smile, actor.model.face.music_smile)
+				if actor.model.body_motion == 1.0:
+					var head := actor._rig * actor.skeleton.get_bone_global_pose(actor._bone["Head"])
+					var jaw := head * Vector3(.024, .045, .094)
+					var chin_rest := actor.to_local(actor.instrument.to_global(Vector3(0, -.354, .065)))
+					chin_gap = maxf(chin_gap, chin_rest.distance_to(jaw))
+		assert_gt(swing, .005, id + " turns the instrument")
+		assert_lt(swing, .35, id + " stays controlled")
+		if actor.bow:
+			assert_lt(gap, .0005)
+			assert_gt(smile, .6)
+			assert_lt(chin_gap, .012)
+			_position(actor, band, 14.15)
+			assert_eq(actor.model.face.music_smile, 0.0)
+		actor.follow_band(band, true)
+		assert_eq(actor.model.face.music_smile, 0.0)
+		assert_true(is_nan(actor.model.banjo_time))
 	for player in band.players.values():
 		player.stop()

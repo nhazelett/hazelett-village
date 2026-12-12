@@ -29,6 +29,7 @@ var _fingers := {} # side -> [[bone, local axis], ...]
 var alive := true
 var groove := 0.0
 var fiddle_expression := false # Musician sets this only for Clem, seated at the Hearth.
+var banjo_time := NAN # Includes the unmapped solo.
 var body_motion := 1.0 # Rest the instrument without freezing head turns or nods.
 var bpm := 112.0
 var beat_time := NAN # Song seconds since downbeat. Breathing still uses local time.
@@ -180,12 +181,19 @@ func add_life(t: float) -> void:
 		_add(turns, &"Head", Vector3.BACK, -.11)
 		_add(turns, &"Neck", Vector3.UP, .12 * sin(k * TAU / 6.9))
 	if groove > 0.0:
-		var beat := (t if is_nan(beat_time) else beat_time) * bpm / 60.0 * TAU
+		var clock := banjo_time if not is_nan(banjo_time) else beat_time
+		var beat := (t if is_nan(clock) else clock) * bpm / 60.0 * TAU
 		_add(turns, &"Spine", Vector3.FORWARD, 0.07 * groove * sin(beat * 0.5))
 		_add(turns, &"Chest", Vector3.RIGHT, 0.05 * groove * (0.5 + 0.5 * sin(beat)))
 		_add(turns, &"Chest", Vector3.UP, 0.06 * groove * sin(beat * 0.25 + 0.7))
 		_add(turns, &"Head", Vector3.RIGHT, 0.08 * groove * maxf(0.0, sin(beat)))
 		_add(turns, &"Neck", Vector3.FORWARD, 0.06 * groove * sin(beat * 0.5 + 1.2))
+		if not is_nan(banjo_time):
+			# Easy half-time rocking. Let the hat follow a little later.
+			_add(turns, &"Spine", Vector3.RIGHT, groove * .051 * cos(beat * .5 - .36))
+			_add(turns, &"Chest", Vector3.FORWARD, groove * .058 * sin(beat * .25 - .6))
+			_add(turns, &"Neck", Vector3.UP, groove * .11 * cos(beat * .125))
+			_add(turns, &"Head", Vector3.RIGHT, groove * (.106 * cos(beat * .5 - .88) - .1))
 		if fiddle_expression:
 			# Compress into a beat, rebound through the sternum, then let the
 			# head catch up. All rotations precede instrument and hand IK.
