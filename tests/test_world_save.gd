@@ -176,6 +176,8 @@ func test_v1_migration_preserves_local_and_unidentified_online_records_and_origi
 	assert_eq(int(updated.schema_version), Store.VERSION)
 	assert_eq(updated.created_at, "2026-12-01T10:00:00Z")
 	var original: Dictionary = JSON.parse_string(old)
+	for record in original.players.values():
+		record["gear"] = JSON.parse_string(JSON.stringify(Store.Gear.starter()))
 	assert_eq(updated.players, original.players)
 	assert_eq(FileAccess.get_file_as_string(primary + ".bak"), old)
 	assert_eq(store.spawn_pose("local-2", 2), Vector4(1, 1.2, 0, -1.25))
@@ -211,7 +213,10 @@ func test_v2_upgrades_with_empty_world_changes_and_keeps_v2_backup() -> void:
 	var updated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(primary))
 	assert_eq(int(updated.schema_version), Store.VERSION)
 	assert_eq(updated.object_changes, {})
-	assert_eq(updated.players, JSON.parse_string(old).players)
+	var expected: Dictionary = JSON.parse_string(old).players
+	for record in expected.values():
+		record["gear"] = JSON.parse_string(JSON.stringify(Store.Gear.starter()))
+	assert_eq(updated.players, expected)
 	assert_eq(updated.created_at, "original")
 	assert_eq(FileAccess.get_file_as_string(primary + ".bak"), old)
 

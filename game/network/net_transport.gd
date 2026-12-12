@@ -944,6 +944,66 @@ func _online_slot(key: String, default_slot := 0) -> int:
 signal card_changed(peer: int)
 const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
+const Gear = preload("res://world/gear.gd")
+signal mastery_notice(words: String, seconds: float)
+
+
+func select_gear(kind: String, pick: Dictionary) -> void:
+	if state == State.HOST:
+		_choose_gear(SERVER, kind, pick)
+	elif state == State.CLIENT:
+		request_gear.rpc_id(SERVER, kind, pick)
+
+
+@rpc("any_peer","call_remote","reliable")
+func request_gear(kind: String, pick: Dictionary) -> void:
+	if state == State.HOST:
+		_choose_gear(multiplayer.get_remote_sender_id(), kind, pick)
+
+
+func _choose_gear(peer: int, kind: String, pick: Dictionary) -> void:
+	if not _motion.has(peer) or not _bodies.has(peer) or combat.is_down(peer):
+		return
+	var body = _bodies[peer]
+	var at: Vector3 = body.position if peer == SERVER else _motion[peer].position
+	if not Gear.choose(body.gear, at, kind, pick):
+		return
+	body.apply_gear(body.gear)
+	_capture(body)
+	_world.events.append(body.stable_id, "gear_equipped", kind, [at.x,at.y,at.z], {"pick":body.gear.pick if kind == "sword" else {}})
+	for id: int in _links:
+		gear_update.rpc_id(id, peer, body.gear)
+	_world.save("gear rack")
+
+
+@rpc("authority","call_remote","reliable")
+func gear_update(peer: int, record: Dictionary) -> void:
+	if _cards.has(peer):
+		_cards[peer].gear = record
+	if _bodies.has(peer):
+		_bodies[peer].apply_gear(record)
+
+
+func landed_hit(peer: int, kind: String) -> void:
+	if state != State.HOST or not _bodies.has(peer):
+		return
+	var body = _bodies[peer]
+	if kind != body.gear.kind:
+		return
+	var words := Gear.landed(body.gear, kind)
+	if peer == SERVER:
+		receive_mastery(kind, body.gear.hits[kind], words)
+	else:
+		receive_mastery.rpc_id(peer, kind, body.gear.hits[kind], words)
+
+
+@rpc("authority","call_remote","reliable")
+func receive_mastery(kind: String, hits: int, words: String) -> void:
+	if _bodies.has(_local_peer):
+		_bodies[_local_peer].gear.hits[kind] = hits
+	if not words.is_empty():
+		mastery_notice.emit(words, 2.5)
+
 
 func _choose_color(preferred: int, except_peer: int, saved_color := 0) -> int:
 	var taken := []
@@ -972,10 +1032,10 @@ func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, 
 	if appearance.get("requested",false)!=true and saved.has("look"):
 		source = saved.look
 	var look := BodyShape.clean(source)
-	_cards[id] = {"name":label,"shade":shade,"preferred":preferred,"look":look}
+	_cards[id] = {"gear":saved.get("gear",Gear.starter()),"name":label,"shade":shade,"preferred":preferred,"look":look}
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
 	_motion[id].yaw = pose.w
-	_spawner.spawn({"peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
+	_spawner.spawn({"gear":_cards[id].gear, "peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
 		"yaw":pose.w,"look":look,"preferred":preferred,"color":Slots.color_for(shade).to_html(false),
 		"world_stamp":_world.created_at,"welcome":not saved.get("welcomed",false)})
 
@@ -998,7 +1058,7 @@ func _change_card(peer: int,label: String,preferred: int,look := {}) -> void:
 	if label.is_empty():
 		return
 	var shape := BodyShape.clean(_bodies[peer].look.merged(look,true))
-	var card := {"look":shape,"name":label,"shade":_choose_color(preferred,peer),"preferred":preferred}
+	var card := {"gear":_bodies[peer].gear,"look":shape,"name":label,"shade":_choose_color(preferred,peer),"preferred":preferred}
 	_receive_card(peer,card)
 	for id: int in _links:
 		card_update.rpc_id(id,peer,card)
@@ -1014,6 +1074,7 @@ func card_update(id: int,card: Dictionary) -> void:
 func _receive_card(id: int,card: Dictionary) -> void:
 	_cards[id] = card
 	if _bodies.has(id):
+		_bodies[id].apply_gear(card.gear)
 		_bodies[id].apply_card(card.name,card.shade,card.preferred,card.get("look",{}))
 		card_changed.emit(id)
 
@@ -1030,6 +1091,7 @@ func _body_entered(body: Node) -> void:
 		combat._publish(body.peer_id)
 	if _cards.has(body.peer_id):
 		var card: Dictionary = _cards[body.peer_id]
+		body.apply_gear(card.gear)
 		body.apply_card(card.name,card.shade,card.preferred,card.get("look",{}))
 	_log("Spawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	if _world:
@@ -1197,7 +1259,7 @@ func _capture(body: Node) -> void:
 	var pos: Vector3 = body.position if body.peer_id == SERVER else motion.position
 	var yaw: float = body.rotation.y if body.peer_id == SERVER else motion.yaw
 	_world.players[body.stable_id] = {"name": body.player_name, "slot": body.slot, "color": body.color.to_html(false),
-		"position":[pos.x,pos.y,pos.z],"yaw":yaw,"look":body.look,"preferred":body.requested_color,"welcomed":true}
+		"position":[pos.x,pos.y,pos.z],"yaw":yaw,"look":body.look,"preferred":body.requested_color,"welcomed":true,"gear":body.gear}
 
 
 func _player_event(body: Node, verb: String) -> void:

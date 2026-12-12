@@ -760,7 +760,8 @@ func _strike(peer: int, move: String, beat: int, yaw: float, serial: int) -> Arr
 	reached = Sword.limit(reached,targets,at,int(stats.get("targets",0)))
 	var stun := float(stats.get("stun",0.0))
 	for id: String in reached:
-		net.damage_critter(id,float(stats.damage),peer,str(stats.kind))
+		if net.damage_critter(id,float(stats.damage),peer,str(stats.kind)):
+			net.landed_hit(peer, Sword.weapon_of(move))
 		# Hammer blows stun whoever they reach (Nick, 2026-12-12).
 		if stun > 0.0:
 			net.stagger_critter(id,stun)

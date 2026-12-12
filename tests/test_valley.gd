@@ -102,6 +102,8 @@ func test_real_v051_save_recovers_and_keeps_event_history() -> void:
 	var world := Save.new(dir)
 	assert_true(world.open_world())
 	assert_eq(world.object_changes,old.object_changes)
+	for record in old.players.values():
+		record.gear = Save.Gear.starter()
 	assert_eq(world.players,old.players)
 	assert_eq(world.gathering.sites,old.gathering.sites)
 	for material: String in old.gathering.stockpile:
