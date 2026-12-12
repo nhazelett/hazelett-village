@@ -397,3 +397,47 @@ func test_short_fiddle_note_finishes_its_stroke_before_the_rest() -> void:
 	assert_gt(travel, .01)
 	assert_lt(travel, .055)
 	assert_eq(last, score.stroke("fiddle", 104.0))
+
+func test_clem_personality_is_optional_and_leaves_the_score_and_grip_alone() -> void:
+	var band := _band()
+	var clem := _musician("clem")
+	assert_eq(clem.model.movement_profile, &"clem")
+	assert_eq(_musician("bramble").model.movement_profile, &"")
+	clem.model.movement_amount = 0.0
+	var rest := _position(clem, band, 38.0)
+	var parked := clem.instrument.global_transform
+	var neutral := clem.skeleton.get_bone_pose_rotation(clem._bone["Head"])
+	var smile: float = clem.model.face.music_smile
+	clem.model.movement_amount = 1.0
+	assert_almost_eq(_position(clem, band, 38.0), rest, .0001)
+	var listening := clem.skeleton.get_bone_pose_rotation(clem._bone["Head"])
+	assert_gt(neutral.angle_to(listening), .035)
+	assert_true(parked.is_equal_approx(clem.instrument.global_transform))
+	assert_eq(clem.model.face.music_smile, smile)
+	_position(clem, band, 40.73)
+	assert_gt(clem.model.movement_prepare, .80)
+	assert_eq(clem._lift, 0.0)
+	_position(clem, band, 42.5)
+	assert_eq(clem.model.movement_prepare, 0.0)
+	assert_eq(clem._lift, 1.0)
+	_position(clem, band, 38.0)
+	assert_lt(listening.angle_to(clem.skeleton.get_bone_pose_rotation(clem._bone["Head"])), .002)
+	clem.audience = Vector3.RIGHT
+	clem.follow_band(band)
+	assert_true(clem.model.movement_blocked)
+	clem.audience = Vector3.INF
+	clem.follow_band(band, true)
+	assert_true(clem.model.movement_blocked)
+	_position(clem, band, band.length_of(SONG) - .53)
+	assert_eq(clem.model.movement_prepare, 0.0, "No pickup after the final note")
+	_position(clem, band, band.length_of(SONG) - .01)
+	assert_lt(clem.model.movement_fade, .002)
+	_position(clem, band, band.length_of(SONG) + .01)
+	assert_lt(clem.model.movement_fade, .002)
+	_position(clem, band, band.length_of(SONG) + 3.0)
+	assert_eq(clem.model.movement_fade, 1.0)
+	assert_false(clem.model.movement_blocked)
+	assert_eq(clem.model.movement_prepare, 0.0)
+	assert_eq(clem.model.movement_lift, 0.0)
+	for player in band.players.values():
+		player.stop()

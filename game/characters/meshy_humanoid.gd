@@ -31,6 +31,14 @@ var groove := 0.0
 var fiddle_expression := false # Musician sets this only for Clem, seated at the Hearth.
 var banjo_time := NAN # Includes the unmapped solo.
 var body_motion := 1.0 # Rest the instrument without freezing head turns or nods.
+const Movement = preload("res://characters/movement_personality.gd")
+var movement_profile: StringName = &""
+var movement_amount := 1.0
+var movement_mood: StringName = &"auto"
+var movement_fade := 1.0
+var movement_lift := 0.0
+var movement_prepare := 0.0
+var movement_blocked := false
 var bpm := 112.0
 var beat_time := NAN # Song seconds since downbeat. Breathing still uses local time.
 var _life_t := 0.0
@@ -204,6 +212,8 @@ func add_life(t: float) -> void:
 			_add(turns, &"Chest", Vector3.UP, accent * .045 * sin(beat * .5 + .36))
 			_add(turns, &"Neck", Vector3.RIGHT, accent * .035 * cos(beat - .80))
 			_add(turns, &"Head", Vector3.RIGHT, accent * (.073 + .054 * cos(beat - 1.01)))
+	if movement_profile != &"":
+		Movement.apply(turns, self, t)
 	for bone_name: StringName in [&"Spine", &"Chest", &"UpperChest", &"Neck", &"Head"]:
 		var bone := skeleton.find_bone(bone_name)
 		if bone < 0:

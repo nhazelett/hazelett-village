@@ -53,6 +53,8 @@ func setup(id: String) -> void:
 	model.setup("res://art/meshy/characters/%s.glb" % id,1.65 if id=="bramble" else 1.75)
 	skeleton = model.skeleton
 	model.arms_busy = true
+	if id == "clem":
+		model.movement_profile = &"clem"
 	model.animation.set_blend_time(&"Walk",&"Idle",.28)
 	model.animation.set_blend_time(&"Walk",&"Sit",.28)
 	model.animation.set_blend_time(&"Idle",&"Walk",.28)
@@ -307,6 +309,17 @@ func follow_band(band: Band, arriving := false) -> void:
 		model.groove = (.5 if who == "bramble" else 1.5) if playing else 0.0
 	if not bow and playing:
 		model.banjo_time = band.song_time - SOLO_OFFSET if is_nan(model.beat_time) else model.beat_time
+	if bow:
+		model.movement_blocked = arriving or riding or audience.is_finite()
+		model.movement_lift = _score_lift if not is_nan(_score_lift) else (1.0 if playing else 0.0)
+		model.movement_prepare = 0.0
+		model.movement_fade = 1.0
+		if not is_nan(model.beat_time):
+			var remaining := band.length_of(band.active) - band.song_time
+			model.movement_fade = smoothstep(0.0, .65, minf(band.song_time, remaining))
+		if not is_nan(_score_lift) and _score_lift < 1.0 and band.song_time + .90 < float(band.score.sections.back().end):
+			# Only a mapped entrance warrants a pickup. No hint during the solo.
+			model.movement_prepare = maxf(0.0, band.score.fiddle_lift(band.song_time + .90) - _score_lift)
 	if bow and model.face:
 		model.face.music_smile = _smile()
 
