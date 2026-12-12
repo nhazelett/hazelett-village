@@ -1,4 +1,4 @@
-"""Fit the private Lean sculpts for the standalone creator study."""
+"""Fit six intact heads to the two private Lean rigs for the standalone creator study."""
 import argparse
 from pathlib import Path
 from io import BytesIO
@@ -56,8 +56,10 @@ def transfer(support,j,w):
     assert np.min(indices)>=0 and np.max(indices)<len(j)
     return j[indices],w[indices]
 
-def make(src,dest,sex,preview=False):
-    obj,prim,a,p,tri,uv,col=source(src)
+def make(src,dest,sex,detail=None):
+    import heads, portrait_faces, portrait_hair, portrait_clothes, portrait_boots, portrait_trousers
+    sources=[source(src.parent/f'HV_{sex}_{k}.glb') for k in heads.DONORS]
+    obj,prim,a,p,tri,uv,col=sources[0]
     doc=obj.doc
     assert len(doc['meshes'])==len(doc['skins'])==1 and len(doc['meshes'][0]['primitives'])==1
     data=bytearray(obj.buffer)
@@ -79,9 +81,6 @@ def make(src,dest,sex,preview=False):
         doc['bufferViews'].append(view)
         doc['accessors'].append(acc)
         return len(doc['accessors'])-1
-    # Unposed coordinates for skin, hair and textile masking in the shader.
-    prim['attributes']['TEXCOORD_1']=array(p[:,[0,1]],'VEC2')
-    prim['attributes']['COLOR_0']=array(np.column_stack([p[:,2]+.5,np.ones((len(p),2))]),'VEC3')
     mats={}
     def mat(tag):
         if tag not in mats:
@@ -122,45 +121,110 @@ def make(src,dest,sex,preview=False):
         doc['scenes'][doc.get('scene',0)]['nodes'].append(len(doc['nodes']))
         doc['nodes'].append({'name':node,'mesh':len(doc['meshes']),'skin':0})
         doc['meshes'].append({'name':node,'primitives':primitives})
-    if preview:
-        forms={k:np.zeros_like(p) for k in ['Broad','Fine','Blink','Smile']}
-        hair=wardrobe={}
-    else:
-        import portrait_faces,portrait_hair,portrait_clothes
-        forms=portrait_faces.build(sex,p,uv,col)
-        hair=portrait_hair.build(sex)
-        wardrobe=portrait_clothes.build(sex,p,tri,uv,col)
-    if sex=='F':
-        # Tuck the hairline beneath the inner roll only when the scarf is selected.
-        x,y,z=p.T
-        def fade(start,end,v):
-            f=np.clip((v-start)/(end-start),0.,1.)
-            return f*f*(3.-2.*f)
-        tuck=fade(1.719,1.749,y)*fade(.015,.06,z)
-        forms["Tuck"]=np.column_stack((-x*.052*tuck,-.004*tuck,-.015*tuck))
-    original=norm(p,tri)
-    targets={}
-    for key,delta in forms.items():
-        delta=np.asarray(delta)
-        assert delta.shape==p.shape and np.isfinite(delta).all() and np.abs(delta).max()<.10
-        targets[key]={'POSITION':array(delta,'VEC3'),'NORMAL':array(norm(p+delta,tri)-original,'VEC3')}
-    prim['targets']=list(targets.values())
-    doc['meshes'][0].update(extras={'targetNames':list(targets)},weights=[0.0]*len(targets))
-    info={'hair':['Original'],'outfits':['Base layers'],'beard':False}
-    for tag,items in hair.items():
-        if tag=='Beard':
-            attach('Beard',items)
-            info['beard']=True
-        else:
-            attach('Hair'+str(len(info['hair'])),items)
-            info['hair'].append(tag)
+    neck=doc['skins'][0]['joints'].index(next(i for i,k in enumerate(doc['nodes']) if k.get('name')=='neck_01'))
+    base,sections,theta=heads.split(sex,sources)
+
+    def texture(donor,slot):
+        # Copy only the required maps. Higher resolution albedo can be
+        # supplied without inflating the other maps or changing the UVs.
+        from copy import deepcopy
+        material=deepcopy(donor.doc['materials'][0])
+        material['name']=f'Skin{slot}'
+        pbr=material['pbrMetallicRoughness']
+        pbr.pop('metallicRoughnessTexture',None)
+        pbr['metallicFactor']=0.
+        for key,entry in [('color',pbr['baseColorTexture']),('bump',material['normalTexture'])]:
+            if slot==0 and (not detail or key=='bump'):
+                continue
+            original=donor
+            if key=='color' and detail:
+                original=Glb(detail/f'HV_{sex}_{heads.DONORS[slot]}.glb')
+                raw=original.doc['meshes'][0]['primitives'][0]['attributes']
+                assert np.array_equal(original.array(raw['TEXCOORD_0']),sources[slot][5])
+            tex=original.doc['textures'][entry['index']]
+            image=original.doc['images'][tex['source']]
+            payload=clean_image(original.image(tex['source']))
+            data.extend(b'\0'*(-len(data)%4))
+            doc['bufferViews'].append(dict(buffer=0,byteOffset=len(data),byteLength=len(payload)))
+            data.extend(payload)
+            doc['images'].append(dict(bufferView=len(doc['bufferViews'])-1,mimeType=image['mimeType']))
+            entry['index']=len(doc['textures'])
+            doc['textures'].append(dict(source=len(doc['images'])-1))
+        doc['materials'].append(material)
+        return len(doc['materials'])-1
+
+    def surface(section,slot,material):
+        v,coords,ns,t=section.mesh(base,theta)
+        # Evaluate the same neck weights on both rims. The entire chin and
+        # face travel with the head, including the underside of the jaw.
+        blend=heads.ease(base.h,1.613-(.030*heads.ease(.005,.055,v[:,2])),v[:,1])
+        fraction=.44+.56*blend
+        ji=np.tile([head,neck,0,0],(len(v),1))
+        w=np.zeros((len(v),4))
+        w[:,0]=fraction
+        w[:,1]=1.-fraction
+        if not section.upper:
+            ids=section.inside
+            count=len(ids)
+            near=heads.ease(base.h-.023,base.h,v[:count,1])[:,None]
+            ji[:count],w[:count]=transfer((np.column_stack((ids,len(p)+np.arange(count))),
+                np.hstack((1.-near,near))),np.vstack((a['JOINTS_0'],ji[:count])),
+                np.vstack((a['WEIGHTS_0'],w[:count])))
+        geom=norm(v,t)
+        # Take fine skin detail from the original normals. At the neck
+        # transition fade to the fitted surface and then the common rim.
+        band=heads.ease(0,.008,abs(v[:,1]-base.h))*(1-heads.ease(.019,.050,abs(v[:,1]-base.h)))
+        n=unit(ns+(geom-ns)*band[:,None])
+        if section.upper:
+            # Soften lighting across coarse facial facets while retaining the
+            # original positions, UVs and skin detail. UV seams share a normal.
+            _,index=np.unique(np.round(v,6),axis=0,return_inverse=True)
+            index=index.reshape(-1)
+            for _ in range(2):
+                smooth=np.zeros_like(n)
+                for k in range(3):
+                    np.add.at(smooth,index[t[:,k]],n[t[:,(k+1)%3]]+n[t[:,(k+2)%3]])
+                strength=heads.ease(.001,.009,v[:,1]-base.h)*(.29+.44*(1.-heads.ease(1.607,1.644,v[:,1])))
+                n=unit(n+(unit(smooth[index])-n)*strength[:,None])
+        attrs={'POSITION':array(v,'VEC3'),'NORMAL':array(n,'VEC3'),
+               'TEXCOORD_0':array(coords,'VEC2'),
+               'TEXCOORD_1':array(v[:,[0,1]],'VEC2'),
+               'COLOR_0':array(np.column_stack([v[:,2]+.5,np.ones((len(v),2))]),'VEC3'),
+               'JOINTS_0':array(ji,'VEC4',5123),'WEIGHTS_0':array(w,'VEC4')}
+        result={'attributes':attrs,'indices':array(t.ravel(),'SCALAR',5125),'material':material}
+        if not section.upper:
+            prim.update(result)
+            return
+        forms=portrait_faces.build(sex,slot,v)
+        result['targets']=[{'POSITION':array(d,'VEC3'),'NORMAL':array(norm(v+d,t)-geom,'VEC3')}
+                           for d in forms.values()]
+        name=f'Head{slot}'
+        doc['scenes'][doc.get('scene',0)]['nodes'].append(len(doc['nodes']))
+        doc['nodes'].append({'name':name,'mesh':len(doc['meshes']),'skin':0})
+        doc['meshes'].append(dict(name=name,primitives=[result],
+                                  extras={'targetNames':list(forms)},weights=[0.]*len(forms)))
+
+    doc['meshes'][0]['name']='Torso'
+    surface(base,0,0)
+    info={'hair':['Original'],'outfits':['Base layers'],'beard':sex=='M','heads':[]}
+    for i,section in enumerate(sections):
+        material=texture(sources[i][0],i) if i or detail else 0
+        surface(section,i,material)
+        info['heads'].append({'offset':(np.array(heads.OFFSETS[sex][i])/1000).tolist(),
+                              'pupils':(np.array(heads.LANDMARKS[sex][i][:4])/1000).tolist()})
+        hair=portrait_hair.fit(sex,i,section.p,sections[0].p)
+        for tag,items in hair.items():
+            if tag=='Beard':
+                attach(f'Beard{i}',items)
+            else:
+                if i==0: info['hair'].append(tag)
+                attach(f'Hair{info["hair"].index(tag)}For{i}',items)
+    wardrobe=portrait_clothes.build(sex,p,tri,uv,col)
     for tag,items in wardrobe.items():
         attach('Outfit'+str(len(info['outfits'])),items)
         info['outfits'].append(tag)
-    if not preview:
-        import portrait_boots, portrait_trousers
-        attach('Trousers',portrait_trousers.build(sex,p,tri,uv,col))
-        attach('Boots',portrait_boots.build(sex,p,tri,uv,col))
+    attach('Trousers',portrait_trousers.build(sex,p,tri,uv,col))
+    attach('Boots',portrait_boots.build(sex,p,tri,uv,col))
     doc['asset']['extras']['workshop']=info
     data.extend(b'\0'*(-len(data)%4))
     doc['buffers'][0]['byteLength']=len(data)
@@ -173,8 +237,8 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('input',type=Path)
     ap.add_argument('output',type=Path)
-    ap.add_argument('--preview',action='store_true',help='Verify the unmodified source without fitting accessories.')
+    ap.add_argument('--detail',type=Path,help='Matching high-resolution source rigs for portrait textures.')
     args=ap.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     for sex in ['M','F']:
-        make(args.input/('HV_'+sex+'_Lean.glb'),args.output/('Workshop_'+sex+'.glb'),sex,args.preview)
+        make(args.input/('HV_'+sex+'_Lean.glb'),args.output/('Workshop_'+sex+'.glb'),sex,args.detail)

@@ -17,8 +17,10 @@ def check(path, sex):
     assert len(doc["skins"]) == 1 and len(doc["skins"][0]["joints"]) == 65
     assert {a["name"] for a in doc["animations"]} >= {"Idle-loop", "Walk-loop", "Run-loop"}
     names = {m["name"] for m in doc["meshes"]}
-    assert names >= {"Hair1", "Hair2", "Outfit1", "Outfit2", "Trousers", "Boots"}
-    assert ("Beard" in names) == (sex == "M")
+    assert names >= {"Outfit1", "Outfit2", "Trousers", "Boots"}
+    for i in range(3):
+        assert {f"Head{i}", f"Hair1For{i}", f"Hair2For{i}"} <= names
+        assert (f"Beard{i}" in names) == (sex == "M")
     count = 0
     for mesh in doc["meshes"]:
         for surface in mesh["primitives"]:
@@ -30,7 +32,27 @@ def check(path, sex):
             assert attrs["JOINTS_0"].max() < 65 and attrs["WEIGHTS_0"].min() >= 0
             assert np.allclose(attrs["WEIGHTS_0"].sum(1), 1, atol=.002)
             count += len(faces)
-    body = doc["meshes"][0]
+    def ring(surface):
+        attr=surface['attributes']
+        xyz=obj.array(attr['POSITION'])
+        y=1.56235 if sex=='M' else 1.57335
+        ids=np.flatnonzero(xyz[:,1]==np.float32(y))
+        assert len(ids)>0
+        cols=np.column_stack([obj.array(attr[k])[ids] for k in
+                              ('POSITION','NORMAL','JOINTS_0','WEIGHTS_0')])
+        return np.unique(cols,axis=0)
+
+    seam=ring(doc['meshes'][0]['primitives'][0])
+    checked=0
+    for slot in range(3):
+        body,=[m for m in doc['meshes'] if m['name']==f'Head{slot}']
+        np.testing.assert_array_equal(seam,ring(body['primitives'][0]))
+        checked+=expressions(obj,body)
+    print(sex,count,"available triangles,",len(seam),"common neck vertices,",
+          checked,"expression combinations passed")
+
+
+def expressions(obj,body):
     primitive = body["primitives"][0]
     p = obj.array(primitive["attributes"]["POSITION"]).astype(float)
     tri = obj.array(primitive["indices"]).reshape(-1, 3)
@@ -48,14 +70,14 @@ def check(path, sex):
     weights = np.linspace(0., 1., 9)
     checked = 0
     hats = [0, 1] if "Tuck" in delta else [0]
-    for face, blink, smile, hat in product(("Reference", "Broad", "Fine"), weights, weights, hats):
-        pos = p + delta.get(face, 0) + blink * delta["Blink"] + smile * delta["Smile"]
+    for blink, smile, hat in product(weights, weights, hats):
+        pos = p + blink * delta["Blink"] + smile * delta["Smile"]
         if hat:
             pos += delta["Tuck"]
         alignment = (normals(pos, tri) * rest).sum(1)
-        assert alignment.min() > 0, (sex, face, blink, smile, hat, alignment.min())
+        assert alignment.min() > 0, (body["name"], blink, smile, hat, alignment.min())
         checked += 1
-    print(sex, count, "available triangles,", checked, "expression combinations passed")
+    return checked
 
 
 if __name__ == "__main__":

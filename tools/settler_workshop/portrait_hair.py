@@ -200,3 +200,58 @@ def build(sex):
                 v[:,1]+=(.039 if key=='Waves' else .021)*t*t
         return styles
     raise ValueError(sex)
+
+
+def fit(sex, slot, shifted_head, reference_head):
+    """Refit accessories in the common eye-aligned frame, leaving heads untouched.
+
+    Slot order is Lean, Muscular, Large. Inputs are rest vertex clouds in
+    metres. The fitted crowns use the actual change in hair height. Beard
+    and temple clearances are calibrated to the six specific sculpts.
+    """
+    if slot not in (0, 1, 2):
+        raise ValueError(slot)
+    styles = build(sex)
+    if slot == 0:
+        return styles
+
+    crown = float(shifted_head[:, 1].max() - reference_head[:, 1].max())
+    if sex == 'M':
+        for _, v, _ in styles['Frontier']:
+            # Allow for the swept forelock, then take up excess crown height.
+            v[:, 2] += .003 if slot == 1 else -.002
+            v[:, 1] += crown * (.16 + .40 * np.clip((v[:, 1] - 1.747) / .10, 0, 1))
+        for _, v, _ in styles['Windswept']:
+            v[:, 1] += crown * .79 * np.clip((v[:, 1] - 1.7) / .105, 0, 1)
+            if slot == 1:
+                v[:, 2] *= .94
+                v[:, 2] += .005
+            else:
+                v[:, 0] *= .97
+                v[:, 2] -= .004
+        for tag, v, _ in styles['Beard']:
+            jaw = np.clip((1.674 - v[:, 1]) / .058, 0, 1)
+            v[:, 2] += (.003 if slot == 1 else .004) * jaw
+            v[:, 0] *= .98 + .038 * jaw
+            if tag == 'hair_light':
+                # Keep the moustache centred immediately above the upper lip.
+                v[:, 1] += .0003 if slot == 1 else .0046
+                v[:, 2] += .001
+    else:
+        for _, v, _ in styles['Kerchief']:
+            if slot == 1:
+                v[:, 0] *= 1.017
+            else:
+                # A wider occiput needs room under the back of the scarf.
+                back = np.clip((.024 - v[:, 2]) / .109, 0, 1)
+                crown_band = np.clip((v[:, 1] - 1.641) / .10, 0, 1)
+                v[:, 0] *= 1 + (.053 + .055 * back) * crown_band
+                v[:, 2] -= .012 * back * crown_band
+                v[:, 1] += .003 * crown_band
+        for _, v, _ in styles['Waves']:
+            height = np.clip((v[:, 1] - 1.646) / .131, 0, 1)
+            v[:, 0] *= 1 + (.028 if slot == 1 else .065) * height
+            v[:, 1] += crown * .65 * height
+            if slot == 2:
+                v[:, 2] -= .009 * np.clip(-v[:, 2] / .092, 0, 1) * height
+    return styles

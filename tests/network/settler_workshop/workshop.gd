@@ -9,7 +9,7 @@ const DEFAULTS := [
 	["Ada",0,0,0,0,5,1,1,1,0,1,177,0,1,1,0],
 	["June",1,2,1,0,2,2,2,0,2,3,172,1,1,1,5]]
 const KEYS := ["name","face","hair","hair_dye","beard","skin","coat","eyes","dye","trim","style","height","freckles","boots","legs","bottom"]
-const OPTIONS := {"legs":["Original shorts","Work trousers"],"boots":["Barefoot","Leather boots"],"face":["Classic","Broad","Fine"],"beard":["Clean shaven","Full beard"],"freckles":["Clear","Freckles"],"style":["Easygoing","Confident","Cheerful","Reserved"]}
+const OPTIONS := {"legs":["Original shorts","Work trousers"],"boots":["Barefoot","Leather boots"],"face":["Classic","Defined","Full"],"beard":["Clean shaven","Full beard"],"freckles":["Clear","Freckles"],"style":["Easygoing","Confident","Cheerful","Reserved"]}
 const PAL := {"bottom":Portrait.PANTS,"skin":Portrait.TONES,"hair_dye":Portrait.LOCKS,"eyes":Portrait.EYES,"dye":Portrait.DYES,"trim":Portrait.EDGE}
 var card_file := "user://SettlerWorkshop-v1.json"
 const BASE := Color("#112426")
@@ -109,7 +109,7 @@ func _text(s: String,x: float,y: float,w: int,h: int,pt: int,ink: Color,book:=fa
 
 
 func _process(delta: float) -> void:
-	if not active or not playing: return
+	if not active or not playing or compare_faces: return
 	clock += delta
 	_pose()
 
@@ -225,6 +225,7 @@ func _dirty() -> void:
 
 func _compare(enable: bool) -> void:
 	compare_faces = enable
+	expression = 1 if enable else 0
 	for i in 6:
 		var preview: Dictionary = cards[i].duplicate()
 		if enable:
@@ -233,13 +234,16 @@ func _compare(enable: bool) -> void:
 			for k in ["hair","beard","freckles","hair_dye","eyes","style","dye","trim"]:
 				preview[k] = 0
 			preview.skin = 1
-			preview.coat = 1
+			preview.trim = 2
+			preview.dye = 2
+			preview.coat = 2
 			preview.height = 180
 		actors[i].dress(preview)
 
 
 func _compare_toggle() -> void:
 	_compare(not compare_faces)
+	pitch = 0. if compare_faces else .04
 	frame = 0
 	mode = 0
 	zoom = 1.
@@ -248,7 +252,11 @@ func _compare_toggle() -> void:
 
 
 func _camera(n: int) -> void:
-	if compare_faces and n!=0: _compare(false)
+	if compare_faces:
+		yaw = [0.,.68,PI/2.][n]
+		pitch = 0.
+		_layout()
+		return
 	frame = n
 	zoom = 1.
 	pitch = .04
@@ -256,7 +264,10 @@ func _camera(n: int) -> void:
 
 
 func _motion(n: int) -> void:
-	if compare_faces: _compare(false)
+	if compare_faces:
+		expression = n+1
+		_layout()
+		return
 	mode = n
 	playing = true
 	_layout()
@@ -310,20 +321,23 @@ func _layout() -> void:
 		actor.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if actor.visible else SubViewport.UPDATE_DISABLED
 		if gallery:
 			actor.position = Vector2(20+(i%3)*416,78+floorf(i/3.)*318)
-			actor.size = Vector2(408,270)
+			actor.size = Vector2(816,540)
+			actor.scale = Vector2(.5,.5)
 		elif i==at:
 			actor.position = Vector2(384,70)
-			actor.size = Vector2(896,650)
+			actor.size = Vector2(1344,975)
+			actor.scale = Vector2.ONE/1.5
 	_text("H A Z E L E T T    V I L L A G E",22,5,271,20,12,GOLD)
-	_text("Settler Workshop",21,21,340,41,28,MILK,true)
+	_text("Settler Workshop",21,21,240,41,28,MILK,true)
 	if gallery:
 		_button("Styled" if compare_faces else "Faces only",272,18,100,36,_compare_toggle,compare_faces).tooltip_text = "Compare the face shapes with matching hair and colors"
-	var angles := ["Portrait","Outfit","Full body"]
-	var actions := ["Stand","Walk","Run"]
+	var angles := ["Front","¾ view","Profile"] if compare_faces else ["Portrait","Outfit","Full body"]
+	var actions := ["Neutral","Smile","Blink"] if compare_faces else ["Stand","Walk","Run"]
 	for j in 3:
-		_button(angles[j],392+101*j,18,96,36,_camera.bind(j),j==frame)
-		_button(actions[j],731+93*j,18,88,36,_motion.bind(j),mode==j)
+		_button(angles[j],392+101*j,18,96,36,_camera.bind(j), (j==frame if not compare_faces else is_equal_approx(yaw,[0.,.68,PI/2.][j])))
+		_button(actions[j],731+93*j,18,88,36,_motion.bind(j),j==expression-1 if compare_faces else mode==j)
 	play_button = _button("Pause" if playing else "Play",1030,18,92,36,_toggle)
+	play_button.visible = not compare_faces
 	_button("×",1212,18,48,36,_exit).tooltip_text = "Close the workshop"
 	_button("?",1156,18,48,36,_help).tooltip_text = "Help"
 	if gallery:
@@ -478,7 +492,7 @@ func _help() -> void:
 	var dialog := AcceptDialog.new()
 	add_child(dialog)
 	dialog.title = "Settler Workshop"
-	dialog.dialog_text = "Choose any portrait to edit it. Select its name to rename it.\nThe first row uses the male Lean rig, the second uses female Lean.\n\nFeatures    Face shape, hair and colors\nClothes      Change the outfit and dyes\nMovement  Height, bearing and expression\n\nDrag to turn. Scroll to zoom. Press Space to pause or play.\nEsc returns to all six. Ctrl + S saves all six locally.\n\nThese portraits are separate from your village saves."
+	dialog.dialog_text = "Faces only shows six heads in matching light. Choose an angle or expression.\nSelect Styled to return, or click a portrait to edit it.\nThe first row uses the male Lean rig, the second uses female Lean.\n\nFeatures    Face shape, hair and colors\nClothes      Change the outfit and dyes\nMovement  Height, bearing and expression\n\nDrag to turn. Scroll to zoom. Press Space to pause or play.\nEsc returns to all six. Ctrl + S saves all six locally.\n\nThese portraits are separate from your village saves."
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
 	dialog.popup_centered()
@@ -494,7 +508,8 @@ func _input(event: InputEvent) -> void:
 			if event.keycode==KEY_ESCAPE: name_box.release_focus()
 			return
 		match event.keycode:
-			KEY_SPACE: _toggle()
+			KEY_SPACE:
+				if not compare_faces: _toggle()
 			KEY_ESCAPE:
 				if not gallery: _gallery()
 				else: _exit()
@@ -586,10 +601,40 @@ func _proof() -> void:
 		if gallery or at!=3: failures+=1
 	_gallery()
 	var initial := cards.duplicate(true)
+	# Exercise all head, hair and beard pairings on each independent rig.
+	var pairs := 0
+	for i in 6:
+		var actor: Portrait = actors[i]
+		for f in 3:
+			for hair in 3:
+				for beard in (2 if i<3 else 1):
+					var test: Dictionary = cards[i].duplicate()
+					test.face = f
+					test.hair = hair
+					test.beard = beard
+					actor.dress(test)
+					for slot in 3:
+						if actor.heads[slot].visible!=(f==slot): failures+=1
+						for style in [1,2]:
+							if actor.parts["Hair%dFor%d"%[style,slot]].visible!=(slot==f and style==hair): failures+=1
+						if i<3 and actor.parts["Beard%d"%slot].visible!=(slot==f and beard==1): failures+=1
+					pairs+=1
+		actor.dress(cards[i])
+	print("FITTINGS ",pairs," combinations")
+
 	_compare_toggle()
 	clock = 1.24
 	_pose()
 	await _shot("sculpts")
+	_camera(1)
+	await _shot("angles")
+	_camera(2)
+	await _shot("profiles")
+	_camera(0)
+	_motion(1)
+	await _shot("sixsmiles")
+	_motion(2)
+	await _shot("sixblinks")
 	_compare_toggle()
 	if cards!=initial: failures+=1
 	for i in 6:
@@ -668,54 +713,53 @@ func _proof() -> void:
 
 
 func _reel() -> void:
+	# Fixed-rate portrait review. The first pass holds the head still in
+	# the same light, then the four replacement faces play their own idles.
+	_compare_toggle()
 	for shot in 8:
-		clock = 1.5 + shot*3.
-		match shot:
-			0,6,7:
-				_compare(shot==6)
-				mode = 0
-				frame = 0
-				_gallery()
-			1,2:
-				var id := 0 if shot==1 else 3
-				_choose(id)
-				_panel(0)
-			3:
-				_choose(4)
-				_panel(1)
-			4,5:
-				mode = 1 if shot==4 else 2
-				frame = 2 if shot==4 else 1
-				_gallery()
+		if shot in [2,3,4,5]:
+			var id: int = [1,2,5,3][shot-2]
+			_choose(id)
+			_panel(0)
+			_set_choice("hair",0)
+			_set_choice("beard",0)
+			_set_choice("skin",[2,3,1,1][shot-2])
+			_set_choice("hair_dye",[0,6,1,0][shot-2])
+			zoom = 1.02
+		elif shot==6:
+			_gallery()
+		elif shot==7:
+			_compare_toggle()
+			_camera(1)
+			_motion(1)
 		for i in 90:
+			var u := i/89.
 			clock = 1.5+shot*3.0+i/30.
-			var choice := floori(i/30.)
-			if shot==1 or shot==2:
-				if i%30==0:
-					_set_choice("face",choice)
-					_set_choice("hair",choice)
-					_set_choice("hair_dye",[1,2,1][choice] if shot==1 else [0,3,1][choice])
-					if shot==1: _set_choice("beard",1 if choice==2 else 0)
-				yaw = .25*sin(i*.047)
-			elif shot==3:
-				if i%30==0:
-					_set_choice("coat",[1,2,1][choice])
-					_set_choice("dye",[1,0,2][choice])
-					_set_choice("trim",[0,3,2][choice])
-				yaw = .62*cos(i*.050)
-			elif shot==4 or shot==5:
-				yaw = (.9 if shot==4 else .36)*cos(i*.042)
+			if shot<=1:
+				var t := (shot*90.+i)/179.
+				yaw = 1.56*smoothstep(.07,.48,t)*(1.-smoothstep(.54,.97,t))
+				for b in overlay.get_children():
+					if b is Button and b.text in ["Front","¾ view","Profile"]:
+						var active_angle := "Profile" if yaw>1.18 else ("Front" if yaw<.26 else "¾ view")
+						b.add_theme_stylebox_override("normal",_box(GOLD if b.text==active_angle else INK))
+						b.add_theme_color_override("font_color",BASE if b.text==active_angle else MILK)
+			elif shot<6:
+				yaw = (.69 if shot%2==0 else -.69)*cos(PI*u)
+				# Include a natural blink in each solo shot.
+				clock = 2.4-at*1.731+i/30.
+			elif shot==6:
+				yaw = .25*cos(PI*u)
 			else:
-				yaw = .07*sin(i*.05)
+				yaw = .68
 			play_button.text = "Pause"
 			_pose()
-			if i%30==0:
+			if i==0:
 				for j in 3: await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
 			var photo := get_viewport().get_texture().get_image()
 			if photo.save_jpg(out.path_join("take%04d.jpg" % (shot*90+i)),.97)!=OK:
 				failures+=1
 				break
-		if shot in [1,2,3]: _restore()
+		if shot in [2,3,4,5]: _restore()
 	print("FILM COMPLETE ", failures," failures")
 	get_tree().quit(failures)

@@ -7,6 +7,8 @@ uniform vec3 skin : source_color;
 uniform vec3 cloth : source_color;
 uniform vec3 iris : source_color;
 uniform float freckle;
+uniform vec4 pupils;
+uniform int sculpt = -1;
 uniform bool female;
 uniform bool long_legs;
 uniform bool shod;
@@ -30,21 +32,31 @@ void fragment(){
 	float lum = dot(tex,vec3(.3,.6,.1));
 	float red = tex.r;
 	float warmth = red - tex.b;
-
-	float eye = length((vec2(x,y)-vec2(female?.034:.032,female?1.701:1.698))/vec2(.016,.009));
-	float socket = step(.046,z) * (1.-smoothstep(.8,1.18,eye));
+	
+	vec2 center = rest.x < 0.0 ? pupils.xy : pupils.zw;
+	float eye = length((vec2(x,y)-center)/vec2(.016,.009));
+	float socket = step(.046,z) * (1.-smoothstep(.70,1.02,eye));
 	float brow = smoothstep(1.704,1.72,y);
 	float hair_area = max(smoothstep(1.735,1.776,y),smoothstep(1.592,1.67,y)*max(smoothstep(.039,.071,x),1.-smoothstep(-.043,-.008,z)));
 	float hair = max(hair_area, brow * smoothstep(.013,.023,x)) * (1.-smoothstep(.34,.53,red)) * (1.-socket);
 	float covered = (1.-smoothstep(.215,.4,red))*smoothstep(.54,.645,y)*(1.-smoothstep(1.49,1.56,y))*(1.-smoothstep(.205,.25,x));
 	covered *= 1.-smoothstep(.047,.16,warmth);
-	float body = smoothstep(.17,.48,red) * (1.-socket*.82);
-	vec3 albedo = mix(tex*.88,tex*gamma_value(skin)/vec3(.946,.705,.596),body);
+	// Restrict eye whitening to the low-chroma sclera. An elliptical
+	// untinted area would paint a pale ring around darker complexions.
+	float white = (1.-smoothstep(.12,.28,warmth))*smoothstep(.39,.70,lum);
+	float body = smoothstep(.15,.44,red) * (1.-socket*white*.97);
+	vec3 calibration = vec3(.946,.705,.596);
+	if (sculpt==1) calibration = female ? vec3(.920,.638,.506) : vec3(.946,.674,.567);
+	if (sculpt==2) calibration = female ? vec3(.939,.647,.518) : vec3(.91,.649,.535);
+	vec3 albedo = mix(tex*.94,tex*gamma_value(skin)/calibration,body);
+	float y_neck = female?1.57335:1.56235;
+	float seam = 1.-smoothstep(.0,.019,abs(y-y_neck));
+	albedo = mix(albedo,gamma_value(skin)*vec3(.91,.88,.87),seam*.96);
 	float hair_luma = clamp(lum/(female?.226:.181),.14,1.88);
 	albedo = mix(albedo, gamma_value(locks) * hair_luma * (1.-.38*brow*(1.-hair_area)),hair);
 	albedo = mix(albedo,gamma_value(cloth)*clamp(lum/(female?.205:.115),.12,1.8),covered);
-	float pupil = 1.-smoothstep(.27,.51,eye);
-	albedo = mix(albedo, (.17+lum*1.58) * gamma_value(iris),socket*pupil*smoothstep(.062,.16,lum)*(1.-smoothstep(.4,.60,lum))*.91);
+	float pupil = 1.-smoothstep(.32,.55,eye);
+	albedo = mix(albedo, (.18+lum*1.62) * gamma_value(iris),socket*pupil*smoothstep(.062,.16,lum)*(1.-smoothstep(.4,.60,lum))*.91);
 	if(freckle>0. && y>1.65 && y<1.69 && z>.033){
 		vec2 pos = rest.xy*266.;
 		vec2 cell = floor(pos);
@@ -58,5 +70,15 @@ void fragment(){
 	ROUGHNESS = .81;
 	SPECULAR = .23;
 	NORMAL_MAP = texture(bump,UV).rgb;
-	NORMAL_MAP_DEPTH = .29;
+	NORMAL_MAP_DEPTH = .15;
+}
+
+// Soft, broad falloff at the terminator for portrait lighting.
+void light(){
+	float wrap = .23;
+	float diffuse = max(0.,(dot(NORMAL,LIGHT)+wrap)/(1.+wrap));
+	vec3 trans = mix(vec3(1.0,.86,.82),vec3(1.),smoothstep(.00,.42,diffuse));
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * diffuse * trans / PI;
+	float gleam = pow(max(0.,dot(NORMAL,normalize(LIGHT+VIEW))),19.);
+	SPECULAR_LIGHT += .028 * LIGHT_COLOR * ATTENUATION * gleam / PI;
 }
