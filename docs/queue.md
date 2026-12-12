@@ -21,10 +21,11 @@ Claude moves rows to **Done** when it merges.
 
 ## In progress
 
+- [S1 Controls page](tasks/S1-controls-page.md) · Codex · `codex/s1-controls` (#115)
+
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
-| S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) | `codex/s1-controls` |
 
 ## Up next
 
