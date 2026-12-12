@@ -340,6 +340,9 @@ func apply(command: Dictionary) -> void:
 				if command.get("run",false):
 					Input.action_press("run")
 				while sign_z*(float(command.z)-body.position.z)>0.0 and Time.get_ticks_msec()<deadline and not body.downed:
+					# C4b auto lock-on turns the camera toward a foe; a player walking
+					# past keeps steering, so hold the camera straight down the trail.
+					body.orbit.yaw = 0.0
 					await get_tree().physics_frame
 				Input.action_release(key)
 				Input.action_release("run")
