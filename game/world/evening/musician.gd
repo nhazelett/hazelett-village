@@ -26,6 +26,7 @@ var _left_grip: Vector3
 var _bridge: Vector3
 var _carry: Transform3D
 var _lift := 0.0
+var _has_live_frame := false
 ## Where the strings sit under the bow, in the fiddle's own units.
 const STRINGS := Vector3(0,-.11,.072)
 ## Banjo: where the picking fingers touch the strings, in the banjo's units.
@@ -173,6 +174,9 @@ func _bend(arm: String,forearm: String,hand: String,goal: Vector3,guide: Vector3
 	_aim(forearm,hand,goal-_joint(forearm))
 
 func set_pose(t: float) -> void:
+	# A direct seek into an existing duet starts on the current stroke.
+	if bow and not _has_live_frame and playing and seated and not riding and not walking:
+		_lift = 1.0
 	_phase = t
 	var clip := &"Sit" if seated else (&"Walk" if walking else &"Idle")
 	model.play(clip)
@@ -262,4 +266,8 @@ func _process(delta: float) -> void:
 	_phase += delta
 	if bow:
 		var performing := playing and seated and not riding and not walking
+		# Only animate the lift if the audience saw the preceding carry pose.
+		if not _has_live_frame and performing:
+			_lift = 1.0
+		_has_live_frame = true
 		_lift = move_toward(_lift, 1.0 if performing else 0.0, delta / .48)
