@@ -21,6 +21,8 @@ Claude moves rows to **Done** when it merges.
 
 ## In progress
 
+- Build feel · Codex · `codex/build-feel` (#96)
+
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
@@ -39,7 +41,6 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
-| Build mode feel: steadier snaps, doorway targeting, quick pieces, indoor camera, walls face out | v0.6.16 | #96 |
 | Sword tiers 1-150 imported + smithing parts (take apart, forge your own mix) | v0.6.15 | #109 |
 | C4b sword and shield on the buttons: combo, parry, lock-on, dodge, level 1 Meshy sword | v0.6.14 | #86 |
 | A24 song map: band plays and villagers groove to Two Old Friends (includes A25 banjo arm) | v0.6.13 | #85 (+#83) |
