@@ -158,5 +158,6 @@ func run() -> void:
 	check(hero.controls_enabled, "Return after pause")
 	check(NetTransport.gathering.stockpile == stock, "Watching must not harvest again")
 	await session._leave()
+	await frames(2) # Flush queued stage and live-world nodes before shutdown.
 	print("SMOKE_CAPTURE errors=%d" % errors)
 	get_tree().quit(1 if errors else 0)

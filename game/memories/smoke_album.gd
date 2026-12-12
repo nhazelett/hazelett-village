@@ -34,6 +34,7 @@ const POSTCARDS := "user://Memories"
 var _pending := ""
 var _hidden := []
 var _taking := false
+var _flash_time := 0.0
 var _last_ids := []
 var _fireflies: Wisps
 var _song_at := -INF
@@ -386,6 +387,10 @@ func _process(delta: float) -> void:
 	if not _session:
 		return
 	_live_fireflies()
+	if _flash_time > 0.0:
+		_flash_time -= delta
+		if _flash_time <= 0.0:
+			_flash.text = ""
 	if not opened:
 		var show_prompt := _can_open(get_tree().get_first_node_in_group("local_player"))
 		if show_prompt and not _prompt.visible:
@@ -434,8 +439,7 @@ func _postcard() -> void:
 	_film.show()
 	paused = not resume
 	_flash.text = "Postcard saved in Memories" if result == OK else "Could not save postcard"
-	await get_tree().create_timer(3).timeout
-	_flash.text = ""
+	_flash_time = 3.0
 
 
 func _end_stage() -> void:
@@ -444,6 +448,7 @@ func _end_stage() -> void:
 		stage.queue_free()
 		stage = null
 	clip = {}
+	_flash_time = 0.0
 	_mist.hide()
 	_pending = ""
 	_film.hide()
