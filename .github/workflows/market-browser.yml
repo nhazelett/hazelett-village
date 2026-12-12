@@ -1,0 +1,45 @@
+name: Offline browser walk
+on:
+  push:
+    branches: ['codex/market-walk-browser']
+  pull_request:
+    paths: ['tests/market/**', 'tools/market_browser/**', '.github/workflows/market-browser.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    name: Export and open the offline walk in Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: true
+      - name: Export only the walk and its dependencies
+        run: |
+          python3 tools/market_browser/build.py 2>&1 | tee browser-build.log
+          if grep -Eq '^(SCRIPT ERROR|ERROR):' browser-build.log; then exit 1; fi
+      - name: Play the local HTML with no internet connection
+        run: |
+          python3 -m pip install playwright==1.55.0
+          python3 tools/market_browser/check.py
+      - name: Attach the offline tour
+        uses: actions/upload-artifact@v4
+        with:
+          name: Market-Walk-Browser
+          path: browser-export/Market-Walk.html
+          if-no-files-found: error
+      - name: Attach verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Browser-walk-checks
+          path: |
+            browser-export/*.png
+            browser-build.log
