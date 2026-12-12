@@ -31,7 +31,7 @@ See `docs/concept.png`. Stylized low-poly, chunky shapes, no realistic textures.
 - Plain materials auto-deposit to the shared village stockpile from anywhere; unique items go to a personal bag; shared chests for pooling.
 - Building is forgiving like Palworld: no structural collapse, beasts never damage the village. The village is always safe.
 - Everyone starts with crude stone tools.
-- Full design bible lives in a Claude Doc; Claude keeps docs/ in sync.
+- Full design bible lives in a Claude Doc; a public copy (family names replaced) is `docs/bible.md`, kept in sync by Claude.
 
 ## Replay-friendly from M3 on (planned "Smoke memories")
 Magic moments will later be recorded and re-watched at the campfire as in-engine replays (not video). To keep that cheap, from M3 onward:
