@@ -40,6 +40,10 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| v0.6.10 playtest fixes: one-click gather survives host cooldown, new rocks | v0.6.12 | #94 |
+| P1c hair, beards and hats in the creator | v0.6.11 | #92 |
+| P1b character creator screen | v0.6.10 | #90 |
+| P1a one body, five sliders, six-body lineup | v0.6.9 | #89 |
 | C4a Combo Studio (F6): tap the rhythm, pose each hit, play it back | v0.6.8 | #84 |
 | No clipping: arms, seats, fingers, held instruments, living motion | v0.6.7 | #82 |
 | W1 foe moves: Mossback clips, Thornling hops | v0.6.6 | #80 |

@@ -10,6 +10,7 @@ var color: Color
 var stable_id: String
 var player_name: String
 var requested_color := 0
+var look := {}
 var first_visit := false
 var world_stamp := ""
 var slot: int
@@ -57,6 +58,7 @@ func configure(data: Dictionary) -> void:
 	position = data.start
 	rotation.y = data.yaw
 	last_step_position = position
+	look = data.get("look",{})
 	requested_color = data.get("preferred",0)
 	first_visit = data.get("welcome",false)
 	world_stamp = data.get("world_stamp","")
@@ -65,16 +67,19 @@ func configure(data: Dictionary) -> void:
 	$Name.text = player_name
 
 
-func apply_card(label: String,shade: int,requested: int) -> void:
+func apply_card(label: String,shade: int,requested: int, appearance := {}) -> void:
+	look = appearance
 	player_name = label
 	color = Slots.color_for(shade)
 	requested_color = requested
 	$Name.text = label
 	$Name.modulate = color.lightened(.22)
 	if is_node_ready():
+		$Settler.set_shape(look)
 		$Settler.tint_clothing(color)
 
 func _ready() -> void:
+	$Settler.set_shape(look)
 	$Settler.tint_clothing(color)
 	$Settler.set_downed(downed,_down_fall,true)
 	_floor_probe.collision_mask = 1
@@ -325,8 +330,14 @@ func _gather_input(interrupted: bool) -> void:
 			_next_target_scan = 0
 	elif gather_input.swing_due(gather_target, pressed, interrupted, now):
 		if not NetTransport.gather(gather_input.locked):
-			cancel_gather()
+			# The host also says no while the last swing is still recovering
+			# (and while stamina refills). That must not end a one-click chop:
+			# keep the lock and try again shortly. Only a first swing that is
+			# refused outright drops it.
+			if gather_input.refused():
+				cancel_gather()
 			return
+		gather_input.accepted()
 		if pressed:
 			performed.emit("gather_once" if interact else "gather_click")
 

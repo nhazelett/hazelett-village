@@ -240,6 +240,8 @@ The painted forest that replaced the blocky procedural pines and boulders. Baked
 | nature/forest_young_fir.glb | Young bushy fir (pine variant 2) | meshy-t2.5 5k, 1k JPEG | 01a2618a-eacc-76ea-b3a9-408c139f252b |
 | nature/rock_granite.glb | Rounded granite boulder with moss and lichen | meshy-t2 2k, 1k JPEG | 01a2618a-efaa-71b2-b719-eab20b28513b |
 | nature/rock_slate.glb | Flat layered slate rock with thick moss | meshy-t2 2.5k, 1k JPEG | 01a2618a-f4cb-7459-8cab-3ca272d71298 |
+| nature/rock_crag.glb | Angular mossy granite crag with lichen and ferns (replaces the round granite in play, Nick 2026-12-11) | meshy-t2 2.5k, 1k JPEG | 01a267b2-cac8-7755-9cd6-f223ac1ba7a7 (image 01a267af-dae1-758e-a6db-46120017967e) |
+| nature/rock_stack.glb | Mossy stack of leaning fieldstones with ferns | meshy-t2 2.5k, 1k JPEG | 01a267b2-ce5e-713f-a698-3b4aa6986147 (image 01a267af-e214-732f-8350-1306e5e098a6) |
 | nature/bush_wild.glb | Round wild shrub with small white flowers | meshy-t2 1.5k, 1k JPEG | 01a2618a-f97c-735f-aa1a-16a2a5788c65 |
 
 ## Lantern posts, sacks and enemy variants (v0.5.6, 2026-12-10)
