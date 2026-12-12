@@ -52,3 +52,7 @@ Downloaded from the Meshy community library, where shared models are CC0 (public
 ## Make your settler • mountain porch
 
 The dusk porch backdrop (`game/ui/porch/valley.png`) was made for Hazelett Village with OpenAI image generation on December 12, 2026. The frame, glass, fitting step and silhouette drawings are original. The existing animated settler and fitted headwear appear in both cameras.
+
+## Settler clearing study
+
+The optional test in `tests/network/settler_review.gd` reads eight external character models supplied by the owner through Meshy. The skeleton and source animations are adapted from the CC0 Quaternius work credited above. The models and textures stay outside the repository and the game export. Confirm the source licenses before distributing any of those models with the game.
