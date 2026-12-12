@@ -4,6 +4,7 @@ const Slots = preload("res://network/player_slots.gd")
 const COLORS := ["Terracotta","Sky","Sage","Honey","Lilac","Turquoise","Cream","Rose"]
 signal card_saved(label: String,shade: int)
 signal closed
+var creator := preload("res://ui/creator.gd").new()
 var page := ""
 var selection := 1
 var name_field := LineEdit.new()
@@ -16,6 +17,7 @@ var color_name := Label.new()
 var inputs := {}
 var indicators := {}
 var apply_card: Button
+var card_actions := HBoxContainer.new()
 var _original_name := ""
 var _return_to_settings := false
 var _loading := false
@@ -29,10 +31,19 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(frame)
+	add_child(creator)
+	creator.hide()
 	frame.add_theme_stylebox_override("panel",Style.box(Color("#202d26"),Color("#968667"),13))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	frame.add_child(scroll)
+	# Keep Back and Done reachable on short launcher windows, even
+	# when the last slider needs to scroll.
+	var stack := VBoxContainer.new()
+	frame.add_child(stack)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.add_child(scroll)
+	stack.add_child(card_actions)
+	card_actions.hide()
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",10)
@@ -50,11 +61,18 @@ func _ready() -> void:
 	hide()
 
 func _layout() -> void:
-	var width := minf(460,size.x-22)
+	var width := minf(476 if page=="card" else 460,size.x-22)
 	var settings_height := heading.get_combined_minimum_size().y+settings.get_combined_minimum_size().y+30
-	var height := minf(maxf(495,settings_height) if page=="settings" else 355,size.y-26)
+	var height := minf(maxf(495,settings_height) if page=="settings" else 650,size.y-26)
 	frame.position = ((size-Vector2(width,height))*.5).floor()
 	frame.size = Vector2(width,height)
+	card_actions.visible = page=="card"
+	creator.visible = page=="card"
+	if creator.visible:
+		var total := minf(1010,size.x-22)
+		creator.size = Vector2(total-width-10,height)
+		creator.position = ((size-Vector2(total,height))*.5).floor()
+		frame.position.x = creator.position.x + total-width
 
 func label(parent: Control,words: String) -> Label:
 	var value := Label.new()
@@ -84,7 +102,7 @@ func _make_card() -> void:
 	name_field.text_changed.connect(func(value): apply_card.disabled = value.strip_edges().is_empty())
 	card.add_child(color_name)
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 8
 	grid.add_theme_constant_override("h_separation",8)
 	grid.add_theme_constant_override("v_separation",7)
 	card.add_child(grid)
@@ -98,16 +116,17 @@ func _make_card() -> void:
 		swatch.pressed.connect(_select.bind(i+1))
 		grid.add_child(swatch)
 		swatches.append(swatch)
-	var actions := HBoxContainer.new()
-	card.add_child(actions)
-	button(actions,"Back",back)
-	apply_card = button(actions,"Save player card",_save_card,true)
+	card.add_child(creator.controls)
+	button(card_actions,"Back",back)
+	apply_card = button(card_actions,"Done",_save_card,true)
 	apply_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_field.text_submitted.connect(func(_s): _save_card())
 
 func _select(shade: int) -> void:
 	selection = clampi(shade,1,Slots.count())
-	color_name.text = "Your color  ·  "+COLORS[selection-1]
+	creator.shade = selection
+	creator.dirty = true
+	color_name.text = "Your color   ·   "+COLORS[selection-1]
 	color_name.modulate = Style.CREAM
 	for i in swatches.size():
 		var node: Button = swatches[i]
@@ -126,7 +145,9 @@ func open_card(shade: int,from_settings := false) -> void:
 	_original_name = name_field.text
 	_return_to_settings = from_settings
 	page = "card"
-	heading.text = "Your player card"
+	heading.text = "Make your settler"
+	var body := get_tree().get_first_node_in_group("local_player")
+	creator.begin(body.look if body else Preferences.card_look(),shade)
 	settings.hide()
 	card.show()
 	_select(shade)

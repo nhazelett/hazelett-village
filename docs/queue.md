@@ -31,7 +31,6 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
-| P1 Character creator: bodies + lineup (P1a), creator screen (P1b), hair/beards/hats (P1c). Astra runs it, Claude reviews and makes the Meshy pieces | Codex | [P1-character-creator.md](tasks/P1-character-creator.md) |
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
@@ -41,6 +40,9 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| P1c hair, beards and hats in the creator | v0.6.11 | #92 |
+| P1b character creator screen | v0.6.10 | #90 |
+| P1a one body, five sliders, six-body lineup | v0.6.9 | #89 |
 | C4a Combo Studio (F6): tap the rhythm, pose each hit, play it back | v0.6.8 | #84 |
 | No clipping: arms, seats, fingers, held instruments, living motion | v0.6.7 | #82 |
 | W1 foe moves: Mossback clips, Thornling hops | v0.6.6 | #80 |
