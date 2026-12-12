@@ -456,7 +456,7 @@ func _input(event: InputEvent) -> void:
 func input_tick(body, delta: float) -> bool:
 	var live_input: bool = get_window().has_focus() and (body.controls_enabled or body.downed) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 	var friend := nearby_friend(body) if live_input and not body.downed else 0
-	var holding_e := live_input and Input.is_physical_key_pressed(KEY_E)
+	var holding_e := live_input and Input.is_action_pressed("gather_once")
 	if not body.downed:
 		selected = 0
 	elif live_input and not lit.is_empty() and not Input.is_physical_key_pressed(KEY_R):

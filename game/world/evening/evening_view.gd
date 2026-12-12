@@ -555,39 +555,40 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 		talk.advance()
 		_skip_physics = Engine.get_physics_frames()+2
 		return true
-	if not event is InputEventKey or not event.pressed or event.echo:
+	if not event.is_action_pressed("gather_once") and (not event is InputEventKey or not event.pressed or event.echo):
 		return false
+	var button_key: int = event.keycode if event is InputEventKey else KEY_NONE
 	if talk.active:
-		if event.keycode == KEY_ESCAPE:
+		if button_key == KEY_ESCAPE:
 			talk.end()
-		elif event.keycode in [KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER] or event.is_action_pressed("gather_once"):
+		elif button_key in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER] or event.is_action_pressed("gather_once"):
 			talk.advance()
 		else:
 			return false
 		_skip_physics = Engine.get_physics_frames()+2
 		return true
 	if morning and NetTransport.welcome_active() and not morning.skipped:
-		if event.keycode == KEY_X:
+		if button_key == KEY_X:
 			# Only a scene this device has already seen can be skipped.
 			if Preferences.seen(WELCOME_SCENE):
 				morning.skip()
 			else:
 				morning.watch()
 			return true
-	if event.keycode == KEY_T and not board_open:
+	if button_key == KEY_T and not board_open:
 		tracker_open = not tracker_open
 		refresh()
 		return true
-	if arriving and event.keycode == KEY_X:
+	if arriving and button_key == KEY_X:
 		if Preferences.seen(WAGON_SCENE):
 			_settle()
 		return true
 	if board_open:
-		if event.keycode in [KEY_1,KEY_2,KEY_3]:
-			var index: int = event.keycode-KEY_1
+		if button_key in [KEY_1,KEY_2,KEY_3]:
+			var index: int = button_key-KEY_1
 			if index < Story.requests.size():
 				NetTransport.converse("board",Story.requests.keys()[index])
-		elif event.keycode in [KEY_E,KEY_ESCAPE]:
+		elif button_key==KEY_ESCAPE or event.is_action_pressed("gather_once"):
 			board_open = false
 			board_panel.hide()
 		_skip_physics = Engine.get_physics_frames()+2
