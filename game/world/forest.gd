@@ -40,6 +40,9 @@ func _ready() -> void:
 		places[key] = [] as Array[Transform3D]
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://world/sky/grass_sway.gdshader")
+	var woods := Ground.Areas.bounds
+	sway.set_shader_parameter("wood_bounds",Vector4(woods.position.x,woods.position.y,woods.end.x,woods.end.y))
+	sway.set_shader_parameter("wood_edge",Ground.Areas.woods.forest.edge_blend)
 	for i in 11000:
 		var p := Vector2(rng.randf_range(-62,62), rng.randf_range(-62,62))
 		var s := rng.randf_range(0.8,1.5)

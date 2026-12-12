@@ -88,7 +88,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
             --audio-driver Dummy --path game res://tests/network/whisperwood_place_capture.tscn \
             -- --instance=1 --session=forest 2>&1 | tee frames/capture.log
-          grep -q 'PASS W2: three rendered gameplay captures' frames/capture.log
+          grep -q 'PASS W2: four rendered gameplay captures' frames/capture.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

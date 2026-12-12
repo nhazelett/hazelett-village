@@ -267,6 +267,1171 @@
 					}
 				}
 			]
+		},
+		{
+			"name": "Sword light 1",
+			"recover": 0.3,
+			"beats": [
+				{
+					"at": 0.07,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -40.0,
+						"bend": 0.0,
+						"lean": 0.0,
+						"crouch": 0.05,
+						"tuck": 0.0,
+						"head": 10.0,
+						"r_lift": 85.0,
+						"r_reach": 25.0,
+						"r_elbow": 55.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.16,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 35.0,
+						"bend": 8.0,
+						"lean": 0.0,
+						"crouch": 0.08,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 20.0,
+						"r_reach": 90.0,
+						"r_elbow": 8.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.25,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.22,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 50.0,
+						"bend": 10.0,
+						"lean": 0.0,
+						"crouch": 0.08,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": -15.0,
+						"r_reach": 85.0,
+						"r_elbow": 25.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.3,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword light 2",
+			"recover": 0.3,
+			"beats": [
+				{
+					"at": 0.05,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 45.0,
+						"bend": 12.0,
+						"lean": 0.0,
+						"crouch": 0.1,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": -10.0,
+						"r_reach": 40.0,
+						"r_elbow": 30.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.14,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": -30.0,
+						"bend": 0.0,
+						"lean": -8.0,
+						"crouch": 0.06,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 60.0,
+						"r_reach": 120.0,
+						"r_elbow": 10.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.3,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.2,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -45.0,
+						"bend": 0.0,
+						"lean": -10.0,
+						"crouch": 0.04,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 80.0,
+						"r_reach": 145.0,
+						"r_elbow": 20.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.35,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword light 3",
+			"recover": 0.34,
+			"beats": [
+				{
+					"at": 0.09,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -15.0,
+						"bend": -12.0,
+						"lean": 0.0,
+						"crouch": 0.02,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 20.0,
+						"r_reach": 185.0,
+						"r_elbow": 70.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.18,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": -5.0,
+						"bend": 30.0,
+						"lean": 0.0,
+						"crouch": 0.22,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 10.0,
+						"r_reach": 105.0,
+						"r_elbow": 5.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.6,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.25,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 0.0,
+						"bend": 34.0,
+						"lean": 0.0,
+						"crouch": 0.24,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 5.0,
+						"r_reach": 80.0,
+						"r_elbow": 10.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.65,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword light 4",
+			"recover": 0.5,
+			"beats": [
+				{
+					"at": 0.08,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -60.0,
+						"bend": 0.0,
+						"lean": 0.0,
+						"crouch": 0.2,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 70.0,
+						"r_reach": 40.0,
+						"r_elbow": 40.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.1,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.28,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 10.0,
+						"bend": 15.0,
+						"lean": 0.0,
+						"crouch": 0.3,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 90.0,
+						"r_reach": 85.0,
+						"r_elbow": 0.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.4,
+						"side": 0.0,
+						"spin_y": 1.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.36,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 30.0,
+						"bend": 10.0,
+						"lean": 0.0,
+						"crouch": 0.25,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 60.0,
+						"r_reach": 95.0,
+						"r_elbow": 10.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.45,
+						"side": 0.0,
+						"spin_y": 1.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword pause thrust",
+			"recover": 0.4,
+			"beats": [
+				{
+					"at": 0.08,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -35.0,
+						"bend": 5.0,
+						"lean": 0.0,
+						"crouch": 0.15,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 30.0,
+						"r_reach": 50.0,
+						"r_elbow": 110.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.2,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 0.0,
+						"bend": 18.0,
+						"lean": 0.0,
+						"crouch": 0.32,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 5.0,
+						"r_reach": 112.0,
+						"r_elbow": 0.0,
+						"l_lift": 40.0,
+						"l_reach": 20.0,
+						"l_elbow": 40.0,
+						"height": 0.0,
+						"forward": 1.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.28,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 0.0,
+						"bend": 20.0,
+						"lean": 0.0,
+						"crouch": 0.32,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 5.0,
+						"r_reach": 110.0,
+						"r_elbow": 0.0,
+						"l_lift": 40.0,
+						"l_reach": 20.0,
+						"l_elbow": 40.0,
+						"height": 0.0,
+						"forward": 1.55,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword heavy",
+			"recover": 0.55,
+			"beats": [
+				{
+					"at": 0.26,
+					"type": "heavy",
+					"hit": false,
+					"pose": {
+						"twist": -55.0,
+						"bend": -10.0,
+						"lean": 8.0,
+						"crouch": 0.18,
+						"tuck": 0.0,
+						"head": 20.0,
+						"r_lift": 60.0,
+						"r_reach": 170.0,
+						"r_elbow": 95.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.42,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": 40.0,
+						"bend": 40.0,
+						"lean": -10.0,
+						"crouch": 0.38,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": -10.0,
+						"r_reach": 95.0,
+						"r_elbow": 5.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.52,
+					"type": "heavy",
+					"hit": false,
+					"pose": {
+						"twist": 55.0,
+						"bend": 45.0,
+						"lean": -12.0,
+						"crouch": 0.4,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": -20.0,
+						"r_reach": 70.0,
+						"r_elbow": 10.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.55,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword dash cut",
+			"recover": 0.35,
+			"beats": [
+				{
+					"at": 0.05,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -45.0,
+						"bend": 25.0,
+						"lean": 0.0,
+						"crouch": 0.18,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 70.0,
+						"r_reach": 20.0,
+						"r_elbow": 40.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.9,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.12,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 40.0,
+						"bend": 30.0,
+						"lean": 0.0,
+						"crouch": 0.22,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 15.0,
+						"r_reach": 95.0,
+						"r_elbow": 5.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 1.9,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.2,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 55.0,
+						"bend": 25.0,
+						"lean": 0.0,
+						"crouch": 0.2,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": -15.0,
+						"r_reach": 80.0,
+						"r_elbow": 20.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 2.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword spinning leap",
+			"recover": 0.5,
+			"beats": [
+				{
+					"at": 0.18,
+					"type": "heavy",
+					"hit": false,
+					"pose": {
+						"twist": -30.0,
+						"bend": 20.0,
+						"lean": 0.0,
+						"crouch": 0.3,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 80.0,
+						"r_reach": 30.0,
+						"r_elbow": 40.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.3,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.42,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": 10.0,
+						"bend": 5.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.35,
+						"head": 0.0,
+						"r_lift": 90.0,
+						"r_reach": 80.0,
+						"r_elbow": 0.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 1.4,
+						"forward": 1.6,
+						"side": 0.0,
+						"spin_y": 1.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.6,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": 10.0,
+						"bend": 5.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.4,
+						"head": 0.0,
+						"r_lift": 90.0,
+						"r_reach": 80.0,
+						"r_elbow": 0.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 1.6,
+						"forward": 2.6,
+						"side": 0.0,
+						"spin_y": 2.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.78,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": 10.0,
+						"bend": 20.0,
+						"lean": 0.0,
+						"crouch": 0.0,
+						"tuck": 0.2,
+						"head": 0.0,
+						"r_lift": 90.0,
+						"r_reach": 85.0,
+						"r_elbow": 0.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.6,
+						"forward": 3.4,
+						"side": 0.0,
+						"spin_y": 3.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.92,
+					"type": "heavy",
+					"hit": false,
+					"pose": {
+						"twist": 0.0,
+						"bend": 30.0,
+						"lean": 0.0,
+						"crouch": 0.4,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 40.0,
+						"r_reach": 60.0,
+						"r_elbow": 20.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 3.8,
+						"side": 0.0,
+						"spin_y": 3.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword riposte",
+			"recover": 0.4,
+			"beats": [
+				{
+					"at": 0.1,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": 25.0,
+						"bend": 15.0,
+						"lean": 0.0,
+						"crouch": 0.15,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 20.0,
+						"r_reach": 40.0,
+						"r_elbow": 110.0,
+						"l_lift": 20.0,
+						"l_reach": 95.0,
+						"l_elbow": 5.0,
+						"height": 0.0,
+						"forward": 0.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.26,
+					"type": "heavy",
+					"hit": true,
+					"pose": {
+						"twist": 0.0,
+						"bend": 18.0,
+						"lean": 0.0,
+						"crouch": 0.25,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 5.0,
+						"r_reach": 112.0,
+						"r_elbow": 0.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 1.1,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.32,
+					"type": "heavy",
+					"hit": false,
+					"pose": {
+						"twist": 0.0,
+						"bend": 20.0,
+						"lean": 0.0,
+						"crouch": 0.25,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 5.0,
+						"r_reach": 110.0,
+						"r_elbow": 0.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 1.15,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Sword dodge counter",
+			"recover": 0.36,
+			"beats": [
+				{
+					"at": 0.06,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 40.0,
+						"bend": 28.0,
+						"lean": 0.0,
+						"crouch": 0.3,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": -10.0,
+						"r_reach": 20.0,
+						"r_elbow": 20.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 0.8,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.14,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": -35.0,
+						"bend": 5.0,
+						"lean": -8.0,
+						"crouch": 0.1,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 55.0,
+						"r_reach": 140.0,
+						"r_elbow": 5.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 1.4,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.22,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -45.0,
+						"bend": 0.0,
+						"lean": -10.0,
+						"crouch": 0.06,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 75.0,
+						"r_reach": 160.0,
+						"r_elbow": 15.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 1.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Spell burst",
+			"recover": 0.4,
+			"beats": [
+				{
+					"at": 0.09,
+					"type": "spell",
+					"hit": false,
+					"pose": {
+						"twist": -30.0,
+						"bend": -5.0,
+						"lean": 0.0,
+						"crouch": 0.08,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 30.0,
+						"r_reach": -30.0,
+						"r_elbow": 40.0,
+						"l_lift": 10.0,
+						"l_reach": 40.0,
+						"l_elbow": 120.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.2,
+					"type": "spell",
+					"hit": true,
+					"pose": {
+						"twist": 30.0,
+						"bend": 10.0,
+						"lean": 0.0,
+						"crouch": 0.16,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 35.0,
+						"r_reach": -40.0,
+						"r_elbow": 30.0,
+						"l_lift": 5.0,
+						"l_reach": 92.0,
+						"l_elbow": 0.0,
+						"height": 0.0,
+						"forward": 0.2,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.3,
+					"type": "spell",
+					"hit": false,
+					"pose": {
+						"twist": 32.0,
+						"bend": 10.0,
+						"lean": 0.0,
+						"crouch": 0.16,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 35.0,
+						"r_reach": -40.0,
+						"r_elbow": 30.0,
+						"l_lift": 5.0,
+						"l_reach": 90.0,
+						"l_elbow": 5.0,
+						"height": 0.0,
+						"forward": 0.2,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Spell finisher",
+			"recover": 0.45,
+			"beats": [
+				{
+					"at": 0.1,
+					"type": "spell",
+					"hit": false,
+					"pose": {
+						"twist": -45.0,
+						"bend": -8.0,
+						"lean": 0.0,
+						"crouch": 0.12,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 35.0,
+						"r_reach": -35.0,
+						"r_elbow": 40.0,
+						"l_lift": 60.0,
+						"l_reach": 120.0,
+						"l_elbow": 90.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.24,
+					"type": "spell",
+					"hit": true,
+					"pose": {
+						"twist": 35.0,
+						"bend": 18.0,
+						"lean": 0.0,
+						"crouch": 0.3,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 40.0,
+						"r_reach": -45.0,
+						"r_elbow": 30.0,
+						"l_lift": 0.0,
+						"l_reach": 95.0,
+						"l_elbow": 0.0,
+						"height": 0.0,
+						"forward": 0.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.34,
+					"type": "spell",
+					"hit": false,
+					"pose": {
+						"twist": 38.0,
+						"bend": 20.0,
+						"lean": 0.0,
+						"crouch": 0.3,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 40.0,
+						"r_reach": -45.0,
+						"r_elbow": 30.0,
+						"l_lift": 0.0,
+						"l_reach": 92.0,
+						"l_elbow": 5.0,
+						"height": 0.0,
+						"forward": 0.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Spell then dash",
+			"recover": 0.35,
+			"beats": [
+				{
+					"at": 0.05,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": -40.0,
+						"bend": 28.0,
+						"lean": 0.0,
+						"crouch": 0.2,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 70.0,
+						"r_reach": 20.0,
+						"r_elbow": 40.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 1.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.14,
+					"type": "swing",
+					"hit": true,
+					"pose": {
+						"twist": 40.0,
+						"bend": 30.0,
+						"lean": 0.0,
+						"crouch": 0.22,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 15.0,
+						"r_reach": 95.0,
+						"r_elbow": 5.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 2.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				},
+				{
+					"at": 0.22,
+					"type": "swing",
+					"hit": false,
+					"pose": {
+						"twist": 55.0,
+						"bend": 25.0,
+						"lean": 0.0,
+						"crouch": 0.2,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": -15.0,
+						"r_reach": 80.0,
+						"r_elbow": 20.0,
+						"l_lift": 25.0,
+						"l_reach": 70.0,
+						"l_elbow": 95.0,
+						"height": 0.0,
+						"forward": 2.5,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Shield block",
+			"recover": 0.2,
+			"beats": [
+				{
+					"at": 0.08,
+					"type": "dodge",
+					"hit": false,
+					"pose": {
+						"twist": 12.0,
+						"bend": 12.0,
+						"lean": 0.0,
+						"crouch": 0.14,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 15.0,
+						"r_reach": -15.0,
+						"r_elbow": 40.0,
+						"l_lift": 35.0,
+						"l_reach": 80.0,
+						"l_elbow": 100.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
+		},
+		{
+			"name": "Shield parry",
+			"recover": 0.18,
+			"beats": [
+				{
+					"at": 0.06,
+					"type": "dodge",
+					"hit": false,
+					"pose": {
+						"twist": -20.0,
+						"bend": 15.0,
+						"lean": 0.0,
+						"crouch": 0.16,
+						"tuck": 0.0,
+						"head": 0.0,
+						"r_lift": 15.0,
+						"r_reach": -15.0,
+						"r_elbow": 40.0,
+						"l_lift": 40.0,
+						"l_reach": 90.0,
+						"l_elbow": 85.0,
+						"height": 0.0,
+						"forward": 0.0,
+						"side": 0.0,
+						"spin_y": 0.0,
+						"spin_x": 0.0,
+						"spin_z": 0.0
+					}
+				}
+			]
 		}
 	]
 }

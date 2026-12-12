@@ -4,8 +4,8 @@
  "path": [[-10, 72.1], [-50, 72], [-80, 72], [-105, 76], [-120, 76], [-137, 90], [-176, 102], [-185, 110], [-201, 118], [-216, 119], [-229, 114], [-241, 105], [-249, 96], [-251, 84], [-248, 70], [-244, 55], [-244, 32], [-244, 13], [-251, 1], [-262, -10], [-258, -30], [-271, -44]],
  "path_width": 1.65,
  "forest": {
-  "density": 0.89, "pine_scale": 1.58, "pine_tint": "#879d8a", "rock_tint": "#809165",
-  "soil_tint": "#607749", "edge_blend": 10
+  "density": 0.89, "pine_scale": 1.58, "pine_tint": "#7e9991", "rock_tint": "#809165",
+  "crown_width": 1.65, "soil_tint": "#405b51", "edge_blend": 10
  },
  "gateway": {
   "stones": [[-241.1, 31.7, 2.8, 0.21], [-247.7, 31.2, 3.35, -0.18]],
@@ -15,8 +15,8 @@
   "wood": "#4a3828", "text": "#f6d9a0"
  },
  "mood": {
-  "fog_begin": 11, "fog_end": 99, "fog_color": "#6d7b70", "ambient": "#b4c7ba", "sun": "#e2e9e2", "sun_scale": 0.84, "ambient_scale": 0.98,
-  "mist": {"color": "#b3c3aa", "opacity": 0.23, "width": 23, "height": 2.6, "lift": 0.70, "wind": 0.027, "spacing": 16, "view_end": 72, "seed": 20261211}
+  "fog_begin": 6, "fog_end": 55, "fog_color": "#536d78", "ambient": "#a5bdd3", "sun": "#c3dcf0", "sun_scale": 0.55, "ambient_scale": 0.84,
+  "mist": {"color": "#a5c5c6", "opacity": 0.32, "width": 23, "height": 2.6, "lift": 0.70, "wind": 0.027, "spacing": 16, "view_end": 72, "seed": 20261211}
  },
  "music": {"tag": "Run - Whisperwood Explore", "stream": "res://audio/music/into_the_whisperwood.ogg",
   "streams": ["res://audio/music/into_the_whisperwood.ogg", "res://audio/music/into_the_whisperwood_b.ogg", "res://audio/music/into_the_whisperwood_c.ogg", "res://audio/music/into_the_whisperwood_d.ogg"],

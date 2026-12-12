@@ -97,7 +97,23 @@ func run() -> void:
 	herd._publish()
 	if not await shot("whisperwood-pack",Vector3(-243.2,2.3,24.5),Vector3(-244.5,1.0,14),48.0):
 		return
-	print("PASS W2: three rendered gameplay captures")
+	# Hold two real wind-ups for the camera, using the normal replicated attack
+	# data and materials. No screenshot-only lighting or colour overrides.
+	for i in [0,2]:
+		var foe = herd.brains["whisperwood-gate-%d"%i]
+		foe.attack_id = "thornling_lunge" if i==0 else "thornling_spin"
+		foe.attack = preload("res://world/critter_data.gd").rules.attacks[foe.attack_id].duplicate()
+		foe.enter("attack",herd._now)
+		foe._phase("windup",herd._now-6.0,8.0)
+		foe.one_shot("Attack" if foe.attack.parry else "AttackHeavy")
+	herd._publish()
+	if not await shot("whisperwood-warnings",Vector3(-243.2,2.3,24.5),Vector3(-244.5,1.0,14),48.0):
+		return
+	for i in [0,2]:
+		var view = herd.views["whisperwood-gate-%d"%i]
+		if not check(view.telegraph_kind==("gold" if i==0 else "red"),"Missing warning in the woods"):
+			return
+	print("PASS W2: four rendered gameplay captures, gold and red warnings")
 	$Session._quitting = true
 	await $Session._leave()
 	$Session.queue_free()

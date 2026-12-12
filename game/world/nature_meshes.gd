@@ -90,6 +90,7 @@ static func fade_material(mesh: Mesh) -> ShaderMaterial:
 		fade.set_shader_parameter("tint", own.albedo_color)
 	fade.set_shader_parameter("trunk_top", TRUNK_TOP)
 	fade.set_shader_parameter("wood_bounds",Vector4(Areas.bounds.position.x,Areas.bounds.position.y,Areas.bounds.end.x,Areas.bounds.end.y))
+	fade.set_shader_parameter("crown_width",Areas.woods.forest.crown_width)
 	fade.set_shader_parameter("wood_edge",Areas.woods.forest.edge_blend)
 	fade.set_shader_parameter("wood_tint",Color(Areas.woods.forest.pine_tint).srgb_to_linear())
 	return fade

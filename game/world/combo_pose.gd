@@ -56,6 +56,11 @@ var time := 0.0
 var speed := 1.0
 var playing := false
 var frozen := false # studio: hold the pose at `time`
+## In the game (C4b) the body itself walks the travel: the model only jumps and
+## spins, and `travel` (settler space, metres) is read by the player each frame.
+var body_travel := false
+var travel := Vector3.ZERO
+var pause_left := 0.0 # hit-stop: hold the pose this many seconds
 
 
 static func keys() -> Array:
@@ -184,6 +189,7 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
 	combo = item
+	travel = Vector3.ZERO
 	time = 0.0
 	speed = play_speed
 	playing = true
@@ -210,7 +216,9 @@ func stop() -> void:
 func _process_modification_with_delta(delta: float) -> void:
 	if combo.is_empty() or not (playing or frozen):
 		return
-	if playing:
+	if playing and pause_left > 0.0:
+		pause_left -= delta
+	elif playing:
 		time += delta * speed
 		if time >= length_of(combo):
 			apply(sample(combo, length_of(combo)))
@@ -281,6 +289,9 @@ func apply(pose: Dictionary) -> void:
 		var spin := Basis(Vector3.UP, float(pose.spin_y) * TAU) * Basis(Vector3.RIGHT, float(pose.spin_x) * TAU) * Basis(Vector3.BACK, float(pose.spin_z) * TAU)
 		var move := Vector3(float(pose.side), float(pose.height), float(pose.forward))
 		var pivot := base.basis * sk.get_bone_global_rest(hips).origin if hips >= 0 else PIVOT
+		if body_travel:
+			travel = Vector3(move.x, 0.0, move.z)
+			move = Vector3(0.0, move.y, 0.0)
 		var origin := base.origin + move + pivot - spin * pivot
 		model.transform = Transform3D(spin * base.basis, origin)
 

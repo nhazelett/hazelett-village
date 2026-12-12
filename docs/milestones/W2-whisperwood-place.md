@@ -21,6 +21,8 @@ Respawn takes players back to the Hearth. With dropped items enabled, a defeat i
 
 ## Checks
 
+#99 owns the public land file. The boundary test checks the agreed dimensions before #99 lands and reads the current district data whenever present. High branches widen across the trail, with a ten-metre blend to cool grass, subdued sun and a 6–55 m fog range. The capture run stages both gold and red warnings at the first pack.
+
 The headless suite covers the map, protected plots, natural spawn bounds, pursuit and healing, the empty-area reset, crossing events, and dropped satchels. The four-player run verifies live movement into the woods, a fight, a pursuit broken beyond the gate, and a saved satchel after a restart.
 
 Earlier site, for comparison only. [Entrance](../../screens/w2/whisperwood-entrance.jpg) · [Forest trail](../../screens/w2/whisperwood-trail.jpg) · [Thornling pack](../../screens/w2/whisperwood-pack.jpg) · [Verification logs](../../screens/w2/verification.zip)

@@ -9,6 +9,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float trunk_top = 1.4;
 uniform vec4 wood_bounds;
 uniform float wood_edge;
+uniform float crown_width = 1.0;
 uniform vec4 wood_tint;
 varying flat float coverage;
 varying flat float woods;
@@ -26,9 +27,13 @@ void vertex() {
 	float height = (nearest.y - base.y) / size;
 	// Match the tapered crown, with a soft border around the player's silhouette.
 	float radius = size * clamp(2.4 - 0.31 * max(height - 1.3, 0.0), 0.32, 2.4);
+	float spread = mix(1.0, crown_width, woods * smoothstep(2.1, 4.0, height));
+	radius *= spread;
 	float outside = max(distance(nearest.xz, base.xz) - radius, size * max(-height, height - 8.9));
 	coverage = smoothstep(-0.1, 0.65, outside);
 	crown = step(trunk_top, VERTEX.y);
+	// Extend only the high boughs. Trunks, targets and walking space stay clear.
+	VERTEX.xz *= mix(1.0, crown_width, woods * smoothstep(2.1, 4.0, VERTEX.y));
 	// A9 wind: crowns sway slowly, trunk base stays planted. Phase varies per tree.
 	float h = clamp(VERTEX.y / 9.6, 0.0, 1.0);
 	float sway = sin(TIME * 0.9 + base.x * 0.13 + base.z * 0.09) + 0.35 * sin(TIME * 2.3 + base.z * 0.21);
