@@ -9,7 +9,8 @@ var page := ""
 var selection := 1
 var name_field := LineEdit.new()
 var frame := PanelContainer.new()
-var card := VBoxContainer.new()
+const Art = preload("res://ui/porch/porch_art.gd")
+var card := Art.new()
 var controls := preload("res://ui/controls_page.gd").new()
 var settings := VBoxContainer.new()
 var heading := Label.new()
@@ -37,14 +38,12 @@ func _ready() -> void:
 	frame.add_theme_stylebox_override("panel",Style.box(Color("#202d26"),Color("#968667"),13))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# Keep Back and Done reachable on short launcher windows, even
-	# when the last slider needs to scroll.
+	# Settings can scroll independently of the scaled fitting room.
 	var stack := VBoxContainer.new()
 	frame.add_child(stack)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(scroll)
-	stack.add_child(card_actions)
-	card_actions.hide()
+
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",10)
@@ -53,9 +52,14 @@ func _ready() -> void:
 	heading.add_theme_font_size_override("font_size",40)
 	heading.modulate = Style.GOLD
 	column.add_child(heading)
-	for content in [card,settings,controls]:
-		column.add_child(content)
-		content.add_theme_constant_override("separation",9)
+	column.add_child(settings)
+	settings.add_theme_constant_override("separation",9)
+	column.add_child(controls)
+	controls.add_theme_constant_override("separation",9)
+	creator.add_child(card)
+	creator.panel = card
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.size = Vector2(384,696)
 	_make_card()
 	_make_settings()
 	controls.hide()
@@ -64,18 +68,18 @@ func _ready() -> void:
 	hide()
 
 func _layout() -> void:
-	var width := minf(476 if page=="card" else 460,size.x-22)
+	frame.visible = page in ["settings","controls"]
+	creator.visible = page=="card"
+	if creator.visible:
+		creator.position = Vector2.ZERO
+		creator.size = size
+		creator._layout()
+		return
+	var width := minf(460,size.x-22)
 	var settings_height := heading.get_combined_minimum_size().y+settings.get_combined_minimum_size().y+30
 	var height := minf(maxf(495,settings_height) if page=="settings" else 650,size.y-26)
 	frame.position = ((size-Vector2(width,height))*.5).floor()
 	frame.size = Vector2(width,height)
-	card_actions.visible = page=="card"
-	creator.visible = page=="card"
-	if creator.visible:
-		var total := minf(1010,size.x-22)
-		creator.size = Vector2(total-width-10,height)
-		creator.position = ((size-Vector2(total,height))*.5).floor()
-		frame.position.x = creator.position.x + total-width
 
 func label(parent: Control,words: String) -> Label:
 	var value := Label.new()
@@ -93,7 +97,25 @@ func button(parent: Control,words: String,action: Callable,primary := false) -> 
 	return node
 
 func _make_card() -> void:
-	label(card,"Your name")
+	var title := label(card,"Make your settler")
+	title.modulate = Color.WHITE
+	Art.text_theme(title,33,Art.CREAM)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.position = Vector2(22,14)
+	title.size = Vector2(340,43)
+	var caption := label(card,"Name")
+	caption.modulate = Color.WHITE
+	Art.text_theme(caption)
+	caption.position = Vector2(32,97)
+	name_field.position = Vector2(111,89)
+	name_field.size = Vector2(241,42)
+	name_field.add_theme_stylebox_override("normal", Art.box(Color("ffeac2"),Color("b37e49")))
+	name_field.add_theme_stylebox_override("focus",Art.box(Color.TRANSPARENT,Art.PINE,5,2))
+	for key in ["font_color","caret_color","font_placeholder_color"]:
+		name_field.add_theme_color_override(key,Art.INK)
+	name_field.add_theme_color_override("selection_color",Art.PINE)
+	name_field.add_theme_color_override("font_selected_color",Art.CREAM)
+	name_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card.add_child(name_field)
 	name_field.name = "PlayerName"
 	name_field.owner = owner
@@ -104,7 +126,11 @@ func _make_card() -> void:
 	name_field.add_theme_font_size_override("font_size",20)
 	name_field.text_changed.connect(func(value): apply_card.disabled = value.strip_edges().is_empty())
 	card.add_child(color_name)
+	color_name.position = Vector2(32,133)
+	Art.text_theme(color_name,17)
 	var grid := GridContainer.new()
+	grid.position = Vector2(32,160)
+	grid.size = Vector2(320,36)
 	grid.columns = 8
 	grid.add_theme_constant_override("h_separation",8)
 	grid.add_theme_constant_override("v_separation",7)
@@ -115,13 +141,25 @@ func _make_card() -> void:
 		swatch.accessibility_name = COLORS[i]
 		swatch.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		swatch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		swatch.custom_minimum_size.y = 38
+		swatch.custom_minimum_size.y = 36
 		swatch.pressed.connect(_select.bind(i+1))
 		grid.add_child(swatch)
 		swatches.append(swatch)
 	card.add_child(creator.controls)
-	button(card_actions,"Back",back)
-	apply_card = button(card_actions,"Done",_save_card,true)
+	creator.controls.position = Vector2(32,210)
+	creator.controls.size = Vector2(320,390)
+	card.add_child(card_actions)
+	card_actions.position = Vector2(27,626)
+	card_actions.size = Vector2(330,49)
+	card_actions.add_theme_constant_override("separation",7)
+	var cancel := button(card_actions,"Back",back)
+	Art.button(cancel,false,true,17)
+	cancel.custom_minimum_size = Vector2(73,47)
+	var shuffle := button(card_actions,"Random",creator.randomize_look)
+	Art.button(shuffle,false,true,17)
+	shuffle.custom_minimum_size = Vector2(95,47)
+	apply_card = button(card_actions,"Ready",_save_card)
+	Art.button(apply_card,true,false,25)
 	apply_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_field.text_submitted.connect(func(_s): _save_card())
 
@@ -130,19 +168,8 @@ func _select(shade: int) -> void:
 	creator.shade = selection
 	creator.dirty = true
 	color_name.text = "Your color   ·   "+COLORS[selection-1]
-	color_name.modulate = Style.CREAM
 	for i in swatches.size():
-		var node: Button = swatches[i]
-		var fill := Slots.color_for(i+1)
-		for state in ["normal","pressed","hover","focus"]:
-			var border := Style.CREAM if i+1==selection or state in ["focus","hover"] else fill.darkened(.25)
-			var skin := Style.box(fill,border,6)
-			skin.set_border_width_all(3 if i+1==selection else 1)
-			node.add_theme_stylebox_override(state,skin)
-		for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-			node.add_theme_color_override(state, Style.INK)
-		node.add_theme_font_size_override("font_size", 21)
-		node.text = "✓" if i+1==selection else ""
+		Art.swatch(swatches[i],Slots.color_for(i+1),i+1==selection)
 
 func open_card(shade: int,from_settings := false) -> void:
 	controls.hide()
