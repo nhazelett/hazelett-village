@@ -21,10 +21,11 @@ Claude moves rows to **Done** when it merges.
 
 ## In progress
 
+- [F1 First crops](tasks/F1-first-crops.md) · Codex · `codex/f1-first-crops` (#113)
+
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
-| F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) | `codex/f1-first-crops` |
 
 ## Up next
 
