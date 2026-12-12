@@ -18,6 +18,11 @@ var combo_studio := preload("res://ui/combo_studio.gd").new()
 var gear_panel := preload("res://ui/gear_panel.gd").new()
 var gear_rack := preload("res://world/gear_rack.gd").new()
 var forge_bench := preload("res://ui/forge_bench.gd").new()
+## Map and wayfinding: M opens the valley map, the compass strip sits on top.
+var wayfinder := preload("res://ui/wayfinder.gd").new()
+var valley_map := preload("res://ui/valley_map.gd").new()
+var compass := preload("res://ui/compass_strip.gd").new()
+var corner_map := preload("res://ui/corner_map.gd").new()
 const Styling = preload("res://ui/village_theme.gd")
 const TitleClearing = preload("res://ui/title_clearing.gd")
 var title_camera: Camera3D
@@ -56,6 +61,20 @@ func _ready() -> void:
 	NetTransport.mastery_notice.connect(_show_testing_notice)
 	add_child(forge_bench)
 	forge_bench.visibility_changed_by_user.connect(func(_open): _update_mouse())
+	wayfinder.players_root = $World/Players
+	wayfinder.world_root = $World
+	add_child(wayfinder)
+	compass.finder = wayfinder
+	compass.hud = $HUD
+	add_child(compass)
+	valley_map.finder = wayfinder
+	add_child(valley_map)
+	valley_map.visibility_changed_by_user.connect(_map_toggled)
+	corner_map.finder = wayfinder
+	corner_map.hud = $HUD
+	corner_map.source = valley_map
+	corner_map.blocked = func(): return construction.palette.visible or valley_map.visible
+	add_child(corner_map)
 	_setup_front()
 	get_tree().auto_accept_quit = false
 	%Version.text = SessionLog.build_label
@@ -303,6 +322,10 @@ func _start_story_if_clear() -> void:
 	evening_view = EveningView.new()
 	$World.add_child(evening_view)
 	evening_view.set_stage($World)
+	wayfinder.evening_view = evening_view
+	# Fingerposts live with the story stage so they leave with the world.
+	evening_view.add_child(preload("res://world/trail_signs.gd").new())
+	valley_map.prepare()
 
 func _gathered(event: Dictionary) -> void:
 	$World/Objects.on_gather(event)
@@ -406,6 +429,7 @@ func _show_menu(message: String) -> void:
 	if is_instance_valid(evening_view):
 		evening_view.free()
 		evening_view = null
+	valley_map.close()
 	construction.close()
 	$World.hide()
 	$Pause.hide()
@@ -461,6 +485,14 @@ func _input(event: InputEvent) -> void:
 				return
 		if garden and garden.prompt.contains("Wheel") and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			garden.choice = posmod(garden.choice+(1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1),maxi(1,NetTransport.seed_choices.size()))
+			get_viewport().set_input_as_handled()
+			return
+		if own and event.is_action_pressed("open_map") and not own.building and not own.downed and not (evening_view and evening_view.talk.active):
+			valley_map.open()
+			get_viewport().set_input_as_handled()
+			return
+		if own and event.is_action_pressed("corner_map"):
+			corner_map.toggle()
 			get_viewport().set_input_as_handled()
 			return
 		if own and _combat_input(event,own):
@@ -539,6 +571,7 @@ func _set_paused(paused: bool) -> void:
 		feel_lab.toggle(false)
 		combo_studio.toggle(false)
 		forge_bench.toggle(false)
+		valley_map.close()
 		%Resume.grab_focus()
 	_update_mouse()
 
@@ -552,12 +585,23 @@ func _lose_focus() -> void:
 	_release_mouse()
 
 
+func _map_toggled(open: bool) -> void:
+	var body := get_tree().get_first_node_in_group("local_player")
+	if body and not $Pause.visible:
+		body.controls_enabled = not open
+		if open:
+			body.cancel_gather()
+			for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "run", "jump", "gather_once", "gather_click", "block"]:
+				Input.action_release(action)
+	_update_mouse()
+
+
 func _release_mouse() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _update_mouse() -> void:
-	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and not gear_panel.visible and get_window().has_focus():
+	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and not gear_panel.visible and not valley_map.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()

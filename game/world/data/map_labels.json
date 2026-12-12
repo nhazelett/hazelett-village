@@ -1,0 +1,15 @@
+{
+ "format": 1,
+ "note": "Hand-lettered names on the valley map (M). x/z in metres from the Hearth, north is -z. size is the letter height in map pixels at full view. Add a row to name a new place.",
+ "labels": [
+  {"text": "Whisperwood", "at": [-250, -104], "size": 34, "color": "#2c443d"},
+  {"text": "keep to the trail", "at": [-250, -90], "size": 18, "color": "#2c443d"},
+  {"text": "Hearthmeadow", "at": [0, -86], "size": 26},
+  {"text": "Pinehollow", "at": [-72, -128], "size": 22},
+  {"text": "Old Ridge", "at": [-170, -66], "size": 22},
+  {"text": "East Bluff", "at": [262, -36], "size": 22},
+  {"text": "the river", "at": [226, 20], "size": 24, "color": "#284a60"},
+  {"text": "Deer meadow", "at": [-112, 58], "size": 18},
+  {"text": "trail to the Whisperwood", "at": [-150, 128], "size": 20}
+ ]
+}
