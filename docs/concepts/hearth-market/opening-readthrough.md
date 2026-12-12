@@ -143,17 +143,41 @@ Six road markers lead Clem in. The family member who lights the last one can be 
 
 > **Bramble**  Wondered where you'd got to. Saved you a spot.
 
+## How each line is shown (A27, Claude)
+
+Read every line below as it will appear in a scene: a letterbox, a closeup on
+whoever is talking (over the shoulder when the same person keeps talking, a
+two-shot when they point), and the words on a subtitle card under the speaker's
+name. Space moves to the next line, so the cue times in section 3 are the
+longest a line waits, not a fixed pace. Narrator hints show in italics with no
+name. See `docs/milestones/A27-show-style-scenes.md` and
+`screens/show-style-scenes.jpg` (PR #107).
+
+What this means for Nick's edits:
+
+- **One thought per card.** Keep a line under about 110 characters (two lines
+  on the card). Longer lines split into two cards from the same speaker.
+- **Stage directions are camera directions.** "A quiet look", "a pause", "she
+  points at the fire" become a held closeup, an empty card beat, or a two-shot.
+  Write them in the Follow-up column and they ship as data, not code.
+- **Every word lives in data Nick can change later:** Bramble, Clem and the
+  arrival in `game/world/data/chains/bramble.json`, Hale in
+  `game/world/data/mayor_morning.json`. A change of words never needs new code,
+  so nothing here is final until Nick says so.
+- **Faces stay gentle.** Moods are optional per line; the Mayor's always map to
+  happy (bible).
+
 ## Nick’s decisions
 
-| Moment | Keep, change, move or cut | Approved words or action | Follow-up for the game |
-| --- | --- | --- | --- |
-| First view and greeting | Open | | |
-| Fire and shelter | Open | | |
-| Garden and road | Open | | |
-| Clem and the duet | Open | | |
-| Hale, Baxter and the first claim | Open | | |
-| Joining later | Open | | |
+| Moment | Keep, change, move or cut | Approved words or action | Shot or pause (A27) | Follow-up for the game |
+| --- | --- | --- | --- | --- |
+| First view and greeting | Open | | | |
+| Fire and shelter | Open | | | |
+| Garden and road | Open | | | |
+| Clem and the duet | Open | | | |
+| Hale, Baxter and the first claim | Open | | | |
+| Joining later | Open | | | |
 
-Claude can turn Nick’s decisions into a task for implementation. Flag any changes to objectives, the shared scene clock, saved progress or a returning player’s welcome separately. Wait for Nick’s choices before replacing dialogue, changing the sequence or making voice takes.
+Claude can turn Nick’s decisions into a task for implementation. Flag any changes to objectives, the shared scene clock, saved progress or a returning player’s welcome separately. Wait for Nick’s choices before replacing dialogue or changing the sequence. No voice acting for scenes (Nick, 12-12): words are read on screen.
 
 *Read from [the first-visit display](https://github.com/nhazelett/hazelett-village/blob/efc96df12344d121f7cf3b48fbdd07a58477032a/game/world/session_ui.gd), [Bramble and Clem](https://github.com/nhazelett/hazelett-village/blob/efc96df12344d121f7cf3b48fbdd07a58477032a/game/world/data/chains/bramble.json), [mission triggers](https://github.com/nhazelett/hazelett-village/blob/efc96df12344d121f7cf3b48fbdd07a58477032a/game/world/evening/first_evening.gd), [Hale's lines](https://github.com/nhazelett/hazelett-village/blob/efc96df12344d121f7cf3b48fbdd07a58477032a/game/world/data/mayor_morning.json) and [the welcome rules](https://github.com/nhazelett/hazelett-village/blob/efc96df12344d121f7cf3b48fbdd07a58477032a/game/world/evening/village_morning.gd) on main. Check the live text again when the session starts. The separate [wagon staging work](https://github.com/nhazelett/hazelett-village/pull/98) and the Market Walk preview have their own review history.*
