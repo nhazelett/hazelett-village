@@ -1,0 +1,24 @@
+Run native
+PORCH_NATIVE size=(1280, 720) mirror=true median_ms=5.969 p95_ms=7.685 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1280, 720) mirror=false median_ms=5.795 p95_ms=7.436 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1920, 1080) mirror=true median_ms=5.891 p95_ms=10.03 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1920, 1080) mirror=false median_ms=5.321 p95_ms=6.362 GPU=NVIDIA GeForce RTX 3050
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+
+Run verbose
+PORCH_NATIVE size=(1280, 720) mirror=true median_ms=6.162 p95_ms=8.844 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1280, 720) mirror=false median_ms=5.87 p95_ms=7.681 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1920, 1080) mirror=true median_ms=5.967 p95_ms=10.241 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1920, 1080) mirror=false median_ms=5.484 p95_ms=6.682 GPU=NVIDIA GeForce RTX 3050
+
+Run check3
+PORCH_NATIVE size=(1280, 720) mirror=true median_ms=5.397 p95_ms=6.235 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1280, 720) mirror=false median_ms=5.255 p95_ms=6.04 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1920, 1080) mirror=true median_ms=5.845 p95_ms=8.091 GPU=NVIDIA GeForce RTX 3050
+PORCH_NATIVE size=(1920, 1080) mirror=false median_ms=5.576 p95_ms=6.626 GPU=NVIDIA GeForce RTX 3050
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+ERROR: 2 resources still in use at exit.
+Resource still in use: res://audio/music/first_embers_banjo.ogg::OggPacketSequence_sbqyr (OggPacketSequence)
+Resource still in use: res://audio/music/first_embers_banjo.ogg (AudioStreamOggVorbis)
+
