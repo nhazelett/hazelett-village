@@ -21,10 +21,11 @@ Claude moves rows to **Done** when it merges.
 
 ## In progress
 
+- [W3 Waystones](tasks/W3-waystones.md) · Codex · `codex/w3-waystones` (#114)
+
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
-| W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) | `codex/w3-waystones` |
 
 ## Up next
 
