@@ -530,9 +530,15 @@ func _strike(peer: int, move: String, beat: int, yaw: float, serial: int) -> Arr
 		var brain = net.critters.brains[id]
 		if brain.health > 0.0:
 			targets[id] = brain.position
-	var reached := Sword.reached(targets,_position(peer),yaw,float(stats.reach),float(stats.arc))
+	var at := _position(peer)
+	var reached := Sword.reached(targets,at,yaw,float(stats.reach),float(stats.arc))
+	reached = Sword.limit(reached,targets,at,int(stats.get("targets",0)))
+	var stun := float(stats.get("stun",0.0))
 	for id: String in reached:
 		net.damage_critter(id,float(stats.damage),peer,str(stats.kind))
+		# Hammer blows stun whoever they reach (Nick, 2026-12-12).
+		if stun > 0.0:
+			net.stagger_critter(id,stun)
 	return reached
 
 ## The local player's shield: holding RMB blocks, a fresh press opens the
