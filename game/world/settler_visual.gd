@@ -228,16 +228,45 @@ func _show_shield(on: bool) -> void:
 
 ## C2: a tool (feel.json tools.<kind>) in the right hand while swinging.
 ## kind "" puts it away.
+## Forge bench (F12): which sword this settler holds. {} = feel.json's sword;
+## {"whole": tier} = that tier's Meshy sword; {"blade","guard","grip","pommel"}
+## = a forged mix (sword_forge.gd).
+var sword_pick := {}
+
+
+func set_sword(pick: Dictionary) -> void:
+	sword_pick = pick.duplicate()
+	if _tool_kind == "sword":
+		var left := _tool_left
+		_tool_kind = ""
+		hold_tool("sword", left)
+
+
+## A tool_mesh spec for a forge bench pick (see sword_pick).
+static func sword_spec(pick: Dictionary) -> Dictionary:
+	var Forge := preload("res://world/sword_forge.gd")
+	if pick.has("whole"):
+		var row: Dictionary = Forge.tiers().get(int(pick.whole), {})
+		return row
+	var sword := Forge.forge(pick)
+	var spec := Forge.hold_spec(sword)
+	spec.node = sword
+	return spec
+
+
 func hold_tool(kind: String, seconds := 0.0) -> void:
 	_tool_left = seconds
 	if kind == _tool_kind:
 		return
 	_tool_kind = kind
 	if _tool:
+		_tool.name = "OldToolHand" # frees next frame; keep the name free for the new one
 		_tool.queue_free()
 		_tool = null
 	var spec: Variant = Feel.get_value("tools", kind)
-	if kind == "" or not (spec is Dictionary) or not ResourceLoader.exists(str(spec.model)):
+	if kind == "sword" and not sword_pick.is_empty():
+		spec = sword_spec(sword_pick)
+	if kind == "" or not (spec is Dictionary) or not (spec.get("node") is Node3D or ResourceLoader.exists(str(spec.model))):
 		return
 	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
 	if skeleton.find_bone("RightHand") < 0:

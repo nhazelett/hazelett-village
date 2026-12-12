@@ -15,6 +15,7 @@ var construction := preload("res://world/build_controls.gd").new()
 var feel_lab := preload("res://ui/feel_lab.gd").new()
 ## C4 F6 Combo Studio (testing tools): time hits, pose them, play them back.
 var combo_studio := preload("res://ui/combo_studio.gd").new()
+var forge_bench := preload("res://ui/forge_bench.gd").new()
 const Styling = preload("res://ui/village_theme.gd")
 const TitleClearing = preload("res://ui/title_clearing.gd")
 var title_camera: Camera3D
@@ -45,6 +46,8 @@ func _ready() -> void:
 	feel_lab.visibility_changed_by_user.connect(func(_open): _update_mouse())
 	add_child(combo_studio)
 	combo_studio.visibility_changed_by_user.connect(func(_open): _update_mouse())
+	add_child(forge_bench)
+	forge_bench.visibility_changed_by_user.connect(func(_open): _update_mouse())
 	_setup_front()
 	get_tree().auto_accept_quit = false
 	%Version.text = SessionLog.build_label
@@ -364,6 +367,7 @@ func _show_menu(message: String) -> void:
 	_close_room({})
 	feel_lab.visible = false
 	combo_studio.toggle(false)
+	forge_bench.toggle(false)
 	hint.persist()
 	hint.hide()
 	hint.identity = ""
@@ -457,6 +461,9 @@ func _combat_input(event: InputEvent, body) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F6 and Preferences.testing_enabled():
 		combo_studio.toggle()
 		return true
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F12 and Preferences.testing_enabled():
+		forge_bench.toggle()
+		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F9:
 		NetTransport.combat.testing_hit()
 		return true
@@ -486,6 +493,7 @@ func _set_paused(paused: bool) -> void:
 		construction.close()
 		feel_lab.toggle(false)
 		combo_studio.toggle(false)
+		forge_bench.toggle(false)
 		%Resume.grab_focus()
 	_update_mouse()
 
@@ -504,7 +512,7 @@ func _release_mouse() -> void:
 
 
 func _update_mouse() -> void:
-	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and get_window().has_focus():
+	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()
