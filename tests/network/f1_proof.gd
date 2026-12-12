@@ -29,7 +29,7 @@ func run() -> void:
 		if crop!="":
 			view._show(crop,pos,crop)
 		i += 1
-	for i in 6:
+	for frame in 6:
 		await RenderingServer.frame_post_draw
 	var file := OS.get_environment("HV_PORCH").path_join("f1_proof.png")
 	if get_viewport().get_texture().get_image().save_png(file)==OK:
