@@ -86,7 +86,7 @@ func _make_shelf() -> void:
 	panel.add_theme_stylebox_override("panel", paper)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
-	column.custom_minimum_size.x = 432
+	column.custom_minimum_size.x = clampf(get_viewport().get_visible_rect().size.x - 84, 340, 576)
 	column.add_theme_constant_override("separation", 8)
 	_label(column, Label.new(), "THE HEARTH     /     FAMILY ALBUM", 12, Style.GOLD)
 	var title := Label.new()
@@ -323,7 +323,8 @@ func _play(memory: Dictionary) -> void:
 
 
 func _time(seconds: float) -> String:
-	return "%d:%02d" % [int(seconds / 60.0), int(seconds) % 60]
+	var whole := roundi(seconds)
+	return "%d:%02d" % [int(whole / 60.0), whole % 60]
 
 
 func _update_clock() -> void:

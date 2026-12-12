@@ -50,10 +50,6 @@ func shot(id: String) -> void:
 	await frames(4)
 	var image := get_viewport().get_texture().get_image()
 	check(image.save_png(folder.path_join(id + ".png")) == OK, "Save " + id)
-	image.resize(832,468,Image.INTERPOLATE_LANCZOS)
-	var preview := Marshalls.raw_to_base64(image.save_jpg_to_buffer(.84))
-	for i in range(0, preview.length(), 4000):
-		print("PREVIEW ", id, " ", preview.substr(i,4000))
 
 
 func run() -> void:

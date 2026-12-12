@@ -126,7 +126,17 @@ def run(family):
     rows = catalog(family, ids)
     full = next(c for c in rows if c["id"] == "manual-2")
     assert 29.8 <= full["moment"] <= 30.01 and 59.8 <= full["duration"] <= 60.01, full
-    complete = watch(family, 4, "manual-2")
+    # Open the actual viewer in a guest process while everyone else plays.
+    observe(family, seat=4, viewer="manual-2")
+    views = wait_for(family, lambda v: v[3]["watching"])
+    assert all(v["cast_visible"] and v["controls"] and not v["watching"] for v in views[:3]), views
+    assert not views[3]["cast_visible"] and not views[3]["controls"], views[3]
+    family.step("edit_card", seat=2, label="Fern", shade=2, look={"height": 173})
+    views = wait_for(family, lambda v: "Fern" in v[3].get("live_names", []))
+    assert "Fern" not in views[3]["saved_names"], views[3]
+    complete = views[3]["received"]
+    views = observe(family, seat=4, viewer="")
+    assert all(v["cast_visible"] and v["controls"] and not v["watching"] for v in views), views
     assert complete["actors"] == 4 and complete["frames"] >= 1150, complete
     print(f"Full length clip {full['duration']:.2f}s, {complete['frames']} frames, four players", flush=True)
     family.stop()

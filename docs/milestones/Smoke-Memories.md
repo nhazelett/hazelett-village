@@ -5,7 +5,7 @@ A family can watch an old moment together or catch up later. Each viewer directs
 ## Nick's five-minute test
 
 1. Gather at the Hearth. Press **M** within 4.6 metres of the fire. The prompt follows the player's key binding.
-2. Choose **Keep this moment**. Walk around, wave to the camera by jumping, and let someone else join. Give it 30 seconds to finish. The first snapshot is available right away.
+2. Choose **Keep this moment**. Walk around, jump, and let someone else join. Give it 30 seconds to finish. The first snapshot is available right away.
 3. Return to the fire and choose **Watch**. Use **Space** or **Pause**, drag the timeline, then choose **Moment** to return to the instant the memory was made.
 4. Drag the view to turn the camera. Use the wheel to zoom. Choose **Postcard**. Return to the album and choose **Postcards** to open the folder of pictures on this computer.
 5. As host, **Pin** a favorite. Everyone should see it at the top of the album. Leave the world and reopen it with a guest. Check the same favorite and play it again. The players' clothes, names and builds belong to that moment. The village looks as it does today.
@@ -13,9 +13,19 @@ A family can watch an old moment together or catch up later. Each viewer directs
 
 Bramble's firewood, cabin, garden and lantern road milestones each save automatically on first completion with this feature installed. Old accomplishments have no recorded poses. A family that already finished the missions can start with **Keep this moment**.
 
+## From the Family test
+
+These in-game frames come from the saved test village. The Family harness placed three players near the fire, a fourth arrived later, and a second memory caught all four together.
+
+![A fourth player arrives at the Hearth](screens/smoke/late-arrival.jpg)
+
+![Four players in the same memory](screens/smoke/manual-2.jpg)
+
+![The first firewood replay](screens/smoke/embers.jpg)
+
 ## Recording and ownership
 
-The host samples poses on the existing 20 Hz movement tick. A rolling buffer holds up to 30 seconds before a mark. The host writes a playable snapshot immediately and adds up to 30 seconds after the mark. A normal early shutdown saves the available ending. An abrupt exit can lose the ending. Players arriving or leaving appear only in frames where they were present.
+The host samples poses on the existing 20 Hz movement tick. A rolling buffer holds up to 30 seconds before a mark. The host writes a playable snapshot immediately and adds up to 30 seconds after the mark. The host compresses completed recordings on a worker thread. A normal early shutdown waits for that work and saves the available ending. An abrupt exit can lose the ending. Players arriving or leaving appear only in frames where they were present.
 
 - Each world has its own `smoke/` folder alongside `world.json`. The save schema and the event row format stay the same. A fresh world starts with an empty album.
 - The first pass allows 64 manual memories plus the four story moments. The family shares a 30-second interval between manual captures. A full album keeps the old pictures and clips. There is no automatic eviction.
@@ -32,5 +42,5 @@ Ghosts have no player identity, collision, input or gameplay callbacks. They rep
 ## Verification
 
 - GUT covers the recording window, overlapping marks, rejoin, capture-time appearance, aliases, early close, an eight-person minute, invalid paths, damaged records, versions, favorites and world isolation.
-- `tools/verify_smoke.py` uses the Family harness with separate host and guest processes. Three players finish the first firewood request. A guest keeps a memory. A fourth joins late. The host closes early, reopens, and all four compare the same recording. A second capture runs the whole minute. The test checks the stockpile, reward flags, mission count, album, permissions and event log.
+- `tools/verify_smoke.py` uses the Family harness with separate host and guest processes. Three players finish the first firewood request. A guest keeps a memory. A fourth joins late. The host closes early, reopens, and all four compare the same recording. A second capture runs the whole minute. One guest watches while a different guest changes their live player card. The saved cast stays the same. The test checks the stockpile, reward flags, mission count, album, permissions and event log.
 - The **Smoke Memories** check uses Godot 4.6.1 with an isolated profile and renders the saved clips in the game. Its artifact contains test logs, the Hearth album, real replay frames and a postcard. See `.github/workflows/smoke-memories.yml` for the exact setup.

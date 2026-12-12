@@ -127,8 +127,7 @@ static func _valid(clip: Dictionary) -> bool:
 		var person: Variant = clip.people[key]
 		if not key is String or not person is Dictionary or not person.get("name") is String or not person.get("color") is String or not person.get("look") is Dictionary:
 			return false
-		var pick: Variant = person.get("pick", {})
-		if not pick is Dictionary or (not pick.is_empty() and not Gear.valid_pick(pick)):
+		if not person.get("pick", {}) is Dictionary:
 			return false
 	if not clip.get("frames") is Array or clip.frames.is_empty() or clip.frames.size() > 1300:
 		return false
@@ -162,7 +161,15 @@ static func decode(data: PackedByteArray) -> Dictionary:
 	var clip: Variant = bytes_to_var(raw)
 	if not clip is Dictionary or clip.get("id") != meta.id or clip.get("title") != meta.title or clip.get("duration") != meta.duration or clip.get("moment") != meta.moment:
 		return {}
-	return clip if _valid(clip) else {}
+	if not _valid(clip):
+		return {}
+	# The forge has a lazy resource cache. Consult it only on the viewer's
+	# main thread, never from the host's compression task.
+	for person: Dictionary in clip.people.values():
+		var pick: Dictionary = person.get("pick", {})
+		if not pick.is_empty() and not Gear.valid_pick(pick):
+			return {}
+	return clip
 
 
 func read(id: String) -> PackedByteArray:
@@ -189,16 +196,19 @@ func cards() -> Array:
 	return entries
 
 
+# Pure CPU work. The worker only reads a completed clip owned by this job.
+static func prepare(clip: Dictionary, stamp: String) -> PackedByteArray:
+	if not valid_id(clip.id) or not _valid(clip):
+		return PackedByteArray()
+	return encode(clip, stamp)
+
+
 func store_clip(clip: Dictionary, stamp: String) -> Dictionary:
-	if not valid_id(clip.id):
-		return {}
-	if not _valid(clip):
-		push_warning("Invalid smoke memory %s (%d samples, %d events)" % [clip.id, clip.frames.size(), clip.events.size()])
-		return {}
-	if DirAccess.make_dir_recursive_absolute(folder) != OK:
-		return {}
-	var data := encode(clip, stamp)
-	if data.is_empty():
+	return store_prepared(clip, stamp, prepare(clip, stamp))
+
+
+func store_prepared(clip: Dictionary, stamp: String, data: PackedByteArray) -> Dictionary:
+	if data.is_empty() or not valid_id(clip.id) or DirAccess.make_dir_recursive_absolute(folder) != OK:
 		return {}
 	var path := folder.path_join(clip.id + ".smoke")
 	if not _replace(path, data):

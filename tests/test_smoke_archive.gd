@@ -46,7 +46,11 @@ func test_eight_players_for_one_minute_round_trip_within_storage_budget() -> voi
 			assert_true(recorder.mark(now, "embers", Archive.AUTO.embers, Vector3.ZERO))
 	var clip: Dictionary = recorder.drain(60.0)[0]
 	var sampled := Time.get_ticks_usec()
-	assert_false(_archive.store_clip(clip, STAMP).is_empty())
+	var worker := Thread.new()
+	assert_eq(worker.start(Archive.prepare.bind(clip, STAMP)), OK)
+	var data_to_save: PackedByteArray = worker.wait_to_finish()
+	var packed := Time.get_ticks_usec()
+	assert_false(_archive.store_prepared(clip, STAMP, data_to_save).is_empty())
 	var stored := Time.get_ticks_usec()
 	var data := Archive.new(_world).read("embers")
 	var decoded := Archive.decode(data)
@@ -55,8 +59,9 @@ func test_eight_players_for_one_minute_round_trip_within_storage_budget() -> voi
 	if decoded.is_empty():
 		return
 	var raw_size := var_to_bytes(clip).size()
-	print("Smoke 8 players x 1201 frames: raw=%dB stored=%dB capture=%.2fms save=%.2fms load=%.2fms" %
-		[raw_size, data.size(), (sampled - started) / 1000.0, (stored - sampled) / 1000.0, (finished - stored) / 1000.0])
+	print("Smoke 8 players x 1201 frames: raw=%dB stored=%dB capture=%.2fms worker=%.2fms commit=%.2fms load=%.2fms" %
+		[raw_size, data.size(), (sampled - started) / 1000.0, (packed - sampled) / 1000.0,
+		(stored - packed) / 1000.0, (finished - stored) / 1000.0])
 	assert_true(raw_size <= Archive.MAX_RAW)
 	assert_true(data.size() <= Archive.MAX_PACKED)
 	assert_eq(decoded.people.size(), 8)

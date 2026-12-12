@@ -35,17 +35,31 @@ func _clip(clip: Dictionary) -> void:
 
 func run(command: Dictionary, seat: int) -> Dictionary:
 	var memories = NetTransport.memories
+	var session = NetTransport.get_tree().current_scene.get_node("Session")
+	var album = session.album
+	var body = NetTransport._bodies[NetTransport._local_peer]
 	if seat == command.get("seat", 0):
 		received = {}
 		message = ""
-		if command.has("pin"):
+		if command.has("viewer"):
+			if command.viewer:
+				album.open_for(body)
+				if album.opened:
+					album._watch(command.viewer)
+			else:
+				album.close()
+		elif command.has("pin"):
 			memories.favorite(command.pin)
 		elif command.has("watch"):
 			memories.watch(command.watch)
 		else:
 			memories.keep()
 	var state := {"catalog":memories.catalog, "received":received, "message":message,
-		"players":NetTransport._bodies.size()}
+		"players":NetTransport._bodies.size(), "watching":album.stage != null, "controls":body.controls_enabled,
+		"cast_visible":session.get_node("World/Players").visible}
+	if album.stage:
+		state.saved_names = album.clip.people.values().map(func(person): return person.name)
+		state.live_names = NetTransport._bodies.values().map(func(person): return person.player_name)
 	if seat == 1:
 		state.clock = NetTransport.gathering.play_seconds
 		var distances := {}

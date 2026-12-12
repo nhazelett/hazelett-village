@@ -25,6 +25,7 @@ var _request_at := 0
 var _throttle := {}
 var _keep_at := 0.0
 var _send_at := 0
+var _packing := []
 
 
 static func near_hearth(at: Vector3) -> bool:
@@ -42,9 +43,17 @@ func start(world) -> void:
 func finish() -> void:
 	if _recorder:
 		net._world.events.written.disconnect(_event)
+		_collect(true)
 		for clip: Dictionary in _recorder.drain(_now(), true):
 			_publish(clip, false, false)
 	reset()
+
+
+func _exit_tree() -> void:
+	# A direct SceneTree quit can bypass the usual host leave path.
+	for job: Dictionary in _packing:
+		job.thread.wait_to_finish()
+	_packing.clear()
 
 
 func reset() -> void:
@@ -97,8 +106,28 @@ func tick() -> void:
 		return
 	var now := _now()
 	_sample(now)
+	_collect(false)
 	for clip: Dictionary in _recorder.drain(now):
-		_publish(clip, false)
+		var stamp: String = _card(clip.id).get("stamp", Events.utc())
+		var thread := Thread.new()
+		if thread.start(Archive.prepare.bind(clip, stamp)) == OK:
+			_packing.append({"thread":thread, "clip":clip, "stamp":stamp})
+		else:
+			_publish(clip, false)
+
+
+# The early snapshot stays readable throughout compression. Only the main
+# thread replaces files, applies the current favorite and notifies peers.
+func _collect(closing: bool) -> void:
+	for i in range(_packing.size() - 1, -1, -1):
+		var job: Dictionary = _packing[i]
+		var worker: Thread = job.thread
+		if not closing and worker.is_alive():
+			continue
+		var data: PackedByteArray = worker.wait_to_finish()
+		_packing.remove_at(i)
+		var card := _archive.store_prepared(job.clip, job.stamp, data)
+		_update_card(job.clip, card, false, not closing)
 
 
 func _event(row: Dictionary) -> void:
@@ -125,15 +154,19 @@ func _mark(id: String, title: String, focus: Vector3, actor: String) -> bool:
 		return false
 	net._world.events.append(actor, "memory_marked", id, [focus.x,focus.y,focus.z], {})
 	# A snapshot protects the lead-in even if the app exits during the tail.
-	for clip: Dictionary in _recorder.snapshot(now):
+	for clip: Dictionary in _recorder.snapshot(now, id):
 		if clip.id == id:
 			return _publish(clip, true)
 	return false
 
 
 func _publish(clip: Dictionary, pending: bool, broadcast := true) -> bool:
+	var stamp: String = _card(clip.id).get("stamp", Events.utc())
+	return _update_card(clip, _archive.store_clip(clip, stamp), pending, broadcast)
+
+
+func _update_card(clip: Dictionary, card: Dictionary, pending: bool, broadcast: bool) -> bool:
 	var old := _card(clip.id)
-	var card := _archive.store_clip(clip, old.get("stamp", Events.utc()))
 	if card.is_empty():
 		push_warning("Could not save smoke memory " + clip.id)
 		SessionLog.sink.write_line("WARN", "Could not save smoke memory " + clip.id)

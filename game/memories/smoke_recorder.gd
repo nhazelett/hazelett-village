@@ -111,10 +111,11 @@ func mark(now: float, id: String, title: String, focus: Vector3) -> bool:
 
 
 ## Persist a partial clip as soon as the milestone happens, without closing it.
-func snapshot(now: float) -> Array:
+func snapshot(now: float, id := "") -> Array:
 	var clips := []
 	for pending: Dictionary in _pending.values():
-		clips.append(_clip(pending, now))
+		if id.is_empty() or pending.id == id:
+			clips.append(_clip(pending, now))
 	return clips
 
 
