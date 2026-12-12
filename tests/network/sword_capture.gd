@@ -63,6 +63,7 @@ func run() -> void:
 			probe.depth = maxf(probe.depth,guard.worst())
 			probe.samples += 1)
 		var side := OS.get_environment("HV_SWORD_ANGLE")=="side"
+		var rear := OS.get_environment("HV_SWORD_ANGLE")=="rear"
 		for name: String in names:
 			var item := SwordPlay.combo_for(name)
 			probe.depth = 0.0
@@ -72,14 +73,21 @@ func run() -> void:
 			label.text = shape_name+"  /  "+name
 			label.add_theme_font_size_override("font_size", 16)
 			add_child(label)
+			var moment := float(item.beats[0].at)
+			for beat: Dictionary in item.beats:
+				if beat.hit:
+					moment = float(beat.at)
+					break
 			var steps := int(ceil(ComboPose.length_of(item) * 30.0)) + 8
 			for f in steps:
 				settler.combo.hold(item, minf(f / 30.0, ComboPose.length_of(item)))
 				var at := model.global_position + Vector3.UP*.93
-				lens.global_position = at + (Vector3(-4.5,.35,0) if side else Vector3(0,.35,-4.5))
+				lens.global_position = at + (Vector3(-4.5,.35,0) if side else Vector3(0,.35,4.5 if rear else -4.5))
 				lens.look_at(at)
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("%s/play_%04d.png" % [out, frame])
+				if f==roundi(moment*30):
+					get_viewport().get_texture().get_image().save_png("%s/pose_%02d.png" % [out,names.find(name)])
 				frame += 1
 			print("CLEARANCE ",shape_name," ",name," measured=",guard.ready and probe.samples>0," worst=",probe.depth)
 			settler.combo.stop()

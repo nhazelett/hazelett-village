@@ -28,12 +28,27 @@ jobs:
           python3 tools/install_godotsteam.py
           if ! command -v ffmpeg; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
           godot --headless --path game --import > frames/import.log 2>&1
+          python3 -m pip install pillow
           export HV_SWORD_PLAY=1
           for body in default tall_lean short_stout big_belly broad_strong slight_feminine; do
-            for angle in front side; do
+            for angle in front side rear; do
               export HV_SWORD_BODY="$body" HV_SWORD_ANGLE="$angle" HV_SWORD_SHOTS="$RUNNER_TEMP/$body-$angle"
               timeout 210 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync --fixed-fps 30 --resolution 640x360 --path game res://tests/network/sword_capture.tscn 2>&1 | tee "frames/$body-$angle.log"
               grep -q 'SWORD_CAPTURE done' "frames/$body-$angle.log"
+              python3 - <<'PY'
+          import os, glob, io, base64
+          from PIL import Image
+          sheet=Image.new("RGB",(900,855))
+          for i,path in enumerate(sorted(glob.glob(os.environ['HV_SWORD_SHOTS']+'/pose_*.png'))):
+              sheet.paste(Image.open(path).resize((300,171)),(300*(i%3),171*(i//3)))
+          key='frames/'+os.environ['HV_SWORD_BODY']+'-'+os.environ['HV_SWORD_ANGLE']+'.png'
+          sheet.save(key)
+          buf=io.BytesIO()
+          sheet.save(buf,"JPEG",quality=74)
+          data=base64.b64encode(buf.getvalue()).decode()
+          for i in range(0,len(data),6000):
+              print('PROOF',key,i,data[i:i+6000])
+          PY
               ffmpeg -loglevel error -framerate 30 -i "$HV_SWORD_SHOTS/play_%04d.png" -pix_fmt yuv420p -preset fast "frames/$body-$angle.mp4"
             done
           done
