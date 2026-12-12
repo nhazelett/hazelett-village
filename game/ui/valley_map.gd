@@ -104,6 +104,10 @@ func _layout() -> void:
 func prepare() -> void:
 	if _texture or _task != -1 or not NetTransport.registry:
 		return
+	# Nobody can see a map in a headless copy (CI, servers): skip the painting so
+	# it never competes with joining players for CPU.
+	if DisplayServer.get_name() == "headless":
+		return
 	_task = WorkerThreadPool.add_task(func(): _image = Paper.paint())
 
 func _exit_tree() -> void:
