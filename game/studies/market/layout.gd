@@ -15,12 +15,51 @@ const HOMES := [Vector2(28,84),Vector2(43,85),Vector2(56,82),Vector2(70,87),
 	Vector2(30,101),Vector2(45,105),Vector2(58,100),Vector2(73,105),
 	Vector2(27,123),Vector2(43,126),Vector2(56,123),Vector2(71,128)]
 const SHOPS := [Vector2(-12,81),Vector2(12,81),Vector2(-13,94),Vector2(13,94),Vector2(-12,106),Vector2(12,106)]
-const TOUR := [Vector2(1,5),Vector2(1,67),Vector2(4,72),Vector2(0,77),Vector2(-6,81),
-	Vector2(6,81),Vector2(6,94),Vector2(-6,94),Vector2(-6,106),Vector2(6,106),
-	Vector2(5,114),Vector2(0,116),Vector2(0,5)]
+const TOUR := [Vector2(1,5),Vector2(1,26),Vector2(-4,37),Vector2(-9.5,48),Vector2(-4,59),Vector2(1,67),Vector2(-1,72),Vector2(0,77),Vector2(-6,81),
+	Vector2(-2,81),Vector2(-2,94),Vector2(6,94),Vector2(-6,94),Vector2(-6,106),Vector2(6,106),
+	Vector2(5,114),Vector2(0,116),Vector2(0,70),Vector2(-5,59),Vector2(-10.5,48),Vector2(-5,37),Vector2(0,26),Vector2(0,5)]
 const LANE := [Vector2(0,5),Vector2(0,114),Vector2(0,5)]
 const GREEN := [Vector2(0,114),Vector2(22,114),Vector2(35,112),Vector2(51,114),Vector2(65,116)]
 const CROOKED := [Vector2(0,74),Vector2(21,76),Vector2(24,92),Vector2(39,95),Vector2(54,90),Vector2(63,94),Vector2(79,95)]
+# Study coordinates are relative to the fire. The ridge closes the north
+# side of the stage. Leave the live valley and its saves in place.
+static func lane_x(z: float) -> float:
+	return -10.5*smoothstep(26,48,z)*(1.0-smoothstep(48,70,z))
+
+static func lane() -> Array:
+	var out := [Vector2(0,5)]
+	for z in range(12,115,3):
+		out.append(Vector2(lane_x(z),z))
+	var back := out.duplicate()
+	back.reverse()
+	out.append_array(back.slice(1))
+	return out
+
+static func grade(x: float,z: float,base: float) -> float:
+	if z< -14:
+		return base+(10+2*sin(x*.15))*smoothstep(14,38,-z)*(1.0-smoothstep(40,70,-z))
+	if z<32 or z>116:
+		return base
+	var side := 1.0-smoothstep(5,14,absf(x-lane_x(z)))
+	var approach := lerpf(-.32,-.2,smoothstep(32,62,z))
+	var stairs := clampf((z-80)/8.0,0,1)
+	var cart := clampf((z-70)/18.0,0,1)
+	var level := approach+3.4*lerpf(stairs,cart,smoothstep(0,2,x))
+	return lerpf(base,level,side*smoothstep(32,38,z)*(1-smoothstep(96,116,z)))
+
+func _terrain() -> void:
+	# Ground builds its mesh and collision synchronously on entering the tree.
+	var original := Ground.pins
+	Ground.pins = original.duplicate()
+	for x in range(-96,97,2):
+		for z in range(-70,117,2):
+			var y := Ground.vertex_height(x,z)
+			var adjusted := grade(x,z,y)
+			if adjusted!=y:
+				Ground.pins[Ground.vertex_key(x,z)] = adjusted
+	add_child(Ground.new())
+	Ground.pins = original
+
 var model := Story.new()
 var world := Registry.new()
 var survey := ZoneView.new()
@@ -94,6 +133,7 @@ func _process(delta: float) -> void:
 
 static func walk_point(p: Vector2) -> Vector3:
 	var at := Town.ground(p)
+	at.y = grade(p.x,p.y,at.y)
 	if absf(p.x)<=12 and p.y>=-12 and p.y<=12:
 		at.y = DECK
 	elif absf(p.x)<=ROAD*.5 and p.y>12 and p.y<RAMP_END:
@@ -178,7 +218,7 @@ func _house(p: Vector2, facing: float, which: int, kind: String) -> void:
 
 func _lamp(p: Vector2) -> void:
 	lamps.append(p)
-	var at := Town.ground(p)
+	var at := walk_point(p)
 	_solid(district,at+Vector3.UP*1.46,Vector3(.18,2.92,.18),"644337")
 	_block(district,at+Vector3.UP*2.76,Vector3(.48,.68,.48),"ffbd58",true)
 	_block(district,at+Vector3.UP*3.15,Vector3(.68,.13,.68),"383544")
@@ -208,11 +248,23 @@ func _people() -> void:
 # space for the temporary stage and streets in this scene only.
 func _tree_line() -> void:
 	var locations: Array[Vector3] = []
+	for j in 4:
+		for i in 27:
+			locations.append(Vector3(i*4-52+sin(i+j),1.15+.34*cos(i*3+j),-22-j*5+sin(i*7)*2))
 	for item: Dictionary in world.objects.values():
-		if item.kind!="pine":
+		if item.kind not in ["pine","boulder"]:
 			continue
 		var p := Vector2(item.pos[0],item.pos[2])
-		if p.length()>185 or p.length()<32 or (absf(p.x)<12 and p.y>0) or Rect2(-22,68,110,68).has_point(p):
+		if absf(p.x)<5 and p.y>5 and p.y<116:
+			if absf(p.x-lane_x(p.y))<5.5 or absf(p.x)<1.1:
+				suppressions += 1
+				continue
+			if item.kind=="boulder":
+				_block(self,walk_point(p)+Vector3.UP*.6,Vector3(2.4,2,1.9),"7b7872").rotation.y = .43
+			else:
+				locations.append(Vector3(p.x,float(item.scale),p.y))
+			continue
+		if item.kind!="pine" or absf(p.x-lane_x(p.y))<5.5 or p.length()>185 or p.length()<32 or (absf(p.x)<12 and p.y>0) or Rect2(-22,68,110,68).has_point(p):
 			continue
 		locations.append(Vector3(p.x,float(item.scale),p.y))
 	for part in 3:
@@ -230,7 +282,7 @@ func _tree_line() -> void:
 		batch.instance_count = locations.size()
 		for i in locations.size():
 			var p := locations[i]
-			var height := Ground.height_at(p.x,p.z)+float([1.6,3.35,5.24][part])*p.y
+			var height := grade(p.x,p.z,Ground.height_at(p.x,p.z))+float([1.6,3.35,5.24][part])*p.y
 			batch.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*p.y),Vector3(p.x,height,p.z)))
 		view.multimesh = batch
 		add_child(view)
@@ -256,7 +308,7 @@ func _cart() -> void:
 static func wagon_point(z: float) -> Vector3:
 	# Turn off the lane and park beside the family on the stage.
 	# Keep to one side while passing the Mayor on his outward walk.
-	return walk_point(Vector2(lerpf(-5.5,-.85,smoothstep(9,15,z)),z))
+	return walk_point(Vector2(lane_x(z)+lerpf(-5.5,-.85,smoothstep(9,15,z))+3.85*smoothstep(56,69,z),z))
 
 func drive(z: float) -> void:
 	var at := wagon_point(z)
@@ -288,7 +340,7 @@ func build() -> bool:
 	if not world.load_layers() or not world.changes.is_empty() or not model.data.town.claims.is_empty():
 		return false
 	world.town = model.data.town
-	add_child(Ground.new())
+	_terrain()
 	add_child(survey)
 	survey.refresh(world.town,world)
 	# A removable stage and an eight-metre ramp simulate the rise. The ground
@@ -312,16 +364,25 @@ func unveil() -> bool:
 	wagon.visible = true
 	district = Node3D.new()
 	add_child(district)
-	Ground.set_paths(PackedVector2Array([Vector2(0,12),Vector2(0,72),Vector2(0,118)]))
+	var route := PackedVector2Array()
+	for z in range(12,119,5):
+		route.append(Vector2(lane_x(z),z))
+	Ground.set_paths(route)
+	# Continuous walking collision below five broad timber nosings.
+	for i in 5:
+		var z := 80.0+i*1.6
+		var y := -.2+(i+1)*.68
+		_block(district,Vector3(-2,y-.40,z+.8),Vector3(4,.80,1.6),"967353")
+		_block(district,Vector3(-2,y-.08,z),Vector3(4.04,.16,.18),"573a29")
+	var ramp := _block(district,Vector3(3,1.46,79),Vector3(3,.14,18.33),"af8863")
+	ramp.rotation.x = -atan(3.4/18.0)
 	for i in SHOPS.size():
 		_house(SHOPS[i],-signf(SHOPS[i].x)*PI/2,i,"Shop")
-	for i in HOMES.size():
-		_house(HOMES[i],PI if i%8>=4 else 0.0,i,"Cottage")
 	_house(Vector2(0,124),PI,0,"Hall")
 	_solid(district,Town.ground(Vector2(5.7,72))+Vector3.UP*1.32,Vector3(2.1,2.64,.45),"714731")
 	_block(district,Town.ground(Vector2(5.7,72))+Vector3.UP*1.53,Vector3(1.6,1.28,.47),"f4db9d")
-	for z: float in [15,24,33,42,51,60,69,76,87.5,100,112]:
-		_lamp(Vector2(4.75 if lamps.size()%2 else -4.75,z))
+	for z: float in [15,24,31,37,43,49,55,61,67,74,81,88,96,104,112]:
+		_lamp(Vector2(lane_x(z)+(4.75 if lamps.size()%2 else -4.75),z))
 	_path(CROOKED)
 	_path(GREEN)
 	var well := Town.ground(Vector2(48,117))
@@ -329,9 +390,4 @@ func unveil() -> bool:
 	_block(district,well+Vector3.UP*2.43,Vector3(2.7,.16,2.7),"704736")
 	for side in [-1,1]:
 		_block(district,well+Vector3(side*.95,1.49,0),Vector3(.12,1.98,.12),"805633")
-	# Count which authored natural objects the open sightline would displace.
-	# Only the test view omits them. The base registry is untouched.
-	for item: Dictionary in world.objects.values():
-		if item.kind in ["pine","boulder"] and absf(item.pos[0])<ROAD*.5+1 and item.pos[2]>5 and item.pos[2]<116:
-			suppressions += 1
 	return true

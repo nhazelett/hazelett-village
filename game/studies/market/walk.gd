@@ -79,6 +79,9 @@ func _verify() -> void:
 	var errors := Check.new().run(layout)
 	layout.drive(9)
 	await _frame("hearth")
+	lens.position = Vector3(-5,6,71)
+	lens.look_at(Vector3(0,1.5,84))
+	await _frame("bank")
 	lens.position = Vector3(-1,2.3,68)
 	lens.look_at(Vector3(0,5,106))
 	await _frame("shops")
@@ -86,7 +89,7 @@ func _verify() -> void:
 	await _frame("neighborhood")
 	evening = true
 	_time_of_day()
-	lens.position = Vector3(0,4.2,87)
+	lens.position = Vector3(0,5.2,90)
 	lens.look_at(Vector3(0,2.5,5))
 	await _frame("lanterns")
 	get_tree().quit(0 if errors.is_empty() else 1)

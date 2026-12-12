@@ -71,7 +71,7 @@ func run(stage: Layout) -> PackedStringArray:
 	wagon.size = Vector3(2.4,2.25,6.2)
 	_require(view.world.changes.is_empty() and view.world.town.claims.is_empty(),"Expected a fresh world")
 	_require(view.model.rows.size()==1 and view.model.rows[0].target=="mayor_welcome","Welcome must happen once")
-	_require(view.lots.size()==19,"Six shops, twelve homes and a hall")
+	_require(view.lots.size()==7,"Six shops and a hall without prebuilt homes")
 	for i in view.lots.size():
 		var lot: Rect2 = view.lots[i]
 		for corner: Vector2 in [lot.position,lot.end,Vector2(lot.position.x,lot.end.y),Vector2(lot.end.x,lot.position.y)]:
@@ -93,7 +93,7 @@ func run(stage: Layout) -> PackedStringArray:
 		_require(absf(floor_at.y-Layout.DECK)<.01 and _clear(floor_at+Vector3.UP*.9,walker),"Obstructed Hearth seat")
 		for j in i:
 			_require(pos.distance_to(view.family[j].position)>2*walker.radius,"Overlapping players")
-	_walk(Layout.LANE,"Hearth to hall and back",true)
+	_walk(Layout.lane(),"Hearth to hall and back",true)
 	_require(dark_gap<10.0,"Unlit stretch on the return route")
 	_walk(Layout.TOUR,"Mayor")
 	_walk(Layout.GREEN,"Well lane")
