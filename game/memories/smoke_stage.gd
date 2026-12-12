@@ -2,6 +2,7 @@ extends Node3D
 ## Local-only spectator view. Nothing in a memory is submitted to the host.
 ## World/Players stays simulated, even while its render branch is hidden.
 
+const Pair = preload("res://wonders/whale_pair.gd")
 const Duet = preload("res://memories/stage_duet.gd")
 const Moments = preload("res://memories/smoke_moments.gd")
 const Echo = preload("res://memories/stage_echo.gd")
@@ -12,6 +13,8 @@ var camera := Camera3D.new()
 var echoes := {}
 var _wisps := Wisps.new()
 var duet: Duet
+var whales: Pair
+var _crossing := 0.0
 var _lights: Wisps
 var _song_at := 0.0
 var _clip: Dictionary
@@ -53,6 +56,12 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 		echoes[key] = echo
 	add_child(_wisps)
 	for event: Dictionary in clip.events:
+		if event.verb == "wonder_witnessed" and event.target == "sky_whales" and clip.id == "wonder-sky_whales":
+			_crossing = event.flight_time - event.t
+			whales = Pair.new()
+			add_child(whales)
+			NetTransport.whales.watching = true
+			break
 		if event.verb == "hearth_song":
 			_song_at = event.t
 			_lights = Wisps.new()
@@ -73,6 +82,9 @@ func finish() -> void:
 	if not _watching:
 		return
 	_watching = false
+	if whales:
+		whales.fly(-1.0, false)
+		NetTransport.whales.watching = false
 	if duet:
 		duet.finish()
 	for label in _label_layers:
@@ -140,6 +152,8 @@ func render_at(seconds: float, delta: float) -> void:
 		echo.visible = present.has(key)
 		if echo.visible:
 			echo.pose(present[key], upcoming.get(key, present[key]), u)
+	if whales:
+		whales.fly(seconds + _crossing, delta > 0.0 and DisplayServer.get_name() != "headless")
 	_direct(seconds, delta)
 	_wisps.drift(seconds, _center, _clip.events)
 	if _lights:
@@ -205,3 +219,24 @@ func _direct(seconds: float, delta: float) -> void:
 		travel.origin.y += sin(drift * PI) * minf(12.0, _start.origin.distance_to(end.origin) * 0.22)
 		camera.global_transform = travel
 	camera.fov = lerpf(_viewer.fov, 46.0 - 3.0 * close, drift)
+	if whales and whales.visible:
+		_follow_whales(seconds, from_event)
+
+
+# Leave the family in the foreground for the lead-in. Drift up for the
+# sighting, then follow both animals at cloud level. Seeking is deterministic.
+func _follow_whales(seconds: float, from_event: float) -> void:
+	var t := seconds + _crossing
+	var approach := smoothstep(-7.0, -0.3, from_event)
+	var leave := 1.0 - smoothstep(80.0, 89.9, t)
+	var weight := approach * leave * smoothstep(0.0, 5.0, t)
+	if weight <= 0.0:
+		return
+	var aim := whales.mother.global_position.lerp(whales.calf.global_position, 0.41)
+	var angle := 0.36 * cos(0.12 * from_event) + _turn
+	var offset := Vector3(sin(angle), 0.08 + _lift, cos(angle)) * 54.0 * _zoom
+	var end := Transform3D(Basis.looking_at(-offset), aim + offset)
+	var shot := camera.global_transform.interpolate_with(end, weight)
+	shot.origin.y += sin(PI * weight) * 14.0
+	camera.global_transform = shot
+	camera.fov = lerpf(camera.fov, 32.0, weight)

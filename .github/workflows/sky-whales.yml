@@ -21,25 +21,28 @@ jobs:
       - name: Import Godot models and review scene
         run: |
           mkdir -p proof game/tests/network
-          cp tests/network/whale_reel.* game/tests/network/
+          cp tests/network/{homestead_family.*,seed_mayor.*,smoke_probe.gd,whale*} game/tests/network/
           python3 tools/install_godotsteam.py
           godot --headless --path game --import 2>&1 | tee proof/import.log
           if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
-      - name: Render the flight in the valley sky
+      - name: Observe a real passage with four peers and reload
+        run: |
+          python3 tools/verify_whales.py --output "$RUNNER_TEMP/whales" 2>&1 | tee proof/family.log
+      - name: Check live sighting and memory with the game camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          export WHALE_REEL="$RUNNER_TEMP/flight"
-          mkdir -p "$WHALE_REEL"
-          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
-            --windowed --resolution 1280x720 --audio-driver Dummy --path game res://tests/network/whale_reel.tscn \
-            -- --instance=1 --session=flight 2>&1 | tee proof/flight.log
-          grep -q FLIGHT_OK proof/flight.log
-          if grep -Eq '^\s*(SHADER ERROR|SCRIPT ERROR|ERROR):' proof/flight.log; then exit 1; fi
-      - name: Add the original calls
+          export WHALE_PROOF="$GITHUB_WORKSPACE/proof"
+          export XDG_DATA_HOME="$RUNNER_TEMP/whales/profile"
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --windowed --resolution 1280x720 --audio-driver Dummy --path game res://tests/network/whale_capture.tscn \
+            -- --instance=1 --session=flight 2>&1 | tee proof/camera.log
+          grep -q WHALE_CAPTURE_OK proof/camera.log
+          if grep -Eq '^\s*(SHADER ERROR|SCRIPT ERROR|ERROR):' proof/camera.log; then exit 1; fi
+      - name: Inspect process logs on failure
+        if: failure()
         run: |
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          python3 tools/whale_reel.py "$RUNNER_TEMP/flight" proof/Sky-Whales.mp4
+          find "$RUNNER_TEMP/whales" -name '*.log' -print -exec tail -n 22 {} \; || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

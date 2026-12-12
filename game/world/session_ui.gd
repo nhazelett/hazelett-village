@@ -500,6 +500,12 @@ static func typing(viewport: Viewport) -> bool:
 
 
 func _combat_input(event: InputEvent, body) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo and event.shift_pressed and event.physical_keycode == KEY_J and Preferences.testing_enabled():
+		if NetTransport.whales.preview():
+			_show_testing_notice("Sky whales  ·  Look up from the Hearth. Preview only.", 4.0)
+		else:
+			_show_testing_notice("Only the host can start a preview between flights.", 3.0)
+		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F5:
 		_set_paused(true)
 		fitting_room = preload("res://ui/body_room.gd").new()

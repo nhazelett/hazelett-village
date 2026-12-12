@@ -409,6 +409,8 @@ func _process(delta: float) -> void:
 		if elapsed >= clip.duration:
 			paused = true
 			_pause.text = "Replay"
+	if stage and stage.whales and paused:
+		stage.whales.calls.update_flight(0.0, Vector3.ZERO, Vector3.ZERO, false)
 	if stage and stage.duet:
 		stage.duet.render_at(elapsed, not paused)
 

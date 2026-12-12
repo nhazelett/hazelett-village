@@ -15,6 +15,8 @@ static func place(seconds: float, young: bool) -> Vector3:
 	# above the clearing. The mother dips her near fin as the calf arrives.
 	var t := seconds - 45.0
 	var x := t * (3.2 + 0.0045 * t * t)
+	# Start and finish beyond the daytime fog even at the edge of the map.
+	x += signf(t) * 0.08 * pow(maxf(absf(t) - 29.0, 0.0), 3.0)
 	var y := 36.0 + 64.0 * (1.0 - _bell(t / 26.0)) + 2.1 * sin(0.29 * t)
 	var z := 18.0 - 14.0 * sin(0.069 * t) + 0.031 * t * t
 	var pos := Vector3(x, y, z)
@@ -28,6 +30,8 @@ static func place(seconds: float, young: bool) -> Vector3:
 		rise += 6.0 * catch_up + 8.0 * _bell((seconds - 55.5) / 4.7)
 		rise += 1.35 * sin(t * 0.71)
 		var side := 9.0 + 8.0 * _bell((seconds - 47.0) / 12.0)
+		# Swing wide on the climb to clear the mother's outstretched fin.
+		side += 7.0 * _bell((seconds - 63.0) / 6.0)
 		pos += Vector3(behind, rise, side)
 	return pos
 

@@ -71,6 +71,9 @@ func sample(now: float, poses: Dictionary, people: Dictionary) -> void:
 # Some gameplay events target player accounts. Only carry over known world IDs.
 static func _world_target(verb: String, target: String) -> String:
 	match verb:
+		"wonder_witnessed":
+			if target == "sky_whales":
+				return target
 		"hearth_song":
 			if target == "two_old_friends":
 				return target
@@ -97,6 +100,8 @@ func event(now: float, row: Dictionary) -> void:
 	if row.verb == "hearth_song":
 		for field: String in ["offset", "night_age", "night_left"]:
 			extra[field] = float(row.details[field])
+	if row.verb == "wonder_witnessed" and row.target == "sky_whales":
+		extra.flight_time = row.details.flight_time
 	var entry := [now, row.get("actor", ""), row.verb, _world_target(row.verb, row.get("target", "")), row.pos.duplicate(), extra]
 	_events.push(entry)
 	for pending: Dictionary in _pending.values():
