@@ -50,7 +50,7 @@ $script:answer = $false
 $script:asked = 0
 function Confirm-GameClose($copies) {
     if (@($copies | Where-Object Path -ne (Join-Path $game 'Hazelett Village.exe')).Count) { throw 'Unexpected game process' }
-    Check (@($copies).Count -eq $playerCount) "Prompt did not cover all $playerCount game copies"
+    Check (@($copies).Count -eq $playerCount) "Prompt saw $(@($copies).Count) of $playerCount game copies"
     $script:asked++
     return $script:answer
 }
@@ -95,13 +95,20 @@ $eventHash = (Get-FileHash $events).Hash
 $processes = @()
 try {
     # Keep the eight windows at the main menu so only the updater could change the saved bytes.
+    # Avoid eight simultaneous renderer and resource imports on a hosted runner.
+    # Every copy must stay alive through both confirmation checks below.
+    $deadline = [DateTime]::UtcNow.AddSeconds(120)
     foreach ($n in 1..$playerCount) {
-        $processes += Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -WorkingDirectory $game -PassThru -ArgumentList '--max-fps','12','--resolution','320x240','--',"--instance=$n",'--session=2026-updater-test'
-    }
-    $deadline = [DateTime]::UtcNow.AddSeconds(60)
-    foreach ($process in $processes) {
+        $process = Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -WorkingDirectory $game -PassThru -ArgumentList '--max-fps','12','--resolution','320x240','--',"--instance=$n",'--session=2026-updater-test'
+        $processes += $process
         do { Start-Sleep -Milliseconds 120; $process.Refresh() } while ($process.MainWindowHandle -eq 0 -and !$process.HasExited -and [DateTime]::UtcNow -lt $deadline)
-        Check (!$process.HasExited -and $process.MainWindowHandle -ne 0) 'An installed game window did not open'
+        Check (!$process.HasExited -and $process.MainWindowHandle -ne 0) "Installed game window $n did not open"
+        Start-Sleep -Milliseconds 700
+    }
+    foreach ($process in $processes) {
+        $process.Refresh()
+        if ($process.HasExited) { throw "Installed game PID $($process.Id) closed before the upgrade. Exit $($process.ExitCode)" }
+        Check ($process.MainWindowHandle -ne 0) "Missing window for PID $($process.Id)"
     }
     $result = Install-Game $folders
     Check (!$result -and $script:asked -eq 1 -and (Test-Path $installZip) -and (Test-Path $zip)) 'Declining changed the installation'
