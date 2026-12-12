@@ -56,3 +56,15 @@ if __name__ == "__main__":
             if child.poll() is None:
                 child.kill()
             child.wait()
+
+    # Reuse the same project and launcher, but give the eight-seat
+    # appearance round its own profiles and host save.
+    from verify_body_family import run as check_looks
+    session = Family(args.godot, args.project.resolve(), args.output.resolve() / "looks", 8)
+    try:
+        check_looks(session)
+    finally:
+        for child in session.procs:
+            if child.poll() is None:
+                child.kill()
+            child.wait()
