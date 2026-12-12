@@ -94,6 +94,13 @@ func run() -> void:
 	await click(editor.fields.skin[4])
 	await click(editor.fields.eyes[3])
 	await shot("creator-face")
+	await click(editor.tabs[2])
+	for kind in ["hair","beard","hat"]:
+		var id: String = {"hair":"hair_tousled","beard":"beard_short","hat":"hat_frontier"}[kind]
+		var index := preload("res://characters/headwear.gd").ids(kind).find(id)
+		editor.fields[kind][0].select(index)
+		editor.fields[kind][0].item_selected.emit(index)
+	await shot("creator-hat")
 	await click(editor.tabs[0])
 	editor.fields.height[0].value = 169
 	await shot("player-card")
@@ -139,8 +146,10 @@ func run() -> void:
 	verify(body!=null and not body.first_visit,"Reload does not welcome the same player twice")
 	verify(body != null and body.player_name == "Juniper" and body.color == NetTransport.Slots.color_for(3),"Edited card survives reload")
 	verify(body.look.height==183 and body.look.eyes==3,"New shape and earlier face survive reload")
+	verify(body.look.hair=="hair_tousled" and body.look.hat=="hat_frontier" and body.look.beard=="beard_short","Head pieces survive reload")
 	var sheet = load("res://tests/network/frame_sheet.gd")
 	verify(await sheet.capture(self,folder),"Save the 15 m frame comparison")
+	verify(await sheet.catalog(self,folder),"Save wear comparison")
 	print("FRONT_DOOR errors=",errors)
 	await session._leave()
 	await frames(3)

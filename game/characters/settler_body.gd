@@ -64,7 +64,7 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary,face_set := 
 			for j in vertices.size():
 				var p := vertices[j]
 				var brow := p.z>.035 and p.y<1.74 and absf(p.x)<.067
-				mask.append(Vector2.ONE if brow else Vector2.ZERO)
+				mask.append(Vector2(1. if brow else 0.,p.y))
 				if brow and brows:
 					var t := clampf((absf(p.x)-.01)/.046,0.,1.)
 					var center := 1.707+.016*t

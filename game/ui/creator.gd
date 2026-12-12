@@ -93,7 +93,16 @@ func _ready() -> void:
 	_choice(1,"brows","Brows",Look.BROWS)
 	_swatches(1,"skin","Skin",Look.SKIN)
 	_swatches(1,"eyes","Eyes",Look.EYES)
-	_swatches(2,"hair_color","Hair color",Look.HAIR)
+	for kind in Look.Wear.KINDS:
+		var ids := Look.Wear.ids(kind)
+		if ids.size()<=1:
+			continue
+		var names := []
+		for id in ids:
+			names.append("None" if id=="" else id.trim_prefix(kind+"_").capitalize())
+		_choice(2,kind,kind.capitalize(),names)
+		if kind in ["hair","beard"]:
+			_swatches(2,kind+"_color",kind.capitalize()+" color",Look.HAIR)
 	_page(0)
 
 
@@ -130,7 +139,7 @@ func _choice(page: int, key: String, caption: String, options: Array) -> void:
 			look.merge(Look.Body.LINEUP.values()[index],true)
 			_refresh()
 		else:
-			look[key] = index
+			look[key] = Look.Wear.ids(key)[index] if key in Look.Wear.KINDS else index
 		dirty = true)
 
 
@@ -162,7 +171,7 @@ func _synced(key: String) -> void:
 		field[0].set_value_no_signal(look[key])
 		field[1].text = str(look[key])+(" cm" if key=="height" else "")
 	elif field[0] is OptionButton:
-		field[0].select(look[key])
+		field[0].select(Look.Wear.ids(key).find(look[key]) if key in Look.Wear.KINDS else look[key])
 	else:
 		for i in field.size():
 			for state in ["normal","hover","pressed","focus"]:
@@ -216,6 +225,9 @@ func randomize_look() -> void:
 		look[key] = rng.randi_range(limits[0],limits[1])
 	for key in Look.OPTIONS:
 		look[key] = rng.randi_range(0,Look.OPTIONS[key].size()-1)
+	for kind in Look.Wear.KINDS:
+		var choices := Look.Wear.ids(kind)
+		look[kind] = choices[rng.randi_range(0,choices.size()-1)]
 	model.rotation.y = -.22
 	_refresh()
 
