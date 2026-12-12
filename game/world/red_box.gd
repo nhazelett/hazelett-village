@@ -4,7 +4,7 @@ extends Node3D
 ## Whoever reaches it first and presses E takes the whole box (bible: red boxes).
 
 const Meshy = preload("res://art/meshy/meshy_model.gd")
-const MODEL = preload("res://art/meshy/loot/red_box.glb")
+const MODEL = preload("res://art/meshy/decor/red_box.glb")
 const RED := Color("#ff3a2e")
 
 ## Tuned by eye in tests/network/red_box_capture.tscn.

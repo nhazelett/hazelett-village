@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bqg5mt608n64e"
-path="res://.godot/imported/red_box.glb-a3cf6e9eaadeab82e72de2a3e9a3504c.scn"
+uid="uid://civ2gqdgegjia"
+path="res://.godot/imported/red_box.glb-9b2d43b70bb71d36008257f2789176bb.scn"
 
 [deps]
 
-source_file="res://art/meshy/loot/red_box.glb"
-dest_files=["res://.godot/imported/red_box.glb-a3cf6e9eaadeab82e72de2a3e9a3504c.scn"]
+source_file="res://art/meshy/decor/red_box.glb"
+dest_files=["res://.godot/imported/red_box.glb-9b2d43b70bb71d36008257f2789176bb.scn"]
 
 [params]
 

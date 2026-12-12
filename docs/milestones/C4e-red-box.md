@@ -7,7 +7,7 @@ glowing, and you pick up the whole thing.** Rules live in the bible (Red boxes).
 
 ## What's in
 
-- `game/art/meshy/loot/red_box.glb`: Meshy image-to-3D (meshy-t2, 3000 faces,
+- `game/art/meshy/decor/red_box.glb`: Meshy image-to-3D (meshy-t2, 3000 faces,
   meshy-7 PBR texture), task `01a26a9c-037f-706d-b94a-fcc4e3771b64`, from
   concept `01a268f5-bfe2-77ab-b4e9-c10278f30cb3`. Textures 1024 jpeg.
 - `game/world/red_box.gd`: the box on the ground. 0.38 m wide, floats 0.32 m up,
