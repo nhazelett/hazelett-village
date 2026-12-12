@@ -614,3 +614,25 @@ func test_first_visible_impact_is_full_strength_at_30_and_60_fps() -> void:
 		assert_false(burst.is_processing())
 		assert_false(burst._flash.visible)
 		assert_false(burst._mist.visible)
+
+
+func test_only_repeated_guard_refreshes_are_coalesced() -> void:
+	var combat := preload("res://network/combat_session.gd").new()
+	autofree(combat)
+	var brace := SwordPlay.slot_for("hammer", "block")
+	var shield := SwordPlay.slot_for("sword", "block")
+	var lights := SwordPlay.lights_for("sword")
+	var sent := 0
+	for frame in 60:
+		if combat._move_due(brace, true, roundi(frame * 1000.0 / 60.0)):
+			sent += 1
+	assert_eq(sent, 4, "refresh the 600 ms brace without sending every tick")
+	assert_true(combat._move_due("", false, 980), "release is immediate")
+	assert_true(combat._move_due(brace, true, 990), "re-press is immediate")
+	assert_true(combat._move_due(shield, true, 1000), "a different guard is immediate")
+	for i in lights.size():
+		assert_true(combat._move_due(lights[i], false, 1020 + 170 * i), lights[i])
+	assert_true(combat._move_due(lights.back(), false, 1570), "never suppress a repeated attack")
+	assert_true(combat._move_due(brace, true, 1580))
+	combat.reset()
+	assert_true(combat._move_due(brace, true, 1590), "a new world starts clean")
