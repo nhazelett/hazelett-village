@@ -196,7 +196,7 @@ static func capture(parent: Node, target_dir: String) -> bool:
 
 
 static func _bun(study: Study) -> void:
-	var look := study.actor.shape.duplicate()
+	var look: Dictionary = study.actor.shape.duplicate()
 	look.merge({"hair":"hair_bun","skin":2})
 	study.actor.set_shape(look)
 	study.show_pose(0)
