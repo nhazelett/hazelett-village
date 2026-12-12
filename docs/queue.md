@@ -34,7 +34,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
-| Weapon rack art: Meshy rack, moved just outside town where the wagon road leaves (Nick) | v0.6.30 | #124 |
+| Weapon rack art: Meshy rack, moved just outside town where the wagon road leaves (Nick) | v0.6.30 | #125 |
 | P1d Make your settler on the dusk porch: live mirror, Male/Female x Lean/Muscular/Large/Petite, height slider, fitted hair under hats | v0.6.29 | #110 |
 | G1 Gear rack and weapon mastery: pick one weapon at the Hearth rack per outing, 30 mastery levels (no bonuses yet), keys 1/2 testing only (save schema 18) | v0.6.28 | #121 |
 | A26 + A29 Sword moves and combat speed: 4-hit light string ~0.9 s, input buffer, early dodge/block cancels, step-in, steady shield guard (0.08 s), parry punch | v0.6.27 | #112 |
