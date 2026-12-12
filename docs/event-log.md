@@ -58,3 +58,7 @@ Each row includes the triggering position and sector. Reconnects and individual 
 ## Whisperwood attacks
 
 `foe_attack` is written once per attack when contact resolves or an attack is canceled. The foe's stable ID is `actor`, the intended player's stable ID is `target`, and `pos` is the foe's ground position. Details contain `attack` (the attack ID), `kind` (`light` or `heavy`), `sector`, `result` (`hit`, `dodged`, `missed`, `interrupted`, or `parried`), and `targets` (a map of affected player IDs to `hit` or `dodged`). Area attacks can record multiple outcomes in that map.
+
+## Whisperwood crossings
+
+The host writes `area_entered` or `area_left` once when a connected player crosses the boundary. The stable player ID is `actor`, `whisperwood` is `target`, and `details.sector` records the crossing's sector. A restart or reconnect establishes the player's starting side.

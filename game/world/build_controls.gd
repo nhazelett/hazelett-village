@@ -5,6 +5,19 @@ const Placement = preload("res://world/build_placement.gd")
 const Timber = preload("res://world/build_mesh.gd")
 const Fence = preload("res://world/fence_line.gd")
 const Supports = preload("res://world/build_supports.gd")
+const Cursor = preload("res://world/build_cursor.gd")
+const GROUPS := {
+	"Cabin": ["floor", "wall", "doorway", "door", "window", "stairs"],
+	"Roof": ["roof", "flat_roof", "ridge", "pillar"],
+	"Yard": ["fence", "gate", "garden_bed", "lantern"],
+	"Home": ["bench", "wood_crate", "hanging_lantern"]
+}
+var category := "Cabin"
+var tabs := HBoxContainer.new()
+var grid := GridContainer.new()
+var cursor := Cursor.new()
+var placement_aim := Vector3.ZERO
+var can_place := false
 var line_start := Vector2.INF
 var line_press := Vector2.INF
 var line_view := MultiMeshInstance3D.new()
@@ -82,29 +95,26 @@ func _ready() -> void:
 	var content := VBoxContainer.new()
 	margin.add_child(content)
 	var title := Label.new()
-	title.text = "Build in the village"
+	title.text = "Build"
 	title.add_theme_font_size_override("font_size", 24)
 	content.add_child(title)
+	content.add_child(tabs)
+	var group := ButtonGroup.new()
+	for section: String in GROUPS:
+		var tab := Button.new()
+		tab.text = section
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.button_pressed = section == category
+		tab.pressed.connect(_show_section.bind(section))
+		tabs.add_child(tab)
+	grid.columns = 2
+	content.add_child(grid)
+	_show_section(category)
 	var aim_help := Label.new()
-	aim_help.text = "Hold right mouse to aim"
+	aim_help.text = "Number keys switch pieces\nHold right mouse to aim"
 	aim_help.modulate = Color("#ddc8a0")
 	content.add_child(aim_help)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(311, minf(410,get_viewport().get_visible_rect().size.y-132))
-	content.add_child(scroll)
-	scroll.add_child(grid)
-	for piece: String in Rules.catalog.pieces:
-		var entry: Dictionary = Rules.catalog.pieces[piece]
-		var button := Button.new()
-		button.text = "%s\n%d wood" % [entry.label, entry.cost.wood]
-		if entry.cost.stone:
-			button.text += " + %d stone" % entry.cost.stone
-		button.custom_minimum_size = Vector2(132, 42)
-		button.pressed.connect(select.bind(piece))
-		grid.add_child(button)
 	palette.reset_size()
 	palette.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 10)
 	palette.hide()
@@ -136,10 +146,27 @@ func _ready() -> void:
 	Rules.Ground.meadow().set_shader_parameter("surveying",false)
 	NetTransport.build_hint.connect(_warning)
 
+func _show_section(section: String) -> void:
+	category = section
+	for old in grid.get_children():
+		grid.remove_child(old)
+		old.queue_free()
+	for piece: String in GROUPS[section]:
+		var entry: Dictionary = Rules.catalog.pieces[piece]
+		var button := Button.new()
+		button.text = "%d   %s\n%d wood" % [grid.get_child_count()+1, entry.label, entry.cost.wood]
+		if entry.cost.stone:
+			button.text += " + %d stone" % entry.cost.stone
+		button.custom_minimum_size = Vector2(184, 58)
+		button.pressed.connect(select.bind(piece))
+		grid.add_child(button)
+
 func _body() -> CharacterBody3D:
 	return get_tree().get_first_node_in_group("local_player")
 
 func clear_preview() -> void:
+	cursor.reset()
+	can_place = false
 	line_start = Vector2.INF
 	line_press = Vector2.INF
 	line_view.hide()
@@ -165,9 +192,11 @@ func close() -> void:
 
 func select(piece: String) -> void:
 	clear_preview()
+	if piece != selected and not (selected in Rules.WALLS and piece in Rules.WALLS):
+		turn = 0
+		item_yaw = 0.0
 	selected = piece
-	turn = 0
-	item_yaw = 0.0
+	ghost.hide()
 	was_stepped = false
 	aimed = false
 	reticle.show()
@@ -187,6 +216,11 @@ func handle(event: InputEvent) -> bool:
 				player.orbit.rotate_view(event.screen_relative)
 			return true
 	if event is InputEventKey and event.pressed and not event.echo:
+		if active and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_6:
+			var index: int = event.physical_keycode - KEY_1
+			if index < GROUPS[category].size():
+				select(GROUPS[category][index])
+			return true
 		if event.physical_keycode == KEY_B:
 			if palette.visible:
 				close()
@@ -217,31 +251,31 @@ func handle(event: InputEvent) -> bool:
 				turn = (turn + 1) % 4
 			return true
 	if active and not palette.visible and selected=="fence" and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if aimed:
-			var cursor := Fence.flat(aim)
+		if aimed and not Input.is_action_pressed("build_pickup"):
+			var post := Fence.flat(aim)
 			if event.pressed:
 				if line_start.is_finite():
-					NetTransport.draw_fence(line_start,cursor)
+					NetTransport.draw_fence(line_start,post)
 					clear_preview()
 				else:
-					line_start = Fence.snap(cursor,NetTransport.registry,NetTransport.evening.data.index==2)
-					line_press = cursor
-			elif line_press.is_finite() and cursor.distance_to(line_press)>.30:
-				NetTransport.draw_fence(line_start,cursor)
+					line_start = Fence.snap(post,NetTransport.registry,NetTransport.evening.data.index==2)
+					line_press = post
+			elif line_press.is_finite() and post.distance_to(line_press)>.30:
+				NetTransport.draw_fence(line_start,post)
 				clear_preview()
 		if not event.pressed:
 			line_press = Vector2.INF
 		return true
 	if active and not palette.visible and event is InputEventMouseButton and event.pressed:
-		if selected in ["roof","flat_roof"] and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if not Rules.is_item(selected) and selected != "ridge" and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			turn = posmod(turn + (1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1),4)
 			return true
-		if Rules.is_item(selected) and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if Rules.is_item(selected) and selected != "fence" and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			rotate_item(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.shift_pressed, event.factor)
 			return true
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if aimed:
-				NetTransport.build("place", selected, aim, preview_rotation,
+			if can_place and ghost.visible and not Input.is_action_pressed("build_pickup"):
+				NetTransport.build("place", selected, placement_aim, preview_rotation,
 					support_target if Rules.is_item(selected) else target, face_normal)
 			return true
 	return false
@@ -258,8 +292,11 @@ func _warning(message: String) -> void:
 	_warning_until = Time.get_ticks_msec() + 600
 
 func _physics_process(delta: float) -> void:
+	can_place = false
 	var player := _body()
 	if not player or not NetTransport.registry or not player.orbit or not get_parent().get_node("HUD").visible or (not palette.visible and not player.controls_enabled):
+		cursor.reset()
+		aimed = false
 		line_view.hide()
 		support_view.hide()
 		ghost.hide()
@@ -274,6 +311,10 @@ func _physics_process(delta: float) -> void:
 	var from := camera.project_ray_origin(center)
 	var ray := camera.project_ray_normal(center)
 	var query := PhysicsRayQueryParameters3D.create(from, from + ray * (Rules.REACH + 6), 1, [player.get_rid()])
+	var holding := Input.is_action_pressed("build_pickup") and get_window().has_focus()
+	if active and not palette.visible and selected == "door" and not holding:
+		query.collision_mask |= Cursor.DOOR_SOCKET
+		query.collide_with_areas = true
 	query.hit_from_inside = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	target = ""
@@ -287,17 +328,19 @@ func _physics_process(delta: float) -> void:
 		if NetTransport.registry.objects.get(id, {}).get("kind") == "building":
 			target = id
 	var anchor: Dictionary = NetTransport.registry.objects.get(target, {})
-	var holding := Input.is_action_pressed("build_pickup") and get_window().has_focus()
 	var reachable := not anchor.is_empty() and Rules.point(anchor).distance_to(player.position) <= Rules.REACH
 	var reclaimable: bool = reachable and NetTransport.registry.changes.get(target,{}).get("op") == "add"
 	reticle.visible = active or holding or reachable
 	outline.visible = reachable
-	aim_label.visible = reachable
+	aim_label.visible = reachable and (not active or palette.visible or holding)
 	if reachable:
 		var objects := get_parent().get_node("World/Objects")
 		outline.mesh = objects.aimed_mesh(target)
 		outline.global_transform = objects.get_node(NodePath(target)).global_transform
 		aim_label.text = reclaim_label(anchor, reclaimable)
+		if active and not palette.visible and not holding and anchor.piece in Rules.WALLS and selected not in Rules.WALLS:
+			aim_label.visible = true
+			aim_label.text = "Partition" if Supports.partition(anchor, NetTransport.registry) else Cursor.face_label(anchor, from)
 		if held_time > 0:
 			aim_label.text += "  %d%%" % roundi(100 * held_time / .65)
 	# Local host removal can free the aimed physics body synchronously.
@@ -329,6 +372,7 @@ func _physics_process(delta: float) -> void:
 	help.show()
 	ghost.visible = aimed and not holding
 	if not aimed:
+		cursor.reset()
 		line_view.hide()
 		support_view.hide()
 		help.text = "Aim at the ground or a piece  ·  B  Pieces  ·  Esc  Finish"
@@ -360,15 +404,21 @@ func _physics_process(delta: float) -> void:
 		preview_fence(plans,issue)
 		line_view.visible = not holding
 		return
+	placement_aim = cursor.placement(selected, aim, target, anchor)
+	var edge_wall: bool = selected in Rules.WALLS and anchor.get("piece") == "floor"
+	if edge_wall:
+		# Aim selects the edge. Flip only the facing, keeping the same socket.
+		preview_rotation = float(Rules.FLIP_WALL) if turn % 2 else 0.0
 	var replacing := ""
 	var plan: Dictionary
 	if selected=="gate" and anchor.get("piece")=="fence":
 		plan = Fence.upgrade(anchor)
 		replacing = target
 	else:
-		plan = NetTransport.placement_plan(selected,aim,preview_rotation,support_target if item else target,
+		plan = NetTransport.placement_plan(selected,placement_aim,preview_rotation,support_target if item else target,
 			face_normal,get_world_3d().direct_space_state)
 	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.mission_permit(plan),player.stable_id,replacing)
+	can_place = ghost.visible and reason.is_empty()
 	ghost.position = Rules.point(plan)
 	ghost.basis = Rules.visual_basis(plan)
 	ghost.material_override = valid_mat if reason.is_empty() else invalid_mat
@@ -376,14 +426,26 @@ func _physics_process(delta: float) -> void:
 	support_view.visible = ghost.visible
 	if Time.get_ticks_msec() >= _warning_until:
 		var caption: String = Rules.catalog.pieces[selected].label if reason.is_empty() else reason
+		if selected in Rules.WALLS and reason.is_empty():
+			if Supports.partition(plan,NetTransport.registry):
+				caption += "   ·   Partition"
+			else:
+				caption += "   ·   %s facing you" % Cursor.face_label(plan, from)
+		elif selected == "doorway" and anchor.get("piece") == "doorway":
+			caption = "Press 4 for a door, then aim through the opening"
 		if reason=="" and NetTransport.lantern_snap(selected,aim).is_finite():
 			caption = "Hang on the road hook" if selected == "hanging_lantern" else "Post lantern beside the road marker"
 		if replacing!="" and reason=="":
 			caption = "Replace fence with gate (fence refunded)"
 		if held_time > 0:
 			caption = "Picking up %s   %d%%" % [Rules.catalog.pieces[anchor.piece].label, mini(100, roundi(100 * held_time / 0.65))]
-		var rotation_help := "R / Wheel  Rotate   ·   Shift  15°" if item else ("R / Wheel  Rotate" if selected in ["roof","flat_roof"] else "R  Rotate")
-		help.text = "%s   ·   %s\nClick  Place   ·   Hold F  Pick up   ·   B  Pieces   ·   Esc  Finish" % [caption, rotation_help]
+		if edge_wall:
+			caption += "   ·   R / wheel  Flip"
+		elif selected != "ridge" and replacing.is_empty():
+			caption += "   ·   R / wheel  Rotate" + ("   ·   Shift  15°" if item else "")
+		var action := "Click  Place" if can_place else str(Rules.catalog.pieces[selected].label)
+		help.text = "%s\n%s   ·   1–%d  %s   ·   B  Pieces   ·   Hold F  Pick up   ·   Esc  Finish" % [caption, action, GROUPS[category].size(), category]
+
 
 func preview_supports(plan: Dictionary, ink: Material) -> void:
 	var signature := [plan.piece,plan.pos,plan.yaw,plan.level,ink]

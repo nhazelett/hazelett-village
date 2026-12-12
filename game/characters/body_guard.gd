@@ -276,6 +276,27 @@ func swivel_clear(side: String) -> void:
 		_turn(shoulder_bone, Quaternion(axis, angle))
 
 
+## For empty hands dangling beside a seat, bend at the elbow until the
+## fingers hang in front of the lip. Leave raised talking gestures alone.
+func clear_seat(edge: Vector3, forward: Vector3) -> void:
+	if not ready:
+		return
+	var axis := Vector3.DOWN.cross(forward).normalized()
+	for side in ["Right", "Left"]:
+		var forearm: int = _bones[side + "LowerArm"]
+		var elbow := _global(forearm).origin
+		var points := arm_points(side)
+		var angle := 0.0
+		for i in range(4, points.size()):
+			var p := points[i]
+			if p.y > edge.y + ARM_MARGIN:
+				continue
+			var shortfall := ARM_MARGIN - (p - edge).dot(forward.normalized())
+			angle = maxf(angle, shortfall / maxf(.05, elbow.y - p.y))
+		if angle > 0:
+			_turn(forearm, Quaternion(axis, minf(angle, .8)))
+
+
 func _turn(bone: int, by: Quaternion) -> void:
 	var parent := skeleton.get_bone_parent(bone)
 	var parent_rotation := _global(parent).basis.get_rotation_quaternion() if parent >= 0 else Quaternion.IDENTITY

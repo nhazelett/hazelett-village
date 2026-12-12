@@ -79,3 +79,12 @@ func test_fireside_seat_needs_an_active_board_request_and_the_right_radius() -> 
 	story.data.board.fireside_seat.done = true
 	assert_false(NetTransport.mission_permit(bench))
 	NetTransport.evening = prior
+
+func test_old_lane_clears_the_bed_and_returns_to_market() -> void:
+	assert_true(Zones.approach({}).is_empty())
+	var lane := Zones.approach({"owner":[[1,9,11,19],[-3,9,3,16]]})
+	assert_eq(lane.size(),24)
+	for i in range(1,lane.size()):
+		var near := Geometry2D.get_closest_point_to_segment(Vector2(.1,12.6),lane[i-1],lane[i])
+		assert_gt(near.distance_to(Vector2(.1,12.6)),7.0)
+	assert_eq(lane[22],Vector2(0,44))

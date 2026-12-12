@@ -1,0 +1,294 @@
+{
+	"_about": "C4b sword and shield. Which button plays which combo (combos.json, by name) and what each move does. Poses live in combos.json; numbers here are the rules.",
+	"hold_seconds": 0.25,
+	"chain_grace": 0.35,
+	"pause_min": 0.25,
+	"pause_max": 0.9,
+	"counter_seconds": 0.8,
+	"parry_seconds": 0.2,
+	"parry_stagger": 1.4,
+	"armed_seconds": 5.0,
+	"hitstop": {
+		"light": 0.05,
+		"heavy": 0.1,
+		"parry": 0.14
+	},
+	"shake": {
+		"light": 0.05,
+		"heavy": 0.12,
+		"parry": 0.1
+	},
+	"lights": [
+		"Sword light 1",
+		"Sword light 2",
+		"Sword light 3",
+		"Sword light 4"
+	],
+	"pause_after": "Sword light 2",
+	"slots": {
+		"pause": "Sword pause thrust",
+		"heavy": "Sword heavy",
+		"dash": "Sword dash cut",
+		"leap": "Sword spinning leap",
+		"riposte": "Sword riposte",
+		"dodge_counter": "Sword dodge counter",
+		"spell": "Spell burst",
+		"spell_finisher": "Spell finisher",
+		"spell_dash": "Spell then dash",
+		"block": "Shield block",
+		"parry": "Shield parry"
+	},
+	"moves": {
+		"Sword light 1": {
+			"kind": "light",
+			"damage": 10,
+			"reach": 2.2,
+			"arc": 110,
+			"stamina": "light_attack",
+			"targets": 1
+		},
+		"Sword light 2": {
+			"kind": "light",
+			"damage": 10,
+			"reach": 2.2,
+			"arc": 110,
+			"stamina": "light_attack",
+			"targets": 1
+		},
+		"Sword light 3": {
+			"kind": "light",
+			"damage": 12,
+			"reach": 2.4,
+			"arc": 70,
+			"stamina": "light_attack",
+			"targets": 1
+		},
+		"Sword light 4": {
+			"kind": "light",
+			"damage": 14,
+			"reach": 2.6,
+			"arc": 360,
+			"stamina": "light_attack"
+		},
+		"Sword pause thrust": {
+			"kind": "light",
+			"damage": 16,
+			"reach": 3.2,
+			"arc": 40,
+			"stamina": "light_attack",
+			"targets": 1
+		},
+		"Sword heavy": {
+			"kind": "heavy",
+			"damage": 24,
+			"reach": 2.8,
+			"arc": 150,
+			"stamina": "heavy_attack"
+		},
+		"Sword dash cut": {
+			"kind": "light",
+			"damage": 12,
+			"reach": 2.6,
+			"arc": 90,
+			"stamina": "light_attack",
+			"targets": 1
+		},
+		"Sword spinning leap": {
+			"kind": "heavy",
+			"damage": 10,
+			"reach": 2.6,
+			"arc": 360,
+			"stamina": "heavy_attack"
+		},
+		"Sword riposte": {
+			"kind": "heavy",
+			"damage": 20,
+			"reach": 2.4,
+			"arc": 60,
+			"stamina": "",
+			"targets": 1
+		},
+		"Sword dodge counter": {
+			"kind": "light",
+			"damage": 16,
+			"reach": 2.6,
+			"arc": 100,
+			"stamina": "",
+			"targets": 1
+		},
+		"Spell burst": {
+			"kind": "heavy",
+			"damage": 14,
+			"reach": 6.0,
+			"arc": 60,
+			"stamina": "heavy_attack",
+			"spell": true
+		},
+		"Spell finisher": {
+			"kind": "heavy",
+			"damage": 20,
+			"reach": 6.5,
+			"arc": 80,
+			"stamina": "heavy_attack",
+			"spell": true
+		},
+		"Spell then dash": {
+			"kind": "light",
+			"damage": 14,
+			"reach": 2.6,
+			"arc": 90,
+			"stamina": "light_attack",
+			"targets": 1
+		},
+		"Shield block": {
+			"held": true
+		},
+		"Shield parry": {
+			"kind": "",
+			"damage": 0
+		},
+		"Hammer sweep": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 22,
+			"reach": 2.9,
+			"arc": 170,
+			"targets": 0,
+			"stun": 0.0,
+			"stamina": "light_attack",
+			"swing": "hammer_sweep",
+			"seconds": 1.05,
+			"hits": [
+				0.56
+			]
+		},
+		"Hammer backhand": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 22,
+			"reach": 2.9,
+			"arc": 170,
+			"targets": 0,
+			"stun": 0.0,
+			"stamina": "light_attack",
+			"swing": "hammer_backhand",
+			"seconds": 1.0,
+			"hits": [
+				0.52
+			]
+		},
+		"Hammer overhead": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 32,
+			"reach": 3.0,
+			"arc": 70,
+			"targets": 0,
+			"stun": 1.2,
+			"stamina": "heavy_attack",
+			"swing": "hammer_overhead",
+			"seconds": 1.15,
+			"hits": [
+				0.62
+			]
+		},
+		"Hammer ground slam": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 42,
+			"reach": 3.4,
+			"arc": 360,
+			"targets": 0,
+			"stun": 2.0,
+			"stamina": "heavy_attack",
+			"swing": "hammer_slam",
+			"seconds": 1.5,
+			"hits": [
+				0.92
+			]
+		},
+		"Hammer leaping slam": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 36,
+			"reach": 3.2,
+			"arc": 360,
+			"targets": 0,
+			"stun": 1.6,
+			"stamina": "heavy_attack",
+			"swing": "hammer_slam",
+			"seconds": 1.4,
+			"hits": [
+				0.84
+			],
+			"lunge": 3.0
+		},
+		"Hammer charge swing": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 24,
+			"reach": 3.0,
+			"arc": 150,
+			"targets": 0,
+			"stun": 0.0,
+			"stamina": "light_attack",
+			"swing": "hammer_sweep",
+			"seconds": 1.0,
+			"hits": [
+				0.5
+			],
+			"lunge": 2.0
+		},
+		"Hammer uppercut": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 34,
+			"reach": 2.6,
+			"arc": 100,
+			"targets": 0,
+			"stun": 1.5,
+			"stamina": "",
+			"swing": "hammer_uppercut",
+			"seconds": 0.95,
+			"hits": [
+				0.42
+			]
+		},
+		"Hammer brace": {
+			"weapon": "hammer",
+			"held": true,
+			"swing": "hammer_brace"
+		},
+		"Hammer brace parry": {
+			"weapon": "hammer",
+			"kind": "",
+			"damage": 0,
+			"swing": "hammer_brace",
+			"seconds": 0.35,
+			"hits": []
+		}
+	},
+	"_targets": "targets: how many foes one hit can reach (nearest first); 0 or missing = everyone in the arc. Sword cuts are single-target, sweeps and the hammer hit groups (Nick).",
+	"weapons": {
+		"sword": {},
+		"hammer": {
+			"_about": "Nick 2026-12-12: big two-handed hammer. Slower, hits harder, hits several foes at once, can stun. No shield: RMB braces the haft (block and parry still work). Swings are two_hand_swing.gd keys in feel.json swings.",
+			"lights": [
+				"Hammer sweep",
+				"Hammer backhand",
+				"Hammer overhead"
+			],
+			"pause_after": "",
+			"slots": {
+				"pause": "",
+				"heavy": "Hammer ground slam",
+				"dash": "Hammer charge swing",
+				"leap": "Hammer leaping slam",
+				"riposte": "Hammer uppercut",
+				"dodge_counter": "Hammer uppercut",
+				"block": "Hammer brace",
+				"parry": "Hammer brace parry"
+			}
+		}
+	}
+}

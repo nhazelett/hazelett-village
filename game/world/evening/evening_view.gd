@@ -8,8 +8,10 @@ var zones := preload("res://world/zone_view.gd").new()
 var morning: MorningView
 var _town_layout := ""
 const SkyDriver = preload("res://world/sky/sky_driver.gd")
+const Woods = preload("res://world/whisperwood_view.gd")
 var sky := SkyDriver.new()
 var ambience := preload("res://world/sky/ambience.gd").new()
+var day_music := preload("res://world/sky/day_music.gd").new()
 var life := preload("res://world/sky/ambient_life.gd").new()
 const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
@@ -65,8 +67,6 @@ var tracker_open := true
 var fire: Node3D
 var _night_env: Environment
 var _sun: DirectionalLight3D
-var _last_song := ""
-var _pose_play := false
 var _skip_physics := -1
 
 func set_stage(world: Node3D) -> void:
@@ -131,6 +131,7 @@ func set_stage(world: Node3D) -> void:
 	add_child(sky)
 	sky.setup(_night_env,_sun)
 	add_child(ambience)
+	add_child(day_music)
 	add_child(life)
 	NetTransport.evening_changed.connect(changed)
 	refresh()
@@ -652,11 +653,9 @@ func _process(delta: float) -> void:
 	# A16: after the welcome the band plays on Hearth nights, not all day.
 	var gathered := Nights.gather(state.town,clock) >= 1.0
 	band.update(state.flags if gathered else {},clock)
-	if band.active != _last_song or (not arriving and not _pose_play and band.active != ""):
-		_last_song = band.active
-		_pose_play = true
-		bramble.playing = _last_song != ""
-		clem.playing = _last_song == "two_old_friends"
+	bramble.follow_band(band, arriving)
+	if clem.model:
+		clem.follow_band(band, arriving)
 	if state.flags.has("wagon_arrived") and (arriving or not wagon_parked):
 		_cinema(maxf(0.0,clock-float(state.flags.wagon_arrived)))
 	if morning and NetTransport.welcome_active() and not morning.skipped and not morning.watching:
@@ -674,6 +673,7 @@ func _process(delta: float) -> void:
 		zones.reveal(morning.survey.visible)
 		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
+	band.sync_dancers(welcome_live or arriving or talk.active)
 	_lock_for_scene(welcome_live or (arriving and watch))
 	bubble_time -= delta
 	if bubble_time <= 0:
@@ -764,10 +764,19 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 		target = SkyDriver.night_look(clock)
 	else:
 		target = SkyDriver.dusk_look()
+	var me := get_tree().get_first_node_in_group("local_player") as Node3D
+	var at := me.global_position if me else Vector3.ZERO
+	Woods.shade(target,at,sky.clear_fog_begin)
 	sky.apply(target,delta,clock)
 	ambience.set_night(float(sky.current.get("night",0.0)))
-	var me := get_tree().get_first_node_in_group("local_player") as Node3D
-	life.update(me.global_position if me else Vector3.ZERO,float(sky.current.get("night",0.0)))
+	var day_t := -1.0
+	if state.get("town",{}).get("welcomed",false):
+		var since := fposmod(clock-float(state.town.start),SkyDriver.CYCLE)
+		day_t = since if since < day_music.DAY else -1.0
+	var in_woods := me != null and Woods.Areas.inside(at)
+	var focused: bool = talk.active or (morning != null and morning.watching)
+	day_music.update(day_t,float(sky.current.get("night",0.0)),in_woods,focused,delta)
+	life.update(at,float(sky.current.get("night",0.0)))
 
 ## A19: while a story scene plays, the local player stands still and watches.
 func _lock_for_scene(on: bool) -> void:

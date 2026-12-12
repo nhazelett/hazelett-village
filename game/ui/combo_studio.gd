@@ -355,6 +355,7 @@ func _play(speed: float) -> void:
 	if not settler or not settler.combo:
 		status.text = "Your character isn't in the world yet."
 		return
+	settler.combo.body_travel = false
 	settler.combo.play(combos[current], speed)
 	await get_tree().create_timer(ComboPose.length_of(combos[current]) / maxf(speed, 0.05) + 0.6).timeout
 	if visible and not settler.combo.playing:
@@ -366,6 +367,7 @@ func _hold_beat() -> void:
 		return
 	var settler := _settler()
 	if settler and settler.combo and not settler.combo.playing:
+		settler.combo.body_travel = false
 		settler.combo.hold(combos[current], float(_beats_of()[beat].at))
 
 

@@ -77,6 +77,32 @@ static func mask(claims: Dictionary, yards := {}) -> Image:
 				image.fill_rect(pixels,Color.BLACK)
 	return image
 
+# The survey lane is independent of the existing east wagon track.
+# A circular turn and eased return take the first family's road west of the bed.
+static func approach(yards: Dictionary) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var bend := false
+	for parts: Array in yards.values():
+		for edges: Array in parts:
+			if rect(edges).intersects(Rect2(-4,5,8,27)):
+				bend = true
+	if not bend:
+		return points
+	for i in 24:
+		var z := float(i*2)
+		var x := -9.0
+		if z < 16:
+			var radius := (16.0*16+81)/18.0
+			x += radius - sqrt(radius*radius - pow(16-z,2))
+		elif z > 16:
+			x += 9.0*smoothstep(16,44,z)
+		points.append(Vector2(x,z))
+	return points
+
 static func paint(material: ShaderMaterial, claims: Dictionary, yards := {}) -> void:
+	var lane := approach(yards)
+	material.set_shader_parameter("old_lane",not lane.is_empty())
+	lane.resize(24)
+	material.set_shader_parameter("lane_points",lane)
 	material.set_shader_parameter("reserve_map",ImageTexture.create_from_image(mask(claims,yards)))
 	material.set_shader_parameter("reserve_uv",Vector4(ORIGIN.x,ORIGIN.y,float(PIXELS)/SIZE.x,float(PIXELS)/SIZE.y))

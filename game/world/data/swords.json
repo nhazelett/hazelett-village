@@ -1,0 +1,291 @@
+{
+ "_about": "Sword quality tiers (Nick made them in Meshy 3D Agent, 2026-12-11/12). Smith quality tiers, never level locks (bible). Each row is a feel.json tools.sword spec plus 'reach' (multiplier on the sword's hit range vs the level 1 blade). 100+ are the long blades. Equipping, drops and smithing come later. 'cuts' (mesh units along the blade axis, tip end first): tip, blade|guard, guard|grip, grip|pommel, end. world/sword_forge.gd cuts a sword into blade, guard, grip and pommel at these heights so parts from any swords can be mixed (bible: take swords apart at the Blacksmith).",
+ "tiers": [
+  {
+   "tier": 1,
+   "name": "Beginner sword",
+   "model": "res://art/meshy/weapons/sword_l1.glb",
+   "axis": "y",
+   "length": 0.95,
+   "head": -1,
+   "grip": 0.15,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.0,
+   "meshy": {
+    "agent": "d8f2cb0b-c8e2-4a14-88c0-d1978e2ef469",
+    "remesh": "01a2687c-f874-70fd-86cc-07ed31fe9489"
+   },
+   "cuts": [
+    -0.952,
+    0.3804,
+    0.4755,
+    0.8562,
+    0.9514
+   ]
+  },
+  {
+   "tier": 5,
+   "name": "Adventurer sword",
+   "model": "res://art/meshy/weapons/sword_l5.glb",
+   "axis": "y",
+   "length": 1.0,
+   "head": -1,
+   "grip": 0.17,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.05,
+   "meshy": {
+    "agent": "bbb9b3af-0dda-4bb4-99be-df4f51f7c63b",
+    "remesh": "01a268af-339b-728f-87f9-0aee34bcae05"
+   },
+   "cuts": [
+    -0.9524,
+    0.3324,
+    0.4514,
+    0.8511,
+    0.9511
+   ]
+  },
+  {
+   "tier": 10,
+   "name": "Knight sword",
+   "model": "res://art/meshy/weapons/sword_l10.glb",
+   "axis": "y",
+   "length": 1.0,
+   "head": -1,
+   "grip": 0.14,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.05,
+   "meshy": {
+    "agent": "1978c8d2-ba87-4d3f-9c1e-4b0e82d1895f",
+    "remesh": "01a268af-34d6-722d-b9cc-559034012f34"
+   },
+   "cuts": [
+    -0.9519,
+    0.3578,
+    0.5245,
+    0.8674,
+    0.9532
+   ]
+  },
+  {
+   "tier": 20,
+   "name": "Draconic sword",
+   "model": "res://art/meshy/weapons/sword_l20.glb",
+   "axis": "y",
+   "length": 1.05,
+   "head": -1,
+   "grip": 0.21,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.11,
+   "meshy": {
+    "agent": "d05ffc0f-06a8-4636-a597-8847c9cf178b",
+    "remesh": "01a268af-361b-7345-8fb9-23c865a15711"
+   },
+   "cuts": [
+    -0.951,
+    0.1905,
+    0.4996,
+    0.8611,
+    0.9515
+   ]
+  },
+  {
+   "tier": 25,
+   "name": "Astral sword",
+   "model": "res://art/meshy/weapons/sword_l25.glb",
+   "axis": "y",
+   "length": 1.05,
+   "head": -1,
+   "grip": 0.19,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.11,
+   "meshy": {
+    "agent": "21a84a09-0b9b-4fdc-9c87-0b58c9d695d7",
+    "remesh": "01a268af-3758-7329-8465-054ff4ea6bb9"
+   },
+   "cuts": [
+    -0.9529,
+    0.1425,
+    0.4521,
+    0.8522,
+    0.9522
+   ]
+  },
+  {
+   "tier": 35,
+   "name": "Void dreadblade",
+   "model": "res://art/meshy/weapons/sword_l35.glb",
+   "axis": "y",
+   "length": 1.1,
+   "head": -1,
+   "grip": 0.21,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.16,
+   "meshy": {
+    "agent": "341a2f0f-1e33-4d14-b37a-12a1d8ea3082",
+    "remesh": "01a268af-38a0-7396-8b0a-ae305625c4b1"
+   },
+   "cuts": [
+    -0.9515,
+    -0.0218,
+    0.4788,
+    0.8603,
+    0.9556
+   ]
+  },
+  {
+   "tier": 45,
+   "name": "Holy sword",
+   "model": "res://art/meshy/weapons/sword_l45.glb",
+   "axis": "y",
+   "length": 1.1,
+   "head": -1,
+   "grip": 0.17,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.16,
+   "meshy": {
+    "agent": "3a737b36-e1fd-4410-bf75-1fb150861177",
+    "remesh": "01a268af-39c9-7089-9caf-3e812e6c2b8c"
+   },
+   "cuts": [
+    -0.9514,
+    0.1206,
+    0.6209,
+    0.8877,
+    0.9544
+   ]
+  },
+  {
+   "tier": 50,
+   "name": "Godforged sword",
+   "model": "res://art/meshy/weapons/sword_l50.glb",
+   "axis": "y",
+   "length": 1.15,
+   "head": -1,
+   "grip": 0.19,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.21,
+   "meshy": {
+    "agent": "64c8903b-d303-47a8-8c59-bebc7c8ef882",
+    "remesh": "01a268af-3b35-7365-8a90-b7ea583f14cb"
+   },
+   "cuts": [
+    -0.9497,
+    0.1914,
+    0.334,
+    0.8284,
+    0.952
+   ]
+  },
+  {
+   "tier": 75,
+   "name": "Mythic sword",
+   "model": "res://art/meshy/weapons/sword_l75.glb",
+   "axis": "y",
+   "length": 1.15,
+   "head": -1,
+   "grip": 0.17,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.21,
+   "meshy": {
+    "agent": "70969d8e-6406-4ec4-8add-5b149bf79923",
+    "remesh": "01a268af-3c9c-7074-944e-d92083af63fb"
+   },
+   "cuts": [
+    -0.9517,
+    0.2367,
+    0.4981,
+    0.8594,
+    0.9497
+   ]
+  },
+  {
+   "tier": 100,
+   "name": "Transcendent long blade",
+   "model": "res://art/meshy/weapons/sword_l100.glb",
+   "axis": "y",
+   "length": 1.45,
+   "head": -1,
+   "grip": 0.17,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.53,
+   "meshy": {
+    "agent": "9523fb0e-4cd4-42c3-aaf8-2ec1a2ea5c80",
+    "remesh": "01a268af-3df5-7244-90bf-37f680f8e78d"
+   },
+   "cuts": [
+    -0.952,
+    0.3567,
+    0.4043,
+    0.8421,
+    0.9515
+   ]
+  },
+  {
+   "tier": 150,
+   "name": "Reality-cleaving long blade",
+   "model": "res://art/meshy/weapons/sword_l150.glb",
+   "axis": "y",
+   "length": 1.6,
+   "head": -1,
+   "grip": 0.16,
+   "turn": [
+    0,
+    0,
+    0
+   ],
+   "reach": 1.68,
+   "meshy": {
+    "agent": "e74b0f2a-b1ec-42b6-b14d-0cafe9ed32ee",
+    "remesh": "01a268af-3f3d-7168-a347-a655da18761e"
+   },
+   "cuts": [
+    -0.9515,
+    0.3343,
+    0.501,
+    0.8629,
+    0.9534
+   ]
+  }
+ ]
+}
