@@ -123,10 +123,12 @@ func busy(now: float) -> bool:
 
 
 ## Dodge, block and the next chained hit may cut in once the last hit of the
-## current move has landed.
+## current move has landed (or at the combo's own cancel_after).
 func can_cancel(now: float) -> bool:
 	if not busy(now):
 		return true
+	if combo.has("cancel_after"): # set by dragging the green edge in Combo Studio
+		return now >= started + float(combo.cancel_after)
 	var beats: Array = combo.get("beats", [])
 	var last_hit := 0.0
 	for beat: Dictionary in beats:
