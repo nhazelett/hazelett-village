@@ -14,6 +14,7 @@ extends RefCounted
 ## swings (two_hand_swing.gd, feel.json swings) timed by "seconds"/"hits".
 
 const ComboPose = preload("res://world/combo_pose.gd")
+const Feel = preload("res://world/feel.gd")
 const PATH := "res://world/data/moveset.json"
 
 static var _rules: Dictionary = {}
@@ -29,6 +30,7 @@ var _press_at := -1.0
 var _press_sprint := false
 var _heavy_fired := false
 var _queued := ""
+var _queue_until := -INF
 var _hit_index := 0 # next beat to check for a hit
 var _last_light := "" # the light that played last
 var _last_end := -INF # when the last move finished
@@ -47,6 +49,17 @@ static func combo_for(name: String) -> Dictionary:
 		for item: Dictionary in ComboPose.load_all():
 			_combos[str(item.get("name", ""))] = item
 	return _combos.get(name, {})
+
+
+static func punch() -> Dictionary:
+	var block := combo_for(slot("block"))
+	var item := combo_for(slot("parry")).duplicate()
+	if block.get("beats", []).is_empty() or item.get("beats", []).is_empty():
+		return {}
+	item["_from"] = block.beats[0].pose
+	item["_return"] = block.beats[0].pose
+	item["recover"] = 0.10
+	return item
 
 
 static func reload() -> void:
@@ -134,7 +147,13 @@ func can_cancel(now: float) -> bool:
 	for beat: Dictionary in beats:
 		if beat.get("hit", false):
 			last_hit = float(beat.at)
-	return now >= started + last_hit + 0.05
+	var delay := 0.05
+	if weapon == "sword":
+		var kind := str(stats(current).get("kind", ""))
+		if kind in ["light", "heavy"]:
+			delay = Feel.number("combat_flow", kind + "_cancel", 0.05)
+	# Studio cancel_after is an absolute offset from the start of this move.
+	return now >= started + maxf(last_hit, float(combo.get("cancel_after", last_hit + delay)))
 
 
 func open_window(kind: String, now: float) -> void:
@@ -207,6 +226,7 @@ func _request(name: String, now: float) -> String:
 	if can_cancel(now):
 		return begin(name, now)
 	_queued = name
+	_queue_until = now + maxf(0.3, Feel.number("combat_flow", "buffer", 0.35)) if weapon == "sword" else INF
 	return ""
 
 
@@ -214,6 +234,8 @@ func _request(name: String, now: float) -> String:
 func tick(now: float) -> String:
 	if current != "" and not busy(now):
 		_finish(now)
+	if now > _queue_until:
+		_queued = ""
 	if _queued != "" and can_cancel(now):
 		var name := _queued
 		_queued = ""
@@ -224,6 +246,7 @@ func tick(now: float) -> String:
 func begin(name: String, now: float) -> String:
 	if current != "":
 		_finish(now)
+	_queued = ""
 	combo = timing(name)
 	current = name
 	started = now
