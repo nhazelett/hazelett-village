@@ -314,7 +314,7 @@ func _start_host() -> void:
 	_log("Hosted on %s peer=1" % endpoint)
 	var key := str(steam_id) if online else "local-%d" % _slot
 	var slot := _online_slot(key, _slot) if online else _slot
-	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color)
+	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
 	hosted.emit()
 	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
 	var start: Vector3 = _bodies[SERVER].position
@@ -492,7 +492,7 @@ func _on_connected() -> void:
 	_links[SERVER] = LinkStats.new()
 	_log("Connected peer=%d host=1" % _local_peer)
 	_rpc_log("register_player", "send", SERVER)
-	register_player.rpc_id(SERVER, _slot, _display_name, Preferences.requested_color)
+	register_player.rpc_id(SERVER, _slot, _display_name, Preferences.requested_color, Preferences.join_look())
 
 
 func _on_peer_connected(id: int) -> void:
@@ -507,7 +507,7 @@ func _on_peer_connected(id: int) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func register_player(slot: int, display_name: String, preferred := 0) -> void:
+func register_player(slot: int, display_name: String, preferred := 0, appearance := {}) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	_rpc_log("register_player", "receive", sender)
 	if state != State.HOST or _bodies.has(sender):
@@ -533,7 +533,7 @@ func register_player(slot: int, display_name: String, preferred := 0) -> void:
 		registration_denied.rpc_id(sender, denial)
 		return
 	_links[sender] = LinkStats.new()
-	_spawn_player(sender, key, slot, display_name, preferred)
+	_spawn_player(sender, key, slot, display_name, preferred, appearance)
 	_rpc_log("registration_accepted", "send", sender)
 	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
 	combat.sync_peer(sender)
@@ -935,7 +935,7 @@ func _online_slot(key: String, default_slot := 0) -> int:
 
 
 signal card_changed(peer: int)
-const BodyShape = preload("res://characters/settler_body.gd")
+const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
 
 func _choose_color(preferred: int, except_peer: int, saved_color := 0) -> int:
@@ -947,7 +947,7 @@ func _choose_color(preferred: int, except_peer: int, saved_color := 0) -> int:
 		return saved_color
 	return Slots.available_color(preferred,taken)
 
-func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, preferred := 0) -> void:
+func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, preferred := 0, appearance := {}) -> void:
 	var label := display_name.strip_edges().replace("\n", " ").replace("\r", " ").left(24)
 	if label.is_empty():
 		label = "Player %d" % slot
@@ -961,7 +961,10 @@ func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, 
 	if preferred != 0 and saved.get("preferred", -1) != preferred:
 		previous = 0
 	var shade := _choose_color(wanted, id, previous)
-	var look := BodyShape.clean(saved.get("look",{}))
+	var source: Variant = appearance.get("value",{})
+	if appearance.get("requested",false)!=true and saved.has("look"):
+		source = saved.look
+	var look := BodyShape.clean(source)
 	_cards[id] = {"name":label,"shade":shade,"preferred":preferred,"look":look}
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
 	_motion[id].yaw = pose.w
@@ -987,7 +990,7 @@ func _change_card(peer: int,label: String,preferred: int,look := {}) -> void:
 	label = label.strip_edges().replace("\n"," ").replace("\r"," ").left(24)
 	if label.is_empty():
 		return
-	var shape := BodyShape.clean(_bodies[peer].look if look.is_empty() else look)
+	var shape := BodyShape.clean(_bodies[peer].look.merged(look,true))
 	var card := {"look":shape,"name":label,"shade":_choose_color(preferred,peer),"preferred":preferred}
 	_receive_card(peer,card)
 	for id: int in _links:
