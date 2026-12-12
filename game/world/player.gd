@@ -325,8 +325,14 @@ func _gather_input(interrupted: bool) -> void:
 			_next_target_scan = 0
 	elif gather_input.swing_due(gather_target, pressed, interrupted, now):
 		if not NetTransport.gather(gather_input.locked):
-			cancel_gather()
+			# The host also says no while the last swing is still recovering
+			# (and while stamina refills). That must not end a one-click chop:
+			# keep the lock and try again shortly. Only a first swing that is
+			# refused outright drops it.
+			if gather_input.refused():
+				cancel_gather()
 			return
+		gather_input.accepted()
 		if pressed:
 			performed.emit("gather_once" if interact else "gather_click")
 
