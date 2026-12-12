@@ -345,7 +345,22 @@ func _player_returned(_peer: int, id: String, _display_name: String) -> void:
 		notice.text = ""
 
 
+var fitting_room: Control
+
+func _close_room(look: Dictionary) -> void:
+	if not is_instance_valid(fitting_room):
+		return
+	fitting_room.queue_free()
+	fitting_room = null
+	var body := get_tree().get_first_node_in_group("local_player")
+	if not look.is_empty() and body:
+		var shade := NetTransport.Slots.color_index(body.color.to_html(false))
+		NetTransport.edit_card(body.player_name,shade,look)
+	_set_paused(false)
+
+
 func _show_menu(message: String) -> void:
+	_close_room({})
 	feel_lab.visible = false
 	combo_studio.toggle(false)
 	hint.persist()
@@ -382,6 +397,11 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and typing(get_viewport()):
 		# A text box (F8 report, chat, names) owns the keyboard: letters like
 		# T (tracker) and B (build) must reach it, not the game (Nick 2026-12-11).
+		return
+	if is_instance_valid(fitting_room):
+		if event.is_action_pressed("ui_cancel"):
+			_close_room({})
+			get_viewport().set_input_as_handled()
 		return
 	if panels.visible:
 		if event.is_action_pressed("ui_cancel"):
@@ -424,6 +444,12 @@ static func typing(viewport: Viewport) -> bool:
 
 
 func _combat_input(event: InputEvent, body) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F5:
+		_set_paused(true)
+		fitting_room = preload("res://ui/body_room.gd").new()
+		$Pause.add_child(fitting_room)
+		fitting_room.finished.connect(_close_room)
+		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F7 and Preferences.testing_enabled():
 		feel_lab.toggle()
 		return true

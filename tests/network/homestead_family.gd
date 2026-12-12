@@ -55,6 +55,25 @@ func apply(command: Dictionary) -> void:
 	var body = NetTransport._bodies[NetTransport._local_peer]
 	var extra := {}
 	match str(command.action):
+		"fitting_room":
+			if seat==1:
+				var key := InputEventKey.new()
+				key.physical_keycode = KEY_F5
+				key.pressed = true
+				$Session._input(key)
+				var room = $Session.fitting_room
+				if room:
+					room.select(2)
+					room.show_pose(6)
+					room.use.pressed.emit()
+					var site := NetTransport.evening.position_of("board")
+					if not site.is_empty():
+						var p := NetTransport.Evening.Home.point(site)+Vector3.UP*.9
+						extra["board"] = NetTransport.nearby_speaker(p+Vector3.RIGHT*.85)
+					extra["height"] = body.get_node("Settler").shape.height
+		"shapes":
+			for player in NetTransport._bodies.values():
+				extra[player.stable_id] = player.get_node("Settler").shape
 		"cards":
 			var roster := {}
 			for player in NetTransport._bodies.values():
@@ -63,7 +82,7 @@ func apply(command: Dictionary) -> void:
 		"edit_card":
 			if command.seat==seat:
 				Preferences.save_card(command.label,command.shade)
-				NetTransport.edit_card(command.label,command.shade)
+				NetTransport.edit_card(command.label,command.shade,command.get("look",{}))
 		"inspect":
 			var candidates := {}
 			for id: String in Town.plots(town):
