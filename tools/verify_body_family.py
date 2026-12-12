@@ -28,7 +28,8 @@ def run(session):
         if seat > 1:
             session.start(seat)
         look = dict(height=155 + 5*seat, build=20*seat - 90, belly=seat*12,
-                    shoulders=100 - 25*seat, frame=12*seat)
+                    shoulders=100 - 25*seat, frame=12*seat, face=seat%6, skin=seat,
+                    eyes=seat%6, brows=seat%4, hair_color=seat-1, beard_color=8-seat)
         session.step("edit_card", seat=seat, label=f"Camper {seat}", shade=seat,
                      look=dict(look, ignored="never replicate"))
         expected[f"local-{seat}"] = look

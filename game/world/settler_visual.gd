@@ -36,6 +36,8 @@ var _fall := &""
 const Body = preload("res://characters/settler_body.gd")
 var physique := Body.new()
 var shape := {}
+var appearance := {}
+var painted := false
 @onready var original_mesh: ArrayMesh = mesh.mesh
 var adapt: SkeletonModifier3D
 var swing: TwoHandSwing
@@ -68,10 +70,19 @@ func _ready() -> void:
 
 func set_shape(value: Dictionary) -> void:
 	var clean := Body.clean(value)
-	if shape == clean:
+	var style := preload("res://characters/appearance.gd").clean(value)
+	var paint := value.has("skin") or value.has("face")
+	if shape == clean and style==appearance and painted==paint:
+		return
+	var rebuild: bool = shape!=clean or appearance.get("face",-1)!=style.face or appearance.get("brows",-1)!=style.brows
+	appearance = style
+	painted = paint
+	if paint:
+		preload("res://characters/appearance.gd").apply(mesh,appearance)
+	if not rebuild:
 		return
 	shape = clean
-	physique.fit(mesh,original_mesh,shape)
+	physique.fit(mesh,original_mesh,shape,style.face,style.brows)
 	_standing_transform.basis = Basis.from_scale(Vector3.ONE * physique.size)
 	$Model.transform = _standing_transform
 	combo.base = _standing_transform
