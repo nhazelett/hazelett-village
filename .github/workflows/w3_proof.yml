@@ -1,0 +1,58 @@
+name: W3 capture
+on:
+  pull_request:
+    paths: ['tests/network/w3_proof.*','.github/workflows/w3_proof.yml']
+permissions:
+  contents: read
+
+jobs:
+  fitting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Render W3 in Godot
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p frames game/tests/network
+          cp tests/network/w3_proof.{gd,tscn} game/tests/network/
+          export XDG_DATA_HOME="$RUNNER_TEMP/porch"
+          export HV_PORCH="$GITHUB_WORKSPACE/frames"
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import > import.log 2>&1
+          if grep -E '^\s*(SCRIPT ERROR|ERROR):' import.log; then exit 1; fi
+          timeout 240 xvfb-run -a -s "-screen 0 2160x1280x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --resolution 1280x720 --path game res://tests/network/w3_proof.tscn \
+            -- --instance=1 --session=porch 2>&1 | tee frames/capture.log
+          grep -q 'CAPTURE OK' frames/capture.log
+          if grep -Eq 'SCRIPT ERROR|SHADER ERROR|^ERROR:' frames/capture.log; then exit 1; fi
+          python3 -m pip install pillow
+          python3 - <<'PY'
+          import base64,glob,io
+          from PIL import Image
+          for path in sorted(glob.glob('frames/*.png')):
+              im=Image.open(path).convert("RGB")
+              im.thumbnail((900,550))
+              buf=io.BytesIO()
+              im.save(buf,"JPEG",quality=86)
+              data=base64.b64encode(buf.getvalue()).decode()
+              for i in range(0,len(data),6000):
+                  print('PROOF',path,i,data[i:i+6000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: W3-proof
+          path: |
+            frames/
+            import.log
+

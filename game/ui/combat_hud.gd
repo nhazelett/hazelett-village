@@ -103,6 +103,11 @@ func _process(delta: float) -> void:
 	if own.downed:
 		held = "respawn"
 		words = "Hold R to respawn"
+		if combat.destinations().size()>1:
+			words += "   ·   ↑ ↓ / W S / wheel"
+			for index: int in combat.destinations():
+				var title: String = "Hearth" if index==0 else combat.Stones.rows[index-1].name
+				words += "\n"+("› " if index==combat.selected else "   ")+title
 		for peer: int in NetTransport._bodies:
 			if peer!=own.peer_id and not combat.is_down(peer):
 				words += "\nA friend can hold E to help you up"
@@ -116,6 +121,8 @@ func _process(delta: float) -> void:
 			words = "Press E to grab the red box!"
 		elif not combat.nearby_bag(own).is_empty():
 			words = "Press E to recover your satchel"
+		elif combat.nearby_stone(own)!="":
+			words = "Press E to light the waystone"
 		elif not NetTransport.critters.nearby_loot(own.position).is_empty():
 			words = "Press E to collect critter loot"
 	help.text = words
