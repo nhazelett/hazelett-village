@@ -49,6 +49,8 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 		_label_layers[label] = label.layers
 		label.layers = 0
 	_watching = true
+	# A live flight must not drift through an older, unrelated recording.
+	NetTransport.whales.watching = true
 	for key: String in clip.people:
 		var echo := Echo.new()
 		add_child(echo)
@@ -60,7 +62,6 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 			_crossing = event.flight_time - event.t
 			whales = Pair.new()
 			add_child(whales)
-			NetTransport.whales.watching = true
 			break
 		if event.verb == "hearth_song":
 			_song_at = event.t
@@ -84,7 +85,7 @@ func finish() -> void:
 	_watching = false
 	if whales:
 		whales.fly(-1.0, false)
-		NetTransport.whales.watching = false
+	NetTransport.whales.watching = false
 	if duet:
 		duet.finish()
 	for label in _label_layers:

@@ -30,6 +30,7 @@ static func place(seconds: float, young: bool) -> Vector3:
 		rise += 6.0 * catch_up + 8.0 * _bell((seconds - 55.5) / 4.7)
 		rise += 1.35 * sin(t * 0.71)
 		var side := 9.0 + 8.0 * _bell((seconds - 47.0) / 12.0)
+		side += 2.5 * _bell((seconds - 38.0) / 4.0)
 		# Swing wide on the climb to clear the mother's outstretched fin.
 		side += 7.0 * _bell((seconds - 63.0) / 6.0)
 		pos += Vector3(behind, rise, side)

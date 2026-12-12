@@ -1,13 +1,13 @@
 extends Node3D
 ## Offline review using the game's models, shader, sky and absolute clock.
 const Pair = preload("res://wonders/whale_pair.gd")
-const Sky = preload("res://world/sky/sky_driver.gd")
+const SkyDriver = preload("res://world/sky/sky_driver.gd")
 const FPS := 24
 const START := 26.0
 var rig := Camera3D.new()
 var whales := Pair.new()
-var clouds := Sky.Dressing.new()
-var sky := Sky.new()
+var clouds := SkyDriver.Dressing.new()
+var sky := SkyDriver.new()
 
 
 func _ready() -> void:
@@ -49,7 +49,7 @@ func _ready() -> void:
 
 func shot(t: float) -> void:
 	clouds.drift.rotation.y = t * .0035
-	sky.apply(Sky.look(105.0 + t), -1.0, t)
+	sky.apply(SkyDriver.look(105.0 + t), -1.0, t)
 	whales.fly(t, false)
 	var a := whales.mother.position
 	var b := whales.calf.position

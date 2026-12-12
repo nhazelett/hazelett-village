@@ -14,9 +14,9 @@ func test_passages_only_in_daylight_with_quiet_days_and_no_intro() -> void:
 	var last := 0.0
 	for block in 50:
 		var at := SkyWhales.passage(town.start, block)
-		var hour := fposmod(at - town.start, SkyWhales.Sky.CYCLE)
+		var hour := fposmod(at - town.start, SkyWhales.SkyDriver.CYCLE)
 		assert_true(hour > 45.0 and hour + Flight.DURATION < 240.0)
-		assert_gt(at - last, SkyWhales.Sky.CYCLE)
+		assert_gt(at - last, SkyWhales.SkyDriver.CYCLE)
 		assert_eq(SkyWhales.phase(town, at - 0.01), -1.0)
 		assert_almost_eq(SkyWhales.phase(town, at + 37.0), 37.0, 0.0001)
 		assert_eq(SkyWhales.phase(town, at + Flight.DURATION + 0.01), -1.0)

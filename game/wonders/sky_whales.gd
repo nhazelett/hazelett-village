@@ -3,10 +3,11 @@ extends Node3D
 ## guests see the same family without streaming movement or saving a timer.
 const Flight = preload("res://wonders/whale_flight.gd")
 const Pair = preload("res://wonders/whale_pair.gd")
-const Sky = preload("res://world/sky/sky_driver.gd")
+const SkyDriver = preload("res://world/sky/sky_driver.gd")
 const DAYS := 5
 const DWELL := 1.25
 const RANGE := 165.0
+const CLOUD_BASE := 54.0
 const MEMORY := "wonder-sky_whales"
 var net
 var pair: Pair
@@ -24,14 +25,14 @@ static func passage(start: float, block: int) -> float:
 	var seed_ms := roundi(start * 1000.0)
 	var h := ("%d/whales/%d" % [seed_ms, block]).hash()
 	var day := block * DAYS + 1 + h % 3
-	return start + day * Sky.CYCLE + 83.0 + float((h >> 8) % 18)
+	return start + day * SkyDriver.CYCLE + 83.0 + float((h >> 8) % 18)
 
 
 static func phase(town: Dictionary, now: float) -> float:
 	if not town.get("welcomed", false):
 		return -1.0
 	var start := float(town.start)
-	var block := floori((now - start) / (DAYS * Sky.CYCLE))
+	var block := floori((now - start) / (DAYS * SkyDriver.CYCLE))
 	if block < 0:
 		return -1.0
 	var t := now - passage(start, block)
@@ -124,6 +125,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _in_view(camera: Camera3D, at: Vector3) -> bool:
+	# The decorative clouds have no collider. Wait until the whales have
+	# cleared their underside before counting a glimpse in the open sky.
+	if at.y >= CLOUD_BASE:
+		return false
 	var eye := camera.get_camera_transform()
 	var sight := at - eye.origin
 	if sight.length() > RANGE or -eye.basis.z.dot(sight.normalized()) < 0.91:
@@ -154,7 +159,9 @@ func _witness(peer: int) -> void:
 		return
 	var body = net._bodies[peer]
 	var p: Vector3 = body.position if peer == 1 else net._motion[peer].position
-	if minf(p.distance_to(Flight.place(t, false)), p.distance_to(Flight.place(t, true))) > RANGE + 8.0:
+	var a := Flight.place(t, false)
+	var b := Flight.place(t, true)
+	if minf(a.y, b.y) >= CLOUD_BASE + 2.0 or minf(p.distance_to(a), p.distance_to(b)) > RANGE + 8.0:
 		return
 	net._world.events.append(body.stable_id, "wonder_witnessed", "sky_whales",
 		[p.x, p.y, p.z], {"flight_time":t})

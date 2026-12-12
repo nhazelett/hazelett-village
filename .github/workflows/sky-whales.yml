@@ -39,6 +39,23 @@ jobs:
             -- --instance=1 --session=flight 2>&1 | tee proof/camera.log
           grep -q WHALE_CAPTURE_OK proof/camera.log
           if grep -Eq '^\s*(SHADER ERROR|SCRIPT ERROR|ERROR):' proof/camera.log; then exit 1; fi
+      - name: Render the flight in the valley sky
+        if: ${{ !cancelled() }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export WHALE_REEL="$RUNNER_TEMP/flight"
+          mkdir -p "$WHALE_REEL"
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --windowed --resolution 1280x720 --audio-driver Dummy --path game res://tests/network/whale_reel.tscn \
+            -- --instance=1 --session=flight 2>&1 | tee proof/flight.log
+          grep -q FLIGHT_OK proof/flight.log
+          if grep -Eq '^\s*(SHADER ERROR|SCRIPT ERROR|ERROR):' proof/flight.log; then exit 1; fi
+      - name: Add the original calls
+        if: ${{ !cancelled() }}
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python3 tools/whale_reel.py "$RUNNER_TEMP/flight" proof/Sky-Whales.mp4
       - name: Inspect process logs on failure
         if: failure()
         run: |
