@@ -38,6 +38,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| Area music: 4-track Whisperwood rotation + daytime valley music with the dusk handoff to the band | v0.6.17 | #111 |
 | W2 Whisperwood, the place: darker cooler woods, resident encounters, gold and red warnings | v0.6.16 | #81 |
 | Sword tiers 1-150 imported + smithing parts (take apart, forge your own mix) | v0.6.15 | #109 |
 | C4b sword and shield on the buttons: combo, parry, lock-on, dodge, level 1 Meshy sword | v0.6.14 | #86 |
