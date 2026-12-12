@@ -4,7 +4,7 @@ const SKIN := ["ffdfc1","f3c6a5","e7af86","d89b74","c18662","ab6e50","90563e","7
 const HAIR := ["302522","674333","97532e","ab6946","cb9c60","efd08f","968a7e","ddd5ca"]
 const EYES := ["60381a","81623c","637e48","427c96","84979e","342725"]
 const FACES := ["Classic","Round","Angular","Freckled","Weathered","Soft"]
-const BROWS := ["Natural","Straight","Arched","Full"]
+const BROWS := ["Natural","Straight","Arched","Full","Thin","Thin arched"]
 const OPTIONS := {"skin":SKIN,"face":FACES,"eyes":EYES,"brows":BROWS,"hair_color":HAIR,"beard_color":HAIR}
 const BASE := {"skin":2,"face":0,"eyes":0,"brows":0,"hair_color":1,"beard_color":1}
 

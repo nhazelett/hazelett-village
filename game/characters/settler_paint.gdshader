@@ -4,6 +4,7 @@ uniform sampler2D paint : source_color, filter_linear_mipmap;
 uniform vec3 pigment : source_color;
 uniform int region;
 uniform int style;
+uniform float frame;
 
 float line(vec2 p, vec2 center, vec2 radii) {
 	return 1.0 - smoothstep(.65, 1.0, length((p-center)/radii));
@@ -21,6 +22,19 @@ void fragment() {
 		if (region == 1 && UV2.y>1.5) {
 			vec2 p = vec2(abs(UV2.x), UV2.y-1.70);
 			float cheek = line(p,vec2(.043,-.035),vec2(.027,.019));
+			// Projection follows the authored skin as the face deforms.
+			// Feather the jaw tint, preserve the painted mouth and add a
+			// narrow upper lid just above the visible eye opening.
+			float lower = smoothstep(.012,.045,-p.y)*(1.-smoothstep(.098,.13,-p.y))*(1.-smoothstep(.061,.082,p.x));
+			float lips = line(p,vec2(.0,-.077),vec2(.024,.007));
+			float fade = frame*lower*(1.-lips)*.45;
+			color = mix(color,pigment*.87,fade);
+			color = mix(color,color*vec3(1.16,.74,.76),frame*lips*.43);
+			color *= vec3(1.+.03*frame*cheek,1.,1.);
+			float u = (p.x-.032)/.018;
+			float lid = .004-.007*u*u+.001*u;
+			float ink = (1.-smoothstep(.0007,.0026,abs(p.y-lid)))*(1.-smoothstep(.75,1.08,abs(u)));
+			color *= 1.-ink*frame*.78;
 			if (style == 3) {
 				float speck = fract(sin(dot(floor(UV2*419.), vec2(41.5,33.7)))*718.13);
 				vec2 dot_center = fract(UV2*419.)-.5;

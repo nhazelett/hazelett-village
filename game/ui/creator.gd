@@ -206,8 +206,29 @@ func _turn(amount: float) -> void:
 func _frame() -> void:
 	if not model:
 		return
-	camera.size = maxf(.64,.68*stage.size.y/maxf(1,stage.size.x)) if zoom else maxf(2.27,1.36*stage.size.y/maxf(1,stage.size.x))
-	camera.position = Vector3(0,1.58*model.actor.physique.size if zoom else 1.,6.)
+	# Work in the preview's own space. Include the whole crown and brim
+	# through a full turn, independent of the angle when Zoom was clicked.
+	var sk: Skeleton3D = model.sk
+	var scale_y: float = model.actor.physique.size
+	var head := sk.get_bone_global_pose(sk.find_bone("Head"))
+	var top := head.origin.y+.26
+	var bottom := head.origin.y-.178
+	var radius := .148
+	var socket := sk.get_node_or_null("Headwear") as Node3D
+	if socket:
+		for part: MeshInstance3D in socket.find_children("*","MeshInstance3D",true,false):
+			var local := socket.global_transform.affine_inverse()*part.global_transform
+			var bounds := part.get_aabb()
+			for corner in 8:
+				var point := head*(local*bounds.get_endpoint(corner))
+				top = maxf(top,point.y)
+				bottom = minf(bottom,point.y-.025)
+				radius = maxf(radius,Vector2(point.x,point.z).length())
+	var low := bottom*scale_y if zoom else -.075
+	var high := top*scale_y+.05
+	var width := (radius+.027)*2.*scale_y if zoom else 1.36
+	camera.size = maxf(high-low,width*stage.size.y/maxf(1.,stage.size.x))
+	camera.position = Vector3(0,(low+high)*.5,6.)
 
 
 func randomize_look() -> void:
@@ -223,11 +244,11 @@ func randomize_look() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not model:
 		return
+	var reframe := dirty
 	if dirty:
 		model.actor.set_shape(look)
 		model.actor.tint_clothing(preload("res://network/player_slots.gd").color_for(shade))
 		dirty = false
-		_frame()
 	idle += delta
 	model.sk.reset_bone_poses()
 	var anim: AnimationPlayer = model.actor.animation
@@ -235,3 +256,5 @@ func _process(delta: float) -> void:
 		anim.play(&"Idle",0.)
 	anim.seek(fmod(idle,anim.current_animation_length),true)
 	model.actor.adapt.apply()
+	if reframe:
+		_frame()

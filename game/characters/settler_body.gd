@@ -55,7 +55,7 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary,face_set := 
 		if surface=="Face":
 			var projection := PackedVector2Array()
 			for point in vertices:
-				projection.append(Vector2(point.x,point.y) if point.z>.018 else Vector2(-1,-1))
+				projection.append(Vector2(point.x,point.y) if point.z>.018 else Vector2(point.x,1.5))
 			arrays[Mesh.ARRAY_TEX_UV2] = projection
 		if surface=="Hair":
 			# Quaternius groups the eyebrows with the scalp. Mark their
@@ -63,18 +63,24 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary,face_set := 
 			var mask := PackedVector2Array()
 			for j in vertices.size():
 				var p := vertices[j]
-				var brow := p.z>.035 and p.y<1.74 and absf(p.x)<.067
+				var brow := p.z>.051 and p.y<1.74 and absf(p.x)<.067
 				mask.append(Vector2.ONE if brow else Vector2.ZERO)
-				if brow and brows:
+				if brow and p.y>=1.705 and (brows!=0 or frame>0.):
 					var t := clampf((absf(p.x)-.01)/.046,0.,1.)
 					var center := 1.707+.016*t
 					var offset := p.y-center
-					if brows==1:
+					if brows==0:
+						p.y = center+offset*(1.-.38*frame)+.008*frame
+					elif brows==1:
 						p.y = 1.712+offset*.74
 					elif brows==2:
 						p.y = 1.712+offset*.65+.011*sin(PI*t)
-					else:
+					elif brows==3:
 						p.y = center+offset*1.25+.003
+					else:
+						var arch := .009 if brows==5 else .004
+						p.y = 1.716+.004*t+arch*sin(PI*t)+.39*offset
+					p.z -= frame*.003
 					vertices[j] = p
 			arrays[Mesh.ARRAY_TEX_UV2] = mask
 			arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -82,7 +88,7 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary,face_set := 
 			for j in vertices.size():
 				vertices[j] = _shape(vertices[j], surface)
 			arrays[Mesh.ARRAY_VERTEX] = vertices
-			if surface == "Tunic" or surface == "LeatherAndLinen":
+			if surface == "Tunic" or surface == "LeatherAndLinen" or (surface=="Face" and frame>0.):
 				_relight(arrays)
 		fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		fitted.surface_set_material(i, source.surface_get_material(i))
@@ -124,8 +130,8 @@ func _shape(p: Vector3, surface: String) -> Vector3:
 		p.x *= lerpf(.56,1.,collar)
 		p.z = -.04 + (p.z+.04)*lerpf(.55,1.,collar)
 		var jaw := smoothstep(1.56,1.605,y) * (1.0-smoothstep(1.61,1.69,y))
-		var neck := 1.-smoothstep(1.575,1.605,y)
-		p.x *= 1.0 + jaw * (.14*build - .23*frame) - .23*frame*neck
+		var neck := (1.-smoothstep(1.555,1.58,y))*(1.-smoothstep(.02,.05,p.z))
+		p.x *= 1.0 + jaw * (.14*build - .16*frame) - .21*frame*neck
 		p.z -= (p.z+.038)*.2*frame*neck
 		p.y += .009*frame*jaw
 		var brow := smoothstep(1.7,1.718,y)*(1.-smoothstep(1.72,1.742,y))*smoothstep(.048,.073,p.z)
@@ -134,8 +140,17 @@ func _shape(p: Vector3, surface: String) -> Vector3:
 		var cheek := smoothstep(1.585,1.649,y)*(1.-smoothstep(1.65,1.704,y))
 		var nose := (1.-smoothstep(.008,.025,x))*smoothstep(.061,.09,p.z)
 		p.x *= 1.+cheek*float([0.,.14,-.08,.065,-.025,.04][face])+jaw*float([0.,.07,.12,-.06,.09,-.21][face])
-		p.z -= .009*frame*jaw
+		p.z -= .007*frame*jaw
 		p.z += nose*cheek*float([0.,-.007,.01,-.004,.013,-.009][face])
+		# Leave temples, ears and eye sockets intact. Vary chin, cheeks
+		# and nose continuously so changing Frame keeps the chosen face.
+		var softness := frame*float([.92,1.,.79,1.,.87,1.][face])
+		var chin := (1.-smoothstep(1.585,1.62,y))*smoothstep(.015,.058,p.z)
+		var bridge := smoothstep(1.633,1.652,y)*(1.-smoothstep(1.66,1.689,y))
+		var lip := smoothstep(1.606,1.619,y)*(1.-smoothstep(1.628,1.636,y))*(1.-smoothstep(.012,.029,x))*smoothstep(.069,.086,p.z)
+		p.x *= 1.-softness*(.03*chin+.04*neck+.14*nose*bridge)
+		p.z += softness*(.004*lip-.010*nose*bridge-.002*brow)
+		p.y += softness*(.012*chin+.12*(y-1.623)*lip)
 		return p
 	var sleeve := smoothstep(.155,.265,x) * smoothstep(1.23,1.34,y)
 	if surface == "Arms":

@@ -236,4 +236,5 @@ static func paint_settler(view: MeshInstance3D, look: Dictionary, skin: Color, h
 		paint.set_shader_parameter("region",region)
 		paint.set_shader_parameter("pigment",eye if region==2 else skin)
 		paint.set_shader_parameter("style",look.face)
+		paint.set_shader_parameter("frame",look.frame*.01)
 		view.set_surface_override_material(i,paint)
