@@ -7,7 +7,7 @@ const Gathering = preload("res://world/gathering.gd")
 const Store = preload("res://persistence/world_save.gd")
 var world: Registry
 var harvest: Gathering
-var origin := Vector3(38, 0, 10)
+var origin := Vector3(-48, 0, 32)
 
 func before_each() -> void:
 	world = Registry.new()
@@ -76,9 +76,9 @@ func test_rotated_sockets_and_clearance_in_a_two_floor_cabin() -> void:
 	assert_eq(Rules.point(Rules.snap("floor", p + Vector3.LEFT, 0, tile)), p + 2 * Vector3.LEFT)
 
 func test_whole_footprint_zones_budget_overlap_and_players() -> void:
-	for blocked: Vector3 in [Vector3(64, 0, 0), Vector3.ZERO, Vector3(42, 0, -10)]:
+	for blocked: Vector3 in [Vector3(8, 0, 60), Vector3.ZERO, Vector3(42, 0, -10)]:
 		var plan := Rules.snap("floor", blocked, 0, {})
-		assert_eq(Rules.validate(plan, world, harvest, blocked, []),"Build in the village" if blocked.x == 64 else "Reserved for the town")
+		assert_eq(Rules.validate(plan, world, harvest, blocked, []),Rules.Zones.RESERVED)
 	var plan := Rules.snap("wall", origin, 0, {})
 	assert_eq(Rules.validate(plan, world, harvest, origin, [Rules.point(plan) + Vector3.UP]),"Player in the way")
 	assert_eq(Rules.validate(plan, world, harvest, origin + Vector3.RIGHT * 14, []),"Move closer")
@@ -94,9 +94,11 @@ func test_saved_open_door_and_floating_upper_floor_refund_after_restart() -> voi
 	var folder := ProjectSettings.globalize_path("user://build-%d"%Time.get_ticks_usec())
 	var store := Store.new(folder)
 	assert_true(store.open_world())
-	var floor_plan := Rules.snap("floor", origin, 0, {})
+	# Retain the original saved coordinates to exercise exact JSON round trips.
+	var saved_origin := Vector3(38,0,10)
+	var floor_plan := Rules.snap("floor", saved_origin, 0, {})
 	var floor_record := placed(floor_plan,"lower")
-	var frame := placed(Rules.snap("doorway", origin + Vector3.BACK, 0, floor_record),"frame")
+	var frame := placed(Rules.snap("doorway", saved_origin + Vector3.BACK, 0, floor_record),"frame")
 	var door := placed(Rules.snap("door", Rules.point(frame), 0, frame),"door")
 	var upper := placed(Rules.snap("floor", Rules.point(frame) + Vector3.UP * Rules.STORY, 0, frame),"upper")
 	world.apply_event(world.event_for("local-2","door", {"op":"change","fields":{"open":true}}))
@@ -303,3 +305,51 @@ func test_flat_roof_wall_pillar_and_adjoining_edge_keep_tile_and_height() -> voi
 		var next := Rules.snap("flat_roof",center+Vector3.RIGHT*.99,turn,first,world)
 		assert_eq(Rules.point(next),center+Vector3.RIGHT*2)
 		assert_eq(Rules.validate(next,world,harvest,origin,[]),"")
+
+func test_pre_reserve_cabin_owner_can_extend_after_load_without_growing_the_exception() -> void:
+	var folder := "user://old-cabin-%d"%Time.get_ticks_usec()
+	var save := Store.new(folder)
+	assert_true(save.open_world())
+	var p := Vector3(6,0,14)
+	var tile := placed(Rules.snap("floor",p,0,{}),"cabin")
+	placed(Rules.snap("wall",p+Vector3.BACK,0,tile),"old-wall")
+	placed(Rules.snap("flat_roof",Rules.point(world.objects["old-wall"])+Vector3.UP*Rules.STORY,0,world.objects["old-wall"]),"roof")
+	var wall := Rules.snap("wall",p+Vector3.FORWARD,0,tile)
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"local-2"),Rules.Zones.RESERVED)
+	save.evening.data.town.erase("legacy_yards")
+	save.object_changes = world.changes
+	assert_true(save.save("pre-reserve"))
+	save.events.close()
+	save = Store.new(folder)
+	assert_true(save.open_world())
+	world = Registry.new()
+	assert_true(world.load_layers())
+	assert_true(world.restore(save.object_changes))
+	world.town = save.evening.data.town
+	var original: Dictionary = world.town.legacy_yards.duplicate(true)
+	assert_true(original.has("local-2"))
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"guest"),Rules.Zones.RESERVED)
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"local-2"),"")
+	harvest.stockpile.wood = 0
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"local-2"),"Need more wood")
+	harvest.stockpile.wood = 10
+	placed(wall,"extension")
+	var far := Rules.snap("floor",Vector3(6,0,7),0,{})
+	assert_eq(Rules.validate(far,world,harvest,p,[],false,"local-2"),Rules.Zones.RESERVED)
+	save.object_changes = world.changes
+	assert_true(save.save("extension"))
+	save.events.close()
+	save = Store.new(folder)
+	assert_true(save.open_world())
+	assert_true(save.object_changes.has("extension"))
+	# JSON round trips store doubles. Compare the actual in-game rectangles.
+	var saved: Dictionary = save.evening.data.town.legacy_yards
+	assert_eq(saved.keys(),original.keys())
+	for owner: String in original:
+		assert_eq(saved[owner].size(),original[owner].size())
+		for i in original[owner].size():
+			assert_eq(Rules.Zones.rect(saved[owner][i]),Rules.Zones.rect(original[owner][i]))
+	save.events.close()
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)

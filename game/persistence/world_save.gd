@@ -146,6 +146,11 @@ func _read(path: String) -> Dictionary:
 		return result
 	if int(version)<13:
 		Evening.Morning.grow_claims(data.missions.town)
+	# Before schema 10 migrate() makes a new town for a pre-existing world.
+	# Later saves without this optional field also predate the public reserve.
+	if int(version)<10:
+		data.missions.town.erase("legacy_yards")
+	Evening.Morning.remember_yards(data.missions.town,data.object_changes)
 	result.data = data
 	return result
 

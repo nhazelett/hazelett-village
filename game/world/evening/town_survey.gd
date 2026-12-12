@@ -95,8 +95,12 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	add_child(_canvas)
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_border(Town.rect(Town.catalog.center),true)
+	# Respect real deeds and builds independently, including old story lamps.
+	if not Town.occupied(Town.rect(Town.catalog.center).grow(.15),town,world):
+		_border(Town.rect(Town.catalog.center),true)
 	for lot: Dictionary in Town.catalog.lots:
+		if Town.occupied(Town.rect(lot.rect).grow(.2),town,world):
+			continue
 		_border(Town.rect(lot.rect),false)
 		_sign(lot)
 	var claimed := {}

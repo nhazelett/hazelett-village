@@ -7,10 +7,12 @@ const Save = preload("res://persistence/world_save.gd")
 const Registry = preload("res://world/world_registry.gd")
 const FIXTURE := "res://tests/fixtures/v0.5.1/"
 
-func test_twelve_full_clear_plots_and_legacy_growth() -> void:
+func test_clear_suggestions_and_legacy_growth() -> void:
 	var town := Town.fresh()
 	var plots := Town.plots(town)
-	assert_eq(plots.size(),12)
+	assert_eq(plots.size(),9)
+	for id in ["first-03","first-04","first-05"]:
+		assert_false(plots.has(id))
 	var occupied: Array[Rect2] = []
 	for edges: Array in plots.values():
 		var area := Town.rect(edges)
@@ -22,7 +24,9 @@ func test_twelve_full_clear_plots_and_legacy_growth() -> void:
 			assert_almost_eq(Ground.height_at(point.x,point.y),Ground.height_at(area.get_center().x,area.get_center().y),.001)
 		occupied.append(area)
 	town.stones.append("outer-boundary")
-	assert_eq(Town.plots(town).size(),28)
+	assert_eq(Town.plots(town).size(),20)
+	for id in ["outer-03","outer-04","outer-05","outer-06","outer-07"]:
+		assert_false(Town.plots(town).has(id))
 	for id: String in Town.plots(town):
 		if not id.begins_with("outer-"):
 			continue

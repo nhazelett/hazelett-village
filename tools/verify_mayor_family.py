@@ -113,13 +113,38 @@ class Family:
         late = self.step("inspect")[-1]
         assert late["live"] and len(late["claims"]) == self.count - 1
         owner = f"local-{self.count}"
-        assigned[owner] = ids[self.count - 1]
+        # The late guest chooses open land independently of both deed rings.
+        assigned[owner] = "home--62_-30"
+        plots[assigned[owner]] = [-62, -30]
         self.step("move", targets={owner: plots[assigned[owner]]})
         self.step("talk", targets={owner: "flag-" + assigned[owner]})
         all_reports = self.step("wait_claims", count=self.count)
         claims = all_reports[0]["claims"]
         assert len({r["id"] for r in claims.values()}) == self.count
         assert all(r["claims"] == claims and r["level"] == 2 and r["points"] == 1 for r in all_reports)
+        # Stand together on the unchanged production Hearth. The optional
+        # walk scene separately checks the proposed raised deck.
+        circle = {f"local-{i+1}": [7*math.cos(i*math.pi/4), 7*math.sin(i*math.pi/4)]
+                  for i in range(self.count)}
+        self.step("move", targets=circle)
+        # The local pose changes before remote pose samples at a busy client.
+        # Wait for replication, never resend the move or relax its tolerance.
+        deadline = time.monotonic() + 6.0
+        while True:
+            gathered = self.step("hearth_check")
+            views = [report["extra"]["circle"] for report in gathered]
+            if all(set(view) == set(circle) and all(math.dist(view[key], p) < 1.5
+                   for key, p in circle.items()) for view in views):
+                break
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(.1)
+        for report in gathered:
+            observed = report["extra"]["circle"]
+            assert set(observed) == set(circle)
+            assert all(math.dist(observed[key], point)<1.5 for key, point in circle.items()), observed
+            assert report["extra"]["blocked"]
+        print(f"HEARTH {self.count} peers together, reserve active, free deed replicated")
         # Put owner and guest within reach of the same floor proposal.
         a = claims["local-1"]["rect"]
         center = [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]

@@ -4,6 +4,7 @@ const Home = Story.Home
 const Props = preload("res://world/evening/evening_props.gd")
 const Musician = preload("res://world/evening/musician.gd")
 const MorningView = preload("res://world/evening/morning_view.gd")
+var zones := preload("res://world/zone_view.gd").new()
 var morning: MorningView
 var _town_layout := ""
 const SkyDriver = preload("res://world/sky/sky_driver.gd")
@@ -69,6 +70,7 @@ var _sun: DirectionalLight3D
 var _skip_physics := -1
 
 func set_stage(world: Node3D) -> void:
+	add_child(zones)
 	for actor in [bramble,clem]:
 		add_child(actor)
 	var positions := {}
@@ -202,6 +204,7 @@ func _make_hud() -> void:
 func refresh() -> void:
 	var model := NetTransport.evening
 	var s: Dictionary = model.data
+	zones.refresh(s.town,NetTransport.registry)
 	if _layout != s.get("fixture_positions",{}):
 		_layout = s.get("fixture_positions",{}).duplicate(true)
 		var objects := get_parent().get_node_or_null("Objects")
@@ -574,6 +577,23 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 			else:
 				morning.watch()
 			return true
+	if morning and morning.survey.visible and not board_open and not arriving:
+		var body := get_tree().get_first_node_in_group("local_player") as Node3D
+		var town: Dictionary = NetTransport.evening.data.town
+		if body and not town.claims.has(body.stable_id):
+			if event.keycode == KEY_H:
+				if zones.showing:
+					zones.cancel()
+				else:
+					zones.showing = true
+					zones.preview(at,town,NetTransport.registry)
+				return true
+			if zones.showing and event.keycode == KEY_E:
+				zones.preview(at,town,NetTransport.registry)
+				if zones.available:
+					NetTransport.converse("flag-"+zones.candidate)
+				_skip_physics = Engine.get_physics_frames()+2
+				return true
 	if event.keycode == KEY_T and not board_open:
 		tracker_open = not tracker_open
 		refresh()
@@ -650,6 +670,7 @@ func _process(delta: float) -> void:
 				morning.face_target = me.position
 		var was_watching := morning.watching
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
+		zones.reveal(morning.survey.visible)
 		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
 	band.sync_dancers(welcome_live or arriving or talk.active)
@@ -685,8 +706,15 @@ func _process(delta: float) -> void:
 		tracker.visible = tracker_open and morning.survey.visible and claim.is_empty()
 		if tracker.visible:
 			title.text = "A place to call your own"
-			objective.text = "Walk to a gold flag on the homestead ring. Press E to claim your plot."
+			objective.text = "E at a gold flag, or H to survey your own 24 m plot."
 			tally.text = ""
+		if zones.showing:
+			if body.building or not claim.is_empty() or not morning.survey.visible:
+				zones.cancel()
+			else:
+				zones.preview(body.position,state.town,NetTransport.registry)
+				prompt.text = ("E · Claim this plot" if zones.available else "Plot blocked · Move to open land") + "     H · Cancel"
+				return
 	if speaker != "board" and board_open:
 		board_open = false
 		board_panel.hide()

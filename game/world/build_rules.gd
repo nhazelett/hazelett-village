@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Ground = preload("res://world/ground.gd")
+const Zones = preload("res://world/public_zones.gd")
 const STORY := 2.4
 # Intents 0..3 select rotated sockets. A full turn retains the pointed
 # edge and requests its reverse face, without another network field.
@@ -238,17 +239,10 @@ static func bounds(record: Dictionary) -> Array[AABB]:
 	return result
 
 static func zone(box: AABB) -> String:
-	var data: Dictionary = catalog.village
-	var center := Vector2(data.center[0], data.center[1])
-	for x: float in [box.position.x, box.end.x]:
-		for z: float in [box.position.z, box.end.z]:
-			if center.distance_to(Vector2(x, z)) > data.radius:
-				return "Build in the village"
-	for lot: Dictionary in data.lots:
-		var r: Array = lot.bounds
-		if box.end.x > r[0] and box.position.x < r[2] and box.end.z > r[1] and box.position.z < r[3]:
-			return "Reserved for the town"
-	return ""
+	var area := Zones.footprint(box)
+	if Zones.overlaps(area):
+		return Zones.RESERVED
+	return Zones.land_reason(area)
 
 # The player is a vertical capsule. Its rounded ends and corners matter when
 # restoring a character standing next to a floor tile on uneven ground.
@@ -348,32 +342,22 @@ static func _post_joint(post: Dictionary, wall: Dictionary) -> bool:
 	var offset := (point(post) - point(wall)).rotated(Vector3.UP, -float(wall.yaw))
 	return absf(absf(offset.x) - 1) < 0.01 and absf(offset.y) < 0.01 and absf(offset.z) < 0.01
 
-static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array, road_lantern := false, actor := "", replacing := "") -> String:
+static func validate(plan: Dictionary, registry, gather, origin: Vector3, players: Array, mission_permit := false, actor := "", replacing := "") -> String:
 	if plan.error != "":
 		return plan.error
 	var p := point(plan)
 	if origin.distance_to(p) > REACH:
 		return "Move closer"
 	var volumes := bounds(plan)
-	var town_reason := preload("res://world/evening/village_morning.gd").build_reason(registry.town,volumes,actor)
-	# Road marker 1 sits inside the reserved shop lot (M4.6), which blocked
-	# every lantern near it in Nick's playtest. Mission road lanterns win.
-	var mission_lamp: bool = road_lantern and plan.piece in ["lantern","hanging_lantern"]
-	if town_reason != "" and not mission_lamp:
-		return town_reason
+	var public_task: bool = mission_permit and plan.piece in ["lantern","hanging_lantern","bench"]
 	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes,registry.fixture_stage)
 	if reserved != "":
 		return reserved
+	var town_reason := preload("res://world/evening/village_morning.gd").build_reason(registry.town,volumes,actor,false,public_task)
+	if town_reason != "":
+		return town_reason
 	var proposed := solids(plan)
 	var close_fit := solids(plan, true)
-	for box in volumes:
-		var error := zone(box)
-		if error == "Build in the village" and registry.town.get("claims",{}).has(actor):
-			var deed: Array = registry.town.claims[actor].rect
-			if box.position.x>=deed[0] and box.position.z>=deed[1] and box.end.x<=deed[2] and box.end.z<=deed[3]:
-				error = ""
-		if error != "" and not (mission_lamp and error == "Build in the village"):
-			return error
 	for id: String in registry.nearby(p):
 		if id == replacing:
 			continue

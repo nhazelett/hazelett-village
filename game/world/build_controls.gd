@@ -29,7 +29,6 @@ var reticle := Label.new()
 var palette := PanelContainer.new()
 var help := Label.new()
 var ghost := MeshInstance3D.new()
-var boundary := MeshInstance3D.new()
 var valid_mat := StandardMaterial3D.new()
 var invalid_mat := StandardMaterial3D.new()
 var active := false
@@ -137,7 +136,6 @@ func _ready() -> void:
 	add_child(support_view)
 	NetTransport.object_event.connect(func(_row): support_signature.clear())
 	add_child(ghost)
-	add_child(boundary)
 	for mat in [valid_mat, invalid_mat]:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -145,8 +143,7 @@ func _ready() -> void:
 	invalid_mat.albedo_color = Color(1.0, 0.28, 0.23, 0.63)
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.hide()
-	_make_boundary()
-	boundary.hide()
+	Rules.Ground.meadow().set_shader_parameter("surveying",false)
 	NetTransport.build_hint.connect(_warning)
 
 func _show_section(section: String) -> void:
@@ -163,32 +160,6 @@ func _show_section(section: String) -> void:
 		button.custom_minimum_size = Vector2(184, 58)
 		button.pressed.connect(select.bind(piece))
 		grid.add_child(button)
-
-func _make_boundary() -> void:
-	var mesh := ImmediateMesh.new()
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.albedo_color = Color("#c2ab79")
-	mesh.surface_begin(Mesh.PRIMITIVE_LINES, ink)
-	var zone: Dictionary = Rules.catalog.village
-	var center := Vector2(zone.center[0], zone.center[1])
-	for i in 128:
-		for offset: float in [0.0, 0.42]:
-			var p := center + Vector2.RIGHT.rotated(TAU * (i + offset) / 128) * float(zone.radius)
-			mesh.surface_add_vertex(Vector3(p.x, Rules.Ground.height_at(p.x, p.y) + 0.14, p.y))
-	for lot: Dictionary in zone.lots:
-		var b: Array = lot.bounds
-		var corners := [Vector2(b[0], b[1]), Vector2(b[2], b[1]), Vector2(b[2], b[3]), Vector2(b[0], b[3])]
-		for i in 4:
-			var a: Vector2 = corners[i]
-			var end: Vector2 = corners[(i + 1)%4]
-			var steps := ceili(a.distance_to(end))
-			for j in steps:
-				for offset: float in [0.0, 0.52]:
-					var p := a.lerp(end, (j + offset) / steps)
-					mesh.surface_add_vertex(Vector3(p.x, Rules.Ground.height_at(p.x, p.y) + 0.11, p.y))
-	mesh.surface_end()
-	boundary.mesh = mesh
 
 func _body() -> CharacterBody3D:
 	return get_tree().get_first_node_in_group("local_player")
@@ -210,7 +181,7 @@ func close() -> void:
 	palette.hide()
 	help.hide()
 	ghost.hide()
-	boundary.hide()
+	Rules.Ground.meadow().set_shader_parameter("surveying",false)
 	pickup_id = ""
 	held_time = 0
 	var player := _body()
@@ -258,7 +229,7 @@ func handle(event: InputEvent) -> bool:
 				clear_preview()
 				palette.show()
 				reticle.show()
-				boundary.show()
+				Rules.Ground.meadow().set_shader_parameter("surveying",true)
 				ghost.hide()
 				help.hide()
 				var player := _body()
@@ -446,7 +417,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		plan = NetTransport.placement_plan(selected,placement_aim,preview_rotation,support_target if item else target,
 			face_normal,get_world_3d().direct_space_state)
-	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan),player.stable_id,replacing)
+	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.mission_permit(plan),player.stable_id,replacing)
 	can_place = ghost.visible and reason.is_empty()
 	ghost.position = Rules.point(plan)
 	ghost.basis = Rules.visual_basis(plan)

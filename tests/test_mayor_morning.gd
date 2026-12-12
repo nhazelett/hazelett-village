@@ -52,13 +52,13 @@ func test_plots_are_stable_exclusive_and_check_the_whole_building() -> void:
 	assert_eq(Town.build_reason(town,edge,"1"),"")
 	assert_string_contains(Town.build_reason(town,edge,"2"),"Nick")
 	assert_string_contains(Town.build_reason(town,edge,"2",true),"Nick")
-	# The town center sits down the lantern road; the bonfire clearing is free.
+	# Both the old civic fixtures and the new reserve are protected.
 	assert_eq(Town.build_reason(town,[AABB(Vector3(40,0,0),Vector3.ONE)],"1"),Town.RESERVED)
-	assert_eq(Town.build_reason(town,[AABB(Vector3(-6,0,-6),Vector3.ONE)],"1"),"")
+	assert_eq(Town.build_reason(town,[AABB(Vector3(-6,0,-6),Vector3.ONE)],"1"),Town.RESERVED)
 	assert_eq(Town.build_reason(town,[AABB(Vector3(24,0,22),Vector3.ONE)],"1"),"")
 	var old: Dictionary = town.claims.duplicate(true)
 	town.stones.append("outer-boundary")
-	assert_eq(Town.plots(town).size(),28,"All 12 homesteads and 16 outer plots clear the town center")
+	assert_eq(Town.plots(town).size(),20,"Eight old starter locations intersect the public reserve")
 	assert_eq(Town.plots(town)[keys[0]],old["1"].rect)
 	assert_eq(town.claims,old)
 	var legacy := Save.migrate(9,{"missions":{"flags":{"bright_fire":100},"first_wood":"p"}})

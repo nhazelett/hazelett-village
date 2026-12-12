@@ -20,7 +20,25 @@ var previous_pose := Vector3.INF
 var build_events := []
 var extra_floor_sent := false
 var decor_sent := false
-const LOT := Vector3(0,0,6)
+const LOT := Vector3(-48,0,32)
+var site_ready := 0
+
+# Keep the real race, expense and refund checks. Stage all seats together
+# beside a legal clearing, then return them to spawn for the movement run.
+func stage_builders(outbound: bool) -> void:
+	if slot != 1:
+		return
+	var movement = preload("res://world/movement.gd")
+	for peer: int in NetTransport._bodies:
+		var body = NetTransport._bodies[peer]
+		var p: Vector3 = movement.spawn_position(body.slot)
+		if outbound:
+			p += LOT
+			p.y = movement.Ground.height_at(p.x,p.z)+.93
+		# Bump pose revisions on every seat so packets from before staging
+		# cannot be mistaken for fresh moves on the other side of the map.
+		NetTransport.combat._relocate(peer,p,"")
+
 var departed_name: String
 var corrected_target: Vector3
 var drop_slot: int
@@ -431,6 +449,12 @@ func _physics_process(_delta: float) -> void:
 		"pickup_complete":
 			if not all_recorded("picked-up"):
 				return
+			stage_builders(true)
+			site_ready = Time.get_ticks_msec()+900
+			phase = "at_site"
+		"at_site":
+			if Time.get_ticks_msec()<site_ready or own.position.distance_to(LOT)>8:
+				return
 			NetTransport.build("place","floor",LOT,0,"")
 			request_barrier("tried")
 			phase = "placed"
@@ -498,6 +522,12 @@ func _physics_process(_delta: float) -> void:
 			phase = "verify_decor"
 		"verify_decor":
 			if not all_recorded("kept") or not house_restored():
+				return
+			stage_builders(false)
+			site_ready = Time.get_ticks_msec()+900
+			phase = "back_at_fire"
+		"back_at_fire":
+			if Time.get_ticks_msec()<site_ready or own.position.length()>10:
 				return
 			if internet_test or player_count == Slots.count():
 				circuit_start = Time.get_ticks_msec()

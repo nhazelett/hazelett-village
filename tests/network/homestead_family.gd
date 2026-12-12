@@ -83,6 +83,13 @@ func apply(command: Dictionary) -> void:
 			if command.seat==seat:
 				Preferences.save_card(command.label,command.shade)
 				NetTransport.edit_card(command.label,command.shade,command.get("look",{}))
+		"hearth_check":
+			var circle := {}
+			for peer: int in NetTransport._bodies:
+				var camper = NetTransport._bodies[peer]
+				circle[camper.stable_id] = [camper.position.x,camper.position.z]
+			var boxes := [AABB(body.position,Vector3.ONE)]
+			extra = {"circle":circle,"blocked":Town.build_reason(town,boxes,body.stable_id)==Town.RESERVED}
 		"inspect":
 			var candidates := {}
 			for id: String in Town.plots(town):
