@@ -407,3 +407,25 @@ func test_sword_hit_reaction_preserves_legs_and_clears_for_guard() -> void:
 	assert_true(visual._flinch.active)
 	visual.hold_move(SwordPlay.combo_for("Shield block"), 0.08)
 	assert_false(visual._flinch.active)
+
+
+func test_recovery_boundary_keeps_chain_before_tick() -> void:
+	var lights := SwordPlay.lights_for("sword")
+	for i in 3:
+		for pause in [0.0, float(SwordPlay.rules().hitstop.light)]:
+			for offset in [-STEP, 0.0, STEP]:
+				var s := SwordPlay.new()
+				s.begin(lights[i], 1.0)
+				s.started += float(pause)
+				var at := s.started + s.length + float(offset)
+				s.press(at - STEP, false)
+				s.due_hits(at)
+				assert_eq(s.release(at, false), lights[i + 1], "release beside recovery end")
+
+
+func test_spell_on_last_recovery_tick_is_a_finisher() -> void:
+	var s := SwordPlay.new()
+	s.begin("Sword light 1", 1.0)
+	var at := s.started + s.length
+	s.due_hits(at)
+	assert_eq(s.spell(at), "Spell finisher")
