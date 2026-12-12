@@ -33,7 +33,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/whales/profile"
-          timeout 1700 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+          timeout 1700 xvfb-run -a -s "-screen 0 1280x720x24" godot --verbose --display-driver x11 --rendering-method gl_compatibility \
             --windowed --resolution 1280x720 --fixed-fps 24 --write-movie "$RUNNER_TEMP/footage/view.png" \
             --path game res://tests/network/whale_walk.tscn -- --instance=1 --session=flight 2>&1 | tee proof/camera.log
           grep -q PLAYER_VIEW_OK proof/camera.log

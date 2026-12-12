@@ -63,6 +63,9 @@ func run() -> void:
 	if not hero.orbit.camera.current or not hero.orbit.listener.is_current():
 		push_error("Failed to restore player")
 	await session._leave()
-	await frames(2)
+	# Let the scene and audio server release the title and the final
+	# overlapping calls before the movie writer shuts down.
+	session.queue_free()
+	await frames(24)
 	print("PLAYER_VIEW_OK")
 	get_tree().quit()
