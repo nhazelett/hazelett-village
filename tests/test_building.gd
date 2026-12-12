@@ -305,3 +305,45 @@ func test_flat_roof_wall_pillar_and_adjoining_edge_keep_tile_and_height() -> voi
 		var next := Rules.snap("flat_roof",center+Vector3.RIGHT*.99,turn,first,world)
 		assert_eq(Rules.point(next),center+Vector3.RIGHT*2)
 		assert_eq(Rules.validate(next,world,harvest,origin,[]),"")
+
+func test_pre_reserve_cabin_owner_can_extend_after_load_without_growing_the_exception() -> void:
+	var folder := "user://old-cabin-%d"%Time.get_ticks_usec()
+	var save := Store.new(folder)
+	assert_true(save.open_world())
+	var p := Vector3(6,0,14)
+	var tile := placed(Rules.snap("floor",p,0,{}),"cabin")
+	placed(Rules.snap("wall",p+Vector3.BACK,0,tile),"old-wall")
+	placed(Rules.snap("flat_roof",Rules.point(world.objects["old-wall"])+Vector3.UP*Rules.STORY,0,world.objects["old-wall"]),"roof")
+	var wall := Rules.snap("wall",p+Vector3.FORWARD,0,tile)
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"local-2"),Rules.Zones.RESERVED)
+	save.evening.data.town.erase("legacy_yards")
+	save.object_changes = world.changes
+	assert_true(save.save("pre-reserve"))
+	save.events.close()
+	save = Store.new(folder)
+	assert_true(save.open_world())
+	world = Registry.new()
+	assert_true(world.load_layers())
+	assert_true(world.restore(save.object_changes))
+	world.town = save.evening.data.town
+	var original: Dictionary = world.town.legacy_yards.duplicate(true)
+	assert_true(original.has("local-2"))
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"guest"),Rules.Zones.RESERVED)
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"local-2"),"")
+	harvest.stockpile.wood = 0
+	assert_eq(Rules.validate(wall,world,harvest,p,[],false,"local-2"),"Need more wood")
+	harvest.stockpile.wood = 10
+	placed(wall,"extension")
+	var far := Rules.snap("floor",Vector3(6,0,7),0,{})
+	assert_eq(Rules.validate(far,world,harvest,p,[],false,"local-2"),Rules.Zones.RESERVED)
+	save.object_changes = world.changes
+	assert_true(save.save("extension"))
+	save.events.close()
+	save = Store.new(folder)
+	assert_true(save.open_world())
+	assert_true(save.object_changes.has("extension"))
+	assert_eq(save.evening.data.town.legacy_yards,original)
+	save.events.close()
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)

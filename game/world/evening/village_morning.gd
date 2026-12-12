@@ -28,7 +28,7 @@ const Zones = preload("res://world/public_zones.gd")
 const RESERVED := Zones.RESERVED
 
 static func fresh() -> Dictionary:
-	return {"welcomed":false,"start":0.0,"facts":{},"claims":{},"stones":["clearing"],"hearth":{"points":0,"level":1},"dog":{}}
+	return {"welcomed":false,"start":0.0,"facts":{},"claims":{},"legacy_yards":{},"stones":["clearing"],"hearth":{"points":0,"level":1},"dog":{}}
 
 static func _number(value: Variant) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(float(value))
@@ -65,6 +65,15 @@ static func valid(town: Variant) -> bool:
 				return false
 		if dog.end < dog.start or not dog.get("resting") is bool or not dog.get("who") is String or dog.get("pet_pose") not in ["","PettedSitting","PettedStanding"]:
 			return false
+	var yards = town.get("legacy_yards",{})
+	if not yards is Dictionary:
+		return false
+	for owner in yards:
+		if not owner is String or owner.is_empty() or not yards[owner] is Array:
+			return false
+		for edges in yards[owner]:
+			if not _coordinates(edges,4) or not rect(edges).has_area():
+				return false
 	var occupied: Array[Rect2] = []
 	for person in town.claims:
 		var claim = town.claims[person]
@@ -174,6 +183,36 @@ static func intersects(boxes: Array, area: Rect2) -> bool:
 			return true
 	return false
 
+## Capture the original homes once, on loading a pre-reserve world. Keeping
+## a union of rectangles avoids taking the empty ground between buildings.
+## A new wall, mission lantern or bench can never expand the saved boundary.
+static func remember_yards(town: Dictionary, changes: Dictionary) -> void:
+	if town.has("legacy_yards"):
+		return
+	town.legacy_yards = {}
+	var rules = preload("res://world/build_rules.gd")
+	for edit: Dictionary in changes.values():
+		var item: Dictionary = edit.get("fields",{})
+		if edit.op!="add" or item.get("kind")!="building" or item.get("builder","")=="":
+			continue
+		if item.piece in ["lantern","hanging_lantern","bench","wood_crate"]:
+			continue
+		for box: AABB in rules.bounds(item):
+			var pad := Zones.footprint(box).grow(2.0)
+			if not Zones.overlaps(pad):
+				continue
+			if not town.legacy_yards.has(item.builder):
+				town.legacy_yards[item.builder] = []
+			var edges := _edges(pad)
+			if not town.legacy_yards[item.builder].has(edges):
+				town.legacy_yards[item.builder].append(edges)
+
+static func yard_touches(town: Dictionary, actor: String, area: Rect2) -> bool:
+	for edges: Array in town.get("legacy_yards",{}).get(actor,[]):
+		if rect(edges).intersects(area,true):
+			return true
+	return false
+
 static func build_reason(town: Dictionary, boxes: Array, actor: String, removing := false, public_task := false) -> String:
 	var claims: Dictionary = town.get("claims",{})
 	for owner: String in claims:
@@ -189,11 +228,14 @@ static func build_reason(town: Dictionary, boxes: Array, actor: String, removing
 		var why := Zones.land_reason(area)
 		if why != "":
 			return why
-		if not public_task and Zones.overlaps(area):
+		if not public_task and Zones.overlaps(area) and not yard_touches(town,actor,area):
 			return RESERVED
 	return ""
 
 static func occupied(area: Rect2, town: Dictionary, world) -> bool:
+	for builder: String in town.get("legacy_yards",{}):
+		if yard_touches(town,builder,area):
+			return true
 	for c: Dictionary in town.claims.values():
 		if rect(c.rect).intersects(area):
 			return true
