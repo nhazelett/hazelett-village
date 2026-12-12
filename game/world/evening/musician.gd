@@ -174,6 +174,8 @@ func _bend(arm: String,forearm: String,hand: String,goal: Vector3,guide: Vector3
 	_aim(forearm,hand,goal-_joint(forearm))
 
 func set_pose(t: float) -> void:
+	if riding or walking:
+		_has_live_frame = true
 	# A direct seek into an existing duet starts on the current stroke.
 	if bow and not _has_live_frame and playing and seated and not riding and not walking:
 		_lift = 1.0
