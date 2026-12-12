@@ -3,39 +3,57 @@ on:
   push:
     branches: [evidence/sky-whales]
 permissions:
-  actions: read
   contents: read
 jobs:
-  proof:
-    strategy:
-      matrix:
-        part: [0, 1, 2]
+  from-the-hearth:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 38
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
         with:
-          name: Sky-Whales
-          path: proof
-          github-token: ${{ github.token }}
-          run-id: 49025879542
-      - name: Verify review copy and extract media
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Reproduce a real four-player family sighting
+        run: |
+          mkdir -p proof game/tests/network "$RUNNER_TEMP/footage"
+          cp tests/network/{homestead_family.*,seed_mayor.*,smoke_probe.gd,whale*} game/tests/network/
+          sed 's/whale_capture.gd/whale_walk.gd/' tests/network/whale_capture.tscn >game/tests/network/whale_walk.tscn
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import >proof/import.log 2>&1
+          if grep -E '^\s*(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
+          python3 tools/verify_whales.py --output "$RUNNER_TEMP/whales" 2>&1 | tee proof/family.log
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Watch from the player's own camera then open the album
         env:
-          MEDIA: movie
-          PART: ${{ matrix.part }}
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/whales/profile"
+          timeout 1700 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --windowed --resolution 1280x720 --fixed-fps 24 --write-movie "$RUNNER_TEMP/footage/view.png" \
+            --path game res://tests/network/whale_walk.tscn -- --instance=1 --session=flight 2>&1 | tee proof/camera.log
+          grep -q PLAYER_VIEW_OK proof/camera.log
+          if grep -Eq '^\s*(SHADER ERROR|SCRIPT ERROR|ERROR):' proof/camera.log; then exit 1; fi
+      - name: Preserve the Godot camera and its stereo output
+        if: always()
         run: |
           python3 - <<'PY'
-          import hashlib, base64, os, pathlib
-          root=pathlib.Path("proof")
-          for f in (["Sky-Whales.mp4"] if os.environ["PART"] != "2" else ["From-the-Hearth.png","Whales-above-the-valley.png"]):
-              b=(root/f).read_bytes()
-              assert 0<len(b)<16000000
-              half=((len(b)//2+5999)//6000)*6000
-              if os.environ["PART"] != "2":
-                  print("TOTAL",len(b),hashlib.sha256(b).hexdigest())
-                  b=b[:half] if os.environ["PART"]=="0" else b[half:]
-                  f="part"+os.environ["PART"]+".bin"
-              print("MEDIA", f, len(b), hashlib.sha256(b).hexdigest())
-              for n in range(0,len(b),6000):
-                  print("FRAME", n, base64.b64encode(b[n:n+6000]).decode())
+          import pathlib, os, subprocess
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"footage"
+          pictures=sorted(p.glob("*.png"))
+          print(len(pictures),pictures[:1],list(p.glob("*.wav")))
+          if not pictures: raise RuntimeError('Missing frames')
+          for i,f in enumerate(pictures): f.rename(p/("%06d.png"%i))
+          args=["ffmpeg","-y","-v","error","-framerate","24","-i",str(p/"%06d.png")]
+          if list(p.glob("*.wav")): args+=["-i",str(next(p.glob("*.wav")))]
+          subprocess.run(args+["-c:v","libx264","-crf","15","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","224k","-movflags","+faststart","proof/Family-Flight.mp4"],check=True)
           PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Family-Flight
+          path: proof

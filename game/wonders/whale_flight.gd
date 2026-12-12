@@ -33,6 +33,7 @@ static func place(seconds: float, young: bool) -> Vector3:
 		side += 2.5 * _bell((seconds - 38.0) / 4.0)
 		# Swing wide on the climb to clear the mother's outstretched fin.
 		side += 7.0 * _bell((seconds - 63.0) / 6.0)
+		side += 1.5 * smoothstep(68.0, 78.0, seconds)
 		pos += Vector3(behind, rise, side)
 	return pos
 
@@ -41,8 +42,14 @@ static func pose(seconds: float, young: bool) -> Transform3D:
 	var path := place(seconds + 0.08, young) - place(seconds - 0.08, young)
 	var basis := Basis.looking_at(path.normalized(), Vector3.UP, true)
 	var bank := 0.10 * sin(seconds * 0.34) + 0.21 * sin(seconds * 0.16)
+	# The mother's long call starts at 40 s. She turns first. The little
+	# one looks back on the higher reply, then banks into the climb.
+	var turn := -0.18 * _bell((seconds - 42.7) / 2.65)
 	if young:
+		turn = 0.29 * _bell((seconds - 45.35) / 1.85)
 		bank = 0.26 * sin(seconds * 0.83) - 0.45 * _bell((seconds - 50.0) / 2.6)
+		bank -= 0.24 * _bell((seconds - 45.3) / 1.6)
 	else:
 		bank += 0.31 * _bell((seconds - 44.0) / 4.0)
+	basis = Basis(Vector3.UP, turn) * basis
 	return Transform3D(basis * Basis(Vector3.BACK, bank), place(seconds, young))

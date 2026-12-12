@@ -58,13 +58,19 @@ def run(family):
     crossing(family, before, look=2)
     first, = catalog(family, [MEMORY])
     assert first["recording"], first
+    wait_for(family, lambda v: all(s["catalog"] and not s["catalog"][0]["recording"] for s in v),
+             timeout=90)
+    complete, = catalog(family, [MEMORY])
+    tail = complete["duration"] - complete["moment"]
+    assert 29.8 <= tail <= 30.1, complete
+    print(f"All four players received the complete {tail:.2f}s after the sighting.", flush=True)
     family.stop()
 
     family.round("return")
     for seat in (2, 3, 4):
         family.start(seat)
     saved, = catalog(family, [MEMORY])
-    assert not saved["recording"] and saved["stamp"] == first["stamp"], saved
+    assert saved == complete and saved["stamp"] == first["stamp"], saved
     gather_at_fire(family)
     probe(family, start=True)
     crossing(family, 35, look=3)
