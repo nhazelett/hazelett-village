@@ -101,6 +101,20 @@ jobs:
           godot --headless --path game --script res://tests/network/steam_offline.gd 2>&1 | tee logs/steam-offline.log
           grep -Fq 'PASS: native GodotSteam' logs/steam-offline.log
 
+      - name: Walk the disposable Hearth and Market Street at dusk
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/market-walk-profile"
+          export HV_MARKET_FRAMES="$GITHUB_WORKSPACE/logs/market-walk"
+          mkdir -p "$XDG_DATA_HOME" "$HV_MARKET_FRAMES"
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --path game --resolution 1280x720 res://tests/market/walk.tscn \
+            -- --verify-walk 2>&1 | tee logs/market-walk.log
+          grep -q 'MARKET WALK samples=' logs/market-walk.log
+          if grep -Eq 'SCRIPT ERROR|^ERROR:' logs/market-walk.log; then exit 1; fi
+          test -s logs/market-walk/lanterns.png
+
       - name: Run headless GUT tests
         run: |
           godot --headless --path game -s res://addons/gut/gut_cmdln.gd \

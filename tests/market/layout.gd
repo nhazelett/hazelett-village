@@ -1,0 +1,237 @@
+extends Node3D
+## Disposable geometry. No changes to Ground vertices or the production registry.
+const Ground = preload("res://world/ground.gd")
+const Town = preload("res://world/evening/village_morning.gd")
+const ZoneView = preload("res://world/zone_view.gd")
+const Story = preload("res://world/evening/first_evening.gd")
+const Registry = preload("res://world/world_registry.gd")
+const Movement = preload("res://world/movement.gd")
+const DECK := 2.5
+const RAMP_END := 32.0
+const ROAD := 8.0
+const COLORS := ["c76447","5b8992","e5b150","709275","996858","477979"]
+const HOMES := [Vector2(28,84),Vector2(43,85),Vector2(56,82),Vector2(70,87),
+	Vector2(30,101),Vector2(45,105),Vector2(58,100),Vector2(73,105),
+	Vector2(27,123),Vector2(43,126),Vector2(56,123),Vector2(71,128)]
+const SHOPS := [Vector2(-12,81),Vector2(12,81),Vector2(-13,94),Vector2(13,94),Vector2(-12,106),Vector2(12,106)]
+const TOUR := [Vector2(1,5),Vector2(1,67),Vector2(4,72),Vector2(0,77),Vector2(-6,81),
+	Vector2(6,81),Vector2(6,94),Vector2(-6,94),Vector2(-6,106),Vector2(6,106),
+	Vector2(5,114),Vector2(0,116),Vector2(0,5)]
+const LANE := [Vector2(0,5),Vector2(0,114),Vector2(0,5)]
+const GREEN := [Vector2(0,114),Vector2(22,114),Vector2(35,112),Vector2(51,114),Vector2(65,116)]
+const CROOKED := [Vector2(0,74),Vector2(21,76),Vector2(24,92),Vector2(39,95),Vector2(54,90),Vector2(63,94),Vector2(79,95)]
+var model := Story.new()
+var world := Registry.new()
+var survey := ZoneView.new()
+var district := Node3D.new() # Added only after the welcome.
+var lamps: Array[Vector2] = []
+var suppressions := 0
+var lots: Array[Rect2] = []
+var wagon := Node3D.new()
+var wheels: Array[Node3D] = []
+var mayor := Node3D.new()
+var family: Array[Node3D] = []
+var materials := {}
+
+static func walk_point(p: Vector2) -> Vector3:
+	var at := Town.ground(p)
+	if absf(p.x)<=12 and p.y>=-12 and p.y<=12:
+		at.y = DECK
+	elif absf(p.x)<=ROAD*.5 and p.y>12 and p.y<RAMP_END:
+		at.y = maxf(at.y,lerpf(DECK,-.32,(p.y-12)/(RAMP_END-12)))
+	return at
+
+func _material(hex: String, glow := false) -> StandardMaterial3D:
+	var key := hex+str(glow)
+	if not materials.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(hex)
+		mat.roughness = .87
+		if glow:
+			mat.emission_enabled = true
+			mat.emission = Color(hex)
+			mat.emission_energy_multiplier = 2.1
+		materials[key] = mat
+	return materials[key]
+
+func _block(parent: Node3D, p: Vector3, size: Vector3, hex: String, glow := false) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = _material(hex,glow)
+	node.position = p
+	parent.add_child(node)
+	return node
+
+func _solid(parent: Node3D,p: Vector3,size: Vector3,hex: String,layer := 4) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = layer
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	_block(body,Vector3.ZERO,size,hex)
+	body.position = p
+	parent.add_child(body)
+	return body
+
+func _house(p: Vector2, facing: float, which: int, kind: String) -> void:
+	var site := Node3D.new()
+	var hall := kind=="Hall"
+	var shop := kind=="Shop"
+	var wide := 13.0 if hall else 8.0
+	var depth := 9.0
+	var h := 6.4 if hall else (4.25 if shop else 3.25)
+	var size := Vector2(wide,depth) if not shop else Vector2(depth,wide)
+	var area := Rect2(p-size*.5,size)
+	if Town.occupied(area,model.data.town,world):
+		return
+	lots.append(area)
+	site.name = kind+str(which)
+	site.rotation.y = facing
+	site.position = Town.ground(p)
+	district.add_child(site)
+	# Local piers carry each stand-in across uneven ground, without grading.
+	for corner: Vector2 in [area.position,area.end,Vector2(area.end.x,area.position.y),Vector2(area.position.x,area.end.y)]:
+		site.position.y = maxf(site.position.y,Town.ground(corner).y)
+	_solid(site,Vector3(0,h*.5-2,0),Vector3(wide,h+4,depth),"806752")
+	_block(site,Vector3(0,h*.5+.25,0),Vector3(wide+.1,h-.5,depth+.1),"e1b37a")
+	for side in [-1,1]:
+		var roof := _block(site,Vector3(side*wide*.25,h+wide*.12,0),Vector3(wide*.61,.39,depth+1),"67443c" if which%2 else "455964")
+		roof.rotation.z = -side*.46
+		for x in [wide*.44,wide*.16]:
+			_block(site,Vector3(side*x,h*.5,4.61),Vector3(.22,h,.21),"614234")
+		_block(site,Vector3(side*wide*.295,1.72,4.63),Vector3(1.38,1.32,.15),"ffa954",true)
+		_block(site,Vector3(side*wide*.295,1.72,4.74),Vector3(.1,1.4,.1),"785539")
+	_block(site,Vector3(0,1.28,4.62),Vector3(1.84,2.56,.22),COLORS[which%6])
+	_block(site,Vector3(0,2.9,4.7),Vector3(wide+.27,.22,.32),"563827")
+	if shop:
+		for strip in 9:
+			var awning := _block(site,Vector3((strip-4)*.8,3.14,5.34),Vector3(.805,.16,1.8),COLORS[which] if strip%2==0 else "ffdd9f")
+			awning.rotation.x = .24
+		_block(site,Vector3(0,.54,5.45),Vector3(5.8,1.08,.65),"996441")
+	if hall:
+		_block(site,Vector3(0,9,0),Vector3(3.8,5,3.8),"b87950")
+		_block(site,Vector3(0,10,1.94),Vector3(1.5,1.5,.16),"ffd784",true)
+		_block(site,Vector3(0,11.6,0),Vector3(4.5,.6,4.5),"46525b")
+
+func _lamp(p: Vector2) -> void:
+	lamps.append(p)
+	var at := Town.ground(p)
+	_solid(district,at+Vector3.UP*1.46,Vector3(.18,2.92,.18),"644337")
+	_block(district,at+Vector3.UP*2.76,Vector3(.48,.68,.48),"ffbd58",true)
+	_block(district,at+Vector3.UP*3.15,Vector3(.68,.13,.68),"383544")
+	var light := OmniLight3D.new()
+	light.position = at+Vector3.UP*2.6
+	light.light_color = Color("ffbd78")
+	light.light_energy = 2.6
+	light.omni_range = 8
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 24
+	district.add_child(light)
+
+func _people() -> void:
+	for i in 9:
+		var actor := mayor if i==8 else Node3D.new()
+		if i!=8:
+			family.append(actor)
+		add_child(actor)
+		actor.position = walk_point(Vector2.RIGHT.rotated(i*TAU/8)*7 if i!=8 else TOUR[0])
+		_block(actor,Vector3.UP*1.0,Vector3(.56,.89,.4),COLORS[i%6] if i<8 else "36485c")
+		_block(actor,Vector3.UP*1.64,Vector3(.39,.41,.38),"d29a6d")
+		_block(actor,Vector3.UP*1.88,Vector3(.6,.1,.53),"834a30")
+		for leg in [-1,1]:
+			_block(actor,Vector3(leg*.14,.29,0),Vector3(.2,.58,.26),"463934")
+
+func _cart() -> void:
+	add_child(wagon)
+	_block(wagon,Vector3.UP*.85,Vector3(1.58,.7,2.34),"915332")
+	_block(wagon,Vector3.UP*1.61,Vector3(1.63,1.04,2.29),"f1cd92")
+	for side in [-1,1]:
+		for axle in [-1,1]:
+			var hub := Node3D.new()
+			wagon.add_child(hub)
+			wheels.append(hub)
+			hub.position = Vector3(.86*side,.46,axle*.8)
+			for i in 8:
+				var theta := i*TAU/8
+				var rim := _block(hub,Vector3(0,cos(theta),sin(theta))*.42,Vector3(.13,.09,.36),"513829")
+				rim.rotation.x = theta
+				if i<4:
+					_block(hub,Vector3.ZERO,Vector3(.085,.83,.065),"b98545").rotation.x = theta
+	wagon.position = walk_point(Vector2(0,112))
+
+func drive(z: float) -> void:
+	var at := walk_point(Vector2(0,z))
+	var delta := at.distance_to(wagon.position)*signf(z-wagon.position.z)
+	for wheel in wheels:
+		wheel.rotate_x(delta/.465)
+	wagon.position = at
+	wagon.rotation.x = atan2(walk_point(Vector2(0,z-.8)).y-walk_point(Vector2(0,z+.8)).y,1.6)
+
+func _path(points: Array) -> void:
+	for i in points.size()-1:
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i+1]
+		var steps := ceili(a.distance_to(b))
+		for j in steps:
+			var start := Town.ground(a.lerp(b,float(j)/steps))
+			var end := Town.ground(a.lerp(b,float(j+1)/steps))
+			var plank := _block(district,(start+end)*.5,Vector3(2.6,.11,start.distance_to(end)+.04),"ba9064")
+			plank.look_at(end)
+
+func build() -> bool:
+	if not world.load_layers() or not world.changes.is_empty() or not model.data.town.claims.is_empty():
+		return false
+	world.town = model.data.town
+	add_child(Ground.new())
+	add_child(survey)
+	survey.refresh(world.town,world)
+	# A removable stage and an eight-metre ramp simulate the rise. The ground
+	# underneath remains the same collision mesh, including on an old profile.
+	_solid(self,Vector3(0,DECK*.5-.25,0),Vector3(24,DECK+.5,24),"888262",1)
+	var drop := DECK+.32
+	var run := RAMP_END-12
+	var ramp := _solid(self,Vector3(0,DECK-drop*.5-.1,12+run*.5),Vector3(ROAD,.2,sqrt(run*run+drop*drop)),"af8760",1)
+	ramp.rotation.x = atan(drop/run)
+	_solid(self,Vector3(0,DECK+.24,0),Vector3(2.4,.48,2.4),"6a6056")
+	for i in 11:
+		var angle := i*TAU/11
+		_block(self,Vector3(.5*cos(angle),DECK+.8,.5*sin(angle)),Vector3(.38,1+.48*cos(angle*3),.37),"ff933a",true).rotation.z = .2*sin(angle)
+	_people()
+	_cart()
+	return true
+
+func unveil() -> bool:
+	if model.data.town.welcomed:
+		return false
+	model.data.flags.duet_at = 0.0
+	if not Town.welcome(model,{},Town.DAY_SECONDS,false,world):
+		return false
+	survey.reveal(true)
+	add_child(district)
+	Ground.set_paths(PackedVector2Array([Vector2(0,12),Vector2(0,72),Vector2(0,118)]))
+	for i in SHOPS.size():
+		_house(SHOPS[i],-signf(SHOPS[i].x)*PI/2,i,"Shop")
+	for i in HOMES.size():
+		_house(HOMES[i],PI if i%8>=4 else 0.0,i,"Cottage")
+	_house(Vector2(0,124),PI,0,"Hall")
+	_solid(district,Town.ground(Vector2(5.7,72))+Vector3.UP*1.32,Vector3(2.1,2.64,.45),"714731")
+	_block(district,Town.ground(Vector2(5.7,72))+Vector3.UP*1.53,Vector3(1.6,1.28,.47),"f4db9d")
+	for z: float in [15,24,33,42,51,60,69,76,87.5,100,112]:
+		_lamp(Vector2(4.75 if lamps.size()%2 else -4.75,z))
+	_path(CROOKED)
+	_path(GREEN)
+	var well := Town.ground(Vector2(48,117))
+	_solid(district,well+Vector3.UP*.46,Vector3(2,.92,2),"7b7971")
+	_block(district,well+Vector3.UP*2.43,Vector3(2.7,.16,2.7),"704736")
+	for side in [-1,1]:
+		_block(district,well+Vector3(side*.95,1.49,0),Vector3(.12,1.98,.12),"805633")
+	# Count which authored natural objects the open sightline would displace.
+	# Only the test view omits them. The base registry is untouched.
+	for item: Dictionary in world.objects.values():
+		if item.kind in ["pine","boulder"] and absf(item.pos[0])<ROAD*.5+1 and item.pos[2]>5 and item.pos[2]<116:
+			suppressions += 1
+	return true
