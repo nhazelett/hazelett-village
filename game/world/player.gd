@@ -5,6 +5,7 @@ const Sounds = preload("res://world/camp_sounds.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
 const Slots = preload("res://network/player_slots.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
+const LightSweep = preload("res://world/light_sweep.gd")
 const LockOn = preload("res://world/lock_on.gd")
 const ComboPose = preload("res://world/combo_pose.gd")
 const Fx = preload("res://world/gather_effects.gd")
@@ -53,6 +54,7 @@ var respawn_at := Vector3.INF
 var _practice_vitals := preload("res://world/vitals.gd").new()
 ## C4b sword and shield (sword_play.gd decides the move, lock_on.gd the target).
 var sword := SwordPlay.new()
+var light_effects: LightSweep
 var gear := preload("res://world/gear.gd").starter()
 var lock := LockOn.new()
 var _sword_click := false
@@ -127,6 +129,11 @@ func _ready() -> void:
 	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":
 		$Footstep.stream = Sounds.footstep()
+		if $Settler.sword_hand:
+			light_effects = LightSweep.new()
+			add_child(light_effects)
+			light_effects.bind($Settler, peer_id, NetTransport.is_local_player(peer_id))
+			NetTransport.critters.sword_contact.connect(light_effects.on_contact)
 	if downed and not NetTransport.is_local_player(peer_id):
 		$Name.text = player_name+" · Downed"
 	if NetTransport.is_local_player(peer_id):

@@ -353,8 +353,10 @@ func test_light_motion_carries_through_contacts_and_respects_custom_poses() -> v
 func test_sword_socket_drives_all_five_digits_only_while_equipped() -> void:
 	var actor := _body()
 	var visual = actor.get_node("Settler")
+	visual.set_sword({})
 	visual.arm(5.0)
 	assert_eq(visual.sword_hand.joint_count(), 15)
+	assert_almost_eq(float(visual.sword_hand.blade_span), 0.8075, 0.002, "trail follows the equipped tip")
 	assert_true(visual.sword_hand.active)
 	visual.arm(0.0)
 	assert_false(visual.sword_hand.active)
@@ -547,3 +549,36 @@ func test_lights_leave_space_for_the_leading_knee_at_the_mossback() -> void:
 				float(stats.reach), float(stats.arc))
 		assert_has(reached, "foe", move)
 		assert_almost_eq(gap, 2.30, 0.002, "30 cm opening step, no further creep")
+
+
+func test_sweep_windows_stay_on_the_action_when_f6_changes_the_timing() -> void:
+	const Sweep = preload("res://world/light_sweep.gd")
+	var body := _body()
+	var combo: ComboPose = body.get_node("Settler").combo
+	var names := SwordPlay.lights_for("sword")
+	for i in names.size():
+		var item := SwordPlay.combo_for(names[i]).duplicate(true)
+		for scale in [0.8, 1.6]:
+			for beat in item.beats:
+				beat.at *= scale
+			combo.play(item)
+			combo.apply(ComboPose.sample(item, float(item.beats[1].at)))
+			assert_eq(Sweep.stroke_at(combo.light_frame), i)
+			combo.stop()
+			assert_eq(Sweep.stroke_at(combo.light_frame), -1)
+	assert_eq(Sweep.stroke_at(0.0), -1, "quiet before the first swing")
+	assert_eq(Sweep.stroke_at(87.0), -1, "quiet after the last swing")
+
+
+func test_sweep_samples_break_on_teleport_and_remain_bounded() -> void:
+	var sweep := preload("res://world/light_sweep.gd").new()
+	autofree(sweep)
+	for i in 64:
+		sweep._time = float(i) / 240.0
+		sweep._append(1, Vector3.RIGHT * i * 0.03, Vector3.UP)
+		sweep._previous = 1
+	assert_eq(sweep._points.size(), sweep.MAX_POINTS)
+	sweep._append(1, Vector3.LEFT * 9.0, Vector3.UP)
+	assert_eq(sweep._points.size(), 1, "no stroke across a position correction")
+	sweep._append(1, Vector3.LEFT * 9.0, Vector3.UP)
+	assert_eq(sweep._points.size(), 1, "no extra point on a frozen frame")

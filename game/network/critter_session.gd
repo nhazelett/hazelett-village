@@ -1,5 +1,6 @@
 extends Node
 
+signal sword_contact(peer: int, target: Node3D, light: int)
 signal testing_notice(message: String, seconds: float)
 signal foe_phase_changed(id: String, attack: String, phase: String, target: int, glow: String)
 
@@ -336,7 +337,7 @@ func capture() -> void:
 			layer[body.id] = body.saved()
 	world.critters = layer
 
-func damage(id: String, amount: float, peer: int, kind: String) -> bool:
+func damage(id: String, amount: float, peer: int, kind: String, light := 0) -> bool:
 	if not world or not brains.has(id) or not net._bodies.has(peer) or not net._motion.has(peer):
 		return false
 	var body := brains[id]
@@ -346,7 +347,10 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 	var actor: String = net._bodies[peer].stable_id
 	var location := Data.coords(body.position)
 	var sector: int = net.registry.sector_at(body.position).get("number",1)
-	world.events.append(actor,"critter_hit",id,location,{"species":body.species,"kind":kind,"sector":sector})
+	var details := {"species":body.species,"kind":kind,"sector":sector}
+	if light > 0:
+		details.sword_light = light
+	world.events.append(actor,"critter_hit",id,location,details)
 	if body.health <= 0:
 		var wait: Array = W.respawn_seconds if _resident(body) else Data.rules.death.respawn_seconds
 		body.respawn_at = _now+_rng.randf_range(wait[0],wait[1])
@@ -361,7 +365,7 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 			{"species":body.species,"sector":sector,"loot":loot_id})
 		capture()
 		world.save("critter killed")
-	_publish()
+	_publish(id, peer, light)
 	return true
 
 func parry_window(id: String) -> bool:
@@ -414,7 +418,7 @@ func sync_peer(peer: int) -> void:
 			rows[id] = _metadata(brains[id])
 	receive_states.rpc_id(peer,Time.get_ticks_msec(),rows)
 
-func _publish() -> void:
+func _publish(hit_id := "", attacker := 0, light := 0) -> void:
 	var rows := {}
 	var poses := {}
 	for id: String in _sent_revisions.keys():
@@ -428,6 +432,11 @@ func _publish() -> void:
 			continue
 		if _sent_revisions.get(id,-1) != body.revision:
 			rows[id] = _metadata(body)
+			# Tag only this confirmed health update. Snapshots for late joins
+			# and restored worlds use plain metadata, without a stale flash.
+			if light > 0 and id == hit_id:
+				rows[id].striker = attacker
+				rows[id].sword_light = light
 			_sent_revisions[id] = body.revision
 		var p := body.position
 		var pose := Vector4(p.x,p.y,p.z,body.yaw)
@@ -461,7 +470,10 @@ func receive_states(stamp: int, rows: Dictionary) -> void:
 				views[id] = model
 			var model := views[id]
 			var previous := model.attack_phase
+			var lost_health := model.health > float(row.health)
 			model.update_state(stamp,row)
+			if lost_health and row.has("sword_light"):
+				sword_contact.emit(int(row.striker), model, int(row.sword_light))
 			if model.attack_phase != previous and not model.attack_phase.is_empty():
 				foe_phase_changed.emit(id,model.attack_id,model.attack_phase,model.target,model.telegraph_kind)
 

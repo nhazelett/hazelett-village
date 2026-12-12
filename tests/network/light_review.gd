@@ -1,6 +1,6 @@
 extends Node3D
 ## Isolated four-click capture. Run with --fixed-fps 60 and a fresh profile.
-## HV_LIGHT_OUT is required. HV_LIGHT_VIEW = game, side, or hand.
+## HV_LIGHT_OUT is required. HV_LIGHT_VIEW = game, side, night, or hand.
 ## HV_LIGHT_TIMING = A (saved) or B (spaced). No UI or speed changes.
 const SwordPlay = preload("res://world/sword_play.gd")
 const Player = preload("res://world/player.tscn")
@@ -76,7 +76,8 @@ func _set_up_world() -> bool:
 	var sky := SkyDriver.new()
 	add_child(sky)
 	sky.setup(lights.get_node("Environment").environment, lights.get_node("LastLight"))
-	sky.apply(SkyDriver.look(73.0), -1.0, 73.0)
+	var sun_time := 433.0 if view == "night" else 73.0
+	sky.apply(SkyDriver.look(sun_time), -1.0, sun_time)
 
 	var players := Node3D.new()
 	add_child(players)
@@ -111,7 +112,7 @@ func _set_up_world() -> bool:
 
 func _set_camera(start: Vector3, target: Vector3) -> void:
 	actor.orbit.pitch = -0.19
-	if view == "game" or view.is_empty():
+	if view in ["game", "night"] or view.is_empty():
 		return
 	var lens := Camera3D.new()
 	lens.near = 0.02
@@ -144,6 +145,9 @@ func _run() -> void:
 	var creatures := NetTransport.critters
 	var brain := creatures.brains[FOE]
 	var enemy := creatures.views[FOE]
+	var bursts := []
+	actor.light_effects.burst_emitted.connect(func(light: int): bursts.append(light))
+	var painted := 0
 	var previous_hp := brain.health
 	var hits := 0
 	var reactions := 0
@@ -173,6 +177,8 @@ func _run() -> void:
 				print("START ", frame, " ", prior_move, " at=", actor.position)
 		if brain.health < previous_hp:
 			hits += 1
+			if actor.light_effects._ribbon.get_surface_count() > 0:
+				painted += 1
 			if enemy.latest_action == "Hit" and is_equal_approx(enemy.health, brain.health):
 				reactions += 1
 			print("CONTACT ", frame, " hp=", brain.health, " previous=", previous_hp,
@@ -186,7 +192,10 @@ func _run() -> void:
 			return
 	print("LIGHT_REVIEW frames=", frames, " taps=", taps, " hits=", hits,
 			" reactions=", reactions, " grip_m=", drift, " joints=", hand.joint_count(), " player_hp=", NetTransport.combat.local_vitals().health)
-	_finish(hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15)
+	var quiet := not actor.light_effects.is_processing() and not actor.light_effects._burst.is_processing()
+	print("LIGHT_PAINT contacts=", painted, " bursts=", bursts, " quiet=", quiet)
+	_finish(hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15
+			and painted == 4 and bursts == [1, 2, 3, 4] and quiet)
 
 
 func _finish(passed: bool) -> void:

@@ -1,7 +1,7 @@
 name: A26 move reels
 on:
   pull_request:
-    paths: ['game/world/data/combos.json','game/world/data/moveset.json','tests/network/light_review.gd','tests/network/light_review.tscn','tests/network/sword_capture.gd','.github/workflows/move-reels.yml']
+    paths: ['game/world/data/combos.json','game/world/data/moveset.json','game/world/light_sweep.*','game/world/light_burst.gd','game/world/light_bloom.gdshader','tests/network/light_review.gd','tests/network/light_review.tscn','tests/network/sword_capture.gd','.github/workflows/move-reels.yml']
 permissions:
   contents: read
 
@@ -72,14 +72,14 @@ jobs:
           HV_LIGHT_FRAMES: "120"
         run: |
           cp tests/network/light_review.{gd,tscn} game/tests/network/
-          for view in side game; do
+          for view in side game night; do
             export HV_LIGHT_VIEW="$view" HV_LIGHT_OUT="$RUNNER_TEMP/light-$view"
             log="frames/light_$view.log"
             timeout 420 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility \
               --audio-driver Dummy --disable-vsync --fixed-fps 60 --resolution 1280x720 \
               --path game res://tests/network/light_review.tscn 2>&1 | tee "$log"
             grep -q 'LIGHT_REVIEW frames=120 taps=4 hits=4 reactions=4' "$log"
-            if grep -Eq 'SCRIPT ERROR:|Cannot call method .*store_line' "$log"; then exit 1; fi
+            if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:|Cannot call method .*store_line' "$log"; then exit 1; fi
             ffmpeg -loglevel error -framerate 60 -i "$HV_LIGHT_OUT/%04d.png" \
               -pix_fmt yuv420p -crf 16 -preset fast -movflags +faststart "frames/light_$view.mp4"
           done
