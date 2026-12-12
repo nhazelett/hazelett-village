@@ -1532,7 +1532,7 @@ func _tend(peer: int,id: String,crop: String) -> void:
 	var plan: Dictionary
 	if bushes.has(id):
 		pos = bushes[id]
-		if origin.distance_to(pos)>3 or clock<float(farm.picked.get(id,0)):
+		if origin.distance_to(pos)>3 or clock<float(farm.picked.get(id,0)) or not Gathering.Farm.clear_site(pos,registry):
 			return
 		var seed: String = farm.data.crops.keys().pick_random() if randf()<float(farm.data.chance) else ""
 		plan = {"verb":"bush_gathered","crop":seed}

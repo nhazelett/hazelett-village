@@ -20,3 +20,15 @@ func test_one_day_including_reload_and_a_different_harvester() -> void:
 	assert_eq(other.stockpile.food,3)
 	assert_false(other.farm.ready("bed",701))
 	assert_true(other.farm.action("bed","",[],701).is_empty())
+
+func test_wild_sites_stay_clear_of_village_water_and_lots() -> void:
+	var sites := Farm.bushes()
+	assert_eq(sites.size(),24)
+	assert_eq(sites,Farm.bushes())
+	for p: Vector3 in sites.values():
+		var at := Vector2(p.x,p.z)
+		assert_lt(p.z,-34.)
+		assert_gt(p.y,Farm.Ground.Valley.WATER_Y)
+		assert_false(Farm.Ground.on_path(p.x,p.z,Farm.Ground.Areas.trail(),4.))
+		for ring: Dictionary in Farm.Ground.plot_catalog.bounds:
+			assert_lt(at.length()+2.,float(ring.radius)-float(ring.side)*.708)

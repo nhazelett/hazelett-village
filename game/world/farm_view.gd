@@ -42,9 +42,10 @@ func update_view(body: Node3D) -> void:
 		next_refresh = Time.get_ticks_msec()+200
 		var live := {}
 		for id: String in bushes:
-			if clock>=float(farm.picked.get(id,0)):
+			if Farm.clear_site(bushes[id],NetTransport.registry):
 				live[id] = true
 				_show(id,bushes[id],"")
+				visuals[id].visible = clock>=float(farm.picked.get(id,0))
 		for id: String in farm.plots:
 			if records.has(id) and farm.ready(id,clock):
 				live[id] = true
@@ -68,6 +69,8 @@ func update_view(body: Node3D) -> void:
 	for id: String in candidates:
 		var at: Vector3 = candidates[id]
 		if body.position.distance_to(at)>3 or clock<float(farm.picked.get(id,0)):
+			continue
+		if bushes.has(id) and not Farm.clear_site(at,NetTransport.registry):
 			continue
 		var dot := -cam.global_basis.z.dot(cam.global_position.direction_to(at+Vector3.UP*.35))
 		if dot>score:

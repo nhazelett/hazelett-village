@@ -455,6 +455,11 @@ func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> bool:
 		_shift_clean = false
 	if in_combat and Input.is_action_just_released("run") and _shift_clean and now - _shift_at <= float(SwordPlay.number("tap_seconds", 0.2)):
 		tap = true
+	# Weapons: 1 = sword and shield, 2 = two-handed hammer (between moves).
+	for pick in [["weapon_sword", "sword"], ["weapon_hammer", "hammer"]]:
+		if InputMap.has_action(pick[0]) and Input.is_action_just_pressed(pick[0]) and not sword.busy(now) and not _guarding:
+			if sword.equip(pick[1]):
+				$Settler.arm(SwordPlay.number("armed_seconds", 5.0), sword.weapon)
 	# Sword.
 	if Input.is_action_just_pressed("gather_click"):
 		_sword_click = _sword_owns_click()
@@ -527,8 +532,11 @@ func _start_move(move: String, heading: Vector3) -> void:
 	_guarding = false
 	_move_serial += 1
 	_travel_last = Vector3.ZERO
-	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + sword.length)
-	$Settler.play_move(sword.combo)
+	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + sword.length, sword.weapon)
+	if sword.combo.has("swing"):
+		$Settler.play_weapon_swing(str(sword.combo.swing), sword.length)
+	else:
+		$Settler.play_move(sword.combo)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.show_move(self, move)
 	Fx.sound(get_parent(), global_position, "swing", -4.0)
@@ -537,6 +545,15 @@ func _start_move(move: String, heading: Vector3) -> void:
 
 ## The body walks the move's travel (forward lunges, leaps, dashes).
 func _walk_travel(delta: float) -> void:
+	if sword.combo.has("swing"):
+		# Hammer: feet planted, except a charge or leap carries you in up to the hit.
+		var lunge := float(SwordPlay.stats(sword.current).get("lunge", 0.0))
+		var first := float(sword.combo.beats[0].at) if not sword.combo.beats.is_empty() else 0.0
+		var going := lunge > 0.0 and first > 0.0 and _clock - sword.started < first
+		var step := Vector3.FORWARD.rotated(Vector3.UP, rotation.y) * (lunge / first if going else 0.0)
+		velocity.x = step.x
+		velocity.z = step.z
+		return
 	var combo: ComboPose = $Settler.combo
 	if not combo or delta <= 0.0:
 		return
@@ -558,6 +575,7 @@ func _land(beat: int) -> void:
 		if LockOn.alive(node):
 			targets[node] = node.global_position
 	var reached := SwordPlay.reached(targets, global_position, rotation.y, float(stats.get("reach", 2.0)), float(stats.get("arc", 90.0)))
+	reached = SwordPlay.limit(reached, targets, global_position, int(stats.get("targets", 0)))
 	if reached.is_empty():
 		return
 	var kind := str(stats.get("kind", "light"))
@@ -578,27 +596,37 @@ func _set_guard(on: bool, parry: bool) -> void:
 			NetTransport.combat.show_move(self, "")
 		return
 	cancel_gather()
-	$Settler.arm(SwordPlay.number("armed_seconds", 5.0))
-	if parry:
-		var item := SwordPlay.combo_for(SwordPlay.slot("parry"))
+	$Settler.arm(SwordPlay.number("armed_seconds", 5.0), sword.weapon)
+	var parry_move := SwordPlay.slot_for(sword.weapon, "parry")
+	if parry and SwordPlay.stats(parry_move).has("swing"):
+		_parry_pose_until = _clock + float(SwordPlay.stats(parry_move).get("seconds", 0.35))
+		$Settler.play_weapon_swing(str(SwordPlay.stats(parry_move).swing), 0.2, _parry_pose_until - _clock)
+		if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+			NetTransport.combat.show_move(self, parry_move)
+	elif parry:
+		var item := SwordPlay.combo_for(parry_move)
 		_parry_pose_until = _clock + ComboPose.length_of(item)
 		$Settler.combo.body_travel = true
 		$Settler.combo.play(item)
 		if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
-			NetTransport.combat.show_move(self, SwordPlay.slot("parry"))
+			NetTransport.combat.show_move(self, parry_move)
 	else:
 		_hold_block()
 
 
 func _hold_block() -> void:
-	var item := SwordPlay.combo_for(SwordPlay.slot("block"))
-	var beats: Array = item.get("beats", [])
-	if beats.is_empty():
-		return
-	$Settler.arm(SwordPlay.number("armed_seconds", 5.0))
-	$Settler.hold_move(item, float(beats[0].at))
+	var block_move := SwordPlay.slot_for(sword.weapon, "block")
+	$Settler.arm(SwordPlay.number("armed_seconds", 5.0), sword.weapon)
+	if SwordPlay.stats(block_move).has("swing"):
+		$Settler.play_weapon_swing(str(SwordPlay.stats(block_move).swing), 0.2, 0.5)
+	else:
+		var item := SwordPlay.combo_for(block_move)
+		var beats: Array = item.get("beats", [])
+		if beats.is_empty():
+			return
+		$Settler.hold_move(item, float(beats[0].at))
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
-		NetTransport.combat.show_move(self, SwordPlay.slot("block"), true)
+		NetTransport.combat.show_move(self, block_move, true)
 
 
 ## The host says a foe's strike was parried, perfectly dodged or blocked.
@@ -623,11 +651,13 @@ func show_move(move: String, held := false) -> void:
 	if move.is_empty():
 		$Settler.end_move()
 		return
-	var item := SwordPlay.combo_for(move)
+	var item := SwordPlay.timing(move)
 	if item.is_empty():
 		return
-	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + ComboPose.length_of(item))
-	if held:
+	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + ComboPose.length_of(item), SwordPlay.weapon_of(move))
+	if item.has("swing"):
+		$Settler.play_weapon_swing(str(item.swing), ComboPose.length_of(item), 0.6 if held else 0.0)
+	elif held:
 		$Settler.hold_move(item, float(item.beats[0].at))
 	else:
 		$Settler.play_move(item)

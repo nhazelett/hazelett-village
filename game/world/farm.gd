@@ -6,12 +6,32 @@ var plots := {}
 var picked := {}
 var offset := 0.0
 
+# The meadow strip is beyond the 32 m Hearth and south of the wagon
+# track, lane and market. Its farthest corner is inside the first lot ring.
+const Build = preload("res://world/build_rules.gd")
 static func bushes() -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 710533
 	var sites := {}
 	for i in 24:
-		var p := Vector2.RIGHT.rotated(i*TAU/24)*(16+4*(i%3))
-		sites["bush_wild-%d"%i] = Vector3(p.x,Ground.height_at(p.x,p.y),p.y)
+		var x := -52.5 + 15.0*(i%8) + rng.randf_range(-3.,3.)
+		var z := -39.0 - 8.*floori(i/8.) + rng.randf_range(-2.,2.)
+		sites["bush_wild-%d"%i] = Vector3(x,Ground.height_at(x,z),z)
 	return sites
+
+static func clear_site(pos: Vector3, registry) -> bool:
+	var at := Vector2(pos.x,pos.z)
+	for deed in Ground.old_deeds:
+		if deed.grow(.8).has_point(at):
+			return false
+	for id in registry.nearby(pos):
+		var record: Dictionary = registry.objects.get(id,{})
+		if not record.has("piece") or Build.point(record).distance_squared_to(pos)>144.:
+			continue
+		for box: AABB in Build.bounds(record):
+			if Rect2(box.position.x,box.position.z,box.size.x,box.size.z).grow(.8).has_point(at):
+				return false
+	return true
 
 func now() -> float:
 	return Time.get_unix_time_from_system()+offset
