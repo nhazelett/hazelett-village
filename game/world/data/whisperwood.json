@@ -18,5 +18,7 @@
   "fog_begin": 11, "fog_end": 99, "fog_color": "#6d7b70", "ambient": "#b4c7ba", "sun": "#e2e9e2", "sun_scale": 0.84, "ambient_scale": 0.98,
   "mist": {"color": "#b3c3aa", "opacity": 0.23, "width": 23, "height": 2.6, "lift": 0.70, "wind": 0.027, "spacing": 16, "view_end": 72, "seed": 20261211}
  },
- "music": {"tag": "Run - Whisperwood Explore", "stream": "res://audio/music/into_the_whisperwood.ogg"}
+ "music": {"tag": "Run - Whisperwood Explore", "stream": "res://audio/music/into_the_whisperwood.ogg",
+  "streams": ["res://audio/music/into_the_whisperwood.ogg", "res://audio/music/into_the_whisperwood_b.ogg", "res://audio/music/into_the_whisperwood_c.ogg", "res://audio/music/into_the_whisperwood_d.ogg"],
+  "gap": [6, 16], "fade_out": 2.0}
 }

@@ -9,3 +9,14 @@ Made on Nick's paid Suno Pro plan (commercial use OK). One file per musician; pl
 | two_old_friends_fiddle.ogg | same | fiddle (strings stem) | Clem | b2334817-82dc-4ecf-beaf-c2ed60ab68a2 |
 
 Night one (Bramble alone): first_embers_banjo loops. After the wagon: two_old_friends banjo + fiddle together, then alternate both songs (First Embers stays banjo-only until more parts are added). Other parts (drums, bass, whistle) exist in Suno and get added as those musicians arrive.
+
+## Area music
+
+| File | Song | Suno id | Notes |
+| --- | --- | --- | --- |
+| into_the_whisperwood.ogg | Into the Whisperwood, take A | 2b881ed4-2a7f-4c9c-902d-8b2c653cee7e | 6/8, 72 bpm |
+| into_the_whisperwood_b.ogg | Into the Whisperwood, take B | 89f5e5de-042b-4b41-a8ed-d863b6e5670a | 6/8, 72 bpm |
+| into_the_whisperwood_c.ogg | Into the Whisperwood II, take C | 813f266a-a7a9-4ecb-8969-fe0a18dcf019 | 6/8, 78 bpm |
+| into_the_whisperwood_d.ogg | Into the Whisperwood II, take D | d3907494-3744-4786-ab35-e92d6a826373 | 6/8, 78 bpm |
+
+Whisperwood shuffles these (`whisperwood.json` music.streams): every track once per round, never the same twice in a row, a 6-16 s quiet rest between, 2 s fade when you leave. Nick approved all four (2026-12-12). Converted from WAV with a 1.5 s fade in, 4 s fade out, loudness -18 LUFS, Vorbis q5. Add a track = drop the .ogg here and list it.
