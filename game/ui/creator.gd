@@ -454,8 +454,9 @@ func _process(delta: float) -> void:
 	var anim: AnimationPlayer = model.actor.animation
 	if anim.assigned_animation!=&"Idle":
 		anim.play(&"Idle",0.)
-	anim.seek(fmod(idle,anim.current_animation_length),true)
+	anim.seek(.1,true)
 	model.actor.adapt.apply()
+	_relax()
 	# Raise the gaze without changing the game's locomotion clips.
 	var bone := model.sk.find_bone("Head")
 	var pose := model.sk.get_bone_global_pose(bone)
@@ -463,3 +464,30 @@ func _process(delta: float) -> void:
 	model.sk.set_bone_global_pose(bone,pose)
 	if reframe:
 		_frame()
+
+
+# A quiet fitting-room stance. Solve both legs back onto fixed footprints
+# after shifting the pelvis, so breathing never slides the boots.
+func _relax() -> void:
+	var sk := model.sk
+	var breath := sin(idle * TAU / 4.8)
+	var sway := sin(idle * TAU / 9.6)
+	var hips := sk.find_bone("Hips")
+	var center := sk.get_bone_global_pose(hips)
+	var stance := .132 + .021 * float(look.build) / 100.
+	center.origin += Vector3(.026 + .012*sway, -.026 + .003*breath, 0)
+	sk.set_bone_global_pose(hips,center)
+	for side: String in ["Left","Right"]:
+		var ankle := sk.find_bone(side+"Foot")
+		var foot := sk.get_bone_global_pose(ankle)
+		var sign_x := signf(sk.get_bone_global_rest(ankle).origin.x)
+		var point := Vector3(sign_x*stance,foot.origin.y+.026-.003*breath,.038*sign_x)
+		model.actor.swing._two_bone(sk,side+"UpperLeg",side+"LowerLeg",side+"Foot",point,Vector3.BACK)
+		foot.origin = sk.get_bone_global_pose(ankle).origin
+		sk.set_bone_global_pose(ankle,foot)
+		var lift := 9.0 + .052*float(look.belly) + .024*float(look.build) + breath*.55
+		var arm := Vector3(sign_x*tan(deg_to_rad(lift)),-1.,-.062)
+		model.actor.combo._aim(sk,side+"UpperArm",side+"LowerArm",arm.normalized())
+		model.actor.combo._aim(sk,side+"LowerArm",side+"Hand",Vector3(sign_x*.025,-1.,.17+.02*sway).normalized())
+		model.actor.swing._curl(sk,side,.46)
+	model.actor.physique.guard.apply()

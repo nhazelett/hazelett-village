@@ -5,10 +5,10 @@ const Look = preload("res://characters/appearance.gd")
 const Art = preload("res://ui/porch/porch_art.gd")
 const LABELS := ["Balanced","Lean","Stout","Full","Broad","Petite","Willowy","Athletic","Curvy","Soft"]
 const MORE := [
-	{"height":179,"build":-35,"belly":3,"shoulders":-42,"frame":94},
-	{"height":174,"build":24,"belly":5,"shoulders":32,"frame":84},
-	{"height":167,"build":39,"belly":23,"shoulders":-23,"frame":100},
-	{"height":170,"build":60,"belly":64,"shoulders":-18,"frame":88}
+	{"height":186,"build":-88,"belly":0,"shoulders":-22,"frame":94},
+	{"height":178,"build":36,"belly":0,"shoulders":84,"frame":84},
+	{"height":165,"build":48,"belly":12,"shoulders":-54,"frame":100},
+	{"height":172,"build":92,"belly":82,"shoulders":-12,"frame":88}
 ]
 
 static func frames() -> Array:

@@ -33,6 +33,8 @@ var _resume_scale := 1.0
 var _tool: Node3D
 var _tool_kind := ""
 var _tool_left := 0.0
+var _armed_weapon := "" # weapon to put back in hand after a two-handed swing
+var _armed_left := 0.0
 var _fall := &""
 var _shield: Node3D
 const Body = preload("res://characters/settler_body.gd")
@@ -176,17 +178,38 @@ func end_move() -> void:
 	if action == SWORD:
 		action = &""
 		_action_left = 0.0
+	if swing and swing.kind.begins_with("hammer"):
+		swing.stop()
+		if action == TWO_HAND:
+			action = &""
+			_action_left = 0.0
+
+
+## A two-handed weapon move (the hammer): the swing shows its own tool.
+## `hold` > 0 keeps the last key (the brace while RMB is down).
+func play_weapon_swing(swing_name: String, seconds: float, hold := 0.0) -> void:
+	if combo and (combo.playing or combo.frozen):
+		combo.stop()
+	if hold > 0.0 and swing and swing.kind == swing_name and swing.hold_left > 0.0:
+		swing.hold_left = hold
+		return
+	play_two_hand(swing_name, seconds, hold)
 
 
 ## C4b: sword in the right hand and shield on the left arm for `seconds`
 ## (refreshed by every move); 0 puts them away.
-func arm(seconds: float) -> void:
-	hold_tool("sword" if seconds > 0.0 else "", seconds)
-	_show_shield(seconds > 0.0)
+## The hammer is two-handed: no shield, and while a hammer swing plays the
+## swing shows its own tool (two_hand_swing.gd), so the hand stays empty.
+func arm(seconds: float, weapon := "sword") -> void:
+	var swinging := weapon != "sword" and action == TWO_HAND
+	_armed_weapon = weapon
+	_armed_left = seconds
+	hold_tool(weapon if seconds > 0.0 and not swinging else "", seconds)
+	_show_shield(seconds > 0.0 and weapon == "sword")
 
 
 func armed() -> bool:
-	return _tool_kind == "sword"
+	return _tool_kind in ["sword", "hammer"] or (action == TWO_HAND and swing != null and swing.kind.begins_with("hammer"))
 
 
 func _show_shield(on: bool) -> void:
@@ -228,16 +251,45 @@ func _show_shield(on: bool) -> void:
 
 ## C2: a tool (feel.json tools.<kind>) in the right hand while swinging.
 ## kind "" puts it away.
+## Forge bench (F12): which sword this settler holds. {} = feel.json's sword;
+## {"whole": tier} = that tier's Meshy sword; {"blade","guard","grip","pommel"}
+## = a forged mix (sword_forge.gd).
+var sword_pick := {}
+
+
+func set_sword(pick: Dictionary) -> void:
+	sword_pick = pick.duplicate()
+	if _tool_kind == "sword":
+		var left := _tool_left
+		_tool_kind = ""
+		hold_tool("sword", left)
+
+
+## A tool_mesh spec for a forge bench pick (see sword_pick).
+static func sword_spec(pick: Dictionary) -> Dictionary:
+	var Forge := preload("res://world/sword_forge.gd")
+	if pick.has("whole"):
+		var row: Dictionary = Forge.tiers().get(int(pick.whole), {})
+		return row
+	var sword := Forge.forge(pick)
+	var spec := Forge.hold_spec(sword)
+	spec.node = sword
+	return spec
+
+
 func hold_tool(kind: String, seconds := 0.0) -> void:
 	_tool_left = seconds
 	if kind == _tool_kind:
 		return
 	_tool_kind = kind
 	if _tool:
+		_tool.name = "OldToolHand" # frees next frame; keep the name free for the new one
 		_tool.queue_free()
 		_tool = null
 	var spec: Variant = Feel.get_value("tools", kind)
-	if kind == "" or not (spec is Dictionary) or not ResourceLoader.exists(str(spec.model)):
+	if kind == "sword" and not sword_pick.is_empty():
+		spec = sword_spec(sword_pick)
+	if kind == "" or not (spec is Dictionary) or not (spec.get("node") is Node3D or ResourceLoader.exists(str(spec.model))):
 		return
 	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
 	if skeleton.find_bone("RightHand") < 0:
@@ -253,11 +305,12 @@ func hold_tool(kind: String, seconds := 0.0) -> void:
 ## The tool model laid along the hand: grip at the hand, head along +Y
 ## before feel.json's "turn" (degrees) fits it to the hand bone.
 static func tool_mesh(spec: Dictionary) -> Node3D:
-	var model: Node3D = load(str(spec.model)).instantiate()
+	# A forged sword (sword_forge.gd) comes in as a built node under "node".
+	var model: Node3D = spec.node if spec.get("node") is Node3D else load(str(spec.model)).instantiate()
 	var box := AABB()
 	var first := true
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var part: AABB = mesh.transform * mesh.get_aabb()
+		var part: AABB = (_local_to(model, mesh) if spec.get("node") is Node3D else mesh.transform) * mesh.get_aabb()
 		box = part if first else box.merge(part)
 		first = false
 	# The tool's long axis: x (the C2 tools) or y (upright weapons like the sword).
@@ -281,6 +334,17 @@ static func tool_mesh(spec: Dictionary) -> Node3D:
 	model.scale = Vector3.ONE * s
 	model.position = -grip * s
 	return holder
+
+
+## A descendant's transform relative to `root` (works outside the tree).
+static func _local_to(root: Node3D, node: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var at: Node = node
+	while at and at != root:
+		if at is Node3D:
+			t = (at as Node3D).transform * t
+		at = at.get_parent()
+	return t
 
 
 func has_clip(clip: StringName) -> bool:
@@ -343,6 +407,11 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 		if _hitstop_left <= 0.0:
 			animation.speed_scale = _resume_scale
 		return
+	if _armed_left > 0.0:
+		_armed_left -= delta
+		var swing_shown := swing != null and swing.weight > 0.35
+		if _tool_kind == "" and action != TWO_HAND and not swing_shown and _armed_left > 0.0:
+			hold_tool(_armed_weapon, _armed_left)
 	if _tool_kind != "":
 		_tool_left -= delta
 		if _tool_left <= 0.0:
