@@ -97,12 +97,15 @@ try {
     # Keep the eight windows at the main menu so only the updater could change the saved bytes.
     # Avoid eight simultaneous renderer and resource imports on a hosted runner.
     # Every copy must stay alive through both confirmation checks below.
-    $deadline = [DateTime]::UtcNow.AddSeconds(120)
     foreach ($n in 1..$playerCount) {
-        $process = Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -WorkingDirectory $game -PassThru -ArgumentList '--max-fps','12','--resolution','320x240','--',"--instance=$n",'--session=2026-updater-test'
+        $deadline = [DateTime]::UtcNow.AddSeconds(90)
+        Write-Output "Opening installed copy $n"
+        $process = Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -WorkingDirectory $game -PassThru -ArgumentList '--max-fps','3','--audio-driver','Dummy','--resolution','320x240','--',"--instance=$n",'--session=2026-updater-test'
         $processes += $process
         do { Start-Sleep -Milliseconds 120; $process.Refresh() } while ($process.MainWindowHandle -eq 0 -and !$process.HasExited -and [DateTime]::UtcNow -lt $deadline)
-        Check (!$process.HasExited -and $process.MainWindowHandle -ne 0) "Installed game window $n did not open"
+        if ($process.HasExited) { throw "Copy $n exited during startup with code $($process.ExitCode)" }
+        Check ($process.MainWindowHandle -ne 0) "Installed game window $n did not open within 90 seconds"
+        Write-Output "Window $n ready, PID $($process.Id)"
         Start-Sleep -Milliseconds 700
     }
     foreach ($process in $processes) {
