@@ -21,11 +21,13 @@ func after_all() -> void:
 func _length(node: Node3D) -> float:
 	var box := AABB()
 	var first := true
+	# Measured in the hand's own space, so the arm's pose that frame can't tilt it.
+	var to_hand := node.global_transform.affine_inverse()
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		var part: AABB = mesh.global_transform * mesh.get_aabb()
+		var part: AABB = (to_hand * mesh.global_transform) * mesh.get_aabb()
 		box = part if first else box.merge(part)
 		first = false
-	return box.size.y
+	return box.get_longest_axis_size()
 
 
 func test_specs_for_whole_and_mixed_swords() -> void:
