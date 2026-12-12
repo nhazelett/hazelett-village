@@ -52,6 +52,12 @@ func refresh() -> void:
 			var button := _button(row,caption,_listen.bind(action,i,row,i+1))
 			button.disabled = table[action][i] in Keys.RESERVED
 
+	for note in ["Building  ·  1–6 select pieces, overriding weapon keys", "Downed  ·  Hold R to respawn", "With waystones  ·  Arrows, W/S or wheel choose a destination", "Reserved  ·  F6–F12"]:
+		var fixed := Label.new()
+		fixed.text = note
+		fixed.modulate = Style.CREAM
+		add_child(fixed)
+
 signal back_requested
 
 func _listen(action: String,i: int,row: Control,column: int) -> void:

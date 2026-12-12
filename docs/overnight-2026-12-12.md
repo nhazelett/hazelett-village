@@ -14,7 +14,7 @@ These are separate builds. Open the linked PR for its screenshots, test results 
 | 8 · [Sword moves #112](https://github.com/nhazelett/hazelett-village/pull/112) | All 15 moves adjusted with the studio pose data. Six builds, front, side and rear captures. Full-speed feel still needs a hands-on playthrough. |
 | 9 · [First crops #113](https://github.com/nhazelett/hazelett-village/pull/113) | Two players shared one harvest. The host planted, the guest harvested and the save reopened. Check the new wild bush positions against your builds. |
 | 10 · [Waystones #114](https://github.com/nhazelett/hazelett-village/pull/114) | On #81. Shared light, save and respawn at the gate tested. Keep both optional save fields when integrating this and #113. |
-| 11 · [Controls #115](https://github.com/nhazelett/hazelett-village/pull/115) | Settings lists the game’s InputMap actions with per-card changes, swaps and defaults. F6 through F11 remain reserved. |
+| 11 · [Controls #115](https://github.com/nhazelett/hazelett-village/pull/115) | Settings lists the game’s InputMap actions with per-card changes, swaps and defaults. F6 through F12 remain reserved. |
 
 ## Three things to try first
 

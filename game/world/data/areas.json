@@ -4,6 +4,12 @@
    "id": "ridge-test",
    "bounds": [-100, -95, -66, -58],
    "entrance": [-65, -76]
+  },
+  {
+   "id": "whisperwood",
+   "name": "Whisperwood",
+   "bounds": [-312, -88, -192, 32],
+   "entrance": [-244, 35]
   }
  ]
 }
