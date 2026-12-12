@@ -315,6 +315,7 @@ func _start_host() -> void:
 	var key := str(steam_id) if online else "local-%d" % _slot
 	var slot := _online_slot(key, _slot) if online else _slot
 	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
+	_send_farm(SERVER)
 	hosted.emit()
 	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
 	var start: Vector3 = _bodies[SERVER].position
@@ -536,6 +537,7 @@ func register_player(slot: int, display_name: String, preferred := 0, appearance
 	_spawn_player(sender, key, slot, display_name, preferred, appearance)
 	_rpc_log("registration_accepted", "send", sender)
 	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
+	_send_farm(sender)
 	combat.sync_peer(sender)
 	critters.sync_peer(sender)
 
@@ -576,6 +578,8 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 
 func _apply_object(event: Dictionary) -> void:
 	registry.apply_event(event)
+	if event.verb=="piece_removed":
+		gathering.farm.plots.erase(event.target)
 	if event.details.has("stockpile"):
 		gathering.stockpile.assign(event.details.stockpile)
 
@@ -1483,3 +1487,78 @@ func _update_dog() -> void:
 func baxter_moved(dog: Dictionary) -> void:
 	if state == State.CLIENT:
 		evening.data.town.dog = dog
+
+var seed_choices := []
+
+func _send_farm(peer: int) -> void:
+	if not _bodies.has(peer):
+		return
+	var owner: String = _bodies[peer].stable_id
+	var choices := Gathering.Farm.seeds(_world.combat.carried.get(owner,[]))
+	if peer==SERVER:
+		seed_choices = choices
+	else:
+		receive_farm.rpc_id(peer,gathering.farm.snapshot(),choices,gathering.stockpile,gathering.farm.now())
+
+@rpc("authority","call_remote","reliable")
+func receive_farm(snapshot: Dictionary, choices: Array, pile: Dictionary, clock: float) -> void:
+	if state==State.CLIENT and gathering:
+		gathering.farm.restore(snapshot)
+		gathering.farm.offset = clock-Time.get_unix_time_from_system()
+		gathering.stockpile.assign(pile)
+		seed_choices = choices
+
+func tend(id: String,crop: String) -> void:
+	if state==State.CLIENT:
+		request_crop.rpc_id(SERVER,id,crop)
+	elif state==State.HOST:
+		_tend(SERVER,id,crop)
+
+@rpc("any_peer","call_remote","reliable")
+func request_crop(id: String,crop: String) -> void:
+	if state==State.HOST:
+		_tend(multiplayer.get_remote_sender_id(),id,crop)
+
+func _tend(peer: int,id: String,crop: String) -> void:
+	if not _bodies.has(peer) or not _motion.has(peer) or combat.is_down(peer) or id.length()>80 or crop.length()>32:
+		return
+	var farm := gathering.farm
+	var clock := farm.now()
+	var origin: Vector3 = _bodies[peer].position if peer==SERVER else _motion[peer].position
+	var owner: String = _bodies[peer].stable_id
+	var items: Array = _world.combat.carried.get(owner,[])
+	var bushes := Gathering.Farm.bushes()
+	var pos: Vector3
+	var plan: Dictionary
+	if bushes.has(id):
+		pos = bushes[id]
+		if origin.distance_to(pos)>3 or clock<float(farm.picked.get(id,0)) or not Gathering.Farm.clear_site(pos,registry):
+			return
+		var seed: String = farm.data.crops.keys().pick_random() if randf()<float(farm.data.chance) else ""
+		plan = {"verb":"bush_gathered","crop":seed}
+	else:
+		var bed: Dictionary = registry.objects.get(id,{})
+		if bed.get("piece")!="garden_bed":
+			return
+		pos = Build.point(bed)
+		if origin.distance_to(pos)>3:
+			return
+		plan = farm.action(id,crop,items,clock)
+		if plan.is_empty():
+			return
+	var row := Gathering.Events.row(owner,plan.verb,id,[pos.x,pos.y,pos.z],{"bed":id,"crop":plan.crop,"at":clock})
+	if not _world.events.write(row):
+		return
+	if bushes.has(id):
+		farm.picked[id] = clock+Gathering.Farm.DayCycle.CYCLE
+		if plan.crop!="":
+			_world.combat.add(owner,{"kind":"seed","id":plan.crop,"count":1})
+			_build_reason(peer,"Found a "+plan.crop+" seed")
+		else:
+			_build_reason(peer,"No seeds this time")
+	else:
+		farm.apply(id,plan,items,gathering.stockpile,clock)
+	_send_farm(SERVER)
+	for guest: int in _links:
+		_send_farm(guest)
+	_world.save(plan.verb)

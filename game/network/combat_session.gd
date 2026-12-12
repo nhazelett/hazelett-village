@@ -3,6 +3,8 @@ extends Node
 signal vitals_changed(peer: int)
 signal stamina_denied
 signal satchels_changed
+## Someone grabbed a red box. finder = their player name, mine = it was this player.
+signal red_box_found(finder: String, mine: bool)
 ## C4b: a foe strike was dodged/parried/blocked by the local player.
 signal guard_event(kind: String)
 
@@ -12,6 +14,7 @@ const Feel = preload("res://world/feel.gd")
 const Movement = preload("res://world/movement.gd")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
 const BAG = preload("res://art/meshy/decor/potato_sack.glb")
+const RedBox = preload("res://world/red_box.gd")
 const Sword = preload("res://world/sword_play.gd")
 const SERVER := 1
 
@@ -19,10 +22,18 @@ var net
 var world: Saved
 var states := {}
 var revisions := {}
+const Stones = preload("res://world/waystones.gd")
+var lit := {}
+var locations := {}
+var selected := 0
+var stone_root: Node3D
 var bags := {}
 var _bag_root: Node3D
+var red_boxes := {}
+var _red_root: Node3D
 var _clock := 0.0
 var _dodges := {}
+var _arrival_until := {}
 var _stagger_until := {}
 var _holds := {}
 var _next_hit_log := {}
@@ -40,9 +51,16 @@ var _strike_serial := {}
 
 func reset() -> void:
 	world = null
+	selected = 0
+	lit = {}
+	locations = {}
+	if is_instance_valid(stone_root):
+		stone_root.queue_free()
+		stone_root = null
 	states.clear()
 	revisions.clear()
 	_dodges.clear()
+	_arrival_until.clear()
 	_stagger_until.clear()
 	_holds.clear()
 	_next_hit_log.clear()
@@ -59,11 +77,17 @@ func reset() -> void:
 	_strike_serial.clear()
 	_clock = 0.0
 	_draw_bags({})
+	if is_instance_valid(_red_root):
+		for node: Node in _red_root.get_children():
+			node.queue_free()
+	red_boxes = {}
 
 func start(host_world: Saved) -> void:
 	reset()
 	world = host_world
+	receive_stones(world.lit)
 	_draw_bags(world.visible_bags())
+	_draw_red_boxes(world.visible_red_boxes())
 
 func bind_map(players: Node3D) -> void:
 	if is_instance_valid(_bag_root):
@@ -74,6 +98,15 @@ func bind_map(players: Node3D) -> void:
 	var visible := bags
 	bags = {}
 	_draw_bags(visible)
+	receive_stones(lit)
+	if is_instance_valid(_red_root):
+		_red_root.queue_free()
+	_red_root = Node3D.new()
+	_red_root.name = "RedBoxes"
+	players.get_parent().add_child(_red_root)
+	var boxes := red_boxes
+	red_boxes = {}
+	_draw_red_boxes(boxes)
 
 func attach_player(body) -> void:
 	var id: int = body.peer_id
@@ -93,6 +126,7 @@ func remove_player(peer: int) -> void:
 	states.erase(peer)
 	revisions.erase(peer)
 	_dodges.erase(peer)
+	_arrival_until.erase(peer)
 	_stagger_until.erase(peer)
 	_holds.erase(peer)
 	_next_hit_log.erase(peer)
@@ -133,6 +167,8 @@ func sync_peer(peer: int) -> void:
 	for id: int in states:
 		rows[id] = _snapshot(id)
 	receive_session.rpc_id(peer,rows,world.visible_bags())
+	receive_stones.rpc_id(peer,world.lit)
+	receive_red_boxes.rpc_id(peer,world.visible_red_boxes(),"")
 
 @rpc("authority","call_remote","reliable")
 func receive_session(rows: Dictionary, satchels: Dictionary) -> void:
@@ -258,6 +294,8 @@ func apply_hit(peer: int, amount: float, source: String, kind: String) -> bool:
 	var body = net._bodies[peer]
 	var vitals := get_vitals(peer)
 	var protected: bool = peer==SERVER and Preferences.testing_enabled() and Preferences.values.invulnerable and not _lab_knockdown
+	if float(_arrival_until.get(peer,0.0)) > _clock:
+		return false
 	if not vitals.hit(amount,body.is_dodge_safe(),protected):
 		return false
 	var origin := _position(peer)
@@ -326,14 +364,21 @@ func request_hold(kind: String, target: int) -> void:
 		_start_hold(multiplayer.get_remote_sender_id(),kind,target)
 
 func _start_hold(peer: int, kind: String, target: int) -> void:
+	var destination := ""
 	if kind=="respawn":
+		if target<0:
+			if -target>Stones.rows.size():
+				return
+			destination = Stones.rows[-target-1].id
+			if not lit.has(destination) or not locations.has(destination):
+				return
 		target = peer
 	if not _valid_hold(peer,kind,target):
 		_holds.erase(peer)
 		return
-	if not _holds.has(peer) or _holds[peer].kind!=kind or _holds[peer].target!=target:
+	if not _holds.has(peer) or _holds[peer].kind!=kind or _holds[peer].target!=target or _holds[peer].destination!=destination:
 		var seconds := float(Feel.get_value("health",kind+"_seconds"))
-		_holds[peer] = {"kind":kind,"target":target,"end":_clock+seconds}
+		_holds[peer] = {"kind":kind,"target":target,"destination":destination,"end":_clock+seconds}
 
 func _valid_hold(peer: int, kind: String, target: int) -> bool:
 	if not states.has(peer) or not states.has(target) or not net._motion.has(peer) or not net._motion.has(target):
@@ -359,8 +404,10 @@ func _advance_hold(peer: int) -> void:
 	var respawn: bool = hold.kind=="respawn"
 	vitals.recover(respawn)
 	if respawn:
-		var at: Vector3 = net._safe_start(vitals.respawn_at)
-		_log(body.stable_id,"player_respawned",body.stable_id,at,{})
+		if hold.destination != "":
+			_arrival_until[target] = _clock + 3.0
+		var at: Vector3 = net._safe_start(recovery_point(vitals.respawn_at,hold.destination))
+		_log(body.stable_id,"player_respawned",body.stable_id,at,{"waystone":hold.destination})
 		_relocate(target,at,"get_up")
 	else:
 		var at := _position(target)
@@ -391,12 +438,34 @@ func nearby_bag(body) -> String:
 				target = id
 	return target
 
+func _choose(step: int) -> void:
+	var choices := destinations()
+	selected = choices[posmod(choices.find(selected)+step,choices.size())]
+
+func _input(event: InputEvent) -> void:
+	if lit.is_empty() or not (event is InputEventMouseButton and event.pressed):
+		return
+	if not net or not net._bodies.has(net._local_peer) or not net._bodies[net._local_peer].downed:
+		return
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or Input.is_physical_key_pressed(KEY_R):
+		return
+	if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		_choose(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		get_viewport().set_input_as_handled()
+
 func input_tick(body, delta: float) -> bool:
 	var live_input: bool = get_window().has_focus() and (body.controls_enabled or body.downed) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 	var friend := nearby_friend(body) if live_input and not body.downed else 0
-	var holding_e := live_input and Input.is_physical_key_pressed(KEY_E)
+	var holding_e := live_input and Input.is_action_pressed("gather_once")
+	if not body.downed:
+		selected = 0
+	elif live_input and not lit.is_empty() and not Input.is_physical_key_pressed(KEY_R):
+		var forward := Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("walk_forward")
+		var back := Input.is_action_just_pressed("ui_down") or Input.is_action_just_pressed("walk_back")
+		if forward != back:
+			_choose(1 if back else -1)
 	if live_input and body.downed and Input.is_physical_key_pressed(KEY_R):
-		set_hold("respawn")
+		set_hold("respawn",-selected)
 	elif holding_e and friend!=0:
 		set_hold("help",friend)
 	else:
@@ -404,9 +473,20 @@ func input_tick(body, delta: float) -> bool:
 	if not _local_hold.is_empty():
 		hold_elapsed += delta
 	if holding_e and friend==0 and not body.downed and Input.is_action_just_pressed("gather_once"):
+		var box := nearby_red_box(body)
+		if not box.is_empty():
+			take_red_box(box)
+			return true
 		var bag := nearby_bag(body)
 		if not bag.is_empty():
 			take_bag(bag)
+			return true
+		var stone := nearby_stone(body)
+		if stone!="":
+			if world:
+				_light(SERVER,stone)
+			else:
+				request_stone.rpc_id(SERVER,stone)
 			return true
 		return net.critters.take_nearby(body)
 	return friend!=0 and holding_e
@@ -462,8 +542,153 @@ func _draw_bags(visible: Dictionary) -> void:
 	bags = visible
 	satchels_changed.emit()
 
+## Red boxes (bible): a rare box glowing on the ground. It's a race: whoever
+## reaches it first and presses E keeps the whole box, unopened, to open at home.
+func nearby_red_box(body) -> String:
+	var target := ""
+	var nearest := float(Feel.get_value("health","pickup_reach"))
+	for id: String in red_boxes:
+		var distance: float = Saved.point(red_boxes[id].at).distance_to(body.position-Vector3.UP*Movement.HALF_HEIGHT)
+		if distance <= nearest:
+			nearest = distance
+			target = id
+	return target
+
+func take_red_box(id: String) -> void:
+	if world:
+		_take_red_box(SERVER,id)
+	elif net.state == net.State.CLIENT:
+		request_red_box.rpc_id(SERVER,id)
+
+@rpc("any_peer","call_remote","reliable")
+func request_red_box(id: String) -> void:
+	if world:
+		_take_red_box(multiplayer.get_remote_sender_id(),id)
+
+func _take_red_box(peer: int, id: String) -> void:
+	if not net._bodies.has(peer) or is_down(peer):
+		return
+	var feet := _position(peer)-Vector3.UP*Movement.HALF_HEIGHT
+	if not world.take_red_box(id,net._bodies[peer].stable_id,feet):
+		return
+	_log(net._bodies[peer].stable_id,"red_box_found",id,feet,{})
+	net._world.save("red box found")
+	_publish_red_boxes(str(net._bodies[peer].player_name),peer)
+
+## Testing tools only (F7 feel lab): drop a red box a couple of steps ahead.
+func testing_red_box() -> void:
+	if not Preferences.testing_enabled():
+		return
+	if world:
+		_testing_red_box(SERVER)
+	elif net.state == net.State.CLIENT:
+		request_testing_red_box.rpc_id(SERVER)
+
+@rpc("any_peer","call_remote","reliable")
+func request_testing_red_box() -> void:
+	if world:
+		_testing_red_box(multiplayer.get_remote_sender_id())
+
+func _testing_red_box(peer: int) -> void:
+	if not net._bodies.has(peer):
+		return
+	var yaw: float = net._motion[peer].yaw if peer!=SERVER and net._motion.has(peer) else net._bodies[peer].rotation.y
+	var ahead := Vector3(sin(yaw),0,cos(yaw))*-2.2
+	var spot := _position(peer)-Vector3.UP*Movement.HALF_HEIGHT+ahead
+	var id := world.drop_red_box(spot)
+	if id.is_empty():
+		return
+	_log(net._bodies[peer].stable_id,"red_box_dropped",id,spot,{"testing":true})
+	_publish_red_boxes()
+
+func _publish_red_boxes(finder := "", finder_peer := 0) -> void:
+	var visible := world.visible_red_boxes()
+	_draw_red_boxes(visible)
+	if not finder.is_empty():
+		red_box_found.emit(finder,finder_peer==SERVER)
+	for guest: int in net._links:
+		receive_red_boxes.rpc_id(guest,visible,finder,finder_peer==guest)
+
+@rpc("authority","call_remote","reliable")
+func receive_red_boxes(visible: Dictionary, finder: String, mine := false) -> void:
+	_draw_red_boxes(visible)
+	if not finder.is_empty():
+		red_box_found.emit(finder,mine)
+
+func _draw_red_boxes(visible: Dictionary) -> void:
+	if is_instance_valid(_red_root):
+		for node: Node3D in _red_root.get_children():
+			if not visible.has(str(node.name)) and not str(node.name).begins_with("Taken"):
+				# A little hop into the finder's hands, then it frees itself.
+				node.name = "Taken" + str(node.name)
+				node.taken()
+		for id: String in visible:
+			if not _red_root.has_node(id):
+				var box := RedBox.new()
+				box.name = id
+				_red_root.add_child(box)
+				box.global_position = Saved.point(visible[id].at)
+	red_boxes = visible
+
 ## F9 cycles light, light, heavy. The feel lab (F7) asks for one kind:
 ## "light", "heavy" or "down" (knocked down even with Can't be defeated on).
+func recovery_point(home: Vector3, destination: String) -> Vector3:
+	if not lit.has(destination) or not locations.has(destination):
+		return home
+	var p: Vector3 = locations[destination]+Vector3.RIGHT*1.6
+	p.y = Stones.Ground.height_at(p.x,p.z)+.93
+	return p
+
+func destinations() -> Array:
+	var result := [0]
+	for i in Stones.rows.size():
+		if lit.has(Stones.rows[i].id):
+			result.append(i+1)
+	return result
+
+func nearby_stone(body) -> String:
+	for id: String in locations:
+		if not lit.has(id) and body.position.distance_to(locations[id])<3:
+			return id
+	return ""
+
+@rpc("any_peer","call_remote","reliable")
+func request_stone(id: String) -> void:
+	if world:
+		_light(multiplayer.get_remote_sender_id(),id)
+
+func _light(peer: int,id: String) -> void:
+	if not net._motion.has(peer) or not net._bodies.has(peer) or is_down(peer) or lit.has(id) or not locations.has(id):
+		return
+	var p: Vector3 = locations[id]
+	if _position(peer).distance_to(p)>=3:
+		return
+	var actor: String = net._bodies[peer].stable_id
+	var event := preload("res://persistence/event_log.gd").row(actor,"waystone_lit",id,[p.x,p.y,p.z],{})
+	if not net._world.events.write(event):
+		return
+	world.lit[id] = true
+	receive_stones(world.lit)
+	for guest: int in net._links:
+		receive_stones.rpc_id(guest,lit)
+	net._world.save("waystone lit")
+
+@rpc("authority","call_remote","reliable")
+func receive_stones(shared: Dictionary) -> void:
+	lit = shared.duplicate()
+	locations = Stones.locations(Saved.Areas.areas)
+	if not is_instance_valid(_bag_root):
+		return
+	if is_instance_valid(stone_root):
+		stone_root.queue_free()
+	stone_root = Node3D.new()
+	_bag_root.get_parent().add_child(stone_root)
+	for id: String in locations:
+		var marker := Stones.marker(lit.has(id))
+		stone_root.add_child(marker)
+		marker.position = locations[id]
+
+
 func testing_hit(kind := "") -> void:
 	if not Preferences.testing_enabled():
 		return

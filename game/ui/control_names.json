@@ -1,0 +1,18 @@
+{
+  "walk_forward": "Move forward",
+  "walk_back": "Move back",
+  "walk_left": "Move left",
+  "walk_right": "Move right",
+  "run": "Run",
+  "jump": "Jump",
+  "gather_once": "Interact",
+  "gather_click": "Gather / Attack",
+  "build_pickup": "Pick up piece",
+  "block": "Block",
+  "spell": "Spell",
+  "lock_switch": "Switch target",
+  "dodge": "Dodge",
+  "dodge_chord": "Dodge chord",
+  "weapon_sword": "Sword and shield",
+  "weapon_hammer": "Two-handed hammer"
+}

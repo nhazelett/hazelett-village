@@ -25,6 +25,7 @@ var orbit: Orbit
 var controls_enabled := true
 var building := false
 var speaker_input_until := -1
+var garden_view: Node3D
 var door_target := ""
 var gather_input := preload("res://world/gather_input.gd").new()
 var gather_target := ""
@@ -147,6 +148,8 @@ func _physics_process(delta: float) -> void:
 			if not door_target.is_empty() and Input.is_action_just_pressed("gather_once"):
 				NetTransport.build("door","",position,0,door_target)
 				performed.emit("gather_once")
+			elif is_instance_valid(garden_view) and garden_view.target!="" and Input.is_action_just_pressed("gather_once"):
+				garden_view.use()
 			else:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"), not _sword_click and not sword.busy(_clock))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)

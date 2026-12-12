@@ -267,6 +267,7 @@ func _build_feel() -> void:
 			_button(hits, "Hit me: light", func(): _test_hit("light"))
 			_button(hits, "Heavy", func(): _test_hit("heavy"))
 			_button(hits, "Knock me down", func(): _test_hit("down"))
+			_button(hits, "Drop a red box", func(): if NetTransport.combat: NetTransport.combat.testing_red_box())
 			_feel_page.add_child(hits)
 
 
