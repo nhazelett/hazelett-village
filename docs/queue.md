@@ -23,7 +23,6 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| C4b Sword and shield on the buttons, parry, lock-on | Claude | [C4b-sword.md](milestones/C4b-sword.md) | `claude/sword-combat` |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
 
 ## Up next
@@ -39,6 +38,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C4b sword and shield on the buttons: combo, parry, lock-on, dodge, level 1 Meshy sword | v0.6.14 | #86 |
 | A24 song map: band plays and villagers groove to Two Old Friends (includes A25 banjo arm) | v0.6.13 | #85 (+#83) |
 | v0.6.10 playtest fixes: one-click gather survives host cooldown, new rocks | v0.6.12 | #94 |
 | P1c hair, beards and hats in the creator | v0.6.11 | #92 |
