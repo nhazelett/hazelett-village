@@ -15,7 +15,6 @@ func frames(n: int) -> void:
 func run() -> void:
 	session = load("res://main.tscn").instantiate()
 	add_child(session)
-	await frames(8)
 	get_window().title = "Make your settler  •  Porch preview"
 	book = session.panels
 	# Stay on the player card. The preview has its own device preferences.
@@ -59,4 +58,10 @@ func sample(size: Vector2i, mirror: bool) -> void:
 	print("PORCH_NATIVE size=",size," mirror=",mirror," median_ms=",times[120]," p95_ms=",times[228]," GPU=",RenderingServer.get_video_adapter_name())
 
 func finish() -> void:
+	# The preview exits directly from the card. Let the mixer release
+	# the title song and the crackle before the engine shuts down.
+	get_viewport().disable_3d = true
+	session.queue_free()
+	await session.tree_exited
+	await get_tree().create_timer(.18).timeout
 	get_tree().quit()
