@@ -11,6 +11,8 @@ extends SkeletonModifier3D
 ##
 ## Space: the settler's own (+Z forward, +X their left, +Y up).
 
+const LightMotion = preload("res://world/light_motion.gd")
+var _light_feet := preload("res://world/light_footwork.gd").new()
 const DATA := "res://world/data/combos.json"
 # F6 used to write every bundled pose into the user file, even untouched ones.
 # Fingerprint the old preset poses only. Never replace timing or edited poses.
@@ -32,6 +34,7 @@ const OLD_POSES := {
 	"Shield parry": 1937802016,
 	"Combo 19": 0
 }
+var focus_y := INF # world height of the visible foe, when locked
 var _guard_anchor := {}
 var _lowering := false
 var _raise_time := 0.0
@@ -85,6 +88,9 @@ var frozen := false # studio: hold the pose at `time`
 var body_travel := false
 var travel := Vector3.ZERO
 var pause_left := 0.0 # hit-stop: hold the pose this many seconds
+# Only the local player arms this marker. The render tick can get ahead of
+# physics. Hold the contact pose until due_hits reports a hit or a miss.
+var pending_contact := INF
 
 
 static func keys() -> Array:
@@ -121,6 +127,8 @@ static func load_all() -> Array:
 			if not by_name.has(name):
 				order.append(name)
 			var loaded := tidy(item)
+			if path == DATA:
+				LightMotion.register(loaded)
 			if path == user_path and by_name.has(name) and OLD_POSES.has(name):
 				_upgrade_poses(loaded, by_name[name])
 			by_name[name] = loaded
@@ -225,6 +233,9 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 			# A jump arcs: up fast, hang, come down.
 			g = sin(f * PI * 0.5) if to > from else 1.0 - cos(f * PI * 0.5)
 		pose[key] = lerpf(from, to, g)
+	if LightMotion.supports(item):
+		LightMotion.sample(item, t, pose)
+		return pose
 	# Footwork is visual only. Movement and hit times still use the original tracks.
 	var move_name := str(item.get("name",""))
 	var plant := clampf(float(pose.crouch)/.26,0.,1.)
@@ -247,10 +258,12 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
+	pending_contact = INF
+	focus_y = INF
 	_lowering = false
 	_guard_anchor.clear()
 	if body_travel and playing and str(combo.get("name", "")).begins_with("Sword light") and str(item.get("name", "")).begins_with("Sword light"):
-		var previous := sample(combo, time)
+		var previous := sample(combo, display_time())
 		for key in KEEP + SPINS:
 			previous[key] = 0.0
 		item = item.duplicate()
@@ -265,6 +278,8 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 
 
 func hold(item: Dictionary, at: float) -> void:
+	pending_contact = INF
+	focus_y = INF
 	var returning := combo.has("_return") and playing
 	_lowering = false
 	_guard_anchor.clear()
@@ -290,6 +305,8 @@ func lower_guard() -> void:
 
 
 func stop() -> void:
+	pending_contact = INF
+	_light_feet.reset()
 	_guard_anchor.clear()
 	_lowering = false
 	if get_skeleton():
@@ -299,6 +316,10 @@ func stop() -> void:
 	active = false
 	if is_instance_valid(model):
 		model.transform = base
+
+
+func display_time() -> float:
+	return minf(time, pending_contact)
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -324,7 +345,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			apply(sample(combo, length_of(combo)))
 			stop()
 			return
-	apply(sample(combo, time))
+	apply(sample(combo, display_time()))
 
 
 ## Put the skeleton (and the model, for travel/jumps/spins) into `pose`.
@@ -336,7 +357,13 @@ func apply(pose: Dictionary) -> void:
 	# turned round to face forward).
 	var space: Node3D = model.get_parent() if is_instance_valid(model) else sk
 	# Character space -> skeleton space (rotation only).
-	var to_skel := (space.global_transform.affine_inverse() * sk.global_transform).basis.inverse().orthonormalized()
+	var rig := space.global_transform.affine_inverse() * sk.global_transform
+	var light := pose.has("light_index")
+	if light and is_instance_valid(model):
+		# Solve in the unturned model frame. The previous spin must not
+		# cancel this frame's rotation when we set model.transform below.
+		rig = base * model.global_transform.affine_inverse() * sk.global_transform
+	var to_skel := rig.basis.inverse().orthonormalized()
 	# Feet stay planted while the hips crouch; tucked feet lift toward the hips.
 	var feet := {}
 	for side in ["Left", "Right"]:
@@ -344,9 +371,10 @@ func apply(pose: Dictionary) -> void:
 		if foot >= 0:
 			feet[side] = sk.get_bone_global_pose(foot)
 	var hips := sk.find_bone("Hips")
-	if hips >= 0 and float(pose.crouch) > 0.0:
+	if hips >= 0 and (light or float(pose.crouch) > 0.0):
 		var g := sk.get_bone_global_pose(hips)
-		sk.set_bone_global_pose(hips, Transform3D(g.basis, g.origin + to_skel * Vector3(0, -float(pose.crouch), 0)))
+		var shift := Vector3(float(pose.get("sway", 0.0)), -float(pose.crouch), float(pose.get("drive", 0.0)))
+		sk.set_bone_global_pose(hips, Transform3D(g.basis, g.origin + to_skel * shift))
 	var turn := Basis(Vector3.UP, deg_to_rad(float(pose.twist))) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend))) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean)))
 	for entry in SPINE:
 		var bone := sk.find_bone(entry[0])
@@ -354,33 +382,40 @@ func apply(pose: Dictionary) -> void:
 			continue
 		var share: float = entry[1]
 		var lead := float(pose.get("hip_lead",0.)) * (1. if entry[0]=="Hips" else -1. if entry[0]=="Spine" else 0.)
+		if light and entry[0] != "Hips":
+			# Let the full spine absorb the difference between hip and chest yaw.
+			lead = -float(pose.hip_lead) / 3.0
 		var r := Basis(Vector3.UP, deg_to_rad(float(pose.twist) * share + lead)) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend) * share)) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean) * share))
 		var g := sk.get_bone_global_pose(bone)
 		sk.set_bone_global_pose(bone, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
-	for side in feet:
-		var target: Vector3 = feet[side].origin + to_skel * Vector3(0, float(pose.tuck), float(pose.tuck) * 0.3)
-		var foot_sign := 1.0 if side=="Left" else -1.0
-		target += to_skel * Vector3(foot_sign*float(pose.get("spread",0.)),0,(-1.18 if side=="Left" else .73)*float(pose.get("stride",0.)))
-		var knee := to_skel * Vector3(0.2 if side == "Left" else -0.2, 0, 1)
-		_two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot", target, knee)
-		var ankle := sk.find_bone(side+"Foot")
-		sk.set_bone_global_pose(ankle,Transform3D(feet[side].basis,sk.get_bone_global_pose(ankle).origin))
-	# Arms: aim the upper arm, then bend the elbow. Angles are in the body's
-	# space, so they ride along with the waist twist.
-	for side in ["Right", "Left"]:
-		var p := "r_" if side == "Right" else "l_"
-		var out_sign := -1.0 if side == "Right" else 1.0
-		var upper := turn * (Basis(Vector3.RIGHT, -deg_to_rad(float(pose[p + "reach"]))) * Basis(Vector3.BACK, out_sign * deg_to_rad(float(pose[p + "lift"]))) * Vector3.DOWN)
-		# The elbow folds the forearm toward the front of the chest.
-		var toward := turn * Vector3(-out_sign * 0.6, 0.4, 1.0)
-		var perp := toward - upper * upper.dot(toward)
-		if perp.length_squared() < 0.0001:
-			perp = turn * Vector3.UP
-		perp = perp.normalized()
-		var bend := deg_to_rad(float(pose[p + "elbow"]))
-		var fore := upper * cos(bend) + perp * sin(bend)
-		_aim(sk, side + "UpperArm", side + "LowerArm", to_skel * upper)
-		_aim(sk, side + "LowerArm", side + "Hand", to_skel * fore)
+	if not _light_feet.apply(self, sk, feet, pose):
+		for side in feet:
+			var target: Vector3 = feet[side].origin + to_skel * Vector3(0, float(pose.tuck), float(pose.tuck) * 0.3)
+			var foot_sign := 1.0 if side=="Left" else -1.0
+			target += to_skel * Vector3(foot_sign*float(pose.get("spread",0.)),0,(-1.18 if side=="Left" else .73)*float(pose.get("stride",0.)))
+			var knee := to_skel * Vector3(0.2 if side == "Left" else -0.2, 0, 1)
+			_two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot", target, knee)
+			var ankle := sk.find_bone(side+"Foot")
+			sk.set_bone_global_pose(ankle,Transform3D(feet[side].basis,sk.get_bone_global_pose(ankle).origin))
+	if light:
+		LightMotion.arms(self, sk, to_skel, pose, space)
+	else:
+		# Arms: aim the upper arm, then bend the elbow. Angles are in the body's
+		# space, so they ride along with the waist twist.
+		for side in ["Right", "Left"]:
+			var p := "r_" if side == "Right" else "l_"
+			var out_sign := -1.0 if side == "Right" else 1.0
+			var upper := turn * (Basis(Vector3.RIGHT, -deg_to_rad(float(pose[p + "reach"]))) * Basis(Vector3.BACK, out_sign * deg_to_rad(float(pose[p + "lift"]))) * Vector3.DOWN)
+			# The elbow folds the forearm toward the front of the chest.
+			var toward := turn * Vector3(-out_sign * 0.6, 0.4, 1.0)
+			var perp := toward - upper * upper.dot(toward)
+			if perp.length_squared() < 0.0001:
+				perp = turn * Vector3.UP
+			perp = perp.normalized()
+			var bend := deg_to_rad(float(pose[p + "elbow"]))
+			var fore := upper * cos(bend) + perp * sin(bend)
+			_aim(sk, side + "UpperArm", side + "LowerArm", to_skel * upper)
+			_aim(sk, side + "LowerArm", side + "Hand", to_skel * fore)
 	if space.get("physique"):
 		space.physique.guard.apply()
 	# Keep the upper body in settler space while the walk drives both legs.
@@ -396,6 +431,8 @@ func apply(pose: Dictionary) -> void:
 	if neck >= 0:
 		var g := sk.get_bone_global_pose(neck)
 		var r := Basis(Vector3.UP, deg_to_rad(float(pose.head)))
+		if light:
+			r = Basis(Vector3.RIGHT, deg_to_rad(-float(pose.bend) * 0.64)) * r
 		sk.set_bone_global_pose(neck, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
 	if is_instance_valid(model):
 		var spin := Basis(Vector3.UP, float(pose.spin_y) * TAU) * Basis(Vector3.RIGHT, float(pose.spin_x) * TAU) * Basis(Vector3.BACK, float(pose.spin_z) * TAU)
@@ -467,6 +504,16 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 	if not plate.has_meta("carry"):
 		plate.set_meta("carry",plate.transform)
 	var rest: Transform3D = plate.get_meta("carry")
+	# Clear the outside of the hip even on the wider builds. Apply this to
+	# the anchored pose each frame so a held block never accumulates roll.
+	var shoulder := sk.find_bone("RightUpperArm")
+	var arm := sk.get_bone_global_pose(shoulder)
+	arm.basis = Basis(axes.z, -0.06 * weight) * arm.basis
+	sk.set_bone_global_pose(shoulder, arm)
+	var hand := sk.find_bone("RightHand")
+	var wrist := sk.get_bone_global_pose(hand)
+	wrist.basis = Basis(axes.y, -0.54 * weight) * wrist.basis
+	sk.set_bone_global_pose(hand, wrist)
 	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
 	var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin
 	var punch := float(pose.get("press",0.))

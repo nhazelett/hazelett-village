@@ -575,7 +575,8 @@ func _start_move(move: String, heading: Vector3) -> void:
 	if lock.locked() and sword.weapon == "sword" and move in SwordPlay.lights_for("sword"):
 		var offset: Vector3 = lock.target.global_position - position
 		offset.y = 0.0
-		var gap := offset.length() - float(stats.get("reach", 2.0)) - 0.6
+		# Assist toward visual contact before the wider damage arc is reached.
+		var gap := offset.length() - _light_spacing() - 0.65
 		_extra_step = clampf(gap, 0.0, Feel.number("combat_flow", "assist", 0.45))
 	_move_serial += 1
 	_travel_last = Vector3.ZERO
@@ -584,10 +585,17 @@ func _start_move(move: String, heading: Vector3) -> void:
 		$Settler.play_weapon_swing(str(sword.combo.swing), sword.length)
 	else:
 		$Settler.play_move(sword.combo)
+		if ComboPose.LightMotion.supports(sword.combo):
+			$Settler.combo.pending_contact = float(sword.combo.beats[1].at)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.show_move(self, move)
 	Fx.sound(get_parent(), global_position, "swing", -4.0)
 	performed.emit("sword")
+
+
+func _light_spacing() -> float:
+	var spacing: Dictionary = SwordPlay.rules().get("light_spacing", {})
+	return float(spacing.get(str(lock.target.get("species")), spacing.get("default", 1.18)))
 
 
 ## The body walks the move's travel (forward lunges, leaps, dashes).
@@ -614,7 +622,16 @@ func _walk_travel(delta: float) -> void:
 			if beat.hit:
 				travel.z = maxf(_travel_last.z, float(pose.forward) + _extra_step * clampf(elapsed / maxf(float(beat.at), 0.001), 0.0, 1.0))
 				break
-	var step: Vector3 = $Settler.global_basis * (travel - _travel_last)
+	var advance := travel - _travel_last
+	if lock.locked() and sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword"):
+		if lock.target.has_method("contact_y"):
+			combo.focus_y = float(lock.target.call("contact_y"))
+		# Consume the authored travel even if the foe is already at our feet.
+		# Never accumulate a debt that snaps the player forward on unlock.
+		var gap := lock.target.global_position - global_position
+		gap.y = 0.0
+		advance.z = minf(advance.z, maxf(0.0, gap.length() - _light_spacing()))
+	var step: Vector3 = $Settler.global_basis * advance
 	_travel_last = travel
 	velocity.x = step.x / delta
 	velocity.z = step.z / delta
@@ -622,6 +639,8 @@ func _walk_travel(delta: float) -> void:
 
 ## A hit beat: the host decides damage; this screen gets the punch.
 func _land(beat: int) -> void:
+	if $Settler.combo:
+		$Settler.combo.pending_contact = INF
 	var stats := SwordPlay.stats(sword.current)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.strike(self, sword.current, beat, _move_serial)
@@ -637,6 +656,8 @@ func _land(beat: int) -> void:
 		return
 	var kind := str(stats.get("kind", "light"))
 	var stop := float(SwordPlay.rules().get("hitstop", {}).get(kind, 0.05))
+	if sword.current in SwordPlay.lights_for("sword"):
+		$Settler.combo.time = float(sword.combo.beats[beat].at)
 	$Settler.hit_stop(stop)
 	sword.started += stop # the combo waits out the hit-stop too
 	orbit.shake(float(SwordPlay.rules().get("shake", {}).get(kind, 0.05)))

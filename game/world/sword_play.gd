@@ -186,11 +186,13 @@ func release(now: float, sprinting: bool) -> String:
 	_heavy_fired = false
 	if was_heavy:
 		return ""
+	_finish_expired(now)
 	return _request(_light_choice(now, sprinting), now)
 
 
 ## Spell side button.
 func spell(now: float) -> String:
+	_finish_expired(now)
 	var lights := lights_for(weapon)
 	var after_light: bool = current in lights and busy(now) or (_last_light != "" and now - _last_end <= number("chain_grace", 0.35))
 	var name := slot_for(weapon, "spell_finisher") if after_light else slot_for(weapon, "spell")
@@ -232,8 +234,7 @@ func _request(name: String, now: float) -> String:
 
 ## Per frame: starts a queued move once allowed; returns it if it started.
 func tick(now: float) -> String:
-	if current != "" and not busy(now):
-		_finish(now)
+	_finish_expired(now)
 	if now > _queue_until:
 		_queued = ""
 	if _queued != "" and can_cancel(now):
@@ -253,6 +254,13 @@ func begin(name: String, now: float) -> String:
 	length = ComboPose.length_of(combo)
 	_hit_index = 0
 	return name
+
+
+# Input can arrive on the very tick recovery ends, before tick() runs.
+# Record the outgoing light before choosing the next light or spell.
+func _finish_expired(now: float) -> void:
+	if current != "" and not busy(now):
+		_finish(now)
 
 
 func _finish(now: float) -> void:
