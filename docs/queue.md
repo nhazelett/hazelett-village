@@ -21,10 +21,11 @@ Claude moves rows to **Done** when it merges.
 
 ## In progress
 
+- [A26 Sword moves](tasks/A26-sword-moves.md) · Codex · `codex/a26-sword-moves` (#112)
+
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
-| A26 Sword moves: make every move look great in Combo Studio, on the P1 lineup bodies (Astra; after P1a) | Codex | [A26-sword-moves.md](tasks/A26-sword-moves.md) | `codex/a26-sword-moves` |
 
 ## Up next
 
