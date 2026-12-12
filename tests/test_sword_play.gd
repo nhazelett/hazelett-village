@@ -540,10 +540,10 @@ func test_lights_leave_space_for_the_leading_knee_at_the_mossback() -> void:
 			body.position += body.velocity * STEP
 			body._clock += STEP
 			var next := body.global_position.z - foe.global_position.z
-			assert_between(next, 2.199, gap + 0.0001, move)
+			assert_between(next, 2.29, gap + 0.0001, move)
 			gap = next
 		var stats := SwordPlay.stats(move)
 		var reached := SwordPlay.reached({"foe": foe.position}, body.position, body.rotation.y,
 				float(stats.reach), float(stats.arc))
 		assert_has(reached, "foe", move)
-		assert_almost_eq(gap, 2.22, 0.002, "full opening step, no further creep")
+		assert_almost_eq(gap, 2.30, 0.002, "30 cm opening step, no further creep")
