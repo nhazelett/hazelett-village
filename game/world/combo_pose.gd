@@ -260,6 +260,8 @@ func apply(pose: Dictionary) -> void:
 		var target: Vector3 = feet[side].origin + to_skel * Vector3(0, float(pose.tuck), float(pose.tuck) * 0.3)
 		var knee := to_skel * Vector3(0.2 if side == "Left" else -0.2, 0, 1)
 		_two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot", target, knee)
+		var ankle := sk.find_bone(side+"Foot")
+		sk.set_bone_global_pose(ankle,Transform3D(feet[side].basis,sk.get_bone_global_pose(ankle).origin))
 	# Arms: aim the upper arm, then bend the elbow. Angles are in the body's
 	# space, so they ride along with the waist twist.
 	for side in ["Right", "Left"]:
@@ -276,6 +278,8 @@ func apply(pose: Dictionary) -> void:
 		var fore := upper * cos(bend) + perp * sin(bend)
 		_aim(sk, side + "UpperArm", side + "LowerArm", to_skel * upper)
 		_aim(sk, side + "LowerArm", side + "Hand", to_skel * fore)
+	if space.get("physique"):
+		space.physique.guard.apply()
 	var neck := sk.find_bone("Head")
 	if neck >= 0:
 		var g := sk.get_bone_global_pose(neck)
@@ -284,10 +288,11 @@ func apply(pose: Dictionary) -> void:
 	if is_instance_valid(model):
 		var spin := Basis(Vector3.UP, float(pose.spin_y) * TAU) * Basis(Vector3.RIGHT, float(pose.spin_x) * TAU) * Basis(Vector3.BACK, float(pose.spin_z) * TAU)
 		var move := Vector3(float(pose.side), float(pose.height), float(pose.forward))
+		var pivot := base.basis * sk.get_bone_global_rest(hips).origin if hips >= 0 else PIVOT
 		if body_travel:
 			travel = Vector3(move.x, 0.0, move.z)
 			move = Vector3(0.0, move.y, 0.0)
-		var origin := base.origin + move + PIVOT - spin * PIVOT
+		var origin := base.origin + move + pivot - spin * pivot
 		model.transform = Transform3D(spin * base.basis, origin)
 
 

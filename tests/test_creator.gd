@@ -1,0 +1,73 @@
+extends GutTest
+const Look = preload("res://characters/appearance.gd")
+const Panels = preload("res://ui/front_panels.gd")
+
+func test_untrusted_and_old_cards_use_only_known_choices() -> void:
+	var old := Look.clean({"height":160})
+	assert_eq(old.skin,Look.BASE.skin)
+	assert_eq(old.height,160)
+	var clean := Look.clean({"eyes":-7,"hair_color":1e20,"skin":NAN,"brows":{},"file":"bad","face":4.0})
+	assert_eq(clean.eyes,0)
+	assert_eq(clean.skin,Look.BASE.skin)
+	assert_eq(clean.face,4)
+	assert_eq(clean.hair_color,Look.HAIR.size()-1)
+	assert_false(clean.has("file"))
+
+
+func test_draft_random_and_cancel_never_edit_the_saved_card() -> void:
+	var panel := Panels.new()
+	add_child_autofree(panel)
+	panel.open_card(3)
+	var c = panel.creator
+	var saved := Preferences.card_look().duplicate(true)
+	c.rng.seed = 91
+	c.randomize_look()
+	assert_eq(c.look,Look.clean(c.look))
+	c._turn(.5)
+	assert_almost_eq(c.model.rotation.y,.28,.001)
+	c._page(1)
+	assert_true(c.zoom)
+	c._process(.01)
+	assert_eq(c.model.actor.appearance,c.look)
+	panel.back()
+	assert_eq(Preferences.card_look(),saved)
+
+
+func test_all_six_faces_respond_to_frame_without_changing_the_crown() -> void:
+	assert_eq(Look.BROWS.slice(4),["Thin","Thin arched"])
+	for face in Look.FACES.size():
+		var base := Look.Body.new()
+		var soft := Look.Body.new()
+		base.face = face
+		soft.face = face
+		soft.frame = 1.
+		var chin := Vector3(.028,1.59,.075)
+		var tip := Vector3(.002,1.656,.114)
+		var neck := Vector3(.046,1.550,.01)
+		var crown := Vector3(.052,1.76,.055)
+		assert_lt(soft._shape(chin,"Face").x,base._shape(chin,"Face").x)
+		assert_gt(soft._shape(chin,"Face").y,base._shape(chin,"Face").y)
+		assert_lt(soft._shape(tip,"Face").z,base._shape(tip,"Face").z)
+		assert_lt(soft._shape(neck,"Face").x,base._shape(neck,"Face").x)
+		assert_eq(soft._shape(crown,"Face"),base._shape(crown,"Face"))
+
+
+func test_creator_zoom() -> void:
+	var editor := preload("res://ui/creator.gd").new()
+	add_child_autofree(editor)
+	add_child_autofree(editor.controls)
+	editor.size=Vector2(488,624)
+	editor.begin({},1)
+	editor._page(1)
+	editor.stage.get_parent().stretch=false
+	editor.stage.size=Vector2i(460,540)
+	for frame in [0,100]:
+		for height in [155,195]:
+			for face in 6:
+				editor.look=Look.clean({"height":height,"frame":frame,"face":face,"brows":face})
+				editor.dirty=true
+				editor._process(.016)
+				var head := editor.model.sk.get_bone_global_pose(6)
+				var size:float=editor.model.actor.physique.size
+				assert_lt((head.origin.y+.24)*size,editor.camera.position.y+editor.camera.size*.5)
+				assert_gt((head.origin.y-.15)*size,editor.camera.position.y-editor.camera.size*.5)

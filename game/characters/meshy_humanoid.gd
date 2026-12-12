@@ -4,6 +4,7 @@ extends Node3D
 const Model = preload("res://art/meshy/meshy_model.gd")
 const CLIPS = preload("res://characters/villager_clips.res")
 const FacePaint = preload("res://characters/face_paint.gd")
+const Dance = preload("res://characters/hearth_dance.gd")
 const BodyGuard = preload("res://characters/body_guard.gd")
 var skeleton: Skeleton3D
 var animation: AnimationPlayer
@@ -13,6 +14,9 @@ var keep_clear := true # false only for before/after captures
 ## While sitting: the global height of the seat's top surface. The hips are
 ## placed on it whatever the Sit clip or the body's size (NAN = not on a seat).
 var seat_y := NAN
+var seat_depth := 0.0 # center to front lip, metres
+var _outfit: MeshInstance3D
+var _seated_material: ShaderMaterial
 const SEAT_GAP := 0.03
 var _pivot: Node3D
 ## Finger curl per hand, 0 = flat, 1 = closed fist. Re-applied every frame,
@@ -24,12 +28,16 @@ var _fingers := {} # side -> [[bone, local axis], ...]
 ## sway and head nods to a beat (musicians playing: 0 = still, 1 = lively).
 var alive := true
 var groove := 0.0
+var body_motion := 1.0 # Rest the instrument without freezing head turns or nods.
 var bpm := 112.0
+var beat_time := NAN # Song seconds since downbeat. Breathing still uses local time.
 var _life_t := 0.0
 var _seed := 0.0
 var _life_before := {}
 var _life_written := {}
+var dancing := false
 var arms_busy := false # A21: musicians hold their instruments, so no waving or pointing
+var _holding := false
 var _elapsed := 0.0
 var _elapsed_last := 0.0
 var _base: StringName = &"Idle"
@@ -52,6 +60,7 @@ func setup(glb_path: String, height_m: float) -> void:
 	var views := model.find_children("*","MeshInstance3D",true,false)
 	for view: MeshInstance3D in views:
 		if view.skin:
+			_outfit = view
 			guard = BodyGuard.build(skeleton, view)
 			break
 	_find_fingers()
@@ -59,6 +68,7 @@ func setup(glb_path: String, height_m: float) -> void:
 	play(&"Idle")
 	animation.advance(0)
 	face = FacePaint.attach(self, model, glb_path)
+	add_to_group("hearth_villagers")
 	add_to_group("speaker_" + glb_path.get_file().get_basename())
 
 ## The base clip this villager should be in (Idle, Walk, Sit...). A gesture
@@ -92,19 +102,26 @@ func gesture(name: StringName) -> void:
 func _process(delta: float) -> void:
 	if animation and is_visible_in_tree():
 		_elapsed += delta
-		if _elapsed < 1.0 / 60.0:
+		# A short render frame can straddle a release. Sample both edges
+		# of the hold immediately even if the 60 Hz pose is not due yet.
+		var hold := arms_busy and _base == &"Sit" and _gesture == &"" and body_motion == 0.0
+		if _elapsed < 1.0 / 60.0 and hold == _holding:
 			return
 		if _gesture != &"":
 			_gesture_left -= _elapsed
 			if _gesture_left <= 0.0:
 				_gesture = &""
 				play(_base)
-		animation.advance(_elapsed)
+		# Keep the Sit clip itself from nudging the instrument through a rest.
+		_holding = hold
+		animation.advance(0.0 if hold else _elapsed)
 		_elapsed_last = _elapsed
 		_elapsed = 0
 		curl_hands()
 		_life_t += _elapsed_last
 		add_life(_life_t)
+		if dancing and not arms_busy and _gesture == &"" and _base in [&"Idle", &"Sit"]:
+			Dance.pose(skeleton, beat_time * bpm / 60.0, groove)
 		keep_arms_clear()
 		pose_sampled.emit()
 
@@ -157,7 +174,7 @@ func add_life(t: float) -> void:
 	_add(turns, &"Neck", Vector3.UP, 0.07 * sin(k * TAU / 11.0 + 2.0))
 	_add(turns, &"Head", Vector3.RIGHT, 0.025 * sin(k * TAU / 6.4 + 0.5))
 	if groove > 0.0:
-		var beat := t * bpm / 60.0 * TAU
+		var beat := (t if is_nan(beat_time) else beat_time) * bpm / 60.0 * TAU
 		_add(turns, &"Spine", Vector3.FORWARD, 0.07 * groove * sin(beat * 0.5))
 		_add(turns, &"Chest", Vector3.RIGHT, 0.05 * groove * (0.5 + 0.5 * sin(beat)))
 		_add(turns, &"Chest", Vector3.UP, 0.06 * groove * sin(beat * 0.25 + 0.7))
@@ -172,6 +189,8 @@ func add_life(t: float) -> void:
 			current = _life_before[bone]
 		_life_before[bone] = current
 		var turn: Vector3 = turns.get(bone_name, Vector3.ZERO)
+		if bone_name in [&"Spine", &"Chest", &"UpperChest"]:
+			turn *= body_motion
 		var next := current
 		if turn.length() > 0.00001:
 			# Axis given in the character's own space, turned into the parent's.
@@ -201,8 +220,11 @@ func keep_arms_clear() -> void:
 func sit_on_seat() -> void:
 	if not _pivot:
 		return
-	_pivot.position.y = 0.0
+	_pivot.position = Vector3.ZERO
 	if is_nan(seat_y) or _base != &"Sit" or not is_inside_tree():
+		if seat_depth > 0.0:
+			clear_seat()
+			seat_depth = 0.0
 		return
 	var hips := skeleton.find_bone("Hips")
 	var t := skeleton.get_bone_pose(hips)
@@ -212,6 +234,50 @@ func sit_on_seat() -> void:
 		parent = skeleton.get_bone_parent(parent)
 	var hips_y := (skeleton.global_transform * t.origin).y
 	_pivot.position.y = (seat_y + SEAT_GAP - hips_y) / maxf(global_basis.get_scale().y, 0.001)
+	if seat_depth > 0.0:
+		_pivot.position.z = seat_depth - .03
+		var edge := global_position + global_basis.z * seat_depth
+		edge.y = seat_y
+		if guard and keep_clear and not arms_busy:
+			guard.clear_seat(skeleton.to_local(edge), skeleton.global_basis.inverse() * global_basis.z)
+		fit_seat(edge)
+
+
+func fit_seat(edge: Vector3) -> void:
+	if not _outfit:
+		return
+	if not _seated_material:
+		var base := _outfit.mesh.surface_get_material(0) as StandardMaterial3D
+		if not base:
+			return
+		_seated_material = ShaderMaterial.new()
+		_seated_material.shader = preload("res://characters/seat_contact.gdshader")
+		_seated_material.set_shader_parameter("cloth", base.albedo_texture)
+		_seated_material.set_shader_parameter("tint", base.albedo_color)
+	_seated_material.set_shader_parameter("edge", edge)
+	_seated_material.set_shader_parameter("forward", global_basis.z.normalized())
+	if _outfit.material_override != _seated_material:
+		_outfit.material_override = _seated_material
+
+
+func clear_seat() -> void:
+	if _outfit and _seated_material and _outfit.material_override == _seated_material:
+		_outfit.material_override = null
+
+
+## The log ends stand higher than the middle. Measure the surface under
+## the sitter in seat space once, independent of the bench's world yaw.
+static func seat_edge(seat: Node3D) -> Vector3:
+	var edge := Vector3.ZERO
+	for view: MeshInstance3D in seat.find_children("*", "MeshInstance3D", true, false):
+		var local := seat.global_transform.affine_inverse() * view.global_transform
+		for surface in view.mesh.get_surface_count():
+			var vertices: PackedVector3Array = view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			for point in local * vertices:
+				if absf(point.x) < .22:
+					edge.y = maxf(edge.y, point.y)
+					edge.z = maxf(edge.z, point.z)
+	return edge
 
 
 ## Top of a seat's mesh (global y): the highest point of its meshes' bounds.
