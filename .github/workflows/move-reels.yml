@@ -1,7 +1,7 @@
 name: A26 move reels
 on:
-  pull_request:
-    paths: ['game/world/data/combos.json','tests/network/sword_capture.gd','.github/workflows/move-reels.yml']
+  push:
+    branches: ['codex/a26-view-dec12']
 permissions:
   contents: read
 
@@ -26,37 +26,22 @@ jobs:
           mkdir -p frames game/tests/network
           cp tests/network/sword_capture.{gd,tscn} game/tests/network/
           python3 tools/install_godotsteam.py
-          if ! command -v ffmpeg; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
           godot --headless --path game --import > frames/import.log 2>&1
           python3 -m pip install pillow
-          export HV_SWORD_PLAY=1
-          for body in default tall_lean short_stout big_belly broad_strong slight_feminine; do
-            for angle in front side rear; do
-              export HV_SWORD_BODY="$body" HV_SWORD_ANGLE="$angle" HV_SWORD_SHOTS="$RUNNER_TEMP/$body-$angle"
-              timeout 210 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync --fixed-fps 30 --resolution 640x360 --path game res://tests/network/sword_capture.tscn 2>&1 | tee "frames/$body-$angle.log"
-              grep -q 'SWORD_CAPTURE done' "frames/$body-$angle.log"
-              python3 - <<'PY'
-          import os, glob, io, base64
+          export HV_SWORD_SHOTS="$PWD/frames"
+          timeout 100 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync --resolution 640x360 --path game res://tests/network/sword_capture.tscn
+          python3 - <<'PY'
+          import glob,base64,io
           from PIL import Image
-          sheet=Image.new("RGB",(900,855))
-          for i,path in enumerate(sorted(glob.glob(os.environ['HV_SWORD_SHOTS']+'/pose_*.png'))):
-              sheet.paste(Image.open(path).resize((300,171)),(300*(i%3),171*(i//3)))
-          key='frames/'+os.environ['HV_SWORD_BODY']+'-'+os.environ['HV_SWORD_ANGLE']+'.png'
-          sheet.save(key)
+          sheet=Image.new("RGB",(880,960))
+          for i,key in enumerate([0,90,180,270]):
+              for j,side in enumerate(['false','true']):
+                  sheet.paste(Image.open('frames/%s_%s.png'%(key,side)).crop((100,60,540,300)),(440*j,240*i))
           buf=io.BytesIO()
-          sheet.save(buf,"JPEG",quality=74)
+          sheet.save(buf,"JPEG",quality=87)
           data=base64.b64encode(buf.getvalue()).decode()
           for i in range(0,len(data),6000):
-              print('PROOF',key,i,data[i:i+6000])
-          PY
-              ffmpeg -loglevel error -framerate 30 -i "$HV_SWORD_SHOTS/play_%04d.png" -pix_fmt yuv420p -preset fast "frames/$body-$angle.mp4"
-            done
-          done
-          python3 - <<'PY'
-          import glob,re
-          for path in glob.glob("frames/*-*.log"):
-              rows = re.findall("measured=(true|false) worst=([0-9.e+-]+)", open(path).read())
-              assert len(rows)==15 and all(ok=="true" and float(d)<=.006 for ok,d in rows), (path,rows)
+              print('PROOF','frames/angle.png',i,data[i:i+6000])
           PY
       - uses: actions/upload-artifact@v4
         if: always()

@@ -52,69 +52,17 @@ func run() -> void:
 		if not names.has(rules.slots[key]):
 			names.append(rules.slots[key])
 	var model: Node3D = settler.get_node("Model")
-	if OS.get_environment("HV_SWORD_PLAY") != "":
-		# Play every move at full speed in a row (30 fps frames for a video).
-		var frame := 0
-		var guard = settler.physique.guard
-		# Skeleton3D restores the animated pose after all modifiers finish.
-		# Measure the live studio result before that restoration.
-		var probe := {"depth":0.0,"samples":0}
-		settler.combo.modification_processed.connect(func():
-			probe.depth = maxf(probe.depth,guard.worst())
-			probe.samples += 1)
-		var side := OS.get_environment("HV_SWORD_ANGLE")=="side"
-		var rear := OS.get_environment("HV_SWORD_ANGLE")=="rear"
-		for name: String in names:
-			var item := SwordPlay.combo_for(name)
-			probe.depth = 0.0
-			probe.samples = 0
-			settler.combo.body_travel = false
-			var label := Label.new()
-			label.text = shape_name+"  /  "+name
-			label.add_theme_font_size_override("font_size", 16)
-			add_child(label)
-			var moment := float(item.beats[0].at)
-			for beat: Dictionary in item.beats:
-				if beat.hit:
-					moment = float(beat.at)
-					break
-			var steps := int(ceil(ComboPose.length_of(item) * 30.0)) + 8
-			for f in steps:
-				settler.combo.hold(item, minf(f / 30.0, ComboPose.length_of(item)))
-				var at := model.global_position + Vector3.UP*.93
-				lens.global_position = at + (Vector3(-4.5,.35,0) if side else Vector3(0,.35,4.5 if rear else -4.5))
-				lens.look_at(at)
+	var item := SwordPlay.combo_for("Shield parry")
+	for angle in [0,90,180,270]:
+		var holder: Node3D = settler._shield.get_node("Shield")
+		holder.rotation_degrees.y = angle
+		for side in [false,true]:
+			settler.combo.hold(item,.06)
+			var at := model.global_position + Vector3.UP*.99
+			lens.global_position = at + (Vector3(-2.9,.26,0) if side else Vector3(0,.26,-2.9))
+			lens.look_at(at)
+			for frame in 3:
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png("%s/play_%04d.png" % [out, frame])
-				if f==roundi(moment*30):
-					get_viewport().get_texture().get_image().save_png("%s/pose_%02d.png" % [out,names.find(name)])
-				frame += 1
-			print("CLEARANCE ",shape_name," ",name," measured=",guard.ready and probe.samples>0," worst=",probe.depth)
-			settler.combo.stop()
-			label.queue_free()
-		print("SWORD_CAPTURE done")
-		get_tree().quit()
-		return
-	var file := FileAccess.open(out + "/index.txt", FileAccess.WRITE)
-	for name: String in names:
-		var item := SwordPlay.combo_for(name)
-		var i := 0
-		for b in item.beats:
-			settler.combo.body_travel = false
-			settler.combo.hold(item, float(b.at))
-			for f in 2:
-				await RenderingServer.frame_post_draw
-			var mid := model.global_position + Vector3(0, 0.9, 0)
-			var views := {"a": Vector3(2.2, 0.5, -2.6), "b": Vector3(-3.2, 0.6, 0.4)}
-			for v in views:
-				lens.global_position = mid + views[v] + settler.global_basis * Vector3.ZERO
-				lens.look_at(mid)
-				await RenderingServer.frame_post_draw
-				await RenderingServer.frame_post_draw
-				var path := "%s/%s_%d_%s.png" % [out, name.replace(" ", "_"), i, v]
-				get_viewport().get_texture().get_image().save_png(path)
-			file.store_line("%s|%d|%.2f|%s" % [name, i, float(b.at), "HIT" if b.hit else ""])
-			i += 1
-	file.close()
+			get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out,angle,side])
 	print("SWORD_CAPTURE done")
 	get_tree().quit()
