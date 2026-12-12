@@ -4,7 +4,7 @@ extends Control
 ## pins and what you're following. N hides or shows it (saved per device).
 const Way = preload("res://ui/wayfinding.gd")
 const Paper = preload("res://ui/map_paper.gd")
-const FACE = preload("res://ui/fonts/Caveat.ttf")
+const BOLD = preload("res://ui/fonts/AlegreyaSans-Bold.ttf")
 const INK := Color("#4a321e")
 const GOLD := Color("#e8a828")
 const RADIUS := 112.0
@@ -117,8 +117,8 @@ func _draw() -> void:
 	var north := c + Vector2(0, -RADIUS).rotated(-turn)
 	draw_circle(north, 11, Color("#ecdcb8"))
 	draw_arc(north, 11, 0, TAU, 20, INK, 1.5)
-	var box := FACE.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
-	draw_string(FACE, north + Vector2(-box.x * .5, 7), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
+	var box := BOLD.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
+	draw_string(BOLD, north + Vector2(-box.x * .5, 5.5), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
 
 func _clip(p: Vector2, c: Vector2) -> Vector2:
 	var d := p - c
@@ -130,4 +130,4 @@ func _pin(at: Vector2, c: Vector2, color: Color, mark: String) -> void:
 	draw_circle(at, 7 if mark == "" else 9, color)
 	draw_arc(at, 7 if mark == "" else 9, 0, TAU, 18, INK, 1.5)
 	if mark != "":
-		draw_string(FACE, at + Vector2(-3, 7), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
+		draw_string(BOLD, at + Vector2(-2.5, 5.5), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)

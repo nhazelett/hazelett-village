@@ -1,7 +1,7 @@
 extends RefCounted
 ## Paints the parchment base of the valley map from the real world data: ground
-## heights (hill shading and contour lines), the river and fords, the Whisperwood
-## and every pine in the registry. Runs off the main thread. Icons, the trail,
+## heights (hill shading and contour lines), the river and fords and the
+## Whisperwood. Runs off the main thread. Icons, the trail,
 ## labels and people are drawn live on top by valley_map.gd.
 const Ground = preload("res://world/ground.gd")
 const Valley = preload("res://world/valley.gd")
@@ -23,8 +23,8 @@ static func metres_per_pixel() -> float:
 static func to_pixel(p: Vector2) -> Vector2:
 	return (p + Vector2.ONE * HALF) / metres_per_pixel()
 
-## `pines` is a flat PackedVector2Array of tree spots copied on the main thread.
-static func paint(pines: PackedVector2Array) -> Image:
+## Trees are left off on purpose (Nick 2026-12-12): the map is for finding places.
+static func paint() -> Image:
 	var step := 2.0 * HALF / SAMPLE
 	var heights := PackedFloat32Array()
 	heights.resize(SAMPLE * SAMPLE)
@@ -66,8 +66,6 @@ static func paint(pines: PackedVector2Array) -> Image:
 			img.set_pixel(ix, iz, c)
 	img.resize(SIZE, SIZE, Image.INTERPOLATE_CUBIC)
 	_river(img)
-	for p in pines:
-		_pine(img, to_pixel(p), Areas.bounds.has_point(p))
 	return img
 
 static func _river(img: Image) -> void:
@@ -84,18 +82,3 @@ static func _river(img: Image) -> void:
 			if px <= a + 1 or px >= b - 1:
 				col = WATER_EDGE
 			img.set_pixel(px, row, col)
-
-static func _pine(img: Image, at: Vector2, dark: bool) -> void:
-	var ink := Color("#1c2e28") if dark else INK.lerp(PAPER, .35)
-	var x := int(at.x)
-	var y := int(at.y)
-	# A tiny inked tree: 5 rows of widening needles plus a trunk.
-	for row in 5:
-		var half := row / 2
-		for dx in range(-half, half + 1):
-			_ink(img, x + dx, y - 4 + row, ink)
-	_ink(img, x, y + 1, ink)
-
-static func _ink(img: Image, x: int, y: int, c: Color) -> void:
-	if x >= 0 and y >= 0 and x < SIZE and y < SIZE:
-		img.set_pixel(x, y, c)

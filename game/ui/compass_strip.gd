@@ -3,7 +3,8 @@ extends Control
 ## way the camera faces, a gold pin and distance for what you are following,
 ## the Hearth, and a dot for each family member. Reads ui/wayfinder.gd.
 const Way = preload("res://ui/wayfinding.gd")
-const FACE = preload("res://ui/fonts/Caveat.ttf")
+const FACE = preload("res://ui/fonts/AlegreyaSans-Medium.ttf")
+const BOLD = preload("res://ui/fonts/AlegreyaSans-Bold.ttf")
 const INK := Color("#4a321e")
 const PAPER := Color("#ecdcb8")
 const GOLD := Color("#e8a828")
@@ -55,7 +56,7 @@ func _draw() -> void:
 		if x == INF:
 			continue
 		if b % 90 == 0:
-			_centered("NESW"[b / 90], Vector2(x, HEIGHT * .5), 28, INK)
+			_centered("NESW"[b / 90], Vector2(x, HEIGHT * .5), 22, INK, true)
 		elif b % 45 == 0:
 			draw_line(Vector2(x, 12), Vector2(x, HEIGHT - 12), Color(INK, .8), 2.0)
 		else:
@@ -90,14 +91,16 @@ func _draw() -> void:
 	var at := Vector2(gx, HEIGHT * .5)
 	draw_circle(at, 12, GOLD)
 	draw_arc(at, 12, 0, TAU, 24, INK, 2.0)
-	_centered("!", at, 24, INK)
+	_centered("!", at, 19, INK, true)
 	draw_colored_polygon(PackedVector2Array([Vector2(gx - 7, HEIGHT), Vector2(gx + 7, HEIGHT), Vector2(gx, HEIGHT + 8)]), GOLD)
 	var label_x := clampf(gx, 150.0, WIDTH - 150.0)
 	var spot := Vector2(label_x, HEIGHT + 22)
-	for o in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:
-		_centered(words, spot + o, 24, Color("#3c2818"))
-	_centered(words, spot, 24, Color("#fff4d6"))
+	_centered(words, spot, 18, Color("#fff4d6"), true, Color("#3c2818"))
 
-func _centered(words: String, at: Vector2, font_size: int, color: Color) -> void:
-	var box := FACE.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	draw_string(FACE, at + Vector2(-box.x * .5, font_size * .32), words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+func _centered(words: String, at: Vector2, font_size: int, color: Color, bold := false, halo := Color.TRANSPARENT) -> void:
+	var face: Font = BOLD if bold else FACE
+	var box := face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var spot := at + Vector2(-box.x * .5, font_size * .34)
+	if halo.a > 0.0:
+		draw_string_outline(face, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, halo)
+	draw_string(face, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

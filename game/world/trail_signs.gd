@@ -3,7 +3,7 @@ extends Node3D
 ## Whisperwood trail without opening the map. Local scenery, same on every copy.
 const Props = preload("res://world/evening/evening_props.gd")
 const Ground = preload("res://world/ground.gd")
-const FACE = preload("res://ui/fonts/Caveat.ttf")
+const BOLD = preload("res://ui/fonts/AlegreyaSans-Bold.ttf")
 const PATH := "res://world/data/signposts.json"
 static var posts: Array = (JSON.parse_string(FileAccess.get_file_as_string(PATH)) as Dictionary).get("posts", [])
 
@@ -41,8 +41,8 @@ static func build(row: Dictionary) -> Node3D:
 		for side in [1.0, -1.0]:
 			var words := Label3D.new()
 			words.text = str(board.text)
-			words.font = FACE
-			words.font_size = 64
+			words.font = BOLD
+			words.font_size = 52
 			words.pixel_size = .0042
 			words.modulate = Color("#f6d9a0")
 			words.outline_size = 8

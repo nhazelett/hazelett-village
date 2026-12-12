@@ -8,7 +8,8 @@ const Paper = preload("res://ui/map_paper.gd")
 const Way = preload("res://ui/wayfinding.gd")
 const Areas = preload("res://world/world_areas.gd")
 const Registry = preload("res://world/world_registry.gd")
-const FACE = preload("res://ui/fonts/Caveat.ttf")
+const FACE = preload("res://ui/fonts/AlegreyaSans-Medium.ttf")
+const BOLD = preload("res://ui/fonts/AlegreyaSans-Bold.ttf")
 const INK := Color("#4a321e")
 const INK_SOFT := Color("#78583a")
 const PAPER := Color("#ecdcb8")
@@ -61,8 +62,8 @@ func _build_panel() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	panel.add_child(column)
-	column.add_child(_text("The Valley", 46, INK))
-	column.add_child(_text("M or Esc to close  ·  scroll to zoom  ·  drag to look around  ·  click to follow", 17, INK_SOFT, true))
+	column.add_child(_text("The Valley", 36, INK, false, true))
+	column.add_child(_text("M or Esc to close  ·  scroll to zoom  ·  drag to look around  ·  click to follow", 15, INK_SOFT, true))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -72,17 +73,17 @@ func _build_panel() -> void:
 	scroll.add_child(list)
 	sectors_box.text = "Show sectors"
 	sectors_box.add_theme_font_override("font", FACE)
-	sectors_box.add_theme_font_size_override("font_size", 22)
+	sectors_box.add_theme_font_size_override("font_size", 17)
 	sectors_box.add_theme_color_override("font_color", INK)
 	sectors_box.add_theme_color_override("font_hover_color", INK)
 	sectors_box.add_theme_color_override("font_pressed_color", INK)
 	sectors_box.toggled.connect(func(_on): view.queue_redraw())
 	column.add_child(sectors_box)
 
-func _text(words: String, size: int, color: Color, wrap := false) -> Label:
+func _text(words: String, size: int, color: Color, wrap := false, bold := false) -> Label:
 	var label := Label.new()
 	label.text = words
-	label.add_theme_font_override("font", FACE)
+	label.add_theme_font_override("font", BOLD if bold else FACE)
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	if wrap:
@@ -103,25 +104,7 @@ func _layout() -> void:
 func prepare() -> void:
 	if _texture or _task != -1 or not NetTransport.registry:
 		return
-	var pines := PackedVector2Array()
-	for part: Dictionary in NetTransport.registry.objects.values():
-		if part.get("kind") == "pine":
-			pines.append(Vector2(part.pos[0], part.pos[2]))
-	# The Whisperwood's own trees are scenery, so ink a deterministic stand there.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var box := Areas.bounds.grow(-6.0)
-	var trail := Areas.trail()
-	var x := box.position.x
-	while x < box.end.x:
-		var z := box.position.y
-		while z < box.end.y:
-			var p := Vector2(x + rng.randf_range(-2.5, 2.5), z + rng.randf_range(-2.5, 2.5))
-			if not preload("res://world/ground.gd").on_path(p.x, p.y, trail, 4.0):
-				pines.append(p)
-			z += 6.5
-		x += 6.5
-	_task = WorkerThreadPool.add_task(func(): _image = Paper.paint(pines))
+	_task = WorkerThreadPool.add_task(func(): _image = Paper.paint())
 
 func _exit_tree() -> void:
 	# Never leave the painter running while the game shuts down.
@@ -183,19 +166,19 @@ func _rebuild_list() -> void:
 	for child in list.get_children():
 		child.queue_free()
 	if not finder.followed.is_empty():
-		list.add_child(_text("Following", 26, Color("#96641a")))
+		list.add_child(_text("Following", 20, Color("#96641a"), false, true))
 		list.add_child(_row(finder.followed, true))
 	var waiting: Array = finder.goals.filter(func(g): return g.id != finder.followed.get("id", ""))
 	if not waiting.is_empty():
-		list.add_child(_text("Waiting for you", 26, Color("#96641a")))
+		list.add_child(_text("Waiting for you", 20, Color("#96641a"), false, true))
 		for goal: Dictionary in waiting:
 			list.add_child(_row(goal, false))
-	list.add_child(_text("Places", 26, Color("#96641a")))
+	list.add_child(_text("Places", 20, Color("#96641a"), false, true))
 	for place: Dictionary in finder.places:
 		if place.id != finder.followed.get("id", ""):
 			list.add_child(_row(place, false))
-	list.add_child(_text("Key", 26, Color("#96641a")))
-	list.add_child(_text("Gold !  someone has something for you\nGold ring  what you're following\nArrows  you and the family\nRed x  danger", 20, INK))
+	list.add_child(_text("Key", 20, Color("#96641a"), false, true))
+	list.add_child(_text("Gold !  someone has something for you\nGold ring  what you're following\nArrows  you and the family\nRed x  danger", 17, INK))
 
 func _row(entry: Dictionary, followed: bool) -> Control:
 	var button := Button.new()
@@ -203,7 +186,7 @@ func _row(entry: Dictionary, followed: bool) -> Control:
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_override("font", FACE)
-	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_font_size_override("font_size", 19)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, INK)
 	var bg := StyleBoxFlat.new()
@@ -313,7 +296,7 @@ class MapView extends Control:
 			draw_texture_rect(paper, full, false)
 		else:
 			draw_rect(Rect2(Vector2.ZERO, size), PAPER)
-			draw_string(FACE, size * .5 - Vector2(120, 0), "Inking the map...", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, INK)
+			draw_string(FACE, size * .5 - Vector2(120, 0), "Drawing the map...", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, INK)
 		var s := scale_px()
 		var k := clampf(sqrt(zoom), 1.0, 2.0)   # icons grow a little as you zoom in
 		if owner_map.sectors_box.button_pressed:
@@ -334,7 +317,7 @@ class MapView extends Control:
 			draw_polyline(road, Color(INK, .75), 2.5, true)
 		for row: Dictionary in owner_map.labels:
 			var tint := Color(str(row.get("color", "#4a321e")))
-			_label(str(row.text), to_screen(Vector2(row.at[0], row.at[1])), int(float(row.get("size", 20)) * clampf(zoom, 1.0, 1.6) * size.x / 1000.0 + 6.0), Color(tint, .85))
+			_label(str(row.text), to_screen(Vector2(row.at[0], row.at[1])), int(float(row.get("size", 20)) * .72 * clampf(zoom, 1.0, 1.6) * size.x / 1000.0 + 6.0), Color(tint, .85))
 		var finder = owner_map.finder
 		if not finder or not finder.active:
 			return
@@ -376,7 +359,7 @@ class MapView extends Control:
 			var corner := to_screen(Vector2(key) * cell - Vector2.ONE * cell * .5)
 			draw_rect(Rect2(corner, Vector2.ONE * cell * s), Color(INK, .18), false, 1.0)
 			if zoom >= 2.0:
-				draw_string(FACE, corner + Vector2(4, 16), "%d %s" % [sector.number, sector.name], HORIZONTAL_ALIGNMENT_LEFT, cell * s - 6, 15, Color(INK, .7))
+				draw_string(FACE, corner + Vector2(4, 16), "%d %s" % [sector.number, sector.name], HORIZONTAL_ALIGNMENT_LEFT, cell * s - 6, 12, Color(INK, .7))
 			elif zoom >= 1.3:
 				draw_string(FACE, corner + Vector2(3, 14), str(sector.number), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(INK, .6))
 
@@ -400,7 +383,7 @@ class MapView extends Control:
 			draw_rect(Rect2(c - Vector2(8, 3) * k, Vector2(16, 11) * k), Color("#cda069"))
 			draw_rect(Rect2(c - Vector2(8, 3) * k, Vector2(16, 11) * k), INK, false, 2.0)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -2) * k, c + Vector2(0, -11) * k, c + Vector2(11, -2) * k]), Color("#965037"))
-			_label(str(claim.get("name", "")) + "'s place", c + Vector2(0, 20) * k, int(15 * k), Color(INK, .9))
+			_label(str(claim.get("name", "")) + "'s place", c + Vector2(0, 20) * k, int(12 * k), Color(INK, .9))
 
 	func _icon(kind: String, at: Vector2, k: float) -> void:
 		match kind:
@@ -418,7 +401,7 @@ class MapView extends Control:
 				draw_line(at + Vector2(-12, 0) * k, at + Vector2(-12, -16) * k, INK, 3.0)
 				draw_line(at + Vector2(12, 0) * k, at + Vector2(12, -16) * k, INK, 3.0)
 				draw_line(at + Vector2(-16, -16) * k, at + Vector2(16, -16) * k, INK, 3.0)
-				_label("Whisperwood gate", at + Vector2(0, 16) * k, int(17 * k), INK)
+				_label("Whisperwood gate", at + Vector2(0, 16) * k, int(13 * k), INK)
 			"stone", "stone_lit":
 				var stone := PackedVector2Array([at + Vector2(-6, 8) * k, at + Vector2(-4, -9) * k, at + Vector2(4, -9) * k, at + Vector2(6, 8) * k])
 				draw_colored_polygon(stone, Color("#968c7d"))
@@ -432,12 +415,12 @@ class MapView extends Control:
 		draw_circle(at, 6 * k, Color("#966e46"))
 		draw_arc(at, 6 * k, 0, TAU, 20, INK, 2.0)
 		if zoom >= 1.8:
-			_label(who, at + Vector2(0, 16) * k, int(15 * k), INK)
+			_label(who, at + Vector2(0, 16) * k, int(12 * k), INK)
 
 	func _bang(at: Vector2, k: float) -> void:
 		draw_circle(at, 11 * k, GOLD)
 		draw_arc(at, 11 * k, 0, TAU, 24, INK, 2.0)
-		draw_string(FACE, at + Vector2(-3.5, 9) * k, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * k), INK)
+		draw_string(BOLD, at + Vector2(-3, 7) * k, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(19 * k), INK)
 
 	func _arrow(at: Vector2, facing: float, color: Color, who: String, k: float) -> void:
 		var shape := PackedVector2Array([Vector2(0, -13), Vector2(8, 9), Vector2(0, 4), Vector2(-8, 9)])
@@ -446,14 +429,16 @@ class MapView extends Control:
 			turned.append(at + p.rotated(facing) * k)
 		draw_colored_polygon(turned, color)
 		draw_polyline(turned + PackedVector2Array([turned[0]]), Color("#28190f"), 1.5)
-		var font_size := int(18 * k)
-		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-			draw_string(FACE, at + Vector2(12, 14) * k + o * 1.5, who, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#f5e8c8"))
-		draw_string(FACE, at + Vector2(12, 14) * k, who, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color.darkened(.25))
+		var font_size := int(15 * k)
+		draw_string_outline(BOLD, at + Vector2(12, 14) * k, who, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color("#f5e8c8"))
+		draw_string(BOLD, at + Vector2(12, 14) * k, who, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color.darkened(.3))
 
 	func _label(words: String, at: Vector2, font_size: int, color: Color) -> void:
-		var width := FACE.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		draw_string(FACE, at - Vector2(width * .5, -font_size * .3), words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+		# Bold letters on a paper-colored halo stay readable over hills and icons.
+		var width := BOLD.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var spot := at - Vector2(width * .5, -font_size * .3)
+		draw_string_outline(BOLD, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(PAPER, .85))
+		draw_string(BOLD, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 	func _dashed(points: PackedVector2Array, dash: float, gap: float, color: Color, width: float) -> void:
 		var on := true
@@ -480,7 +465,7 @@ class MapView extends Control:
 			var tip := at + Vector2(0, -length).rotated(angle)
 			var side := Vector2(7, 0).rotated(angle)
 			draw_colored_polygon(PackedVector2Array([tip, at + side, at, at - side]), Color(INK, .85))
-			_label("NESW"[i], at + Vector2(0, -length - 14).rotated(angle), 24, INK)
+			_label("NESW"[i], at + Vector2(0, -length - 14).rotated(angle), 18, INK)
 		draw_arc(at, 17, 0, TAU, 24, Color(INK, .85), 2.0)
 
 	func _scale_bar(at: Vector2) -> void:
@@ -489,4 +474,4 @@ class MapView extends Control:
 		draw_line(at, at + Vector2(length, 0), INK, 3.0)
 		for t in [0.0, .5, 1.0]:
 			draw_line(at + Vector2(length * t, -5), at + Vector2(length * t, 5), INK, 2.0)
-		_label("%d m" % int(metres), at + Vector2(length * .5, -16), 20, INK)
+		_label("%d m" % int(metres), at + Vector2(length * .5, -16), 15, INK)
