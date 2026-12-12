@@ -226,9 +226,10 @@ func _flow_reel(out: String, offset: int) -> void:
 				if actor.dodging != &"":
 					caption.text = "Counter   /   simulated perfect dodge"
 					actor._on_guard("dodged")
-		var focus: Vector3 = actor.global_position
+		var focus: Vector3 = actor.global_position + Vector3.UP * .10
 		var guarding := f >= 55 and f < 135
-		lens.global_position = focus + (Vector3(1.6, .34, -3.25) if guarding else Vector3(3.7, .65, 1.25))
+		var facing := Vector3(0.4, .34, -3.25).rotated(Vector3.UP, actor.rotation.y)
+		lens.global_position = focus + (facing if guarding else Vector3(4.25, .65, 1.25))
 		lens.look_at(focus)
 		await RenderingServer.frame_post_draw
 		var state := "%s %s %s" % [actor.sword.current, actor._guarding, actor.dodging]

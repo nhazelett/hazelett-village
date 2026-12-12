@@ -218,6 +218,7 @@ static func shift_ctrl_dodge() -> bool:
 ## one you're pressing, or straight back when you press nothing. A sidestep
 ## keeps you facing forward; a roll turns you into it.
 var _lift_tween: Tween
+@onready var _grounded_visual_y: float = $Settler.position.y
 
 func start_dodge(heading: Vector3, roll: bool) -> bool:
 	var kind := &"roll" if roll else &"sidestep"
@@ -259,11 +260,11 @@ func show_dodge(kind: String) -> void:
 	var air := maxf(Feel.number(kind, "air_seconds", 0.3), 0.05)
 	if _lift_tween:
 		_lift_tween.kill()
-	$Settler.position.y = 0.0
+	$Settler.position.y = _grounded_visual_y
 	if lift > 0.0:
 		_lift_tween = create_tween()
-		_lift_tween.tween_property($Settler, "position:y", lift, air * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		_lift_tween.tween_property($Settler, "position:y", 0.0, air * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_lift_tween.tween_property($Settler, "position:y", _grounded_visual_y + lift, air * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_lift_tween.tween_property($Settler, "position:y", _grounded_visual_y, air * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func cancel_dodge() -> void:
 	dodging = &""
@@ -550,7 +551,9 @@ func _start_move(move: String, heading: Vector3) -> void:
 	_guarding = false
 	_extra_step = 0.0
 	if lock.locked() and sword.weapon == "sword" and move in SwordPlay.lights_for("sword"):
-		var gap := position.distance_to(lock.target.global_position) - float(stats.get("reach", 2.0))
+		var offset: Vector3 = lock.target.global_position - position
+		offset.y = 0.0
+		var gap := offset.length() - float(stats.get("reach", 2.0)) - 0.6
 		_extra_step = clampf(gap, 0.0, Feel.number("combat_flow", "assist", 0.45))
 	_move_serial += 1
 	_travel_last = Vector3.ZERO
