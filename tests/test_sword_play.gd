@@ -582,3 +582,35 @@ func test_sweep_samples_break_on_teleport_and_remain_bounded() -> void:
 	assert_eq(sweep._points.size(), 1, "no stroke across a position correction")
 	sweep._append(1, Vector3.LEFT * 9.0, Vector3.UP)
 	assert_eq(sweep._points.size(), 1, "no extra point on a frozen frame")
+
+
+func test_long_blade_turn_at_30_fps_keeps_the_stroke() -> void:
+	var sweep := preload("res://world/light_sweep.gd").new()
+	autofree(sweep)
+	sweep._append(3, Vector3.ZERO, Vector3.RIGHT * 1.37)
+	sweep._previous = 3
+	sweep._time = 1.0 / 30.0
+	sweep._append(3, Vector3.LEFT * 0.80, Vector3(-0.70, 0.0, 1.18))
+	assert_eq(sweep._points.size(), 2, "wide turn with a moving grip")
+	assert_gt(sweep._points.back().power, 1.0)
+
+
+func test_first_visible_impact_is_full_strength_at_30_and_60_fps() -> void:
+	var burst := preload("res://world/light_burst.gd").new()
+	add_child_autofree(burst)
+	burst.setup(true)
+	var camera := Camera3D.new()
+	burst.add_child(camera)
+	camera.position = Vector3.BACK * 4.0
+	for fps in [30, 60]:
+		burst.impact(Vector3.ZERO, Vector3.RIGHT, camera, 4)
+		var peak := burst._flash.light_energy
+		burst._process(1.0 / fps)
+		assert_eq(burst._flash.light_energy, peak)
+		assert_eq(burst._live.back().age, 0.0)
+		burst._process(1.0 / fps)
+		assert_lt(burst._flash.light_energy, peak)
+		burst._process(0.25)
+		assert_false(burst.is_processing())
+		assert_false(burst._flash.visible)
+		assert_false(burst._mist.visible)

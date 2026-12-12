@@ -143,8 +143,10 @@ func _append(stroke: int, palm: Vector3, edge: Vector3) -> void:
 		var travel := step.length()
 		if travel <= 0.018:
 			return # No new strip during hit-stop.
-		if palm.distance_squared_to(last.palm) > 1.0 or travel > 2.35:
-			_points.clear() # A teleport or a large frame gap must not paint a bridge.
+		# A long blade can cover several metres in one 30 fps turn.
+		# Test the hand for a teleport, independently of the tip's arc.
+		if palm.distance_squared_to(last.palm) > 1.0:
+			_points.clear()
 		else:
 			_velocity = step.normalized()
 			point.distance = last.distance + travel
@@ -173,11 +175,19 @@ func _paint() -> void:
 		var following := b if last else _points[i + 1]
 		if first:
 			_ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _material)
+		var span := a.edge.length()
+		var next_span := b.edge.length()
+		var wide_turn := a.edge.dot(b.edge) < 0.0
 		var splits := clampi(ceili((b.distance - a.distance) * 10.0), 2, 12)
 		for j in range(splits + (1 if last else 0)):
 			var t := float(j) / float(splits)
 			var palm := a.palm.cubic_interpolate(b.palm, prev.palm, following.palm, t)
-			var edge := a.edge.cubic_interpolate(b.edge, prev.edge, following.edge, t)
+			var edge: Vector3
+			if wide_turn:
+				edge = a.edge.slerp(b.edge, t)
+			else:
+				edge = a.edge.cubic_interpolate(b.edge, prev.edge, following.edge, t)
+				edge = edge.normalized() * lerpf(span, next_span, t)
 			var strength := lerpf(a.power, b.power, t)
 			var age := (_time - lerpf(a.time, b.time, t)) / b.life
 			var uv2 := Vector2(lerpf(a.distance, b.distance, t), strength)

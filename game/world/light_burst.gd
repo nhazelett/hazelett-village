@@ -18,6 +18,7 @@ class Splash:
 	var along: Vector3
 	var across: Vector3
 	var age := 0.0
+	var fresh := true
 	var duration: float
 	var scale: float
 	var phase: float
@@ -29,7 +30,6 @@ var _local := false
 var _mist: MeshInstance3D
 var _paint: ShaderMaterial
 var _flash: OmniLight3D
-var _pulse := 0.0
 var _peak := 0.0
 
 
@@ -92,7 +92,6 @@ func impact(at: Vector3, direction: Vector3, camera: Camera3D, light: int) -> vo
 		_mist.transform = Transform3D(Basis(s.along, s.across, s.toward).scaled(Vector3.ONE * s.scale), s.centre)
 		_mist.show()
 		_flash.position = at
-		_pulse = 0.13
 		_peak = 2.35 if finisher else 1.55
 		_flash.light_energy = _peak
 		_flash.show()
@@ -100,22 +99,26 @@ func impact(at: Vector3, direction: Vector3, camera: Camera3D, light: int) -> vo
 		_live.pop_front()
 	_live.append(s)
 	set_process(true)
-	_redraw()
 
 
 func _process(delta: float) -> void:
+	var newest: Splash = _live.back()
+	for i in range(_live.size() - 1, -1, -1):
+		var splash := _live[i]
+		# Physics can confirm a hit just before this first render.
+		if splash.fresh:
+			splash.fresh = false
+		else:
+			splash.age += delta
+		if splash.age >= splash.duration:
+			_live.remove_at(i)
 	if _local:
-		var newest: Splash = _live.back()
-		var age := (newest.age + delta) / newest.duration
+		var age := newest.age / newest.duration
 		_mist.visible = age < 0.89
 		_paint.set_shader_parameter("age", age)
-		_pulse = maxf(0.0, _pulse - delta)
-		_flash.visible = _pulse > 0.0
-		_flash.light_energy = _peak * pow(_pulse / 0.13, 2)
-	for i in range(_live.size() - 1, -1, -1):
-		_live[i].age += delta
-		if _live[i].age >= _live[i].duration:
-			_live.remove_at(i)
+		var pulse := maxf(0.0, 1.0 - newest.age / 0.13)
+		_flash.visible = pulse > 0.0
+		_flash.light_energy = _peak * pulse * pulse
 	_redraw()
 	set_process(not _live.is_empty())
 
@@ -163,15 +166,15 @@ func _draw_splash(s: Splash) -> void:
 		var ray := s.along * cos(angle) + s.across * sin(angle)
 		var side := s.toward.cross(ray)
 		var p := s.centre + s.toward * 0.013 + ray * s.scale * (0.05 + 0.25 * travel)
-		var fade_flake := 1.0 - smoothstep(0.15,0.87,t)
-		var length := s.scale * (0.12 + cos(j*9.35)*0.060) * (1.0-t)
+		var fade_flake := 1.0 - smoothstep(0.15, 0.87, t)
+		var length := s.scale * (0.12 + cos(j * 9.35) * 0.060) * (1.0 - t)
 		for k in 4:
-			var axis := ray.rotated(s.toward, (k * 0.22 + t * 0.74) * (1 if j%2 else -1))
-			var q := p + axis * length * (0.46 + 0.13*sin(k+j))
-			var w := s.toward.cross(axis) * length * (0.24 - 0.049*k) * (0.84+0.23*sin(j*2+k))
-			var middle := p.lerp(q,0.55) + w * 0.24
-			_kite(p - axis * length*0.16,q,middle,w,Color(JADE if k<3 else MINT,fade_flake * 0.86))
-			_kite(p,q,middle+w*0.3,w*0.29,Color(MINT,fade_flake))
+			var axis := ray.rotated(s.toward, (k * 0.22 + t * 0.74) * (1 if j % 2 else -1))
+			var q := p + axis * length * (0.46 + 0.13 * sin(k + j))
+			var w := s.toward.cross(axis) * length * (0.24 - 0.049 * k) * (0.84 + 0.23 * sin(j * 2 + k))
+			var middle := p.lerp(q, 0.55) + w * 0.24
+			_kite(p - axis * length * 0.16, q, middle, w, Color(JADE if k < 3 else MINT, fade_flake * 0.86))
+			_kite(p, q, middle + w * 0.3, w * 0.29, Color(MINT, fade_flake))
 			p = q
 	var flash := 0.73 * s.scale * (1.0 - smoothstep(0.04, 0.47, t))
 	if flash > 0.0:
