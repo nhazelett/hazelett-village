@@ -79,6 +79,21 @@ Combat must be beautiful and exciting, and look different every time.
 - **Magic auras:** the chosen school tints everything the player does, weapons included. Destruction = embers and heat shimmer; Summoning = pale blue spectral echoes; Wild = leaves and petals; Trickery = purple sparkles and glitchy afterimages.
 - **Readability with 8 players:** your own effects at full strength, other players' slightly toned down.
 
+### Weapons and red boxes (Nick, 2026-12-12)
+
+- **Swords come in quality tiers** (Nick made levels 1 to 150 in Meshy). They're smith quality tiers, not level locks. Levels 100 to 150 are ultra-powerful long blades: very long, thin and single-edged, with much more reach. Keep them original: no names from other games in prompts or docs.
+- **Hammers** are big two-handed weapons. They're slower but hit harder, they hit several enemies in one swing, and they can stun.
+- **Shields** already exist with the sword (block and parry). New shield models are just more looks, so they're a lower priority than new weapon types.
+
+**Red boxes.** A glowing red chest that holds a rare, unique item. It's the hunt the family stays up all night for, and you should get to shout "Got a red box!"
+
+- **It's a race.** One box drops in the world, and the first player to grab it keeps it. No shared copies. Racing for it is the fun.
+- **You earn it by punching above your weight.** Red boxes only drop on the more dangerous levels of a run, judged against the strongest player in the group, so being carried by an overpowered friend doesn't count. It should be a struggle.
+- **Rare, but never dry.** Expect one every 2 to 3 hard runs. A hidden counter guarantees one by the 4th.
+- **Opening it is a moment.** You carry it home unopened, and a villager opens it while everyone watches. The opener is the Blacksmith, the Miner, or a character we haven't made yet (not Clem). Nick decides.
+- **Unique items with real perks**, and each find gets a line in the town chronicle.
+- **Never sold for real money**, even if the game is sold someday.
+
 ## Players and characters
 
 - **Group size:** up to 8 players (6 minimum), the whole weekly group. Small co-op, never massive. The host should be the strongest PC with decent internet. Everyone has an NZXT Player One gaming PC and a Steam account.
