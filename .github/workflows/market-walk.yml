@@ -117,7 +117,7 @@ jobs:
           $proc = Start-Process -FilePath '.\Market Walk.bat' -ArgumentList '--verify-walk' -WindowStyle Hidden -PassThru
           if (!$proc.WaitForExit(90000)) { throw 'Walk timed out' }
           Get-Content -LiteralPath market-check.log
-          if ($proc.ExitCode -ne 0 -or !(Select-String -Path market-check.log -SimpleMatch 'MARKET WALK samples=1301') -or (Select-String -Path market-check.log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Market Walk launcher failed' }
+          if ($proc.ExitCode -ne 0 -or !(Select-String -Path market-check.log -SimpleMatch 'MARKET WALK samples=1332') -or (Select-String -Path market-check.log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Market Walk launcher failed' }
           if ((Get-FileHash -LiteralPath $file).Hash -ne $hash -or (Get-Item -LiteralPath $file).LastWriteTimeUtc -ne $stamp -or @(Get-ChildItem -LiteralPath $world -Force).Count -ne 1) { throw 'Walk touched a world' }
           Write-Output 'PASS Market Walk.bat launched the study in Hazelett Village.exe with the world untouched'
           # Also exit before the Mayor reveals the market, without the batch file or the test tour.

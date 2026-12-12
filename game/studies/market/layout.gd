@@ -327,7 +327,7 @@ func _path(points: Array) -> void:
 		var side := (b-a).normalized().orthogonal()
 		for j in steps:
 			var point := a.lerp(b,(j+.5)/steps)
-			if point.x<1.25:
+			if point.x<1.25 or (point.y<80 and point.x<4.5):
 				continue
 			for strip in 6:
 				var offset := side*((strip-2.5)*.4)
