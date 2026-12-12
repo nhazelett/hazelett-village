@@ -9,6 +9,10 @@ static var dressing: Dictionary = Areas.woods.gateway
 static var mood: Dictionary = Areas.woods.mood
 var music := AudioStreamPlayer.new()
 var _inside := false
+var _bag: Array[String] = []
+var _last := ""
+var _gap := 0.0
+var _fade: Tween
 
 func _ready() -> void:
 	for index in dressing.stones.size():
@@ -20,6 +24,7 @@ func _ready() -> void:
 	add_child(lantern)
 	music.bus = &"Music"
 	add_child(music)
+	music.finished.connect(_rest)
 	if DisplayServer.get_name()!="headless":
 		_mist()
 
@@ -105,23 +110,68 @@ func _mist() -> void:
 			sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(sheet)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var player = NetTransport._bodies.get(NetTransport._local_peer)
 	_update_music(is_instance_valid(player) and Areas.inside(player.global_position))
+	if _inside and _gap > 0.0:
+		_gap -= delta
+		if _gap <= 0.0:
+			_play_next()
+
+## The area plays a shuffled rotation: every track once before any repeats,
+## never the same one twice in a row, with a short quiet rest between tracks.
+static func rotation(cue: Dictionary) -> Array[String]:
+	var list: Array[String] = []
+	for path in cue.get("streams",[cue.get("stream","")]):
+		if str(path) != "" and ResourceLoader.exists(str(path),"AudioStream"):
+			list.append(str(path))
+	return list
+
+func next_track() -> String:
+	if _bag.is_empty():
+		_bag = rotation(Areas.woods.music)
+		_bag.shuffle()
+		if _bag.size() > 1 and _bag[0] == _last:
+			_bag.append(_bag.pop_front())
+	if _bag.is_empty():
+		return ""
+	_last = _bag.pop_front()
+	return _last
+
+func _play_next() -> void:
+	_gap = 0.0
+	# Headless copies (tests, servers) have no audio: never load or hold streams there.
+	if DisplayServer.get_name() == "headless":
+		return
+	var path := next_track()
+	if path == "":
+		SessionLog.sink.write_line("INFO","Music cue not shipped: "+str(Areas.woods.music.tag))
+		return
+	if _fade:
+		_fade.kill()
+	music.volume_db = 0.0
+	music.stream = load(path)
+	music.play()
+
+func _rest() -> void:
+	if not _inside:
+		return
+	var span: Array = Areas.woods.music.get("gap",[6,16])
+	_gap = randf_range(float(span[0]),float(span[1]))
 
 func _update_music(active: bool) -> void:
 	if active==_inside:
 		return
 	_inside = active
+	_gap = 0.0
 	if not active:
-		music.stop()
+		if _fade:
+			_fade.kill()
+		_fade = create_tween()
+		_fade.tween_property(music,"volume_db",-40.0,float(Areas.woods.music.get("fade_out",2.0)))
+		_fade.tween_callback(music.stop)
 		return
-	var cue: Dictionary = Areas.woods.music
-	if ResourceLoader.exists(cue.stream,"AudioStream"):
-		music.stream = load(cue.stream)
-		music.play()
-	else:
-		SessionLog.sink.write_line("INFO","Music cue not shipped: "+str(cue.tag))
+	_play_next()
 
 static func shade(target: Dictionary, at: Vector3, fog_begin: float) -> void:
 	var weight := Areas.mood_at(at)

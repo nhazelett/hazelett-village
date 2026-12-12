@@ -9,3 +9,25 @@ Made on Nick's paid Suno Pro plan (commercial use OK). One file per musician; pl
 | two_old_friends_fiddle.ogg | same | fiddle (strings stem) | Clem | b2334817-82dc-4ecf-beaf-c2ed60ab68a2 |
 
 Night one (Bramble alone): first_embers_banjo loops. After the wagon: two_old_friends banjo + fiddle together, then alternate both songs (First Embers stays banjo-only until more parts are added). Other parts (drums, bass, whistle) exist in Suno and get added as those musicians arrive.
+
+## Area music
+
+| File | Song | Suno id | Notes |
+| --- | --- | --- | --- |
+| into_the_whisperwood.ogg | Into the Whisperwood, take A | 2b881ed4-2a7f-4c9c-902d-8b2c653cee7e | 6/8, 72 bpm |
+| into_the_whisperwood_b.ogg | Into the Whisperwood, take B | 89f5e5de-042b-4b41-a8ed-d863b6e5670a | 6/8, 72 bpm |
+| into_the_whisperwood_c.ogg | Into the Whisperwood II, take C | 813f266a-a7a9-4ecb-8969-fe0a18dcf019 | 6/8, 78 bpm |
+| into_the_whisperwood_d.ogg | Into the Whisperwood II, take D | d3907494-3744-4786-ab35-e92d6a826373 | 6/8, 78 bpm |
+
+Whisperwood shuffles these (`whisperwood.json` music.streams): every track once per round, never the same twice in a row, a 6-16 s quiet rest between, 2 s fade when you leave. Nick approved all four (2026-12-12). Converted from WAV with a 1.5 s fade in, 4 s fade out, loudness -18 LUFS, Vorbis q5. Add a track = drop the .ogg here and list it.
+
+## Daytime valley music
+
+| File | Song | Suno id |
+| --- | --- | --- |
+| morning_over_hazelett.ogg | Morning Over Hazelett, take A | dc8e8b01-ac75-45bd-946b-ad03d45c97da |
+| morning_over_hazelett_b.ogg | Morning Over Hazelett, take B | 5093ae61-17a2-466e-9908-a4c72bd900fa |
+| long_afternoon.ogg | Long Afternoon, take C | 5974ef65-4e0e-4983-be57-813aa5800f5b |
+| long_afternoon_b.ogg | Long Afternoon, take D | ce73deaa-9c02-4b5c-aa18-f8ae7b78acfd |
+
+`game/world/sky/day_music.gd` + `game/world/data/valley_music.json`: plays only by day after the Mayor's morning, softly (-9 dB under the band, -20 LUFS files), shuffled with 20-45 s quiet gaps, no new song late in the day, 7 s fade out at dusk before the band gathers, first song a few seconds after dawn, dips 10 dB while someone talks or a scene plays, silent inside Whisperwood.

@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 		held = "respawn"
 		words = "Hold R to respawn"
 		if combat.destinations().size()>1:
-			words += "   ·   ↑ ↓ Choose"
+			words += "   ·   ↑ ↓ / W S / wheel"
 			for index: int in combat.destinations():
 				var title: String = "Hearth" if index==0 else combat.Stones.rows[index-1].name
 				words += "\n"+("› " if index==combat.selected else "   ")+title

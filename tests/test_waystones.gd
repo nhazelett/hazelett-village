@@ -43,6 +43,10 @@ func test_shared_destinations_and_recovery() -> void:
 	# back to a village without an unlock must clear the old choice.
 	guest.receive_stones({"wood_gate":true})
 	assert_eq(guest.destinations(),[0,1])
+	guest._choose(-1)
+	assert_eq(guest.selected,1)
+	guest._choose(1)
+	assert_eq(guest.selected,0)
 	guest.selected = 1
 	guest.reset()
 	assert_eq(guest.selected,0)
