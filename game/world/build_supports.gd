@@ -129,9 +129,23 @@ func erase(id: String) -> void:
 			dirty[material] = true
 	parts.erase(id)
 
+# The floor socket points +Z outside. Two short timber knees on the inside
+# keep the opening clear and remain readable after the preview goes away.
+static func inner_braces(record: Dictionary) -> Dictionary:
+	var result := {}
+	if record.get("piece") not in Build.WALLS:
+		return result
+	var frame := Transform3D(Build.basis_for(record), Build.point(record))
+	for side: float in [-1.0, 1.0]:
+		var a := frame * Vector3(side * .93, Build.STORY - .47, -.105)
+		var b := frame * Vector3(side * .67, Build.STORY - .20, -.105)
+		result["brace/inside/" + key(a)] = beam(a, b, .085, .085)
+	return result
+
 func update_piece(id: String,record: Dictionary,world) -> void:
 	erase(id)
 	var kit := layout(record,world)
+	kit.merge(inner_braces(record))
 	if kit.is_empty():
 		return
 	var tier: String = Build.catalog.pieces.get(record.piece,{}).get("material_tier","wood")

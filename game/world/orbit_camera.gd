@@ -19,6 +19,7 @@ var camera := Camera3D.new()
 # Hear the world from the character, not the camera (Nick 2026-12-10).
 var listener := AudioListener3D.new()
 var _distance := LENGTH
+var _build_eye := false
 var _shake := 0.0 # C2/C4 camera punch, metres; fades out quickly
 var _sweep := PhysicsShapeQueryParameters3D.new()
 
@@ -55,25 +56,31 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 	rotation.y = yaw
 	# At a steep angle a third-person boom runs into the floor. Sight along
 	# the player's eye line so a ceiling can be picked from either side.
-	var eye: bool = (body.get("building") == true or Input.is_action_pressed("build_pickup") or pitch > .54) and (pitch > .38 or _distance < 2.0)
+	var building: bool = body.get("building") == true
+	var direction := Vector3.BACK.rotated(Vector3.RIGHT, pitch)
+	var clearance := _clear_distance(direction * (length + LOOK_AHEAD))
+	var target := clampf(clearance - LOOK_AHEAD, 0.0, length)
+	# Both views measure the same boom. Previously a wall 2.4 m behind us
+	# could alternate between 2.4 and 1.55 m, switching views every few frames.
+	if not building:
+		_build_eye = false
+	elif _build_eye:
+		_build_eye = pitch > .30 or target < minf(2.35, length)
+	else:
+		_build_eye = pitch > .38 or target < minf(2.0, length)
+	var eye: bool = _build_eye or (not building and (Input.is_action_pressed("build_pickup") or pitch > .54) and (pitch > .38 or _distance < 2.0))
 	for node_name in ["Settler","Name"]:
 		var visual := body.get_node_or_null(NodePath(node_name)) as Node3D
 		if visual:
 			visual.visible = not eye
 	if eye:
 		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 		camera.position = Vector3.ZERO
 		camera.rotation = Vector3(pitch,0,0)
 		RenderingServer.global_shader_parameter_set("orbit_pivot", global_position)
-		# Still sample clearance so a walk outdoors can restore the boom.
-		_distance = _clear_distance(Vector3.BACK.rotated(Vector3.RIGHT,pitch)*length)
+		_distance = target if building else minf(clearance, length)
 		return
-	var direction := Vector3.BACK.rotated(Vector3.RIGHT, pitch)
-	var reach := length + LOOK_AHEAD
-	var clearance := _clear_distance(direction * reach)
-	# Start pulling in before contact. Only the physical sphere is a hard limit
-	# if a sudden turn would put this frame's camera inside solid geometry.
-	var target := clampf(clearance - LOOK_AHEAD, 0.0, length)
 	var rate := RETRACT_RATE if target < _distance else EXTEND_RATE
 	_distance = minf(lerpf(_distance, target, 1.0 - exp(-rate * delta)), clearance)
 	var offset := direction * _distance
@@ -98,6 +105,10 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 						break
 	_place_camera(offset)
 	camera.h_offset = Feel.number("camera","shoulder",SHOULDER) * smoothstep(MIN_DISTANCE, length * 0.6, _distance)
+	if building and absf(camera.h_offset) > .001:
+		# A clear boom alone doesn't ensure the shoulder is on this side of a wall.
+		var side := Vector3.RIGHT * camera.h_offset
+		camera.h_offset = signf(camera.h_offset) * _clear_distance(side, offset)
 	camera.v_offset = 0.0
 	if _shake > 0.001:
 		camera.h_offset += randf_range(-1.0, 1.0) * _shake
@@ -110,8 +121,8 @@ func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
 
-func _clear_distance(local_offset: Vector3) -> float:
-	_sweep.transform = Transform3D(Basis.IDENTITY, global_position)
+func _clear_distance(local_offset: Vector3, start := Vector3.ZERO) -> float:
+	_sweep.transform = Transform3D(Basis.IDENTITY, to_global(start))
 	_sweep.motion = global_basis * local_offset
 	var fractions := get_world_3d().direct_space_state.cast_motion(_sweep)
 	return local_offset.length() * fractions[0]
