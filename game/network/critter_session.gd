@@ -13,6 +13,8 @@ const Valley = preload("res://world/valley.gd")
 const Movement = preload("res://world/movement.gd")
 const Morning = preload("res://world/evening/village_morning.gd")
 const Build = preload("res://world/build_rules.gd")
+const Areas = preload("res://world/world_areas.gd")
+static var W: Dictionary = Data.rules.whisperwood
 const SERVER := 1
 
 var net
@@ -24,6 +26,8 @@ var _zones := {}
 var _plots: Array[Rect2] = []
 var _test_hits := {}
 var _test_cycle := {}
+var _inside_woods := {}
+var _empty_since := INF
 var _root: Node3D
 var _sent_revisions := {}
 var _sent_poses := {}
@@ -53,6 +57,8 @@ func reset() -> void:
 	_spawn_waits.clear()
 	_test_hits.clear()
 	_test_cycle.clear()
+	_inside_woods.clear()
+	_empty_since = INF
 	for id: String in views.keys():
 		_remove_view(id)
 
@@ -69,22 +75,26 @@ func start(save, zones: Array) -> void:
 	for zone: Dictionary in zones:
 		_zones[zone.id] = zone
 		for index in zone.species.size():
-			if Data.rules.species[zone.species[index]].get("foe",false):
+			if not _authored_allowed(zone.species[index],zone):
 				continue
-			if brains.size() >= int(Data.rules.limits.population):
-				break
 			var id := "%s-%d" % [zone.id,index]
 			var row: Dictionary = world.critters.get(id,{})
-			if row.is_empty() or Data.rules.species[row.species].get("foe",false):
+			if row.is_empty() or row.species!=zone.species[index] or not _authored_allowed(row.species,zone):
 				_spawn_slot(id,zone,index)
 			else:
+				var home := Data.point(row.home)
+				if _resident_zone(zone) and not Areas.inside(home):
+					_spawn_slot(id,zone,index)
+					continue
 				var brain := _new_brain(id,row.species,zone.id,Data.point(row.at))
-				brain.home = Data.point(row.home)
+				brain.home = home
 				brain.health = row.health
 				brain.yaw = row.yaw
 				brain.respawn_at = row.respawn_at
 				if brain.health <= 0:
 					brain.enter("dead",_now-_decay_seconds())
+				elif _resident_zone(zone) and not Areas.inside(brain.position):
+					brain.position = brain.home
 				elif not _in_wilds(brain.position):
 					_spawn_slot(id,zone,index)
 
@@ -92,7 +102,11 @@ func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain
 	var body := Brain.new(id,species,zone,at)
 	if body.profile.get("foe",false):
 		body.report_attack = _report_foe_attack
-		body.guard = net.combat.guard_result
+		# Authored placement and reload can run before a combat session is bound,
+		# so look the guard check up at swing time (else reloaded foes could never
+		# be parried, blocked or dodged).
+		body.guard = func(peer: int, brain) -> String:
+			return net.combat.guard_result(peer,brain) if net != null and net.combat != null else ""
 	body.until += _now
 	body.last_tick = _now
 	brains[id] = body
@@ -101,17 +115,34 @@ func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain
 	return body
 
 func _spawn_slot(id: String, zone: Dictionary, index: int) -> void:
-	if Data.rules.species[zone.species[index]].get("foe",false):
+	var animal: String = zone.species[index]
+	if not _authored_allowed(animal,zone):
 		return
-	if brains.has(id) or brains.size()-_debug_count() < int(Data.rules.limits.population):
+	var resident := _resident_zone(zone)
+	var population := 0
+	for other: Brain in brains.values():
+		if not other.zone.is_empty() and _resident(other)==resident:
+			population += 1
+	var limit := int(W.population if resident else Data.rules.limits.population)
+	if brains.has(id) or population < limit:
 		var center := Vector3(zone.center[0],0,zone.center[1])
 		for attempt in int(Data.rules.limits.spawn_attempts):
 			var heading := Vector3.FORWARD.rotated(Vector3.UP,_rng.randf_range(-PI,PI))
 			var point := _ground(center+heading*sqrt(_rng.randf())*float(zone.radius))
-			if _valid_place(point) and _clear_of_critters(point,id):
-				_new_brain(id,zone.species[index],zone.id,point)
+			if (Areas.inside(point) if resident else not Areas.inside(point)) and _valid_place(point) and _clear_of_critters(point,id):
+				_new_brain(id,animal,zone.id,point)
 				return
 	_spawn_waits[id] = {"zone":zone,"index":index,"at":_now+float(Data.rules.limits.spawn_retry_seconds)}
+
+static func _resident_zone(zone: Dictionary) -> bool:
+	return zone.get("area","")==Areas.WHISPERWOOD
+
+func _resident(body: Brain) -> bool:
+	return _resident_zone(_zones.get(body.zone,{}))
+
+static func _authored_allowed(species: String, zone: Dictionary) -> bool:
+	var hostile := species=="whisperwood_boar" or bool(Data.rules.species[species].get("foe",false))
+	return hostile == _resident_zone(zone)
 
 static func _ground(point: Vector3) -> Vector3:
 	return Vector3(point.x,Ground.height_at(point.x,point.z),point.z)
@@ -132,7 +163,7 @@ func _in_wilds(point: Vector3) -> bool:
 	return true
 
 func _valid_place(point: Vector3) -> bool:
-	if not _in_wilds(point) or absf(point.x-Valley.channel(point.z)) < Valley.width(point.z):
+	if not _in_wilds(point) or not Areas.clear_of_stones(point) or absf(point.x-Valley.channel(point.z)) < Valley.width(point.z):
 		return false
 	var clearance: float = Data.rules.limits.obstacle_clearance
 	for id: String in net.registry.nearby(point):
@@ -158,6 +189,55 @@ func _advance(at: Vector3, stride: Vector3) -> Vector3:
 			return next
 	return at
 
+func _advance_resident(at: Vector3, stride: Vector3, leash: float) -> Vector3:
+	for angle: float in Data.rules.behavior.steer_angles:
+		var next := _ground(at+stride.rotated(Vector3.UP,angle))
+		var allowed := Areas.inside(next) or (leash>0.0 and Areas.foe_range(next,leash))
+		if allowed and absf(next.y-at.y) <= float(Data.rules.limits.max_step) and _valid_place(next):
+			return next
+	return at
+
+func _track_woods() -> void:
+	var occupied := false
+	for peer: int in net._bodies:
+		if not net._motion.has(peer):
+			continue
+		var at := _player_center(peer)
+		var inside := Areas.inside(at)
+		occupied = occupied or inside
+		if _inside_woods.has(peer) and _inside_woods[peer]!=inside:
+			var verb := "area_entered" if inside else "area_left"
+			world.events.append(net._bodies[peer].stable_id,verb,Areas.WHISPERWOOD,Data.coords(at),
+				{"sector":net.registry.sector_at(at).get("number",1)})
+		_inside_woods[peer] = inside
+	if occupied:
+		_empty_since = INF
+	elif not is_finite(_empty_since):
+		_empty_since = _now
+	elif _now-_empty_since >= float(W.empty_reset_seconds):
+		_empty_since = _now
+		for body: Brain in brains.values():
+			if _resident(body) and (body.health < float(body.profile.health) or body.target != 0 or body.state=="return"):
+				tokens.release(body.target,body.id)
+				if body.health <= 0.0:
+					# A corpse with faded materials needs a fresh view when it returns.
+					_new_brain(body.id,body.species,body.zone,body.home)
+				else:
+					body.restore_at_home(_now)
+
+func _tick_resident(body: Brain, delta: float, eligible: Dictionary) -> void:
+	if body.target!=0 and (not eligible.has(body.target) or Brain.flat(body.position-body.home).length() > float(Brain.B.leash)):
+		body.return_home(tokens,_now)
+	if body.state=="return":
+		var waypoint := body.home
+		if not Areas.inside(body.position):
+			var entry: Vector2 = Areas.threshold-Areas.outward*float(Brain.B.arrival_distance)
+			waypoint = _ground(Vector3(entry.x,0.0,entry.y))
+		body.walk_home(delta,_now,waypoint,_advance_resident.bind(float(W.entrance_leash)))
+	else:
+		var leash := float(W.entrance_leash) if body.target!=0 else 0.0
+		body.tick(delta,_now,eligible,tokens,_advance_resident.bind(leash),net.apply_hit)
+
 func _player_positions() -> Dictionary:
 	var available := {}
 	for peer: int in net._bodies:
@@ -175,6 +255,7 @@ func _physics_process(_delta: float) -> void:
 	if not world or net.state != net.State.HOST:
 		return
 	_now = world.gathering.play_seconds
+	_track_woods()
 	var ticks: Dictionary = Data.rules.ticks
 	for id: String in _spawn_waits.keys():
 		var wait: Dictionary = _spawn_waits[id]
@@ -183,6 +264,13 @@ func _physics_process(_delta: float) -> void:
 			_spawn_slot(id,wait.zone,wait.index)
 	var people := _player_positions()
 	var wild_people: Variant = null
+	var woods_people := {}
+	var woods_inside := {}
+	for peer: int in people:
+		if Areas.inside(people[peer]):
+			woods_inside[peer] = people[peer]
+		if Areas.foe_range(people[peer],W.entrance_leash):
+			woods_people[peer] = people[peer]
 	var phase_changed := false
 	for body: Brain in brains.values():
 		if body.health <= 0:
@@ -199,7 +287,10 @@ func _physics_process(_delta: float) -> void:
 		var delta := minf(_now-body.last_tick,interval)
 		body.last_tick = _now
 		var phase := body.attack_phase
-		if near == 0 and Brain.nearest(body.position,people,ticks.sleep_range) == 0:
+		if _resident(body):
+			if body.target!=0 or body.state=="return" or Brain.nearest(body.position,woods_inside,ticks.sleep_range)!=0:
+				_tick_resident(body,delta,woods_people if body.target!=0 else woods_inside)
+		elif near == 0 and Brain.nearest(body.position,people,ticks.sleep_range) == 0:
 			body.suspend(tokens,_now)
 		elif foe:
 			if wild_people == null:
@@ -257,7 +348,7 @@ func damage(id: String, amount: float, peer: int, kind: String) -> bool:
 	var sector: int = net.registry.sector_at(body.position).get("number",1)
 	world.events.append(actor,"critter_hit",id,location,{"species":body.species,"kind":kind,"sector":sector})
 	if body.health <= 0:
-		var wait: Array = Data.rules.death.respawn_seconds
+		var wait: Array = W.respawn_seconds if _resident(body) else Data.rules.death.respawn_seconds
 		body.respawn_at = _now+_rng.randf_range(wait[0],wait[1])
 		var loot_id := ""
 		var loot: Array = net.registry.critter_loot_tables.get(body.species,Data.loot.get(body.species,[]))
@@ -360,6 +451,8 @@ func receive_states(stamp: int, rows: Dictionary) -> void:
 		if row.is_empty():
 			_remove_view(id)
 		elif is_instance_valid(_root):
+			if views.has(id) and views[id].state=="dead" and row.health>0.0:
+				_remove_view(id)
 			if not views.has(id):
 				var model := View.new()
 				model.critter_id = id
@@ -389,6 +482,7 @@ func _remove_view(id: String) -> void:
 		model.queue_free()
 
 func clear_peer(peer: int) -> void:
+	_inside_woods.erase(peer)
 	_test_hits.erase(peer)
 	_test_cycle.erase(peer)
 

@@ -1,6 +1,9 @@
 shader_type spatial;
 // Grass tufts lean and ripple in a gentle breeze (A9). Same flat vertex colors as before.
 
+uniform vec4 wood_bounds;
+uniform float wood_edge = 10.0;
+varying flat float shade;
 uniform float strength = 0.06;
 
 vec3 to_linear(vec3 c) {
@@ -9,6 +12,8 @@ vec3 to_linear(vec3 c) {
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
+	vec2 inset = min(base.xz - wood_bounds.xy, wood_bounds.zw - base.xz);
+	shade = smoothstep(0.0, wood_edge, min(inset.x, inset.y));
 	float gust = 0.6 + 0.4 * sin(TIME * 0.45 + base.x * 0.05 + base.z * 0.03);
 	float wave = sin(TIME * 2.1 + base.x * 0.35 + base.z * 0.22) * gust;
 	float bend = VERTEX.y * VERTEX.y * 9.0;
@@ -17,6 +22,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = to_linear(COLOR.rgb);
+	ALBEDO = to_linear(COLOR.rgb * mix(vec3(1.0), vec3(.52,.75,.94), shade));
 	ROUGHNESS = 1.0;
 }

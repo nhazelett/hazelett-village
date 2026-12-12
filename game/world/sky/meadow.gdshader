@@ -6,6 +6,13 @@ uniform vec2 path_points[24];
 uniform int path_count = 0;
 uniform float path_width = 1.15;
 uniform float clearing_radius = 6.6;
+uniform vec2 trail_points[24];
+uniform int trail_count;
+uniform float trail_width;
+uniform vec4 trail_bounds;
+uniform vec4 wood_bounds;
+uniform float wood_edge;
+uniform vec4 wood_tint;
 
 varying vec3 world_pos;
 
@@ -67,6 +74,9 @@ void fragment() {
 	flower *= smoothstep(0.45, 0.6, fbm(p * 0.09 + 3.0));
 	vec3 petal = h > 0.96 ? vec3(0.95, 0.93, 0.86) : (h > 0.91 ? vec3(0.98, 0.80, 0.30) : vec3(0.72, 0.62, 0.92));
 	vec3 col = mix(grass, petal, flower);
+	vec2 inset = min(p - wood_bounds.xy, wood_bounds.zw - p);
+	float woods = smoothstep(0.0, wood_edge, min(inset.x, inset.y));
+	col = mix(col, mix(grass, wood_tint.rgb, 0.62), woods);
 	// Paths and the Hearth clearing: packed earth with soft ragged edges.
 	float d = 1e5;
 	for (int i = 0; i < 23; i++) {
@@ -77,6 +87,15 @@ void fragment() {
 	}
 	float edge_noise = (fbm(p * 0.9) - 0.5) * 0.7;
 	float path = 1.0 - smoothstep(path_width * 0.55, path_width + 0.15, d + edge_noise);
+	// Keep distant pixels on the original wagon-road path pipeline.
+	if (all(greaterThan(p,trail_bounds.xy)) && all(lessThan(p,trail_bounds.zw))) {
+		float trail_dist = 1e5;
+		for (int i = 0; i < 23; i++) {
+			if (i + 1 >= trail_count) { break; }
+			trail_dist = min(trail_dist, seg_dist(p, trail_points[i], trail_points[i + 1]));
+		}
+		path = max(path, 1.0 - smoothstep(trail_width * 0.49, trail_width + 0.3, trail_dist + edge_noise));
+	}
 	float clearing = 1.0 - smoothstep(clearing_radius - 1.2, clearing_radius + 0.6, length(p) + edge_noise * 1.6);
 	float wear = max(path, clearing);
 	vec3 dirt = mix(vec3(0.50, 0.43, 0.33), vec3(0.62, 0.55, 0.43), vnoise(p * 2.3) * 0.7 + fbm(p * 0.4) * 0.3);

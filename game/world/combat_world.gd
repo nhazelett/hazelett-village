@@ -3,8 +3,7 @@ extends RefCounted
 const Ground = preload("res://world/ground.gd")
 const Feel = preload("res://world/feel.gd")
 const DROPPABLE := ["material","food","fur","loose_pickup"]
-const AREAS_PATH := "res://world/data/areas.json"
-static var areas: Array = JSON.parse_string(FileAccess.get_file_as_string(AREAS_PATH)).get("areas",[])
+const Areas = preload("res://world/world_areas.gd")
 
 var drop_collected := false
 var players := {}
@@ -81,13 +80,11 @@ static func point(at: Array) -> Vector3:
 	return Vector3(at[0],at[1],at[2])
 
 static func drop_point(fell: Vector3) -> Vector3:
-	var flat := Vector2(fell.x,fell.z)
-	for area: Dictionary in areas:
-		var b: Array = area.bounds
-		if Rect2(b[0],b[1],b[2]-b[0],b[3]-b[1]).has_point(flat):
-			var e: Array = area.entrance
-			return Vector3(e[0],Ground.height_at(e[0],e[1]),e[1])
-	return fell
+	var area := Areas.at(fell)
+	if area.is_empty():
+		return fell
+	var e: Array = area.entrance
+	return Vector3(e[0],Ground.height_at(e[0],e[1]),e[1])
 
 func drop(owner: String, at: Vector3) -> String:
 	if not drop_collected:

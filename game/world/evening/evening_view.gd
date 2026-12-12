@@ -7,8 +7,10 @@ const MorningView = preload("res://world/evening/morning_view.gd")
 var morning: MorningView
 var _town_layout := ""
 const SkyDriver = preload("res://world/sky/sky_driver.gd")
+const Woods = preload("res://world/whisperwood_view.gd")
 var sky := SkyDriver.new()
 var ambience := preload("res://world/sky/ambience.gd").new()
+var day_music := preload("res://world/sky/day_music.gd").new()
 var life := preload("res://world/sky/ambient_life.gd").new()
 const Wagon = preload("res://world/evening/evening_wagon.gd")
 const Board = preload("res://art/meshy/props/request_board.glb")
@@ -127,6 +129,7 @@ func set_stage(world: Node3D) -> void:
 	add_child(sky)
 	sky.setup(_night_env,_sun)
 	add_child(ambience)
+	add_child(day_music)
 	add_child(life)
 	NetTransport.evening_changed.connect(changed)
 	refresh()
@@ -733,10 +736,19 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 		target = SkyDriver.night_look(clock)
 	else:
 		target = SkyDriver.dusk_look()
+	var me := get_tree().get_first_node_in_group("local_player") as Node3D
+	var at := me.global_position if me else Vector3.ZERO
+	Woods.shade(target,at,sky.clear_fog_begin)
 	sky.apply(target,delta,clock)
 	ambience.set_night(float(sky.current.get("night",0.0)))
-	var me := get_tree().get_first_node_in_group("local_player") as Node3D
-	life.update(me.global_position if me else Vector3.ZERO,float(sky.current.get("night",0.0)))
+	var day_t := -1.0
+	if state.get("town",{}).get("welcomed",false):
+		var since := fposmod(clock-float(state.town.start),SkyDriver.CYCLE)
+		day_t = since if since < day_music.DAY else -1.0
+	var in_woods := me != null and Woods.Areas.inside(at)
+	var focused: bool = talk.active or (morning != null and morning.watching)
+	day_music.update(day_t,float(sky.current.get("night",0.0)),in_woods,focused,delta)
+	life.update(at,float(sky.current.get("night",0.0)))
 
 ## A19: while a story scene plays, the local player stands still and watches.
 func _lock_for_scene(on: bool) -> void:

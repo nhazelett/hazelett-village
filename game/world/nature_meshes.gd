@@ -19,6 +19,7 @@ const BUSH := {"path":"res://art/meshy/nature/bush_wild.glb", "width":1.25, "tin
 ## Below this height (meters, before the per-tree scale) a pine is trunk: the
 ## camera fade never hides it, so the player always sees where a tree stands.
 const TRUNK_TOP := 1.4
+const Areas = preload("res://world/world_areas.gd")
 
 static var _cache := {}
 
@@ -28,9 +29,9 @@ static func pine(variant: int) -> ArrayMesh:
 	return baked(spec.path, spec.height, 0.0, spec.get("tint", Color.WHITE))
 
 
-static func rock(variant: int) -> ArrayMesh:
+static func rock(variant: int, moss := false) -> ArrayMesh:
 	var spec: Dictionary = ROCKS[posmod(variant, ROCKS.size())]
-	return baked(spec.path, 0.0, spec.width, spec.get("tint", Color.WHITE))
+	return baked(spec.path, 0.0, spec.width, Color(Areas.woods.forest.rock_tint) if moss else spec.get("tint", Color.WHITE))
 
 
 static func bush() -> ArrayMesh:
@@ -88,4 +89,8 @@ static func fade_material(mesh: Mesh) -> ShaderMaterial:
 		fade.set_shader_parameter("albedo_tex", own.albedo_texture)
 		fade.set_shader_parameter("tint", own.albedo_color)
 	fade.set_shader_parameter("trunk_top", TRUNK_TOP)
+	fade.set_shader_parameter("wood_bounds",Vector4(Areas.bounds.position.x,Areas.bounds.position.y,Areas.bounds.end.x,Areas.bounds.end.y))
+	fade.set_shader_parameter("crown_width",Areas.woods.forest.crown_width)
+	fade.set_shader_parameter("wood_edge",Areas.woods.forest.edge_blend)
+	fade.set_shader_parameter("wood_tint",Color(Areas.woods.forest.pine_tint).srgb_to_linear())
 	return fade
