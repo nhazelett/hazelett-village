@@ -35,6 +35,19 @@ jobs:
             -- --instance=1 --session=porch 2>&1 | tee frames/capture.log
           grep -q 'CAPTURE OK' frames/capture.log
           if grep -Eq 'SCRIPT ERROR|SHADER ERROR|^ERROR:' frames/capture.log; then exit 1; fi
+          python3 -m pip install pillow
+          python3 - <<'PY'
+          import base64,glob,io
+          from PIL import Image
+          for path in sorted(glob.glob('frames/*.png')):
+              im=Image.open(path).convert("RGB")
+              im.thumbnail((900,550))
+              buf=io.BytesIO()
+              im.save(buf,"JPEG",quality=86)
+              data=base64.b64encode(buf.getvalue()).decode()
+              for i in range(0,len(data),6000):
+                  print('PROOF',path,i,data[i:i+6000])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

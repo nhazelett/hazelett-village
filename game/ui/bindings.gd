@@ -62,7 +62,7 @@ static func conflict(table: Dictionary, value: int) -> String:
 	return ""
 
 static func replace(table: Dictionary, action: String, index: int, value: int) -> void:
-	if value==0 or value in RESERVED:
+	if value==0 or value in RESERVED or table[action][index] in RESERVED:
 		return
 	var other := conflict(table,value)
 	if other!="":

@@ -394,7 +394,7 @@ func nearby_bag(body) -> String:
 func input_tick(body, delta: float) -> bool:
 	var live_input: bool = get_window().has_focus() and (body.controls_enabled or body.downed) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 	var friend := nearby_friend(body) if live_input and not body.downed else 0
-	var holding_e := live_input and Input.is_physical_key_pressed(KEY_E)
+	var holding_e := live_input and Input.is_action_pressed("gather_once")
 	if live_input and body.downed and Input.is_physical_key_pressed(KEY_R):
 		set_hold("respawn")
 	elif holding_e and friend!=0:
