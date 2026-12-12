@@ -44,6 +44,9 @@ vec3 swim(vec3 p, float beat) {
 
 void vertex() {
 	float beat = young ? seconds*1.82 + 0.41*sin(seconds*0.69) : seconds*0.95 + 0.30*sin(seconds*0.41);
+	// A short coast at the shoulder. Each one eases out of a stroke in
+	// turn. Keep the phase continuous on both sides of the exchange.
+	beat -= young ? 2.75 * smoothstep(43.25, 47.0, seconds) : 1.55 * smoothstep(40.0, 45.0, seconds);
 	vec3 v = swim(VERTEX, beat);
 	// Transport normals with the bending surface so light tracks each fin.
 	vec3 tx = swim(VERTEX + 0.002*TANGENT, beat) - v;

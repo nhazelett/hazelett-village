@@ -504,7 +504,7 @@ func _combat_input(event: InputEvent, body) -> bool:
 		if NetTransport.whales.preview():
 			_show_testing_notice("Sky whales  ·  Look up from the Hearth. Preview only.", 4.0)
 		else:
-			_show_testing_notice("Only the host can start a preview between flights.", 3.0)
+			_show_testing_notice("Host preview unavailable during or just before a crossing.", 3.0)
 		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F5:
 		_set_paused(true)

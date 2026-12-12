@@ -52,13 +52,24 @@ func run() -> void:
 		push_error("Expected just one family in the replay")
 		get_tree().quit(1)
 		return
-	album.paused = true
+	if get_viewport().get_audio_listener_3d().get_parent() != album.stage.camera:
+		push_error("Whale calls still heard from the Hearth")
+	if not album.paused:
+		album._toggle()
 	album._moment()
 	await shot("Whales-above-the-valley")
+	var first: Transform3D = album.stage.camera.global_transform
+	album._jump(album.clip.duration)
+	await shot("Departure")
+	album._moment()
+	if not first.is_equal_approx(album.stage.camera.global_transform):
+		push_error("Seeking back changed the sighting")
 	album.close()
 	await frames(3)
 	if not hero.orbit.camera.current or not sky.pair.visible:
 		push_error("Did not restore player camera and live flight")
+	if not hero.orbit.listener.is_current():
+		push_error("Did not return sound to the player")
 	await session._leave()
 	await frames(2)
 	print("WHALE_CAPTURE_OK")

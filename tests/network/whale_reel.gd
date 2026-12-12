@@ -56,22 +56,25 @@ func shot(t: float) -> void:
 	whales.fly(t, false)
 	var a := whales.mother.position
 	var b := whales.calf.position
-	var aim := a.lerp(b, .42)
+	var aim := a.lerp(b, .41)
 	if t < 33.0:
 		# A view from the valley.
 		rig.position = Vector3(3, Ground.height_at(3, 81) + 2.5, 81)
 		rig.fov = 28.0 - (t - START) * .72
 	elif t < 40.0:
 		# At cloud height the little one draws closer.
-		rig.position = aim + Vector3(11.0 + (t - 33.0)*1.7, -10.5 + (t - 33.0) * 0.65, 55)
+		var angle := .23 + .42 * smoothstep(33.0, 40.0, t)
+		var h := -.19 + .35 * smoothstep(33.0, 38.0, t)
+		rig.position = aim + Vector3(sin(angle), h, cos(angle)) * (56.0 - 6.0 * smoothstep(34.0, 40.0, t))
 		rig.fov = 30.0
 	elif t < 47.0:
 		# Mother's call and the answering voice.
-		aim += Vector3(2.65, -0.85, 0.0)
-		rig.position = aim + Vector3(31.0 - (t - 40.0)*2.0, -3.8, 29.0)
+		var angle := 1.23 - (t - 40.0) * .027
+		rig.position = aim + Vector3(sin(angle), -.127, cos(angle)) * 42.0
 		rig.fov = 29.4
 	else:
 		# The wide turn.
-		rig.position = aim + Vector3(-6.0 - (t - 47.0)*2.9, -12.0, 46.0 + (t - 47.0)*2.0)
+		var angle := -.38 - (t - 47.0) * .032
+		rig.position = aim + Vector3(sin(angle), -.35, cos(angle)) * (49.0 + (t - 47.0) * 1.8)
 		rig.fov = 28.0
 	rig.look_at(aim, Vector3.UP)

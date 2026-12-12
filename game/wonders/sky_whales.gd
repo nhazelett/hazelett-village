@@ -5,6 +5,7 @@ const Flight = preload("res://wonders/whale_flight.gd")
 const Pair = preload("res://wonders/whale_pair.gd")
 const SkyDriver = preload("res://world/sky/sky_driver.gd")
 const DAYS := 5
+const PREVIEW_START := 25.0
 const DWELL := 1.25
 const RANGE := 165.0
 const CLOUD_BASE := 54.0
@@ -48,11 +49,20 @@ func elapsed() -> float:
 	return phase(net.evening.data.get("town", {}), now)
 
 
+static func room_for_preview(town: Dictionary, now: float) -> bool:
+	# The remaining preview is shorter than a crossing. Testing both
+	# endpoints protects the entire window, even across a five-day boundary.
+	return phase(town, now) < 0.0 and phase(town, now + (Flight.DURATION - PREVIEW_START)) < 0.0
+
+
 func preview() -> bool:
 	if net.state != net.State.HOST or not Preferences.testing_enabled() or elapsed() >= 0.0:
 		return false
+	var now: float = net.evening_time()
+	if not net.evening or not room_for_preview(net.evening.data.get("town", {}), now):
+		return false
 	# Start on approach. The preview neither advances time nor earns a first.
-	_preview_at = net.evening_time() - 25.0
+	_preview_at = now - PREVIEW_START
 	for peer: int in net._links:
 		sync_peer(peer)
 	return true
@@ -135,8 +145,18 @@ func _in_view(camera: Camera3D, at: Vector3) -> bool:
 		return false
 	if not camera.is_position_in_frustum(at):
 		return false
+	var env := camera.environment
+	if not env:
+		env = camera.get_world_3d().environment
+	if not _through_fog(env, -eye.basis.z.dot(sight)):
+		return false
 	var ray := PhysicsRayQueryParameters3D.create(eye.origin, at, 1 | 4 | 8)
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+static func _through_fog(env: Environment, depth: float) -> bool:
+	# Whisperwood can hide an animal long before it leaves the frustum.
+	return not env or not env.fog_enabled or env.fog_mode != Environment.FOG_MODE_DEPTH or depth < env.fog_depth_end
 
 
 @rpc("any_peer","call_remote","reliable")
@@ -161,7 +181,13 @@ func _witness(peer: int) -> void:
 	var p: Vector3 = body.position if peer == 1 else net._motion[peer].position
 	var a := Flight.place(t, false)
 	var b := Flight.place(t, true)
-	if minf(a.y, b.y) >= CLOUD_BASE + 2.0 or minf(p.distance_to(a), p.distance_to(b)) > RANGE + 8.0:
+	if not (_within_reach(p, a) or _within_reach(p, b)):
 		return
 	net._world.events.append(body.stable_id, "wonder_witnessed", "sky_whales",
 		[p.x, p.y, p.z], {"flight_time":t})
+
+
+static func _within_reach(eye: Vector3, animal: Vector3) -> bool:
+	# Allow for camera offset and transit time, but the same animal must
+	# satisfy both checks.
+	return animal.y < CLOUD_BASE + 2.0 and eye.distance_to(animal) <= RANGE + 8.0
