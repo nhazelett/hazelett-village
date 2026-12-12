@@ -1,0 +1,41 @@
+name: Farm network check
+on:
+  push:
+    branches: ['codex/peer-farm-dec12']
+permissions:
+  contents: read
+
+jobs:
+  fitting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Run a second peer
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p frames game/tests/network
+          cp tests/network/f1_proof.{gd,tscn} game/tests/network/
+          export XDG_DATA_HOME="$RUNNER_TEMP/porch"
+          export HV_PORCH="$GITHUB_WORKSPACE/frames"
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import > import.log 2>&1
+          if grep -E '^\s*(SCRIPT ERROR|ERROR):' import.log; then exit 1; fi
+          trap 'cat frames/*.log' EXIT
+          PROBE=host timeout 75 godot --headless --path game res://tests/network/f1_proof.tscn -- --instance=1 >frames/host.log 2>&1 &
+          pid=$!
+          sleep 4
+          PROBE=guest timeout 60 godot --headless --path game res://tests/network/f1_proof.tscn -- --instance=2 >frames/guest.log 2>&1
+          wait $pid
+          grep 'PEER OK true' frames/host.log
+          grep 'PEER OK false' frames/guest.log
+          if grep -E 'SCRIPT ERROR|Assertion failed' frames/*.log; then exit 1; fi
