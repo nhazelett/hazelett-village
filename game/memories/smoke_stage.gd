@@ -277,7 +277,8 @@ func _follow_stag(t: float, lead: Vector3, drift: float) -> void:
 	var target := lead.lerp(feet, 0.59 + 0.05 * exit) + Vector3.UP * (1.04 - 0.18 * close + 0.44 * sparks)
 	var radius := 4.18 + 0.50 * maxf(lead.distance_to(feet) - 2.0, 0.0) - 0.42 * close + 0.52 * exit
 	var angle := -1.98 + 0.55 * smoothstep(2.0, 20.0, t) + _turn
-	var arm := axis.rotated(Vector3.UP, angle) + Vector3.UP * (0.105 + _lift)
+	var rise := 0.155 + 0.22 * (1.0 - smoothstep(6.0, 12.0, t))
+	var arm := axis.rotated(Vector3.UP, angle) + Vector3.UP * (rise + _lift)
 	Framing.frame(camera, target, arm * radius * _zoom)
 	camera.global_transform = before.interpolate_with(camera.global_transform, blend)
 	camera.fov = lerpf(camera.fov, 46.0, blend)
@@ -287,7 +288,28 @@ func _follow_stag(t: float, lead: Vector3, drift: float) -> void:
 	var eye := camera.global_transform
 	var depth := -eye.basis.z
 	var clearance := minf(depth.dot(lead - eye.origin) - 0.95, depth.dot(feet - eye.origin) - 1.75)
-	camera.near = lerpf(0.07, clampf(clearance, 0.07, 3.1), blend)
+	var view := camera.get_viewport().get_visible_rect().size
+	var near_limit := lerpf(0.07, clampf(clearance, 0.07, 1.75), blend)
+	camera.near = trail_clearance(eye, view.aspect(), camera.fov, near_limit)
+
+
+static func trail_clearance(eye: Transform3D, aspect: float, fov: float, limit: float) -> float:
+	# On a hillside the lower edge of the near plane can meet the trail
+	# long before the centre ray does. Allow for the full width of the view.
+	var height := tan(deg_to_rad(fov * 0.5))
+	for attempt in 7:
+		var above := true
+		for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			var p := eye * (Vector3(x * height * aspect, -height, -1.0) * limit)
+			if p.y < Ground.height_at(p.x, p.z) + 0.08:
+				above = false
+				break
+		if above:
+			return limit
+		limit *= 0.72
+		if limit <= 0.07:
+			break
+	return 0.07
 
 
 # Leave the family in the foreground for the lead-in. Drift up for the

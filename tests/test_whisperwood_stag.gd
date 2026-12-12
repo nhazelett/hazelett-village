@@ -1,5 +1,6 @@
 extends GutTest
 
+const Stage = preload("res://memories/smoke_stage.gd")
 const Stag = preload("res://wonders/whisperwood_stag.gd")
 const Path = preload("res://wonders/stag_path.gd")
 const Gathering = preload("res://world/gathering.gd")
@@ -77,3 +78,15 @@ func test_recording_validates_the_path_and_keeps_the_visitor_anonymous() -> void
 	for bad in [{"axis":[0,1,2]}, {"home":["?",4,46]}, {"bow":15.0}, {"visit_time":-1.0}, {"bow":INF}]:
 		clip.events[0] = saved.events[0].merged(bad, true)
 		assert_true(Archive.decode(Archive.encode(clip, "today")).is_empty())
+
+
+func test_nearby_foliage_can_be_clipped_without_cutting_into_the_hillside() -> void:
+	var base := Vector3(-244, Path.Ground.height_at(-244, 46), 46)
+	var eye := Transform3D(Basis.IDENTITY, base + Vector3.UP * 0.65)
+	var limit := Stage.trail_clearance(eye, 16.0 / 9.0, 46.0, 1.75)
+	assert_between(limit, 0.07, 1.74)
+	for side: float in [-1.0, 0.0, 1.0]:
+		var edge := eye * (Vector3(side * 0.75463, -0.42448, -1.0) * limit)
+		assert_gt(edge.y, Path.Ground.height_at(edge.x, edge.z))
+	eye.origin.y += 4.0
+	assert_eq(Stage.trail_clearance(eye, 16.0 / 9.0, 46.0, 1.75), 1.75)
