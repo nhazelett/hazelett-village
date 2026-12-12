@@ -1,0 +1,96 @@
+name: W2 Windows pose and forest views
+on:
+  pull_request:
+    paths:
+      - 'game/world/data/whisperwood.json'
+      - 'tests/network/whisperwood_place_capture.gd'
+      - 'game/world/forest.gd'
+      - 'tests/test_gather_feel.gd'
+      - '.github/workflows/w2-verification.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-pose:
+    name: Windows C2 on ${{ matrix.source }}
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [base, candidate]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source == 'base' && github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: bitwes/Gut
+          ref: c80954f47bed74a0a2c471d472c0389f98e0a8f6
+          path: .gut
+          persist-credentials: false
+      - name: Run the unmodified gathering suite on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git rev-parse HEAD
+          New-Item -ItemType Directory -Path logs -Force | Out-Null
+          $release = 'https://github.com/godotengine/godot/releases/download/4.6.1-stable'
+          $archive = 'Godot_v4.6.1-stable_win64.exe.zip'
+          Invoke-WebRequest "$release/$archive" -OutFile $archive
+          Invoke-WebRequest "$release/SHA512-SUMS.txt" -OutFile sums.txt
+          $expected = (Select-String -Path sums.txt -SimpleMatch $archive).Line.Split(' ')[0]
+          if ((Get-FileHash -Algorithm SHA512 $archive).Hash -ne $expected) { throw 'Editor hash mismatch' }
+          Expand-Archive -Path $archive -DestinationPath editor
+          $editor = (Get-ChildItem editor -Recurse -Filter '*console.exe' | Select-Object -First 1).FullName
+          & $editor --version
+          python tools/install_godotsteam.py
+          if ($LASTEXITCODE) { throw 'GodotSteam setup failed' }
+          Copy-Item -Recurse .gut/addons/gut game/addons/gut
+          Copy-Item -Recurse tests game/tests
+          & $editor --headless --path game --import *> logs/import.log
+          if ($LASTEXITCODE -or (Select-String -Path logs/import.log -Pattern '^\s*(SCRIPT ERROR|ERROR):')) {
+            Get-Content logs/import.log -Tail 80
+            throw 'Editor import failed'
+          }
+          & $editor --headless --path game -s res://addons/gut/gut_cmdln.gd -gtest=res://tests/test_gather_feel.gd -gexit "-gjunit_xml_file=$PWD/logs/gut.xml" 2>&1 | Tee-Object -FilePath logs/gather.log
+          if ($LASTEXITCODE -or !(Select-String -Path logs/gut.xml -SimpleMatch 'test_two_hand_swing_puts_both_hands_on_the_handle')) { throw 'Check C2 results' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: C2-Windows-${{ matrix.source }}
+          path: logs/
+
+  views:
+    name: Render the entrance, trail and encounter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p frames game/tests/network
+          cp tests/network/{homestead_family,whisperwood_place_capture}.{gd,tscn} game/tests/network/
+          export XDG_DATA_HOME="$RUNNER_TEMP/forest"
+          export HV_WHISPERWOOD_PLACE_SHOTS="$GITHUB_WORKSPACE/frames"
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import > import.log 2>&1
+          if grep -E '^\s*(SCRIPT ERROR|ERROR):' import.log; then exit 1; fi
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --path game res://tests/network/whisperwood_place_capture.tscn \
+            -- --instance=1 --session=forest 2>&1 | tee frames/capture.log
+          grep -q 'PASS W2: four rendered gameplay captures' frames/capture.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Whisperwood-views
+          path: frames/

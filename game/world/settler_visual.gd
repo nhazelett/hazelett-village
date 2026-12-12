@@ -276,11 +276,12 @@ func hold_tool(kind: String, seconds := 0.0) -> void:
 ## The tool model laid along the hand: grip at the hand, head along +Y
 ## before feel.json's "turn" (degrees) fits it to the hand bone.
 static func tool_mesh(spec: Dictionary) -> Node3D:
-	var model: Node3D = load(str(spec.model)).instantiate()
+	# A forged sword (sword_forge.gd) comes in as a built node under "node".
+	var model: Node3D = spec.node if spec.get("node") is Node3D else load(str(spec.model)).instantiate()
 	var box := AABB()
 	var first := true
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var part: AABB = mesh.transform * mesh.get_aabb()
+		var part: AABB = (_local_to(model, mesh) if spec.get("node") is Node3D else mesh.transform) * mesh.get_aabb()
 		box = part if first else box.merge(part)
 		first = false
 	# The tool's long axis: x (the C2 tools) or y (upright weapons like the sword).
@@ -304,6 +305,17 @@ static func tool_mesh(spec: Dictionary) -> Node3D:
 	model.scale = Vector3.ONE * s
 	model.position = -grip * s
 	return holder
+
+
+## A descendant's transform relative to `root` (works outside the tree).
+static func _local_to(root: Node3D, node: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var at: Node = node
+	while at and at != root:
+		if at is Node3D:
+			t = (at as Node3D).transform * t
+		at = at.get_parent()
+	return t
 
 
 func has_clip(clip: StringName) -> bool:

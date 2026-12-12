@@ -2,6 +2,9 @@ extends RefCounted
 
 const Ground = preload("res://world/ground.gd")
 const STORY := 2.4
+# Intents 0..3 select rotated sockets. A full turn retains the pointed
+# edge and requests its reverse face, without another network field.
+const FLIP_WALL := 4
 const REACH := 11.0
 const WALLS := ["wall", "doorway", "window"]
 static var catalog: Dictionary = Ground.catalog
@@ -177,6 +180,8 @@ static func snap(piece: String, aim: Vector3, turn: int, anchor: Dictionary, reg
 		if piece in WALLS or piece == "stairs":
 			p += edge * (3 if piece == "stairs" else 1)
 			yaw = atan2(edge.x, edge.z)
+			if piece in WALLS and turn == FLIP_WALL:
+				yaw += PI
 		elif piece == "pillar":
 			p += edge + edge.rotated(Vector3.UP, PI / 2).round()
 		elif piece == "roof":

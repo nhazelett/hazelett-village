@@ -85,6 +85,7 @@
   "heavy_every": 3
  },
  "loot_reach": 2.75,
+ "whisperwood": {"population": 11, "entrance_leash": 11, "empty_reset_seconds": 70, "respawn_seconds": [190, 260]},
  "foes": {
   "tick_seconds": 0.032,
   "circle_distance": 3.5,
@@ -176,6 +177,10 @@
   {"id": "pinehollow", "center": [-72, -106], "radius": 17, "species": ["boar", "boar", "hare"]},
   {"id": "south-bank", "center": [119, 95], "radius": 19, "species": ["boar", "hare", "deer"]},
   {"id": "old-ridge", "center": [-170, -48], "radius": 20, "species": ["boar", "hare", "deer", "stag"]},
-  {"id": "east-bluff", "center": [256, -30], "radius": 20, "species": ["hare", "deer", "boar"]}
+  {"id": "east-bluff", "center": [256, -30], "radius": 20, "species": ["hare", "deer", "boar"]},
+  {"id": "whisperwood-gate", "area": "whisperwood", "center": [-246, 14], "radius": 7, "species": ["thornling", "thornling", "thornling"]},
+  {"id": "whisperwood-hollow", "area": "whisperwood", "center": [-260, -30], "radius": 9, "species": ["thornling", "thornling", "thornling"]},
+  {"id": "whisperwood-ridge", "area": "whisperwood", "center": [-283, -51], "radius": 11, "species": ["thornling", "thornling", "whisperwood_boar"]},
+  {"id": "whisperwood-grove", "area": "whisperwood", "center": [-232, -56], "radius": 10, "species": ["mossback", "whisperwood_boar"]}
  ]
 }

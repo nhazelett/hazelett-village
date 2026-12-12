@@ -23,7 +23,6 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
 
 ## Up next
 
@@ -40,6 +39,11 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C4c hammers: 12 Meshy tiers, slow heavy two-handed swings that hit groups and stun (keys 1/2); swords single-target | v0.6.19 | #116 |
+| Build mode feel: steadier snaps, doorway targeting, quick pieces, indoor camera, walls face out, steadier updater test | v0.6.18 | #96 |
+| Area music: 4-track Whisperwood rotation + daytime valley music with the dusk handoff to the band | v0.6.17 | #111 |
+| W2 Whisperwood, the place: darker cooler woods, resident encounters, gold and red warnings | v0.6.16 | #81 |
+| Sword tiers 1-150 imported + smithing parts (take apart, forge your own mix) | v0.6.15 | #109 |
 | C4b sword and shield on the buttons: combo, parry, lock-on, dodge, level 1 Meshy sword | v0.6.14 | #86 |
 | A24 song map: band plays and villagers groove to Two Old Friends (includes A25 banjo arm) | v0.6.13 | #85 (+#83) |
 | v0.6.10 playtest fixes: one-click gather survives host cooldown, new rocks | v0.6.12 | #94 |
