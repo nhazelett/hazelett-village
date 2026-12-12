@@ -1,0 +1,10 @@
+{
+ "format": 1,
+ "note": "Wooden fingerposts. at = [x, z] metres from the Hearth (north is -z). Each board points toward its 'toward' spot, which is where you should start walking, not always the destination itself.",
+ "posts": [
+  {"id": "whisperwood-trailhead", "at": [-4, 68.5], "boards": [
+   {"text": "Whisperwood", "toward": [-50, 72]},
+   {"text": "Hearth", "toward": [0, 0]}
+  ]}
+ ]
+}

@@ -14,5 +14,7 @@
   "dodge": "Dodge",
   "dodge_chord": "Dodge chord",
   "weapon_sword": "Sword and shield",
-  "weapon_hammer": "Two-handed hammer"
+  "weapon_hammer": "Two-handed hammer",
+  "open_map": "Valley map",
+  "corner_map": "Show or hide corner map"
 }
