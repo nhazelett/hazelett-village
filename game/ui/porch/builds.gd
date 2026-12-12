@@ -25,7 +25,9 @@ static func selected(look: Dictionary) -> int:
 
 static func roll(rng: RandomNumberGenerator) -> Dictionary:
 	var result := Look.roll(rng)
-	var shape: Dictionary = frames()[rng.randi_range(0,LABELS.size()-1)]
+	# Keep the existing Random hair and beard weighting for each frame.
+	var start := 5 if result.frame>=50 else 0
+	var shape: Dictionary = frames()[start+rng.randi_range(0,4)]
 	result.merge(shape,true)
 	result.height = clampi(shape.height+rng.randi_range(-5,5),155,195)
 	return result

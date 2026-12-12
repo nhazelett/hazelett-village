@@ -1,4 +1,4 @@
-extends Control
+extends ColorRect
 const Look = preload("res://characters/appearance.gd")
 const Study = preload("res://characters/body_study.gd")
 const Art = preload("res://ui/porch/porch_art.gd")
@@ -31,8 +31,11 @@ var back_button: Button
 var previous := {}
 var panel: Control
 var backdrop := TextureRect.new()
+var covered: Viewport
+var was_disabled := false
 
 func _ready() -> void:
+	color = Color("341e16")
 	mouse_filter = MOUSE_FILTER_STOP
 	add_child(backdrop)
 	backdrop.texture = Art.VALLEY
@@ -152,8 +155,24 @@ func _ready() -> void:
 	visibility_changed.connect(_active)
 	_active()
 
+func _uncover() -> void:
+	if is_instance_valid(covered):
+		covered.disable_3d = was_disabled
+	covered = null
+
+func _exit_tree() -> void:
+	_uncover()
+
 func _active() -> void:
 	var live := is_visible_in_tree()
+	# The opaque porch completely covers the title or multiplayer camera.
+	# Leave simulation and music running. Only the two small 3D views draw.
+	if live and not covered:
+		covered = get_viewport()
+		was_disabled = covered.disable_3d
+		covered.disable_3d = true
+	elif not live:
+		_uncover()
 	set_process(live)
 	reflection.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
@@ -377,17 +396,50 @@ func _frame() -> void:
 	var head_y := head.origin.y * scale_y
 	var span := maxf(1.28, (radius+.04)*2.0*scale_y)
 	var face_h := maxf(.91,(top-bottom)*scale_y+.18)
-	var face_mid := head_y-.055*scale_y
+	var face_mid := head_y-.095*scale_y
 	var full_h := maxf(2.48,maxf((high+.025)/.78,span/aspect))
 	camera.size = maxf(face_h,span*.65/aspect) if zoom else full_h
 	camera.position = Vector3(0,face_mid if zoom else camera.size*.351,6.)
 	var glass_aspect := float(reflection.size.x)/reflection.size.y
 	var full_back := maxf((high+.02)/.82,1.025/glass_aspect)
 	rear.size = maxf(face_h+.12,(radius+.055)*2.*scale_y/glass_aspect) if zoom else full_back
-	rear.position = Vector3(0,face_mid-.07 if zoom else rear.size*.39,-6.)
+	rear.position = Vector3(0,face_mid-.07 if zoom else rear.size*.402,-6.)
 	step.visible = not zoom
 	zoom_button.text = "Full view" if zoom else "Zoom in"
 	tools.tooltip_text = "Drag to turn • Scroll to zoom"
+
+# In a close-up the far side of the open collar and folded hems are
+# visible. Keep the two-sided materials on this preview instance only.
+func _dress() -> void:
+	var view: MeshInstance3D = model.actor.mesh
+	model.actor.tint_clothing(SLOT.color_for(shade))
+	for i in view.mesh.get_surface_count():
+		if view.mesh.surface_get_material(i).resource_name in ["Tunic","LeatherAndLinen"]:
+			var cloth := view.get_active_material(i).duplicate() as StandardMaterial3D
+			cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+			view.set_surface_override_material(i,cloth)
+	# Let the lower plait drape over the coat in the standing pose. Leave
+	# the fitted crown, hat, and original GLB exactly where they were.
+	var socket := model.sk.get_node_or_null("Headwear") as Node3D
+	if not socket or not socket.has_node("hair_braid"):
+		return
+	for part: MeshInstance3D in socket.get_node("hair_braid").find_children("*","MeshInstance3D",true,false):
+		if part.has_meta("draped"):
+			continue
+		var local := socket.global_transform.affine_inverse()*part.global_transform
+		var offset := local.basis.inverse()*Vector3(0.,0.,-.076)
+		var fitted := ArrayMesh.new()
+		for i in part.mesh.get_surface_count():
+			var arrays := part.mesh.surface_get_arrays(i)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for j in vertices.size():
+				var pt := local*vertices[j]
+				vertices[j] += offset*smoothstep(.025,.19,-pt.y)
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			fitted.surface_set_material(i,part.get_active_material(i))
+		part.mesh = fitted
+		part.set_meta("draped",true)
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not model:
@@ -395,7 +447,7 @@ func _process(delta: float) -> void:
 	var reframe := dirty
 	if dirty:
 		model.actor.set_shape(look)
-		model.actor.tint_clothing(preload("res://network/player_slots.gd").color_for(shade))
+		_dress()
 		dirty = false
 	idle += delta
 	model.sk.reset_bone_poses()
@@ -404,5 +456,10 @@ func _process(delta: float) -> void:
 		anim.play(&"Idle",0.)
 	anim.seek(fmod(idle,anim.current_animation_length),true)
 	model.actor.adapt.apply()
+	# Raise the gaze without changing the game's locomotion clips.
+	var bone := model.sk.find_bone("Head")
+	var pose := model.sk.get_bone_global_pose(bone)
+	pose.basis = Basis(Vector3.RIGHT,deg_to_rad(-7.))*pose.basis
+	model.sk.set_bone_global_pose(bone,pose)
 	if reframe:
 		_frame()

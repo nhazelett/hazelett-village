@@ -150,7 +150,7 @@ func _glass() -> void:
 	for x in [10.,w-10.]:
 		for y in [12.,h-12.]:
 			_stud(Vector2(x,y),3.4)
-	_oval(Vector2(w*.5,h*.89),Vector2(w*.32,h*.029),Color("16152083"))
+	_oval(Vector2(w*.5,h*.875),Vector2(w*.32,h*.029),Color("16152083"))
 
 func _step() -> void:
 	var c := size*.5

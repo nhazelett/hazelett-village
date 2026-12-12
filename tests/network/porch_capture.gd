@@ -50,7 +50,9 @@ func run() -> void:
 		return
 	add_child(book)
 	book.name_field.text = "Rowan"
+	var prior := get_viewport().disable_3d
 	book.open_card(3)
+	check(get_viewport().disable_3d,"Stop drawing the covered world")
 	book.name_field.release_focus()
 	var editor = book.creator
 	for resolution in [Vector2i(1280,720), Vector2i(1920,1080)]:
@@ -86,6 +88,7 @@ func run() -> void:
 		check(before==editor.look,"Undo restores everything")
 	book.back()
 	await frames()
+	check(get_viewport().disable_3d==prior,"Restore the main viewport")
 	check(editor.reflection.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Mirror stopped")
 	print("PORCH views=",pictures," errors=",errors)
 	get_tree().quit(0 if errors==0 and pictures==10 else 1)
