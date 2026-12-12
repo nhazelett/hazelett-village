@@ -636,3 +636,19 @@ func test_only_repeated_guard_refreshes_are_coalesced() -> void:
 	assert_true(combat._move_due(brace, true, 1580))
 	combat.reset()
 	assert_true(combat._move_due(brace, true, 1590), "a new world starts clean")
+
+
+func test_combat_effects_stay_in_world_space_outside_the_player_roster() -> void:
+	var body := _body()
+	var roster := body.get_parent()
+	var children := roster.get_child_count()
+	var sound := AudioStreamPlayer3D.new()
+	var hit := Vector3(3.0, 1.5, -4.0)
+	sound.position = hit
+	body.get_node("CombatEffects").add_child(sound)
+	body.position += Vector3(2.0, 0.0, -1.0)
+	body.rotate_y(PI / 2.0)
+	assert_eq(sound.global_position, hit, "contact sound stays at the hit")
+	assert_eq(roster.get_child_count(), children, "no extra peer on sound start")
+	sound.free()
+	assert_eq(roster.get_child_count(), children, "no lost peer on sound end")
