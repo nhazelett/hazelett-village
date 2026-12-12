@@ -165,7 +165,8 @@ func add_life(t: float) -> void:
 	if not alive or not skeleton:
 		return
 	var k := t + _seed * 3.0
-	var breath := sin(k * TAU / 4.2)
+	var sleeping: bool = face != null and face.asleep
+	var breath := 1.5*sin(k * TAU / 5.4) if sleeping else sin(k * TAU / 4.2)
 	var turns := {}
 	_add(turns, &"Chest", Vector3.RIGHT, -0.018 * breath)
 	_add(turns, &"UpperChest", Vector3.RIGHT, -0.022 * breath)

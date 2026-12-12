@@ -4,7 +4,9 @@ const Human = preload("res://characters/meshy_humanoid.gd")
 const Fit = preload("res://art/meshy/meshy_model.gd")
 const Props = preload("res://world/evening/evening_props.gd")
 const Survey = preload("res://world/evening/town_survey.gd")
-var mayor := Human.new()
+var mayor: Human
+var _ride := Transform3D.IDENTITY
+var _from_wagon := false
 var baxter: Node3D
 var clips: AnimationPlayer
 var camera := Camera3D.new()
@@ -26,8 +28,16 @@ var _bench: Node3D
 var _seat_edge := Vector3.ZERO
 
 func _ready() -> void:
+	_from_wagon = mayor != null
+	if not mayor:
+		mayor = Human.new()
 	add_child(mayor)
-	mayor.setup("res://art/meshy/characters/mayor.glb",1.8)
+	if _from_wagon:
+		mayor.global_transform = mayor.transform
+		_ride = mayor.transform
+		mayor.animation.set_blend_time(&"Sit",&"Idle",.32)
+	else:
+		mayor.setup("res://art/meshy/characters/mayor.glb",1.8)
 	mayor.add_child(ribbon)
 	for i in 12:
 		var a := TAU*i/6
@@ -101,6 +111,9 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	elif not acting and music.playing:
 		music.stop()
 	var landing := Vector2(park.x+.15,park.z-1.90)
+	if _from_wagon:
+		var back := _ride.basis.z
+		landing = Vector2(park.x,park.z) + Vector2(back.x,back.z).normalized()*2.05
 	var landing3 := Town.ground(landing)
 	var speaking := Town.ground(Town.MAYOR)
 	var heading := atan2(speaking.x-landing3.x,speaking.z-landing3.z)
@@ -110,9 +123,15 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	mayor.rotation = Vector3.ZERO
 	if acting and t<2.3:
 		var f := clampf((t-.4)/1.9,0,1)
-		mayor.position = (park+Vector3(.13,.95,-.53)).lerp(landing3,f)+Vector3.UP*(sin(PI*f)*.38)
-		mayor.rotation.y = lerp_angle(2.7,heading,smoothstep(1.2,2.3,t))
-		mayor.rotation.z = lerpf(-1.25,0,f)+.37*sin(TAU*f)
+		if _from_wagon:
+			clip = &"Sit" if f < .34 else &"Idle"
+			mayor.position = _ride.origin.lerp(landing3,f)+Vector3.UP*(sin(PI*f)*.44)
+			mayor.rotation.y = lerp_angle(_ride.basis.get_euler().y,heading,smoothstep(1.2,2.3,t))
+			mayor.rotation.z = .32*sin(TAU*f)
+		else:
+			mayor.position = (park+Vector3(.13,.95,-.53)).lerp(landing3,f)+Vector3.UP*(sin(PI*f)*.38)
+			mayor.rotation.y = lerp_angle(2.7,heading,smoothstep(1.2,2.3,t))
+			mayor.rotation.z = lerpf(-1.25,0,f)+.37*sin(TAU*f)
 		if not _thumped and t>1:
 			_thumped = true
 			_sound()

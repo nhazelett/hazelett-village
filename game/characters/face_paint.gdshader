@@ -7,6 +7,7 @@ render_mode blend_mix, depth_draw_never, cull_back;
 uniform sampler2D mood_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D blink_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D mouth_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool sleep_smile = false;
 uniform float mood : hint_range(0.0, 1.0) = 0.0;
 uniform float blink : hint_range(0.0, 1.0) = 0.0;
 uniform float mouth : hint_range(0.0, 1.0) = 0.0;
@@ -34,6 +35,18 @@ void fragment() {
 	if (mouth > 0.0) {
 		vec4 o = texture(mouth_tex, uv);
 		c = over(c, vec4(o.rgb, o.a * mouth));
+	}
+	// Close Hale's baked grin under the moustache only while he sleeps.
+	if (sleep_smile) {
+		float x = abs(uv.x - 0.5);
+		float y = uv.y - 0.637 + 0.80 * x * x;
+		float mask = (1.0 - smoothstep(0.151, 0.181, x))
+			* (1.0 - smoothstep(0.039, 0.057, abs(y)));
+		float smile = (1.0 - smoothstep(0.003, 0.010, abs(y)))
+			* (1.0 - smoothstep(0.099, 0.143, x));
+		vec3 skin = OUTPUT_IS_SRGB ? vec3(0.84, 0.55, 0.46) : vec3(0.674, 0.263, 0.179);
+		vec3 lip = OUTPUT_IS_SRGB ? vec3(0.42, 0.21, 0.15) : vec3(0.147, 0.036, 0.020);
+		c = over(c, vec4(mix(skin, lip, smile), mask));
 	}
 	if (c.a < 0.004) {
 		discard;

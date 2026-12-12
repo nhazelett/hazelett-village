@@ -57,6 +57,7 @@ func _ready() -> void:
 			_show_stockpile())
 	NetTransport.gather_event.connect(_gathered)
 	NetTransport.hosted.connect(_enter_world)
+	NetTransport.evening_changed.connect(_on_story_update)
 	NetTransport.joined.connect(_enter_world)
 	NetTransport.connect_failed.connect(_show_menu)
 	NetTransport.host_closed.connect(_show_menu)
@@ -285,6 +286,10 @@ func _start_story_if_clear() -> void:
 	$World.add_child(evening_view)
 	evening_view.set_stage($World)
 
+func _on_story_update(_lines: Array, arrival: bool) -> void:
+	if arrival and construction.active:
+		construction.close()
+
 func _gathered(event: Dictionary) -> void:
 	$World/Objects.on_gather(event)
 	if event.details.has("material"):
@@ -426,6 +431,9 @@ func _input(event: InputEvent) -> void:
 			body.cancel_gather()
 			get_viewport().set_input_as_handled()
 			return
+	if evening_view and evening_view.arriving and event is InputEventKey and event.physical_keycode == KEY_B:
+		get_viewport().set_input_as_handled()
+		return
 	if $HUD.visible and not $Pause.visible and construction.handle(event):
 		if event is InputEventKey and event.physical_keycode==KEY_B and construction.palette.visible:
 			hint.record("build")

@@ -28,6 +28,11 @@ var _talk_left := 0.0
 var _mouth_next := 0.0
 var _mouth_weight := 0.0
 var _mouth_goal := 0.0
+var asleep := false:
+	set(value):
+		asleep = value
+		material.set_shader_parameter("sleep_smile",value and who == "mayor")
+		material.set_shader_parameter("blink",1.0 if value else 0.0)
 var _blink_next := 2.0
 var _blink_left := 0.0
 
@@ -104,7 +109,10 @@ static func _projected(pivot: Node3D, view: MeshInstance3D, setup: Dictionary) -
 	var size := float(setup.size) * scale
 	var center_y := float(setup.center_y) * scale
 	var binds: Array[Transform3D] = []
-	if skin and skeleton:
+	# The mayor's expression paintings match the original bind mesh.
+	# His retargeted rest pose tips the chin up and shifts the eyes.
+	var bind_projection := bool(setup.get("bind_projection",false))
+	if skin and skeleton and not bind_projection:
 		var rig := _to(skeleton, pivot)
 		for i in skin.get_bind_count():
 			var bone := skin.get_bind_bone(i)
@@ -138,7 +146,8 @@ static func _projected(pivot: Node3D, view: MeshInstance3D, setup: Dictionary) -
 			var p := xf * points[v]
 			var n := (xf.basis * normals[v]).normalized() if v < normals.size() else Vector3.BACK
 			var uv := Vector2(p.x/size + 0.5, (center_y - p.y)/size + 0.5)
-			if n.z < 0.15:
+			# Keep the projection continuous over the moustache and lips.
+			if (p.z < 0.0 if bind_projection else n.z < 0.15):
 				uv.y += 4.0 # facing away: never painted
 			uv2[v] = uv
 		arrays[Mesh.ARRAY_TEX_UV2] = uv2
@@ -214,7 +223,7 @@ func _process(delta: float) -> void:
 	if _blink_left > 0.0:
 		_blink_left -= delta
 		shut = clampf(1.0 - absf(_blink_left - 0.08)/0.08, 0.0, 1.0)
-	material.set_shader_parameter("blink", shut)
+	material.set_shader_parameter("blink", 1.0 if asleep else shut)
 
 
 ## The settler has separately painted arms, eyes, face and hair. Keep the
