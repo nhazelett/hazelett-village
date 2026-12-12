@@ -8,7 +8,8 @@ const Gathering = preload("res://world/gathering.gd")
 const Evening = preload("res://world/evening/first_evening.gd")
 const CombatWorld = preload("res://world/combat_world.gd")
 const CritterSave = preload("res://world/critter_save.gd")
-const VERSION := 17
+const Gear = preload("res://world/gear.gd")
+const VERSION := 18
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -86,6 +87,11 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 		document.combat.lit = {}
 	if from_version<17 and document.get("gathering") is Dictionary and not document.gathering.has("farm"):
 		document.gathering.farm = {"plots":{},"picked":{}}
+	if from_version < 18 and document.get("players") is Dictionary:
+		for player in document.players.values():
+			if player is Dictionary:
+				if not player.has("gear"):
+					player.gear = Gear.starter()
 	document["schema_version"] = VERSION
 	return document
 
@@ -130,6 +136,16 @@ func _read(path: String) -> Dictionary:
 		if not record is Dictionary or not record.get("name") is String or not _valid_slot(record.get("slot")) or not record.get("color") is String:
 			result.error = "invalid player record for %s" % id
 			return result
+		var gear: Variant = record.get("gear", Gear.starter())
+		if not gear is Dictionary or gear.get("kind") not in ["sword","hammer"] or not gear.get("pick") is Dictionary or not Gear.valid_pick(gear.pick) or not gear.get("hits") is Dictionary:
+			result.error = "invalid gear for %s" % id
+			return result
+		gear.pick = Gear.normalize(gear.pick)
+		for kind in ["sword", "hammer"]:
+			var hits: Variant = gear.hits.get(kind)
+			if not _number(hits) or hits < 0 or int(hits) != hits:
+				result.error = "invalid mastery for %s" % id
+				return result
 	if not Registry.valid_changes(data.get("object_changes")):
 		result.error = "invalid player world layer"
 		return result

@@ -133,6 +133,13 @@ func test_two_switches_to_the_hammer_and_swings_with_both_hands() -> void:
 	foe.add_to_group("critter")
 	add_child_autofree(foe)
 	foe.global_position = body.global_position + Vector3(0, -1.0, -2.0)
+	var testing: bool = Preferences.values.testing_unlocked
+	Preferences.values.testing_unlocked = false
+	Input.action_press("weapon_hammer")
+	await _frames(2)
+	Input.action_release("weapon_hammer")
+	assert_eq(body.sword.weapon, "sword", "2 is ignored on an outing")
+	Preferences.values.testing_unlocked = true
 	Input.action_press("weapon_hammer")
 	await _frames(2)
 	Input.action_release("weapon_hammer")
@@ -158,10 +165,17 @@ func test_two_switches_to_the_hammer_and_swings_with_both_hands() -> void:
 	Input.action_release("block")
 	await _frames(2)
 	assert_false(body._guarding)
-	# 1 goes back to sword and shield.
+	Preferences.values.testing_unlocked = false
+	Input.action_press("weapon_sword")
+	await _frames(2)
+	Input.action_release("weapon_sword")
+	assert_eq(body.sword.weapon, "hammer", "1 is ignored on an outing")
+	Preferences.values.testing_unlocked = true
+	# In testing mode 1 goes back to sword and shield.
 	Input.action_press("weapon_sword")
 	await _frames(2)
 	Input.action_release("weapon_sword")
 	assert_eq(body.sword.weapon, "sword")
+	Preferences.values.testing_unlocked = testing
 	for a in ["gather_click", "block", "weapon_hammer", "weapon_sword"]:
 		Input.action_release(a)

@@ -109,7 +109,7 @@ func test_v3_migration_retains_world_edits_and_rejects_corrupt_v4_gather_layer()
 	var edits := {"pine-001":{"op":"remove"}}
 	var migrated := Store.migrate(3, {"schema_version":3, "object_changes":edits, "players":{"local-1":{}}})
 	assert_eq(migrated.object_changes, edits)
-	assert_eq(migrated.players, {"local-1":{}})
+	assert_eq(migrated.players, {"local-1":{&"gear":Store.Gear.starter()}})
 	assert_eq(migrated.gathering, Gather.new().snapshot())
 	assert_true(Gather.valid(migrated.gathering))
 	migrated.gathering.sites["pine-001"] = {"kind":"pine", "regrow_at":-1}
