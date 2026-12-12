@@ -1,5 +1,5 @@
 extends RefCounted
-const Sky = preload("res://world/sky/sky_driver.gd")
+const DayCycle = preload("res://world/sky/sky_driver.gd")
 const Ground = preload("res://world/ground.gd")
 static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/crops.json"))
 var plots := {}
@@ -20,7 +20,7 @@ func ready(id: String, clock: float) -> bool:
 	if not plots.has(id):
 		return false
 	var plot: Dictionary = plots[id]
-	return clock >= float(plot.at)+float(data.crops[plot.crop].days)*Sky.CYCLE
+	return clock >= float(plot.at)+float(data.crops[plot.crop].days)*DayCycle.CYCLE
 
 func snapshot() -> Dictionary:
 	return {"plots":plots.duplicate(true),"picked":picked.duplicate()}

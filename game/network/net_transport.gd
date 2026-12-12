@@ -1550,7 +1550,7 @@ func _tend(peer: int,id: String,crop: String) -> void:
 	if not _world.events.write(row):
 		return
 	if bushes.has(id):
-		farm.picked[id] = clock+Gathering.Farm.Sky.CYCLE
+		farm.picked[id] = clock+Gathering.Farm.DayCycle.CYCLE
 		if plan.crop!="":
 			_world.combat.add(owner,{"kind":"seed","id":plan.crop,"count":1})
 			_build_reason(peer,"Found a "+plan.crop+" seed")
