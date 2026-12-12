@@ -312,3 +312,208 @@ func test_shield_pulse_starts_and_returns_in_cover() -> void:
 		assert_almost_eq(float(pose.cover), 1.0, 0.001)
 		assert_almost_eq(float(pose.press), 0.0, 0.001)
 	assert_almost_eq(float(ComboPose.sample(pulse, peak).press), 1.0, 0.001)
+
+
+func test_light_motion_carries_through_contacts_and_respects_custom_poses() -> void:
+	var names := SwordPlay.lights_for("sword")
+	var previous := {}
+	for i in 4:
+		var item := SwordPlay.combo_for(names[i]).duplicate(true)
+		if i > 0:
+			item["_from"] = previous
+			var start := ComboPose.sample(item, 0.0)
+			for channel in ["twist", "pelvis", "crouch", "drive", "sway", "lift_l", "lift_r", "rx", "ry", "rz", "yaw"]:
+				assert_almost_eq(float(start[channel]), float(previous[channel]), 0.001, channel)
+		var hit := float(item.beats[1].at)
+		previous = ComboPose.sample(item, hit)
+		assert_eq(previous.light_index, i + 1)
+		var before := ComboPose.sample(item, hit - 0.005)
+		var after := ComboPose.sample(item, hit + 0.005)
+		var incoming := float(previous.twist) - float(before.twist)
+		var outgoing := float(after.twist) - float(previous.twist)
+		assert_gt(incoming * outgoing, 0.0, "turn through the contact")
+		assert_almost_eq(float(previous.forward), float(item.beats[1].pose.forward), 0.001)
+		var rest := ComboPose.sample(item, ComboPose.length_of(item))
+		assert_almost_eq(float(rest.motion_weight), 0.0, 0.001)
+	var repeat := SwordPlay.combo_for(names[0]).duplicate(true)
+	repeat["_from"] = previous
+	var wrapped := ComboPose.sample(repeat, 0.0)
+	for k in ["rx", "ry", "rz", "yaw", "twist", "drive", "sway", "motion_weight"]:
+		assert_almost_eq(float(wrapped[k]), float(previous[k]), 0.001, "4 to 1 " + k)
+	var edited := SwordPlay.combo_for(names[0]).duplicate(true)
+	edited.beats[1].at = 0.19
+	edited.cancel_after = 0.24
+	assert_eq(ComboPose.sample(edited, 0.19).motion_frame, 16.0)
+	edited.beats[1].pose.twist = -17.0
+	assert_false(ComboPose.sample(edited, 0.19).has("motion_frame"))
+	assert_eq(ComboPose.sample(edited, 0.19).twist, -17.0)
+	assert_eq(edited.cancel_after, 0.24)
+
+
+func test_sword_socket_drives_all_five_digits_only_while_equipped() -> void:
+	var actor := _body()
+	var visual = actor.get_node("Settler")
+	visual.arm(5.0)
+	assert_eq(visual.sword_hand.joint_count(), 15)
+	assert_true(visual.sword_hand.active)
+	visual.arm(0.0)
+	assert_false(visual.sword_hand.active)
+
+
+func test_live_light_waits_at_contact_and_releases_on_a_miss() -> void:
+	var body := _body()
+	var visual = body.get_node("Settler")
+	var first := "Sword light 1"
+	body.sword.begin(first, 0.0)
+	body._start_move(first, Vector3.FORWARD)
+	var pose: ComboPose = visual.combo
+	var hit := float(body.sword.combo.beats[1].at)
+	pose.time = hit + STEP
+	assert_almost_eq(pose.display_time(), hit, 0.0001, "render cannot overshoot the hit")
+	body._land(1)
+	assert_gt(pose.display_time(), hit, "a miss still follows through")
+	visual.play_move(SwordPlay.combo_for(first))
+	pose.time = hit + STEP
+	assert_gt(pose.display_time(), hit, "remote and preview moves never wait for local input")
+
+
+func test_lights_shift_weight_and_land_one_foot_at_a_time() -> void:
+	var names := SwordPlay.lights_for("sword")
+	var contacts := []
+	for i in 4:
+		var item := SwordPlay.combo_for(names[i])
+		var hit := float(item.beats[1].at)
+		var at := ComboPose.sample(item, hit)
+		contacts.append(at)
+		assert_gt(float(at.drive), 0.0)
+		assert_almost_eq(float(at.lift_l) + float(at.lift_r), 0.0, 0.0001)
+		if i == 3:
+			var launch := ComboPose.sample(item, hit * 0.14)
+			var landing := ComboPose.sample(item, hit * 0.86)
+			assert_gt(float(launch.lift_l), float(launch.lift_r))
+			assert_gt(float(landing.lift_r), float(landing.lift_l))
+	assert_lt(float(contacts[0].sway), 0.0)
+	assert_gt(float(contacts[1].sway), 0.0)
+	assert_lt(float(contacts[2].sway), 0.0)
+	assert_gt(float(contacts[2].crouch), float(contacts[1].crouch))
+
+
+func test_sword_hit_reaction_preserves_legs_and_clears_for_guard() -> void:
+	var visual = _body().get_node("Settler")
+	visual.arm(5.0)
+	var underlying: StringName = visual.animation.assigned_animation
+	visual.play_action(&"move/HitLight", 0.25)
+	assert_eq(visual.animation.assigned_animation, underlying)
+	assert_true(visual._flinch.active)
+	visual.hold_move(SwordPlay.combo_for("Shield block"), 0.08)
+	assert_false(visual._flinch.active)
+
+
+func test_recovery_boundary_keeps_chain_before_tick() -> void:
+	var lights := SwordPlay.lights_for("sword")
+	for i in 3:
+		for pause in [0.0, float(SwordPlay.rules().hitstop.light)]:
+			for offset in [-STEP, 0.0, STEP]:
+				var s := SwordPlay.new()
+				s.begin(lights[i], 1.0)
+				s.started += float(pause)
+				var at := s.started + s.length + float(offset)
+				s.press(at - STEP, false)
+				s.due_hits(at)
+				assert_eq(s.release(at, false), lights[i + 1], "release beside recovery end")
+
+
+func test_spell_on_last_recovery_tick_is_a_finisher() -> void:
+	var s := SwordPlay.new()
+	s.begin("Sword light 1", 1.0)
+	var at := s.started + s.length
+	s.due_hits(at)
+	assert_eq(s.spell(at), "Spell finisher")
+
+
+func test_hit_pause_holds_the_arc_while_the_target_recoils() -> void:
+	var pose: ComboPose = _body().get_node("Settler").combo
+	var first := SwordPlay.combo_for("Sword light 1")
+	pose.body_travel = true
+	pose.play(first)
+	pose.track_focus(1.2, STEP)
+	pose.pending_contact = float(first.beats[1].at)
+	pose.time = pose.pending_contact
+	pose.track_focus(0.7, STEP)
+	assert_almost_eq(pose.focus_y, 1.2, 0.0001)
+	pose.pending_contact = INF
+	pose.pause_left = 2.0 * STEP
+	pose.track_focus(0.7, STEP)
+	assert_almost_eq(pose.focus_y, 1.2, 0.0001)
+	pose.pause_left = 0.0
+	pose.play(SwordPlay.combo_for("Sword light 2"))
+	pose.track_focus(0.7, STEP)
+	assert_between(pose.focus_y, 1.15, 1.19, "ease out of the held height")
+	pose.stop()
+	pose.play(first)
+	assert_false(is_finite(pose.focus_y))
+
+
+func test_light_tail_settles_without_a_second_pause() -> void:
+	for move in SwordPlay.lights_for("sword"):
+		var item := SwordPlay.combo_for(move).duplicate(true)
+		item.recover = 0.6
+		var hit := float(item.beats[1].at)
+		var carry := 0.12 if move == "Sword light 4" else 0.05
+		var end := ComboPose.sample(item, hit + carry)
+		var next := ComboPose.sample(item, hit + carry + STEP)
+		assert_lt(float(next.motion_weight), float(end.motion_weight), move)
+		assert_almost_eq(float(next.motion_frame), float(end.motion_frame), 0.001)
+
+
+func test_spin_legs_finish_one_turn_without_reversing() -> void:
+	const Feet = preload("res://world/light_footwork.gd")
+	for lead in [true, false]:
+		var last := Feet._turn_angle(0.0, lead)
+		assert_eq(last, 0.0)
+		for i in range(1, 17):
+			var angle := Feet._turn_angle(i / 16.0, lead)
+			assert_between(angle - last, 0.0, 0.83, "continuous foot turn")
+			last = angle
+		assert_almost_eq(last, TAU, 0.001)
+	assert_gt(Feet._turn_angle(0.5, true), Feet._turn_angle(0.5, false))
+
+
+func test_finisher_rotates_about_the_shifted_hips() -> void:
+	var visual = _body().get_node("Settler")
+	var modifier: ComboPose = visual.combo
+	var sk := modifier.get_skeleton()
+	var hips := sk.find_bone("Hips")
+	var item := SwordPlay.combo_for("Sword light 4")
+	var pose := ComboPose.sample(item, float(item.beats[1].at) * 0.5)
+	var centres: Array[Vector3] = []
+	for turn in [0.0, 0.5, 1.0]:
+		sk.reset_bone_poses()
+		pose.spin_y = turn
+		modifier.apply(pose)
+		centres.append(sk.global_transform * sk.get_bone_global_pose(hips).origin)
+	assert_lt(centres[0].distance_to(centres[1]), 0.001)
+	assert_lt(centres[0].distance_to(centres[2]), 0.001)
+
+
+func test_counter_and_spell_steps_continue_between_renders_and_hold_on_contact() -> void:
+	var body := _body()
+	for move in ["Sword dodge counter", "Spell finisher"]:
+		var start := float(body._clock)
+		body._start_move(body.sword.begin(move, start), Vector3.ZERO)
+		var item: Dictionary = body.sword.combo
+		var contact := ceili(float(item.beats[1].at) / STEP)
+		var kind := str(SwordPlay.stats(move).kind)
+		var stop := float(SwordPlay.rules().hitstop[kind])
+		var hold := ceili(stop / STEP)
+		# Run the physics ticks with no render callbacks in between. A
+		# cached skeleton position cannot supply the missing steps.
+		for tick in range(30):
+			body._clock = start + tick * STEP
+			if tick == contact:
+				body.sword.started += stop
+			body._walk_travel(STEP)
+			var elapsed := tick - clampi(tick - contact, 0, hold)
+			var pose := ComboPose.sample(item, elapsed * STEP)
+			assert_almost_eq(float(body._travel_last.z), float(pose.forward), 0.0001,
+					"%s travel on tick %d" % [move, tick])

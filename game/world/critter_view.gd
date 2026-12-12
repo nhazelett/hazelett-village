@@ -37,6 +37,8 @@ var _ring_material: StandardMaterial3D
 var _ring_center := Vector3.INF
 var _ring_radius := 0.0
 var _animation: AnimationPlayer
+var _contact_rig: Skeleton3D
+var _contact_bone := -1
 var _bar: Sprite3D
 var _state_at := 0.0
 var _last_hit := -INF
@@ -85,6 +87,12 @@ func configure(animal: String) -> void:
 		for node in body.find_children("*","AnimationPlayer",true,false):
 			_animation = node
 			break
+		if species == "mossback":
+			for rig: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+				_contact_bone = rig.find_bone("neck1")
+				if _contact_bone >= 0:
+					_contact_rig = rig
+					break
 		_own_materials(body)
 	else:
 		_placeholder()
@@ -101,6 +109,15 @@ func configure(animal: String) -> void:
 	_bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_bar.visible = false
 	add_child(_bar)
+
+## The rendered silhouette can rise far above the gameplay origin during
+## a tell. Only the character animation uses this, never the hit resolver.
+func contact_y() -> float:
+	if is_instance_valid(_contact_rig):
+		var mark := _contact_rig.to_global(_contact_rig.get_bone_global_pose(_contact_bone).origin)
+		return mark.y + 0.22
+	return global_position.y + float(_profile.height) * 0.68
+
 
 func _own_materials(body: Node3D) -> void:
 	for mesh: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
@@ -215,6 +232,8 @@ func _play(animation: StringName, once := false) -> void:
 	_pending_clip = ""
 	if _animation and _animation.has_animation(animation):
 		_animation.play(animation)
+		if once and animation == &"Hit":
+			_animation.seek(0.0, true)
 		if once:
 			_once_until = _clock+_animation.get_animation(animation).length
 
