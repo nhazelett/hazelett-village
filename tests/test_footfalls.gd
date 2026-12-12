@@ -1,20 +1,49 @@
 extends GutTest
 const Steps = preload("res://world/footfalls.gd")
 
-func test_every_cut_survives_the_wav_import() -> void:
-	Steps.prepare()
-	assert_eq(Steps.BANK.format,AudioStreamWAV.FORMAT_16_BITS)
-	assert_false(Steps.BANK.stereo)
-	assert_eq(Steps.BANK.mix_rate,24000)
+func test_player_scene_carries_all_contacts() -> void:
+	var body := preload("res://world/player.tscn").instantiate()
+	var bank := body.get_node("Footstep").stream as AudioStreamWAV
+	body.free()
+	assert_not_null(bank)
+	Steps.prepare(bank)
+	assert_eq(bank.format,AudioStreamWAV.FORMAT_16_BITS)
+	assert_false(bank.stereo)
+	assert_eq(bank.mix_rate,24000)
 	assert_eq(Steps._clips.size(),36)
 	var seen := {}
+	var pcm := bank.data
+	var offset := 0
 	for cut in Steps._clips:
 		var data := cut.data
 		assert_eq(data.size(),19200)
+		assert_true(data == pcm.slice(offset,offset+Steps.BYTES))
+		offset += Steps.BYTES
 		assert_eq(data.decode_s16(0),0)
 		assert_eq(data.decode_s16(data.size()-2),0)
 		seen[hash(data)] = true
 	assert_eq(seen.size(),36)
+
+func test_new_mix_has_a_prompt_attack_and_a_quiet_release_per_step() -> void:
+	var body := preload("res://world/player.tscn").instantiate()
+	Steps.prepare(body.get_node("Footstep").stream as AudioStreamWAV)
+	body.free()
+	for cut in Steps._clips.slice(0,3*Steps.TAKES):
+		var data: PackedByteArray = cut.data
+		var attack := 0
+		var peak := 0
+		var tail := 0
+		for i in data.size()/2:
+			var value := absi(data.decode_s16(i*2))
+			if i < 720: # first 30 ms
+				attack = maxi(attack,value)
+			if i >= 6000: # after 250 ms
+				tail = maxi(tail,value)
+			peak = maxi(peak,value)
+		assert_gt(attack,1000)
+		assert_between(peak,5000,26550)
+		assert_lt(tail,peak/5)
+
 
 func test_no_immediate_repeats_and_no_starved_takes() -> void:
 	var steps := Steps.new()

@@ -4,7 +4,6 @@ extends RefCounted
 const Surface = preload("res://world/foot_surface.gd")
 const Feel = preload("res://world/feel.gd")
 const Movement = preload("res://world/movement.gd")
-const BANK: AudioStreamWAV = preload("res://audio/steps/boots.wav")
 const SURFACES := ["grass","dirt","pine","wood","stone","water"]
 const TAKES := 6
 const BYTES := 9600 * 2
@@ -30,20 +29,22 @@ var _phase := 0.0
 var _cooldown := 0.0
 var _gain := 0.0
 
-static func prepare() -> void:
+# The player scene carries the finished mix. Slice it just once for the
+# whole viewport, and only ever play one animation contact at a time per foot.
+static func prepare(bank: AudioStreamWAV) -> void:
 	if not _clips.is_empty():
 		return
-	var data := BANK.data
-	assert(BANK.format == AudioStreamWAV.FORMAT_16_BITS and not BANK.stereo and data.size() == BYTES*TAKES*SURFACES.size())
+	var data := bank.data
+	assert(bank.format == AudioStreamWAV.FORMAT_16_BITS and not bank.stereo)
+	assert(bank.mix_rate == 24000 and data.size() == BYTES*TAKES*SURFACES.size())
 	for i in SURFACES.size()*TAKES:
 		var cut := AudioStreamWAV.new()
-		cut.format = BANK.format
-		cut.mix_rate = BANK.mix_rate
+		cut.format = bank.format
+		cut.mix_rate = bank.mix_rate
 		cut.data = data.slice(i*BYTES,(i+1)*BYTES)
 		_clips.append(cut)
 
 func setup(body: CharacterBody3D, slot: int) -> void:
-	prepare()
 	_rng.seed = 739823 + slot*47
 	_rig = body.get_node("Settler/Model/Rig/GeneralSkeleton")
 	_bones = PackedInt32Array([_rig.find_bone("LeftFoot"),_rig.find_bone("RightFoot")])
@@ -51,6 +52,8 @@ func setup(body: CharacterBody3D, slot: int) -> void:
 	_previous = body.global_position
 	# Two voices let the previous sole finish scuffing as the next one lands.
 	var left: AudioStreamPlayer3D = body.get_node("Footstep")
+	prepare(left.stream as AudioStreamWAV)
+	left.stream = null
 	var right := left.duplicate() as AudioStreamPlayer3D
 	right.name = "RightFootstep"
 	body.add_child(right)

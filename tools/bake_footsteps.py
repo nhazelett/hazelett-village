@@ -1,20 +1,24 @@
-"""Original boot Foley. Run with Python 3, numpy and scipy; no input samples.
+"""Bake the player's complete contact mix into the playable Godot scene.
 
-A single Godot WAV import preserves the fixed-size cuts. Keep its trim,
-normalization, looping and compression off. Regenerate from the repo root
-with python3 tools/bake_footsteps.py. No Python is needed at runtime.
+Run python3 tools/bake_footsteps.py <soft-boot.mp3> <grass.mp3> with NumPy,
+SciPy and ffmpeg. Keep both ElevenLabs inputs outside the public repository.
+Rebuilding is optional. The scene is ready to use without any local inputs.
 """
+import argparse
+import base64
+import hashlib
+import re
+import subprocess
 from pathlib import Path
-import wave
 
 import numpy as np
-from scipy.signal import butter, lfilter, sosfilt
+from scipy.signal import butter, lfilter, resample_poly, sosfilt
 
 HZ, CUT = 24_000, 9_600
 MATERIALS = ("grass", "dirt", "pine", "wood", "stone", "water")
 ACTIVE = int(.18*HZ)  # Match perceived weight over the first 180 ms.
 T = np.arange(CUT) / HZ
-OUT = Path(__file__).resolve().parents[1] / "game/audio/steps/boots.wav"
+PLAYER = Path(__file__).resolve().parents[1] / "game/world/player.tscn"
 
 
 def rms(x):
@@ -152,10 +156,90 @@ def step(material, take):
     return np.rint(out*32767).astype("<i2")
 
 
+# Keep the contact, not the original walking tempo. The grass clip starts
+# mid-swish and some steps have a second shuffle well after the heel.
+BOOT = (257, 709, 1178, 1668, 2203)
+GRASS = (80, 803, 1648, 2440, 3356, 4208)
+BOOT_SHA = "992e86cd8839eef134bcb0c96a944a6cae3bc850f445c4a5d88820e11c2caf01"
+GRASS_SHA = "9cf75632970dfc536d837f051d2b8656f2a63aee0a90cba6dfbde39b741b3a72"
+
+
+def recording(path, digest):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError(f"{path.name} doesn't match the recording used for the cut times")
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-nostdin", "-i", str(path),
+                                   "-ar", "48000", "-ac", "2", "-f", "f32le", "-"])
+    stereo = np.frombuffer(raw, "<f4").reshape(-1, 2)
+    return resample_poly(stereo.astype(float).mean(axis=1), 1, 2)
+
+
+def normalized(x):
+    return x / rms(x[:ACTIVE])
+
+
+def excerpt(audio, start_ms, duration):
+    i = start_ms * HZ // 1000
+    clip = audio[i:i+CUT]
+    # Smooth, short attack. Fade the release before the next sprint contact.
+    env = np.clip(T/.014, 0, 1) * np.cos(np.clip((T-.104)/(duration-.104), 0, 1)*np.pi/2)**2
+    return normalized(clip*env)
+
+
+def layers(boot, grass):
+    sole = band(recording(boot, BOOT_SHA), 65, 6900)
+    brush = band(recording(grass, GRASS_SHA), 310, 7900)
+    boots = [excerpt(sole, ms, end) for ms, end in zip(BOOT, (.282,.251,.305,.225,.251))]
+    # Five actual heel strikes. Make the sixth by crossfading the gentlest
+    # heel into a different toe release with a slightly longer sole roll.
+    roll = np.clip((T-.052)/.042, 0, 1)
+    alternate = (1-roll)*boots[0] + roll*boots[2]
+    boots.append(normalized(resample_poly(alternate, 109, 100)[:CUT]))
+    swishes = [excerpt(brush, ms, end) for ms, end in zip(GRASS, (.274,.311,.265,.294,.272,.295))]
+    return boots, swishes
+
+
+def mix(material, i, original, boots, swishes):
+    # Keep the board resonance, hard stone and splash exactly as authored.
+    if material not in ("grass", "dirt", "pine"):
+        return original
+    base = normalized(original.astype(float))
+    shoe = boots[i]
+    if material == "grass":
+        # Let the soft sole lead. The filtered original gives a hint of heel
+        # weight underneath without masking the real blades.
+        body = normalized(band(base, 55, 260))
+        x = .70*shoe + .60*swishes[(i+2)%6] + .36*body
+    elif material == "dirt":
+        x = .94*shoe + .37*base
+    else:
+        x = .72*shoe + .72*base
+    # Match the existing bus levels. Ease only the loudest peaks and leave
+    # a sample of silence on both sides of every fixed-size animation cue.
+    y = .81*np.tanh(normalized(x)*rms(original[:ACTIVE].astype(float))/(32768*.88))
+    y *= np.clip(T/.002, 0, 1)*np.clip((.399-T)/.033, 0, 1)
+    return np.rint(y*32767).astype("<i2")
+
+
+def render(boot, grass):
+    boots, swishes = layers(boot, grass)
+    out = np.array([[mix(m, i, step(m, i), boots, swishes) for i in range(6)]
+                    for m in MATERIALS])
+    assert len({row.tobytes() for row in out.reshape(-1, CUT)}) == 36
+    assert not out[:, :, (0, -1)].any()
+    return out.astype("<i2").tobytes()
+
+
 if __name__ == "__main__":
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(OUT), "wb") as f:
-        f.setparams((1, 2, HZ, 0, "NONE", "not compressed"))
-        for name in MATERIALS:
-            for index in range(6):
-                f.writeframes(step(name, index).tobytes())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("boot", type=Path)
+    parser.add_argument("grass", type=Path)
+    args = parser.parse_args()
+    pcm = render(args.boot, args.grass)
+    scene = PLAYER.read_text(encoding="utf-8")
+    # Only change the built-in stream, leaving player and collider edits intact.
+    pattern = r'(\[sub_resource type="AudioStreamWAV" id="SoleContact"\]\n(?:[^\n]+\n)*?data = PackedByteArray\(")[A-Za-z0-9+/=]*("\))'
+    encoded = base64.b64encode(pcm).decode("ascii")
+    updated, count = re.subn(pattern, lambda m: m[1] + encoded + m[2], scene)
+    if count != 1:
+        raise ValueError("Expected a single SoleContact stream on the player")
+    PLAYER.write_text(updated, encoding="utf-8")
