@@ -95,10 +95,10 @@ func test_saved_open_door_and_floating_upper_floor_refund_after_restart() -> voi
 	var store := Store.new(folder)
 	assert_true(store.open_world())
 	# Retain the original saved coordinates to exercise exact JSON round trips.
-	origin = Vector3(38,0,10)
-	var floor_plan := Rules.snap("floor", origin, 0, {})
+	var saved_origin := Vector3(38,0,10)
+	var floor_plan := Rules.snap("floor", saved_origin, 0, {})
 	var floor_record := placed(floor_plan,"lower")
-	var frame := placed(Rules.snap("doorway", origin + Vector3.BACK, 0, floor_record),"frame")
+	var frame := placed(Rules.snap("doorway", saved_origin + Vector3.BACK, 0, floor_record),"frame")
 	var door := placed(Rules.snap("door", Rules.point(frame), 0, frame),"door")
 	var upper := placed(Rules.snap("floor", Rules.point(frame) + Vector3.UP * Rules.STORY, 0, frame),"upper")
 	world.apply_event(world.event_for("local-2","door", {"op":"change","fields":{"open":true}}))

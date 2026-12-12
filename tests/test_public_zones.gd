@@ -64,3 +64,18 @@ func test_free_choice_is_local_exclusive_and_persistent_without_grading() -> voi
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
+
+func test_fireside_seat_needs_an_active_board_request_and_the_right_radius() -> void:
+	var prior = NetTransport.evening
+	var story := Story.new()
+	NetTransport.evening = story
+	var bench := {"piece":"bench","pos":[0,0,-7],"yaw":0.0,"level":0,"error":""}
+	assert_false(NetTransport.mission_permit(bench))
+	story.data.board.fireside_seat = {"done":false,"amount":0}
+	assert_true(NetTransport.mission_permit(bench))
+	bench.pos[2] = -8.1
+	assert_false(NetTransport.mission_permit(bench))
+	bench.pos[2] = -7
+	story.data.board.fireside_seat.done = true
+	assert_false(NetTransport.mission_permit(bench))
+	NetTransport.evening = prior

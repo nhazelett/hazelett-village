@@ -368,7 +368,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		plan = NetTransport.placement_plan(selected,aim,preview_rotation,support_target if item else target,
 			face_normal,get_world_3d().direct_space_state)
-	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.road_permit(plan),player.stable_id,replacing)
+	var reason := Rules.validate(plan, NetTransport.registry, NetTransport.gathering, player.position, positions, NetTransport.mission_permit(plan),player.stable_id,replacing)
 	ghost.position = Rules.point(plan)
 	ghost.basis = Rules.visual_basis(plan)
 	ghost.material_override = valid_mat if reason.is_empty() else invalid_mat

@@ -145,6 +145,37 @@ func _people() -> void:
 		for leg in [-1,1]:
 			_block(actor,Vector3(leg*.14,.29,0),Vector3(.2,.58,.26),"463934")
 
+# Keep the valley's actual tree positions in view around the study. Reserve
+# space for the temporary stage and streets in this scene only.
+func _tree_line() -> void:
+	var locations: Array[Vector3] = []
+	for item: Dictionary in world.objects.values():
+		if item.kind!="pine":
+			continue
+		var p := Vector2(item.pos[0],item.pos[2])
+		if p.length()>185 or p.length()<32 or (absf(p.x)<12 and p.y>0) or Rect2(-22,68,110,68).has_point(p):
+			continue
+		locations.append(Vector3(p.x,float(item.scale),p.y))
+	for part in 3:
+		var mesh := CylinderMesh.new()
+		mesh.radial_segments = 7
+		mesh.rings = 1
+		mesh.height = [3.5,4.6,4.1][part]
+		mesh.bottom_radius = [.25,1.94,1.55][part]
+		mesh.top_radius = [.18,.12,.05][part]
+		mesh.material = _material(["714638","315747","477455"][part])
+		var view := MultiMeshInstance3D.new()
+		var batch := MultiMesh.new()
+		batch.mesh = mesh
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.instance_count = locations.size()
+		for i in locations.size():
+			var p := locations[i]
+			var height := Ground.height_at(p.x,p.z)+float([1.6,3.35,5.24][part])*p.y
+			batch.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*p.y),Vector3(p.x,height,p.z)))
+		view.multimesh = batch
+		add_child(view)
+
 func _cart() -> void:
 	add_child(wagon)
 	_block(wagon,Vector3.UP*.85,Vector3(1.58,.7,2.34),"915332")
@@ -163,13 +194,17 @@ func _cart() -> void:
 					_block(hub,Vector3.ZERO,Vector3(.085,.83,.065),"b98545").rotation.x = theta
 	wagon.position = walk_point(Vector2(0,112))
 
+static func wagon_point(z: float) -> Vector3:
+	# Turn off the lane and park beside the family on the stage.
+	return walk_point(Vector2(-5.5*(1.0-smoothstep(9,15,z)),z))
+
 func drive(z: float) -> void:
-	var at := walk_point(Vector2(0,z))
+	var at := wagon_point(z)
 	var delta := at.distance_to(wagon.position)*signf(z-wagon.position.z)
 	for wheel in wheels:
 		wheel.rotate_x(delta/.465)
 	wagon.position = at
-	wagon.rotation.x = atan2(walk_point(Vector2(0,z-.8)).y-walk_point(Vector2(0,z+.8)).y,1.6)
+	wagon.look_at(wagon_point(z-.8),Vector3.UP)
 
 func _path(points: Array) -> void:
 	for i in points.size()-1:
@@ -200,8 +235,10 @@ func build() -> bool:
 	for i in 11:
 		var angle := i*TAU/11
 		_block(self,Vector3(.5*cos(angle),DECK+.8,.5*sin(angle)),Vector3(.38,1+.48*cos(angle*3),.37),"ff933a",true).rotation.z = .2*sin(angle)
+	_tree_line()
 	_people()
 	_cart()
+	wagon.visible = false
 	return true
 
 func unveil() -> bool:
@@ -211,6 +248,7 @@ func unveil() -> bool:
 	if not Town.welcome(model,{},Town.DAY_SECONDS,false,world):
 		return false
 	survey.reveal(true)
+	wagon.visible = true
 	add_child(district)
 	Ground.set_paths(PackedVector2Array([Vector2(0,12),Vector2(0,72),Vector2(0,118)]))
 	for i in SHOPS.size():

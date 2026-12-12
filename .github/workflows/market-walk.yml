@@ -1,0 +1,79 @@
+name: Market walk preview
+
+on:
+  pull_request:
+    paths:
+      - 'tests/market/**'
+      - '.github/workflows/market-walk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    name: Render and package the stand-in walk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: true
+      - name: Stage a separate project in this disposable checkout
+        run: |
+          mkdir -p frames logs preview game/tests
+          cp -R tests/market game/tests/
+          python3 tools/install_godotsteam.py
+          sed -i 's|^config/name=.*|config/name="Market Walk Study"|; s|^run/main_scene=.*|run/main_scene="res://tests/market/walk.tscn"|' game/project.godot
+          sed -i 's|^export_filter=.*|export_filter="scenes"\nexport_files=PackedStringArray("res://tests/market/walk.tscn")|; s|^exclude_filter=.*|exclude_filter="addons/gut/*"|' game/export_presets.cfg
+          godot --headless --path game --import 2>&1 | tee logs/import.log
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/import.log; then exit 1; fi
+      - name: Walk out and back, capture the reveal and return at dusk
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/market-walk-profile"
+          export HV_MARKET_FRAMES="$GITHUB_WORKSPACE/frames"
+          mkdir -p "$XDG_DATA_HOME"
+          timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --path game --resolution 1280x720 -- --verify-walk 2>&1 | tee logs/market-walk.log
+          grep -q 'MARKET WALK samples=' logs/market-walk.log
+          if grep -Eq 'SCRIPT ERROR|^ERROR:' logs/market-walk.log; then exit 1; fi
+          test -s frames/lanterns.png
+      - name: Package only the study scene and its dependencies
+        run: |
+          godot --headless --path game --export-release "Windows Desktop" "$GITHUB_WORKSPACE/preview/Market Walk.exe" 2>&1 | tee logs/export.log
+          test -s 'preview/Market Walk.exe'
+          cp game/addons/godotsteam/GodotSteam-LICENSE.txt preview/
+          cp tests/market/Controls.txt preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Market-Walk-Windows
+          path: preview/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Walk-frames-and-logs
+          path: |
+            frames/
+            logs/
+  windows:
+    name: Check the standalone Windows walk
+    needs: walk
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Market-Walk-Windows
+      - shell: pwsh
+        run: |
+          $p = Start-Process -FilePath '.\Market Walk.exe' -ArgumentList '--headless','--log-file','walk.log','--','--verify-walk' -WindowStyle Hidden -PassThru
+          if (-not $p.WaitForExit(90000)) { throw 'Walk timed out' }
+          Get-Content -LiteralPath walk.log
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path walk.log -SimpleMatch 'MARKET WALK samples=') -or (Select-String -Path walk.log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Windows walk failed' }

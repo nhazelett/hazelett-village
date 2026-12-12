@@ -1,0 +1,16 @@
+MARKET WALK     /     A village layout study
+
+Extract the whole folder. Double-click Market Walk.exe.
+This preview has its own name and starts fresh each time.
+You can close it without saving. It has no updater and never opens your world.
+
+Stand by the fire. Press Enter to reveal the Mayor's plan.
+Walk down the ramp to the lanterns. At the board, look to your left for
+the cottages. Follow the shops to Town Hall, then turn back at dusk.
+
+W A S D   Walk       Mouse   Look around        Shift   Run
+M         Overlook   L       Day or dusk        R       Back to the fire
+Esc       Exit
+
+The raised platform, stalls and houses are stand-ins. The cast and wagon
+are for scale. This is a single-player tour without quests or building.

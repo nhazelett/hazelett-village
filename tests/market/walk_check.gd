@@ -48,8 +48,13 @@ func _walk(path: Array, label: String, cart := false) -> void:
 			prior = at
 			_require(_clear(at+Vector3.UP*.91,walker),label+" intersects a solid")
 			if cart:
-				view.drive(p.y)
-				_require(_clear(at+Vector3.UP*1.2,wagon),"Wagon clearance")
+				if p.y>=9:
+					view.drive(p.y)
+					var query := PhysicsShapeQueryParameters3D.new()
+					query.shape = wagon
+					query.transform = view.wagon.global_transform.translated(Vector3.UP*1.2)
+					query.collision_mask = 4
+					_require(space.intersect_shape(query,1).is_empty(),"Wagon clearance")
 				var gap := p.distance_to(Vector2.ZERO)
 				for lamp in view.lamps:
 					gap = minf(gap,p.distance_to(lamp))

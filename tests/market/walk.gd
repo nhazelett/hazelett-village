@@ -147,7 +147,7 @@ func _physics_process(delta: float) -> void:
 		var progress := fmod(age*2.15,tour.get_baked_length())
 		var p := tour.sample_baked(progress)
 		layout.mayor.position = Layout.walk_point(p)
-		layout.drive(maxf(14,112-age*3.6))
+		layout.drive(maxf(9,112-age*3.6))
 	if aerial:
 		return
 	var input := Input.get_vector("walk_left","walk_right","walk_forward","walk_back")
