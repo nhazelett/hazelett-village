@@ -19,6 +19,12 @@ var watching := false
 ## A19: while the local player talks with the Mayor he turns to face them.
 var face_target := Vector3.INF
 var skipped := false
+## Closeups, letterbox and subtitles for the welcome (scene_shots.gd), set by
+## evening_view. Space moves the Mayor on to his next line (skip_ahead).
+var cine: CanvasLayer
+var skip_ahead := 0.0
+var _t := 0.0
+var _cues := PackedFloat32Array()
 var _line := -1
 var _shown := false
 var _thumped := false
@@ -67,6 +73,44 @@ func _ready() -> void:
 	if ResourceLoader.exists(bed):
 		music.stream = load(bed)
 
+## The welcome's camera. While he tumbles out of the wagon and walks over, a
+## wide shot follows him; once he is talking to the family, each line cuts to a
+## closeup or an over-the-shoulder from the local player. Pointing lines and
+## the final "plant your flag" stay wide so you see what he means.
+func _film(t: float, listener: Node3D) -> void:
+	var target := mayor.position+Vector3.UP*1.52
+	var offset := Vector3(-3.5,1.35,4.9).lerp(Vector3(-2.6,1.08,4.6),smoothstep(2,8,t))
+	var row: Array = Town.catalog.speech[maxi(_line,0)]
+	var gesture: String = str(row[3]) if row.size() > 3 else ""
+	var last: bool = _line >= Town.catalog.speech.size()-1
+	if not cine or t < 8.0 or gesture == "Point" or last or not listener:
+		if cine:
+			cine.wide()
+		camera.fov = 44.0 if not last else 50.0
+		Town.Framing.frame(camera,target,offset if not last else offset*1.45)
+		return
+	var face: Vector3 = cine.face_of(mayor,1.62)
+	var head: Vector3 = cine.face_of(listener,.65) # the body origin sits ~.95 above the feet
+	var close: bool = _line%2 == 0
+	cine.film(camera,func() -> Array:
+		var a: Array = [cine.closeup(face,head,1.0),cine.closeup(face,head,-1.0)]
+		var b: Array = [cine.over_shoulder(face,head,-1.0),cine.over_shoulder(face,head,1.0)]
+		return a+b if close else b+a,target,offset)
+
+## Space during the welcome: jump to the Mayor's next line. Returns false when
+## that was his last line and the scene is over for this device.
+func advance() -> bool:
+	if _cues.is_empty():
+		return true
+	for i in range(1,_cues.size()):
+		if _cues[i] > _t+.05:
+			if i >= _cues.size()-1:
+				break
+			skip_ahead += _cues[i]-_t
+			return true
+	skip()
+	return false
+
 func _sound() -> void:
 	if DisplayServer.get_name()=="headless":
 		return
@@ -88,6 +132,8 @@ func skip() -> void:
 	skipped = true
 	watching = false
 	bubble.hide()
+	if cine:
+		cine.hide_words()
 	if camera.current:
 		camera.clear_current()
 		var body = get_tree().get_first_node_in_group("local_player")
@@ -102,9 +148,11 @@ func _animate_dog(clip: String,phase: float,hold := false) -> void:
 	clips.seek(clampf(phase,0,maxf(0,length-.001)) if hold else fposmod(phase,maxf(.001,length)),true)
 
 func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
-	var t: float = maxf(0,clock-town.start)
+	var t: float = maxf(0,clock-town.start)+skip_ahead
 	var acting := live and not skipped
 	var cues := Town.speech_times(town.facts)
+	_t = t
+	_cues = cues
 	if acting and not _shown and music.stream:
 		music.play(t)
 	elif not acting and music.playing:
@@ -207,14 +255,20 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 			var words := Town.line_at(next,town.facts)
 			if words.is_empty():
 				bubble.hide()
+				if cine:
+					cine.hide_words()
 			else:
 				var row: Array = Town.catalog.speech[next]
-				bubble.say("mayor",words,"","",str(row[2]) if row.size() > 2 else "",str(row[3]) if row.size() > 3 else "")
+				var mood := str(row[2]) if row.size() > 2 else ""
+				var gesture: String = str(row[3]) if row.size() > 3 else ""
+				if watching and cine:
+					bubble.hide()
+					cine.line("mayor",words,mood,gesture,"","",cues[next+1]-cues[next])
+				else:
+					bubble.say("mayor",words,"","",mood,gesture)
 		bubble.position = mayor.position+Vector3.UP*1.97
 		if watching:
-			var target := mayor.position+Vector3.UP*1.52
-			var offset := Vector3(-3.5,1.35,4.9).lerp(Vector3(-2.6,1.08,4.6),smoothstep(2,8,t))
-			Town.Framing.frame(camera,target,offset)
+			_film(t,listener)
 	elif _shown:
 		skip()
 	_shown = acting

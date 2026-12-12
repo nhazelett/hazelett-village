@@ -23,6 +23,12 @@ const Talk = preload("res://world/evening/talk_focus.gd")
 const WAGON_SCENE := "wagon_arrival"
 const WELCOME_SCENE := "mayor_welcome"
 var talk := Talk.new()
+## Story scenes shot like a show: closeups, letterbox, subtitles, Space = next.
+const Shots = preload("res://world/evening/scene_shots.gd")
+var cine := Shots.new()
+var scene_skip := 0.0 # seconds this device has moved the arrival ahead with Space
+var _scene_t := 0.0
+var _advanced_at := -1
 var _scene_lock := false
 var bramble := Musician.new()
 var clem := Musician.new()
@@ -120,6 +126,7 @@ func set_stage(world: Node3D) -> void:
 	_make_hud()
 	add_child(talk)
 	talk.setup(hud,self)
+	add_child(cine)
 	fire = world.get_node_or_null("Objects/hearth-01")
 	_sun = world.get_node_or_null("Lighting/LastLight")
 	var light := world.get_node_or_null("Lighting/Environment") as WorldEnvironment
@@ -237,6 +244,7 @@ func refresh() -> void:
 			morning = MorningView.new()
 			if wagon:
 				morning.mayor = wagon.disembark()
+			morning.cine = cine
 			add_child(morning)
 		var footprint := str(s.town.claims.keys())+str(s.town.stones)
 		if footprint != _town_layout:
@@ -458,6 +466,8 @@ func changed(lines: Array, arrival: bool) -> void:
 		dissolve.tween_callback(fade.queue_free)
 		camera.make_current()
 		scene_line = 0
+		scene_skip = 0.0
+		_advanced_at = -1
 		wagon_parked = false
 		queue.clear()
 		bubble_time = 0
@@ -474,8 +484,11 @@ func _say(speaker: String, line: String,addressee := "",shade := "",mood := "",g
 		if listener:
 			var actor := clem if speaker == "clem" else bramble
 			actor.audience = listener.global_position
-	bubble.say(speaker,line,addressee,shade,mood,gesture)
 	bubble_time = Framing.read_seconds(line)
+	if arriving and watch:
+		cine.line(speaker,line,mood,gesture,addressee,shade,bubble_time)
+		return
+	bubble.say(speaker,line,addressee,shade,mood,gesture)
 	bubble.show()
 
 func _settle() -> void:
@@ -484,6 +497,7 @@ func _settle() -> void:
 	arriving = false
 	watch = false
 	bubble.hide()
+	cine.hide_words()
 	bubble_time = 0.0
 	bramble.audience = Vector3.INF
 	clem.audience = Vector3.INF
@@ -516,19 +530,70 @@ func _cinema(t: float) -> void:
 		return
 	bramble.audience = clem.global_position
 	clem.audience = bramble.global_position if not clem.walking and t>=drive else Vector3.INF
-	_frame_arrival(t,drive)
+	_scene_t = t
+	_film_arrival(t,drive)
 	if scene_line < scene.lines.size() and t >= float(scene.lines[scene_line][0]):
 		# If a peer receives the event late, show the line currently being spoken.
 		while scene_line+1 < scene.lines.size() and t >= float(scene.lines[scene_line+1][0]):
 			scene_line += 1
 		var line: Array = scene.lines[scene_line]
 		scene_line += 1
-		var speaker: String = "bramble" if line[1] == "hint" else line[1]
+		var speaker: String = line[1]
+		if speaker == "hint" and not (arriving and watch):
+			speaker = "bramble"
 		_say(speaker,line[2],"","",line[3],line[4])
 		bubble_time = maxf(0.0,bubble_time-(t-float(line[0])))
 	var last: Array = scene.lines.back()
 	if t >= float(last[0])+Framing.read_seconds(last[2]):
 		_settle()
+
+## Show-style coverage for the arrival: once someone is talking, each line
+## cuts to them. Closeups and over-the-shoulders alternate; both cameras stay
+## on the same side of the line between Bramble and Clem so nobody seems to
+## swap places. Moving people, pointing and the narrator stay on the wide shot.
+func _film_arrival(t: float, drive: float) -> void:
+	var lines: Array = Story.chain.scene.lines
+	var index := scene_line-1
+	if index < 0:
+		_frame_arrival(t,drive)
+		return
+	var row: Array = lines[index]
+	var who := str(row[1])
+	var gesture := str(row[4]) if row.size() > 4 else ""
+	if who == "hint" or clem.walking or clem.riding or not cine.on:
+		cine.wide()
+		_frame_arrival(t,drive)
+		return
+	var actor: Musician = clem if who == "clem" else bramble
+	var other: Musician = bramble if who == "clem" else clem
+	var face := Shots.face_of(actor,Shots.FACE.seat if actor.seated else Shots.FACE.stand)
+	var them := Shots.face_of(other,Shots.FACE.seat if other.seated else Shots.FACE.stand)
+	var side := 1.0 if who == "bramble" else -1.0
+	var kind := "two" if gesture == "Point" else ("close" if index%2 == 0 or who != str(lines[index-1][1]) else "shoulder")
+	var speakers := (clem.position+bramble.position)*.5+Vector3.UP*1.24
+	# Best shot first, then the same idea from the other side, then the others.
+	cine.film(camera,func() -> Array:
+		# A closeup goes where the face points: seated players face the fire.
+		var facing := face+Shots._flat(actor.global_basis.z) if actor.seated else them
+		var close := [Shots.closeup(face,facing,side),Shots.closeup(face,facing,-side)]
+		var shoulder := [Shots.over_shoulder(face,them,-side),Shots.over_shoulder(face,them,side)]
+		if kind == "two":
+			return [Shots.two_shot(face,them,side),Shots.two_shot(face,them,-side)]+close
+		if kind == "close":
+			return close+shoulder
+		return shoulder+close,speakers,Vector3(.6,.85,4.5))
+
+## Space during the arrival: jump ahead to the next line (or the end).
+func _advance_arrival() -> void:
+	var lines: Array = Story.chain.scene.lines
+	if scene_line <= 0 or _advanced_at == scene_line:
+		return # nothing said yet, or this press already moved us along
+	_advanced_at = scene_line
+	if scene_line < lines.size():
+		scene_skip += maxf(0.0,float(lines[scene_line][0])-_scene_t)
+	else:
+		var last: Array = lines.back()
+		scene_skip += maxf(0.0,float(last[0])+Framing.read_seconds(last[2])-_scene_t)
 
 func _frame_arrival(t: float, drive: float) -> void:
 	if t < drive-4.6:
@@ -591,6 +656,17 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 		talk.advance()
 		_skip_physics = Engine.get_physics_frames()+2
 		return true
+	var next: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER])
+	if next and not talk.active:
+		if arriving and watch:
+			_advance_arrival()
+			return true
+		if morning and NetTransport.welcome_active() and not morning.skipped:
+			if morning.watching:
+				morning.advance()
+			else:
+				morning.watch()
+			return true
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return false
 	if talk.active:
@@ -675,7 +751,7 @@ func _process(delta: float) -> void:
 		bramble.playing = _last_song != ""
 		clem.playing = _last_song == "two_old_friends"
 	if state.flags.has("wagon_arrived") and (arriving or not wagon_parked):
-		_cinema(maxf(0.0,clock-float(state.flags.wagon_arrived)))
+		_cinema(maxf(0.0,clock-float(state.flags.wagon_arrived))+scene_skip)
 	if morning and NetTransport.welcome_active() and not morning.skipped and not morning.watching:
 		talk.end()
 		morning.watch()
@@ -691,10 +767,23 @@ func _process(delta: float) -> void:
 		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
 	_lock_for_scene(welcome_live or (arriving and watch))
+	var in_arrival := arriving and watch
+	var in_welcome := welcome_live and morning.watching
+	var was_on := cine.on
+	cine.scene(in_arrival or in_welcome,Preferences.seen(WAGON_SCENE if in_arrival else WELCOME_SCENE))
+	if cine.on != was_on:
+		_clean_frame(cine.on)
+	if cine.on:
+		var me := get_tree().get_first_node_in_group("local_player") as Node3D
+		var tag := me.get_node_or_null("Name") as Node3D if me else null
+		if tag:
+			tag.visible = false
 	bubble_time -= delta
 	if bubble_time <= 0:
 		if queue.is_empty():
 			bubble.hide()
+			if arriving:
+				cine.hide_words() # the Mayor's welcome times its own card
 			if not arriving and not talk.active:
 				bramble.audience = Vector3.INF
 				clem.audience = Vector3.INF
@@ -738,6 +827,9 @@ func _process(delta: float) -> void:
 				actor.rotation.y = atan2(body.position.x-actor.position.x,body.position.z-actor.position.z)
 		elif talk.who == "mayor" and morning:
 			talk.villager_moved(morning.mayor.position,morning.mayor.get_meta("seated",false))
+	elif cine.on:
+		prompt.text = "" # the subtitle card shows Space / X
+		tracker.visible = false
 	elif morning and NetTransport.welcome_active() and not morning.skipped:
 		prompt.text = "X  ·  Skip" if Preferences.seen(WELCOME_SCENE) else ""
 	elif arriving:
@@ -777,6 +869,14 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	ambience.set_night(float(sky.current.get("night",0.0)))
 	var me := get_tree().get_first_node_in_group("local_player") as Node3D
 	life.update(me.global_position if me else Vector3.ZERO,float(sky.current.get("night",0.0)))
+
+## A clean picture during scenes: the controls card and combat HUD step away.
+func _clean_frame(on: bool) -> void:
+	var root := get_parent().get_parent() if get_parent() else null
+	var hints := root.get_node_or_null("HintLayer") as CanvasLayer if root else null
+	var pause := root.get_node_or_null("Pause") as CanvasItem if root else null
+	if hints:
+		hints.visible = not on and not (pause and pause.visible)
 
 ## A19: while a story scene plays, the local player stands still and watches.
 func _lock_for_scene(on: bool) -> void:
