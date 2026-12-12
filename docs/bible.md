@@ -88,7 +88,7 @@ Combat must be beautiful and exciting, and look different every time.
 **Red boxes.** A glowing red chest that holds a rare, unique item. It's the hunt the family stays up all night for, and you should get to shout "Got a red box!"
 
 - **It's a race.** One box drops in the world, and the first player to grab it keeps it. No shared copies. Racing for it is the fun.
-- **You earn it by punching above your weight.** Red boxes only drop on the more dangerous levels of a run, judged against the weakest player in the group. Going in solo, it should be a struggle. A strong friend can carry a newer player into those places and help farm boxes, and that's intended.
+- **You earn it by punching above your weight.** No red boxes before run level 25, for anyone. Past that, they only drop when the run is harder than the weakest player in the group (solo, that's you), so solo it should be a struggle. A strong friend can carry a newer player into those places and help farm boxes, and that's intended.
 - **Rare, but never dry.** Expect one every 2 to 3 hard runs. A hidden counter guarantees one by the 4th.
 - **Opening it is a moment.** You carry it home unopened, and a villager opens it while everyone watches. The opener is the Blacksmith, the Miner, or a character we haven't made yet (not Clem). Nick decides.
 - **Unique items with real perks**, and each find gets a line in the town chronicle.
