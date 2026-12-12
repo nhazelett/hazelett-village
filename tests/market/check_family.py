@@ -19,6 +19,10 @@ def main():
             party.start(seat)
         fresh = party.step("inspect")
         assert all(not report["claims"] and not report["builds"] for report in fresh)
+        # Move the group well away from the deck before it is added. No
+        # player starts inside the slab, and late spawn poses cannot be
+        # mistaken for small movements from their final position.
+        party.step("move", targets={f"local-{i+1}": [-46 + (i%4)*1.5, 29 + 3*(i//4)] for i in range(8)})
         party.step("market_stage")
         for _ in range(12):
             reports = party.step("market_roster")

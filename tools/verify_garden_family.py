@@ -22,9 +22,11 @@ def run(family):
     for seat in (2, 3):
         family.start(seat)
     family.step("garden_start")
-    players = {f"local-{i}": [-47 + i * .7, 37] for i in range(1, 5)}
+    # Use the level eastern meadow for the exact transform round-trip.
+    # The separate garden_build_run probe draws on both steepest banks.
+    players = {f"local-{i}": [105 + i * .7, 5] for i in range(1, 5)}
     family.step("move", targets=players)
-    family.step("garden_bed", seat=2, aim=[-48, 32])
+    family.step("garden_bed", seat=2, aim=[104, 0])
     state = settle(family, lambda s: len(s["pieces"]) == 1)
     for side in range(4):
         if side == 2:
@@ -35,7 +37,7 @@ def run(family):
         count = len(state["pieces"])
         state = settle(family, lambda s: len(s["pieces"]) > count)
         assert state["stage"] == 3
-    family.step("garden_gate", seat=3, aim=[-48, 32])
+    family.step("garden_gate", seat=3, aim=[104, 0])
     final = settle(family, lambda s: s["stage"] == 3)
     assert len(final["pieces"]) == len(state["pieces"])
     assert final["stockpile"]["wood"] == state["stockpile"]["wood"] - 1
@@ -67,7 +69,7 @@ def run(family):
                 assert all(math.isclose(x, y, abs_tol=1e-12, rel_tol=0)
                            for x, y in zip(value, previous[name]))
             else:
-                assert value == previous[name]
+                assert value == previous[name], (key, name, value, previous[name])
     family.stop()
     print("PASS 4 players: guest bed and fence runs, mid-build admission, gate refund, guest hanging lamp and mission credit after restart")
 
