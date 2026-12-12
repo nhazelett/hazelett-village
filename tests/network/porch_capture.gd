@@ -70,7 +70,7 @@ func run() -> void:
 		for i in body.mesh.get_surface_count():
 			var label := body.mesh.surface_get_material(i).resource_name
 			print(key," surface ",label)
-			if label in ["Head","Hair","Face"]:
+			if label in ["Head","Hair","Face","Eyes"]:
 				var hide := StandardMaterial3D.new()
 				hide.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				hide.albedo_color = Color.TRANSPARENT
