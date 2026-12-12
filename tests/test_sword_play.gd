@@ -517,3 +517,33 @@ func test_counter_and_spell_steps_continue_between_renders_and_hold_on_contact()
 			var pose := ComboPose.sample(item, elapsed * STEP)
 			assert_almost_eq(float(body._travel_last.z), float(pose.forward), 0.0001,
 					"%s travel on tick %d" % [move, tick])
+
+
+class ReviewMossback extends FakeFoe:
+	var species := "mossback"
+
+
+func test_lights_leave_space_for_the_leading_knee_at_the_mossback() -> void:
+	var body := _body()
+	var foe := ReviewMossback.new()
+	add_child_autofree(foe)
+	# Same 2.6 m approach as light_review. Measure flat distance at the
+	# feet, including the entire step into hit two before the deeper lean.
+	foe.global_position = Vector3(0.0, 0.0, -2.6)
+	body.lock.set_target(foe)
+	var gap := 2.6
+	for move in SwordPlay.lights_for("sword"):
+		body._start_move(body.sword.begin(move, body._clock), Vector3.ZERO)
+		var beat: Dictionary = body.sword.combo.beats[1]
+		for tick in range(ceili(float(beat.at) / STEP)):
+			body._walk_travel(STEP)
+			body.position += body.velocity * STEP
+			body._clock += STEP
+			var next := body.global_position.z - foe.global_position.z
+			assert_between(next, 2.199, gap + 0.0001, move)
+			gap = next
+		var stats := SwordPlay.stats(move)
+		var reached := SwordPlay.reached({"foe": foe.position}, body.position, body.rotation.y,
+				float(stats.reach), float(stats.arc))
+		assert_has(reached, "foe", move)
+		assert_almost_eq(gap, 2.22, 0.002, "full opening step, no further creep")

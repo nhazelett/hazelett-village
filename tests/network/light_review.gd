@@ -182,13 +182,21 @@ func _run() -> void:
 		var picture := get_viewport().get_texture().get_image()
 		if picture.save_png(out.path_join("%04d.png" % frame)) != OK:
 			push_error("Failed to write capture frame")
-			get_tree().quit(1)
+			_finish(false)
 			return
 	print("LIGHT_REVIEW frames=", frames, " taps=", taps, " hits=", hits,
 			" reactions=", reactions, " grip_m=", drift, " joints=", hand.joint_count(), " player_hp=", NetTransport.combat.local_vitals().health)
+	_finish(hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15)
+
+
+func _finish(passed: bool) -> void:
 	encounter = false
-	NetTransport._world.events.close()
-	NetTransport._bodies.clear()
+	Input.action_release("gather_click")
+	actor.set_physics_process(false)
+	# The fixture opens only the event log, not a persistent world. Detach
+	# it before leave() saves, then stop both sessions before closing the log.
+	var review_world := NetTransport._world
 	NetTransport._world = null
-	await get_tree().process_frame
-	get_tree().quit(0 if hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15 else 1)
+	NetTransport.leave()
+	review_world.events.close()
+	get_tree().quit(0 if passed else 1)
