@@ -151,10 +151,7 @@ static func meadow() -> ShaderMaterial:
 		_meadow.shader = preload("res://world/sky/meadow.gdshader")
 		var trail := Areas.trail()
 		_meadow.set_shader_parameter("trail_count",trail.size())
-		var trail_box := Rect2(trail[0],Vector2.ZERO)
-		for p in trail:
-			trail_box = trail_box.expand(p)
-		trail_box = trail_box.grow(float(Areas.woods.path_width)+1.0)
+		var trail_box := Areas.trail_bounds(trail)
 		_meadow.set_shader_parameter("trail_bounds",Vector4(trail_box.position.x,trail_box.position.y,trail_box.end.x,trail_box.end.y))
 		trail.resize(24)
 		_meadow.set_shader_parameter("trail_points",trail)

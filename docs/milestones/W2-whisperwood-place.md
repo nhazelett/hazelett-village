@@ -4,6 +4,8 @@ Follow the lane south from the Hearth. At the entrance to Market Street, turn ri
 
 Thornlings appear in packs of two or three. Farther along, look for a Mossback and aggressive boars. Gold wind-ups mark the future sword parry window. Dodge red wind-ups. F11 remains available in Testing in clear spots beyond the village and plots.
 
+[View the route and all four encounter sites](../../screens/w2/market-route.png)
+
 ## Map and atmosphere
 
 - `game/world/data/areas.json` defines the 120 m square, its display name, and the safe-side entrance at (-244, 35). The woods lie west of town, from (-312, -88) to (-192, 32). The gate faces south at (-244, 32). Turning the approach keeps the full forest and the whole district inside the map.

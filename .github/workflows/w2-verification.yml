@@ -4,6 +4,7 @@ on:
     paths:
       - 'game/world/data/whisperwood.json'
       - 'tests/network/whisperwood_place_capture.gd'
+      - 'game/world/forest.gd'
       - 'tests/test_gather_feel.gd'
       - '.github/workflows/w2-verification.yml'
 

@@ -17,6 +17,7 @@ var last_cell := Vector2i(1000,1000)
 var poll := 0.0
 var road := PackedVector2Array()
 var trail := Ground.Areas.trail()
+var trail_box := Ground.Areas.trail_bounds(trail)
 var rng := RandomNumberGenerator.new()
 
 
@@ -212,7 +213,7 @@ func _outer(cell: Vector2i) -> void:
 			continue
 		if p.x<76 and absf(p.y)<12 and Ground.on_path(p.x,p.y,road,2.2):
 			continue
-		if p.x<trail[0].x and p.y>trail[0].y-2.0 and Ground.on_path(p.x,p.y,trail,Ground.Areas.woods.path_width):
+		if trail_box.has_point(p) and Ground.on_path(p.x,p.y,trail,Ground.Areas.woods.path_width):
 			continue
 		var choice := dice.randf()
 		var k := "grass_a" if choice<.4 else "grass_b"

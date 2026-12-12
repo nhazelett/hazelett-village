@@ -109,6 +109,10 @@ jobs:
             2>&1 | tee logs/tests.log
           grep -q '<testcase ' logs/gut.xml
 
+      - name: Cross the Whisperwood entrance and verify the leash and respawn with four players
+        run: |
+          python3 tools/verify_whisperwood_place.py --output logs/whisperwood-place 2>&1 | tee logs/whisperwood-place.log
+
       - name: Draw a gated garden on the steepest old hillside and new meadow
         run: |
           for terrain in legacy meadow; do
@@ -149,10 +153,6 @@ jobs:
       - name: Synchronize Whisperwood attacks with four players and reload
         run: |
           python3 tools/verify_whisperwood.py --output logs/whisperwood 2>&1 | tee logs/whisperwood.log
-
-      - name: Cross the Whisperwood entrance and verify the leash and respawn with four players
-        run: |
-          python3 tools/verify_whisperwood_place.py --output logs/whisperwood-place 2>&1 | tee logs/whisperwood-place.log
 
       - name: Render the first evening and verify the road hook, scene transitions and wagon collision
         run: |

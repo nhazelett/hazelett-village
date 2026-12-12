@@ -62,3 +62,10 @@ static func trail() -> PackedVector2Array:
 	for row: Array in woods.path:
 		out.append(point(row))
 	return out
+
+## The path doubles back across the ridge. Neither endpoint bounds the trail.
+static func trail_bounds(points: PackedVector2Array) -> Rect2:
+	var box := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		box = box.expand(p)
+	return box.grow(float(woods.path_width) + 1.0)

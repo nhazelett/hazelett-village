@@ -40,6 +40,14 @@ func shot(name: String, from: Vector3, at: Vector3, fov := 53.0) -> bool:
 	var look: Vector3 = herd._ground(at)+Vector3.UP*at.y
 	camera.look_at(look)
 	await frames(32)
+	# Catch a streamed plant obstructing the path beyond its first bend.
+	var forest = $Session.get_node("World/Forest")
+	for entries: Array in forest.scatter_cells.values():
+		for entry: Dictionary in entries:
+			var at_plant: Vector3 = entry.pose.origin
+			if entry.outer and at_plant.distance_squared_to(camera.position)<2500.0:
+				if not check(not Woods.Ground.on_path(at_plant.x,at_plant.z,forest.trail,Woods.Areas.woods.path_width),"Plant on trail at %s"%at_plant):
+					return false
 	var error := get_viewport().get_texture().get_image().save_png(output.path_join(name+".png"))
 	print("WHISPERWOOD_PLACE ",name," saved=",error==OK)
 	return check(error==OK,"Could not capture "+name)
