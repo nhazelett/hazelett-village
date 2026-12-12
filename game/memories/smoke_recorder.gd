@@ -101,6 +101,10 @@ func event(now: float, row: Dictionary) -> void:
 		for field: String in ["offset", "night_age", "night_left"]:
 			extra[field] = float(row.details[field])
 	if row.verb == "wonder_witnessed" and row.target == "sky_whales":
+		# Older producers can report a sighting without a pose clock.
+		# Keep the player recording, but never invent a time for the pair.
+		if not row.get("details", {}).has("flight_time"):
+			return
 		extra.flight_time = row.details.flight_time
 	var entry := [now, row.get("actor", ""), row.verb, _world_target(row.verb, row.get("target", "")), row.pos.duplicate(), extra]
 	_events.push(entry)
