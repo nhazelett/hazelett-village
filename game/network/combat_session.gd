@@ -3,6 +3,8 @@ extends Node
 signal vitals_changed(peer: int)
 signal stamina_denied
 signal satchels_changed
+## Someone grabbed a red box. finder = their player name, mine = it was this player.
+signal red_box_found(finder: String, mine: bool)
 ## C4b: a foe strike was dodged/parried/blocked by the local player.
 signal guard_event(kind: String)
 
@@ -12,6 +14,7 @@ const Feel = preload("res://world/feel.gd")
 const Movement = preload("res://world/movement.gd")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
 const BAG = preload("res://art/meshy/decor/potato_sack.glb")
+const RedBox = preload("res://world/red_box.gd")
 const Sword = preload("res://world/sword_play.gd")
 const SERVER := 1
 
@@ -26,6 +29,8 @@ var selected := 0
 var stone_root: Node3D
 var bags := {}
 var _bag_root: Node3D
+var red_boxes := {}
+var _red_root: Node3D
 var _clock := 0.0
 var _dodges := {}
 var _arrival_until := {}
@@ -72,12 +77,17 @@ func reset() -> void:
 	_strike_serial.clear()
 	_clock = 0.0
 	_draw_bags({})
+	if is_instance_valid(_red_root):
+		for node: Node in _red_root.get_children():
+			node.queue_free()
+	red_boxes = {}
 
 func start(host_world: Saved) -> void:
 	reset()
 	world = host_world
 	receive_stones(world.lit)
 	_draw_bags(world.visible_bags())
+	_draw_red_boxes(world.visible_red_boxes())
 
 func bind_map(players: Node3D) -> void:
 	if is_instance_valid(_bag_root):
@@ -89,6 +99,14 @@ func bind_map(players: Node3D) -> void:
 	bags = {}
 	_draw_bags(visible)
 	receive_stones(lit)
+	if is_instance_valid(_red_root):
+		_red_root.queue_free()
+	_red_root = Node3D.new()
+	_red_root.name = "RedBoxes"
+	players.get_parent().add_child(_red_root)
+	var boxes := red_boxes
+	red_boxes = {}
+	_draw_red_boxes(boxes)
 
 func attach_player(body) -> void:
 	var id: int = body.peer_id
@@ -150,6 +168,7 @@ func sync_peer(peer: int) -> void:
 		rows[id] = _snapshot(id)
 	receive_session.rpc_id(peer,rows,world.visible_bags())
 	receive_stones.rpc_id(peer,world.lit)
+	receive_red_boxes.rpc_id(peer,world.visible_red_boxes(),"")
 
 @rpc("authority","call_remote","reliable")
 func receive_session(rows: Dictionary, satchels: Dictionary) -> void:
@@ -454,6 +473,10 @@ func input_tick(body, delta: float) -> bool:
 	if not _local_hold.is_empty():
 		hold_elapsed += delta
 	if holding_e and friend==0 and not body.downed and Input.is_action_just_pressed("gather_once"):
+		var box := nearby_red_box(body)
+		if not box.is_empty():
+			take_red_box(box)
+			return true
 		var bag := nearby_bag(body)
 		if not bag.is_empty():
 			take_bag(bag)
@@ -518,6 +541,94 @@ func _draw_bags(visible: Dictionary) -> void:
 				bag.global_position = Saved.point(visible[id].at)
 	bags = visible
 	satchels_changed.emit()
+
+## Red boxes (bible): a rare box glowing on the ground. It's a race: whoever
+## reaches it first and presses E keeps the whole box, unopened, to open at home.
+func nearby_red_box(body) -> String:
+	var target := ""
+	var nearest := float(Feel.get_value("health","pickup_reach"))
+	for id: String in red_boxes:
+		var distance: float = Saved.point(red_boxes[id].at).distance_to(body.position-Vector3.UP*Movement.HALF_HEIGHT)
+		if distance <= nearest:
+			nearest = distance
+			target = id
+	return target
+
+func take_red_box(id: String) -> void:
+	if world:
+		_take_red_box(SERVER,id)
+	elif net.state == net.State.CLIENT:
+		request_red_box.rpc_id(SERVER,id)
+
+@rpc("any_peer","call_remote","reliable")
+func request_red_box(id: String) -> void:
+	if world:
+		_take_red_box(multiplayer.get_remote_sender_id(),id)
+
+func _take_red_box(peer: int, id: String) -> void:
+	if not net._bodies.has(peer) or is_down(peer):
+		return
+	var feet := _position(peer)-Vector3.UP*Movement.HALF_HEIGHT
+	if not world.take_red_box(id,net._bodies[peer].stable_id,feet):
+		return
+	_log(net._bodies[peer].stable_id,"red_box_found",id,feet,{})
+	net._world.save("red box found")
+	_publish_red_boxes(str(net._bodies[peer].player_name),peer)
+
+## Testing tools only (F7 feel lab): drop a red box a couple of steps ahead.
+func testing_red_box() -> void:
+	if not Preferences.testing_enabled():
+		return
+	if world:
+		_testing_red_box(SERVER)
+	elif net.state == net.State.CLIENT:
+		request_testing_red_box.rpc_id(SERVER)
+
+@rpc("any_peer","call_remote","reliable")
+func request_testing_red_box() -> void:
+	if world:
+		_testing_red_box(multiplayer.get_remote_sender_id())
+
+func _testing_red_box(peer: int) -> void:
+	if not net._bodies.has(peer):
+		return
+	var yaw: float = net._motion[peer].yaw if peer!=SERVER and net._motion.has(peer) else net._bodies[peer].rotation.y
+	var ahead := Vector3(sin(yaw),0,cos(yaw))*-2.2
+	var spot := _position(peer)-Vector3.UP*Movement.HALF_HEIGHT+ahead
+	var id := world.drop_red_box(spot)
+	if id.is_empty():
+		return
+	_log(net._bodies[peer].stable_id,"red_box_dropped",id,spot,{"testing":true})
+	_publish_red_boxes()
+
+func _publish_red_boxes(finder := "", finder_peer := 0) -> void:
+	var visible := world.visible_red_boxes()
+	_draw_red_boxes(visible)
+	if not finder.is_empty():
+		red_box_found.emit(finder,finder_peer==SERVER)
+	for guest: int in net._links:
+		receive_red_boxes.rpc_id(guest,visible,finder,finder_peer==guest)
+
+@rpc("authority","call_remote","reliable")
+func receive_red_boxes(visible: Dictionary, finder: String, mine := false) -> void:
+	_draw_red_boxes(visible)
+	if not finder.is_empty():
+		red_box_found.emit(finder,mine)
+
+func _draw_red_boxes(visible: Dictionary) -> void:
+	if is_instance_valid(_red_root):
+		for node: Node3D in _red_root.get_children():
+			if not visible.has(str(node.name)) and not str(node.name).begins_with("Taken"):
+				# A little hop into the finder's hands, then it frees itself.
+				node.name = "Taken" + str(node.name)
+				node.taken()
+		for id: String in visible:
+			if not _red_root.has_node(id):
+				var box := RedBox.new()
+				box.name = id
+				_red_root.add_child(box)
+				box.global_position = Saved.point(visible[id].at)
+	red_boxes = visible
 
 ## F9 cycles light, light, heavy. The feel lab (F7) asks for one kind:
 ## "light", "heavy" or "down" (knocked down even with Can't be defeated on).

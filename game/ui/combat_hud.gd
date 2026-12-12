@@ -11,6 +11,8 @@ var progress := ProgressBar.new()
 var help := Label.new()
 var prompt := PanelContainer.new()
 var _flash_left := 0.0
+var toast := Label.new()
+var _toast_left := 0.0
 var _health_ink: StyleBoxFlat
 var _stamina_ink: StyleBoxFlat
 
@@ -42,6 +44,20 @@ func _ready() -> void:
 	health.modulate.a = 0.0
 	stamina.modulate.a = 0.0
 	NetTransport.combat.stamina_denied.connect(_flash)
+	NetTransport.combat.red_box_found.connect(_red_box_found)
+	# Big centred line for rare moments like a red box.
+	toast.top_level = true
+	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toast.offset_top = 120
+	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.add_theme_font_size_override("font_size",34)
+	toast.add_theme_color_override("font_color",Color("#ff6a55"))
+	toast.add_theme_color_override("font_outline_color",Color("#1b0d0b"))
+	toast.add_theme_constant_override("outline_size",8)
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.visible = false
+	add_child(toast)
 
 func _setup_bar(bar: ProgressBar, maximum: float, accessible: String) -> void:
 	var track := Style.box(Color("#1b2622ec"),Color("#796e54"),3)
@@ -60,6 +76,10 @@ func _flash() -> void:
 	_flash_left = float(Feel.get_value("vitals_hud","flash_seconds"))
 
 func _process(delta: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		toast.modulate.a = clampf(_toast_left/0.8,0.0,1.0)
+		toast.visible = _toast_left > 0.0
 	if not session:
 		return
 	var own = get_tree().get_first_node_in_group("local_player")
@@ -97,6 +117,8 @@ func _process(delta: float) -> void:
 		if friend!=0:
 			held = "help"
 			words = "Hold E to help up "+NetTransport._bodies[friend].player_name
+		elif not combat.nearby_red_box(own).is_empty():
+			words = "Press E to grab the red box!"
 		elif not combat.nearby_bag(own).is_empty():
 			words = "Press E to recover your satchel"
 		elif combat.nearby_stone(own)!="":
@@ -108,3 +130,9 @@ func _process(delta: float) -> void:
 	progress.visible = not held.is_empty() and combat.hold_elapsed>0.0
 	if progress.visible:
 		progress.value = combat.hold_elapsed/float(Feel.get_value("health",held+"_seconds"))
+
+func _red_box_found(finder: String, mine: bool) -> void:
+	toast.text = "Got a red box!" if mine else finder+" got the red box!"
+	toast.visible = true
+	toast.modulate.a = 1.0
+	_toast_left = 3.5

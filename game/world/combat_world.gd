@@ -10,9 +10,13 @@ var players := {}
 var carried := {}
 var satchels := {}
 var lit := {}
+## Red boxes waiting on the ground. Anyone may take one: first to reach it keeps it.
+var red_boxes := {}
+const RED_BOX := {"id":"red_box","kind":"red_box","count":1,"unique":true}
 
 func snapshot() -> Dictionary:
-	return {"lit":lit.duplicate(),"drop_collected":drop_collected,"players":players,"carried":carried,"satchels":satchels}
+	return {"lit":lit.duplicate(),"drop_collected":drop_collected,"players":players,"carried":carried,"satchels":satchels,"red_boxes":red_boxes}
+
 
 func restore(data: Dictionary) -> void:
 	drop_collected = data.get("drop_collected",false)
@@ -20,6 +24,7 @@ func restore(data: Dictionary) -> void:
 	carried = data.get("carried",{}).duplicate(true)
 	lit = data.get("lit",{}).duplicate()
 	satchels = data.get("satchels",{}).duplicate(true)
+	red_boxes = data.get("red_boxes",{}).duplicate(true)
 
 static func _number(value: Variant) -> bool:
 	return (value is float or value is int) and is_finite(value) and value >= 0
@@ -61,6 +66,13 @@ static func valid(data: Variant) -> bool:
 		if not id is String or not id.is_valid_hex_number(false) or id.begins_with("-") or id.begins_with("+"):
 			return false
 		if not bag is Dictionary or not bag.get("owner") is String or not _point_valid(bag.get("at")) or not _items_valid(bag.get("items")):
+			return false
+	# Older saves have no red boxes; that's fine.
+	var boxes: Variant = data.get("red_boxes",{})
+	if not boxes is Dictionary:
+		return false
+	for id: Variant in boxes:
+		if not id is String or not id.is_valid_hex_number(false) or not boxes[id] is Dictionary or not _point_valid(boxes[id].get("at")):
 			return false
 	return true
 
@@ -123,3 +135,31 @@ func visible_bags() -> Dictionary:
 		var bag: Dictionary = satchels[id]
 		result[id] = {"owner":bag.owner,"at":bag.at}
 	return result
+
+
+## Host only. Puts a red box on the ground at the spot; returns its id.
+func drop_red_box(at: Vector3) -> String:
+	if not at.is_finite():
+		return ""
+	var id := Crypto.new().generate_random_bytes(12).hex_encode()
+	red_boxes[id] = {"at":[at.x,at.y,at.z]}
+	return id
+
+## Host only. The first player in reach gets the whole box as one unopened red box.
+func take_red_box(id: String, owner: String, origin: Vector3) -> bool:
+	var box: Dictionary = red_boxes.get(id,{})
+	if box.is_empty() or owner.is_empty() or not origin.is_finite():
+		return false
+	if origin.distance_to(point(box.at)) > float(Feel.get_value("health","pickup_reach")):
+		return false
+	red_boxes.erase(id)
+	return add(owner,RED_BOX)
+
+func visible_red_boxes() -> Dictionary:
+	return red_boxes.duplicate(true)
+
+func red_boxes_held(owner: String) -> int:
+	for item: Dictionary in carried.get(owner,[]):
+		if item.get("kind")=="red_box":
+			return int(item.count)
+	return 0
