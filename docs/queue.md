@@ -35,6 +35,7 @@ Claude moves rows to **Done** when it merges.
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
 | C4b sword and shield, parry, lock-on (Stellar Blade feel) | Claude | (Claude writes it) |
+| Opening script from the first fade-in • read and revise one scene at a time | Claude with Nick | [Current script and Nick’s choices](concepts/hearth-market/opening-readthrough.md) |
 
 ## Done (newest first)
 
