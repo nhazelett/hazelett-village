@@ -26,12 +26,8 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 	for surface in view.mesh.get_surface_count():
 		var original := view.mesh.surface_get_material(surface) as StandardMaterial3D
 		if original.resource_name == "Hair":
-			var ink := ShaderMaterial.new()
-			ink.shader = preload("res://characters/parted.gdshader")
-			ink.set_shader_parameter("texture_map",original.albedo_texture)
-			ink.set_shader_parameter("color",hair)
-			ink.set_shader_parameter("style",0 if look.hair!="parted" else (1 if look.hat!="" else 2))
-			view.set_surface_override_material(surface,ink)
+			var style := 0 if look.hair!="parted" else (1 if look.hat!="" else 2)
+			view.set_surface_override_material(surface,_tint(original,hair,style))
 	for entry in CATALOG.data.pieces:
 		if entry.id != look.get(entry.kind,""):
 			continue
@@ -43,15 +39,34 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 		var rot: Array = entry.rotation_degrees
 		mount.rotation_degrees = Vector3(rot[0],rot[1],rot[2])
 		mount.scale = Vector3.ONE*float(entry.scale)
+		if entry.kind=="hair" and look.hat in ["hat_beanie","hat_bonnet","hat_newsboy","hat_trapper"]:
+			# Bulky curls extend past close-fitting caps even with the
+			# crown removed. Fit this mount only, leaving the GLB shared.
+			if entry.id=="hair_curls":
+				mount.scale *= Vector3(.72,1.,.81)
+			elif entry.id=="hair_wavy":
+				mount.scale.x *= .77
+			elif entry.id=="hair_tousled":
+				mount.scale *= Vector3(.92,1.,.87)
+			elif entry.id=="hair_bun" and look.hat=="hat_bonnet":
+				mount.scale *= Vector3(.84,1.,.68)
 		if entry.kind=="beard":
 			_fit_beard(mount,entry,view.skin,look)
 		mount.add_child(load(file).instantiate())
 		if entry.tint:
 			for part: MeshInstance3D in mount.find_children("*","MeshInstance3D",true,false):
 				for i in part.mesh.get_surface_count():
-					var mat := part.get_active_material(i).duplicate() as StandardMaterial3D
-					mat.albedo_color = beard if entry.kind=="beard" else hair
-					part.set_surface_override_material(i,mat)
+					var mat := part.get_active_material(i) as StandardMaterial3D
+					part.set_surface_override_material(i,_tint(mat,beard if entry.kind=="beard" else hair,2))
+
+
+static func _tint(source: StandardMaterial3D, dye: Color, style: int) -> ShaderMaterial:
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://characters/parted.gdshader")
+	ink.set_shader_parameter("texture_map",source.albedo_texture)
+	ink.set_shader_parameter("color",dye)
+	ink.set_shader_parameter("style",style)
+	return ink
 
 
 # Use the same face deformation as the player mesh. Map the artist's

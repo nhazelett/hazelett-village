@@ -206,7 +206,7 @@ func apply(u: float) -> void:
 		var shoulder := sk.find_bone(side+"UpperArm")
 		var joint := sk.get_bone_global_pose(shoulder)
 		var arc := .015 + broad*.45
-		joint.origin += pose.turn * Vector3(-arc if side=="Left" else arc,0,.075 + broad*.97 + body.belly*.055) * weight
+		joint.origin += pose.turn * Vector3(-arc if side=="Left" else arc,0,.075 + broad*.97 + body.belly*.055 + body.frame*.06) * weight
 		sk.set_bone_global_pose(shoulder,joint)
 	var head := sk.get_bone_global_pose(sk.find_bone("Head")) * Vector3(0,.09,0)
 	var forward: Vector3 = pose.turn * Vector3.BACK
