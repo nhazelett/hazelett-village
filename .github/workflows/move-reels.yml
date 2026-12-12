@@ -1,0 +1,44 @@
+name: A26 move reels
+on:
+  pull_request:
+    paths: ['game/world/data/combos.json','tests/network/sword_capture.gd','.github/workflows/move-reels.yml']
+permissions:
+  contents: read
+
+jobs:
+  fitting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Record front and side on the six bodies
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p frames game/tests/network
+          cp tests/network/sword_capture.{gd,tscn} game/tests/network/
+          python3 tools/install_godotsteam.py
+          if ! command -v ffmpeg; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          godot --headless --path game --import > frames/import.log 2>&1
+          export HV_SWORD_PLAY=1
+          for body in default tall_lean short_stout big_belly broad_strong slight_feminine; do
+            for angle in front side; do
+              export HV_SWORD_BODY="$body" HV_SWORD_ANGLE="$angle" HV_SWORD_SHOTS="$RUNNER_TEMP/$body-$angle"
+              timeout 210 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync --fixed-fps 30 --resolution 640x360 --path game res://tests/network/sword_capture.tscn 2>&1 | tee "frames/$body-$angle.log"
+              grep -q 'SWORD_CAPTURE done' "frames/$body-$angle.log"
+              ffmpeg -loglevel error -framerate 30 -i "$HV_SWORD_SHOTS/play_%04d.png" -pix_fmt yuv420p -preset fast "frames/$body-$angle.mp4"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: A26-reels
+          path: frames/
