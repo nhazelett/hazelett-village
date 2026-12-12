@@ -265,13 +265,14 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 
 
 func hold(item: Dictionary, at: float) -> void:
+	var returning := combo.has("_return") and playing
 	_lowering = false
 	_guard_anchor.clear()
 	combo = item
 	time = at
 	if body_travel and item.get("name") == "Shield block":
 		_raise_time = minf(at, 0.1)
-		time = at if item.has("_raised") else 0.0
+		time = at if returning or item.has("_raised") else 0.0
 	playing = false
 	frozen = true
 	active = true
@@ -315,6 +316,11 @@ func _process_modification_with_delta(delta: float) -> void:
 	elif playing:
 		time += delta * speed
 		if time >= length_of(combo):
+			if combo.has("_return"):
+				var final_pose: Dictionary = combo["_return"]
+				hold({"name": "Shield block", "_raised": true, "beats": [{"at": 0.08, "pose": final_pose}]}, 0.08)
+				apply(sample(combo, time))
+				return
 			apply(sample(combo, length_of(combo)))
 			stop()
 			return

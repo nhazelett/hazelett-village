@@ -11,7 +11,7 @@ Source [guide, 0:27](https://www.youtube.com/watch?v=Vi0D5fxrTho&t=27s). Times a
 | Light 4 | 30.56–30.66 | ~1.00 s gap, longer finish |
 | String | ~2.2 s first to fourth on the edit | Four contacts. No fifth observed. Use the shorter playtest target. |
 | Impact | At 29.57–29.66 the background upright shifts roughly 2 px horizontally in an 873 px player while the meter changes. No clear whole-screen hold. | Combined tracking and kick ~0.23% width. Isolated kick and actor freeze unknown. Start with 0.02 m light shake at 4 m and 0.033 s actor pause, both estimates. |
-| Guard and counter | 3:47.094–3:47.160 raised diagonal across torso, flash by 3:47.194 | Already raised for at least 67 ms. No separate shield, no visible press. Use our 80 ms raise and 100 ms release. |
+| Guard and counter | 3:47.094–3:47.160 raised diagonal across torso, flash by 3:47.194 | Also at 2:04.030–2:04.130 the arms turn across the torso over ~100 ms. Gold contact visible at 2:08.197. Already raised for at least 67 ms before the later flash. No separate shield, no visible press. Use our 80 ms raise and 100 ms release. |
 | Dodge and block cancels | Defensive chapter at 1:53 includes a held picture through 1:54.81. No input trace or earliest legal cancel observable. | Tune from contact, 0 ms light, 67 ms heavy. No claim of measured engine windows. |
 
 ## Studio priority

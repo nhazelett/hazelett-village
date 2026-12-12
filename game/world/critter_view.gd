@@ -256,11 +256,13 @@ func _process(delta: float) -> void:
 	var running := state in ["flee","chase"]
 	var moving := running or state in ["wander", "circle", "return"]
 	var reacting := _clock-_last_hit < _stagger
-	if not _animation or not _animation.has_animation(&"Hit"):
+	if state == "attack" or not _animation or not _animation.has_animation(&"Hit"):
 		var hit_age := _clock-_last_hit
 		var heavy := _stagger > float(Data.rules.behavior.light_stagger_seconds)
 		var angle: float = P.heavy_flinch_degrees if heavy else P.light_flinch_degrees
 		_visual.rotation.x = deg_to_rad(angle)*sin(PI*hit_age/_stagger) if reacting else 0.0
+	else:
+		_visual.rotation.x = 0.0
 	if _animation:
 		_start_pending()
 		if state != "attack" and not _pending_clip.is_empty():

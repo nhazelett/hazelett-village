@@ -484,6 +484,8 @@ func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> void:
 			_block_until = -INF
 		elif now >= _parry_pose_until and not $Settler.combo.frozen:
 			_hold_block()
+		elif sword.weapon == "sword":
+			$Settler.arm(SwordPlay.number("armed_seconds", 5.0), sword.weapon)
 		return
 	if _guarding:
 		_set_guard(false, false)
@@ -658,10 +660,7 @@ func _hold_block() -> void:
 	if SwordPlay.stats(block_move).has("swing"):
 		$Settler.play_weapon_swing(str(SwordPlay.stats(block_move).swing), 0.2, 0.5)
 	else:
-		var item := SwordPlay.combo_for(block_move).duplicate()
-		if _parry_pose_until > 0.0:
-			item["_raised"] = true
-			_parry_pose_until = 0.0
+		var item := SwordPlay.combo_for(block_move)
 		var beats: Array = item.get("beats", [])
 		if beats.is_empty():
 			return
@@ -675,7 +674,7 @@ func _on_guard(kind: String) -> void:
 	match kind:
 		"parried":
 			sword.open_window("parry", _clock)
-			if sword.weapon == "sword" and not sword.busy(_clock) and dodging == &"":
+			if _guarding and sword.weapon == "sword" and not sword.busy(_clock) and dodging == &"":
 				_shield_punch()
 			$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
 			orbit.shake(float(SwordPlay.rules().get("shake", {}).get("parry", 0.1)))
