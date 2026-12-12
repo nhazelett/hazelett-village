@@ -10,6 +10,7 @@ var selection := 1
 var name_field := LineEdit.new()
 var frame := PanelContainer.new()
 var card := VBoxContainer.new()
+var controls := preload("res://ui/controls_page.gd").new()
 var settings := VBoxContainer.new()
 var heading := Label.new()
 var swatches := []
@@ -52,11 +53,13 @@ func _ready() -> void:
 	heading.add_theme_font_size_override("font_size",40)
 	heading.modulate = Style.GOLD
 	column.add_child(heading)
-	for content in [card,settings]:
+	for content in [card,settings,controls]:
 		column.add_child(content)
 		content.add_theme_constant_override("separation",9)
 	_make_card()
 	_make_settings()
+	controls.hide()
+	controls.back_requested.connect(open_settings)
 	resized.connect(_layout)
 	hide()
 
@@ -142,6 +145,7 @@ func _select(shade: int) -> void:
 		node.text = "✓" if i+1==selection else ""
 
 func open_card(shade: int,from_settings := false) -> void:
+	controls.hide()
 	_original_name = name_field.text
 	_return_to_settings = from_settings
 	page = "card"
@@ -168,7 +172,19 @@ func _save_card() -> void:
 	else:
 		close_panel()
 
+func open_controls() -> void:
+	page = "controls"
+	heading.text = "Controls"
+	card.hide()
+	settings.hide()
+	controls.refresh()
+	controls.show()
+	show()
+	_layout()
+	controls.get_child(1).get_child(0).grab_focus()
+
 func _make_settings() -> void:
+	button(settings,"Controls",open_controls)
 	button(settings,"Edit player card",func(): open_card(Preferences.requested_color if Preferences.requested_color > 0 else SessionLog.arguments.instance,true))
 	for item in [["sensitivity","Mouse sensitivity"],["invert_y","Invert mouse Y"],["master","Master volume"],
 			["music","Music"],["effects","Effects"],["fullscreen","Fullscreen"],["hint","Show controls hint"]]:
@@ -236,6 +252,7 @@ func _change(key: String,value: Variant) -> void:
 		Preferences.set_option(key,value)
 
 func open_settings() -> void:
+	controls.hide()
 	page = "settings"
 	heading.text = "Settings"
 	card.hide()
@@ -257,6 +274,12 @@ func open_settings() -> void:
 	settings.get_child(0).grab_focus()
 
 func back() -> void:
+	if page=="controls":
+		if controls.listening!="":
+			controls.refresh()
+		else:
+			open_settings()
+		return
 	if page=="card":
 		name_field.text = _original_name
 	if page=="card" and _return_to_settings:

@@ -2,6 +2,7 @@ extends Node
 ## Device preferences. Each local copy uses its own file, and Steam cards are per account.
 signal changed(option: String)
 const DEFAULTS := {"sensitivity":1.0,"invert_y":false,"master":1.0,"music":.72,"effects":.85,"fullscreen":false,"hint":true,"testing_unlocked":false,"invulnerable":false}
+const Keys = preload("res://ui/bindings.gd")
 var config := ConfigFile.new()
 var path := ""
 var values := DEFAULTS.duplicate()
@@ -16,6 +17,7 @@ func load_file(filename: String) -> void:
 	path = filename
 	config = ConfigFile.new()
 	config.load(path)
+	Keys.load_for(config,"local")
 	for key: String in DEFAULTS:
 		values[key] = normalized(key,config.get_value("settings",key,DEFAULTS[key]))
 
@@ -57,6 +59,7 @@ func apply() -> void:
 
 func load_card(identity: String) -> Dictionary:
 	card_key = "card-"+identity
+	Keys.load_for(config,card_key)
 	requested_color = int(config.get_value(card_key,"color",0))
 	return {"name":str(config.get_value(card_key,"name","")),"color":requested_color,"ready":bool(config.get_value(card_key,"ready",false))}
 
