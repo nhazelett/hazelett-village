@@ -273,3 +273,42 @@ func test_lock_on_and_tap_shift_dodge() -> void:
 	await _frames(body, 1)
 	assert_false(body.lock.locked(), "Ctrl again lets go")
 	_release_all()
+
+
+func test_buffered_four_contacts_in_order_before_replacement() -> void:
+	var s := SwordPlay.new()
+	var now := 0.0
+	s.begin("Sword light 1", now)
+	for i in 4:
+		assert_eq(s.current, "Sword light %d" % (i + 1))
+		if i < 3:
+			assert_eq(_click(s, now + 0.01), "")
+		var hit := s.started + float(s.combo.beats[1].at)
+		assert_false(s.can_cancel(hit - 0.001))
+		assert_eq(s.due_hits(hit), [1])
+		assert_true(s.due_hits(hit).is_empty())
+		assert_true(s.can_cancel(hit))
+		now = hit
+		s.tick(now)
+	assert_lt(now + 3.0 * float(SwordPlay.rules().hitstop.light), 1.5)
+
+
+func test_heavy_and_recorded_cancel_windows() -> void:
+	var s := SwordPlay.new()
+	s.begin("Sword heavy", 0.0)
+	assert_false(s.can_cancel(0.42))
+	assert_true(s.can_cancel(0.50))
+	s.combo = ComboPose.tidy(s.combo)
+	s.combo["cancel_after"] = 0.61
+	assert_false(s.can_cancel(0.60))
+	assert_true(s.can_cancel(0.61))
+
+
+func test_shield_pulse_starts_and_returns_in_cover() -> void:
+	var pulse := SwordPlay.punch()
+	var peak := float(pulse.beats[0].at)
+	for at in [0.0, ComboPose.length_of(pulse)]:
+		var pose := ComboPose.sample(pulse, at)
+		assert_almost_eq(float(pose.cover), 1.0, 0.001)
+		assert_almost_eq(float(pose.press), 0.0, 0.001)
+	assert_almost_eq(float(ComboPose.sample(pulse, peak).press), 1.0, 0.001)

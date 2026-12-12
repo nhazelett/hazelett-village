@@ -21,7 +21,7 @@
   "stone_axe": {"model": "res://art/meshy/tools/felling_axe.glb", "length": 0.8, "head": -1, "grip": 0.07, "turn": [0, 0, 0]},
   "stone_pick": {"model": "res://art/meshy/tools/iron_pick.glb", "length": 0.82, "head": -1, "grip": 0.07, "turn": [0, 0, 0]},
   "sword": {"model": "res://art/meshy/weapons/sword_l1.glb", "axis": "y", "length": 0.95, "head": -1, "grip": 0.15, "turn": [0, 0, 0]},
-  "shield": {"model": "res://art/meshy/weapons/shield.glb", "bone": "LeftLowerArm", "size": 0.58, "offset": [0.06, 0.14, 0.0], "turn": [0, 90, 0]},
+  "shield": {"model": "res://art/meshy/weapons/shield.glb", "bone": "LeftLowerArm", "size": 0.58, "offset": [0, 0.316, -0.099], "turn": [-52, 180, 0]},
   "hammer": {"model": "res://art/meshy/weapons/hammer_l1.glb", "axis": "y", "length": 1.3, "head": 1, "grip": 0.1, "turn": [0, 0, 0]}
  },
  "swings": {

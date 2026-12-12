@@ -268,10 +268,17 @@ func _online_notice(message: String) -> void:
 		notice.text = message
 
 
+var garden: Node3D
+var shown_food := 0
+
 func _enter_world() -> void:
 	gear_rack.show()
 	_end_title()
 	_entered_id = ""
+	if is_instance_valid(garden):
+		garden.queue_free()
+	garden = preload("res://world/farm_view.gd").new()
+	$World.add_child(garden)
 	$World/Floor.refresh()
 	$World/Objects.display(NetTransport.registry, NetTransport.gathering)
 	%PickupHint.hide()
@@ -306,6 +313,9 @@ func _gathered(event: Dictionary) -> void:
 func _show_stockpile() -> void:
 	var pile := NetTransport.gathering.stockpile
 	%Stockpile.text = "Village stockpile   Wood %d   Stone %d" % [pile.wood, pile.stone]
+	shown_food = int(pile.get("food",0))
+	if shown_food>0:
+		%Stockpile.text += "   Food %d"%shown_food
 	$World/Objects.show_stockpile(pile)
 
 
@@ -332,6 +342,13 @@ func _process(_delta: float) -> void:
 		$World/Objects.set_target(body.gather_target)
 		var target: Dictionary = NetTransport.registry.objects.get(body.gather_target, {})
 		var pickup_text: String = PICKUP_HINTS.get(target.get("kind", ""), "")
+		if shown_food!=int(NetTransport.gathering.stockpile.get("food",0)):
+			_show_stockpile()
+		if garden:
+			garden.update_view(body)
+			body.garden_view = garden
+			if garden.prompt!="":
+				pickup_text = garden.prompt
 		if evening_view and NetTransport.nearby_speaker(body.position) != "":
 			pickup_text = ""
 		if %PickupHint.text != pickup_text:
@@ -442,6 +459,10 @@ func _input(event: InputEvent) -> void:
 				_update_mouse()
 				get_viewport().set_input_as_handled()
 				return
+		if garden and garden.prompt.contains("Wheel") and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			garden.choice = posmod(garden.choice+(1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1),maxi(1,NetTransport.seed_choices.size()))
+			get_viewport().set_input_as_handled()
+			return
 		if own and _combat_input(event,own):
 			get_viewport().set_input_as_handled()
 			return

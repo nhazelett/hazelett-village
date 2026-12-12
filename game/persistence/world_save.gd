@@ -9,7 +9,7 @@ const Evening = preload("res://world/evening/first_evening.gd")
 const CombatWorld = preload("res://world/combat_world.gd")
 const CritterSave = preload("res://world/critter_save.gd")
 const Gear = preload("res://world/gear.gd")
-const VERSION := 16
+const VERSION := 18
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -83,10 +83,15 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 		document.combat = CombatWorld.new().snapshot()
 	if from_version < 15:
 		document.critters = {}
-	if from_version < 16 and document.get("players") is Dictionary:
+	if from_version<16 and document.get("combat") is Dictionary:
+		document.combat.lit = {}
+	if from_version<17 and document.get("gathering") is Dictionary and not document.gathering.has("farm"):
+		document.gathering.farm = {"plots":{},"picked":{}}
+	if from_version < 18 and document.get("players") is Dictionary:
 		for player in document.players.values():
 			if player is Dictionary:
-				player.gear = Gear.starter()
+				if not player.has("gear"):
+					player.gear = Gear.starter()
 	document["schema_version"] = VERSION
 	return document
 

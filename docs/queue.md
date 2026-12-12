@@ -28,17 +28,18 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
-| A26 Sword moves: make every move look great in Combo Studio, on the P1 lineup bodies (Astra; after P1a) | Codex | [A26-sword-moves.md](tasks/A26-sword-moves.md) |
 | P1d "Make your settler" scene: dusk porch, lantern, live back-view mirror (Nick's concept) | Codex | [P1d-creator-scene.md](tasks/P1d-creator-scene.md) |
-| F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
-| W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
-| S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
 | A28 Hammer moves: make the six hammer swings look heavy and great on the lineup bodies (after A26) | Codex | [A28-hammer-moves.md](tasks/A28-hammer-moves.md) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| G1 Gear rack and weapon mastery: pick one weapon at the Hearth rack per outing, 30 mastery levels (no bonuses yet), keys 1/2 testing only (save schema 18) | v0.6.28 | #121 |
+| A26 + A29 Sword moves and combat speed: 4-hit light string ~0.9 s, input buffer, early dodge/block cancels, step-in, steady shield guard (0.08 s), parry punch | v0.6.27 | #112 |
+| S1 Controls page: see and change every key in Settings (F6-F12 reserved for testing tools) | v0.6.26 | #115 |
+| F1 First crops: plant in existing beds, harvest next day, 24 wild forage bushes out in the meadow (save schema 17) | v0.6.25 | #113 |
+| W3 Waystones: light the Whisperwood waystone, respawn near where you fell | v0.6.24 | #114 |
 | C4f Combo Studio timing: record swing/heavy/spell from the real buttons, Tap it, timeline with cancel window, timing sheet for Chat | v0.6.23 | #120 |
 | C4e Red box: Nick's pick of the wooden chest, small turning glowing box on the ground, first to grab keeps it (testing drop in F7) | v0.6.22 | #119 |
 | C4d Forge bench (F12): hold any sword tier or a mixed-parts sword (testing tool before the Blacksmith) | v0.6.20 | #117 |
