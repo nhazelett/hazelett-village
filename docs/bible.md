@@ -85,6 +85,13 @@ Combat must be beautiful and exciting, and look different every time.
 - **Hammers** are big two-handed weapons. They're slower but hit harder, they hit several enemies in one swing, and they can stun.
 - **Shields** already exist with the sword (block and parry). New shield models are just more looks, so they're a lower priority than new weapon types.
 
+**Smithing: take swords apart, build your own (Nick, 2026-12-12).** A found sword can be kept whole or taken apart at the Blacksmith. Taking it apart destroys the sword but adds its blade, guard, grip and pommel to your parts. Then you can forge your own sword from any mix of parts.
+
+- Each part does something you can feel: the blade sets damage and reach, the guard sets the parry/block window, the grip sets swing speed and stamina, and the pommel adds one small perk.
+- Part strength comes from the sword it came from (its tier). Better materials from deeper runs upgrade parts.
+- A forged sword carries a "Made by [player]" tag. The smith job levels by forging and taking swords apart.
+- Red box swords can be taken apart too, so you choose: keep the unique sword, or harvest its parts.
+
 **Red boxes.** A glowing red chest that holds a rare, unique item. It's the hunt the family stays up all night for, and you should get to shout "Got a red box!"
 
 - **It's a race.** One box drops in the world, and the first player to grab it keeps it. No shared copies. Racing for it is the fun.
