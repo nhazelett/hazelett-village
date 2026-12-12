@@ -4,7 +4,7 @@ The study opens in a separate scene with a new in-memory registry, no saved clai
 
 ## Try it
 
-Extract **Hazelett-Village-Windows-x64**. Double-click **Market Walk.bat** beside the normal launchers. It starts the same **Hazelett Village.exe** with the optional `--market-walk` flag. Direct launches open the usual title screen. Press **Enter** to unveil the plan. Walk with **WASD** and look with the mouse. **M** toggles the overlook, **L** switches the light, **R** returns to the fire, **Esc** exits. Everything resets when the preview closes.
+Extract **Village-Walk-Preview-x64.zip** into its own folder. The preview ZIP has a distinct name so Update Game skips it. Double-click **Market Walk.bat** beside the normal launchers. It starts the same **Hazelett Village.exe** with the optional `--market-walk` flag. Direct launches open the usual title screen. Press **Enter** to unveil the plan. Walk with **WASD** and look with the mouse. **M** toggles the overlook, **L** switches the light, **R** returns to the fire, **Esc** exits. Everything resets when the preview closes.
 
 Walk south along the lanterns to the request board. Six storefronts face inward in three pairs. Town Hall frames the far end. Follow the side lanes to the first twelve cottages and a well. Turn around at dusk and look for the fire. The block figures and wagon show scale. The shops and houses have no interiors or gameplay.
 

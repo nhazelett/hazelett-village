@@ -65,9 +65,11 @@ jobs:
           grep -Fq 'studies/market/walk.gdc' logs/export.log
           test -s 'build/Market Walk.bat'
           test "$(find build -iname '*.exe' -type f | wc -l)" -eq 1
+      # Update Game scans Downloads for Hazelett-Village-Windows-x64*.zip.
+      # Keep the study archive out of that list. The export inside stays standard.
       - uses: actions/upload-artifact@v4
         with:
-          name: Hazelett-Village-Windows-x64
+          name: Village-Walk-Preview-x64
           path: build/
       - uses: actions/upload-artifact@v4
         if: always()
@@ -84,7 +86,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Hazelett-Village-Windows-x64
+          name: Village-Walk-Preview-x64
       - shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
