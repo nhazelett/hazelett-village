@@ -1,0 +1,126 @@
+"""Record a real first fire, then share it across four processes and a host restart."""
+import argparse
+import json
+from pathlib import Path
+import time
+
+from verify_mayor_family import Family
+
+
+def observe(family, **fields):
+    return [report["extra"] for report in family.step("smoke", **fields)]
+
+
+def wait_for(family, predicate):
+    deadline = time.monotonic() + 12
+    while True:
+        views = observe(family)
+        if predicate(views):
+            return views
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"Smoke memories did not converge: {views}")
+        time.sleep(.10)
+
+
+def catalog(family, expected):
+    def ready(views):
+        host = views[0]["catalog"]
+        return (sorted(row["id"] for row in host) == sorted(expected)
+                and all(v["players"] == len(views) and v["catalog"] == host for v in views))
+    return wait_for(family, ready)[0]["catalog"]
+
+
+def gather_at_fire(family):
+    spots = [[0, -3.3], [-2.8, 2], [2.6, 2], [1.3, 3.5]]
+    family.step("move", targets={f"local-{i+1}": spots[i] for i in range(len(family.procs))})
+    wait_for(family, lambda v: max(v[0]["distances"].values()) < 4.5)
+
+
+def watch(family, seat, clip_id):
+    before = observe(family)[0]["world"]
+    observe(family, seat=seat, watch=clip_id)
+    views = wait_for(family, lambda v: v[seat-1]["received"].get("id") == clip_id)
+    result = views[seat-1]["received"]
+    assert views[0]["world"] == before, (before, views[0]["world"])
+    assert result["actors"] >= 3 and result["frames"] > 1, result
+    if clip_id == "embers":
+        assert result["moments"] == ["embers"], result
+    return result
+
+
+def run(family):
+    family.root.mkdir(parents=True)
+    family.round("fire")
+    # Accept Bramble's ten-log request before the other two woodcutters arrive.
+    x, z = observe(family)[0]["bramble"]
+    family.step("move", targets={"local-1": [x, z+1.1]})
+    family.step("talk", targets={"local-1": "bramble"})
+    wait_for(family, lambda v: v[0]["world"]["stage"] == 0)
+    family.start(2)
+    family.start(3)
+    catalog(family, [])
+    trees = family.step("forest_targets", wild=False, count=3)[0]["extra"]
+    family.step("move", targets={who: tree["position"] for who, tree in trees.items()})
+    family.step("chop", ids={who: tree["id"] for who, tree in trees.items()})
+    catalog(family, ["embers"])
+    state = observe(family)[0]
+    assert "bright_fire" in state["world"]["flags"] and state["world"]["stockpile"]["wood"] >= 10, state
+    assert state["distances"]["local-2"] > 5, state
+    observe(family, seat=2, watch="embers")
+    denied = wait_for(family, lambda v: v[1]["message"])
+    assert not denied[1]["received"], denied[1]
+    print("First fire captured from gathering, away-from-Hearth request refused", flush=True)
+
+    gather_at_fire(family)
+    observe(family, seat=2)
+    ids = ["embers", "manual-1"]
+    rows = catalog(family, ids)
+    assert any(row["recording"] for row in rows), rows
+    partial = watch(family, 3, "manual-1")
+    assert partial["moved"] > 5, partial
+    family.start(4)
+    catalog(family, ids)
+    gather_at_fire(family)
+    watch(family, 4, "embers")
+    # Stop before the manual post-roll expires. The host must finalize it.
+    assert any(row["recording"] for row in catalog(family, ids))
+    family.stop()
+
+    family.round("return")
+    for seat in (2, 3, 4):
+        family.start(seat)
+    rows = catalog(family, ids)
+    assert all(not row["recording"] for row in rows), rows
+    gather_at_fire(family)
+    assert observe(family)[0]["world"] == state["world"]
+    memories = [watch(family, 1, "embers")]
+    next_request = observe(family)[0]["clock"] + .5
+    memories.extend(watch(family, seat, "embers") for seat in (2, 3, 4))
+    assert len({m["digest"] for m in memories}) == 1, memories
+    wait_for(family, lambda v: v[0]["clock"] >= next_request)
+    assert watch(family, 1, "manual-1")["frames"] > partial["frames"]
+    family.stop()
+    log = next(family.profile.rglob("events.jsonl"))
+    events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert sum(e["verb"] == "mission_completed" and e["target"] == "embers" for e in events) == 1
+    for verb in ("memory_marked", "memory_saved"):
+        assert sorted(e["target"] for e in events if e["verb"] == verb) == ids
+    assert sum(e["verb"] == "memory_opened" for e in events) == 7
+    print("PASS Smoke Memories: guest capture, late join, interrupted tail, identical four-player "
+          "playback data and no repeated mission or rewards", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--godot", default="godot")
+    parser.add_argument("--project", type=Path, default=Path("game"))
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    group = Family(args.godot, args.project.resolve(), args.output.resolve(), 4)
+    try:
+        run(group)
+    finally:
+        for proc in group.procs:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()

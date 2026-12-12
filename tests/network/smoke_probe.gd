@@ -1,0 +1,57 @@
+extends RefCounted
+## Exercise the same memory requests and responses as the Hearth menu.
+var received := {}
+var message := ""
+
+
+func _init() -> void:
+	NetTransport.memories.clip_ready.connect(_clip)
+	NetTransport.memories.notice.connect(_notice)
+
+
+func _notice(words: String) -> void:
+	message = words
+
+
+func _clip(clip: Dictionary) -> void:
+	var first := {}
+	var moved := 0.0
+	for frame: Array in clip.frames:
+		for person: String in frame[1]:
+			var pose: Array = frame[1][person]
+			var point := Vector3(pose[0], pose[1], pose[2])
+			if not first.has(person):
+				first[person] = point
+			moved = maxf(moved, point.distance_to(first[person]))
+	var moments := []
+	for event: Dictionary in clip.events:
+		if event.verb == "mission_completed":
+			moments.append(event.target)
+	received = {"id":clip.id, "moved":moved, "actors":first.size(), "moments":moments,
+		"frames":clip.frames.size(), "digest":JSON.stringify(clip).sha256_text()}
+
+
+func run(command: Dictionary, seat: int) -> Dictionary:
+	var memories = NetTransport.memories
+	if seat == command.get("seat", 0):
+		received = {}
+		message = ""
+		if command.has("watch"):
+			memories.watch(command.watch)
+		else:
+			memories.keep()
+	var state := {"catalog":memories.catalog, "received":received, "message":message,
+		"players":NetTransport._bodies.size()}
+	if seat == 1:
+		state.clock = NetTransport.gathering.play_seconds
+		var distances := {}
+		for peer: int in NetTransport._bodies:
+			var player = NetTransport._bodies[peer]
+			var at: Vector3 = player.position if peer == 1 else NetTransport._motion[peer].position
+			distances[player.stable_id] = at.length()
+		state.distances = distances
+		var story: Dictionary = NetTransport.evening.data
+		state.bramble = NetTransport.evening.position_of("bramble")
+		state.world = {"stage":story.index, "flags":story.flags, "items":story.family_items,
+			"stockpile":NetTransport.gathering.stockpile, "edits":NetTransport.registry.changes.size()}
+	return state

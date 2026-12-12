@@ -20,6 +20,7 @@ const Styling = preload("res://ui/village_theme.gd")
 const TitleClearing = preload("res://ui/title_clearing.gd")
 var title_camera: Camera3D
 @onready var panels = $Overlay/FrontPanels
+var album := preload("res://memories/smoke_album.gd").new()
 var combat_hud := preload("res://ui/combat_hud.gd").new()
 var hint := preload("res://ui/controls_hint.gd").new()
 var identity_label := Label.new()
@@ -42,6 +43,8 @@ var _testing_notice_serial := 0
 
 
 func _ready() -> void:
+	add_child(album)
+	album.setup(self)
 	add_child(construction)
 	add_child(feel_lab)
 	feel_lab.visibility_changed_by_user.connect(func(_open): _update_mouse())
@@ -384,6 +387,7 @@ func _close_room(look: Dictionary) -> void:
 
 
 func _show_menu(message: String) -> void:
+	album.close()
 	_close_room({})
 	feel_lab.visible = false
 	combo_studio.toggle(false)
@@ -422,6 +426,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and typing(get_viewport()):
 		# A text box (F8 report, chat, names) owns the keyboard: letters like
 		# T (tracker) and B (build) must reach it, not the game (Nick 2026-12-11).
+		return
+	if album.handle(event):
 		return
 	if is_instance_valid(fitting_room):
 		if event.is_action_pressed("ui_cancel"):
@@ -536,7 +542,7 @@ func _release_mouse() -> void:
 
 
 func _update_mouse() -> void:
-	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and get_window().has_focus():
+	if not album.opened and $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()
