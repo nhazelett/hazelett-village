@@ -18,7 +18,7 @@ jobs:
           run-id: 49024580585
       - name: Verify review copy and extract media
         env:
-          MEDIA: screens
+          MEDIA: movie
         run: |
           python3 - <<'PY'
           import hashlib, base64, os, pathlib
