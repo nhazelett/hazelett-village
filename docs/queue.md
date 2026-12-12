@@ -31,6 +31,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
+| P1d "Make your settler" scene: dusk porch, lantern, live back-view mirror (Nick's concept) | Codex | [P1d-creator-scene.md](tasks/P1d-creator-scene.md) |
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |

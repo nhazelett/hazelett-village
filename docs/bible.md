@@ -82,7 +82,7 @@ Combat must be beautiful and exciting, and look different every time.
 ## Players and characters
 
 - **Group size:** up to 8 players (6 minimum), the whole weekly group. Small co-op, never massive. The host should be the strongest PC with decent internet. Everyone has an NZXT Player One gaming PC and a Steam account.
-- **Character creator ("Make your settler"):** lots of customization, in the low-poly style.
+- **Character creator ("Make your settler"):** lots of customization, in the low-poly style. Look (Nick, 2026-12-11, concept docs/concepts/character-creator.png): a dusk porch at the edge of the village with a lantern, trail signposts and mountains, a wood-and-parchment side panel, and a standing mirror that shows your back while you choose.
   - Colors for skin, hair, eyes and each piece of clothing, separately.
   - Swappable parts: heads, hairstyles, beards, hats, tops, pants, boots, cloaks, belts, accessories.
   - Height and build sliders.
