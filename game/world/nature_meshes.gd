@@ -9,8 +9,11 @@ const PINES := [
 	{"path":"res://art/meshy/nature/forest_young_fir.glb", "height":6.4, "tint":Color(.78,.84,.74)},
 ]
 const ROCKS := [
-	{"path":"res://art/meshy/nature/rock_granite.glb", "width":2.0, "tint":Color(.74,.74,.78)},
+	# Nick 2026-12-11: the smooth round granite dome read as a big ugly blob;
+	# replaced by two craggy mossy rocks. The mossy slate stays (he likes it).
+	{"path":"res://art/meshy/nature/rock_crag.glb", "width":2.1, "tint":Color(.9,.9,.88)},
 	{"path":"res://art/meshy/nature/rock_slate.glb", "width":2.3, "tint":Color(.92,.92,.9)},
+	{"path":"res://art/meshy/nature/rock_stack.glb", "width":2.2, "tint":Color(.9,.9,.9)},
 ]
 const BUSH := {"path":"res://art/meshy/nature/bush_wild.glb", "width":1.25, "tint":Color(.86,.88,.8)}
 ## Below this height (meters, before the per-tree scale) a pine is trunk: the

@@ -5,9 +5,9 @@ Each model is one mesh with one baked color texture (meshy-7 texture). Source re
 
 | File | What | Triangles | Rig | Meshy task |
 |---|---|---|---|---|
-| characters/bramble.glb | Old Bramble, banjo player | 8,374 | Mixamo humanoid, 28 joints, no clips | rig 01a25dde-5040-7353-9efb-9eb31a4afe2e (model 01a25ddb-e1de-7400-9a3a-859997946392) |
-| characters/clem.glb | Clem Dooley, fiddler | 8,498 | Mixamo humanoid, 28 joints, no clips | rig 01a25dde-54b6-73b1-a6f6-a2dd8dad765d (model 01a25ddb-d41c-7598-94f9-fb15cd4ce54b) |
-| characters/mayor.glb | Mayor Barnaby Hale | 8,126 | Mixamo humanoid, 28 joints, no clips | rig 01a25dde-5ae1-7332-8e53-fb673b2ed008 (model 01a25ddb-db4f-755c-9512-b460adb17adf) |
+| characters/bramble.glb | Old Bramble, banjo player | 8,374 | Mixamo humanoid with fingers (66 joints, mixamo_fingers.tres), no clips | rig 01a26725-18e7-77d6-aa8b-a674c13f6a20 (old 28-joint rig 01a25dde-5040-7353-9efb-9eb31a4afe2e) (model 01a25ddb-e1de-7400-9a3a-859997946392) |
+| characters/clem.glb | Clem Dooley, fiddler | 8,498 | Mixamo humanoid with fingers (66 joints, mixamo_fingers.tres), no clips | rig 01a26725-1c1f-773a-9462-3d2539e06fa4 (old 01a25dde-54b6-73b1-a6f6-a2dd8dad765d) (model 01a25ddb-d41c-7598-94f9-fb15cd4ce54b) |
+| characters/mayor.glb | Mayor Barnaby Hale | 8,126 | Mixamo humanoid with fingers (72 joints, mixamo_fingers.tres), no clips | rig 01a26725-14f8-75a7-8539-1f90564aaaa8 (old 01a25dde-5ae1-7332-8e53-fb673b2ed008) (model 01a25ddb-db4f-755c-9512-b460adb17adf) |
 | characters/ox.glb | Wagon ox | 6,034 | Meshy quadruped, 39 joints, `Walking` clip | rig 01a25de3-06aa-72ac-ab2b-d9673b28550b (model 01a25de1-b15d-76ab-a147-015b2586798e) |
 | props/banjo.glb | Bramble's banjo | 1,968 | none | 01a25ddd-6185-7724-b0a6-bc236c3f57ae |
 | props/fiddle.glb | Clem's fiddle (no bow; make a simple bow in code) | 2,584 | none | 01a25de0-6438-7156-9a77-3288a5441be0 |
@@ -240,6 +240,8 @@ The painted forest that replaced the blocky procedural pines and boulders. Baked
 | nature/forest_young_fir.glb | Young bushy fir (pine variant 2) | meshy-t2.5 5k, 1k JPEG | 01a2618a-eacc-76ea-b3a9-408c139f252b |
 | nature/rock_granite.glb | Rounded granite boulder with moss and lichen | meshy-t2 2k, 1k JPEG | 01a2618a-efaa-71b2-b719-eab20b28513b |
 | nature/rock_slate.glb | Flat layered slate rock with thick moss | meshy-t2 2.5k, 1k JPEG | 01a2618a-f4cb-7459-8cab-3ca272d71298 |
+| nature/rock_crag.glb | Angular mossy granite crag with lichen and ferns (replaces the round granite in play, Nick 2026-12-11) | meshy-t2 2.5k, 1k JPEG | 01a267b2-cac8-7755-9cd6-f223ac1ba7a7 (image 01a267af-dae1-758e-a6db-46120017967e) |
+| nature/rock_stack.glb | Mossy stack of leaning fieldstones with ferns | meshy-t2 2.5k, 1k JPEG | 01a267b2-ce5e-713f-a698-3b4aa6986147 (image 01a267af-e214-732f-8350-1306e5e098a6) |
 | nature/bush_wild.glb | Round wild shrub with small white flowers | meshy-t2 1.5k, 1k JPEG | 01a2618a-f97c-735f-aa1a-16a2a5788c65 |
 
 ## Lantern posts, sacks and enemy variants (v0.5.6, 2026-12-10)
@@ -281,3 +283,12 @@ Reference picture (nano-banana-2) -> image_to_3d meshy-t2.5 + meshy-n1 texture -
 | animals/deer.glb (doe) | 1.6 m | 01a26534-9b08-73fe-9dd8-a9bab74d72d7 | 01a26535-725f-7597-8c80-c93ce2c843d3 | Idle 1091, Walk 1094, Run 1093, Graze 1110, Alert 1064, Die 1250 |
 | animals/stag.glb | 2.2 m (antlers) | 01a26534-9e79-70b2-b199-33eff426951b | 01a26535-7555-731d-84fa-851d2894d5a7 | as the doe |
 | animals/boar.glb | 0.95 m | 01a26534-a365-74f3-9e43-96a8d47c7c7b | 01a26535-78ac-74cc-ba61-6bf19ace38be | Idle 1251, Walk 1259, Run 1257, Graze 1151, Alert 1249, Attack 1192, Charge 1196, Die 1250 |
+
+### W1 foe moves (Claude, 2026-12-11)
+
+Both Mossback looks were re-rigged with Meshy's quadruped rig and given library clips, merged into one GLB each (back-to-back parts concatenated, root x/z pinned on Attack, AttackHeavy and Die so the body stays on its collider). Contact times live in `critters.json` `clip_contact`; the view lines each clip's hit up with the host's impact. Thornlings stay unrigged and move in code (`critters.json` `hop`).
+
+| File | Rig | Clips (Meshy quadruped action ids) |
+| --- | --- | --- |
+| creatures/mossback.glb | 01a26705-d09d-75b3-bfb6-dd0e1dcc62ff | Idle 1253, Walk 1259, Run 1257, Attack 1196 (quick lunge), AttackHeavy 1192 (big pounce slam), Die 1250, Alert 1249 |
+| creatures/mossback_bare.glb | 01a26705-d41b-7138-8675-d1895abca95c | same |

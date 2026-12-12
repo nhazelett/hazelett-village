@@ -9,6 +9,7 @@ const Movement = preload("res://world/movement.gd")
 const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
 const TwoHandSwing = preload("res://world/two_hand_swing.gd")
+const ComboPose = preload("res://world/combo_pose.gd")
 const TWO_HAND := &"two_hand" # feel.json clips.chop/mine value for the hand-built swings
 ## Ground speed (m/s) each clip shows at speed_scale 1, measured from the
 ## source clips' root motion. Tuned in the practice yard.
@@ -32,7 +33,15 @@ var _tool: Node3D
 var _tool_kind := ""
 var _tool_left := 0.0
 var _fall := &""
+const Body = preload("res://characters/settler_body.gd")
+var physique := Body.new()
+var shape := {}
+var appearance := {}
+var painted := false
+@onready var original_mesh: ArrayMesh = mesh.mesh
+var adapt: SkeletonModifier3D
 var swing: TwoHandSwing
+var combo: ComboPose # C4 Combo Studio poses (and, later, real combos)
 @onready var _standing_transform: Transform3D = $Model.transform
 
 
@@ -41,12 +50,42 @@ func _ready() -> void:
 	animation.play(&"Idle")
 	var skeleton := $Model/Rig/GeneralSkeleton as Skeleton3D
 	if skeleton.find_bone("LeftHand") >= 0:
+		adapt = preload("res://characters/settler_fit.gd").new()
+		adapt.visual = self
+		skeleton.add_child(adapt)
 		swing = TwoHandSwing.new()
 		swing.name = "TwoHandSwing"
 		swing.settler = self
 		swing.active = false
 		skeleton.add_child(swing)
+		combo = ComboPose.new()
+		combo.name = "ComboPose"
+		combo.model = $Model
+		combo.base = _standing_transform
+		combo.active = false
+		skeleton.add_child(combo)
+		set_shape(Body.LINEUP.default)
 	_last_yaw = global_rotation.y
+
+
+func set_shape(value: Dictionary) -> void:
+	var clean := Body.clean(value)
+	var style := preload("res://characters/appearance.gd").clean(value)
+	var paint := value.has("skin") or value.has("face")
+	if shape == clean and style==appearance and painted==paint:
+		return
+	var rebuild: bool = shape!=clean or appearance.get("face",-1)!=style.face or appearance.get("brows",-1)!=style.brows
+	appearance = style
+	painted = paint
+	if paint:
+		preload("res://characters/appearance.gd").apply(mesh,appearance)
+	if not rebuild:
+		return
+	shape = clean
+	physique.fit(mesh,original_mesh,shape,style.face,style.brows)
+	_standing_transform.basis = Basis.from_scale(Vector3.ONE * physique.size)
+	$Model.transform = _standing_transform
+	combo.base = _standing_transform
 
 
 func tint_clothing(color: Color) -> void:
@@ -237,7 +276,7 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 		animation.play(next, BLEND)
 	var slot := locomotion_slot(speed)
 	if NATIVE.has(slot) and next == Feel.clip(slot):
-		animation.speed_scale = clampf(speed / NATIVE[slot], 0.7, 1.6) * Feel.number("anim_rate", slot, 1.0)
+		animation.speed_scale = clampf(speed / (NATIVE[slot] * physique.size), 0.7, 1.6) * Feel.number("anim_rate", slot, 1.0)
 	elif next == &"Jump":
 		animation.speed_scale = 2.0
 	else:

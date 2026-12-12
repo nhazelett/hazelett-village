@@ -35,13 +35,21 @@ func test_seated_feet_and_instrument_contacts_across_a_stroke() -> void:
 				assert_gt(actor._joint(side+"LowerLeg").y-ankle.y,.24,id+" shin")
 			assert_lt(actor._joint("LeftHand").distance_to(actor.instrument.to_global(actor._left_grip)),.14,id+" left grip")
 			if id=="clem":
-				assert_true(actor.bow.get_parent() is BoneAttachment3D)
-				assert_eq(actor.bow.get_parent().bone_name,&"RightHand")
+				# The bow is its own stick lying on the strings: its hair never
+				# sinks below the fiddle top, and the right hand holds the frog.
+				var top := actor.instrument.to_global(actor.STRINGS)
+				var face := actor.instrument.global_transform.basis.z.normalized()
+				for along in [0.0,.15,.3,.45,.54]:
+					var hair := actor.bow.to_global(Vector3(along,-.017,0))
+					var ahead := (hair-top).dot(actor.instrument.global_transform.basis.y.normalized())
+					if absf(ahead) < .02:
+						assert_gt((hair-top).dot(face),-.004,"Bow rides over the strings, not through the fiddle")
+				assert_lt(actor._joint("RightHand").distance_to(actor.bow.to_global(Vector3(.05,0,0))),.14,"Bow hand on the frog")
 				var bridge := actor.instrument.to_global(actor._bridge)
 				var nearest := Geometry3D.get_closest_point_to_segment(bridge,actor.bow.to_global(Vector3.ZERO),actor.bow.to_global(Vector3.RIGHT*.54))
 				assert_lt(nearest.distance_to(bridge),.10,"Bow crosses the strings")
 			else:
-				assert_lt(actor._joint("RightHand").distance_to(actor.instrument.to_global(actor._bridge)),.14,"Strumming hand")
+				assert_lt(actor._joint("RightHand").distance_to(actor.instrument.to_global(actor.PICK)),.14,"Picking hand")
 		assert_true(actor.instrument.get_parent() is BoneAttachment3D)
 
 func test_wagon_ox_walks_by_distance_and_parks_at_the_first_frame() -> void:
@@ -80,7 +88,7 @@ func test_playing_for_a_full_song_preserves_the_imported_bone_scales() -> void:
 			assert_true(pose.is_finite(),id+" palm")
 			assert_lt(pose.basis.get_scale().distance_to(start_scales[palm]),.001,id+" palm scale")
 
-func test_performance_keeps_hips_on_the_actual_seat_and_hand_tips_at_rest() -> void:
+func test_performance_keeps_hips_on_the_actual_seat_and_fingers_curled() -> void:
 	for id in ["bramble","clem"]:
 		var actor := Musician.new()
 		add_child_autofree(actor)
@@ -98,8 +106,10 @@ func test_performance_keeps_hips_on_the_actual_seat_and_hand_tips_at_rest() -> v
 			for side: String in ["Left","Right"]:
 				var toe := actor.to_global(actor._joint(side+"Toes"))
 				assert_between(toe.y-preload("res://world/ground.gd").height_at(toe.x,toe.z),.0,.075,id+" boot sole")
-				var tip := actor.skeleton.find_bone(side+"MiddleProximal")
-				assert_true(actor.skeleton.get_bone_pose_rotation(tip).is_equal_approx(actor.skeleton.get_bone_rest(tip).basis.get_rotation_quaternion()),id+" hand tip")
+				# Real finger bones now: they curl instead of staying a flat mitten.
+				var tip := actor.skeleton.find_bone(side+"IndexDistal")
+				assert_gt(tip,-1,id+" has finger bones")
+				assert_false(actor.skeleton.get_bone_pose_rotation(tip).is_equal_approx(actor.skeleton.get_bone_rest(tip).basis.get_rotation_quaternion()),id+" fingers curl")
 
 func test_cart_wheels_and_ox_block_a_player_in_motion_and_at_rest() -> void:
 	var wagon := Wagon.new()

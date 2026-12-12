@@ -13,6 +13,8 @@ var evening_view: EveningView
 var construction := preload("res://world/build_controls.gd").new()
 ## F7 feel lab (testing tools): live sliders + move picker.
 var feel_lab := preload("res://ui/feel_lab.gd").new()
+## C4 F6 Combo Studio (testing tools): time hits, pose them, play them back.
+var combo_studio := preload("res://ui/combo_studio.gd").new()
 const Styling = preload("res://ui/village_theme.gd")
 const TitleClearing = preload("res://ui/title_clearing.gd")
 var title_camera: Camera3D
@@ -42,6 +44,8 @@ func _ready() -> void:
 	add_child(construction)
 	add_child(feel_lab)
 	feel_lab.visibility_changed_by_user.connect(func(_open): _update_mouse())
+	add_child(combo_studio)
+	combo_studio.visibility_changed_by_user.connect(func(_open): _update_mouse())
 	_setup_front()
 	get_tree().auto_accept_quit = false
 	%Version.text = SessionLog.build_label
@@ -344,8 +348,25 @@ func _player_returned(_peer: int, id: String, _display_name: String) -> void:
 		notice.text = ""
 
 
+var fitting_room: Control
+
+func _close_room(look: Dictionary) -> void:
+	if not is_instance_valid(fitting_room):
+		return
+	fitting_room.queue_free()
+	fitting_room = null
+	var body := get_tree().get_first_node_in_group("local_player")
+	if not look.is_empty() and body:
+		var shade := NetTransport.Slots.color_index(body.color.to_html(false))
+		Preferences.save_look(body.look.merged(look,true))
+		NetTransport.edit_card(body.player_name,shade,look)
+	_set_paused(false)
+
+
 func _show_menu(message: String) -> void:
+	_close_room({})
 	feel_lab.visible = false
+	combo_studio.toggle(false)
 	hint.persist()
 	hint.hide()
 	hint.identity = ""
@@ -376,6 +397,15 @@ func _show_menu(message: String) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not is_node_ready():
+		return
+	if event is InputEventKey and typing(get_viewport()):
+		# A text box (F8 report, chat, names) owns the keyboard: letters like
+		# T (tracker) and B (build) must reach it, not the game (Nick 2026-12-11).
+		return
+	if is_instance_valid(fitting_room):
+		if event.is_action_pressed("ui_cancel"):
+			_close_room({})
+			get_viewport().set_input_as_handled()
 		return
 	if panels.visible:
 		if event.is_action_pressed("ui_cancel"):
@@ -411,9 +441,24 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## True while a text box has keyboard focus.
+static func typing(viewport: Viewport) -> bool:
+	var focus := viewport.gui_get_focus_owner() if viewport else null
+	return focus is LineEdit or focus is TextEdit
+
+
 func _combat_input(event: InputEvent, body) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F5:
+		_set_paused(true)
+		fitting_room = preload("res://ui/body_room.gd").new()
+		$Pause.add_child(fitting_room)
+		fitting_room.finished.connect(_close_room)
+		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F7 and Preferences.testing_enabled():
 		feel_lab.toggle()
+		return true
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F6 and Preferences.testing_enabled():
+		combo_studio.toggle()
 		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F9:
 		NetTransport.combat.testing_hit()
@@ -443,6 +488,7 @@ func _set_paused(paused: bool) -> void:
 	if paused:
 		construction.close()
 		feel_lab.toggle(false)
+		combo_studio.toggle(false)
 		%Resume.grab_focus()
 	_update_mouse()
 
@@ -461,7 +507,7 @@ func _release_mouse() -> void:
 
 
 func _update_mouse() -> void:
-	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and get_window().has_focus():
+	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()
@@ -552,11 +598,12 @@ func _begin(action: Callable) -> void:
 	panels.open_card(Preferences.requested_color if Preferences.requested_color>0 else _slot)
 
 func _card_saved(label: String,shade: int) -> void:
+	Preferences.save_look(panels.creator.look,not $HUD.visible)
 	Preferences.save_card(label,shade,_prefs_path.get_file().begins_with("steam-") and label==_default_name)
 	_card_ready = true
 	_remember_name()
 	if $HUD.visible:
-		NetTransport.edit_card(label,shade)
+		NetTransport.edit_card(label,shade,panels.creator.look)
 	elif _pending.is_valid():
 		var next := _pending
 		_pending = Callable()
@@ -593,6 +640,7 @@ func _refresh_identity(peer: int) -> void:
 		return
 	var body: Node = NetTransport._bodies[peer]
 	identity_label.text = "●  "+str(body.player_name)
+	Preferences.save_look(body.look)
 	identity_label.modulate = body.color.lightened(.25)
 	if body.requested_color>0 and body.color!=NetTransport.Slots.color_for(body.requested_color):
 		var shade := NetTransport.Slots.color_index(body.color.to_html(false))
