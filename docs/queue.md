@@ -21,10 +21,11 @@ Claude moves rows to **Done** when it merges.
 
 ## In progress
 
+- [P1d Make your settler](tasks/P1d-creator-scene.md) · Codex · `codex/settler-porch` (#110)
+
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
-| P1d "Make your settler" scene: dusk porch, lantern, live back-view mirror (Nick's concept) | Codex | [P1d-creator-scene.md](tasks/P1d-creator-scene.md) | `codex/settler-porch` (#110) |
 
 ## Up next
 
