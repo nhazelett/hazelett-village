@@ -292,3 +292,6 @@ Both Mossback looks were re-rigged with Meshy's quadruped rig and given library 
 | --- | --- | --- |
 | creatures/mossback.glb | 01a26705-d09d-75b3-bfb6-dd0e1dcc62ff | Idle 1253, Walk 1259, Run 1257, Attack 1196 (quick lunge), AttackHeavy 1192 (big pounce slam), Die 1250, Alert 1249 |
 | creatures/mossback_bare.glb | 01a26705-d41b-7138-8675-d1895abca95c | same |
+
+## Leveled swords (Nick, Meshy 3D Agent)
+- `weapons/sword_l1.glb`: level 1 beginner sword, made by Nick in the Meshy 3D Agent (task d8f2cb0b-c8e2-4a14-88c0-d1978e2ef469), remeshed to ~2.4k verts (task 01a2687c-f874-70fd-86cc-07ed31fe9489), textures 1k JPEG. Held via feel.json `sword` (axis y, head -1: blade points -Y in the file, grip 0.15).
