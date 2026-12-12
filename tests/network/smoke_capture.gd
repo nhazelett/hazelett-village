@@ -50,6 +50,11 @@ func shot(id: String) -> void:
 	await frames(4)
 	var image := get_viewport().get_texture().get_image()
 	check(image.save_png(folder.path_join(id + ".png")) == OK, "Save " + id)
+	if id in ["song-bloom", "Hearth-album"]:
+		image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+		var preview := Marshalls.raw_to_base64(image.save_jpg_to_buffer(.87))
+		for i in range(0, preview.length(), 4000):
+			print("PREVIEW ", id, " ", preview.substr(i,4000))
 
 
 func run() -> void:
@@ -77,7 +82,9 @@ func run() -> void:
 	await shot("Hearth-album")
 	var rack_label: Label3D = session.gear_rack.prompt
 	var original_layers := rack_label.layers
-	for id in ["manual-1", "manual-2", "embers"]:
+	var live_banjo: AudioStreamPlayer3D = session.evening_view.band.players.bramble
+	var volume := live_banjo.volume_db
+	for id in ["manual-1", "manual-2", "hearth-song"]:
 		var ids: Array = NetTransport.memories.catalog.map(func(card): return card.id)
 		click("Watch", ids.find(id))
 		if not album.stage:
@@ -113,6 +120,21 @@ func run() -> void:
 			click("Moment")
 			album._jump(album.clip.duration - .2)
 			await shot("late-arrival")
+		if id == "hearth-song":
+			var duet = album.stage.duet
+			check(duet != null and duet.visible and duet.musicians.size() == 2, "Both musicians by the fire")
+			check(live_banjo.volume_db < -60.0, "Only one local performance")
+			var cue: float = duet.band.song_time
+			check(not duet.band.players.bramble.playing, "Paused song")
+			click("Play")
+			await frames(2)
+			check(duet.band.players.bramble.playing and duet.band.players.clem.playing, "Both song stems play")
+			click("Pause")
+			var delta := minf(2.4, float(album.clip.duration) - moment - .02)
+			album._jump(moment + delta)
+			await shot("song-bloom")
+			check(is_equal_approx(duet.band.song_time, cue + delta), "Song follows seek")
+			check(album.stage._lights.multimesh.visible_instance_count > 0, "Fireflies return with the song")
 		if id == "manual-2":
 			click("Postcard")
 			await frames(3)
@@ -127,6 +149,7 @@ func run() -> void:
 		check(album.elapsed > 0.0, "Real clock advances")
 		press("ui_cancel")
 		await frames(2)
+		check(is_equal_approx(live_banjo.volume_db, volume), "Return to live music")
 		check(rack_label.layers == original_layers, "Restore world labels")
 		check(original.current and album.stage == null and session.get_node("World/Players").visible, "Restore live view")
 	check(album._folder_button.visible, "Saved pictures can be opened from the album")

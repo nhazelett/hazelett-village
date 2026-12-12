@@ -25,12 +25,32 @@ func _clip(clip: Dictionary) -> void:
 			moved = maxf(moved, point.distance_to(first[person]))
 	var moments := []
 	for event: Dictionary in clip.events:
-		if event.verb == "mission_completed":
+		if event.verb == "hearth_song":
 			moments.append(event.target)
 	received = {"id":clip.id, "moved":moved, "actors":first.size(), "moments":moments,
 		"names":clip.people.values().map(func(person): return person.name),
 		"heights":clip.people.values().map(func(person): return person.look.get("height", 0)),
 		"frames":clip.frames.size(), "digest":JSON.stringify(clip).sha256_text()}
+
+
+# Stage the clock once, before the group gathers. Choose the start of a real
+# duet with enough night left for the restart and the full minute recording.
+func _next_duet(band, story: Dictionary) -> void:
+	var duet: float = band.length_of("two_old_friends")
+	var cycle: float = duet + band.length_of("first_embers")
+	var dusk: float = story.town.start + NetTransport.Morning.DAY_SECONDS
+	# Keep the same authored soundtrack epoch. Pick an early phrase in a
+	# nighttime rotation, leaving time for a listener to walk away and return.
+	for second in 3600:
+		var clock: float = dusk + 2.0 + second
+		var offset := fmod(clock - float(story.flags.duet_at), cycle)
+		if offset < 4.0 or offset > duet - 112.0:
+			continue
+		if NetTransport.Morning.night(story.town, clock) and NetTransport.Morning.night(story.town, clock + 130.0):
+			NetTransport.gathering.play_seconds = clock
+			NetTransport._publish_evening()
+			return
+	push_error("No nighttime duet found in the camp band rotation")
 
 
 func run(command: Dictionary, seat: int) -> Dictionary:
@@ -61,14 +81,20 @@ func run(command: Dictionary, seat: int) -> Dictionary:
 		state.saved_names = album.clip.people.values().map(func(person): return person.name)
 		state.live_names = NetTransport._bodies.values().map(func(person): return person.player_name)
 	if seat == 1:
+		var story: Dictionary = NetTransport.evening.data
+		var band = session.evening_view.band
+		if command.get("next_duet", false):
+			_next_duet(band, story)
 		state.clock = NetTransport.gathering.play_seconds
+		state.night = story.town.welcomed and NetTransport.Morning.night(story.town, state.clock)
+		state.song = band.active
+		state.offset = band.song_time
 		var distances := {}
 		for peer: int in NetTransport._bodies:
 			var player = NetTransport._bodies[peer]
 			var at: Vector3 = player.position if peer == 1 else NetTransport._motion[peer].position
 			distances[player.stable_id] = at.length()
 		state.distances = distances
-		var story: Dictionary = NetTransport.evening.data
 		state.bramble = NetTransport.evening.position_of("bramble")
 		state.world = {"stage":story.index, "flags":story.flags, "items":story.family_items,
 			"stockpile":NetTransport.gathering.stockpile, "edits":NetTransport.registry.changes.size()}

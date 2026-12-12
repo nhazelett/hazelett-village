@@ -8,6 +8,9 @@ signal notice(message: String)
 const Archive = preload("res://memories/smoke_archive.gd")
 const Recorder = preload("res://memories/smoke_recorder.gd")
 const Events = preload("res://persistence/event_log.gd")
+const Moments = preload("res://memories/smoke_moments.gd")
+const Band = preload("res://world/evening/camp_band.gd")
+const Morning = preload("res://world/evening/village_morning.gd")
 const SERVER := 1
 const CHUNK := 12288
 const MANUAL_SLOTS := 64
@@ -26,6 +29,9 @@ var _throttle := {}
 var _keep_at := 0.0
 var _send_at := 0
 var _packing := []
+var _listening: Moments
+var _band: Band
+var _check_at := 0.0
 
 
 static func near_hearth(at: Vector3) -> bool:
@@ -37,6 +43,8 @@ func start(world) -> void:
 	_archive = Archive.new(world.directory)
 	_recorder = Recorder.new()
 	catalog = _archive.cards()
+	if _card(Moments.SONG).is_empty():
+		_listening = Moments.new()
 	world.events.written.connect(_event)
 
 
@@ -59,6 +67,8 @@ func _exit_tree() -> void:
 func reset() -> void:
 	_archive = null
 	_recorder = null
+	_listening = null
+	_check_at = 0.0
 	catalog = []
 	_outgoing.clear()
 	_incoming.clear()
@@ -106,6 +116,9 @@ func tick() -> void:
 		return
 	var now := _now()
 	_sample(now)
+	if _listening and now >= _check_at:
+		_check_at = now + .25
+		_listen(now)
 	_collect(false)
 	for clip: Dictionary in _recorder.drain(now):
 		var stamp: String = _card(clip.id).get("stamp", Events.utc())
@@ -130,13 +143,53 @@ func _collect(closing: bool) -> void:
 		_update_card(job.clip, card, false, not closing)
 
 
+func _listen(now: float) -> void:
+	var town: Dictionary = net.evening.data.town
+	var flags: Dictionary = net.evening.data.flags
+	if not town.get("welcomed", false) or not Morning.night(town, now) or not flags.get("clem_present", false):
+		_listening.listening(now, -1, [])
+		return
+	var nearby := []
+	for peer: int in net._bodies:
+		if net._motion.has(peer) and not net.combat.is_down(peer) and near_hearth(_at(peer)):
+			nearby.append(net._bodies[peer].stable_id)
+	if nearby.size() < 2:
+		_listening.listening(now, -1, [])
+		return
+	if not _band:
+		# Reuse the live soundtrack's timing code. No audio players are set up.
+		_band = Band.new()
+		add_child(_band)
+	var plan := _band.playback(flags, now)
+	var duet: bool = plan.get("song") == "two_old_friends"
+	if not _listening.listening(now, int(plan.epoch) if duet else -1, nearby):
+		return
+	var age := fmod(now - float(town.start), Morning.DAY_SECONDS)
+	var info := {"offset":plan.offset, "night_age":age, "night_left":Morning.DAY_SECONDS - age,
+		"seconds":Moments.LISTEN, "listeners":nearby.size()}
+	net._world.events.append("world", "hearth_song", "two_old_friends", [0, 0.9, 0], info)
+	_listening = null
+
+
 func _event(row: Dictionary) -> void:
-	if row.verb not in VERBS or not row.pos is Array or row.pos.size() != 3:
+	if not row.pos is Array or row.pos.size() != 3:
+		return
+	if row.verb in VERBS:
+		_recorder.event(_now(), row)
+		return
+	if row.verb not in Moments.TRIGGERS:
+		return
+	var who := ""
+	for body in net._bodies.values():
+		if body.stable_id == row.actor:
+			who = body.player_name
+			break
+	var pick := Moments.choose(row, net._world.created_at, who)
+	if pick.is_empty() or not _card(pick.id).is_empty():
 		return
 	_recorder.event(_now(), row)
-	if row.verb == "mission_completed" and Archive.AUTO.has(row.target) and _card(row.target).is_empty():
-		var focus := Vector3(row.pos[0], row.pos[1], row.pos[2])
-		_mark(row.target, Archive.AUTO[row.target], focus, row.actor)
+	var focus := Vector3(row.pos[0], row.pos[1], row.pos[2])
+	_mark(pick.id, pick.title, focus, row.actor)
 
 
 func _card(id: String) -> Dictionary:
@@ -175,6 +228,8 @@ func _update_card(clip: Dictionary, card: Dictionary, pending: bool, broadcast: 
 			_broadcast()
 		return false
 	card.recording = pending
+	if pending and clip.id == Moments.SONG:
+		card.started = _now()
 	if old.is_empty():
 		catalog.push_front(card)
 	else:

@@ -26,11 +26,11 @@ jobs:
       - name: Import the game and Family driver
         run: |
           mkdir -p logs/smoke game/tests/network
-          cp tests/network/{homestead_family.*,smoke*} game/tests/network/
+          cp tests/network/{homestead_family.*,seed_mayor.*,smoke*} game/tests/network/
           python3 tools/install_godotsteam.py
           godot --headless --path game --import 2>&1 | tee logs/smoke/import.log
           if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/smoke/import.log; then exit 1; fi
-      - name: Make a memory with four peers and restart
+      - name: Catch a Hearth duet with four peers and restart
         run: |
           python3 tools/verify_smoke.py --output "$RUNNER_TEMP/smoke" 2>&1 | tee logs/smoke/family.log
       - name: Watch the same memories on a live camera

@@ -71,6 +71,9 @@ func sample(now: float, poses: Dictionary, people: Dictionary) -> void:
 # Some gameplay events target player accounts. Only carry over known world IDs.
 static func _world_target(verb: String, target: String) -> String:
 	match verb:
+		"hearth_song":
+			if target == "two_old_friends":
+				return target
 		"mission_completed":
 			if target in ["embers", "cabin", "garden", "road"]:
 				return target
@@ -90,7 +93,11 @@ static func _world_target(verb: String, target: String) -> String:
 func event(now: float, row: Dictionary) -> void:
 	if not row.get("pos") is Array or row.pos.size() != 3:
 		return
-	var entry := [now, row.get("actor", ""), row.verb, _world_target(row.verb, row.get("target", "")), row.pos.duplicate()]
+	var extra := {}
+	if row.verb == "hearth_song":
+		for field: String in ["offset", "night_age", "night_left"]:
+			extra[field] = float(row.details[field])
+	var entry := [now, row.get("actor", ""), row.verb, _world_target(row.verb, row.get("target", "")), row.pos.duplicate(), extra]
 	_events.push(entry)
 	for pending: Dictionary in _pending.values():
 		if now <= pending.at + AFTER and pending.events.size() < MAX_EVENTS:
@@ -155,7 +162,7 @@ static func _clip(pending: Dictionary, now: float) -> Dictionary:
 		events.append({
 			"t":row[0] - start, "actor":aliases.get(row[1], ""), "verb":row[2],
 			"target":row[3], "pos":row[4].duplicate()
-		})
+		}.merged(row[5]))
 	return {
 		"id":pending.id, "title":pending.title, "moment":moment, "duration":duration,
 		"focus":pending.focus.duplicate(), "people":people.duplicate(true),

@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## A private viewer in a continuing shared world. Only the player opening the
 ## album loses movement. The server and the other cameras keep running.
+const Wisps = preload("res://memories/stage_wisps.gd")
+const Moments = preload("res://memories/smoke_moments.gd")
 const Stage = preload("res://memories/smoke_stage.gd")
 const Style = preload("res://ui/village_theme.gd")
 const Keys = preload("res://ui/bindings.gd")
@@ -33,6 +35,8 @@ var _pending := ""
 var _hidden := []
 var _taking := false
 var _last_ids := []
+var _fireflies: Wisps
+var _song_at := -INF
 
 
 func setup(session) -> void:
@@ -233,6 +237,8 @@ func open_for(body: Node) -> void:
 func _changed() -> void:
 	var ids := NetTransport.memories.catalog.map(func(entry): return entry.id)
 	for entry: Dictionary in NetTransport.memories.catalog:
+		if entry.id == Moments.SONG and entry.recording and entry.has("started"):
+			_song_at = entry.started
 		if entry.recording and not _last_ids.has(entry.id) and not opened and _session.get_node("HUD").visible:
 			_session._show_testing_notice("Memory kept  ·  " + entry.title, 3.5)
 			break
@@ -262,7 +268,7 @@ func _refresh() -> void:
 		child.queue_free()
 	if NetTransport.memories.catalog.is_empty():
 		var empty := Label.new()
-		_label(_list, empty, "The first page is yours.\n\nGather around the fire and keep a moment,\nor let the village remember a milestone.", 17, Style.MUTED)
+		_label(_list, empty, "The first page is yours.\n\nGather around the fire and keep a moment,\nor wait for a night the village will remember.", 17, Style.MUTED)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		empty.custom_minimum_size.y = 120
@@ -318,7 +324,7 @@ func _play(memory: Dictionary) -> void:
 	_pause.text = "Pause"
 	stage = Stage.new()
 	_session.get_node("World").add_child(stage)
-	stage.begin(clip, _viewer.orbit.camera)
+	stage.begin(clip, _viewer.orbit.camera, _session.evening_view)
 	_update_clock()
 
 
@@ -356,9 +362,28 @@ func _toggle() -> void:
 	_pause.text = "Play" if paused else "Pause"
 
 
+func _live_fireflies() -> void:
+	if not is_finite(_song_at):
+		return
+	var active: bool = NetTransport.state in [NetTransport.State.HOST, NetTransport.State.CLIENT]
+	var age := float(NetTransport.evening_time()) - _song_at if active else INF
+	if age >= Wisps.SONG_LIGHTS or age < -1.0:
+		_song_at = -INF
+		if is_instance_valid(_fireflies):
+			_fireflies.queue_free()
+			_fireflies = null
+		return
+	if not is_instance_valid(_fireflies):
+		_fireflies = Wisps.new()
+		_session.get_node("World").add_child(_fireflies)
+	_fireflies.visible = not stage
+	_fireflies.song(age)
+
+
 func _process(delta: float) -> void:
 	if not _session:
 		return
+	_live_fireflies()
 	if not opened:
 		var show_prompt := _can_open(get_tree().get_first_node_in_group("local_player"))
 		if show_prompt and not _prompt.visible:
@@ -377,6 +402,8 @@ func _process(delta: float) -> void:
 		if elapsed >= clip.duration:
 			paused = true
 			_pause.text = "Replay"
+	if stage and stage.duet:
+		stage.duet.render_at(elapsed, not paused)
 
 
 func _folder() -> void:

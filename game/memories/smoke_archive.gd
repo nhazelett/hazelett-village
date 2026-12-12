@@ -8,8 +8,9 @@ const HASH_SIZE := 32
 const MAX_CARD := 8192
 const MAX_PACKED := 2 * 1024 * 1024
 const MAX_RAW := 8 * 1024 * 1024
-const AUTO := {"embers":"The first firewood", "cabin":"Our first cabin",
-	"garden":"A garden of our own", "road":"The lantern road"}
+const Moments = preload("res://memories/smoke_moments.gd")
+# Retain readable clips made by early builds, without generating new ones.
+const EARLY_IDS := ["embers", "cabin", "garden", "road"]
 
 var folder := ""
 var _favorites := []
@@ -48,7 +49,7 @@ static func newest_favorites_first(a: Dictionary, b: Dictionary) -> bool:
 
 
 static func valid_id(id: String) -> bool:
-	if AUTO.has(id):
+	if id in EARLY_IDS or Moments.valid_key(id):
 		return true
 	var n := id.trim_prefix("manual-")
 	return n.length() <= 6 and n.is_valid_int() and int(n) > 0 and id == "manual-%d" % int(n)
@@ -147,6 +148,11 @@ static func _valid(clip: Dictionary) -> bool:
 	for event in clip.events:
 		if not event is Dictionary or not _time(event.get("t")) or not _coords(event.get("pos")) or not event.get("verb") is String or not event.get("actor") is String or not event.get("target") is String:
 			return false
+		if event.verb == "hearth_song":
+			for field: String in ["offset", "night_age", "night_left"]:
+				var number: Variant = event.get(field)
+				if not (number is float or number is int) or number < 0.0 or not is_finite(number):
+					return false
 	return true
 
 

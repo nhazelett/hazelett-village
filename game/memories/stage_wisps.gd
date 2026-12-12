@@ -4,6 +4,7 @@ extends MultiMeshInstance3D
 
 const Life = preload("res://world/sky/ambient_life.gd")
 const CAP := 192
+const SONG_LIGHTS := 16.0
 const TEAL := Color(0.42, 0.98, 0.94)
 const HONEY := Color(1.0, 0.65, 0.21)
 var _used := 0
@@ -55,6 +56,28 @@ func drift(clock: float, center: Vector3, events: Array) -> void:
 		var radius := 1.4 - rise * 0.75
 		var at := center + Vector3(cos(angle) * radius, rise * 2.8 - 1.0, sin(angle) * radius)
 		_dot(at, 0.65 + 0.42 * rise, TEAL, sin(rise * PI) * 0.073)
+	multimesh.visible_instance_count = _used
+
+
+# The same fireflies visit the actual Hearth and its memory. Time and seat
+# positions share the host's clock and coordinates, including for late joiners.
+func song(age: float) -> void:
+	_used = 0
+	if age >= 0.0 and age < SONG_LIGHTS:
+		for i in 80:
+			var seed := float(i) * 2.39996
+			var arc := fmod(seed, 1.0)
+			var flight := clampf((age + 0.85 - arc * 2.0) / 13.0, 0.0, 1.0)
+			var side := 1.0 if i % 2 else -1.0
+			var angle := seed + side * (age * 0.32 + 1.1 * sin(flight * PI))
+			var radius := (2.2 + sin(seed * 3.1) + 1.7 * sin(flight * PI)) * (1.0 - 0.55 * flight)
+			var height := 0.7 + 0.39 * cos(age * 1.7 + seed) + flight * flight * 5.7 + arc * 1.2
+			var point := Vector3(cos(angle) * radius, height, sin(angle) * radius)
+			var fade := smoothstep(0.0, 0.07, flight) * (1.0 - smoothstep(0.67, 1.0, flight))
+			var light := fade * (0.70 + 0.30 * sin(age * TAU * 95.0 / 60.0 + seed))
+			var glow := Color(1.0, 0.82, 0.22) if i % 4 else Color(.55, 1.0, .55)
+			_dot(point, .53, glow, light * .44)
+			_dot(point, .115, glow, light)
 	multimesh.visible_instance_count = _used
 
 

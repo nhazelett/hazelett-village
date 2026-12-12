@@ -43,7 +43,7 @@ func test_eight_players_for_one_minute_round_trip_within_storage_budget() -> voi
 			poses["local-%d" % seat] = [cos(yaw) * 10, 0.9, sin(yaw) * 10, yaw, "move/Walk", fmod(now, 0.8), "axe"]
 		recorder.sample(now, poses, people)
 		if tick == 600:
-			assert_true(recorder.mark(now, "embers", Archive.AUTO.embers, Vector3.ZERO))
+			assert_true(recorder.mark(now, "hearth-song", "When the fireflies joined in", Vector3.ZERO))
 	var clip: Dictionary = recorder.drain(60.0)[0]
 	var sampled := Time.get_ticks_usec()
 	var worker := Thread.new()
@@ -52,7 +52,7 @@ func test_eight_players_for_one_minute_round_trip_within_storage_budget() -> voi
 	var packed := Time.get_ticks_usec()
 	assert_false(_archive.store_prepared(clip, STAMP, data_to_save).is_empty())
 	var stored := Time.get_ticks_usec()
-	var data := Archive.new(_world).read("embers")
+	var data := Archive.new(_world).read("hearth-song")
 	var decoded := Archive.decode(data)
 	var finished := Time.get_ticks_usec()
 	assert_false(decoded.is_empty())

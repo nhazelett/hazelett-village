@@ -2,6 +2,8 @@ extends Node3D
 ## Local-only spectator view. Nothing in a memory is submitted to the host.
 ## World/Players stays simulated, even while its render branch is hidden.
 
+const Duet = preload("res://memories/stage_duet.gd")
+const Moments = preload("res://memories/smoke_moments.gd")
 const Echo = preload("res://memories/stage_echo.gd")
 const Wisps = preload("res://memories/stage_wisps.gd")
 const Framing = preload("res://world/evening/scene_framing.gd")
@@ -9,6 +11,9 @@ const Ground = preload("res://world/ground.gd")
 var camera := Camera3D.new()
 var echoes := {}
 var _wisps := Wisps.new()
+var duet: Duet
+var _lights: Wisps
+var _song_at := 0.0
 var _clip: Dictionary
 var _viewer: Camera3D
 var _live: Node3D
@@ -27,7 +32,7 @@ var _lift := 0.0
 var _zoom := 1.0
 
 
-func begin(clip: Dictionary, viewer_camera: Camera3D) -> void:
+func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 	_clip = clip
 	_viewer = viewer_camera
 	_start = _viewer.get_camera_transform()
@@ -47,6 +52,15 @@ func begin(clip: Dictionary, viewer_camera: Camera3D) -> void:
 		echo.dress(clip.people[key])
 		echoes[key] = echo
 	add_child(_wisps)
+	for event: Dictionary in clip.events:
+		if event.verb == "hearth_song":
+			_song_at = event.t
+			_lights = Wisps.new()
+			add_child(_lights)
+			duet = Duet.new()
+			add_child(duet)
+			duet.begin(view, clip)
+			break
 	camera.near = 0.07
 	add_child(camera)
 	camera.global_transform = _start
@@ -59,6 +73,8 @@ func finish() -> void:
 	if not _watching:
 		return
 	_watching = false
+	if duet:
+		duet.finish()
 	for label in _label_layers:
 		if is_instance_valid(label):
 			label.layers = _label_layers[label]
@@ -100,7 +116,8 @@ func _choose_shot() -> void:
 			nearest = distance
 			_subject = key
 	for event: Dictionary in _clip.events:
-		if event.verb == "mission_completed" and event.target == _clip.id and cast.has(event.actor):
+		var trigger: bool = event.verb in Moments.TRIGGERS and absf(event.t - _clip.moment) < .025
+		if (trigger or (event.verb == "mission_completed" and event.target == _clip.id)) and cast.has(event.actor):
 			_subject = event.actor
 			break
 	if cast.has(_subject):
@@ -125,6 +142,8 @@ func render_at(seconds: float, delta: float) -> void:
 			echo.pose(present[key], upcoming.get(key, present[key]), u)
 	_direct(seconds, delta)
 	_wisps.drift(seconds, _center, _clip.events)
+	if _lights:
+		_lights.song(seconds - _song_at)
 	_last = seconds
 
 
