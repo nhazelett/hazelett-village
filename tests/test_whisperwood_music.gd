@@ -11,6 +11,7 @@ func test_all_four_tracks_ship_and_are_in_rotation() -> void:
 
 func test_shuffle_plays_each_once_and_never_repeats_back_to_back() -> void:
 	var view: Node = View.new()
+	add_child_autofree(view)
 	var heard: Array[String] = []
 	for i in 40:
 		heard.append(view.next_track())
@@ -22,4 +23,3 @@ func test_shuffle_plays_each_once_and_never_repeats_back_to_back() -> void:
 		for p in round:
 			unique[p] = true
 		assert_eq(unique.size(), 4, "each round of four plays every track once")
-	view.free()

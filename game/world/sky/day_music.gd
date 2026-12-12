@@ -14,6 +14,8 @@ var _wait := 0.0
 var _level := 0.0 # 0..1 fade
 var _duck := 0.0
 var _was_day := false
+## Headless copies (tests, servers) have no audio: never load or hold streams there.
+var headless := DisplayServer.get_name() == "headless"
 
 func _ready() -> void:
 	music.bus = &"Music"
@@ -47,6 +49,8 @@ static func may_start(day_t: float, length: float) -> bool:
 	return day_t + minf(length,DAY*0.5) <= DAY*float(data.latest_start) or day_t < DAY*0.1
 
 func update(day_t: float, night: float, in_woods: bool, focused: bool, delta: float) -> void:
+	if headless:
+		return
 	var on := allowed(day_t,night,in_woods)
 	if on and not _was_day:
 		_wait = float(data.first_delay)

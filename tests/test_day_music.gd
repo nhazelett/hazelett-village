@@ -19,6 +19,7 @@ func test_no_new_song_right_before_dusk() -> void:
 func test_fades_and_ducks() -> void:
 	var m: Node = Day.new()
 	add_child_autofree(m)
+	m.headless = false
 	m.music.stream = load(Day.rotation()[0])
 	m.music.play()
 	for i in 240:

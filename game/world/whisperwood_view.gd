@@ -140,6 +140,9 @@ func next_track() -> String:
 
 func _play_next() -> void:
 	_gap = 0.0
+	# Headless copies (tests, servers) have no audio: never load or hold streams there.
+	if DisplayServer.get_name() == "headless":
+		return
 	var path := next_track()
 	if path == "":
 		SessionLog.sink.write_line("INFO","Music cue not shipped: "+str(Areas.woods.music.tag))
