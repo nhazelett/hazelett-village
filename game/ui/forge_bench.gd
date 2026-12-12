@@ -23,7 +23,6 @@ var _spin := Node3D.new()
 var _shown: Node3D
 var _levels: Array[int] = []
 var pick := {} # what the bench shows now (same shape as SettlerVisual.sword_pick)
-var _pending: Variant = null # saved pick waiting for the player to spawn
 
 
 func _ready() -> void:
@@ -81,7 +80,6 @@ func _ready() -> void:
 		select({"whole": _levels[0]})
 	else:
 		select(saved)
-		_pending = saved
 
 
 func toggle(open := not visible) -> void:
@@ -92,9 +90,6 @@ func toggle(open := not visible) -> void:
 
 
 func _process(delta: float) -> void:
-	if _pending != null and _settler():
-		_apply(_pending)
-		_pending = null
 	if visible:
 		_spin.rotate_object_local(Vector3.UP, delta * 0.8) # turn around the blade's own length
 
@@ -123,7 +118,7 @@ func equip() -> void:
 		body.sword.equip("sword") # switch back from the hammer (key 2) if it was out
 	if settler:
 		settler.arm(4.0)
-	status.text = "You're holding it. Swing with left click; it stays until you pick another."
+	status.text = "You're holding it. Swing with left click; choose it at the rack to keep it."
 
 
 func starter() -> void:

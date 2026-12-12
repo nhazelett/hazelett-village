@@ -71,3 +71,80 @@ func test_creator_zoom() -> void:
 				var size:float=editor.model.actor.physique.size
 				assert_lt((head.origin.y+.24)*size,editor.camera.position.y+editor.camera.size*.5)
 				assert_gt((head.origin.y-.15)*size,editor.camera.position.y-editor.camera.size*.5)
+
+
+func test_portrait_presets_and_random_are_whole_builds_and_preserve_an_old_card() -> void:
+	const Catalog = preload("res://ui/porch/builds.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for shape: Dictionary in Catalog.frames():
+		assert_eq(Look.Body.clean(shape),shape)
+	for i in 100:
+		var pick := Catalog.roll(rng)
+		assert_eq(Look.clean(pick),pick)
+		assert_gte(Catalog.selected(pick),0)
+	var panel := Panels.new()
+	add_child_autofree(panel)
+	panel.open_card(2)
+	var c = panel.creator
+	var original := Look.clean({"height":166,"shoulders":32,"belly":62,"build":17,"frame":84})
+	c.begin(original,2)
+	assert_eq(c.look,original)
+	assert_eq(Catalog.selected(c.look),-1)
+	c._body(2)
+	assert_eq(c.look.height,166)
+	assert_eq(Catalog.selected(c.look),2)
+	c.randomize_look()
+	c._undo()
+	assert_eq(Catalog.selected(c.look),2)
+	panel.back()
+	assert_eq(c.reflection.render_target_update_mode,SubViewport.UPDATE_DISABLED)
+
+
+func test_four_builds_keep_height_and_compatible_hair_on_each_card() -> void:
+	const Catalog = preload("res://ui/porch/builds.gd")
+	var panel := Panels.new()
+	add_child_autofree(panel)
+	panel.open_card(2)
+	var c = panel.creator
+	c.begin({"hair":"hair_wavy","beard":"beard_short"},1)
+	c.fields.height[0].value = 169
+	assert_eq(c.figures.size(),4)
+	assert_eq(c.sex_buttons.size(),2)
+	for female in [true,false]:
+		c._sex(female)
+		for index in 4:
+			c._body(index)
+			assert_eq(c.look.frame,100 if female else 0)
+			assert_eq(c.look.height,169)
+			assert_eq(c.look.hair,"hair_wavy")
+			assert_eq(c.look.beard,"" if female else "beard_short")
+			assert_eq(Catalog.selected(c.look),index)
+			assert_eq(Look.clean(JSON.parse_string(JSON.stringify(c.look))),c.look)
+	c._sex(true)
+	c.fields.hair[0].item_selected.emit(c._ids("hair").find("hair_ponytail"))
+	c._sex(false)
+	assert_false(c._ids("hair").has("hair_ponytail"))
+	c._sex(true)
+	assert_eq(c.look.hair,"hair_ponytail")
+	c.look.hat = "hat_frontier"
+	c._refresh()
+	c._process(.016)
+	assert_false(c.model.sk.get_node("Headwear/hair_ponytail").visible)
+	c.look.hat = ""
+	c._refresh()
+	c._process(.016)
+	assert_true(c.model.sk.get_node("Headwear/hair_ponytail").visible)
+	panel.back()
+
+func test_creator_builds_clear_the_tunic_across_work_animations() -> void:
+	const Catalog = preload("res://ui/porch/builds.gd")
+	var study := preload("res://characters/body_study.gd").new()
+	add_child_autofree(study)
+	for female in [false,true]:
+		for i in 4:
+			study.actor.set_shape(Catalog.frames(female)[i])
+			for pose in [2,3]:
+				for frame in 41:
+					study.show_pose(pose,float(frame)/40.)
+					assert_lt(study.actor.physique.guard.worst(),.006,"%s female=%s pose=%d frame=%d"%[Catalog.LABELS[i],female,pose,frame])

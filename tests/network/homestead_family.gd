@@ -61,6 +61,24 @@ func apply(command: Dictionary) -> void:
 	var body = NetTransport._bodies[NetTransport._local_peer]
 	var extra := {}
 	match str(command.action):
+		"gear_pick":
+			var choice: Dictionary = command.choices.get(str(seat), {})
+			if not choice.is_empty():
+				NetTransport.select_gear(choice.kind, choice.get("pick", {}))
+		"gear_hits":
+			if seat == 1:
+				for player in NetTransport._bodies.values():
+					if player.stable_id == "local-2":
+						# Inject only the host callback, never a client hit RPC.
+						for i in 10:
+							NetTransport.landed_hit(player.peer_id, "hammer")
+						NetTransport.landed_hit(player.peer_id, "sword")
+		"gear_progress":
+			extra = {"hits":body.gear.hits, "toast":$Session.testing_notice.text}
+		"gear_state":
+			for player in NetTransport._bodies.values():
+				var visual = player.get_node("Settler")
+				extra[player.stable_id] = [player.sword.weapon, visual.sword_pick]
 		"fitting_room":
 			if seat==1:
 				var key := InputEventKey.new()

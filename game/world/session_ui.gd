@@ -15,6 +15,8 @@ var construction := preload("res://world/build_controls.gd").new()
 var feel_lab := preload("res://ui/feel_lab.gd").new()
 ## C4 F6 Combo Studio (testing tools): time hits, pose them, play them back.
 var combo_studio := preload("res://ui/combo_studio.gd").new()
+var gear_panel := preload("res://ui/gear_panel.gd").new()
+var gear_rack := preload("res://world/gear_rack.gd").new()
 var forge_bench := preload("res://ui/forge_bench.gd").new()
 const Styling = preload("res://ui/village_theme.gd")
 const TitleClearing = preload("res://ui/title_clearing.gd")
@@ -50,6 +52,11 @@ func _ready() -> void:
 	feel_lab.visibility_changed_by_user.connect(func(_open): _update_mouse())
 	add_child(combo_studio)
 	combo_studio.visibility_changed_by_user.connect(func(_open): _update_mouse())
+	add_child(gear_panel)
+	gear_panel.closed.connect(_update_mouse)
+	$World.add_child(gear_rack)
+	gear_rack.hide()
+	NetTransport.mastery_notice.connect(_show_testing_notice)
 	add_child(forge_bench)
 	forge_bench.visibility_changed_by_user.connect(func(_open): _update_mouse())
 	_setup_front()
@@ -268,6 +275,7 @@ var garden: Node3D
 var shown_food := 0
 
 func _enter_world() -> void:
+	gear_rack.show()
 	_end_title()
 	_entered_id = ""
 	if is_instance_valid(garden):
@@ -388,6 +396,8 @@ func _close_room(look: Dictionary) -> void:
 
 func _show_menu(message: String) -> void:
 	album.close()
+	gear_panel.close()
+	gear_rack.hide()
 	_close_room({})
 	feel_lab.visible = false
 	combo_studio.toggle(false)
@@ -423,6 +433,11 @@ func _show_menu(message: String) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_node_ready():
 		return
+	if gear_panel.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("gather_once"):
+			gear_panel.close()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and typing(get_viewport()):
 		# A text box (F8 report, chat, names) owns the keyboard: letters like
 		# T (tracker) and B (build) must reach it, not the game (Nick 2026-12-11).
@@ -444,6 +459,12 @@ func _input(event: InputEvent) -> void:
 		if own and own.downed and event is InputEventMouseMotion:
 			# Let the player's orbit handle mouse look even while actions are locked.
 			return
+		if own and own.controls_enabled and not own.building and not own.downed and event.is_action_pressed("gather_once"):
+			if NetTransport.Gear.near_rack(own.position) and not own.sword.busy(own._clock) and not own._guarding and not (evening_view and evening_view.talk.active):
+				gear_panel.open(own)
+				_update_mouse()
+				get_viewport().set_input_as_handled()
+				return
 		if garden and garden.prompt.contains("Wheel") and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			garden.choice = posmod(garden.choice+(1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1),maxi(1,NetTransport.seed_choices.size()))
 			get_viewport().set_input_as_handled()
@@ -544,7 +565,7 @@ func _release_mouse() -> void:
 
 
 func _update_mouse() -> void:
-	if not album.opened and $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and get_window().has_focus():
+	if not album.opened and $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and not gear_panel.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()

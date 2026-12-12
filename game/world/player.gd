@@ -53,6 +53,7 @@ var respawn_at := Vector3.INF
 var _practice_vitals := preload("res://world/vitals.gd").new()
 ## C4b sword and shield (sword_play.gd decides the move, lock_on.gd the target).
 var sword := SwordPlay.new()
+var gear := preload("res://world/gear.gd").starter()
 var lock := LockOn.new()
 var _sword_click := false
 var _guarding := false
@@ -69,7 +70,25 @@ var _shift_at := -INF
 var _shift_clean := false
 
 
+func apply_gear(record: Dictionary) -> void:
+	gear = record
+	if is_node_ready():
+		_show_gear()
+
+
+func _show_gear() -> void:
+	sword.equip(gear.kind)
+	$Settler.set_sword(gear.pick)
+	$Settler.arm(SwordPlay.number("armed_seconds", 5.0), gear.kind)
+
+
+func testing_swap(kind: String) -> void:
+	if Preferences.testing_enabled() and not sword.busy(_clock) and not _guarding and sword.equip(kind):
+		$Settler.arm(SwordPlay.number("armed_seconds", 5.0), sword.weapon)
+
+
 func configure(data: Dictionary) -> void:
+	gear = data.get("gear", gear)
 	slot = data.slot
 	peer_id = data.peer
 	player_name = data.display_name
@@ -103,6 +122,7 @@ func _ready() -> void:
 	$Settler.set_shape(look)
 	$Settler.tint_clothing(color)
 	$Settler.set_downed(downed,_down_fall,true)
+	_show_gear()
 	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":
 		$Footstep.stream = Sounds.footstep()
@@ -495,9 +515,8 @@ func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> void:
 		_set_guard(false, false)
 	# Weapons: 1 = sword and shield, 2 = two-handed hammer (between moves).
 	for pick in [["weapon_sword", "sword"], ["weapon_hammer", "hammer"]]:
-		if InputMap.has_action(pick[0]) and Input.is_action_just_pressed(pick[0]) and not sword.busy(now) and not _guarding:
-			if sword.equip(pick[1]):
-				$Settler.arm(SwordPlay.number("armed_seconds", 5.0), sword.weapon)
+		if InputMap.has_action(pick[0]) and Input.is_action_just_pressed(pick[0]):
+			testing_swap(pick[1])
 	# Sword.
 	if Input.is_action_just_pressed("gather_click"):
 		_sword_click = _sword_owns_click()
