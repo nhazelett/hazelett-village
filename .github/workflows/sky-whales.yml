@@ -1,0 +1,47 @@
+name: Sky whales
+on:
+  push:
+    branches: [codex/sky-whales]
+permissions:
+  contents: read
+jobs:
+  crossing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Import Godot models and review scene
+        run: |
+          mkdir -p proof game/tests/network
+          cp tests/network/whale_reel.* game/tests/network/
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import 2>&1 | tee proof/import.log
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
+      - name: Render the flight in the valley sky
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export WHALE_REEL="$RUNNER_TEMP/flight"
+          mkdir -p "$WHALE_REEL"
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --windowed --resolution 1280x720 --audio-driver Dummy --path game res://tests/network/whale_reel.tscn \
+            -- --instance=1 --session=flight 2>&1 | tee proof/flight.log
+          grep -q FLIGHT_OK proof/flight.log
+          if grep -Eq '^\s*(SHADER ERROR|SCRIPT ERROR|ERROR):' proof/flight.log; then exit 1; fi
+      - name: Add the original calls
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python3 tools/whale_reel.py "$RUNNER_TEMP/flight" proof/Sky-Whales.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Sky-Whales
+          path: proof
