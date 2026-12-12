@@ -3,6 +3,7 @@ extends Node
 signal testing_notice(message: String, seconds: float)
 signal foe_phase_changed(id: String, attack: String, phase: String, target: int, glow: String)
 
+const Sword = preload("res://world/sword_play.gd")
 const Data = preload("res://world/critter_data.gd")
 const Brain = preload("res://world/critter_brain.gd")
 const Tokens = preload("res://world/critter_tokens.gd")
@@ -101,6 +102,7 @@ func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain
 	var body := Brain.new(id,species,zone,at)
 	if body.profile.get("foe",false):
 		body.report_attack = _report_foe_attack
+		body.guard = net.combat.guard_result
 	body.until += _now
 	body.last_tick = _now
 	brains[id] = body
@@ -296,6 +298,9 @@ func _physics_process(_delta: float) -> void:
 		else:
 			body.tick(delta,_now,people,tokens,_advance,net.apply_hit)
 		phase_changed = phase_changed or phase != body.attack_phase
+	# C4b: foes whose strike was parried reel back now (after their tick).
+	for id: String in net.combat.take_parried():
+		stagger_critter(id,Sword.number("parry_stagger",1.4))
 	if phase_changed or _now >= _send_at:
 		if _now >= _send_at:
 			_send_at = _now+float(ticks.snapshot_seconds)
