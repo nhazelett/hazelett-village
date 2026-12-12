@@ -190,10 +190,14 @@ func _still() -> bool:
 func _decide(t: float) -> void:
 	if t < 4.4 or visit.has("startled"):
 		return
+	# A guest re-entering a saved visit can reclaim the same spot.
+	# Continue the clock without mistaking a missing avatar for movement.
+	if not net._bodies.has(visit.peer):
+		return
 	if not _still():
 		visit.startled = t
 		_broadcast()
-	elif not visit.approach and t >= Path.APPROACH:
+	elif not visit.approach and Path.APPROACH <= t and t < Path.APPROACH + 0.4:
 		visit.approach = true
 		_broadcast()
 

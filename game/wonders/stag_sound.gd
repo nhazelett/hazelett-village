@@ -62,18 +62,15 @@ func _sync(index: int, at: float, gain: float) -> void:
 	var player := _sources[index]
 	var stream: AudioStreamWAV = _clips[index]
 	var length := stream.get_length()
-	var loop := stream.loop_mode != AudioStreamWAV.LOOP_DISABLED
-	if gain <= 0.0001 or (not loop and at >= length):
+	if gain <= 0.0001 or at >= length:
 		if player.playing:
 			player.stop()
 		return
 	if player.stream != stream:
 		player.stream = stream
 	player.volume_db = linear_to_db(gain)
-	var cursor := fposmod(at, length) if loop else at
-	var error := absf(player.get_playback_position() - cursor)
-	if not player.playing or (error > 0.12 and (not loop or length - error > 0.12)):
-		player.play(cursor)
+	if not player.playing or absf(player.get_playback_position() - at) > 0.12:
+		player.play(at)
 
 
 static func _render() -> Array:
@@ -93,8 +90,8 @@ static func _render() -> Array:
 	for cycle in 2:
 		for hoof in 4:
 			var at := STRIDE * (cycle + hoof * 0.25) + LEAD
-			var force := rng.randf_range(0.15, 0.21) * (1.0 if hoof % 2 == 0 else 0.78)
-			_hit(steps, rng, at, rng.randf_range(95, 139), force)
+			var force := rng.randf_range(0.125, 0.175) * (1.0 if hoof % 2 == 0 else 0.78)
+			_hit(steps, rng, at, rng.randf_range(78, 118), force)
 			_leaves(steps, rng, at - 0.018, 0.21, force * 0.62)
 	var breath := PackedFloat32Array()
 	breath.resize(roundi(4.4 * RATE))
@@ -112,12 +109,12 @@ static func _render() -> Array:
 			var a := TAU * t * hz
 			var env := smoothstep(0.0, 0.11, t) * exp(-1.8 * t)
 			light[j] += gain * env * (sin(a) + 0.68 * sin(a * 1.003) + 0.18 * sin(a * 2.02))
-	return [_wav(twig), _wav(steps, true), _wav(breath, true), _wav(light)]
+	return [_wav(twig), _wav(steps, 11), _wav(breath, 6), _wav(light)]
 
 
 static func _hit(buf: PackedFloat32Array, rng: RandomNumberGenerator, at: float, hz: float, gain: float) -> void:
 	var start := roundi(at * RATE)
-	var decay := 75.0 if hz > 400.0 else 31.0
+	var decay := 75.0 if hz > 400.0 else 44.0
 	for i in mini(buf.size() - start, roundi(0.19 * RATE)):
 		var t := float(i) / RATE
 		var a := TAU * hz * t
@@ -147,23 +144,25 @@ static func _air(buf: PackedFloat32Array, rng: RandomNumberGenerator, at: float,
 	for i in roundi(span * RATE):
 		var t := float(i) / RATE
 		var u := t / span
-		high += (0.32 - 0.15 * u) * (rng.randf_range(-1.0, 1.0) - high)
-		low += 0.09 * (high - low)
+		high += (0.17 - 0.08 * u) * (rng.randf_range(-1.0, 1.0) - high)
+		low += 0.042 * (high - low)
 		var pulse := 0.82 + 0.14 * sin(12.3 * t) + 0.04 * sin(85.0 * t)
 		buf[start + i] += gain * pulse * (high - low) * sin(PI * u) * (1.0 - u * 0.45)
 
 
-static func _wav(buf: PackedFloat32Array, loop := false) -> AudioStreamWAV:
+static func _wav(buf: PackedFloat32Array, repeats := 1) -> AudioStreamWAV:
 	var pcm := PackedByteArray()
 	pcm.resize(buf.size() * 2)
 	for i in buf.size():
-		var tail := smoothstep(0.0, 0.01 if loop else 0.19, float(buf.size() - i) / RATE)
+		var tail := smoothstep(0.0, 0.01 if repeats > 1 else 0.19, float(buf.size() - i) / RATE)
 		pcm.encode_s16(i * 2, roundi(clampf(buf[i] * tail, -1.0, 1.0) * 32767.0))
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = RATE
-	stream.data = pcm
-	if loop:
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_end = buf.size()
+	# Lay out the full visit once. Some 3D mixers click at WAV loop
+	# boundaries even when the source is silent across the seam.
+	var samples := PackedByteArray()
+	for i in repeats:
+		samples.append_array(pcm)
+	stream.data = samples
 	return stream

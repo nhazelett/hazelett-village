@@ -263,6 +263,7 @@ func _visit_time(seconds: float) -> float:
 # Ease around to the villager's side. A profile keeps the offered hand,
 # muzzle and antlers clear of each other as the two heads come down.
 func _follow_stag(t: float, lead: Vector3, drift: float) -> void:
+	camera.near = 0.07
 	var blend := drift * smoothstep(0.0, 3.5, t) * (1.0 - smoothstep(0.0, 3.0, t - StagPath.DURATION))
 	if blend <= 0.0:
 		return
@@ -271,13 +272,22 @@ func _follow_stag(t: float, lead: Vector3, drift: float) -> void:
 	var feet := StagPath.place(_visit, clampf(t, 0.0, StagPath.DURATION))
 	var close := stag.bow_weight
 	var sparks := smoothstep(21.0, 25.5, t)
-	var target := lead.lerp(feet, 0.54) + Vector3.UP * (0.94 - 0.20 * close + 0.50 * sparks)
-	var radius := 3.95 + 0.56 * maxf(lead.distance_to(feet) - 2.0, 0.0) - 0.65 * close
+	# Leave room above the tines and in front of the departing animal.
+	var exit := smoothstep(18.7, 21.4, t)
+	var target := lead.lerp(feet, 0.59 + 0.05 * exit) + Vector3.UP * (1.04 - 0.18 * close + 0.44 * sparks)
+	var radius := 4.18 + 0.50 * maxf(lead.distance_to(feet) - 2.0, 0.0) - 0.42 * close + 0.52 * exit
 	var angle := -1.98 + 0.55 * smoothstep(2.0, 20.0, t) + _turn
-	var arm := axis.rotated(Vector3.UP, angle) + Vector3.UP * (0.07 + _lift)
+	var arm := axis.rotated(Vector3.UP, angle) + Vector3.UP * (0.105 + _lift)
 	Framing.frame(camera, target, arm * radius * _zoom)
 	camera.global_transform = before.interpolate_with(camera.global_transform, blend)
 	camera.fov = lerpf(camera.fov, 46.0, blend)
+	# The camera sweep catches trunks and walls. Decorative leaves have no
+	# collider. Clip only the foreground, retaining both silhouettes even
+	# when the viewer orbits behind the stag or zooms into the pair.
+	var eye := camera.global_transform
+	var depth := -eye.basis.z
+	var clearance := minf(depth.dot(lead - eye.origin) - 0.95, depth.dot(feet - eye.origin) - 1.75)
+	camera.near = lerpf(0.07, clampf(clearance, 0.07, 3.1), blend)
 
 
 # Leave the family in the foreground for the lead-in. Drift up for the

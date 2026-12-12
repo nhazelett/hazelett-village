@@ -86,9 +86,13 @@ func run() -> void:
 		return
 	album._moment()
 	var first: Transform3D = album.stage.camera.global_transform
+	var clip_plane: float = album.stage.camera.near
+	if clip_plane < 1.0 or not album.stage.camera.is_position_in_frustum(album.stage.stag.crown()):
+		fail("The default replay needs foreground clearance and room for antlers")
+		return
 	album._jump(album.clip.duration)
 	album._moment()
-	if not first.is_equal_approx(album.stage.camera.global_transform):
+	if not first.is_equal_approx(album.stage.camera.global_transform) or not is_equal_approx(clip_plane, album.stage.camera.near):
 		fail("Seeking back changed the shot")
 		return
 	# Hide playback controls as in a postcard. Keep the album's original
