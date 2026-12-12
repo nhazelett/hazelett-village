@@ -102,8 +102,9 @@ func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain
 	var body := Brain.new(id,species,zone,at)
 	if body.profile.get("foe",false):
 		body.report_attack = _report_foe_attack
-		# Looked up at swing time: test herds and early startup have no combat session yet.
-		body.guard = func(peer: int, brain) -> String: return net.combat.guard_result(peer,brain) if net.combat else ""
+		# Authored placement and reload can run before a combat session is bound.
+		if net != null and net.combat != null:
+			body.guard = net.combat.guard_result
 	body.until += _now
 	body.last_tick = _now
 	brains[id] = body
