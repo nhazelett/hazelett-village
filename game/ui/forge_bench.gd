@@ -118,6 +118,9 @@ func equip() -> void:
 	_apply(pick)
 	_save(pick)
 	var settler := _settler()
+	var body := get_tree().get_first_node_in_group("local_player")
+	if body and body.get("sword") != null and body.sword.has_method("equip"):
+		body.sword.equip("sword") # switch back from the hammer (key 2) if it was out
 	if settler:
 		settler.arm(4.0)
 	status.text = "You're holding it. Swing with left click; it stays until you pick another."

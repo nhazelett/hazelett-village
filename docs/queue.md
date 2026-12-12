@@ -39,6 +39,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C4d Forge bench (F12): hold any sword tier or a mixed-parts sword (testing tool before the Blacksmith) | v0.6.20 | #117 |
 | C4c hammers: 12 Meshy tiers, slow heavy two-handed swings that hit groups and stun (keys 1/2); swords single-target | v0.6.19 | #116 |
 | Build mode feel: steadier snaps, doorway targeting, quick pieces, indoor camera, walls face out, steadier updater test | v0.6.18 | #96 |
 | Area music: 4-track Whisperwood rotation + daytime valley music with the dusk handoff to the band | v0.6.17 | #111 |
