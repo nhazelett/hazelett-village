@@ -10,6 +10,12 @@ var seated := true
 var walking := false
 var playing := false
 var _mapped_stroke := NAN
+var _score_lift := NAN
+var _lift := 0.0
+var _has_live_frame := false
+var _listening := false
+const SOLO_BPM := 85.0 # First Embers, measured from the banjo stem.
+const SOLO_OFFSET := .25
 var model: Human
 var skeleton: Skeleton3D
 var instrument: Node3D
@@ -80,8 +86,8 @@ func setup(id: String) -> void:
 	instrument = (load(BANJO if banjo else FIDDLE) as PackedScene).instantiate()
 	_attach(instrument,&"UpperChest")
 	# Carried (walking, riding): the old chest-fixed placement.
-	var carry := _held(Vector3(.86,.47,.17),Vector3.BACK) if banjo else _held(Vector3(.62,.22,.75),Vector3.UP)
-	var carry_at := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(.10,chest.origin.y+.12,.19)
+	var carry := _held(Vector3(.86,.47,.17),Vector3.BACK) if banjo else _held(Vector3(.94,.26,.18),Vector3(-.14,.60,.79))
+	var carry_at := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(-.17,hip.y+.22,.30)
 	_carry = chest.affine_inverse()*Transform3D(carry,carry_at-carry*_body())
 	instrument.transform = _carry
 	_left_grip = DRUM + Vector3(0, .55, .02).rotated(Vector3.RIGHT, -NECK_TILT) if banjo else Vector3(0,.30,-.035)
@@ -116,16 +122,36 @@ func _held(neck: Vector3, face: Vector3) -> Basis:
 ## Playing: the instrument has its own place on the body (banjo drum on the
 ## right thigh, fiddle tucked under the chin) and the hands reach for it.
 func _play_place() -> Transform3D:
+	# Follow the tilt and turn of the shoulder line. Rotate around the
+	# supported end BEFORE solving the fingers, bow contact and elbows.
+	var shoulders := _joint("RightUpperArm").direction_to(_joint("LeftUpperArm"))
+	var roll := clampf(shoulders.y, -.15, .15)
+	var yaw := clampf(-shoulders.z, -.17, .17)
+	var weight := model.body_motion * minf(1.0, model.groove)
 	if who=="bramble":
 		var axes := _held(Vector3(.89,.49,.326),Vector3(-.43,.17,1))
+		if not is_nan(model.banjo_time):
+			axes = Basis(Vector3.BACK, roll * weight * .50) * Basis(Vector3.UP, yaw * weight * .42) * axes
 		# Follow the thigh, not a point between the two knees. The trouser
 		# surface here is 15 cm above the bone and the pot radius is 16 cm.
 		var thigh := _joint("RightUpperLeg").lerp(_joint("RightLowerLeg"), .72)
 		var drum := thigh + Vector3(-.013, .314, .004)
 		return Transform3D(axes,drum-axes*_body())
 	var axes := _held(Vector3(.72,.10,.69),Vector3(-.55,.83,0))
-	var chin := _joint("Neck")+Vector3(.075,-.085,.10)
-	return Transform3D(axes,chin-axes*_body())
+	if model.fiddle_expression:
+		var beat := (model.beat_time if not is_nan(model.beat_time) else _phase) * model.bpm / 60.0 * TAU
+		var nod := .056 * cos(.5 * beat - .7)
+		axes = Basis(Vector3.BACK, roll * weight * .80) * Basis(Vector3.UP, yaw * weight * .65) * Basis(Vector3.RIGHT, nod * weight) * axes
+	# Share the support between shoulder and jaw. Ease back to a fixed
+	# shoulder hold on short rests so that a head turn cannot pull the bow.
+	var support := _joint("Neck") + Vector3(.064, -.028, .118)
+	if model.fiddle_expression and playing:
+		var head := _rig * skeleton.get_bone_global_pose(_bone["Head"])
+		var jaw := head * Vector3(.024, .045, .094)
+		var chin_rest := Vector3(0, -.354, .065)
+		var adjust := jaw - axes * (chin_rest - _body()) - support
+		support += adjust.limit_length(.058) * .88 * model.body_motion
+	return Transform3D(axes, support - axes * _body())
 
 func _attach(prop: Node3D, joint: StringName) -> void:
 	var mount := BoneAttachment3D.new()
@@ -249,6 +275,10 @@ func follow_band(band: Band, arriving := false) -> void:
 	playing = player != null and player.stream != null and seated and not (walking or riding or arriving)
 	if not model:
 		return
+	_score_lift = NAN
+	_listening = bow != null and seated and not (arriving or walking or riding) and player != null and player.stream == null and band.active == "first_embers"
+	model.fiddle_expression = bow != null and seated and not (arriving or walking or riding)
+	model.banjo_time = NAN
 	model.body_motion = 1.0
 	if playing and band.score:
 		var t := band.song_time
@@ -258,14 +288,46 @@ func follow_band(band: Band, arriving := false) -> void:
 		model.beat_time = t - band.score.offset
 		model.bpm = band.score.bpm
 		model.groove = band.score.groove(t) * (.5 if who == "bramble" else 1.0)
+		if bow:
+			_score_lift = band.score.fiddle_lift(t)
+			_lift = _score_lift
+			# Her lap supports both hands while she listens, so her torso
+			# can move without creating a phantom bow stroke.
+			model.body_motion = maxf(model.body_motion, 1.0 - _lift)
+			model.groove *= lerpf(.70, 1.0, _lift)
+	elif _listening:
+		_mapped_stroke = NAN
+		model.beat_time = band.song_time - SOLO_OFFSET
+		model.bpm = SOLO_BPM
+		model.groove = .78 * smoothstep(0.0, .62, band.song_time)
 	else:
 		_mapped_stroke = NAN
 		model.beat_time = NAN
-		model.bpm = 112.0
+		model.bpm = SOLO_BPM if playing and band.active == "first_embers" else 112.0
 		model.groove = (.5 if who == "bramble" else 1.5) if playing else 0.0
+	if not bow and playing:
+		model.banjo_time = band.song_time - SOLO_OFFSET if is_nan(model.beat_time) else model.beat_time
+	if bow and model.face:
+		model.face.music_smile = _smile()
+
+
+func _smile() -> float:
+	if not model.fiddle_expression or is_nan(model.beat_time):
+		return 0.0
+	# Enjoy Bramble's solo and the lively passages, soften during the
+	# quiet phrases, then concentrate while lifting into the next note.
+	var beats := model.beat_time * model.bpm / 60.0
+	var answer := smoothstep(-.65, .85, sin(beats * TAU / 11.0 - .85))
+	var warmth := .82 if _listening else smoothstep(.28, 1.10, model.groove)
+	return warmth * (.19 + .74 * answer) * model.body_motion
 
 
 func set_pose(t: float) -> void:
+	if bow and is_nan(_score_lift):
+		if riding or walking:
+			_has_live_frame = true
+		elif not _has_live_frame:
+			_lift = 1.0 if playing and seated else 0.0
 	_phase = t
 	var clip := &"Sit" if seated else (&"Walk" if walking else &"Idle")
 	model.play(clip)
@@ -278,15 +340,37 @@ func set_pose(t: float) -> void:
 func _relax_fingers() -> void:
 	var banjo := who=="bramble"
 	# Clem plays with her whole body; Bramble keeps an easy old-timer bob.
-	if is_nan(_mapped_stroke):
+	if is_nan(_mapped_stroke) and not _listening:
 		model.groove = ((.5 if banjo else 1.5) if playing else 0.0)
 	if banjo and seated and not riding:
 		model.curl["Left"] = .47
 		model.curl["Right"] = .63
+	elif bow:
+		model.curl["Left"] = lerpf(.55, .8, _lift)
+		model.curl["Right"] = .55
 	else:
-		model.curl["Left"] = (.75 if banjo else .8) if playing else .35
-		model.curl["Right"] = (.45 if banjo else .55) if playing else .35
+		model.curl["Left"] = .75 if playing else .35
+		model.curl["Right"] = .45 if playing else .35
 	model.curl_hands()
+
+func _fiddle_place(chest: Transform3D) -> Transform3D:
+	var low := chest * _carry
+	if seated and not riding:
+		# Support the body above her right thigh, neck across to the left.
+		var support := _bench_top
+		if bench:
+			support = to_local(bench.to_global(Vector3.UP * _bench_top)).y
+		var lap := Vector3(-.14, support + .130, model.position.z + .145)
+		var axes := _held(Vector3(.99,.14,.06), Vector3(-.14,.78,.62))
+		var seated_hold := Transform3D(axes, lap - axes * _body())
+		low = low.interpolate_with(seated_hold, smoothstep(0.0, 1.0, seat_weight))
+	var high := _play_place()
+	var pose := low.interpolate_with(high, _lift)
+	# Rotate around the fiddle body and lift forward of the bodice.
+	pose.origin = (low * _body()).lerp(high * _body(), _lift) - pose.basis * _body()
+	pose.origin.z += .055 * sin(PI * _lift)
+	return pose
+
 
 func _pose() -> void:
 	_relax_fingers()
@@ -311,7 +395,14 @@ func _pose() -> void:
 			var soil := preload("res://world/ground.gd").height_at(spot.x,spot.z)
 			var target := to_local(Vector3(spot.x,soil+.095,spot.z))
 			_bend(side+"UpperLeg",side+"LowerLeg",side+"Foot",target,Vector3.BACK)
-			_aim(side+"Foot",side+"Toes",Vector3(toe.x-foot.x,-.055,.13))
+			# Catch the beat with one boot. Leave the ankle, bench and skirt fixed.
+			var tap := 0.0
+			if side == "Left" and not is_nan(model.banjo_time):
+				tap = .033 * model.groove * pow(.5 - .5 * cos(model.banjo_time * model.bpm * TAU / 60.0), 2.0)
+			elif side == "Right" and model.fiddle_expression and not is_nan(model.beat_time):
+				var beat := model.beat_time * model.bpm / 60.0 * TAU
+				tap = .025 * minf(model.groove, 1.0) * pow(.5 - .5 * cos(beat), 2.0)
+			_aim(side+"Foot",side+"Toes",Vector3(toe.x-foot.x,-.055 + tap,.13))
 	if audience.is_finite():
 		var gaze := to_local(audience)
 		var turn := clampf(atan2(gaze.x,gaze.z),-.85,.85)
@@ -319,7 +410,10 @@ func _pose() -> void:
 		var rest := skeleton.get_bone_rest(neck).basis.get_rotation_quaternion()
 		skeleton.set_bone_pose_rotation(neck,skeleton.get_bone_pose_rotation(neck).slerp(rest*Quaternion(Vector3.UP,turn),.8))
 	var chest_now := _rig*skeleton.get_bone_global_pose(_chest)
-	instrument.transform = chest_now.affine_inverse()*_play_place() if seated and not riding else _carry
+	if bow:
+		instrument.transform = chest_now.affine_inverse() * _fiddle_place(chest_now)
+	else:
+		instrument.transform = chest_now.affine_inverse()*_play_place() if seated and not riding else _carry
 	(instrument.get_parent() as BoneAttachment3D).on_skeleton_update()
 	var prop := chest_now*instrument.transform
 	var stroke := _mapped_stroke
@@ -327,15 +421,27 @@ func _pose() -> void:
 		# Keep the original idle strum for songs without a map.
 		stroke = sin(_phase*7.0) if playing else 0.0
 	if bow:
-		_reach("Left",prop*_left_grip,Vector3(-.50,.43,-.50),1)
+		var fingers := Vector3(-.12,.44,.69).lerp(Vector3(-.50,.43,-.50), _lift)
+		_reach("Left",prop*_left_grip,fingers,1)
 		var face := prop.basis.z.normalized()
 		var axis := prop.basis.y.normalized().cross(face).normalized()
 		if axis.x<0:
 			axis = -axis # frog on the player's right, tip over to the left
 		var contact := prop*STRINGS
 		var frog := contact+face*.019-axis*(.27+.15*stroke)
-		bow.transform = Transform3D(Basis(axis,face,axis.cross(face)),frog)
-		_reach("Right",frog+axis*.05,(axis*.35-face*.65+Vector3.BACK*.2).normalized(),-1)
+		var resting := Transform3D(Basis.IDENTITY, prop * _body() + Vector3(-.088,-.008,.142))
+		var raised := Transform3D(Basis(axis,face,axis.cross(face)),frog)
+		bow.transform = resting.interpolate_with(raised, smoothstep(0.0,1.0,_lift))
+		var grip := bow.position + bow.basis.x * .05
+		var line := Vector3(.36,-.74,.60).lerp((axis*.35-face*.65+Vector3.BACK*.2).normalized(),_lift)
+		_reach("Right",grip,line,-1)
+		if _lift < 1.0:
+			# Pin the parked wrist to the bow instead of passing ribcage
+			# movement through a changing forearm angle into the bow hand.
+			var wrist := grip - Vector3(.015, -.056, .066)
+			_bend("RightUpperArm", "RightLowerArm", "RightHand",
+				_joint("RightHand").lerp(wrist, 1.0 - _lift), Vector3(-.45,-1,-.23))
+			_orient_hand("Right", line)
 	elif seated and not riding:
 		_play_banjo(prop,stroke)
 	else:
@@ -352,3 +458,10 @@ func _pose() -> void:
 
 func _process(delta: float) -> void:
 	_phase += delta
+	if bow:
+		if is_nan(_score_lift):
+			var performing := playing and seated and not riding and not walking
+			if not _has_live_frame and performing:
+				_lift = 1.0
+			_lift = move_toward(_lift, 1.0 if performing else 0.0, delta / .48)
+		_has_live_frame = true

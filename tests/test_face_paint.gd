@@ -73,3 +73,99 @@ func test_untagged_lines_get_a_gentle_guess() -> void:
 func test_villagers_without_pictures_are_left_alone() -> void:
 	assert_false(FacePaint.has_face("hazel"))
 	assert_null(FacePaint.attach(autofree(Node3D.new()), autofree(Node3D.new()), "res://art/meshy/characters/hazel.glb"))
+
+
+func test_painted_features_use_the_same_space_as_the_original_face() -> void:
+	for id in ["bramble", "clem", "mayor"]:
+		var body := _villager(id, 1.8 if id == "mayor" else 1.75)
+		var face = body.face
+		var config: Dictionary = face._setup()
+		var arrays: Array = face.view.mesh.surface_get_arrays(0)
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var source := FacePaint._to(face.view, body._pivot)
+		var worst := 0.0
+		var seen := 0
+		for i in vertices.size():
+			if uv[i].y < .25 or uv[i].y > .8 or absf(uv[i].x - .5) > .24:
+				continue
+			var p := source * vertices[i]
+			var expected := Vector2(p.x, float(config.center_y) - p.y) / float(config.size) + Vector2(.5,.5)
+			worst = maxf(worst, uv[i].distance_to(expected))
+			seen += 1
+		assert_gt(seen, 10, id)
+		assert_lt(worst, .002, id + " painted lids align in the original portrait")
+
+
+func test_music_yields_to_dialogue_and_blink_reaches_full_closure() -> void:
+	var face = _villager("clem").face
+	face.music_smile = .80
+	face._process(.6)
+	assert_almost_eq(face._smile, .8, .001)
+	for delta in [1.0/60, 1.0/30, .16]:
+		face._blink_next = .001
+		var closed := false
+		for i in ceili(.30 / delta):
+			face._process(delta)
+			closed = closed or float(face.material.get_shader_parameter("blink")) >= .999
+		assert_true(closed)
+		assert_eq(float(face.material.get_shader_parameter("blink")), 0.0)
+	face.say("I remember that song.")
+	face._process(.1)
+	assert_eq(face._smile, 0.0)
+	face.say("I missed you.", "sad")
+	face._process(.1)
+	assert_eq(face.mood, &"sad")
+	assert_eq(face._smile, 0.0)
+	for i in 55:
+		face._process(.1)
+	assert_gt(face._smile, .7)
+
+
+func test_clem_music_moves_the_original_lips_without_paint_or_shared_pose() -> void:
+	var clem := _villager("clem")
+	var second := _villager("clem")
+	var view: MeshInstance3D = clem.face.view
+	var shape := view.find_blend_shape_by_name(&"MusicSmile")
+	assert_eq(shape, 0)
+	assert_eq(second.face.view.mesh, view.mesh)
+	assert_eq(_villager("bramble").face.view.get_blend_shape_count(), 0)
+	if shape < 0:
+		return
+	clem.face.music_smile = .9
+	clem.face._process(.7)
+	assert_almost_eq(view.get_blend_shape_value(shape), .9, .001)
+	assert_eq(second.face.view.get_blend_shape_value(shape), 0.0)
+	assert_eq(float(clem.face.material.get_shader_parameter("mood")), 0.0)
+	assert_eq(float(clem.face.material.get_shader_parameter("mouth")), 0.0)
+	clem.face.say("Your turn.")
+	clem.face._process(.1)
+	assert_eq(view.get_blend_shape_value(shape), 0.0)
+	# Check the actual model in its authored pose, including co-located UV seams.
+	var arrays := view.mesh.surface_get_arrays(0)
+	var base: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var xf := FacePaint._to(view, clem._pivot)
+	var moved: PackedVector3Array = FacePaint._clem_smile(arrays, xf, 1.0)[Mesh.ARRAY_VERTEX]
+	var corners := Vector2.ZERO
+	var cheek := 0.0
+	var untouched := 0.0
+	var seam_error := 0.0
+	var by_position := {}
+	for i in base.size():
+		var p := xf * base[i]
+		var delta := xf.basis * (moved[i] - base[i])
+		if p.z < .08 or absf(p.x) > .075 or p.y > 1.52 or p.y < 1.415:
+			untouched = maxf(untouched, delta.length())
+		elif absf(p.y - 1.456) < .008 and absf(p.x) > .02:
+			var side := 0 if p.x < 0.0 else 1
+			corners[side] = maxf(corners[side], delta.y)
+		elif p.y > 1.48 and absf(p.x) > .03:
+			cheek = maxf(cheek, delta.y)
+		if by_position.has(p):
+			seam_error = maxf(seam_error, delta.distance_to(by_position[p]))
+		by_position[p] = delta
+	assert_between(corners.x, .003, .007)
+	assert_between(corners.y, .003, .007)
+	assert_gt(cheek, .001)
+	assert_lt(untouched, .00001)
+	assert_lt(seam_error, .00001)

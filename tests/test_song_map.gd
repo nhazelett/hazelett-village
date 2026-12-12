@@ -99,9 +99,26 @@ func test_every_note_reverses_the_visible_stroke_and_rests_hold() -> void:
 		assert_eq(hits, track.notes.size(), part)
 		for rest in track.rests:
 			var start := _position(actor, band, rest[0])
+			if actor.bow and rest[0] == 0.0:
+				# The introduction starts on her lap. Use the first raised
+				# contact as the reference for the on-string measurement.
+				assert_eq(actor._lift, 0.0)
+				start = _position(actor, band, rest[1])
+				assert_eq(actor._lift, 1.0)
+				assert_almost_eq(start, .27 + .15 * band.score.stroke(part, rest[0]), .0005)
 			for fraction in [.1, .5, .9, 1.0]:
-				var sample := _position(actor, band, lerpf(rest[0], rest[1], fraction))
-				assert_almost_eq(sample, start, .0005, part + " holds during rests")
+				var time := lerpf(rest[0], rest[1], fraction)
+				var sample := _position(actor, band, time)
+				if actor.bow and actor._lift < 1.0:
+					# Off the strings the bow changes orientation. Check the
+					# silent stroke and the physical gap, not its projection.
+					assert_eq(actor._mapped_stroke, band.score.stroke(part, rest[0]))
+					if actor._lift == 0.0:
+						var bridge := actor.instrument.to_global(actor.STRINGS)
+						var local := actor.bow.to_local(bridge)
+						assert_gt(Vector2(local.y, local.z).length(), .06)
+				else:
+					assert_almost_eq(sample, start, .0005, part + " holds during rests")
 	for player in band.players.values():
 		player.stop()
 
@@ -142,6 +159,8 @@ func test_silent_spans_hold_the_actual_hand_at_60_fps() -> void:
 		var worst := 0.0
 		var previous := Vector3.INF
 		var previous_stroke := INF
+		var previous_lift := 0.0
+		var moving_frames := 0
 		for frame in ceili(band.length_of(SONG) * 60):
 			var t := frame / 60.0
 			band.update(FLAGS, FLAGS.duet_at + t)
@@ -155,14 +174,29 @@ func test_silent_spans_hold_the_actual_hand_at_60_fps() -> void:
 				continue
 			var hand := actor._joint("RightHand")
 			if previous.is_finite():
-				worst = maxf(worst, hand.distance_to(previous))
+				var motion := hand.distance_to(previous)
+				# A deliberate lap transfer is the only permitted movement.
+				# Bound it by score time, independently of the animation.
+				if actor.bow and actor._lift != previous_lift:
+					var a := float(rests[span][0])
+					var b := float(rests[span][1])
+					var lowering := a > 0 and t >= a + .17 and t <= a + .9
+					var preparing := b < band.length_of(SONG) - .01 and t >= b - .87 and t <= b - .12
+					assert_true(b - a >= 4.0 and (lowering or preparing))
+					assert_lt(motion, .045, "No snap during a transfer")
+					moving_frames += 1
+				else:
+					worst = maxf(worst, motion)
 				assert_eq(actor._mapped_stroke, previous_stroke, "No drift along strings")
 			else:
 				checked += 1
+			previous_lift = actor._lift
 			previous = hand
 			previous_stroke = actor._mapped_stroke
 		print("%s silent spans checked at 60 fps: %d, worst wrist movement %.4f mm/frame" % [part, checked, worst * 1000])
 		assert_eq(checked, rests.size())
+		if actor.bow:
+			assert_between(moving_frames, 395, 455, "Five lifts and five lowers in the mapped duet")
 		assert_gt(checked, 0)
 		assert_lt(worst, .0005)
 	for player in band.players.values():
@@ -227,5 +261,92 @@ func test_short_render_frame_on_release_parks_the_wrist_immediately() -> void:
 	var hand := actor._joint("RightHand")
 	actor.model._process(.018)
 	assert_lt(hand.distance_to(actor._joint("RightHand")), .0005)
+	for player in band.players.values():
+		player.stop()
+
+
+func test_clem_listens_on_the_solo_and_prepares_only_for_a_real_entrance() -> void:
+	var band := _band()
+	var clem := _musician("clem")
+	band.update(FLAGS, FLAGS.bright_fire + 8.0)
+	clem.follow_band(band)
+	clem.set_pose(8.0)
+	assert_false(clem.playing)
+	assert_gt(clem.model.groove, 0.0)
+	assert_eq(clem._lift, 0.0)
+	var low := clem.to_local(clem.instrument.global_transform * clem._body())
+	assert_gt(clem._joint("Neck").y - low.y, .20)
+	assert_lt(clem.bow.position.y, low.y)
+	var x0 := clem._joint("Head")
+	var sway := 0.0
+	for i in 100:
+		band.update(FLAGS, FLAGS.bright_fire + 8.0 + i / 60.0)
+		clem.follow_band(band)
+		clem._process(1./60)
+		clem.model._process(1./60)
+		sway = maxf(sway, x0.distance_to(clem._joint("Head")))
+		assert_eq(clem._lift, 0.0)
+	assert_gt(sway, .015, "Listening still has weight and rhythm")
+	# The same time produces the same pose through a jump or a loop.
+	for t in [1., 11., 38., 65., 94., 137., 158.]:
+		_position(clem, band, t)
+		assert_eq(clem._lift, 0.0)
+		var rest := clem.to_local(clem.instrument.global_transform * clem._body())
+		assert_gt(clem._joint("Neck").y - rest.y, .20)
+	for t in [14.15, 19.75, 20., 50., 103., 119., 146., 21.]:
+		_position(clem, band, t)
+		assert_eq(clem._lift, 1.0)
+		var up := clem.to_local(clem.instrument.global_transform * clem._body())
+		var anchor := clem._joint("Neck") + Vector3(.064, -.028, .118)
+		assert_lt(up.distance_to(anchor), .052)
+	_position(clem, band, 13.78)
+	assert_between(clem._lift, .4, .6)
+	_position(clem, band, 35.57 + .525)
+	assert_almost_eq(clem._lift, .5, .01)
+	band.update({}, 0)
+	clem.follow_band(band)
+	clem._process(.5)
+	assert_eq(clem._lift, 0.0)
+	assert_eq(clem.model.groove, 0.0)
+	for player in band.players.values():
+		player.stop()
+
+
+func test_instruments_turn_with_the_player_and_keep_contact() -> void:
+	var band := _band()
+	for id in ["clem","bramble"]:
+		var actor := _musician(id)
+		var first := Vector3.ZERO
+		var swing := 0.0
+		var gap := 0.0
+		var smile := 0.0
+		var chin_gap := 0.0
+		for i in 240:
+			var t := 20.0 + i / 60.0
+			_position(actor, band, t)
+			var axis := actor.instrument.global_basis.y.normalized()
+			if i == 0:
+				first = axis
+			swing = maxf(swing, axis.angle_to(first))
+			if actor.bow:
+				var local := actor.bow.to_local(actor.instrument.to_global(actor.STRINGS))
+				gap = maxf(gap, Vector2(local.y + .019, local.z).length())
+				smile = maxf(smile, actor.model.face.music_smile)
+				if actor.model.body_motion == 1.0:
+					var head := actor._rig * actor.skeleton.get_bone_global_pose(actor._bone["Head"])
+					var jaw := head * Vector3(.024, .045, .094)
+					var chin_rest := actor.to_local(actor.instrument.to_global(Vector3(0, -.354, .065)))
+					chin_gap = maxf(chin_gap, chin_rest.distance_to(jaw))
+		assert_gt(swing, .005, id + " turns the instrument")
+		assert_lt(swing, .35, id + " stays controlled")
+		if actor.bow:
+			assert_lt(gap, .0005)
+			assert_gt(smile, .6)
+			assert_lt(chin_gap, .012)
+			_position(actor, band, 14.15)
+			assert_eq(actor.model.face.music_smile, 0.0)
+		actor.follow_band(band, true)
+		assert_eq(actor.model.face.music_smile, 0.0)
+		assert_true(is_nan(actor.model.banjo_time))
 	for player in band.players.values():
 		player.stop()
