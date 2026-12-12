@@ -1,0 +1,32 @@
+name: Flight review
+on:
+  push:
+    branches: [evidence/sky-whales]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sky-Whales
+          path: proof
+          github-token: ${{ github.token }}
+          run-id: 49024580585
+      - name: Verify review copy and extract media
+        env:
+          MEDIA: screens
+        run: |
+          python3 - <<'PY'
+          import hashlib, base64, os, pathlib
+          root=pathlib.Path("proof")
+          for f in (["Sky-Whales.mp4"] if os.environ["MEDIA"] == "movie" else ["From-the-Hearth.png","Whales-above-the-valley.png"]):
+              b=(root/f).read_bytes()
+              assert 0<len(b)<16000000
+              print("MEDIA", f, len(b), hashlib.sha256(b).hexdigest())
+              for n in range(0,len(b),6000):
+                  print("FRAME", n, base64.b64encode(b[n:n+6000]).decode())
+          PY
