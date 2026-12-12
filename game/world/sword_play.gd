@@ -1,0 +1,235 @@
+extends RefCounted
+## C4b: which sword move a button press plays, and when its hits land.
+## Pure bookkeeping (no nodes), so tests can drive it with fake clocks.
+## Rules live in world/data/moveset.json; poses in world/data/combos.json.
+##
+## LMB: a quick click plays the next light in the chain (on release, so a
+## hold can become a heavy instead). Hold LMB = heavy. While sprinting: dash
+## cut / spinning leap. Right after a parry, a perfect dodge or a spell, LMB
+## plays that counter. A short pause after light 2 branches into the thrust.
+## Spell button: on its own a burst; right after a light hit, the finisher.
+
+const ComboPose = preload("res://world/combo_pose.gd")
+const PATH := "res://world/data/moveset.json"
+
+static var _rules: Dictionary = {}
+static var _combos: Dictionary = {}
+
+var current := "" # move playing now ("" = none)
+var started := 0.0
+var length := 0.0
+var combo: Dictionary = {}
+var windows := {} # "parry" | "dodge" | "spell" -> open until (seconds)
+var _press_at := -1.0
+var _press_sprint := false
+var _heavy_fired := false
+var _queued := ""
+var _hit_index := 0 # next beat to check for a hit
+var _last_light := "" # the light that played last
+var _last_end := -INF # when the last move finished
+
+
+static func rules() -> Dictionary:
+	if _rules.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		_rules = parsed if parsed is Dictionary else {}
+	return _rules
+
+
+## The combo for a move name (Combo Studio's saved version wins, like the studio).
+static func combo_for(name: String) -> Dictionary:
+	if _combos.is_empty():
+		for item: Dictionary in ComboPose.load_all():
+			_combos[str(item.get("name", ""))] = item
+	return _combos.get(name, {})
+
+
+static func reload() -> void:
+	_rules = {}
+	_combos = {}
+
+
+static func stats(name: String) -> Dictionary:
+	return rules().get("moves", {}).get(name, {})
+
+
+static func slot(key: String) -> String:
+	return str(rules().get("slots", {}).get(key, ""))
+
+
+static func number(key: String, fallback: float) -> float:
+	return float(rules().get(key, fallback))
+
+
+func busy(now: float) -> bool:
+	return current != "" and now < started + length
+
+
+## Dodge, block and the next chained hit may cut in once the last hit of the
+## current move has landed.
+func can_cancel(now: float) -> bool:
+	if not busy(now):
+		return true
+	var beats: Array = combo.get("beats", [])
+	var last_hit := 0.0
+	for beat: Dictionary in beats:
+		if beat.get("hit", false):
+			last_hit = float(beat.at)
+	return now >= started + last_hit + 0.05
+
+
+func open_window(kind: String, now: float) -> void:
+	windows[kind] = now + number("counter_seconds", 0.8)
+
+
+func _window(kind: String, now: float) -> bool:
+	return float(windows.get(kind, -INF)) > now
+
+
+## LMB went down.
+func press(now: float, sprinting: bool) -> void:
+	_press_at = now
+	_press_sprint = sprinting
+	_heavy_fired = false
+
+
+## LMB still down: returns a heavy move once the hold is long enough.
+func held(now: float) -> String:
+	if _press_at < 0.0 or _heavy_fired or now - _press_at < number("hold_seconds", 0.25):
+		return ""
+	_heavy_fired = true
+	return _request(slot("leap") if _press_sprint else slot("heavy"), now)
+
+
+## LMB came up: a quick click plays the next light (or a counter).
+func release(now: float, sprinting: bool) -> String:
+	var was_heavy := _heavy_fired
+	_press_at = -1.0
+	_heavy_fired = false
+	if was_heavy:
+		return ""
+	return _request(_light_choice(now, sprinting), now)
+
+
+## Spell side button.
+func spell(now: float) -> String:
+	var lights: Array = rules().get("lights", [])
+	var after_light: bool = current in lights and busy(now) or (_last_light != "" and now - _last_end <= number("chain_grace", 0.35))
+	var name := slot("spell_finisher") if after_light else slot("spell")
+	return _request(name, now)
+
+
+func _light_choice(now: float, sprinting: bool) -> String:
+	for kind in ["parry", "dodge", "spell"]:
+		if _window(kind, now):
+			windows.erase(kind)
+			return slot({"parry": "riposte", "dodge": "dodge_counter", "spell": "spell_dash"}[kind])
+	if sprinting and not busy(now):
+		return slot("dash")
+	var lights: Array = rules().get("lights", [])
+	if lights.is_empty():
+		return ""
+	if busy(now) and current in lights:
+		return lights[(lights.find(current) + 1) % lights.size()]
+	var since := now - _last_end
+	if _last_light == str(rules().get("pause_after", "")) and since >= number("pause_min", 0.25) and since <= number("pause_max", 0.9):
+		return slot("pause")
+	if _last_light in lights and since <= number("chain_grace", 0.35) and _last_light != lights[-1]:
+		return lights[lights.find(_last_light) + 1]
+	return lights[0]
+
+
+## Start now if the current move allows it; otherwise queue it for the
+## moment it can be cancelled (button presses are never lost mid-swing).
+func _request(name: String, now: float) -> String:
+	if name.is_empty():
+		return ""
+	if can_cancel(now):
+		return begin(name, now)
+	_queued = name
+	return ""
+
+
+## Per frame: starts a queued move once allowed; returns it if it started.
+func tick(now: float) -> String:
+	if current != "" and not busy(now):
+		_finish(now)
+	if _queued != "" and can_cancel(now):
+		var name := _queued
+		_queued = ""
+		return begin(name, now)
+	return ""
+
+
+func begin(name: String, now: float) -> String:
+	if current != "":
+		_finish(now)
+	combo = combo_for(name)
+	current = name
+	started = now
+	length = ComboPose.length_of(combo)
+	_hit_index = 0
+	return name
+
+
+func _finish(now: float) -> void:
+	if current in rules().get("lights", []):
+		_last_light = current
+	else:
+		_last_light = ""
+	_last_end = minf(now, started + length)
+	current = ""
+	combo = {}
+
+
+func cancel(now: float) -> void:
+	_queued = ""
+	if current != "":
+		_finish(now)
+
+
+## Hit beats whose moment has passed since the last call (indices into beats).
+func due_hits(now: float) -> Array:
+	var out := []
+	var beats: Array = combo.get("beats", [])
+	while _hit_index < beats.size() and now >= started + float(beats[_hit_index].at):
+		if beats[_hit_index].get("hit", false):
+			out.append(_hit_index)
+		_hit_index += 1
+	return out
+
+
+## Who a swing reaches: `targets` maps id -> position. Flat distance within
+## reach (plus each target's own radius), and inside the arc in front.
+static func reached(targets: Dictionary, at: Vector3, yaw: float, reach: float, arc_degrees: float, radius := 0.6) -> Array:
+	var out := []
+	var facing := Vector3.FORWARD.rotated(Vector3.UP, yaw)
+	var half := deg_to_rad(clampf(arc_degrees, 0.0, 360.0) * 0.5)
+	for id in targets:
+		var away: Vector3 = targets[id] - at
+		if absf(away.y) > 2.5:
+			continue
+		away.y = 0.0
+		var distance := away.length()
+		if distance > reach + radius:
+			continue
+		if arc_degrees < 360.0 and distance > radius:
+			var angle := facing.angle_to(away / distance)
+			if angle > half:
+				continue
+		out.append(id)
+	return out
+
+
+## Host: what happens when a foe's strike reaches a player.
+## "dodged" (perfect dodge), "parried" (RMB tapped just before, parryable
+## gold attack), "blocked" (holding RMB, parryable attack), or "" (hit).
+## Red attacks (not parryable) can only be dodged.
+static func guard_outcome(dodge_safe: bool, parry_until: float, blocking: bool, now: float, parryable: bool) -> String:
+	if dodge_safe:
+		return "dodged"
+	if parryable and parry_until > now:
+		return "parried"
+	if parryable and blocking:
+		return "blocked"
+	return ""

@@ -1,0 +1,275 @@
+extends GutTest
+## C4b sword and shield: which move each button plays, the chain, the pause
+## branch, heavies, counters after a parry / perfect dodge / spell, queued
+## presses, who a swing reaches and what a foe's strike does to a guard.
+
+const SwordPlay = preload("res://world/sword_play.gd")
+const ComboPose = preload("res://world/combo_pose.gd")
+
+
+func before_each() -> void:
+	ComboPose.user_path = "user://test_sword_combos.json"
+	SwordPlay.reload()
+
+
+func after_all() -> void:
+	ComboPose.user_path = "user://combos.json"
+	SwordPlay.reload()
+
+
+func _click(s: SwordPlay, now: float, sprinting := false) -> String:
+	s.press(now, sprinting)
+	return s.release(now + 0.05, sprinting)
+
+
+func test_every_move_has_a_combo_with_a_hit_where_it_should() -> void:
+	var rules := SwordPlay.rules()
+	var names: Array = rules.lights.duplicate()
+	for key in rules.slots:
+		names.append(rules.slots[key])
+	for name: String in names:
+		var item := SwordPlay.combo_for(name)
+		assert_false(item.is_empty(), name + " has a combo in combos.json")
+		var hits := 0
+		for beat: Dictionary in item.get("beats", []):
+			hits += 1 if beat.hit else 0
+		var stats := SwordPlay.stats(name)
+		if float(stats.get("damage", 0)) > 0.0:
+			assert_gt(hits, 0, name + " lands at least one hit")
+		assert_true(rules.moves.has(name), name + " has rules in moveset.json")
+	assert_eq(SwordPlay.combo_for("Sword spinning leap").beats.filter(func(b): return b.hit).size(), 3, "three spins, three hits")
+
+
+func test_lights_chain_one_to_four_then_start_over() -> void:
+	var s := SwordPlay.new()
+	var now := 0.0
+	var seen := []
+	for i in 5:
+		var move := _click(s, now)
+		if move == "":
+			# Pressed mid-swing: it waits for the cancel point.
+			for f in 60:
+				now += 1.0 / 60.0
+				move = s.tick(now)
+				if move != "":
+					break
+		seen.append(move)
+		now = s.started + s.length + 0.05
+		s.tick(now)
+	assert_eq(seen.slice(0, 4), SwordPlay.rules().lights)
+	assert_eq(seen[4], "Sword light 1", "after the finisher the chain starts over")
+
+
+func test_press_mid_swing_is_never_lost() -> void:
+	var s := SwordPlay.new()
+	assert_eq(_click(s, 0.0), "Sword light 1")
+	assert_eq(_click(s, 0.06), "", "too early: queued, not dropped")
+	var started := ""
+	var now := 0.06
+	while started == "" and now < 1.0:
+		now += 1.0 / 60.0
+		started = s.tick(now)
+	assert_eq(started, "Sword light 2")
+	var first_hit := float(SwordPlay.combo_for("Sword light 1").beats.filter(func(b): return b.hit)[0].at)
+	assert_gt(now, first_hit, "the queued hit waits until light 1 has landed")
+	assert_lt(now, SwordPlay.combo_for("Sword light 1").beats[-1].at + 0.3, "and cuts the recovery short")
+
+
+func test_a_pause_after_light_two_branches_into_the_thrust() -> void:
+	var s := SwordPlay.new()
+	_click(s, 0.0)
+	var now := s.started + s.length
+	s.tick(now)
+	assert_eq(_click(s, now + 0.05), "Sword light 2")
+	now = s.started + s.length
+	s.tick(now + 0.01)
+	assert_eq(_click(s, now + 0.45), "Sword pause thrust")
+	var t := SwordPlay.new()
+	_click(t, 0.0)
+	now = t.started + t.length
+	t.tick(now)
+	_click(t, now + 0.05)
+	now = t.started + t.length
+	t.tick(now + 0.01)
+	assert_eq(_click(t, now + 0.1), "Sword light 3", "no pause: the chain goes on")
+
+
+func test_hold_is_heavy_and_sprint_makes_dash_and_leap() -> void:
+	var s := SwordPlay.new()
+	s.press(0.0, false)
+	assert_eq(s.held(0.1), "")
+	assert_eq(s.held(0.3), "Sword heavy")
+	assert_eq(s.release(0.4, false), "", "letting go after a heavy does not add a light")
+	var r := SwordPlay.new()
+	assert_eq(_click(r, 0.0, true), "Sword dash cut")
+	var l := SwordPlay.new()
+	l.press(0.0, true)
+	assert_eq(l.held(0.3), "Sword spinning leap")
+
+
+func test_counters_after_parry_dodge_and_spell() -> void:
+	for pair in [["parry", "Sword riposte"], ["dodge", "Sword dodge counter"], ["spell", "Spell then dash"]]:
+		var s := SwordPlay.new()
+		s.open_window(pair[0], 1.0)
+		assert_eq(_click(s, 1.2), pair[1])
+		var late := SwordPlay.new()
+		late.open_window(pair[0], 1.0)
+		assert_eq(_click(late, 2.5), "Sword light 1", "the window closes")
+
+
+func test_spell_alone_bursts_and_after_a_light_finishes() -> void:
+	var s := SwordPlay.new()
+	assert_eq(s.spell(0.0), "Spell burst")
+	var c := SwordPlay.new()
+	_click(c, 0.0)
+	var now := c.started + c.length
+	c.tick(now)
+	assert_eq(c.spell(now + 0.1), "Spell finisher", "swing then spell: the spell is a combo step")
+
+
+func test_hits_come_due_once_each() -> void:
+	var s := SwordPlay.new()
+	s.press(0.0, true)
+	assert_eq(s.held(0.3), "Sword spinning leap")
+	var hits := []
+	var now := 0.3
+	while now < s.started + s.length:
+		hits.append_array(s.due_hits(now))
+		now += 1.0 / 60.0
+	assert_eq(hits.size(), 3)
+
+
+func test_reach_respects_distance_and_arc() -> void:
+	var targets := {"front": Vector3(0, 0, -2), "far": Vector3(0, 0, -5), "behind": Vector3(0, 0, 2), "high": Vector3(0, 4, -1)}
+	var cut := SwordPlay.reached(targets, Vector3.ZERO, 0.0, 2.2, 110)
+	assert_eq(cut, ["front"])
+	var spin := SwordPlay.reached(targets, Vector3.ZERO, 0.0, 2.6, 360)
+	assert_true("behind" in spin and "front" in spin and not "far" in spin)
+
+
+func test_guard_outcomes() -> void:
+	assert_eq(SwordPlay.guard_outcome(true, -1.0, false, 1.0, false), "dodged", "a perfect dodge beats anything")
+	assert_eq(SwordPlay.guard_outcome(false, 1.1, true, 1.0, true), "parried")
+	assert_eq(SwordPlay.guard_outcome(false, 0.9, true, 1.0, true), "blocked")
+	assert_eq(SwordPlay.guard_outcome(false, 1.1, true, 1.0, false), "", "red attacks can't be parried or blocked")
+	assert_eq(SwordPlay.guard_outcome(false, -1.0, false, 1.0, true), "")
+
+
+
+# --- The real player body, driven with the real buttons --------------------
+
+const FakeFoe = preload("res://tests/support/fake_foe.gd")
+const STEP := 1.0 / 60.0
+
+
+func _body() -> CharacterBody3D:
+	var floor := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	floor.add_child(shape)
+	var stage := Node3D.new()
+	add_child_autofree(stage)
+	stage.add_child(floor)
+	var body = preload("res://world/player.tscn").instantiate()
+	body.peer_id = NetTransport._local_peer
+	body.stable_id = "sword-test"
+	stage.add_child(body)
+	body.position = Vector3(0, 1.0, 0)
+	return body
+
+
+func _frames(_body_node, n: int) -> void:
+	# Wait for whole frames: the body handles each press on the next physics
+	# step, which runs after the physics_frame signal.
+	for i in n:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+
+
+func _release_all() -> void:
+	for a in ["gather_click", "block", "spell", "run", "dodge_chord", "lock_switch"]:
+		Input.action_release(a)
+
+
+func test_buttons_play_moves_on_the_real_body() -> void:
+	var body := _body()
+	await get_tree().physics_frame
+	var foe := FakeFoe.new()
+	foe.add_to_group("critter")
+	add_child_autofree(foe)
+	foe.global_position = body.global_position + Vector3(0, -1.0, -2.0)
+	# Click: light 1 starts, sword and shield come out, the pose plays.
+	Input.action_press("gather_click")
+	await _frames(body, 2)
+	Input.action_release("gather_click")
+	await _frames(body, 1)
+	assert_eq(body.sword.current, "Sword light 1")
+	assert_true(body.get_node("Settler").armed(), "sword in hand")
+	assert_true(body.get_node("Settler").combo.playing, "the move's pose plays")
+	await _frames(body, 60)
+	assert_eq(body.sword.current, "", "the move ends")
+	# Hold: heavy.
+	Input.action_press("gather_click")
+	await _frames(body, 20)
+	assert_eq(body.sword.current, "Sword heavy")
+	Input.action_release("gather_click")
+	await _frames(body, 70)
+	# Spell button.
+	Input.action_press("spell")
+	await _frames(body, 1)
+	Input.action_release("spell")
+	assert_eq(body.sword.current, "Spell burst")
+	await _frames(body, 60)
+	# RMB: a fresh press parries, holding blocks, letting go drops the guard.
+	Input.action_press("block")
+	await _frames(body, 1)
+	assert_true(body._guarding)
+	await _frames(body, 30)
+	assert_true(body._guarding, "holding RMB keeps blocking")
+	assert_true(body.get_node("Settler").combo.frozen, "block pose is held")
+	Input.action_release("block")
+	await _frames(body, 1)
+	assert_false(body._guarding)
+	_release_all()
+
+
+func test_lock_on_and_tap_shift_dodge() -> void:
+	var body := _body()
+	await get_tree().physics_frame
+	var foe := FakeFoe.new()
+	foe.add_to_group("critter")
+	add_child_autofree(foe)
+	foe.global_position = body.global_position + Vector3(0, -1.0, -5.0)
+	body.orbit.yaw = 0.0
+	# Ctrl alone (press and let go) locks on.
+	Input.action_press("dodge_chord")
+	await _frames(body, 2)
+	Input.action_release("dodge_chord")
+	await _frames(body, 1)
+	assert_true(body.lock.locked(), "Ctrl alone locks on")
+	assert_true(body.in_combat)
+	# A quick Shift tap dodges while locked on.
+	await _frames(body, 30)
+	Input.action_press("walk_left")
+	Input.action_press("run")
+	await _frames(body, 3)
+	Input.action_release("run")
+	await _frames(body, 1)
+	assert_ne(body.dodging, &"", "tap Shift dodges when locked on")
+	Input.action_release("walk_left")
+	await _frames(body, 60)
+	# Holding Shift sprints instead (no dodge).
+	Input.action_press("walk_forward")
+	Input.action_press("run")
+	await _frames(body, 30)
+	assert_eq(body.dodging, &"", "holding Shift sprints")
+	Input.action_release("run")
+	Input.action_release("walk_forward")
+	await _frames(body, 2)
+	# Ctrl again lets go.
+	Input.action_press("dodge_chord")
+	await _frames(body, 2)
+	Input.action_release("dodge_chord")
+	await _frames(body, 1)
+	assert_false(body.lock.locked(), "Ctrl again lets go")
+	_release_all()
