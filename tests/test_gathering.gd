@@ -278,3 +278,30 @@ func test_v025_world_keeps_its_gathering_layer_on_upgrade() -> void:
 	assert_eq(upgraded.schema_version, Store.VERSION)
 	assert_eq(upgraded.gathering, layer)
 	assert_eq(upgraded.object_changes, {"retired":{"op":"remove"}})
+
+
+func test_one_click_survives_host_cooldown_refusals() -> void:
+	# v0.6.8 bug (Nick's F8 note): the host refuses retries while the last
+	# swing recovers, and the player cancelled the lock on the first refusal,
+	# so every swing needed a new click.
+	var input := preload("res://world/gather_input.gd").new()
+	var host_ready := 0
+	var hits := 0
+	for now in range(0, 5001, 100):
+		var pressed := now == 0
+		if not input.swing_due("pine", pressed, false, now):
+			continue
+		if now >= host_ready:
+			input.accepted()
+			hits += 1
+			host_ready = now + 1000
+		elif input.refused():
+			input.locked = ""
+	assert_eq(input.locked, "pine", "still chopping without another click")
+	assert_eq(hits, 6, "one swing per second for five seconds from one click")
+
+
+func test_first_refused_swing_drops_the_lock() -> void:
+	var input := preload("res://world/gather_input.gd").new()
+	assert_true(input.swing_due("pine", true, false, 0))
+	assert_true(input.refused(), "out of stamina or blocked on the very first swing")
