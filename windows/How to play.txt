@@ -2,6 +2,10 @@ Hazelett Village
 
 Unzip the download first. Keep the files together. Double-click Hazelett Village.exe to open the title screen, or Play 4 Local for four players on one PC.
 
+Market Walk.bat opens a separate layout study with this same game. It never opens a saved world. Press Enter for the Mayor's plan, walk with WASD, and look with the mouse. Shift runs. M toggles the overlook, L switches dusk, R takes you back to the fire and Esc exits. Close the walk and open Hazelett Village.exe as usual to play.
+
+If Windows blocks Market Walk.bat, right-click Hazelett Village.exe and choose Copy as path. Press Win + R, paste the quoted path, add a space followed by -- --market-walk and press Enter. This opens the same walk. Leave Windows security settings on.
+
 Play 4 Local.bat opens four windows. Player 1 hosts the family world.
 Play 2 Local.bat opens two windows for a smaller game.
 Join Local.bat opens the next free player window, up to eight players. If Player 3 leaves a full game, this brings Player 3 back where they stood.

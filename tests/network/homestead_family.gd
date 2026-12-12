@@ -83,6 +83,23 @@ func apply(command: Dictionary) -> void:
 			if command.seat==seat:
 				Preferences.save_card(command.label,command.shade)
 				NetTransport.edit_card(command.label,command.shade,command.get("look",{}))
+		"market_stage":
+			# Only the fresh, isolated market harness mounts this platform.
+			var platform = load("res://studies/market/platform.gd")
+			add_child(platform.new())
+			if seat==1:
+				for peer: int in NetTransport._bodies:
+					var camper = NetTransport._bodies[peer]
+					var at: Vector2 = platform.gathering_spot(camper.slot-1)
+					var p := Vector3(at.x,platform.DECK+.93,at.y)
+					NetTransport.combat._relocate(peer,p,"")
+			await get_tree().create_timer(1.6).timeout
+		"market_roster":
+			var positions := {}
+			for peer: int in NetTransport._bodies:
+				var camper = NetTransport._bodies[peer]
+				positions[camper.stable_id] = [camper.position.x,camper.position.y,camper.position.z]
+			extra = {"positions":positions,"grounded":body.is_on_floor()}
 		"hearth_check":
 			var circle := {}
 			for peer: int in NetTransport._bodies:
