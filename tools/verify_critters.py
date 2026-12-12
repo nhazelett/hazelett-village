@@ -26,8 +26,21 @@ def verify(family):
     boar = family.step("critter_find", species="boar", zone="old-ridge")[0]["extra"]
     ident = boar["id"]
     await_state(family, ident, lambda s: s.get("health") == 80 and s["target"] == 0)
-    family.step("move", targets={"local-2": boar["approach"]})
-    family.step("critter_key", actor=2)
+    # The boar grazes while the copies move; on a busy machine it can wander out
+    # of reach before the key lands. Walk up to where it is now and try again.
+    target = boar["approach"]
+    for attempt in range(4):
+        family.step("move", targets={"local-2": target})
+        family.step("critter_key", actor=2)
+        try:
+            await_state(family, ident, lambda s: s.get("health") == 55, timeout=4)
+            break
+        except AssertionError:
+            here = family.step("critter_read", id=ident)[0]["extra"]
+            if here.get("health") != 80:
+                raise
+            x, z = here["at"]
+            target = [x + 1.2, z]
     await_state(family, ident, lambda s: s.get("health") == 55 and s["state"] == "chase"
                 and s["target"] == 2 and s["action"] == "Hit" and s["hostile"] and s["critter"])
     print(f"All {family.count} copies saw Player 2's hit and the boar chase Player 2.", flush=True)

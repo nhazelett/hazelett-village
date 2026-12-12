@@ -3,6 +3,8 @@ extends Node
 signal vitals_changed(peer: int)
 signal stamina_denied
 signal satchels_changed
+## C4b: a foe strike was dodged/parried/blocked by the local player.
+signal guard_event(kind: String)
 
 const Vitals = preload("res://world/vitals.gd")
 const Saved = preload("res://world/combat_world.gd")
@@ -10,6 +12,7 @@ const Feel = preload("res://world/feel.gd")
 const Movement = preload("res://world/movement.gd")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
 const BAG = preload("res://art/meshy/decor/potato_sack.glb")
+const Sword = preload("res://world/sword_play.gd")
 const SERVER := 1
 
 var net
@@ -30,6 +33,10 @@ var _predicted_dodge := 0
 var _local_hold := ""
 var _local_target := 0
 var hold_elapsed := 0.0
+var _guards := {} # C4b: peer -> {"block": bool, "parry_until": seconds}
+var _parried: Array[String] = []
+var _next_strike := {}
+var _strike_serial := {}
 
 func reset() -> void:
 	world = null
@@ -46,6 +53,10 @@ func reset() -> void:
 	_local_hold = ""
 	_local_target = 0
 	hold_elapsed = 0.0
+	_guards.clear()
+	_parried.clear()
+	_next_strike.clear()
+	_strike_serial.clear()
 	_clock = 0.0
 	_draw_bags({})
 
@@ -483,3 +494,122 @@ func _testing_hit(peer: int, kind := "") -> void:
 	_test_hits[peer] = count
 	var heavy := count % int(Feel.get_value("health","testing_heavy_every")) == 0
 	apply_hit(peer,float(Feel.get_value("health","testing_damage")),"testing","heavy" if heavy else "light")
+
+
+# --- C4b sword and shield ------------------------------------------------
+
+## The local player's sword beat landed: the host works out who it reached.
+func strike(body, move: String, beat: int, serial: int) -> void:
+	if net.state == net.State.HOST:
+		_strike(body.peer_id,move,beat,body.rotation.y,serial)
+	elif net.state == net.State.CLIENT:
+		request_strike.rpc_id(SERVER,move,beat,body.rotation.y,serial)
+
+@rpc("any_peer","call_remote","reliable")
+func request_strike(move: String, beat: int, yaw: float, serial: int) -> void:
+	_strike(multiplayer.get_remote_sender_id(),move,beat,yaw,serial)
+
+func _strike(peer: int, move: String, beat: int, yaw: float, serial: int) -> Array:
+	if not world or not states.has(peer) or not net._bodies.has(peer) or is_down(peer) or is_staggered(peer):
+		return []
+	var stats := Sword.stats(move)
+	# Beats come from each player's own combos (Combo Studio saves can differ),
+	# so the host checks the move and the pace, not the exact beat list.
+	if stats.is_empty() or float(stats.get("damage",0.0)) <= 0.0 or not is_finite(yaw) or beat < 0 or beat > 15:
+		return []
+	if float(_next_strike.get(peer,-INF)) > _clock:
+		return []
+	_next_strike[peer] = _clock+0.06
+	var cost := str(stats.get("stamina",""))
+	if int(_strike_serial.get(peer,-1)) != serial:
+		_strike_serial[peer] = serial
+		if not cost.is_empty() and not spend(peer,cost):
+			return []
+	var targets := {}
+	for id: String in net.critters.brains:
+		var brain = net.critters.brains[id]
+		if brain.health > 0.0:
+			targets[id] = brain.position
+	var at := _position(peer)
+	var reached := Sword.reached(targets,at,yaw,float(stats.reach),float(stats.arc))
+	reached = Sword.limit(reached,targets,at,int(stats.get("targets",0)))
+	var stun := float(stats.get("stun",0.0))
+	for id: String in reached:
+		net.damage_critter(id,float(stats.damage),peer,str(stats.kind))
+		# Hammer blows stun whoever they reach (Nick, 2026-12-12).
+		if stun > 0.0:
+			net.stagger_critter(id,stun)
+	return reached
+
+## The local player's shield: holding RMB blocks, a fresh press opens the
+## parry window. Sent to the host only when it changes.
+func set_guard(body, blocking: bool, parry: bool) -> void:
+	if net.state == net.State.HOST:
+		_guard(body.peer_id,blocking,parry)
+	elif net.state == net.State.CLIENT:
+		request_guard.rpc_id(SERVER,blocking,parry)
+
+@rpc("any_peer","call_remote","reliable")
+func request_guard(blocking: bool, parry: bool) -> void:
+	_guard(multiplayer.get_remote_sender_id(),blocking,parry)
+
+func _guard(peer: int, blocking: bool, parry: bool) -> void:
+	if not world or not states.has(peer):
+		return
+	var row: Dictionary = _guards.get(peer,{"block":false,"parry_until":-INF})
+	row.block = blocking
+	if parry:
+		row.parry_until = _clock+Sword.number("parry_seconds",0.2)
+	_guards[peer] = row
+
+## Host, from a foe's strike (critter_brain guard callable).
+func guard_result(peer: int, brain) -> String:
+	if not world or not net._bodies.has(peer) or is_down(peer):
+		return ""
+	var row: Dictionary = _guards.get(peer,{})
+	var outcome := Sword.guard_outcome(net._bodies[peer].is_dodge_safe(),float(row.get("parry_until",-INF)),
+		bool(row.get("block",false)),_clock,bool(brain.attack.get("parry",false)))
+	if outcome == "blocked" and not spend(peer,"blocked_hit"):
+		outcome = "" # out of stamina: the guard breaks and the hit lands
+	if outcome == "parried":
+		row.parry_until = -INF
+		_parried.append(brain.id)
+	if not outcome.is_empty():
+		_log(net._bodies[peer].stable_id,"player_"+outcome,brain.id,_position(peer),{"attack":brain.attack_id})
+		if peer == net._local_peer:
+			guard_event.emit(outcome)
+		elif net._links.has(peer):
+			receive_guard.rpc_id(peer,outcome)
+	return outcome
+
+@rpc("authority","call_remote","reliable")
+func receive_guard(kind: String) -> void:
+	guard_event.emit(kind)
+
+func take_parried() -> Array[String]:
+	var out := _parried.duplicate()
+	_parried.clear()
+	return out
+
+## Everyone else sees the move (or the shield held up; "" = put down).
+func show_move(body, move: String, held := false) -> void:
+	if net.state == net.State.HOST:
+		for guest: int in net._links:
+			receive_move.rpc_id(guest,body.peer_id,move,held)
+	elif net.state == net.State.CLIENT:
+		request_move.rpc_id(SERVER,move,held)
+
+@rpc("any_peer","call_remote","unreliable_ordered")
+func request_move(move: String, held: bool) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if not net._bodies.has(peer) or (not move.is_empty() and Sword.stats(move).is_empty()):
+		return
+	for guest: int in net._links:
+		if guest != peer:
+			receive_move.rpc_id(guest,peer,move,held)
+	receive_move(peer,move,held)
+
+@rpc("authority","call_remote","unreliable_ordered")
+func receive_move(peer: int, move: String, held: bool) -> void:
+	if net._bodies.has(peer) and peer != net._local_peer and not is_down(peer):
+		net._bodies[peer].show_move(move,held)

@@ -1,10 +1,11 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://world/session_ui.gd" id="1"]
 [ext_resource type="Script" path="res://world/ground.gd" id="2"]
 [ext_resource type="Script" path="res://world/forest.gd" id="3"]
 [ext_resource type="Script" path="res://world/placed_objects.gd" id="4"]
 [ext_resource type="PackedScene" path="res://world/clearing_light.tscn" id="5"]
+[ext_resource type="Script" path="res://world/whisperwood_view.gd" id="whisperwood"]
 
 [ext_resource type="Script" path="res://ui/front_panels.gd" id="panels"]
 [ext_resource type="FontFile" path="res://ui/fonts/Caveat.ttf" id="face"]
@@ -27,6 +28,9 @@ script = ExtResource("2")
 script = ExtResource("3")
 [node name="Objects" type="Node3D" parent="World"]
 script = ExtResource("4")
+
+[node name="Whisperwood" type="Node3D" parent="World"]
+script = ExtResource("whisperwood")
 
 [node name="Players" type="Node3D" parent="World"]
 [node name="Spawner" type="MultiplayerSpawner" parent="World"]

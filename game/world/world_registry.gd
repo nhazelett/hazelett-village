@@ -7,6 +7,7 @@ const FIELDS := ["kind", "pos", "yaw", "scale", "variant","piece","level","open"
 const VERBS := {"add": "object_added", "change": "object_changed", "remove": "object_removed"}
 const Events = preload("res://persistence/event_log.gd")
 const CritterData = preload("res://world/critter_data.gd")
+const Areas = preload("res://world/world_areas.gd")
 
 const Fixtures = preload("res://world/fixture_sites.gd")
 var fixture_positions := {}
@@ -56,7 +57,10 @@ static func cell_at(point: Vector3) -> Vector2i:
 
 
 func sector_at(point: Vector3) -> Dictionary:
-	return _cells.get(cell_at(point), {})
+	var sector: Dictionary = _cells.get(cell_at(point), {})
+	if not sector.is_empty() and Areas.inside(point):
+		return {"number":sector.number,"name":Areas.whisperwood.name}
+	return sector
 
 
 static func _number(value: Variant) -> bool:

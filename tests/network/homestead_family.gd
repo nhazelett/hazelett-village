@@ -319,7 +319,7 @@ func apply(command: Dictionary) -> void:
 			var foes := {}
 			for id: String in NetTransport.critters.views:
 				var view = NetTransport.critters.views[id]
-				if view.species in ["thornling","mossback"]:
+				if id.begins_with("test-") and view.species in ["thornling","mossback"]:
 					foes[id] = {"species":view.species,"health":view.health,"variant":view.variant_path,
 						"hostile":view.is_in_group("hostile"),"critter":view.is_in_group("critter"),
 						"at":[view.position.x,view.position.z],"phases":foe_phases.get(id,[])}
@@ -327,6 +327,36 @@ func apply(command: Dictionary) -> void:
 			for player in NetTransport._bodies.values():
 				health[player.stable_id] = NetTransport.combat.get_vitals(player.peer_id).health
 			extra = {"foes":foes,"health":health,"notice":$Session.testing_notice.text}
+		"woods_roster":
+			var roster := {}
+			for id: String in NetTransport.critters.views:
+				if not id.begins_with("whisperwood-"):
+					continue
+				var view = NetTransport.critters.views[id]
+				var target = NetTransport._bodies.get(view.target)
+				roster[id] = {"species":view.species,"health":view.health,"state":view.state,
+					"target":target.slot if target else 0,"at":[view.position.x,view.position.z]}
+			extra = {"roster":roster,"at":[body.position.x,body.position.z]}
+		"woods_walk":
+			if seat==command.actor:
+				body.orbit.yaw = 0.0
+				var sign_z := signf(float(command.z)-body.position.z)
+				var key := "walk_forward" if sign_z < 0.0 else "walk_back"
+				var deadline := Time.get_ticks_msec()+8000
+				Input.action_press(key)
+				if command.get("run",false):
+					Input.action_press("run")
+				while sign_z*(float(command.z)-body.position.z)>0.0 and Time.get_ticks_msec()<deadline and not body.downed:
+					# C4b auto lock-on turns the camera toward a foe; a player walking
+					# past keeps steering, so hold the camera straight down the trail.
+					body.orbit.yaw = 0.0
+					await get_tree().physics_frame
+				Input.action_release(key)
+				Input.action_release("run")
+				extra = {"z":body.position.z,"down":body.downed}
+		"woods_strike":
+			if seat==command.actor:
+				extra = {"pressed":await _woods_strike(body)}
 		"combat_f9":
 			if seat==command.actor:
 				var key := InputEventKey.new()
@@ -375,6 +405,41 @@ func apply(command: Dictionary) -> void:
 		await get_tree().create_timer(.15).timeout
 		get_tree().quit()
 	busy = false
+
+func _woods_strike(body) -> bool:
+	body.orbit.yaw = 0.0
+	var deadline := Time.get_ticks_msec()+4400
+	var keys := ["walk_left","walk_right","walk_forward","walk_back"]
+	var reach := false
+	while Time.get_ticks_msec()<deadline and not body.downed:
+		var gap := INF
+		var heading := Vector3.ZERO
+		for id: String in NetTransport.critters.views:
+			var foe = NetTransport.critters.views[id]
+			if id.begins_with("whisperwood-gate-") and foe.health>0.0:
+				var delta: Vector3 = foe.position-body.position
+				var distance := Vector2(delta.x,delta.z).length()
+				if distance < gap:
+					gap = distance
+					heading = delta
+		if gap < 2.75:
+			reach = true
+			break
+		for key in keys:
+			Input.action_release(key)
+		if absf(heading.x)>0.2:
+			Input.action_press("walk_left" if heading.x<0 else "walk_right")
+		if absf(heading.z)>0.2:
+			Input.action_press("walk_forward" if heading.z<0 else "walk_back")
+		await get_tree().physics_frame
+	for key in keys:
+		Input.action_release(key)
+	if reach:
+		var input := InputEventKey.new()
+		input.physical_keycode = KEY_F10
+		input.pressed = true
+		$Session._input(input)
+	return reach
 
 func _combat_photo(viewer, filename: String) -> Dictionary:
 	var target: Vector3 = viewer.position
