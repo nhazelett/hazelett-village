@@ -6,9 +6,12 @@ import time
 from verify_mayor_family import Family
 
 
-def check(family, expected):
+def check(family, expected, resend=None):
     deadline = time.monotonic() + 15
     while True:
+        if resend:
+            # Slow runners may still be walking to the rack: ask again.
+            family.step("gear_pick", choices=resend)
         views = [r["extra"] for r in family.step("gear_state")]
         if all(view == expected for view in views):
             print(f"{len(views)} matching views: {expected}", flush=True)
@@ -32,7 +35,7 @@ def run(family):
     family.step("move", targets={"local-1": [3.1, -3.5], "local-2": [4.4, -2.3],
                                  "local-3": [5.9, -3.5]})
     family.step("gear_pick", choices=choices)
-    check(family, expected)
+    check(family, expected, resend=choices)
     family.step("gear_hits")
     deadline = time.monotonic() + 5
     while True:
