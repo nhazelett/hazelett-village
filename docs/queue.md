@@ -24,6 +24,7 @@ Claude moves rows to **Done** when it merges.
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
+| F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) | `codex/f1-first-crops` |
 
 ## Up next
 
@@ -31,7 +32,6 @@ Claude moves rows to **Done** when it merges.
 | --- | --- | --- |
 | A26 Sword moves: make every move look great in Combo Studio, on the P1 lineup bodies (Astra; after P1a) | Codex | [A26-sword-moves.md](tasks/A26-sword-moves.md) |
 | P1d "Make your settler" scene: dusk porch, lantern, live back-view mirror (Nick's concept) | Codex | [P1d-creator-scene.md](tasks/P1d-creator-scene.md) |
-| F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
 

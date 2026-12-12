@@ -8,7 +8,7 @@ const Gathering = preload("res://world/gathering.gd")
 const Evening = preload("res://world/evening/first_evening.gd")
 const CombatWorld = preload("res://world/combat_world.gd")
 const CritterSave = preload("res://world/critter_save.gd")
-const VERSION := 15
+const VERSION := 16
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -82,6 +82,8 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 		document.combat = CombatWorld.new().snapshot()
 	if from_version < 15:
 		document.critters = {}
+	if from_version<16 and document.get("gathering") is Dictionary:
+		document.gathering.farm = {"plots":{},"picked":{}}
 	document["schema_version"] = VERSION
 	return document
 

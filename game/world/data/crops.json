@@ -1,0 +1,8 @@
+{
+  "chance": 0.65,
+  "crops": {
+    "cabbage": {"name":"Cabbage","days":1,"item":"food","amount":3,"color":"91be58"},
+    "potatoes": {"name":"Potatoes","days":1,"item":"food","amount":4,"color":"58743c"},
+    "carrots": {"name":"Carrots","days":1,"item":"food","amount":3,"color":"65a649"}
+  }
+}
