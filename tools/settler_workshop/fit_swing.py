@@ -23,7 +23,7 @@ CLEARANCE = {
 }
 
 
-def adjust(source, destination, key):
+def adjust(source, destination, key, extra=None):
     m = Glb(source)
     require("swing_clearance" not in m.doc["asset"]["extras"], "Start with unmodified animations")
     m.buffer = memoryview(bytearray(m.buffer))
@@ -31,7 +31,7 @@ def adjust(source, destination, key):
     joints = skin["joints"]
     nodes = m.doc["nodes"]
     inv = m.array(skin["inverseBindMatrices"]).reshape(-1,4,4).transpose(0,2,1)
-    for name, amount in zip(["Idle-loop","Walk-loop","Run-loop"],CLEARANCE[key]):
+    for name, amount in zip(["Idle-loop","Walk-loop","Run-loop"],extra if extra is not None else CLEARANCE[key]):
         if not amount:
             continue
         clip, = [a for a in m.doc["animations"] if a["name"] == name]
@@ -46,7 +46,7 @@ def adjust(source, destination, key):
             # The returning hand passes the vest at .72 and .22 of the cycle.
             # A periodic falloff preserves the forward reach and the loop seam.
             weight = np.ones_like(phase)
-            if name=="Run-loop":
+            if name=="Run-loop" and extra is None:
                 pulse = .5+.5*np.cos(2*np.pi*(phase-(.72 if side=="l" else .22)))
                 weight = .18+.82*pulse**3
             world = posed[:,parent] @ np.linalg.inv(inv[parent].astype(float))

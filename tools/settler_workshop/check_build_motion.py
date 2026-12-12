@@ -161,6 +161,7 @@ def check(path, original=False):
     # Mask in the same original coordinates as skin.gdshader, even on larger builds.
     exposed = ((y > 1.30) & (x > .215)) & ((x >= .365) | (y >= 1.447))
     female = "_F" in path.stem
+    floor_y = .55 if "_Delver" in path.stem else 0.
 
     def sleeve(end, probe_end):
         mask = exposed & (x < probe_end)
@@ -184,7 +185,7 @@ def check(path, original=False):
             distances = waist(model, body, parts[f"Outfit{i}"], transforms)
             metrics.append(f"waist{i} {distances.max()*1000:.2f}@{distances.argmax()}")
         sole = skin(model, parts["Boots"][0], transforms, slice(None))
-        metrics.append(f"sole {sole[:, :, 1].min()*1000:.2f}")
+        metrics.append(f"sole {(sole[:, :, 1].min()-floor_y)*1000:.2f}")
         print(f"  {name:<10} {len(transforms):2} keys  " + "  ".join(metrics), flush=True)
 
 

@@ -156,10 +156,10 @@ class Tailor:
         return q,n
 
 
-def make(pattern, donor, key, dest):
+def make(pattern, donor, key, dest, tailor=None):
     src = pattern.doc
-    require(src["asset"]["extras"]["workshop"]["gear_version"] == 2, "Use the v2 Workshop models")
-    tailor = Tailor(pattern, donor, key)
+    require(tailor is not None or src["asset"]["extras"]["workshop"]["gear_version"] == 2, "Use the v2 Workshop models")
+    tailor = tailor or Tailor(pattern, donor, key)
     doc = deepcopy(donor.doc)
     doc["asset"]["extras"] = {"workshop_fit":key}
     doc["buffers"],doc["bufferViews"],doc["accessors"] = [{}],[],[]

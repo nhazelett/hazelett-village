@@ -34,6 +34,8 @@ var skins := {}
 static var models := {}
 static var maps := {}
 static var fits := {}
+var locks := preload("plaits.gd").new()
+var shared_scale := false
 var fit := 0
 var fit_error := ""
 var _base_path: String
@@ -185,11 +187,13 @@ func setup(path: String, which: int) -> bool:
 		var lean := _capture_fit(person)
 		if lean.is_empty(): return false
 		fits[path] = lean
+	rig.add_child(locks)
+	locks.bone_idx = head
 	return true
 
 
 func _fit_key(build: int) -> String:
-	return "%s_%s" % ["M" if index<3 else "F",BUILDS[build]]
+	return "%s_%s" % ["M" if index<3 else "F",("Delver" if build>=4 else "")+BUILDS[build%4]]
 
 
 func _fit_path(build: int) -> String:
@@ -231,7 +235,7 @@ func _capture_fit(model: Node3D) -> Dictionary:
 
 func can_fit(build: int) -> bool:
 	fit_error = ""
-	if build<0 or build>=BUILDS.size():
+	if build<0 or build>=2*BUILDS.size():
 		fit_error = "Unknown build."
 		return false
 	var path := _fit_path(build)
@@ -274,7 +278,7 @@ func _wear_build(build: int) -> void:
 
 
 func dress(card: Dictionary) -> void:
-	_wear_build(card.get("build",0))
+	_wear_build(card.get("build",0)+4*card.get("ancestry",0))
 	data = card
 	var female: bool = index>=3
 	sky.set_shader_parameter("glow",Color(GLOWS[index]))
@@ -301,7 +305,9 @@ func dress(card: Dictionary) -> void:
 		if card.hat==1 and card.hair==1: worn.append("HatHairFor%d"%card.face)
 	elif card.hair==1:
 		worn.append("Hair1For%d"%card.face)
-	if card.beard==1: worn.append("Beard%d"%card.face)
+	var beard: int = card.beard if fit<4 or female else card.whiskers
+	if beard>0: worn.append("Beard%d"%card.face)
+	locks.configure(rig.get_bone_global_rest(head),fit,card,hair,female)
 	if card.scarf==1: worn.append("Scarf")
 	if card.pack==1:
 		worn.append("Pack")
@@ -329,6 +335,9 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 	var clip: String = MOTION[mode]
 	if player.assigned_animation!=clip: player.play(clip,0.)
 	var span := player.get_animation(clip).length
+	if fit>=4 and mode==1:
+		t *= .92
+		t += .012*sin(2.*TAU*(t+index*.213)/span)
 	var phase := 0. if compare_faces else fposmod(t+index*.213,span)
 	rig.reset_bone_poses()
 	player.seek(phase,true)
@@ -341,6 +350,10 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 	_turn(shoulder,Vector3(lift*.49+.017*pulse*spring,.025*ease*spring,.019*ease*spring))
 	_turn(neck,Vector3(-.065+.034*sin(k*1.1)-lift*.45,.076*sin(.91*k)*spring,.014*sin(k*1.17)))
 	_turn(head,Vector3(-.086+.022*pulse*spring+lift,.091*cos(.82*k)*spring,.033*ease*spring))
+	if locks.visible:
+		var skull := rig.get_bone_global_pose(head)*rig.get_bone_global_rest(head).affine_inverse()
+		var chest := rig.get_bone_global_pose(shoulder)*rig.get_bone_global_rest(shoulder).affine_inverse()
+		locks.mat.set_shader_parameter("chest",skull.affine_inverse()*chest)
 	var blink := fposmod(k+sin(k*.76)*.23,3.76+index*.119)
 	var amount := smoothstep(.0,.075,blink)*(1.-smoothstep(.103,.219,blink))
 	var smile: float = [.42,.24,.86,.12][style]+.22*sin(.78*k)
@@ -355,7 +368,9 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 	if expression==3: amount=1.
 	face.set_blend_shape_value(forms.Blink,amount)
 	face.set_blend_shape_value(forms.Smile,clampf(smile,0.,1.))
-	var h: float = data.height / 184.
+	var floor_y := .55 if fit>=4 else 0.
+	var h: float = data.delver_height/129. if fit>=4 else data.height/184.
+	person.position.y = -floor_y*h
 	person.scale = Vector3.ONE*h
 	person.rotation.y = yaw
 	var focus := rig.to_global(rig.get_bone_global_pose(head).origin)
@@ -364,11 +379,14 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 		aim = Vector3(focus.x*.62,focus.y+(.092 if data.hat!=0 else (.079 if compare_faces else .069))*h,focus.z*.60)
 		camera.size = (.544 if data.hat!=0 else (.357 if compare_faces else .444))*h/zoom
 	elif frame==1:
-		aim = Vector3(0.,1.387*h,-.055*h if data.pack==1 else 0.)
+		aim = Vector3(0.,(1.387-floor_y)*h,-.055*h if data.pack==1 else 0.)
 		camera.size = (1.27 if data.hat!=0 else 1.145)*h/zoom
 	else:
 		aim = Vector3(0,1.00,0)
 		camera.size = 2.28/zoom
+		if fit>=4 and not shared_scale:
+			aim.y = .74
+			camera.size = 1.74/zoom
 	camera.position = aim + Vector3(0,sin(pitch),cos(pitch))*5.
 	camera.look_at(aim)
 	if frame==2 and vp.size.y>0:

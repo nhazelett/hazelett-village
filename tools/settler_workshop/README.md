@@ -1,15 +1,17 @@
 # Settler Workshop
 
-This standalone workshop shows six editable settlers on eight body fits. Each row uses three original heads. All six slots begin without headwear, a scarf or a pack. The scene and build scripts use the [animation studio](../animation_studio/pipeline/README.md) GLB reader and writer. Keep the rigs, workshop data, review images and Windows exports private.
+This standalone workshop shows six editable settlers with two ancestries and sixteen body fits. Each row uses three original heads. All six slots begin without headwear, a scarf or a pack. The scene and build scripts use the [animation studio](../animation_studio/pipeline/README.md) GLB reader and writer. Keep the rigs, workshop data, review images and Windows exports private.
 
 ## Try the fitting room
 
-Select a portrait, then **Body → Compare all four**. Drag to turn the four previews together. Walk or run, look at the sides and back, then choose a build by clicking its name. Return or Escape closes the comparison with no change to the saved look. The selected height, face, hair, clothes, dyes and equipped accessories stay the same when switching build. Height scales the entire figure from 155 to 195 cm at a common reference height of 184 cm.
+Select a portrait, then **Human**, **Delver** or **Side by side**. The paired view holds both cameras at the same scale. Choose a look or use Return to cancel. Human height (155–195 cm) and Delver height (117–147 cm) are independent. Hair color carries over. The braided beard and twin plaits are optional under Features. These are cosmetic choices.
+
+For the build comparison, choose **Body → Compare all four**. Drag to turn the four previews together. Walk or run, look at the sides and back, then choose a build by clicking its name. Return or Escape closes the comparison with no change to the saved look. The selected height, face, hair, clothes, dyes and equipped accessories stay the same when switching build.
 
 - **Features** changes head, hairstyle, beard where available, skin, eyes and freckles. Faces only compares the original sculpts with matching lighting, pose and colors. Styled returns to the edited looks.
 - **Clothes** selects the top, legwear, boots and dyes. **Accessories** controls the Frontier hat or kerchief, Trail scarf, rucksack and their dyes. Removing a hat restores the selected hair. The pack has different straps for each top.
 - **Body** offers Lean, Muscular, Large and Petite, independent height, bearing and facial expression. Auto turn works while the animation is paused.
-- **Save all six** writes user://SettlerWorkshop-v3.json with a previous copy. The v2 file is read when no valid v3 exists. Older cards retain their look and start Lean. The v1 combined scarf becomes a separate accessory. Its former hat hairstyle becomes original hair without a hat. Explicit v2 hat choices survive migration. Older files are left intact.
+- **Save all six** writes user://SettlerWorkshop-v4.json with a previous copy. If both v4 copies are unavailable the reader tries v3, v2 and v1 in order. Existing cards start Human. V3 retains the chosen build. V1 and v2 start Lean. The v1 combined scarf becomes a separate accessory. Its former hat hairstyle becomes original hair without a hat. Explicit v2 hat choices survive migration. Older files are left intact.
 
 ## Rebuild using private inputs
 
@@ -27,15 +29,18 @@ python fit_swing.py /private/working_copy/Characters /private/output/Characters
 python verify.py /private/output/Characters
 python verify_heads.py /private/rigs/Characters /private/output/Characters
 python check_build_motion.py /private/output/Characters/*.glb
+python delvers.py /private/output/Characters
 ```
 
-The final directory contains the two original Workshop files with adjusted arm clips and six compact Fit files. Each Fit stores only the ten body, clothing and gear meshes and the three locomotion clips. Heads, hair, hats and texture maps are reused from the corresponding Workshop file. The loader checks joint order, hierarchy, part names, surface counts and bind order before swapping geometry. A comparison creates four temporary instances of one portrait and never edits the other five slots.
+The final directory contains the two original Workshop files with adjusted arm clips and fourteen compact Fit files. Each Fit stores only the ten body, clothing and gear meshes and the three locomotion clips. Heads, hair, hats and texture maps are reused from the corresponding Workshop file. The loader checks joint order, hierarchy, part names, surface counts and bind order before swapping geometry. A comparison creates four temporary instances of one portrait and never edits the other five slots.
 
 ### How fitting works
 
 The character uses the Workshop surface and garment topology. Cross sections and limb radii were calibrated against the reference sculpts. The same deformation in the bind pose shapes the skin, garment panels, trim, boots and accessories. A local inverse transpose updates surface normals. The neck rim, head geometry and the source coordinates for the sleeve masks are preserved. The reference rig provides joint positions and clips. Any pre-existing Petite display scale is removed so the height slider applies exactly once. The last pass opens the arm swing near the belt, with a periodic falloff to preserve the loop and forward reach.
 
 Faces retain their original eye spacing, jaw, nose and chin. Classic comes from Lean, Defined from Muscular and Full from Large. A shared neck ring and matching skin weights keep the cut aligned in motion. Check new sources against the calibrated landmarks before using them.
+
+Delvers use the completed human fits. The rebake shortens legs, shifts hips, changes shoulder width, shortens reach and thickens forearms. The original neck seam stays in place. The floor moves up 55 cm in model space, giving a 129 cm reference stature. Geometry, normals, gear and bind matrices change together. Each clip receives a pelvis translation correction using the lowest boot vertex at each key and a fraction of the original airborne lift. This is an in-place preview with no terrain solver. The walk uses a slower cadence and a periodic timing offset. The lower strands blend toward the chest pose to reduce swinging when the head turns. There is no hair collision solver.
 
 ### Validation
 
@@ -48,6 +53,8 @@ For local review, stage tests under game/tests as in CI. Run res://tests/network
 | cards | Headless check of all slots, builds, height limits, all three actions, comparison selection and cancellation, save migration, invalid cards and backup recovery |
 | proof | Graphical gallery interaction, headwear, clothing, face comparison, movement and save regression |
 | builds | Matched front and side comparisons, outfit, run and pack views |
+| delvers | Matched Human and Delver still, both build lineups and scarf profiles |
+| dvfilm | Fifteen seconds of paired movement, beard, braids and builds at 24 fps |
 | motion | Fifteen-second build review at 24 fps |
 | film | Earlier wardrobe review at 30 fps |
 
