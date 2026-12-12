@@ -8,7 +8,7 @@ func test_first_light_and_reload() -> void:
 	var village := Saved.new()
 	village.restore(old)
 	assert_true(village.lit.is_empty())
-	var sites := Stones.locations(Saved.areas)
+	var sites := Stones.locations(Saved.Areas.areas)
 	assert_true(sites.has("wood_gate"))
 	assert_gt(sites.wood_gate.z,35.0)
 	village.lit.wood_gate = true
@@ -17,3 +17,22 @@ func test_first_light_and_reload() -> void:
 	var restored := Saved.new()
 	restored.restore(snapshot)
 	assert_true(restored.lit.has("wood_gate"))
+
+func test_shared_destinations_and_recovery() -> void:
+	var guest := preload("res://network/combat_session.gd").new()
+	var home := Vector3(1,1,2)
+	guest.receive_stones({})
+	assert_eq(guest.destinations(),[0])
+	assert_eq(guest.recovery_point(home,"wood_gate"),home)
+	guest.receive_stones({"wood_gate":true})
+	assert_eq(guest.destinations(),[0,1])
+	assert_eq(guest.recovery_point(home,""),home)
+	var revived := guest.recovery_point(home,"wood_gate")
+	assert_lt(revived.distance_to(guest.locations.wood_gate),3.0)
+	var actor := preload("res://world/vitals.gd").new()
+	actor.health = 0
+	actor.stamina = 0
+	actor.recover(true)
+	assert_eq(actor.health,actor.maximum_health())
+	assert_eq(actor.stamina,actor.maximum_stamina())
+	guest.free()

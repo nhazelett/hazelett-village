@@ -369,11 +369,7 @@ func _advance_hold(peer: int) -> void:
 	var respawn: bool = hold.kind=="respawn"
 	vitals.recover(respawn)
 	if respawn:
-		var at: Vector3 = net._safe_start(vitals.respawn_at)
-		if lit.has(hold.destination) and locations.has(hold.destination):
-			var p: Vector3 = locations[hold.destination]+Vector3.RIGHT*1.6
-			p.y = Stones.Ground.height_at(p.x,p.z)+.93
-			at = net._safe_start(p)
+		var at: Vector3 = net._safe_start(recovery_point(vitals.respawn_at,hold.destination))
 		_log(body.stable_id,"player_respawned",body.stable_id,at,{"waystone":hold.destination})
 		_relocate(target,at,"get_up")
 	else:
@@ -523,6 +519,13 @@ func _testing_hit(peer: int, kind := "") -> void:
 	var heavy := count % int(Feel.get_value("health","testing_heavy_every")) == 0
 	apply_hit(peer,float(Feel.get_value("health","testing_damage")),"testing","heavy" if heavy else "light")
 
+func recovery_point(home: Vector3, destination: String) -> Vector3:
+	if not lit.has(destination) or not locations.has(destination):
+		return home
+	var p: Vector3 = locations[destination]+Vector3.RIGHT*1.6
+	p.y = Stones.Ground.height_at(p.x,p.z)+.93
+	return p
+
 func destinations() -> Array:
 	var result := [0]
 	for i in Stones.rows.size():
@@ -560,7 +563,7 @@ func _light(peer: int,id: String) -> void:
 @rpc("authority","call_remote","reliable")
 func receive_stones(shared: Dictionary) -> void:
 	lit = shared.duplicate()
-	locations = Stones.locations(Saved.areas)
+	locations = Stones.locations(Saved.Areas.areas)
 	if not is_instance_valid(_bag_root):
 		return
 	if is_instance_valid(stone_root):
