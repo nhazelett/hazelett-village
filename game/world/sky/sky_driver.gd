@@ -19,6 +19,8 @@ var sun: DirectionalLight3D
 var material: ShaderMaterial
 var current := {}
 var clear_fog_begin := 38.0
+var open_contrast := 1.0
+var open_sky_fog := 0.0
 
 static func arc(t: float, rise: Vector3, height: float) -> Vector3:
 	# t 0 = rising, 0.5 = highest, 1 = setting on the far side.
@@ -88,17 +90,20 @@ func setup(environment: Environment, light: DirectionalLight3D) -> void:
 	if env:
 		env.background_energy_multiplier = 1.0
 		clear_fog_begin = env.fog_depth_begin
+		open_contrast = env.adjustment_contrast
+		open_sky_fog = env.fog_sky_affect
 
 func apply(target: Dictionary, delta: float, clock: float) -> void:
 	## Ease toward target so switches (dusk -> night) never pop.
 	var k := 1.0 if current.is_empty() or delta < 0 else clampf(delta*.6,0,1)
 	# A ten-metre transition already eases spatially. The long weather fade
 	# would otherwise continue for several seconds beyond the forest edge.
-	if target.get("under_canopy",false) or current.get("under_canopy",false):
+	var canopy := float(target.get("canopy",0.0))
+	if canopy > 0.0 or current.get("canopy",0.0) > 0.0:
 		k = 1.0 if delta < 0.0 else 1.0-exp(-12.0*delta)
 	if current.is_empty():
 		current = target.duplicate()
-	current.under_canopy = target.get("under_canopy",false)
+	current.canopy = canopy
 	for key in target:
 		var v = target[key]
 		if v is float:
@@ -131,3 +136,6 @@ func apply(target: Dictionary, delta: float, clock: float) -> void:
 		env.fog_light_color = current.fog
 		env.fog_depth_begin = current.get("fog_begin",clear_fog_begin)
 		env.fog_depth_end = current.fog_end
+		env.fog_sky_affect = lerpf(open_sky_fog,.76,canopy)
+		# Preserve detail under overlapping branches instead of crushing the blacks.
+		env.adjustment_contrast = lerpf(open_contrast,1.0,canopy)

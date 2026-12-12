@@ -128,7 +128,7 @@ static func shade(target: Dictionary, at: Vector3, fog_begin: float) -> void:
 	target.fog_begin = lerpf(fog_begin,float(mood.fog_begin),weight)
 	if weight <= 0.0:
 		return
-	target.under_canopy = true
+	target.canopy = weight
 	target.haze = (target.haze as Color).lerp(Color(mood.fog_color),weight)
 	target.cloud = (target.cloud as Color).lerp(Color(mood.ambient),weight)
 	target.glow *= 1.0 - 0.75*weight

@@ -16,5 +16,6 @@ void fragment() {
 	float slide = world_pos.x * 0.23 + world_pos.z * 0.12 - TIME * wind;
 	float cloud = 0.68 + 0.22 * sin(slide) + 0.09 * cos(slide * 2.13 + p.y * 5.0);
 	ALBEDO = fog_color.rgb;
-	ALPHA = feather * cloud * opacity;
+	// Dissolve the near edge before the camera can see a sheet meet the soil.
+	ALPHA = feather * cloud * opacity * smoothstep(4.0, 12.0, length(VERTEX));
 }

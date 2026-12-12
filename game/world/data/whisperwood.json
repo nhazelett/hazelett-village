@@ -5,7 +5,7 @@
  "path_width": 1.65,
  "forest": {
   "density": 0.89, "pine_scale": 1.58, "pine_tint": "#7e9991", "rock_tint": "#809165",
-  "crown_width": 1.65, "soil_tint": "#254340", "edge_blend": 10
+  "crown_width": 1.65, "soil_tint": "#405b51", "edge_blend": 10
  },
  "gateway": {
   "stones": [[-241.1, 31.7, 2.8, 0.21], [-247.7, 31.2, 3.35, -0.18]],
@@ -15,7 +15,7 @@
   "wood": "#4a3828", "text": "#f6d9a0"
  },
  "mood": {
-  "fog_begin": 6, "fog_end": 55, "fog_color": "#536d78", "ambient": "#95afc9", "sun": "#c3dcf0", "sun_scale": 0.55, "ambient_scale": 0.76,
+  "fog_begin": 6, "fog_end": 55, "fog_color": "#536d78", "ambient": "#a5bdd3", "sun": "#c3dcf0", "sun_scale": 0.55, "ambient_scale": 0.84,
   "mist": {"color": "#a5c5c6", "opacity": 0.32, "width": 23, "height": 2.6, "lift": 0.70, "wind": 0.027, "spacing": 16, "view_end": 72, "seed": 20261211}
  },
  "music": {"tag": "Run - Whisperwood Explore", "stream": "res://audio/music/into_the_whisperwood.ogg"}
