@@ -41,6 +41,10 @@ func run() -> void:
 	for i in 4:
 		await get_tree().process_frame
 	var settler = body.get_node("Settler")
+	var shape_name := OS.get_environment("HV_SWORD_BODY") # P1 lineup body, e.g. big_belly
+	if shape_name != "":
+		settler.set_shape(preload("res://characters/settler_body.gd").LINEUP[shape_name])
+		await get_tree().process_frame
 	settler.arm(999.0)
 	var rules := SwordPlay.rules()
 	var names: Array = rules.lights.duplicate()
