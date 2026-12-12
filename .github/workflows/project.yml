@@ -257,7 +257,9 @@ jobs:
       - name: Run Play 2 Local and check the session
         shell: pwsh
         run: |
-          & ".\build\Play 2 Local.bat" -Headless -QuitAfter 800
+          # At 60 fps allow 20s total. The guest's first 10s movement report
+          # starts only after its world has loaded, several seconds after the host.
+          & ".\build\Play 2 Local.bat" -Headless -QuitAfter 1200
           if ($LASTEXITCODE -ne 0) { throw "Play 2 Local exited with $LASTEXITCODE" }
           $sessions = @(Get-ChildItem -LiteralPath build/logs -Directory)
           if ($sessions.Count -ne 1) { throw "Expected one shared session, found $($sessions.Count)" }

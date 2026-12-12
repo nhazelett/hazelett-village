@@ -1,0 +1,57 @@
+name: Smoke Memories
+on:
+  pull_request:
+    paths:
+      - 'game/memories/**'
+      - 'tests/network/smoke*'
+      - 'tools/verify_smoke.py'
+      - '.github/workflows/smoke-memories.yml'
+permissions:
+  contents: read
+
+jobs:
+  hearth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Import the game and Family driver
+        run: |
+          mkdir -p logs/smoke game/tests/network
+          cp tests/network/{homestead_family.*,seed_mayor.*,smoke*} game/tests/network/
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import 2>&1 | tee logs/smoke/import.log
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/smoke/import.log; then exit 1; fi
+      - name: Catch a Hearth duet with four peers and restart
+        run: |
+          python3 tools/verify_smoke.py --output "$RUNNER_TEMP/smoke" 2>&1 | tee logs/smoke/family.log
+      - name: Watch the same memories on a live camera
+        if: ${{ !cancelled() }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/smoke/profile"
+          export HV_SMOKE_CAPTURES="$GITHUB_WORKSPACE/logs/smoke"
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" godot --verbose --display-driver x11 --rendering-method gl_compatibility \
+            --windowed --resolution 1280x720 --audio-driver Dummy --path game res://tests/network/smoke_capture.tscn \
+            -- --instance=1 --session=smoke-capture 2>&1 | tee logs/smoke/capture.log
+          grep -q 'SMOKE_CAPTURE errors=0' logs/smoke/capture.log
+          if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/smoke/capture.log; then exit 1; fi
+      - name: Show host diagnostics on failure
+        if: failure()
+        run: |
+          find "$RUNNER_TEMP/smoke" -name 'instance-*.log' -print -exec tail -n 40 {} \;
+          find "$RUNNER_TEMP/smoke" -name 'events.jsonl' -exec tail -n 16 {} \;
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Smoke-Memories
+          path: logs/smoke
