@@ -67,15 +67,15 @@ func run() -> void:
 		layer.hide()
 	$Session.get_node("HUD").hide()
 
-	stage(Vector3(-154.8,0,138.3),PI*0.5)
-	if not await shot("whisperwood-entrance",Vector3(-148.8,3.0,140.2),Vector3(-162.9,1.8,140.5),50.0):
+	stage(Vector3(-244.6,0,40.2),0.0)
+	if not await shot("whisperwood-entrance",Vector3(-243.7,2.2,46.2),Vector3(-244.5,1.55,32.1),50.0):
 		return
-	stage(Vector3(-199,0,156.5),PI*0.5)
-	if not await shot("whisperwood-trail",Vector3(-192.4,3.7,163),Vector3(-216,1.3,154),55.0):
+	stage(Vector3(-252,0,-1.5),0.6)
+	if not await shot("whisperwood-trail",Vector3(-249.5,2.8,4.5),Vector3(-260,1.25,-12),55.0):
 		return
 
-	var center := stage(Vector3(-178.5,0,143.4),PI*0.5)
-	var offsets := [Vector3(-5.5,0,-0.5),Vector3(-9.5,0,2.1),Vector3(-4.8,0,5.2)]
+	var center := stage(Vector3(-244,0,19),0.0)
+	var offsets := [Vector3(0.5,0,-5.5),Vector3(-1.8,0,-9.5),Vector3(2.0,0,-4.8)]
 	for i in offsets.size():
 		var foe = herd.brains.get("whisperwood-gate-%d"%i)
 		if not check(foe!=null and herd._resident(foe),"The entrance pack did not spawn naturally"):
@@ -87,7 +87,7 @@ func run() -> void:
 		foe.enter("circle",herd._now)
 		foe.revision += 1
 	herd._publish()
-	if not await shot("whisperwood-pack",Vector3(-172.8,2.3,146.5),Vector3(-183.5,1.0,145.5),48.0):
+	if not await shot("whisperwood-pack",Vector3(-243.2,2.3,24.5),Vector3(-244.5,1.0,14),48.0):
 		return
 	print("PASS W2: three rendered gameplay captures")
 	$Session._quitting = true

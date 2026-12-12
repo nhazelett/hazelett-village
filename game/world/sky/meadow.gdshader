@@ -6,7 +6,7 @@ uniform vec2 path_points[24];
 uniform int path_count = 0;
 uniform float path_width = 1.15;
 uniform float clearing_radius = 6.6;
-uniform vec2 trail_points[16];
+uniform vec2 trail_points[24];
 uniform int trail_count;
 uniform float trail_width;
 uniform vec4 trail_bounds;
@@ -90,7 +90,7 @@ void fragment() {
 	// Keep distant pixels on the original wagon-road path pipeline.
 	if (all(greaterThan(p,trail_bounds.xy)) && all(lessThan(p,trail_bounds.zw))) {
 		float trail_dist = 1e5;
-		for (int i = 0; i < 15; i++) {
+		for (int i = 0; i < 23; i++) {
 			if (i + 1 >= trail_count) { break; }
 			trail_dist = min(trail_dist, seg_dist(p, trail_points[i], trail_points[i + 1]));
 		}

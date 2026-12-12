@@ -32,7 +32,7 @@ func _standing_stone(row: Array, variant: int) -> void:
 	stone.name = "StandingStone%d"%variant
 	stone.collision_layer = 5
 	stone.position = _ground(row)
-	stone.rotation.x = row[3]
+	stone.rotation.z = row[3]
 	var factor := float(row[2])/rock.get_aabb().size.y
 	var size := Vector3(0.9,factor,0.83)
 	var model := MeshInstance3D.new()

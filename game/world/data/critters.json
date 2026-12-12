@@ -178,9 +178,9 @@
   {"id": "south-bank", "center": [119, 95], "radius": 19, "species": ["boar", "hare", "deer"]},
   {"id": "old-ridge", "center": [-170, -48], "radius": 20, "species": ["boar", "hare", "deer", "stag"]},
   {"id": "east-bluff", "center": [256, -30], "radius": 20, "species": ["hare", "deer", "boar"]},
-  {"id": "whisperwood-gate", "area": "whisperwood", "center": [-182, 144], "radius": 7, "species": ["thornling", "thornling", "thornling"]},
-  {"id": "whisperwood-hollow", "area": "whisperwood", "center": [-225, 157], "radius": 9, "species": ["thornling", "thornling", "thornling"]},
-  {"id": "whisperwood-ridge", "area": "whisperwood", "center": [-246, 193], "radius": 11, "species": ["thornling", "thornling", "whisperwood_boar"]},
-  {"id": "whisperwood-grove", "area": "whisperwood", "center": [-251, 128], "radius": 10, "species": ["mossback", "whisperwood_boar"]}
+  {"id": "whisperwood-gate", "area": "whisperwood", "center": [-246, 14], "radius": 7, "species": ["thornling", "thornling", "thornling"]},
+  {"id": "whisperwood-hollow", "area": "whisperwood", "center": [-260, -30], "radius": 9, "species": ["thornling", "thornling", "thornling"]},
+  {"id": "whisperwood-ridge", "area": "whisperwood", "center": [-283, -51], "radius": 11, "species": ["thornling", "thornling", "whisperwood_boar"]},
+  {"id": "whisperwood-grove", "area": "whisperwood", "center": [-232, -56], "radius": 10, "species": ["mossback", "whisperwood_boar"]}
  ]
 }

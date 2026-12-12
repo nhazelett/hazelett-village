@@ -21,12 +21,17 @@ def wait_for(family, condition):
     raise AssertionError(f"Whisperwood did not converge: {copies}")
 
 
-def walk(family, seat, x, run=False):
-    report = family.step("woods_walk", actor=seat, x=x, run=run)[seat - 1]["extra"]
-    assert abs(report["x"] - x) < 0.8 and not report["down"], report
+def walk(family, seat, z, run=False):
+    report = family.step("woods_walk", actor=seat, z=z, run=run)[seat - 1]["extra"]
+    assert abs(report["z"] - z) < 0.8 and not report["down"], report
 
 
 def verify(family):
+    data = Path(__file__).resolve().parents[1] / "game/world/data"
+    area = next(a for a in json.loads((data / "areas.json").read_text())["areas"] if a["id"] == "whisperwood")
+    west, north, east, south = area["bounds"]
+    gx, gz = json.loads((data / "whisperwood.json").read_text())["threshold"]
+    assert gz == south and area["entrance"] == [gx, gz + 3]
     family.env["HV_FAMILY_CARD"] = "1"
     family.round("woodland")
     for seat in range(2, family.count + 1):
@@ -35,14 +40,14 @@ def verify(family):
     original = copies[0]
     assert all(set(copy) == set(original) for copy in copies)
     assert {row["species"] for row in original.values()} == {"thornling", "mossback", "whisperwood_boar"}
-    assert all(-283 < row["at"][0] < -163 and 100 < row["at"][1] < 220 for row in original.values())
+    assert all(west < row["at"][0] < east and north < row["at"][1] < south for row in original.values())
     pack = {ident for ident in original if ident.startswith("whisperwood-gate-")}
     assert len(pack) == 3
     family.step("critters_enable")
-    family.step("move", targets={"local-2": [-160, 139.5], "local-3": [-160, 141.5]})
+    family.step("move", targets={"local-2": [gx + 0.5, gz + 3], "local-3": [gx - 1.5, gz + 3]})
     assert all(copy[ident]["target"] == 0 for copy in rosters(family) for ident in pack)
-    walk(family, 2, -174)
-    walk(family, 3, -170)
+    walk(family, 2, gz - 11)
+    walk(family, 3, gz - 7)
     wait_for(family, lambda rows: any(all(copy[ident]["target"] == 2 for copy in rows) for ident in pack))
     for seat in (2, 3):
         assert family.step("woods_strike", actor=seat)[seat - 1]["extra"]["pressed"], seat
@@ -53,7 +58,7 @@ def verify(family):
     engaged = wait_for(family, both_fought)
     pursued = {ident for ident in pack if ident in engaged[0] and engaged[0][ident]["target"] == 2}
     assert pursued, engaged[0]
-    walk(family, 2, -147, run=True)
+    walk(family, 2, gz + 16, run=True)
 
     def returning(rows):
         return any(all(ident in copy and copy[ident]["state"] == "return" and copy[ident]["target"] == 0
@@ -61,13 +66,13 @@ def verify(family):
 
     wait_for(family, returning)
     print("All four copies saw the same pack and a foe abandon the chase past the entrance leash.", flush=True)
-    # Force a defeat on the host through the combat API while seat 3 is still inside.
-    family.step("move", targets={"local-2": [-169, 140], "local-3": [0, 0]})
+    # Force a defeat on the host through the combat API after moving seat 3 back to the village.
+    family.step("move", targets={"local-2": [gx, gz - 6], "local-3": [0, 0]})
     family.step("combat_loot")
     assert family.step("combat_damage", target=2, amount=100)[0]["extra"]["hit"]
     defeated = family.combat_until(lambda row: row.get("down") and len(row["bags"]) == 1)
     (bag_id, bag), = defeated[0]["bags"].items()
-    assert math.dist([bag["at"][0], bag["at"][2]], [-160, 140]) < 0.05, bag
+    assert math.dist([bag["at"][0], bag["at"][2]], area["entrance"]) < 0.05, bag
     family.step("combat_hold", actor=2, target=2, kind="respawn")
     family.combat_until(lambda row: row.get("down") is False and row["health"] == 100 and
                         math.hypot(row["position"][0], row["position"][2]) < 15)

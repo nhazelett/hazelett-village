@@ -8,8 +8,8 @@
   {
    "id": "whisperwood",
    "name": "Whisperwood",
-   "bounds": [-283, 100, -163, 220],
-   "entrance": [-160, 140]
+   "bounds": [-312, -88, -192, 32],
+   "entrance": [-244, 35]
   }
  ]
 }

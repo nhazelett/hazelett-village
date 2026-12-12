@@ -63,17 +63,25 @@ def generate():
                 scale *= 1 + (forest["pine_scale"] - 1)*blend
             # Keep every existing site's identifier. Move path-side trunks and
             # rocks to a shoulder so the trail remains walkable.
-            if kind in ("pine", "boulder") and near_road(x, z, woods["path"], woods["path_width"] + .8):
-                for offset in (3.5, -3.5, 6.0, -6.0):
-                    if not near_road(x, z + offset, woods["path"], woods["path_width"] + .8):
-                        z = round(z + offset, 2)
-                        break
-            if kind == "pine":
-                for sx, sz, *_ in woods["gateway"]["stones"]:
-                    gap = woods["gateway"]["tree_clearance"]
-                    if math.hypot(x - sx, z - sz) < gap:
-                        side = math.copysign(1, sz - woods["threshold"][1])
-                        z = round(sz + side * gap, 2)
+            if kind in ("pine", "boulder"):
+                def clear(px, pz):
+                    if near_road(px, pz, woods["path"], woods["path_width"] + .8):
+                        return False
+                    gate = woods["gateway"]
+                    return all(math.hypot(px - sx, pz - sz) >= gate["tree_clearance"]
+                               for sx, sz, *_ in [*gate["stones"], gate["sign"]])
+
+                if not clear(x, z):
+                    # The approach turns north. Either axis may be the shoulder.
+                    for step in (3.5, 5.5, 7.5, 10.0):
+                        choices = [(round(x + dx, 2), round(z + dz, 2)) for dx, dz in
+                                   ((0, step), (0, -step), (step, 0), (-step, 0))]
+                        free = [p for p in choices if clear(*p)]
+                        if free:
+                            x, z = free[0]
+                            break
+                    else:
+                        raise ValueError(f"No clear trail shoulder near {(x, z)}")
             rows.append(dict(id=f"wild-{kind.replace('_','-')}-{ix+39:02}-{iz+39:02}", kind=kind,
                              pos=[x, 0, z], yaw=yaw, scale=round(scale, 3), variant=variant))
     return rows

@@ -333,17 +333,17 @@ func apply(command: Dictionary) -> void:
 		"woods_walk":
 			if seat==command.actor:
 				body.orbit.yaw = 0.0
-				var sign_x := signf(float(command.x)-body.position.x)
-				var key := "walk_left" if sign_x < 0.0 else "walk_right"
+				var sign_z := signf(float(command.z)-body.position.z)
+				var key := "walk_forward" if sign_z < 0.0 else "walk_back"
 				var deadline := Time.get_ticks_msec()+8000
 				Input.action_press(key)
 				if command.get("run",false):
 					Input.action_press("run")
-				while sign_x*(float(command.x)-body.position.x)>0.0 and Time.get_ticks_msec()<deadline and not body.downed:
+				while sign_z*(float(command.z)-body.position.z)>0.0 and Time.get_ticks_msec()<deadline and not body.downed:
 					await get_tree().physics_frame
 				Input.action_release(key)
 				Input.action_release("run")
-				extra = {"x":body.position.x,"down":body.downed}
+				extra = {"z":body.position.z,"down":body.downed}
 		"woods_strike":
 			if seat==command.actor:
 				extra = {"pressed":await _woods_strike(body)}

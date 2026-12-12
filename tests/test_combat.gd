@@ -121,12 +121,12 @@ func test_whisperwood_defeat_moves_the_drop_outside_the_entrance() -> void:
 	var world := Saved.new()
 	world.drop_collected = true
 	assert_true(world.add("local-2",item("wood","material")))
-	var bag_id := world.drop("local-2",Vector3(-186,4,143))
+	var bag_id := world.drop("local-2",Vector3(-247,4,9))
 	assert_ne(bag_id,"")
 	var bag: Dictionary = world.satchels[bag_id]
 	assert_eq(bag.owner,"local-2")
-	assert_eq(bag.at[0],-160.0)
-	assert_eq(bag.at[2],140.0)
+	assert_eq(bag.at[0],Saved.Areas.whisperwood.entrance[0])
+	assert_eq(bag.at[2],Saved.Areas.whisperwood.entrance[1])
 	assert_false(Saved.Areas.inside(Saved.point(bag.at)))
 
 func test_world_save_round_trip_keeps_down_state_spawn_and_owner_satchel() -> void:

@@ -289,6 +289,40 @@ func test_whisperwood_has_a_safe_named_entrance_past_the_homesteads() -> void:
 			var half := Vector2.ONE*float(row.side)*0.5
 			assert_false(Areas.bounds.intersects(Rect2(plot-half,half*2.0)))
 
+func _gate_offset(metres: float) -> Vector3:
+	var p := Areas.threshold + Areas.outward * metres
+	return Vector3(p.x, 0, p.y)
+
+
+func test_market_trail_keeps_whisperwood_and_its_leash_clear_of_the_entire_west_wing() -> void:
+	# Same public land data as the host, ground paint and preview in #99.
+	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/public_zones.json"))
+	var west := -float(plan.market_half_width)
+	var wing := Vector2(west, float(plan.market_start) + float(plan.market_bend))
+	var trail := Areas.trail()
+	assert_true(trail.size() <= 24, "The whole route fits the meadow shader.")
+	assert_almost_eq(trail[0].x, -float(plan.lane_half_width), 0.01)
+	assert_almost_eq(trail[0].y, float(plan.market_start) + float(plan.market_bend)*pow(trail[0].x/west,2), 0.01)
+	assert_gt(trail.find(wing), 0)
+	assert_gt(trail.find(Areas.threshold), trail.find(wing))
+	assert_true(Areas.bounds.has_point(trail[-1]))
+	# Even a rectangular envelope around the curved district must be safe.
+	var separation := Vector2(maxf(west - Areas.bounds.end.x, 0.0), maxf(float(plan.market_start) - Areas.bounds.end.y, 0.0))
+	assert_true(separation.length() >= 40.0)
+	assert_true(west - Areas.threshold.x >= 40.0)
+	assert_true(west - Areas.point(Areas.whisperwood.entrance).x >= 40.0)
+	var farthest := Areas.threshold + Areas.outward * float(Herd.W.entrance_leash)
+	assert_true(west - maxf(Areas.threshold.x, farthest.x) - float(Areas.woods.entrance_half_width) >= 40.0)
+	var half := Herd.Ground.HALF_SIZE
+	assert_true(Rect2(-half, -half, 2*half, 2*half).encloses(Areas.bounds))
+	var sites := 0
+	for zone: Dictionary in Data.rules.zones:
+		if zone.get("area", "") == Areas.WHISPERWOOD:
+			sites += 1
+			assert_true(Areas.bounds.grow(-float(zone.radius)).has_point(Areas.point(zone.center)), zone.id)
+	assert_eq(sites, 4)
+
+
 func test_resident_drops_target_and_walks_back_when_player_clears_the_entrance_leash() -> void:
 	var game := TestNet.new()
 	game._world = Store.new()
@@ -297,19 +331,19 @@ func test_resident_drops_target_and_walks_back_when_player_clears_the_entrance_l
 	autofree(herd)
 	herd.net = game
 	herd.world = game._world
-	var home := herd._ground(Vector3(-166,0,140))
+	var home := herd._ground(_gate_offset(-3))
 	var foe := herd._new_brain("gate-0","thornling","gate",home)
-	foe.position = herd._ground(Vector3(-158,0,140))
+	foe.position = herd._ground(_gate_offset(5))
 	foe.target = 2
 	foe.health = 4
 	foe.enter("chase",0)
 	assert_true(herd.tokens.acquire(2,foe.id))
-	assert_false(Areas.foe_range(Vector3(-148,0,140),Herd.W.entrance_leash))
+	assert_false(Areas.foe_range(_gate_offset(15),Herd.W.entrance_leash))
 	herd._tick_resident(foe,0.05,{})
 	assert_eq(foe.state,"return")
 	assert_eq(foe.target,0)
 	assert_false(herd.tokens.holders.has(2))
-	assert_gt(foe.position.x,home.x)
+	assert_gt((foe.position-home).dot(_gate_offset(1)-_gate_offset(0)),0.0)
 	for i in 120:
 		if foe.state=="idle":
 			break
@@ -337,14 +371,14 @@ func test_area_events_are_edge_triggered_and_empty_woods_reset_inhabitants() -> 
 	body.stable_id = "local-1"
 	game._bodies[1] = body
 	game._motion[1] = {"position":Vector3.ZERO}
-	body.position = Vector3(-160,0,140)
+	body.position = _gate_offset(3)
 	herd._track_woods()
-	body.position = Vector3(-165,0,140)
+	body.position = _gate_offset(-2)
 	herd._track_woods()
 	herd._now += float(Herd.W.empty_reset_seconds)+1.0
 	herd._track_woods()
 	assert_eq(foe.health,11.0,"An occupied wood keeps its encounter.")
-	body.position = Vector3(-160,0,140)
+	body.position = _gate_offset(3)
 	herd._track_woods()
 	herd._now += float(Herd.W.empty_reset_seconds)-0.1
 	herd._track_woods()

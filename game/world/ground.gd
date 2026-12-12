@@ -156,7 +156,7 @@ static func meadow() -> ShaderMaterial:
 			trail_box = trail_box.expand(p)
 		trail_box = trail_box.grow(float(Areas.woods.path_width)+1.0)
 		_meadow.set_shader_parameter("trail_bounds",Vector4(trail_box.position.x,trail_box.position.y,trail_box.end.x,trail_box.end.y))
-		trail.resize(16)
+		trail.resize(24)
 		_meadow.set_shader_parameter("trail_points",trail)
 		_meadow.set_shader_parameter("trail_width",Areas.woods.path_width)
 		_meadow.set_shader_parameter("wood_bounds",Vector4(Areas.bounds.position.x,Areas.bounds.position.y,Areas.bounds.end.x,Areas.bounds.end.y))
