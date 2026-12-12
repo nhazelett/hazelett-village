@@ -39,6 +39,8 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| C4f Combo Studio timing: record swing/heavy/spell from the real buttons, Tap it, timeline with cancel window, timing sheet for Chat | v0.6.23 | #120 |
+| C4e Red box: Nick's pick of the wooden chest, small turning glowing box on the ground, first to grab keeps it (testing drop in F7) | v0.6.22 | #119 |
 | C4d Forge bench (F12): hold any sword tier or a mixed-parts sword (testing tool before the Blacksmith) | v0.6.20 | #117 |
 | C4c hammers: 12 Meshy tiers, slow heavy two-handed swings that hit groups and stun (keys 1/2); swords single-target | v0.6.19 | #116 |
 | Build mode feel: steadier snaps, doorway targeting, quick pieces, indoor camera, walls face out, steadier updater test | v0.6.18 | #96 |
