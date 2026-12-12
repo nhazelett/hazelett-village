@@ -46,6 +46,21 @@ No replay code is needed yet; just don't build systems that can't be replayed fr
 - Snap pieces paid from the shared stockpile, full refund on pickup, no collapse. Height by material tier (wood ~2 floors, timber ~3, stone higher). Optional naming of buildings with a crafted tool.
 - Villagers (later) move into player-built homes, run storefronts, path on player roads and step aside from build ghosts. Keep the village area data-driven so it can grow.
 
+### New Arrivals — future village residents
+
+Nick chose the six people in the original *New Arrivals* sheet as future villagers. The sheet sets their appearances. Names, stories and arrival order are open.
+
+![Six prospective village residents lined up in their frontier clothes](characters/new-arrivals.webp)
+
+From left to right on the sheet:
+
+1. A curly-haired human woman in an ochre vest and teal neckerchief.
+2. A broad, bald human man with a ginger beard and a faded indigo overshirt.
+3. An older human woman with silver hair pinned up and a plum coat with deep pockets.
+4. A dwarf woman with a long auburn braid and a moss-green embroidered tunic.
+5. A dark-haired elf man in a short blue shoulder cape with a round clasp.
+6. A russet beast-folk villager with curled horns, a cream ruff and a teal cape.
+
 ## Hearth and Bloom: how the world gets better (Nick, 2026-12-09)
 Two growth systems, both host-tracked, data-driven (events -> points table), saved, and NEVER punishing (levels reached are kept forever).
 - **Hearth** (village-wide level 1..N, open-ended so updates can add levels). Shown by the whole campfire AREA, not a number: each level adds pieces to the gathering place (seating, string lights, bunting, lanterns, stage, banners, flower beds). Sources: quests, villagers using/wearing/eating player-made goods, decor and beauty (higher quality counts more), villagers' lives (homes, food variety, outfits, winter warmth, commissions), music/magic at the fire, togetherness (players at the fire at night, group hunts, family requests, festivals). Fire time is a hidden perk, never required or announced. Feedback: gentle in-world lines and the fire swelling, no numbers or point popups; level-up = Mayor announces at the fire + new fire-area pieces appear. Unlocks: band mood tier, dancing, villager move-ins, festivals, magic-moment rate.
