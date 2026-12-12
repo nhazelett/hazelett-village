@@ -192,7 +192,7 @@ func _run() -> void:
 			return
 	print("LIGHT_REVIEW frames=", frames, " taps=", taps, " hits=", hits,
 			" reactions=", reactions, " grip_m=", drift, " joints=", hand.joint_count(), " player_hp=", NetTransport.combat.local_vitals().health)
-	var quiet := not actor.light_effects.is_processing() and not actor.light_effects._burst.is_processing()
+	var quiet: bool = not actor.light_effects.is_processing() and not actor.light_effects._burst.is_processing()
 	print("LIGHT_PAINT contacts=", painted, " bursts=", bursts, " quiet=", quiet)
 	_finish(hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15
 			and painted == 4 and bursts == [1, 2, 3, 4] and quiet)
