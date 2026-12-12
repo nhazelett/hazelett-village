@@ -12,6 +12,14 @@ static func ids(kind: String) -> Array:
 	return choices
 
 
+static func styles(female: bool) -> Array:
+	var options := ids("hair")
+	if not female:
+		options.erase("hair_bun")
+		options.erase("hair_ponytail")
+	return options
+
+
 static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Color) -> void:
 	var sk := view.get_parent() as Skeleton3D
 	var socket := sk.get_node_or_null("Headwear")
@@ -26,7 +34,11 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 	for surface in view.mesh.get_surface_count():
 		var original := view.mesh.surface_get_material(surface) as StandardMaterial3D
 		if original.resource_name == "Hair":
-			var style := 0 if look.hair!="parted" else (1 if look.hat!="" else 2)
+			var style := 2 if look.hair=="parted" else 0
+			if look.hat!="" and look.hair!="bare":
+				style = 1
+			elif look.hair=="hair_wavy":
+				style = 1
 			view.set_surface_override_material(surface,_tint(original,hair,style))
 	for entry in CATALOG.data.pieces:
 		if entry.id != look.get(entry.kind,""):
@@ -34,6 +46,12 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 		var file: String = entry.get("under_hat",entry.file) if look.hat!="" else entry.file
 		var mount := Node3D.new()
 		mount.name = entry.id
+		# Keep the chosen mesh attached so toggling the hat never edits
+		# the saved style. Tuck high ties and loose curls under tight caps.
+		if look.hat!="" and entry.id=="hair_ponytail":
+			mount.hide()
+		if look.hat in ["hat_bonnet","hat_trapper"] and entry.id in ["hair_bun","hair_curls","hair_tousled"]:
+			mount.hide()
 		socket.add_child(mount)
 		mount.position = Vector3(entry.offset[0],entry.offset[1],entry.offset[2])
 		var rot: Array = entry.rotation_degrees
@@ -48,8 +66,8 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 				mount.scale.x *= .77
 			elif entry.id=="hair_tousled":
 				mount.scale *= Vector3(.92,1.,.87)
-			elif entry.id=="hair_bun" and look.hat=="hat_bonnet":
-				mount.scale *= Vector3(.84,1.,.68)
+			if entry.id=="hair_wavy" and look.hat in ["hat_trapper","hat_bonnet"]:
+				mount.scale *= Vector3(.9,1.,.86)
 		if entry.kind=="beard":
 			_fit_beard(mount,entry,view.skin,look)
 		mount.add_child(load(file).instantiate())
@@ -58,6 +76,31 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 				for i in part.mesh.get_surface_count():
 					var mat := part.get_active_material(i) as StandardMaterial3D
 					part.set_surface_override_material(i,_tint(mat,beard if entry.kind=="beard" else hair,2))
+
+	if not socket or not socket.has_node("hair_braid"):
+		return
+	for part: MeshInstance3D in socket.get_node("hair_braid").find_children("*","MeshInstance3D",true,false):
+		if part.has_meta("draped"):
+			continue
+		var local := part.transform
+		var parent := part.get_parent()
+		while parent!=socket:
+			if parent is Node3D:
+				local = parent.transform*local
+			parent = parent.get_parent()
+		var offset := local.basis.inverse()*Vector3(0.,0.,-.076)
+		var fitted := ArrayMesh.new()
+		for i in part.mesh.get_surface_count():
+			var arrays := part.mesh.surface_get_arrays(i)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for j in vertices.size():
+				var pt := local*vertices[j]
+				vertices[j] += offset*smoothstep(.025,.19,-pt.y)
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			fitted.surface_set_material(i,part.get_active_material(i))
+		part.mesh = fitted
+		part.set_meta("draped",true)
 
 
 static func _tint(source: StandardMaterial3D, dye: Color, style: int) -> ShaderMaterial:

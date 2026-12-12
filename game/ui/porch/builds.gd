@@ -3,21 +3,30 @@ extends RefCounted
 ## frames remain intact when the player moves the height slider.
 const Look = preload("res://characters/appearance.gd")
 const Art = preload("res://ui/porch/porch_art.gd")
-const LABELS := ["Balanced","Lean","Stout","Full","Broad","Petite","Willowy","Athletic","Curvy","Soft"]
-const MORE := [
-	{"height":186,"build":-88,"belly":0,"shoulders":-22,"frame":94},
-	{"height":178,"build":36,"belly":0,"shoulders":84,"frame":84},
-	{"height":165,"build":48,"belly":12,"shoulders":-54,"frame":100},
-	{"height":172,"build":92,"belly":82,"shoulders":-12,"frame":88}
+const LABELS := ["Lean","Muscular","Large","Petite"]
+# The existing frame field carries the choice on cards and across the
+# network. Keep older, intermediate shapes until the player edits them.
+const MALE := [
+	{"height":181,"build":0,"belly":0,"shoulders":0,"frame":0},
+	{"height":184,"build":74,"belly":0,"shoulders":86,"frame":0},
+	{"height":181,"build":92,"belly":100,"shoulders":58,"frame":0},
+	{"height":162,"build":-55,"belly":2,"shoulders":-48,"frame":0}
+]
+const FEMALE := [
+	{"height":172,"build":-20,"belly":0,"shoulders":-31,"frame":100},
+	{"height":175,"build":63,"belly":0,"shoulders":72,"frame":100},
+	{"height":172,"build":89,"belly":100,"shoulders":33,"frame":100},
+	{"height":156,"build":-63,"belly":0,"shoulders":-76,"frame":100}
 ]
 
-static func frames() -> Array:
-	return Look.Body.LINEUP.values() + MORE
+static func frames(female := false) -> Array:
+	return FEMALE if female else MALE
 
 static func selected(look: Dictionary) -> int:
 	var shape := Look.Body.clean(look)
-	for i in frames().size():
-		var candidate: Dictionary = frames()[i].duplicate()
+	var choices := frames(shape.frame>=50)
+	for i in choices.size():
+		var candidate: Dictionary = choices[i].duplicate()
 		candidate.height = shape.height
 		if candidate == shape:
 			return i
@@ -25,10 +34,10 @@ static func selected(look: Dictionary) -> int:
 
 static func roll(rng: RandomNumberGenerator) -> Dictionary:
 	var result := Look.roll(rng)
-	# Keep the existing Random hair and beard weighting for each frame.
-	var start := 5 if result.frame>=50 else 0
-	var shape: Dictionary = frames()[start+rng.randi_range(0,4)]
+	var shape: Dictionary = frames(result.frame>=50)[rng.randi_range(0,3)]
 	result.merge(shape,true)
+	if not Look.Wear.styles(result.frame>=50).has(result.hair):
+		result.hair = "parted"
 	result.height = clampi(shape.height+rng.randi_range(-5,5),155,195)
 	return result
 

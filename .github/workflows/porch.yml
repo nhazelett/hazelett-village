@@ -37,11 +37,26 @@ jobs:
           python3 tools/install_godotsteam.py
           godot --headless --path game --import > import.log 2>&1
           if grep -E '^\s*(SCRIPT ERROR|ERROR):' import.log; then exit 1; fi
-          timeout 240 xvfb-run -a -s "-screen 0 2160x1280x24" godot --display-driver x11 --rendering-method gl_compatibility \
+          timeout 480 xvfb-run -a -s "-screen 0 2160x1280x24" godot --display-driver x11 --rendering-method gl_compatibility \
             --audio-driver Dummy --resolution 1280x720 --path game res://tests/network/porch_capture.tscn \
             -- --instance=1 --session=porch 2>&1 | tee frames/capture.log
-          grep -q 'PORCH views=10 errors=0' frames/capture.log
+          grep -q 'PORCH views=12 errors=0' frames/capture.log
           if grep -Eq 'SCRIPT ERROR|SHADER ERROR|^ERROR:' frames/capture.log; then exit 1; fi
+      - name: Include review sheets in capture log
+        run: |
+          python3 -m pip install pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import io,base64
+          for name in ["eight-builds-front-and-side","male-large","female-lean","hats0","hats1","hair-1080"]:
+              view=Image.open("frames/"+name+".png").convert("RGB")
+              view.thumbnail((1440,1320))
+              buf=io.BytesIO()
+              view.save(buf,"JPEG",quality=88)
+              data=base64.b64encode(buf.getvalue()).decode()
+              for i in range(0,len(data),6000):
+                  print("PROOF",name,i,data[i:i+6000])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

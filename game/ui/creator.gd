@@ -22,6 +22,10 @@ var pages := []
 var tabs := []
 var fields := {}
 var figures := []
+var sex_buttons := []
+var keep_height := false
+var saved_beard := ""
+var saved_hair := ""
 var zoom := false
 var dirty := false
 var idle := 0.
@@ -102,21 +106,21 @@ func _ready() -> void:
 		group.add_theme_constant_override("separation",10)
 		controls.add_child(group)
 		pages.append(group)
-	# The only playable ancestry in the current catalogue is Human.
-	var ancestry := _row(0,"Ancestry")
-	var human := _label(ancestry,"Human")
-	human.size_flags_horizontal = SIZE_EXPAND_FILL
-	human.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var options := HBoxContainer.new()
+	pages[0].add_child(options)
+	for caption in ["Male","Female"]:
+		var button := _button(options,caption,_sex.bind(caption=="Female"))
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+		sex_buttons.append(button)
 	_choice(0,"preset","Build",Shapes.LABELS)
-	for r in 2:
-		var strip := HBoxContainer.new()
-		strip.add_theme_constant_override("separation",6)
-		pages[0].add_child(strip)
-		for i in range(r*5,r*5+5):
-			var figure := Shapes.Figure.new(Shapes.frames()[i],Shapes.LABELS[i])
-			strip.add_child(figure)
-			figure.pressed.connect(_body.bind(i))
-			figures.append(figure)
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation",6)
+	pages[0].add_child(strip)
+	for i in Shapes.LABELS.size():
+		var figure := Shapes.Figure.new(Shapes.frames()[i],Shapes.LABELS[i])
+		strip.add_child(figure)
+		figure.pressed.connect(_body.bind(i))
+		figures.append(figure)
 	var height := _row(0,"Height")
 	var number := _label(height,"")
 	number.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -133,6 +137,7 @@ func _ready() -> void:
 	pages[0].add_child(slider)
 	fields.height = [slider,number]
 	slider.value_changed.connect(func(value):
+		keep_height = true
 		look.height = int(value)
 		_synced("height")
 		dirty = true)
@@ -275,13 +280,43 @@ func _choice(page: int, key: String, caption: String, options: Array) -> void:
 		if key=="preset":
 			_body(index)
 		else:
-			look[key] = Look.Wear.ids(key)[index] if key in Look.Wear.KINDS else index
+			look[key] = _ids(key)[index] if key in Look.Wear.KINDS else index
+			if key=="hair":
+				saved_hair = ""
 			dirty = true)
+
+func _ids(kind: String) -> Array:
+	if kind!="hair":
+		return Look.Wear.ids(kind)
+	var choices := Look.Wear.styles(look.frame>=50)
+	# Preserve an older saved cut until a different one is chosen.
+	if not choices.has(look.hair):
+		choices.append(look.hair)
+	return choices
+
+func _sex(female: bool) -> void:
+	if female==(look.frame>=50):
+		_refresh()
+		return
+	var index := maxi(Shapes.selected(look),0)
+	if female:
+		saved_beard = look.beard
+		look.beard = ""
+		if saved_hair!="":
+			look.hair = saved_hair
+	else:
+		look.beard = saved_beard
+		if not Look.Wear.styles(false).has(look.hair):
+			saved_hair = look.hair
+			look.hair = "parted"
+	look.frame = 100 if female else 0
+	_body(index)
 
 func _body(index: int) -> void:
 	var height: int = look.height
-	look.merge(Shapes.frames()[index],true)
-	look.height = height
+	look.merge(Shapes.frames(look.frame>=50)[index],true)
+	if keep_height:
+		look.height = height
 	_refresh()
 
 func _swatches(page: int,key: String,caption: String,palette: Array) -> void:
@@ -316,13 +351,16 @@ func _synced(key: String) -> void:
 		field[0].set_value_no_signal(look.height)
 		field[1].text = "%d cm" % look.height
 	elif field[0] is OptionButton:
-		field[0].select(Look.Wear.ids(key).find(look[key]) if key in Look.Wear.KINDS else look[key])
+		field[0].select(_ids(key).find(look[key]) if key in Look.Wear.KINDS else look[key])
 	else:
 		for i in field.size():
 			Art.swatch(field[i],Color(Look.OPTIONS[key][i]),i==int(look[key]))
 
 func begin(value: Dictionary, color_index: int) -> void:
 	look = Look.clean(value)
+	keep_height = Shapes.selected(look)<0 or look.height!=Shapes.frames(look.frame>=50)[Shapes.selected(look)].height
+	saved_hair = ""
+	saved_beard = ""
 	shade = color_index
 	if not is_instance_valid(model):
 		model = Study.new()
@@ -336,6 +374,21 @@ func begin(value: Dictionary, color_index: int) -> void:
 	_layout()
 
 func _refresh() -> void:
+	var female: bool = look.frame>=50
+	for i in 2:
+		Art.button(sex_buttons[i],false,i==int(female))
+	for i in figures.size():
+		figures[i].shape = Shapes.frames(female)[i]
+		figures[i].queue_redraw()
+	var hair: OptionButton = fields.hair[0]
+	hair.clear()
+	for id: String in _ids("hair"):
+		hair.add_item(id.trim_prefix("hair_").capitalize())
+	var beard_row: Control = fields.beard[0].get_parent()
+	var colors: Control = fields.beard_color[0].get_parent()
+	beard_row.visible = not female
+	colors.visible = not female
+	pages[2].get_child(colors.get_index()-1).visible = not female
 	for key in fields:
 		_synced(key)
 	dirty = true
@@ -364,6 +417,8 @@ func randomize_look() -> void:
 	back_button.text = "Undo"
 	back_button.show()
 	look = Shapes.roll(rng)
+	saved_hair = ""
+	saved_beard = ""
 	model.rotation.y = -.22
 	_refresh()
 	_layout()
@@ -418,28 +473,6 @@ func _dress() -> void:
 			var cloth := view.get_active_material(i).duplicate() as StandardMaterial3D
 			cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 			view.set_surface_override_material(i,cloth)
-	# Let the lower plait drape over the coat in the standing pose. Leave
-	# the fitted crown, hat, and original GLB exactly where they were.
-	var socket := model.sk.get_node_or_null("Headwear") as Node3D
-	if not socket or not socket.has_node("hair_braid"):
-		return
-	for part: MeshInstance3D in socket.get_node("hair_braid").find_children("*","MeshInstance3D",true,false):
-		if part.has_meta("draped"):
-			continue
-		var local := socket.global_transform.affine_inverse()*part.global_transform
-		var offset := local.basis.inverse()*Vector3(0.,0.,-.076)
-		var fitted := ArrayMesh.new()
-		for i in part.mesh.get_surface_count():
-			var arrays := part.mesh.surface_get_arrays(i)
-			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for j in vertices.size():
-				var pt := local*vertices[j]
-				vertices[j] += offset*smoothstep(.025,.19,-pt.y)
-			arrays[Mesh.ARRAY_VERTEX] = vertices
-			fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			fitted.surface_set_material(i,part.get_active_material(i))
-		part.mesh = fitted
-		part.set_meta("draped",true)
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not model:
@@ -475,17 +508,17 @@ func _relax() -> void:
 	var hips := sk.find_bone("Hips")
 	var center := sk.get_bone_global_pose(hips)
 	var stance := .132 + .021 * float(look.build) / 100.
-	center.origin += Vector3(.026 + .012*sway, -.026 + .003*breath, 0)
+	center.origin += Vector3(.026 + .012*sway,  .016 + .002*breath, 0)
 	sk.set_bone_global_pose(hips,center)
 	for side: String in ["Left","Right"]:
 		var ankle := sk.find_bone(side+"Foot")
 		var foot := sk.get_bone_global_pose(ankle)
 		var sign_x := signf(sk.get_bone_global_rest(ankle).origin.x)
-		var point := Vector3(sign_x*stance,foot.origin.y+.026-.003*breath,.038*sign_x)
+		var point := Vector3(sign_x*stance,foot.origin.y-.016-.002*breath,.038*sign_x)
 		model.actor.swing._two_bone(sk,side+"UpperLeg",side+"LowerLeg",side+"Foot",point,Vector3.BACK)
 		foot.origin = sk.get_bone_global_pose(ankle).origin
 		sk.set_bone_global_pose(ankle,foot)
-		var lift := 9.0 + .052*float(look.belly) + .024*float(look.build) + breath*.55
+		var lift := 7.5 + .052*float(look.belly) + .024*float(look.build) + breath*.55
 		var arm := Vector3(sign_x*tan(deg_to_rad(lift)),-1.,-.062)
 		model.actor.combo._aim(sk,side+"UpperArm",side+"LowerArm",arm.normalized())
 		model.actor.combo._aim(sk,side+"LowerArm",side+"Hand",Vector3(sign_x*.025,-1.,.17+.02*sway).normalized())
