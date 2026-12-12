@@ -23,7 +23,6 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) | `codex/w3-waystones` (#114) |
 
 ## Up next
 
@@ -39,6 +38,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| W3 Waystones: light the Whisperwood waystone, respawn near where you fell | v0.6.24 | #114 |
 | C4f Combo Studio timing: record swing/heavy/spell from the real buttons, Tap it, timeline with cancel window, timing sheet for Chat | v0.6.23 | #120 |
 | C4e Red box: Nick's pick of the wooden chest, small turning glowing box on the ground, first to grab keeps it (testing drop in F7) | v0.6.22 | #119 |
 | C4d Forge bench (F12): hold any sword tier or a mixed-parts sword (testing tool before the Blacksmith) | v0.6.20 | #117 |
