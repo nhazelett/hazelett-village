@@ -40,6 +40,7 @@ Claude moves rows to **Done** when it merges.
 | Task | Version | PR |
 | --- | --- | --- |
 | Build mode feel: steadier snaps, doorway targeting, quick pieces, indoor camera, walls face out | v0.6.16 | #96 |
+| Sword tiers 1-150 imported + smithing parts (take apart, forge your own mix) | v0.6.15 | #109 |
 | C4b sword and shield on the buttons: combo, parry, lock-on, dodge, level 1 Meshy sword | v0.6.14 | #86 |
 | A24 song map: band plays and villagers groove to Two Old Friends (includes A25 banjo arm) | v0.6.13 | #85 (+#83) |
 | v0.6.10 playtest fixes: one-click gather survives host cooldown, new rocks | v0.6.12 | #94 |
