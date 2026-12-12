@@ -231,7 +231,7 @@ func _pose() -> void:
 		instrument.transform = chest_now.affine_inverse()*_play_place() if seated and not riding else _carry
 	(instrument.get_parent() as BoneAttachment3D).on_skeleton_update()
 	var prop := chest_now*instrument.transform
-	var stroke := sin(_phase*7.0) if playing and (not bow or _lift >= 1.0) else 0.0
+	var stroke := sin(_phase*7.0) if playing else 0.0
 	var left := prop*_left_grip
 	var bridge := prop*_bridge
 	var fret := Vector3(-.50,.43,-.50) if bow else Vector3(-.25,.72,-.32)
@@ -242,7 +242,7 @@ func _pose() -> void:
 		if axis.x<0:
 			axis = -axis # frog on the player's right, tip over to the left
 		var contact := prop*STRINGS
-		var frog := contact+face*.019-axis*(.27+.15*stroke)
+		var frog := contact+face*.019-axis*(.27+.15*(stroke if _lift>=1.0 else 0.0))
 		var at_rest := Transform3D(prop.basis.orthonormalized().rotated(face,PI/2), prop*Vector3(0,-.43,.13))
 		bow.transform = at_rest.interpolate_with(Transform3D(Basis(axis,face,axis.cross(face)),frog), smoothstep(0.0,1.0,_lift))
 		frog = bow.position
