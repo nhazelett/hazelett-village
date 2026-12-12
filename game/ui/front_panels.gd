@@ -17,6 +17,7 @@ var color_name := Label.new()
 var inputs := {}
 var indicators := {}
 var apply_card: Button
+var card_actions := HBoxContainer.new()
 var _original_name := ""
 var _return_to_settings := false
 var _loading := false
@@ -35,7 +36,14 @@ func _ready() -> void:
 	frame.add_theme_stylebox_override("panel",Style.box(Color("#202d26"),Color("#968667"),13))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	frame.add_child(scroll)
+	# Keep Back and Done reachable on short launcher windows, even
+	# when the last slider needs to scroll.
+	var stack := VBoxContainer.new()
+	frame.add_child(stack)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.add_child(scroll)
+	stack.add_child(card_actions)
+	card_actions.hide()
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation",10)
@@ -58,6 +66,7 @@ func _layout() -> void:
 	var height := minf(maxf(495,settings_height) if page=="settings" else 650,size.y-26)
 	frame.position = ((size-Vector2(width,height))*.5).floor()
 	frame.size = Vector2(width,height)
+	card_actions.visible = page=="card"
 	creator.visible = page=="card"
 	if creator.visible:
 		var total := minf(1010,size.x-22)
@@ -108,10 +117,8 @@ func _make_card() -> void:
 		grid.add_child(swatch)
 		swatches.append(swatch)
 	card.add_child(creator.controls)
-	var actions := HBoxContainer.new()
-	card.add_child(actions)
-	button(actions,"Back",back)
-	apply_card = button(actions,"Done",_save_card,true)
+	button(card_actions,"Back",back)
+	apply_card = button(card_actions,"Done",_save_card,true)
 	apply_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_field.text_submitted.connect(func(_s): _save_card())
 

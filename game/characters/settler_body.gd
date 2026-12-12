@@ -4,7 +4,7 @@ extends RefCounted
 const LIMITS := {"height":[155,195], "build":[-100,100], "belly":[0,100], "shoulders":[-100,100], "frame":[0,100]}
 const LINEUP := {
 	"default":{"height":181, "build":0, "belly":0, "shoulders":0, "frame":0},
-	"tall_lean":{"height":195, "build":-95, "belly":0, "shoulders":-20, "frame":10},
+	"tall_lean":{"height":195, "build":-95, "belly":0, "shoulders":-43, "frame":10},
 	"short_stout":{"height":155, "build":95, "belly":48, "shoulders":55, "frame":22},
 	"big_belly":{"height":178, "build":75, "belly":100, "shoulders":10, "frame":0},
 	"broad_strong":{"height":191, "build":85, "belly":0, "shoulders":100, "frame":0},
@@ -41,7 +41,7 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary,face_set := 
 	belly = shape.belly * .01
 	shoulders = shape.shoulders * .01
 	frame = shape.frame * .01
-	span = .014 + .032 * build + .051 * shoulders - .016 * frame
+	span = .014 + .032 * build + .051 * shoulders - .016 * frame - .014*maxf(0.,-build)*(1.-frame)
 	# Always start with the authored bind mesh. Never edit a shared resource.
 	if brows == 0 and face == 0 and shape == LINEUP.default and standard:
 		view.mesh = standard
@@ -82,12 +82,34 @@ func fit(view: MeshInstance3D, source: ArrayMesh, shape: Dictionary,face_set := 
 			for j in vertices.size():
 				vertices[j] = _shape(vertices[j], surface)
 			arrays[Mesh.ARRAY_VERTEX] = vertices
+			if surface == "Tunic" or surface == "LeatherAndLinen":
+				_relight(arrays)
 		fitted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		fitted.surface_set_material(i, source.surface_get_material(i))
 	if brows == 0 and face == 0 and shape == LINEUP.default:
 		standard = fitted
 	view.mesh = fitted
 	guard = preload("res://characters/body_guard.gd").build(rig,view)
+
+
+# Accumulate area-weighted normals on the existing split vertices so
+# changes to the silhouette also affect the lighting on the fabric.
+static func _relight(data: Array) -> void:
+	var v: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	for i in range(0,ix.size(),3):
+		var a := ix[i]
+		var b := ix[i+1]
+		var c := ix[i+2]
+		var normal := (v[c]-v[a]).cross(v[b]-v[a])
+		n[a] += normal
+		n[b] += normal
+		n[c] += normal
+	for j in n.size():
+		n[j] = n[j].normalized() if n[j].length_squared()>1e-15 else data[Mesh.ARRAY_NORMAL][j]
+	data[Mesh.ARRAY_NORMAL] = n
 
 
 ## Sculpt the clothed rest mesh once per change. Windows overlap the seams
@@ -102,7 +124,12 @@ func _shape(p: Vector3, surface: String) -> Vector3:
 		p.x *= lerpf(.56,1.,collar)
 		p.z = -.04 + (p.z+.04)*lerpf(.55,1.,collar)
 		var jaw := smoothstep(1.56,1.605,y) * (1.0-smoothstep(1.61,1.69,y))
-		p.x *= 1.0 + jaw * (.14*build - .18*frame)
+		var neck := 1.-smoothstep(1.575,1.605,y)
+		p.x *= 1.0 + jaw * (.14*build - .23*frame) - .23*frame*neck
+		p.z -= (p.z+.038)*.2*frame*neck
+		p.y += .009*frame*jaw
+		var brow := smoothstep(1.7,1.718,y)*(1.-smoothstep(1.72,1.742,y))*smoothstep(.048,.073,p.z)
+		p.z -= .004*frame*brow
 		p.z += jaw * .012 * build
 		var cheek := smoothstep(1.585,1.649,y)*(1.-smoothstep(1.65,1.704,y))
 		var nose := (1.-smoothstep(.008,.025,x))*smoothstep(.061,.09,p.z)
@@ -113,17 +140,30 @@ func _shape(p: Vector3, surface: String) -> Vector3:
 	var sleeve := smoothstep(.155,.265,x) * smoothstep(1.23,1.34,y)
 	if surface == "Arms":
 		sleeve = 1.0
-	var bicep := sleeve * (1.0-smoothstep(.41,.69,x)) * (.15 + .23*build + .16*shoulders - .07*frame)
+	var bicep := sleeve * (1.0-smoothstep(.41,.69,x)) * (.15 + .23*build + .16*shoulders - .12*frame - .114*maxf(0.,-build)*(1.-frame))
 	var leg := smoothstep(.22,.84,y)
-	var hip := smoothstep(.64,.93,y) * (1.0-smoothstep(.98,1.22,y))
-	var waist := smoothstep(.93,1.08,y) * (1.0-smoothstep(1.10,1.31,y))
+	var hip := smoothstep(.6,.89,y) * (1.0-smoothstep(.97,1.115,y))
+	var waist := smoothstep(.93,1.08,y) * (1.0-smoothstep(1.13,1.32,y))
 	var chest := smoothstep(1.13,1.36,y) * (1.0-smoothstep(1.42,1.55,y))
 	var front := smoothstep(-.055,.105,p.z)
-	var width := (.065 + .20*build)*leg + hip*(.19*frame+.08*build) + waist*(.21*belly-.16*frame+.09*build) + chest*(.22*shoulders-.11*frame)
+	var lean := maxf(0.,-build)*(1.-frame)
+	var thigh := smoothstep(.37,.61,y)*(1.-smoothstep(.82,.98,y))
+	var width := (.065 + .20*build - .08*lean)*leg - .17*lean*thigh
+	width += hip*(.185*frame+.08*build) + waist*(.31*belly-.108*frame+.09*build)
+	width += chest*(.22*shoulders*(1.-.52*frame)+.018*frame)
+	var bodice := smoothstep(1.18,1.31,y)*(1.-smoothstep(1.35,1.485,y))
+	width += frame*bodice*.076
 	var torso := (1.0-sleeve) * (1.0-smoothstep(1.47,1.56,y))
-	var roundness := smoothstep(.87,1.09,y) * (1.0-smoothstep(1.13,1.43,y))
+	# Spread fullness over the ribcage and lower hem. The buckle
+	# sits on the curve of the tunic instead of forming its tip.
+	var h := (y-1.107)/.316
+	var roundness := sqrt(maxf(0.,1.-h*h))*smoothstep(.825,.968,y)
+	roundness *= 1.-smoothstep(1.215,1.44,y)
+	width += belly*(roundness-waist)*.18
 	p.x += (p.x - signf(p.x)*.073*(1.0-smoothstep(.65,.98,y))) * width * torso
-	p.z += ((p.z+.025)*(.06+.22*build+.10*hip*frame)*leg + front*(.151*belly*roundness+.060*frame*chest+.024*shoulders*chest)) * torso
+	p.z += ((p.z+.025)*(.06+.22*build+.10*hip*frame)*leg + front*(.134*belly*roundness+frame*(.069*bodice-.017*waist)+.024*shoulders*chest)) * torso
+	# Let the cloth bridge the chest, with a gentle fall to the belt.
+	p.y -= .012*frame*bodice*front*torso
 	p.y += (p.y-1.45)*bicep
 	p.z += (p.z+.065)*bicep
 	return p
