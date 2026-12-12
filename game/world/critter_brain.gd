@@ -134,6 +134,29 @@ func suspend(tokens: Tokens, now: float) -> void:
 	if target != 0 or state != "idle":
 		_lose_target(tokens,now)
 
+func return_home(tokens: Tokens, now: float) -> void:
+	_lose_target(tokens,now)
+	stagger_until = now
+	enter("return",now)
+
+func walk_home(delta: float, now: float, waypoint: Vector3, advance: Callable) -> void:
+	if flat(home-position).length() <= float(B.arrival_distance):
+		restore_at_home(now)
+	else:
+		_travel(delta,waypoint-position,profile.walk,advance)
+
+func restore_at_home(now: float) -> void:
+	position = home
+	health = float(profile.health)
+	respawn_at = -1.0
+	last_hit = -INF
+	stagger_until = now
+	_next_attack = 0
+	target = 0
+	_cancel_attack("")
+	enter("idle",now,_range(B.idle_seconds))
+	one_shot("")
+
 func tick(delta: float, now: float, players: Dictionary, tokens: Tokens, advance: Callable, hit: Callable) -> void:
 	if state == "dead":
 		return

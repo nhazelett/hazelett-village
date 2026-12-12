@@ -21,6 +21,7 @@ const BLEND_OUT := 0.18
 const FINGERS := ["index_0%d", "middle_0%d", "ring_0%d", "pinky_0%d"]
 
 var settler: Node3D
+var _shown := "" # the tools entry the visible tool came from
 var tool: Node3D # holder: origin = lower hand's grip, +Y toward the head
 var kind := ""
 var seconds := 1.0
@@ -45,8 +46,11 @@ func start(tool_kind: String, swing_seconds: float, hold: float) -> float:
 		stop()
 		return 0.0
 	_spec = spec
-	if tool_kind != kind or not is_instance_valid(tool):
-		_set_tool(tool_kind)
+	# Several swings can share one tool (the hammer's moves): "tool" names it.
+	var shown := str(spec.get("tool", tool_kind))
+	if shown != _shown or not is_instance_valid(tool):
+		_set_tool(shown)
+		_shown = shown
 	kind = tool_kind
 	seconds = maxf(swing_seconds, 0.2)
 	time = 0.0

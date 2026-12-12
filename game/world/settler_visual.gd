@@ -33,6 +33,8 @@ var _resume_scale := 1.0
 var _tool: Node3D
 var _tool_kind := ""
 var _tool_left := 0.0
+var _armed_weapon := "" # weapon to put back in hand after a two-handed swing
+var _armed_left := 0.0
 var _fall := &""
 var _shield: Node3D
 const Body = preload("res://characters/settler_body.gd")
@@ -176,17 +178,38 @@ func end_move() -> void:
 	if action == SWORD:
 		action = &""
 		_action_left = 0.0
+	if swing and swing.kind.begins_with("hammer"):
+		swing.stop()
+		if action == TWO_HAND:
+			action = &""
+			_action_left = 0.0
+
+
+## A two-handed weapon move (the hammer): the swing shows its own tool.
+## `hold` > 0 keeps the last key (the brace while RMB is down).
+func play_weapon_swing(swing_name: String, seconds: float, hold := 0.0) -> void:
+	if combo and (combo.playing or combo.frozen):
+		combo.stop()
+	if hold > 0.0 and swing and swing.kind == swing_name and swing.hold_left > 0.0:
+		swing.hold_left = hold
+		return
+	play_two_hand(swing_name, seconds, hold)
 
 
 ## C4b: sword in the right hand and shield on the left arm for `seconds`
 ## (refreshed by every move); 0 puts them away.
-func arm(seconds: float) -> void:
-	hold_tool("sword" if seconds > 0.0 else "", seconds)
-	_show_shield(seconds > 0.0)
+## The hammer is two-handed: no shield, and while a hammer swing plays the
+## swing shows its own tool (two_hand_swing.gd), so the hand stays empty.
+func arm(seconds: float, weapon := "sword") -> void:
+	var swinging := weapon != "sword" and action == TWO_HAND
+	_armed_weapon = weapon
+	_armed_left = seconds
+	hold_tool(weapon if seconds > 0.0 and not swinging else "", seconds)
+	_show_shield(seconds > 0.0 and weapon == "sword")
 
 
 func armed() -> bool:
-	return _tool_kind == "sword"
+	return _tool_kind in ["sword", "hammer"] or (action == TWO_HAND and swing != null and swing.kind.begins_with("hammer"))
 
 
 func _show_shield(on: bool) -> void:
@@ -384,6 +407,11 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 		if _hitstop_left <= 0.0:
 			animation.speed_scale = _resume_scale
 		return
+	if _armed_left > 0.0:
+		_armed_left -= delta
+		var swing_shown := swing != null and swing.weight > 0.35
+		if _tool_kind == "" and action != TWO_HAND and not swing_shown and _armed_left > 0.0:
+			hold_tool(_armed_weapon, _armed_left)
 	if _tool_kind != "":
 		_tool_left -= delta
 		if _tool_left <= 0.0:
