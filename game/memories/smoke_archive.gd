@@ -154,7 +154,12 @@ func cards() -> Array:
 
 
 func store_clip(clip: Dictionary, stamp: String) -> Dictionary:
-	if not valid_id(clip.id) or not _valid(clip) or DirAccess.make_dir_recursive_absolute(folder) != OK:
+	if not valid_id(clip.id):
+		return {}
+	if not _valid(clip):
+		push_warning("Invalid smoke memory %s (%d samples, %d events)" % [clip.id, clip.frames.size(), clip.events.size()])
+		return {}
+	if DirAccess.make_dir_recursive_absolute(folder) != OK:
 		return {}
 	var data := encode(clip, stamp)
 	if data.is_empty():

@@ -76,7 +76,7 @@ func _sample(now: float) -> void:
 			continue
 		var visual = body.get_node("Settler")
 		var animation: AnimationPlayer = visual.animation
-		var clip_name := animation.current_animation
+		var clip_name := str(animation.current_animation)
 		var cursor := animation.current_animation_position if not clip_name.is_empty() else 0.0
 		var tool: String = visual._tool_kind
 		var swing = visual.swing
@@ -121,6 +121,7 @@ func _mark(id: String, title: String, focus: Vector3, actor: String) -> bool:
 	var now := _now()
 	_sample(now)
 	if not _recorder.mark(now, id, title, focus):
+		push_warning("Could not start smoke memory %s" % id)
 		return false
 	net._world.events.append(actor, "memory_marked", id, [focus.x,focus.y,focus.z], {})
 	# A snapshot protects the lead-in even if the app exits during the tail.
@@ -134,6 +135,7 @@ func _publish(clip: Dictionary, pending: bool, broadcast := true) -> bool:
 	var old := _card(clip.id)
 	var card := _archive.store_clip(clip, old.get("stamp", Events.utc()))
 	if card.is_empty():
+		push_warning("Could not save smoke memory " + clip.id)
 		SessionLog.sink.write_line("WARN", "Could not save smoke memory " + clip.id)
 		if broadcast and not pending and not old.is_empty():
 			old.recording = false

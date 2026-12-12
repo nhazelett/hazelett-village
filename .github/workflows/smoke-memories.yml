@@ -44,6 +44,11 @@ jobs:
             -- --instance=1 --session=smoke-capture 2>&1 | tee logs/smoke/capture.log
           grep -q 'SMOKE_CAPTURE errors=0' logs/smoke/capture.log
           if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/smoke/capture.log; then exit 1; fi
+      - name: Show host diagnostics on failure
+        if: failure()
+        run: |
+          find "$RUNNER_TEMP/smoke" -name 'instance-*.log' -print -exec tail -n 40 {} \;
+          find "$RUNNER_TEMP/smoke" -name 'events.jsonl' -exec tail -n 16 {} \;
       - uses: actions/upload-artifact@v4
         if: always()
         with:
