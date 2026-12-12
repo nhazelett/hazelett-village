@@ -28,6 +28,7 @@ var _entered_id := ""
 var _color_note := ""
 var _color_note_until := 0
 var _sector_number := -1
+var _sector_name := ""
 var _slot: int
 var _prefs_path := ""
 var _default_name := ""
@@ -327,9 +328,11 @@ func _process(_delta: float) -> void:
 			%PickupHint.visible = not pickup_text.is_empty()
 		var sector := NetTransport.registry.sector_at(body.global_position)
 		var number: int = sector.get("number", 0)
-		if number != _sector_number:
+		var sector_name: String = sector.get("name", "")
+		if number != _sector_number or sector_name != _sector_name:
 			_sector_number = number
-			%Sector.text = "Sector %d · %s" % [number, sector.name] if number else ""
+			_sector_name = sector_name
+			%Sector.text = "Sector %d · %s" % [number, sector_name] if number else ""
 
 
 func _player_left(_peer: int, id: String, display_name: String) -> void:

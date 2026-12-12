@@ -57,6 +57,7 @@ func _ready() -> void:
 		var rock := Nature.rock(i)
 		_rocks.append(rock.create_convex_shape())
 		_batch("boulder%d" % i, rock)
+		_batch("moss-rock%d" % i, Nature.rock(i,true))
 
 
 func _batch(key: String, mesh: Mesh) -> void:
@@ -254,6 +255,8 @@ func _place(id: String, record: Dictionary) -> void:
 			var pine: bool = record.kind == "pine"
 			var rock_look := Nature.rock_variant(id)
 			var key := "pine%d" % int(record.variant) if pine else "boulder%d" % rock_look
+			if not pine and Nature.Areas.inside(placement.origin):
+				key = "moss-rock%d" % rock_look
 			key = _resource_batch(key,cell)
 			if site.is_empty():
 				_object_batch[id] = key

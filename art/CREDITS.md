@@ -14,6 +14,8 @@ The raised garden bed comes from Nick's Meshy Ultra art wave, generated under hi
 
 The clearing geometry, pine and rock meshes, ground cover, sparks and sky were authored for Hazelett Village with Godot primitives and GDScript. Their source is in `game/world/`.
 
+The Whisperwood sign, trail and low mist are original Godot work for Hazelett Village. The gateway reuses the crag and slate meshes and the cabin kit hanging lantern. The forest reuses the credited spruces, firs and rocks with a regional palette.
+
 The clearing sounds are original to Hazelett Village. `game/world/camp_sounds.gd` synthesizes footsteps and the fire loop, as well as the axe strike, ringing pick, breaking rock and falling-tree thud. The loose-item pickup pop uses a short rising tone. The tree impact combines a falling bass tone with filtered noise. The stone tools, stumps and gathered material effects are original Godot geometry.
 
 ## A0 placeholder settler
