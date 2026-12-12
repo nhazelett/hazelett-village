@@ -1,0 +1,50 @@
+name: Porch and mirror
+on:
+  pull_request:
+    paths:
+      - 'game/ui/porch/**'
+      - 'game/ui/creator.gd'
+      - 'game/ui/front_panels.gd'
+      - 'tests/network/porch_capture.*'
+      - '.github/workflows/porch.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fitting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Check both views of the six bodies at 720p and 1080p
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          mkdir -p frames game/tests/network
+          cp tests/network/porch_capture.{gd,tscn} game/tests/network/
+          export XDG_DATA_HOME="$RUNNER_TEMP/porch"
+          export HV_PORCH="$GITHUB_WORKSPACE/frames"
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import > import.log 2>&1
+          if grep -E '^\s*(SCRIPT ERROR|ERROR):' import.log; then exit 1; fi
+          xvfb-run -a -s "-screen 0 2160x1280x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --audio-driver Dummy --resolution 1280x720 --path game res://tests/network/porch_capture.tscn \
+            -- --instance=1 --session=porch 2>&1 | tee frames/capture.log
+          grep -q 'PORCH views=10 errors=0' frames/capture.log
+          ! grep -Eq 'SCRIPT ERROR|SHADER ERROR|^ERROR:' frames/capture.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Settler-Porch
+          path: |
+            frames/
+            import.log

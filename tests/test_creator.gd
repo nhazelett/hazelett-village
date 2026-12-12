@@ -71,3 +71,31 @@ func test_creator_zoom() -> void:
 				var size:float=editor.model.actor.physique.size
 				assert_lt((head.origin.y+.24)*size,editor.camera.position.y+editor.camera.size*.5)
 				assert_gt((head.origin.y-.15)*size,editor.camera.position.y-editor.camera.size*.5)
+
+
+func test_portrait_presets_and_random_are_whole_builds_and_preserve_an_old_card() -> void:
+	const Catalog = preload("res://ui/porch/builds.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for shape: Dictionary in Catalog.frames():
+		assert_eq(Look.Body.clean(shape),shape)
+	for i in 100:
+		var pick := Catalog.roll(rng)
+		assert_eq(Look.clean(pick),pick)
+		assert_gte(Catalog.selected(pick),0)
+	var panel := Panels.new()
+	add_child_autofree(panel)
+	panel.open_card(2)
+	var c = panel.creator
+	var original := Look.clean({"height":166,"shoulders":32,"belly":62,"build":17,"frame":84})
+	c.begin(original,2)
+	assert_eq(c.look,original)
+	assert_eq(Catalog.selected(c.look),-1)
+	c._body(8)
+	assert_eq(c.look.height,166)
+	assert_eq(Catalog.selected(c.look),8)
+	c.randomize_look()
+	c._undo()
+	assert_eq(Catalog.selected(c.look),8)
+	panel.back()
+	assert_eq(c.reflection.render_target_update_mode,SubViewport.UPDATE_DISABLED)
