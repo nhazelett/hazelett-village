@@ -67,7 +67,7 @@ func run() -> void:
 		return
 	hero.correct_pose(Vector3(0,.95,-7.0), PI)
 	press("smoke_memories")
-	check(not album.opened, "M away from the Hearth")
+	check(not album.opened, "H away from the Hearth")
 	hero.correct_pose(Vector3(0,.95,-3.4), PI)
 	await frames(4)
 	var stock: Dictionary = NetTransport.gathering.stockpile.duplicate()

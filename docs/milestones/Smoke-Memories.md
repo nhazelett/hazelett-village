@@ -4,12 +4,12 @@ A family can watch an old moment together or catch up later. Each viewer directs
 
 ## Nick's five-minute test
 
-1. Gather at the Hearth. Press **M** within 4.6 metres of the fire. The prompt follows the player's key binding.
+1. Gather at the Hearth. Press **H** within 4.6 metres of the fire. The prompt follows the player's key binding.
 2. Choose **Keep this moment**. Walk around, jump, and let someone else join. Give it 30 seconds to finish. The first snapshot is available right away.
 3. Return to the fire and choose **Watch**. Use **Space** or **Pause**, drag the timeline, then choose **Moment** to return to the instant the memory was made.
 4. Drag the view to turn the camera. Use the wheel to zoom. Choose **Postcard**. Return to the album and choose **Postcards** to open the folder of pictures on this computer.
 5. As host, **Pin** a favorite. Everyone should see it at the top of the album. Leave the world and reopen it with a guest. Check the same favorite and play it again. The players' clothes, names and builds belong to that moment. The village looks as it does today.
-6. **Escape** goes back one step. **M** closes the viewer. The camera, HUD and controls return to the live player.
+6. **Escape** goes back one step. **H** closes the viewer. The camera, HUD and controls return to the live player.
 
 ## What makes a memory
 

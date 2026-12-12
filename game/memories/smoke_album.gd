@@ -395,7 +395,7 @@ func _process(delta: float) -> void:
 		var show_prompt := _can_open(get_tree().get_first_node_in_group("local_player"))
 		if show_prompt and not _prompt.visible:
 			var binding := InputMap.action_get_events("smoke_memories")
-			var key := Keys.caption(Keys.code(binding[0])) if not binding.is_empty() else "M"
+			var key := Keys.caption(Keys.code(binding[0])) if not binding.is_empty() else "H"
 			_prompt.text = "  %s   ·   Smoke Memories  " % key
 		_prompt.visible = show_prompt
 		return

@@ -27,7 +27,7 @@ pickup_respawn_seconds=600.0
 
 smoke_memories={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"physical_keycode":77)]
+"events": [Object(InputEventKey,"physical_keycode":72)]
 }
 
 build_pickup={
