@@ -124,6 +124,8 @@ func run() -> void:
 	body = get_tree().get_first_node_in_group("local_player")
 	verify(body!=null and not body.first_visit,"Reload does not welcome the same player twice")
 	verify(body != null and body.player_name == "Juniper" and body.color == NetTransport.Slots.color_for(3),"Edited card survives reload")
+	var sheet = load("res://tests/network/frame_sheet.gd")
+	verify(await sheet.capture(self,folder),"Save the 15 m frame comparison")
 	print("FRONT_DOOR errors=",errors)
 	await session._leave()
 	await frames(3)
