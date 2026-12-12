@@ -312,3 +312,44 @@ func test_shield_pulse_starts_and_returns_in_cover() -> void:
 		assert_almost_eq(float(pose.cover), 1.0, 0.001)
 		assert_almost_eq(float(pose.press), 0.0, 0.001)
 	assert_almost_eq(float(ComboPose.sample(pulse, peak).press), 1.0, 0.001)
+
+
+func test_light_motion_carries_through_contacts_and_respects_custom_poses() -> void:
+	var names := SwordPlay.lights_for("sword")
+	var previous := {}
+	for i in 4:
+		var item := SwordPlay.combo_for(names[i]).duplicate(true)
+		if i > 0:
+			item["_from"] = previous
+			var start := ComboPose.sample(item, 0.0)
+			for channel in ["twist", "pelvis", "crouch", "rx", "ry", "rz", "yaw"]:
+				assert_almost_eq(float(start[channel]), float(previous[channel]), 0.001, channel)
+		var hit := float(item.beats[1].at)
+		previous = ComboPose.sample(item, hit)
+		assert_eq(previous.light_index, i + 1)
+		var before := ComboPose.sample(item, hit - 0.005)
+		var after := ComboPose.sample(item, hit + 0.005)
+		var incoming := float(previous.twist) - float(before.twist)
+		var outgoing := float(after.twist) - float(previous.twist)
+		assert_gt(incoming * outgoing, 0.0, "turn through the contact")
+		assert_almost_eq(float(previous.forward), float(item.beats[1].pose.forward), 0.001)
+		var rest := ComboPose.sample(item, ComboPose.length_of(item))
+		assert_almost_eq(float(rest.motion_weight), 0.0, 0.001)
+	var edited := SwordPlay.combo_for(names[0]).duplicate(true)
+	edited.beats[1].at = 0.19
+	edited.cancel_after = 0.24
+	assert_eq(ComboPose.sample(edited, 0.19).motion_frame, 16.0)
+	edited.beats[1].pose.twist = -17.0
+	assert_false(ComboPose.sample(edited, 0.19).has("motion_frame"))
+	assert_eq(ComboPose.sample(edited, 0.19).twist, -17.0)
+	assert_eq(edited.cancel_after, 0.24)
+
+
+func test_sword_socket_drives_all_five_digits_only_while_equipped() -> void:
+	var actor := _body()
+	var visual = actor.get_node("Settler")
+	visual.arm(5.0)
+	assert_eq(visual.sword_hand.joint_count(), 15)
+	assert_true(visual.sword_hand.active)
+	visual.arm(0.0)
+	assert_false(visual.sword_hand.active)

@@ -8,6 +8,8 @@
 		"heavy_cancel": 0.067,
 		"assist": 0.45
 	},
+	"light_preview_seconds": [0.16, 0.22, 0.32, 0.44],
+	"light_spacing": {"default": 1.18, "mossback": 2.05, "thornling": 1.14},
 	"pause_min": 0.25,
 	"pause_max": 0.9,
 	"counter_seconds": 0.8,

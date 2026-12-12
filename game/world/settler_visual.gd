@@ -9,6 +9,7 @@ const Movement = preload("res://world/movement.gd")
 const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
 const TwoHandSwing = preload("res://world/two_hand_swing.gd")
+const SwordHand = preload("res://world/sword_hand.gd")
 const ComboPose = preload("res://world/combo_pose.gd")
 const TWO_HAND := &"two_hand" # feel.json clips.chop/mine value for the hand-built swings
 const SWORD := &"sword" # C4b: a sword move (combo_pose.gd) is playing
@@ -45,6 +46,7 @@ var painted := false
 @onready var original_mesh: ArrayMesh = mesh.mesh
 var adapt: SkeletonModifier3D
 var swing: TwoHandSwing
+var sword_hand: SwordHand
 var combo: ComboPose # C4 Combo Studio poses (and, later, real combos)
 @onready var _standing_transform: Transform3D = $Model.transform
 
@@ -68,6 +70,12 @@ func _ready() -> void:
 		combo.base = _standing_transform
 		combo.active = false
 		skeleton.add_child(combo)
+		# Fit the fingers after the body and combat layers finish moving the wrist.
+		sword_hand = SwordHand.new()
+		sword_hand.name = "SwordHand"
+		sword_hand.active = false
+		skeleton.add_child(sword_hand)
+		sword_hand.setup(skeleton)
 		set_shape(Body.LINEUP.default)
 	_last_yaw = global_rotation.y
 
@@ -153,7 +161,16 @@ func play_move(item: Dictionary) -> void:
 		return
 	if swing:
 		swing.stop()
-	play_action(&"Idle", ComboPose.length_of(item) + 0.05, 0.1)
+	var duration := ComboPose.length_of(item) + 0.05
+	if ComboPose.LightMotion.supports(item):
+		# Do not restart or accelerate the underlying idle on each click.
+		if animation.assigned_animation != &"Idle":
+			animation.play(&"Idle", 0.09)
+		animation.speed_scale = 1.0
+		_action_left = duration
+		_hitstop_left = 0.0
+	else:
+		play_action(&"Idle", duration, 0.1)
 	action = SWORD
 	combo.body_travel = true
 	combo.pause_left = 0.0
@@ -282,6 +299,8 @@ func hold_tool(kind: String, seconds := 0.0) -> void:
 	if kind == _tool_kind:
 		return
 	_tool_kind = kind
+	if sword_hand:
+		sword_hand.release()
 	if _tool:
 		_tool.name = "OldToolHand" # frees next frame; keep the name free for the new one
 		_tool.queue_free()
@@ -299,12 +318,12 @@ func hold_tool(kind: String, seconds := 0.0) -> void:
 	hand.bone_name = "RightHand"
 	skeleton.add_child(hand)
 	_tool = hand
-	hand.add_child(tool_mesh(spec))
+	hand.add_child(tool_mesh(spec, sword_hand if kind == "sword" else null))
 
 
 ## The tool model laid along the hand: grip at the hand, head along +Y
 ## before feel.json's "turn" (degrees) fits it to the hand bone.
-static func tool_mesh(spec: Dictionary) -> Node3D:
+static func tool_mesh(spec: Dictionary, fist: SwordHand = null) -> Node3D:
 	# A forged sword (sword_forge.gd) comes in as a built node under "node".
 	var model: Node3D = spec.node if spec.get("node") is Node3D else load(str(spec.model)).instantiate()
 	var box := AABB()
@@ -320,6 +339,18 @@ static func tool_mesh(spec: Dictionary) -> Node3D:
 	var butt := box.get_center()[axis] - head * box.size[axis] * 0.5
 	var grip := box.get_center()
 	grip[axis] = butt + head * box.size[axis] * float(spec.grip)
+	if model.has_meta("grip_y"):
+		# Forge pieces are already in metres. Their meshes keep unused vertices
+		# from the source tiers, so a merged AABB can misplace the handle.
+		s = 1.0
+		grip = Vector3(0, float(model.get_meta("grip_y")), 0)
+	elif fist and axis == 1:
+		# Meshy swords are centred on Y. Off-centre decorations on a guard
+		# should not shift the grip. Whole tiers have authored grip boundaries.
+		grip.x = 0.0
+		grip.z = 0.0
+		if spec.has("cuts") and spec.cuts.size() >= 4:
+			grip.y = (float(spec.cuts[2]) + float(spec.cuts[3])) * 0.5
 	var holder := Node3D.new()
 	holder.name = "Tool"
 	var turn: Array = spec.get("turn", [0, 0, 0])
@@ -333,6 +364,8 @@ static func tool_mesh(spec: Dictionary) -> Node3D:
 	align.add_child(model)
 	model.scale = Vector3.ONE * s
 	model.position = -grip * s
+	if fist:
+		fist.equip(holder, model, grip)
 	return holder
 
 
