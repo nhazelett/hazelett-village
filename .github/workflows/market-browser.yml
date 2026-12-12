@@ -1,7 +1,5 @@
 name: Offline browser walk
 on:
-  push:
-    branches: ['codex/market-walk-browser']
   pull_request:
     paths: ['tests/market/**', 'tools/market_browser/**', '.github/workflows/market-browser.yml']
 permissions:

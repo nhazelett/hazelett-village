@@ -69,7 +69,7 @@ src = src.replace('if event is InputEventMouseMotion and not aerial:', '''if eve
 src = src.replace("KEY_ESCAPE: get_tree().quit()", "KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE")
 src = src.replace("reveal the Mayor's plan", "reveal the Mayor's plan    Click to look around")
 src = src.replace('Esc exit', 'Esc release mouse')
-src = src.replace('revealed = layout.unveil()', 'revealed = layout.unveil()\n\t\t\t\tprint("WALK_REVEAL ", revealed)')
+src = src.replace('revealed = layout.unveil()', 'revealed = layout.unveil()\n\t\t\t\t\tprint("WALK_REVEAL ", revealed)')
 src = src.replace('aerial = not aerial', 'aerial = not aerial\n\t\t\t\tprint("WALK_MAP ", aerial, " z=", traveller.position.z)')
 src = src.replace('evening = not evening', 'evening = not evening\n\t\t\t\tprint("WALK_DUSK ", evening)')
 scene.write_text(src)
