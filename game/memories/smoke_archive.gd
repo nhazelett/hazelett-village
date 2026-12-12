@@ -1,6 +1,7 @@
 extends RefCounted
 ## Sidecars live inside the world folder so Fresh World moves them with the
 ## village. An unreadable memory must never prevent the world from loading.
+const Gear = preload("res://world/gear.gd")
 const MAGIC := 0x314D5348 # HSM1, little endian
 const HEADER := 12
 const HASH_SIZE := 32
@@ -11,10 +12,39 @@ const AUTO := {"embers":"The first firewood", "cabin":"Our first cabin",
 	"garden":"A garden of our own", "road":"The lantern road"}
 
 var folder := ""
+var _favorites := []
 
 
 func _init(directory: String) -> void:
 	folder = directory.path_join("smoke")
+	var file := FileAccess.open(folder.path_join("favorites.json"), FileAccess.READ)
+	if file and file.get_length() < 8192:
+		var list: Variant = JSON.parse_string(file.get_as_text())
+		if list is Array:
+			for id in list:
+				if id is String and valid_id(id) and not _favorites.has(id):
+					_favorites.append(id)
+
+
+# Keep the family's picks separate from the recording, including while
+# the host replaces an early snapshot with the complete memory.
+func set_favorite(id: String, favorite: bool) -> bool:
+	if not valid_id(id) or not FileAccess.file_exists(folder.path_join(id + ".smoke")):
+		return false
+	var next := _favorites.duplicate()
+	next.erase(id)
+	if favorite:
+		next.append(id)
+	if not _replace(folder.path_join("favorites.json"), JSON.stringify(next).to_utf8_buffer()):
+		return false
+	_favorites = next
+	return true
+
+
+static func newest_favorites_first(a: Dictionary, b: Dictionary) -> bool:
+	if a.favorite != b.favorite:
+		return a.favorite
+	return a.stamp > b.stamp
 
 
 static func valid_id(id: String) -> bool:
@@ -70,6 +100,8 @@ static func _metadata(data: PackedByteArray) -> Dictionary:
 		return {}
 	if not meta.get("title") is String or not meta.get("stamp") is String or not meta.get("participants") is Array:
 		return {}
+	if meta.participants.size() > 64 or not meta.participants.all(func(n): return n is String):
+		return {}
 	if not _time(meta.get("moment")) or not _time(meta.get("duration")) or meta.moment > meta.duration:
 		return {}
 	return meta
@@ -94,6 +126,9 @@ static func _valid(clip: Dictionary) -> bool:
 	for key in clip.people:
 		var person: Variant = clip.people[key]
 		if not key is String or not person is Dictionary or not person.get("name") is String or not person.get("color") is String or not person.get("look") is Dictionary:
+			return false
+		var pick: Variant = person.get("pick", {})
+		if not pick is Dictionary or (not pick.is_empty() and not Gear.valid_pick(pick)):
 			return false
 	if not clip.get("frames") is Array or clip.frames.is_empty() or clip.frames.size() > 1300:
 		return false
@@ -147,9 +182,10 @@ func cards() -> Array:
 				var id := file.get_basename()
 				var meta := _metadata(read(id))
 				if meta.get("id") == id:
+					meta.favorite = _favorites.has(id)
 					meta.recording = false
 					entries.append(meta)
-	entries.sort_custom(func(a,b): return a.stamp > b.stamp)
+	entries.sort_custom(newest_favorites_first)
 	return entries
 
 
@@ -165,13 +201,19 @@ func store_clip(clip: Dictionary, stamp: String) -> Dictionary:
 	if data.is_empty():
 		return {}
 	var path := folder.path_join(clip.id + ".smoke")
+	if not _replace(path, data):
+		return {}
+	var card := _card(clip, stamp)
+	card.favorite = _favorites.has(clip.id)
+	return card
+
+
+static func _replace(path: String, data: PackedByteArray) -> bool:
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if not file:
-		return {}
+		return false
 	var written := file.store_buffer(data)
 	file.flush()
 	var ok := written and file.get_error() == OK
 	file.close()
-	if not ok or DirAccess.rename_absolute(path + ".tmp", path) != OK:
-		return {}
-	return _card(clip, stamp)
+	return ok and DirAccess.rename_absolute(path + ".tmp", path) == OK

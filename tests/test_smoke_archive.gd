@@ -89,6 +89,26 @@ func test_interrupted_write_keeps_the_lead_in_and_final_clip_replaces_it() -> vo
 	assert_true(fresh.read("cabin").is_empty())
 
 
+func test_pinned_memories_survive_finalization_and_restart_without_editing_the_recording() -> void:
+	var recorder := _start()
+	var initial: Dictionary = recorder.snapshot(1.0)[0]
+	assert_false(_archive.set_favorite("cabin", true))
+	_archive.store_clip(initial, STAMP)
+	assert_true(_archive.set_favorite("cabin", true))
+	var card := _archive.store_clip(recorder.drain(31.0)[0], STAMP)
+	assert_true(card.favorite)
+	initial.id = "manual-2"
+	_archive.store_clip(initial, "2026-12-13T00:00:00Z")
+	var reopened := Archive.new(_world)
+	var original := reopened.read("cabin")
+	assert_eq(reopened.cards()[0].id, "cabin")
+	assert_true(reopened.cards()[0].favorite)
+	assert_true(reopened.set_favorite("cabin", false))
+	assert_eq(Archive.new(_world).cards()[0].id, "manual-2")
+	assert_eq(original, reopened.read("cabin"))
+	assert_false(reopened.set_favorite("../cabin", true))
+
+
 func test_bad_checksum_truncation_and_future_version_leave_other_cards_readable() -> void:
 	var clip: Dictionary = _start().snapshot(1.0)[0]
 	assert_false(_archive.store_clip(clip, STAMP).is_empty())

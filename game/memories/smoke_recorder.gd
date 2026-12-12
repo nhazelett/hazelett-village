@@ -55,8 +55,9 @@ func sample(now: float, poses: Dictionary, people: Dictionary) -> void:
 		# Reuse appearance between edits. Retain only the public card fields.
 		var person: Dictionary = people[key]
 		var card: Dictionary = _cast.get(key, {})
-		if card.is_empty() or card.name != person.name or card.color != person.color or card.look != person.look:
-			card = {"name":person.name, "color":person.color, "look":person.look.duplicate(true)}
+		var pick: Dictionary = person.get("pick", {})
+		if card.is_empty() or card.name != person.name or card.color != person.color or card.look != person.look or card.pick != pick:
+			card = {"name":person.name, "color":person.color, "look":person.look.duplicate(true), "pick":pick.duplicate()}
 		cast[key] = card
 		tracks[key] = poses[key].duplicate()
 	_cast = cast

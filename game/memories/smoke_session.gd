@@ -87,7 +87,7 @@ func _sample(now: float) -> void:
 		var p := _at(peer)
 		var yaw: float = body.rotation.y if peer == SERVER else net._motion[peer].yaw
 		poses[body.stable_id] = [p.x,p.y,p.z,yaw,clip_name,cursor,tool]
-		people[body.stable_id] = {"name":body.player_name,"color":body.color.to_html(false),"look":body.look}
+		people[body.stable_id] = {"name":body.player_name,"color":body.color.to_html(false),"look":body.look,"pick":body.gear.pick}
 	_recorder.sample(now, poses, people)
 
 
@@ -146,6 +146,7 @@ func _publish(clip: Dictionary, pending: bool, broadcast := true) -> bool:
 		catalog.push_front(card)
 	else:
 		catalog[catalog.find(old)] = card
+	catalog.sort_custom(Archive.newest_favorites_first)
 	if not pending:
 		net._world.events.append("world", "memory_saved", clip.id, clip.focus, {"duration":clip.duration})
 	if broadcast:
@@ -179,6 +180,24 @@ func keep() -> void:
 		_request(SERVER, "")
 	elif net.state == net.State.CLIENT:
 		ask.rpc_id(SERVER, "")
+
+
+# The host curates the family favorites. Guests only see the shared result.
+func favorite(id: String) -> void:
+	if not _recorder or not net._bodies.has(SERVER) or net.combat.is_down(SERVER):
+		return
+	var card := _card(id)
+	var origin := _at(SERVER)
+	if card.is_empty() or not near_hearth(origin):
+		return
+	if not _archive.set_favorite(id, not card.favorite):
+		notice.emit("The favorite could not be saved.")
+		return
+	card.favorite = not card.favorite
+	catalog.sort_custom(Archive.newest_favorites_first)
+	net._world.events.append(net._bodies[SERVER].stable_id, "memory_favorite", id,
+		[origin.x, origin.y, origin.z], {"favorite":card.favorite})
+	_broadcast()
 
 
 func watch(id: String) -> void:

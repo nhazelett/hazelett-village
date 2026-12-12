@@ -13,6 +13,7 @@ var _clip: Dictionary
 var _viewer: Camera3D
 var _live: Node3D
 var _was_visible := false
+var _label_layers := {}
 var _start: Transform3D
 var _subject := ""
 var _focus := Vector3.ZERO
@@ -34,6 +35,11 @@ func begin(clip: Dictionary, viewer_camera: Camera3D) -> void:
 	if _live:
 		_was_visible = _live.visible
 		_live.hide()
+	# Keep live notices out of the shot without changing the visibility
+	# state that gameplay updates while this viewer is watching.
+	for label: Label3D in get_parent().find_children("*", "Label3D", true, false):
+		_label_layers[label] = label.layers
+		label.layers = 0
 	_watching = true
 	for key: String in clip.people:
 		var echo := Echo.new()
@@ -53,6 +59,10 @@ func finish() -> void:
 	if not _watching:
 		return
 	_watching = false
+	for label in _label_layers:
+		if is_instance_valid(label):
+			label.layers = _label_layers[label]
+	_label_layers.clear()
 	if is_instance_valid(_live):
 		_live.visible = _was_visible
 	if is_instance_valid(_viewer) and _viewer.is_inside_tree() and camera.current:

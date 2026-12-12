@@ -11,15 +11,15 @@ def observe(family, **fields):
     return [report["extra"] for report in family.step("smoke", **fields)]
 
 
-def wait_for(family, predicate):
-    deadline = time.monotonic() + 12
+def wait_for(family, predicate, timeout=12):
+    deadline = time.monotonic() + timeout
     while True:
         views = observe(family)
         if predicate(views):
             return views
         if time.monotonic() >= deadline:
             raise AssertionError(f"Smoke memories did not converge: {views}")
-        time.sleep(.10)
+        time.sleep(.50 if timeout > 12 else .10)
 
 
 def catalog(family, expected):
@@ -59,6 +59,8 @@ def run(family):
     family.start(2)
     family.start(3)
     catalog(family, [])
+    for seat, name, height in [(1, "Rowan", 190), (2, "Moss", 163), (3, "Juniper", 178)]:
+        family.step("edit_card", seat=seat, label=name, shade=seat, look={"height": height})
     trees = family.step("forest_targets", wild=False, count=3)[0]["extra"]
     family.step("move", targets={who: tree["position"] for who, tree in trees.items()})
     family.step("chop", ids={who: tree["id"] for who, tree in trees.items()})
@@ -78,8 +80,16 @@ def run(family):
     assert any(row["recording"] for row in rows), rows
     partial = watch(family, 3, "manual-1")
     assert partial["moved"] > 5, partial
+    assert sorted(partial["names"]) == ["Juniper", "Moss", "Rowan"], partial
+    assert sorted(partial["heights"]) == [163, 178, 190], partial
+    observe(family, seat=2, pin="embers")
+    assert not any(c["favorite"] for c in catalog(family, ids))
+    observe(family, seat=1, pin="embers")
+    wait_for(family, lambda views: all(v["catalog"][0]["favorite"] for v in views))
     family.start(4)
-    catalog(family, ids)
+    rows = catalog(family, ids)
+    assert rows[0]["id"] == "embers" and rows[0]["favorite"], rows
+    family.step("edit_card", seat=4, label="Ash", shade=4, look={"height": 186})
     gather_at_fire(family)
     watch(family, 4, "embers")
     # Stop before the manual post-roll expires. The host must finalize it.
@@ -91,6 +101,7 @@ def run(family):
         family.start(seat)
     rows = catalog(family, ids)
     assert all(not row["recording"] for row in rows), rows
+    assert rows[0]["id"] == "embers" and rows[0]["favorite"], rows
     gather_at_fire(family)
     assert observe(family)[0]["world"] == state["world"]
     memories = [watch(family, 1, "embers")]
@@ -99,13 +110,33 @@ def run(family):
     assert len({m["digest"] for m in memories}) == 1, memories
     wait_for(family, lambda v: v[0]["clock"] >= next_request)
     assert watch(family, 1, "manual-1")["frames"] > partial["frames"]
+
+    # Exercise a complete minute through the production host clock, including a
+    # second group near the fire, a second manual slot and a simultaneous Keep.
+    start = observe(family)[0]["clock"]
+    family.step("move", targets={"local-1": [-2.1, -3.1], "local-2": [-.72, -2.8],
+                                 "local-3": [.72, -2.9], "local-4": [2.1, -3.1]})
+    wait_for(family, lambda v: v[0]["clock"] >= start + 30, timeout=90)
+    observe(family, seat=4)
+    ids.append("manual-2")
+    catalog(family, ids)
+    observe(family, seat=3)
+    wait_for(family, lambda v: "still gathering" in v[2]["message"])
+    wait_for(family, lambda v: not any(c["recording"] for c in v[0]["catalog"]), timeout=90)
+    rows = catalog(family, ids)
+    full = next(c for c in rows if c["id"] == "manual-2")
+    assert 29.8 <= full["moment"] <= 30.01 and 59.8 <= full["duration"] <= 60.01, full
+    complete = watch(family, 4, "manual-2")
+    assert complete["actors"] == 4 and complete["frames"] >= 1150, complete
+    print(f"Full length clip {full['duration']:.2f}s, {complete['frames']} frames, four players", flush=True)
     family.stop()
     log = next(family.profile.rglob("events.jsonl"))
     events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     assert sum(e["verb"] == "mission_completed" and e["target"] == "embers" for e in events) == 1
     for verb in ("memory_marked", "memory_saved"):
         assert sorted(e["target"] for e in events if e["verb"] == verb) == ids
-    assert sum(e["verb"] == "memory_opened" for e in events) == 7
+    assert sum(e["verb"] == "memory_opened" for e in events) == 8
+    assert sum(e["verb"] == "memory_favorite" for e in events) == 1
     print("PASS Smoke Memories: guest capture, late join, interrupted tail, identical four-player "
           "playback data and no repeated mission or rewards", flush=True)
 

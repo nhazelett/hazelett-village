@@ -19,6 +19,7 @@ func dress(person: Dictionary) -> void:
 	_view.rotation.y = PI
 	add_child(_view)
 	_view.set_shape(person.look)
+	_view.set_sword(person.get("pick", {}))
 	_view.tint_clothing(Color.from_string(person.color, Color.WHITE))
 	_view.animation.speed_scale = 0.0
 	_silver(_view)
@@ -61,11 +62,18 @@ func _show_tool(kind: String, swinging: bool, fraction: float) -> void:
 			if is_instance_valid(swing.tool):
 				swing.tool.hide()
 		if swinging and swing:
-			_view.hold_tool("")
+			_view.arm(0.0)
 			swing.start(kind, 1.0, 1.0)
 			if is_instance_valid(swing.tool):
 				_silver(swing.tool)
+		elif kind in ["sword", "hammer"]:
+			_view.arm(1.0, kind)
+			if is_instance_valid(_view._tool):
+				_silver(_view._tool)
+			if is_instance_valid(_view._shield):
+				_silver(_view._shield)
 		else:
+			_view.arm(0.0)
 			_view.hold_tool(kind)
 			if is_instance_valid(_view._tool):
 				_silver(_view._tool)

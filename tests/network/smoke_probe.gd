@@ -28,6 +28,8 @@ func _clip(clip: Dictionary) -> void:
 		if event.verb == "mission_completed":
 			moments.append(event.target)
 	received = {"id":clip.id, "moved":moved, "actors":first.size(), "moments":moments,
+		"names":clip.people.values().map(func(person): return person.name),
+		"heights":clip.people.values().map(func(person): return person.look.get("height", 0)),
 		"frames":clip.frames.size(), "digest":JSON.stringify(clip).sha256_text()}
 
 
@@ -36,7 +38,9 @@ func run(command: Dictionary, seat: int) -> Dictionary:
 	if seat == command.get("seat", 0):
 		received = {}
 		message = ""
-		if command.has("watch"):
+		if command.has("pin"):
+			memories.favorite(command.pin)
+		elif command.has("watch"):
 			memories.watch(command.watch)
 		else:
 			memories.keep()

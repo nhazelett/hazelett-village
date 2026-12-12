@@ -79,7 +79,9 @@ func run() -> void:
 	press("smoke_memories")
 	check(album.opened and not hero.controls_enabled, "Open album at the fire")
 	await shot("Hearth-album")
-	for id in ["manual-1", "embers"]:
+	var rack_label: Label3D = session.gear_rack.prompt
+	var original_layers := rack_label.layers
+	for id in ["manual-1", "manual-2", "embers"]:
 		var ids: Array = NetTransport.memories.catalog.map(func(card): return card.id)
 		click("Watch", ids.find(id))
 		if not album.stage:
@@ -90,6 +92,7 @@ func run() -> void:
 		click("Pause")
 		check(album.paused and album.clip.id == id, "Mouse playback and pause")
 		check(album.stage.echoes.size() >= 3, "Missing family members")
+		check(rack_label.layers == 0, "No gameplay labels on the postcard")
 		check(album.stage.camera.current and not original.current, "Spectator camera")
 		var moment: float = album.clip.moment
 		album._jump(maxf(0, moment - .4))
@@ -114,6 +117,7 @@ func run() -> void:
 			click("Moment")
 			album._jump(album.clip.duration - .2)
 			await shot("late-arrival")
+		if id == "manual-2":
 			click("Postcard")
 			await frames(3)
 			var pictures := DirAccess.get_files_at("user://Memories")
@@ -127,7 +131,9 @@ func run() -> void:
 		check(album.elapsed > 0.0, "Real clock advances")
 		press("ui_cancel")
 		await frames(2)
+		check(rack_label.layers == original_layers, "Restore world labels")
 		check(original.current and album.stage == null and session.get_node("World/Players").visible, "Restore live view")
+	check(album._folder_button.visible, "Saved pictures can be opened from the album")
 	press("ui_cancel")
 	check(hero.controls_enabled and not album.opened, "Restore input")
 	press("smoke_memories")

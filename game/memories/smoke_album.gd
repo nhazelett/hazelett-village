@@ -182,7 +182,7 @@ func _in_scene() -> bool:
 func _can_open(body) -> bool:
 	return body != null and _session.get_node("HUD").visible and not _session.get_node("Pause").visible \
 		and not _session.panels.visible and body.controls_enabled and not body.downed and not body.building \
-		and not _session.forge_bench.visible and not _session.feel_lab.visible and not _session.combo_studio.visible \
+		and not _session.gear_panel.visible and not _session.forge_bench.visible and not _session.feel_lab.visible and not _session.combo_studio.visible \
 		and NetTransport.memories.near_hearth(body.position) and not _in_scene() \
 		and not _session.construction.palette.visible and not (_session.evening_view and _session.evening_view.board_open) \
 		and not body._guarding and not body._sword_click and not body.sword.busy(body._clock) and body.dodging == &""
@@ -268,19 +268,26 @@ func _refresh() -> void:
 		empty.custom_minimum_size.y = 120
 	for entry: Dictionary in NetTransport.memories.catalog:
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", Style.box(Color("223c3c"), Color("435a51"), 9))
+		card.add_theme_stylebox_override("panel", Style.box(Color("223c3c"), Style.GOLD if entry.favorite else Color("435a51"), 9))
 		_list.add_child(card)
 		var row := HBoxContainer.new()
 		card.add_child(row)
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
-		_label(text, Label.new(), entry.title, 18, Style.CREAM)
+		var heading := Label.new()
+		_label(text, heading, entry.title, 18, Style.GOLD if entry.favorite else Style.CREAM)
+		heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var names := ", ".join(entry.participants)
 		var detail := Label.new()
 		_label(text, detail, "%s   ·   %s   ·   %s" % [str(entry.stamp).left(10), "Recording" if entry.recording else _time(entry.duration), names], 14, AQUA)
 		detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		detail.tooltip_text = names + "   ·   " + str(entry.stamp).left(10)
+		if NetTransport.state == NetTransport.State.HOST:
+			var pin := _button(row, "Unpin" if entry.favorite else "Pin", NetTransport.memories.favorite.bind(entry.id))
+			pin.tooltip_text = "Remove from favorites" if entry.favorite else "Pin this favorite for the family"
+		elif entry.favorite:
+			_label(row, Label.new(), "Favorite  ", 14, Style.GOLD)
 		_button(row, "Watch", _watch.bind(entry.id))
 
 
