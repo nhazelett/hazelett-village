@@ -46,7 +46,7 @@ func _walk(path: Array, label: String, cart := false) -> void:
 				_require(grade<1.0,label+" has a step above the 45 degree walking limit")
 				distance += prior.distance_to(at)
 			prior = at
-			_require(_clear(at+Vector3.UP*.91,walker),label+" intersects a solid")
+			_require(_clear(at+Vector3.UP*.91,walker),label+" intersects a solid near "+str(p))
 			if cart:
 				if p.y>=9:
 					view.drive(p.y)
@@ -54,7 +54,7 @@ func _walk(path: Array, label: String, cart := false) -> void:
 					query.shape = wagon
 					query.transform = view.wagon.global_transform.translated(Vector3.UP*1.2)
 					query.collision_mask = 4
-					_require(space.intersect_shape(query,1).is_empty(),"Wagon clearance")
+					_require(space.intersect_shape(query,1).is_empty(),"Wagon clearance near "+str(view.wagon.position))
 				var gap := p.distance_to(Vector2.ZERO)
 				for lamp in view.lamps:
 					gap = minf(gap,p.distance_to(lamp))

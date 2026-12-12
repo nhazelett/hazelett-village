@@ -15,9 +15,9 @@ const HOMES := [Vector2(28,84),Vector2(43,85),Vector2(56,82),Vector2(70,87),
 	Vector2(30,101),Vector2(45,105),Vector2(58,100),Vector2(73,105),
 	Vector2(27,123),Vector2(43,126),Vector2(56,123),Vector2(71,128)]
 const SHOPS := [Vector2(-12,81),Vector2(12,81),Vector2(-13,94),Vector2(13,94),Vector2(-12,106),Vector2(12,106)]
-const TOUR := [Vector2(1,5),Vector2(1,26),Vector2(-4,37),Vector2(-9.5,48),Vector2(-4,59),Vector2(1,67),Vector2(-1,72),Vector2(0,77),Vector2(-6,81),
-	Vector2(-2,81),Vector2(-2,94),Vector2(6,94),Vector2(-6,94),Vector2(-6,106),Vector2(6,106),
-	Vector2(5,114),Vector2(0,116),Vector2(0,70),Vector2(-5,59),Vector2(-10.5,48),Vector2(-5,37),Vector2(0,26),Vector2(0,5)]
+const TOUR := [Vector2(1,5),Vector2(1,26),Vector2(-4,37),Vector2(-9.5,48),Vector2(-4,59),Vector2(1,67),Vector2(-1,72),Vector2(0,77),Vector2(-4,81),
+	Vector2(-2,81),Vector2(-2,94),Vector2(4,94),Vector2(-4,94),Vector2(-4,106),Vector2(4,106),
+	Vector2(3,114),Vector2(0,116),Vector2(0,70),Vector2(-5,59),Vector2(-10.5,48),Vector2(-5,37),Vector2(0,26),Vector2(0,5)]
 const LANE := [Vector2(0,5),Vector2(0,114),Vector2(0,5)]
 const GREEN := [Vector2(0,114),Vector2(22,114),Vector2(35,112),Vector2(51,114),Vector2(65,116)]
 const CROOKED := [Vector2(0,74),Vector2(21,76),Vector2(24,92),Vector2(39,95),Vector2(54,90),Vector2(63,94),Vector2(79,95)]
@@ -379,10 +379,13 @@ func unveil() -> bool:
 	for i in SHOPS.size():
 		_house(SHOPS[i],-signf(SHOPS[i].x)*PI/2,i,"Shop")
 	_house(Vector2(0,124),PI,0,"Hall")
-	_solid(district,Town.ground(Vector2(5.7,72))+Vector3.UP*1.32,Vector3(2.1,2.64,.45),"714731")
-	_block(district,Town.ground(Vector2(5.7,72))+Vector3.UP*1.53,Vector3(1.6,1.28,.47),"f4db9d")
-	for z: float in [15,24,31,37,43,49,55,61,67,74,81,88,96,104,112]:
-		_lamp(Vector2(lane_x(z)+(4.75 if lamps.size()%2 else -4.75),z))
+	_solid(district,Town.ground(Vector2(7,71))+Vector3.UP*1.32,Vector3(2.1,2.64,.45),"714731")
+	_block(district,Town.ground(Vector2(7,71))+Vector3.UP*1.53,Vector3(1.6,1.28,.47),"f4db9d")
+	for z: float in [15,24,31,37,43,49,55,61,67,74,82,89,97,103,112]:
+		var side := 1.0 if lamps.size()%2 else -1.0
+		if z>=67:
+			side = -1.0 if z==74 or z==89 or z==103 else 1.0
+		_lamp(Vector2(lane_x(z)+side*(6.25 if z>=31 and z<=67 else 5.25),z))
 	_path(CROOKED)
 	_path(GREEN)
 	var well := Town.ground(Vector2(48,117))
