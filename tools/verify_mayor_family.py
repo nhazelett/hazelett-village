@@ -122,12 +122,23 @@ class Family:
         claims = all_reports[0]["claims"]
         assert len({r["id"] for r in claims.values()}) == self.count
         assert all(r["claims"] == claims and r["level"] == 2 and r["points"] == 1 for r in all_reports)
-        # Stand together on the unchanged production Hearth. The standalone
-        # market scene separately tests the proposed raised deck at these seats.
+        # Stand together on the unchanged production Hearth. The optional
+        # walk scene separately checks the proposed raised deck.
         circle = {f"local-{i+1}": [7*math.cos(i*math.pi/4), 7*math.sin(i*math.pi/4)]
                   for i in range(self.count)}
         self.step("move", targets=circle)
-        gathered = self.step("hearth_check")
+        # The local pose changes before remote pose samples at a busy client.
+        # Wait for replication, never resend the move or relax its tolerance.
+        deadline = time.monotonic() + 6.0
+        while True:
+            gathered = self.step("hearth_check")
+            views = [report["extra"]["circle"] for report in gathered]
+            if all(set(view) == set(circle) and all(math.dist(view[key], p) < 1.5
+                   for key, p in circle.items()) for view in views):
+                break
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(.1)
         for report in gathered:
             observed = report["extra"]["circle"]
             assert set(observed) == set(circle)
