@@ -7,6 +7,9 @@ permissions:
   contents: read
 jobs:
   proof:
+    strategy:
+      matrix:
+        part: [0, 1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -19,13 +22,19 @@ jobs:
       - name: Verify review copy and extract media
         env:
           MEDIA: movie
+          PART: ${{ matrix.part }}
         run: |
           python3 - <<'PY'
           import hashlib, base64, os, pathlib
           root=pathlib.Path("proof")
-          for f in (["Sky-Whales.mp4"] if os.environ["MEDIA"] == "movie" else ["From-the-Hearth.png","Whales-above-the-valley.png"]):
+          for f in (["Sky-Whales.mp4"] if os.environ["PART"] != "2" else ["From-the-Hearth.png","Whales-above-the-valley.png"]):
               b=(root/f).read_bytes()
               assert 0<len(b)<16000000
+              half=((len(b)//2+5999)//6000)*6000
+              if os.environ["PART"] != "2":
+                  print("TOTAL",len(b),hashlib.sha256(b).hexdigest())
+                  b=b[:half] if os.environ["PART"]=="0" else b[half:]
+                  f="part"+os.environ["PART"]+".bin"
               print("MEDIA", f, len(b), hashlib.sha256(b).hexdigest())
               for n in range(0,len(b),6000):
                   print("FRAME", n, base64.b64encode(b[n:n+6000]).decode())
