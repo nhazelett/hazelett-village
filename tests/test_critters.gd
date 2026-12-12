@@ -323,6 +323,30 @@ func test_market_trail_keeps_whisperwood_and_its_leash_clear_of_the_entire_west_
 	assert_eq(sites, 4)
 
 
+func test_market_trail_has_room_for_two_walkers_on_the_bank() -> void:
+	# Sample both shoulders and the middle of the trail on the same terrain
+	# triangles as Ground.height_at. A steep lip used to clip one shoulder.
+	var path := Areas.trail()
+	var grid := Herd.Ground.GRID
+	var steepest := 0.0
+	for i in range(1, path.size()):
+		var span := path[i] - path[i-1]
+		var side := span.orthogonal().normalized() * float(Areas.woods.path_width)
+		var steps := ceili(span.length() * 4.0)
+		for step in range(steps + 1):
+			var middle := path[i-1] + span * (float(step) / steps)
+			for lane in range(-2, 3):
+				var p := middle + side * (lane * 0.5)
+				var cell := (p / grid).floor() * grid
+				var offset := p - cell
+				var corner := cell if offset.x + offset.y <= grid else cell + Vector2.ONE * grid
+				var h := Herd.Ground.vertex_height(corner.x, corner.y)
+				var dx := Herd.Ground.vertex_height(cell.x + grid, cell.y) - h
+				var dz := Herd.Ground.vertex_height(cell.x, cell.y + grid) - h
+				steepest = maxf(steepest, Vector2(dx, dz).length() / grid)
+	assert_lt(rad_to_deg(atan(steepest)), 40.0, "Both shoulders clear the steep bank.")
+
+
 func test_resident_drops_target_and_walks_back_when_player_clears_the_entrance_leash() -> void:
 	var game := TestNet.new()
 	game._world = Store.new()
