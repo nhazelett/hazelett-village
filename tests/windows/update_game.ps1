@@ -51,6 +51,9 @@ $script:asked = 0
 function Confirm-GameClose($copies) {
     if (@($copies | Where-Object Path -ne (Join-Path $game 'Hazelett Village.exe')).Count) { throw 'Unexpected game process' }
     Check (@($copies).Count -eq $playerCount) "Prompt saw $(@($copies).Count) of $playerCount game copies"
+    foreach ($process in $processes) {
+        Check ($copies.Id -contains $process.Id) "Missing installed PID $($process.Id) in the update prompt"
+    }
     $script:asked++
     return $script:answer
 }
@@ -96,11 +99,13 @@ $processes = @()
 try {
     # Keep the eight windows at the main menu so only the updater could change the saved bytes.
     # Avoid eight simultaneous renderer and resource imports on a hosted runner.
-    # Every copy must stay alive through both confirmation checks below.
+    # Keep real Win32 windows and the normal message loop for CloseMainWindow.
+    # The updater only needs those windows, not eight software-rendered valleys.
+    # The separate front-door test renders the menu and clicks through it.
     foreach ($n in 1..$playerCount) {
         $deadline = [DateTime]::UtcNow.AddSeconds(90)
         Write-Output "Opening installed copy $n"
-        $process = Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -WorkingDirectory $game -PassThru -ArgumentList '--max-fps','3','--audio-driver','Dummy','--resolution','320x240','--',"--instance=$n",'--session=2026-updater-test'
+        $process = Start-Process -FilePath (Join-Path $game 'Hazelett Village.exe') -WorkingDirectory $game -PassThru -ArgumentList '--disable-render-loop','--max-fps','3','--audio-driver','Dummy','--resolution','320x240','--',"--instance=$n",'--session=2026-updater-test'
         $processes += $process
         do { Start-Sleep -Milliseconds 120; $process.Refresh() } while ($process.MainWindowHandle -eq 0 -and !$process.HasExited -and [DateTime]::UtcNow -lt $deadline)
         if ($process.HasExited) { throw "Copy $n exited during startup with code $($process.ExitCode)" }
