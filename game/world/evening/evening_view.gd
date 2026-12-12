@@ -65,8 +65,6 @@ var tracker_open := true
 var fire: Node3D
 var _night_env: Environment
 var _sun: DirectionalLight3D
-var _last_song := ""
-var _pose_play := false
 var _skip_physics := -1
 
 func set_stage(world: Node3D) -> void:
@@ -633,11 +631,9 @@ func _process(delta: float) -> void:
 	# A16: after the welcome the band plays on Hearth nights, not all day.
 	var gathered := Nights.gather(state.town,clock) >= 1.0
 	band.update(state.flags if gathered else {},clock)
-	if band.active != _last_song or (not arriving and not _pose_play and band.active != ""):
-		_last_song = band.active
-		_pose_play = true
-		bramble.playing = _last_song != ""
-		clem.playing = _last_song == "two_old_friends"
+	bramble.follow_band(band, arriving)
+	if clem.model:
+		clem.follow_band(band, arriving)
 	if state.flags.has("wagon_arrived") and (arriving or not wagon_parked):
 		_cinema(maxf(0.0,clock-float(state.flags.wagon_arrived)))
 	if morning and NetTransport.welcome_active() and not morning.skipped and not morning.watching:
@@ -654,6 +650,7 @@ func _process(delta: float) -> void:
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
 		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
+	band.sync_dancers(welcome_live or arriving or talk.active)
 	_lock_for_scene(welcome_live or (arriving and watch))
 	bubble_time -= delta
 	if bubble_time <= 0:
