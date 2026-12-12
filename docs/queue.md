@@ -26,13 +26,11 @@ Claude moves rows to **Done** when it merges.
 | W2 Whisperwood, the place | Codex | [W2-whisperwood-place.md](tasks/W2-whisperwood-place.md) | `codex/w2-whisperwood` (#81) |
 | A25 Fix Bramble's banjo arms (Astra) | Codex | [A25-banjo-arm.md](tasks/A25-banjo-arm.md) | `codex/a25-banjo-arm` (#83) |
 | A24 Song map (Astra; Claude supervises) | Codex | [A24-song-map-band-sync.md](tasks/A24-song-map-band-sync.md) | `codex/a24-song-map` (#85) |
-| P1a Settler bodies and lineup | Codex | [P1-character-creator.md](tasks/P1-character-creator.md) | `codex/p1a-body` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| P1b creator screen, P1c hair/beards/hats (after P1a) | Codex | [P1-character-creator.md](tasks/P1-character-creator.md) |
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
@@ -42,6 +40,10 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| v0.6.10 playtest fixes: one-click gather survives host cooldown, new rocks | v0.6.12 | #94 |
+| P1c hair, beards and hats in the creator | v0.6.11 | #92 |
+| P1b character creator screen | v0.6.10 | #90 |
+| P1a one body, five sliders, six-body lineup | v0.6.9 | #89 |
 | C4a Combo Studio (F6): tap the rhythm, pose each hit, play it back | v0.6.8 | #84 |
 | No clipping: arms, seats, fingers, held instruments, living motion | v0.6.7 | #82 |
 | W1 foe moves: Mossback clips, Thornling hops | v0.6.6 | #80 |

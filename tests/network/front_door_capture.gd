@@ -94,6 +94,13 @@ func run() -> void:
 	await click(editor.fields.skin[4])
 	await click(editor.fields.eyes[3])
 	await shot("creator-face")
+	await click(editor.tabs[2])
+	for kind in ["hair","beard","hat"]:
+		var id: String = {"hair":"hair_tousled","beard":"beard_short","hat":"hat_frontier"}[kind]
+		var index := preload("res://characters/headwear.gd").ids(kind).find(id)
+		editor.fields[kind][0].select(index)
+		editor.fields[kind][0].item_selected.emit(index)
+	await shot("creator-hat")
 	await click(editor.tabs[0])
 	editor.fields.height[0].value = 169
 	await shot("player-card")
@@ -139,7 +146,9 @@ func run() -> void:
 	verify(body!=null and not body.first_visit,"Reload does not welcome the same player twice")
 	verify(body != null and body.player_name == "Juniper" and body.color == NetTransport.Slots.color_for(3),"Edited card survives reload")
 	verify(body.look.height==183 and body.look.eyes==3,"New shape and earlier face survive reload")
+	verify(body.look.hair=="hair_tousled" and body.look.hat=="hat_frontier" and body.look.beard=="beard_short","Head pieces survive reload")
 	verify(await capture(self,folder),"Save the 15 m frame comparison")
+	verify(await catalog(self,folder),"Save wear comparison")
 	print("FRONT_DOOR errors=",errors)
 	await session._leave()
 	await frames(3)
@@ -187,23 +196,55 @@ static func capture(parent: Node, target_dir: String) -> bool:
 
 
 static func _bun(study: Study) -> void:
-	var mesh: MeshInstance3D = study.actor.mesh
-	for i in mesh.mesh.get_surface_count():
-		if mesh.mesh.surface_get_material(i).resource_name=="Hair":
-			var hidden := StandardMaterial3D.new()
-			hidden.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			hidden.albedo_color = Color.TRANSPARENT
-			mesh.set_surface_override_material(i,hidden)
-	var socket := BoneAttachment3D.new()
-	socket.bone_name = "Head"
-	study.sk.add_child(socket)
-	for piece in preload("res://art/meshy/wear/wear.json").data.pieces:
-		if piece.id!="hair_bun":
-			continue
-		var mount := Node3D.new()
-		socket.add_child(mount)
-		mount.position = Vector3(piece.offset[0],piece.offset[1],piece.offset[2])
-		var r: Array = piece.rotation_degrees
-		mount.rotation_degrees = Vector3(r[0],r[1],r[2])
-		mount.scale *= float(piece.scale)
-		mount.add_child(load(piece.file).instantiate())
+	var look: Dictionary = study.actor.shape.duplicate()
+	look.merge({"hair":"hair_bun","skin":2})
+	study.actor.set_shape(look)
+	study.show_pose(0)
+
+
+static func catalog(parent: Node, target_dir: String) -> bool:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.size = Vector2i(1800,360)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	parent.add_child(view)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = .65
+	camera.position = Vector3(0,1.58,6)
+	camera.environment = Environment.new()
+	camera.environment.background_mode = Environment.BG_COLOR
+	camera.environment.background_color = Color("d4d1bd")
+	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	camera.environment.ambient_light_energy = .75
+	view.add_child(camera)
+	var sun := DirectionalLight3D.new()
+	view.add_child(sun)
+	sun.rotation_degrees = Vector3(-32,35,0)
+	var studies := []
+	for i in 6:
+		var study := Study.new()
+		view.add_child(study)
+		study.position.x = (i-2.5)*.54
+		studies.append(study)
+	var wear = preload("res://characters/headwear.gd")
+	var sheet := Image.create(1800,2160,false,Image.FORMAT_RGB8)
+	for row in 6:
+		for i in 6:
+			var study: Study = studies[i]
+			var look: Dictionary = Study.Body.LINEUP.values()[i].duplicate()
+			look.merge({"skin":[2,3,1,6,4,2][i],"face":i,"hair_color":i,"beard_color":i,
+				"hair":wear.ids("hair")[i+2],"hat":"" if row<3 else wear.ids("hat")[i+1],
+				"beard":wear.ids("beard")[[1,2,3,4,0,0][i]]})
+			study.actor.set_shape(look)
+			study.show_pose(0)
+			study.rotation_degrees.y = [0,90,150][row%3]
+			var head := study.sk.find_bone("Head")
+			study.position.y = 1.50-study.sk.get_bone_global_pose(head).origin.y*study.actor.physique.size
+		for frame in 3:
+			await RenderingServer.frame_post_draw
+		var image := view.get_texture().get_image()
+		image.convert(Image.FORMAT_RGB8)
+		sheet.blit_rect(image,Rect2i(0,0,1800,360),Vector2i(0,row*360))
+	view.queue_free()
+	return sheet.save_jpg(target_dir.path_join("catalog.jpg"),.93)==OK

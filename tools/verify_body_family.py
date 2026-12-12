@@ -29,7 +29,10 @@ def run(session):
             session.start(seat)
         look = dict(height=155 + 5*seat, build=20*seat - 90, belly=seat*12,
                     shoulders=100 - 25*seat, frame=12*seat, face=seat%6, skin=seat,
-                    eyes=seat%6, brows=seat%4, hair_color=seat-1, beard_color=8-seat)
+                    eyes=seat%6, brows=seat%4, hair_color=seat-1, beard_color=8-seat,
+                    hair=["parted","bare","hair_tousled","hair_bun","hair_braid","hair_wavy","hair_curls","hair_ponytail"][seat-1],
+                    hat=["","hat_frontier","hat_beanie","hat_straw","hat_newsboy","hat_trapper","hat_bonnet",""][seat-1],
+                    beard=["beard_full","beard_short","beard_handlebar","beard_muttonchops","","","",""][seat-1])
         session.step("edit_card", seat=seat, label=f"Camper {seat}", shade=seat,
                      look=dict(look, ignored="never replicate"))
         expected[f"local-{seat}"] = look

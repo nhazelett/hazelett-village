@@ -342,7 +342,13 @@ func test_pre_reserve_cabin_owner_can_extend_after_load_without_growing_the_exce
 	save = Store.new(folder)
 	assert_true(save.open_world())
 	assert_true(save.object_changes.has("extension"))
-	assert_eq(save.evening.data.town.legacy_yards,original)
+	# JSON round trips store doubles. Compare the actual in-game rectangles.
+	var saved: Dictionary = save.evening.data.town.legacy_yards
+	assert_eq(saved.keys(),original.keys())
+	for owner: String in original:
+		assert_eq(saved[owner].size(),original[owner].size())
+		for i in original[owner].size():
+			assert_eq(Rules.Zones.rect(saved[owner][i]),Rules.Zones.rect(original[owner][i]))
 	save.events.close()
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
