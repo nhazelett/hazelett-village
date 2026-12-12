@@ -43,7 +43,7 @@ static func valid(data: Variant) -> bool:
 	if not data.get("lit",{}) is Dictionary:
 		return false
 	for key in data.get("lit",{}):
-		if not key is String or data.lit[key]!=true:
+		if typeof(key) not in [TYPE_STRING,TYPE_STRING_NAME] or not data.lit[key] is bool or not data.lit[key]:
 			return false
 	for section in ["players","carried","satchels"]:
 		if not data.get(section) is Dictionary:

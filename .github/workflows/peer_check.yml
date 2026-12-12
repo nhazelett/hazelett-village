@@ -38,4 +38,4 @@ jobs:
           wait $pid
           grep 'PEER OK true' frames/host.log
           grep 'PEER OK false' frames/guest.log
-          if grep -E 'SCRIPT ERROR|Assertion failed' frames/*.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR|^ERROR:|Assertion failed' frames/*.log; then exit 1; fi
