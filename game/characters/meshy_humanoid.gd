@@ -27,6 +27,8 @@ var _fingers := {} # side -> [[bone, local axis], ...]
 ## weight shift and small head turns run on top of every clip. `groove` adds
 ## sway and head nods to a beat (musicians playing: 0 = still, 1 = lively).
 var alive := true
+var unfocused := false # Mayor Hale between conversations and scripted scenes.
+var _idle_mix := 0.0
 var groove := 0.0
 var body_motion := 1.0 # Rest the instrument without freezing head turns or nods.
 var bpm := 112.0
@@ -118,6 +120,10 @@ func _process(delta: float) -> void:
 		_elapsed_last = _elapsed
 		_elapsed = 0
 		curl_hands()
+		# Ease out promptly when a line, gesture, or dance takes over.
+		var relax := (unfocused and alive and not arms_busy and not dancing and groove <= 0.0
+			and _gesture == &"" and _base in [&"Idle", &"Sit"])
+		_idle_mix = move_toward(_idle_mix, 1.0 if relax else 0.0, _elapsed_last * (1.1 if relax else 4.0))
 		_life_t += _elapsed_last
 		add_life(_life_t)
 		if dancing and not arms_busy and _gesture == &"" and _base in [&"Idle", &"Sit"]:
@@ -165,13 +171,25 @@ func add_life(t: float) -> void:
 	if not alive or not skeleton:
 		return
 	var k := t + _seed * 3.0
-	var breath := sin(k * TAU / 4.2)
+	var rest_weight := smoothstep(0.0, 1.0, _idle_mix)
+	var breath := sin(k * TAU / 4.2 + rest_weight * .45 * sin(k * TAU / 13.0))
 	var turns := {}
 	_add(turns, &"Chest", Vector3.RIGHT, -0.018 * breath)
 	_add(turns, &"UpperChest", Vector3.RIGHT, -0.022 * breath)
 	_add(turns, &"Spine", Vector3.FORWARD, 0.022 * sin(k * TAU / 7.3))
 	_add(turns, &"Spine", Vector3.UP, 0.035 * sin(k * TAU / 9.1 + 1.0))
-	_add(turns, &"Neck", Vector3.UP, 0.07 * sin(k * TAU / 11.0 + 2.0))
+	_add(turns, &"Neck", Vector3.UP, (1.0 - rest_weight) * 0.07 * sin(k * TAU / 11.0 + 2.0))
+	if rest_weight > 0.0:
+		# Look to one side, linger, then return. The sternum turns with the gaze.
+		var phase := fposmod(k, 15.0)
+		var glance := smoothstep(1.0, 1.65, phase) - smoothstep(3.1, 4.0, phase)
+		glance -= .78 * (smoothstep(9.0, 9.8, phase) - smoothstep(10.55, 11.4, phase))
+		var lean := rest_weight * (.010 if _base == &"Sit" else .030) * sin(k * TAU / 7.3)
+		_add(turns, &"Spine", Vector3.FORWARD, lean)
+		_add(turns, &"Neck", Vector3.BACK, lean * .75)
+		_add(turns, &"Chest", Vector3.UP, .038 * rest_weight * glance)
+		_add(turns, &"Neck", Vector3.UP, .137 * rest_weight * glance)
+		_add(turns, &"Head", Vector3.RIGHT, .035 * rest_weight * absf(glance))
 	_add(turns, &"Head", Vector3.RIGHT, 0.025 * sin(k * TAU / 6.4 + 0.5))
 	if groove > 0.0:
 		var beat := (t if is_nan(beat_time) else beat_time) * bpm / 60.0 * TAU
