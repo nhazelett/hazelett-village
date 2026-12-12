@@ -72,7 +72,7 @@ func _show_tool(kind: String, swinging: bool, fraction: float) -> void:
 	if swinging and swing and swing.active:
 		swing.time = clampf(fraction, 0.0, 1.0)
 		swing.weight = 1.0
-		swing.freeze(1.0)
+		swing.freeze(INF) # Only seeking the clip may advance a paused tool.
 
 
 ## Surface overrides are local. Never tint a shared player material. Keep the

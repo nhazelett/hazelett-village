@@ -512,6 +512,8 @@ func _combat_input(event: InputEvent, body) -> bool:
 	return false
 
 func _set_paused(paused: bool) -> void:
+	if paused:
+		album.close()
 	$Pause.visible = paused
 	$HintLayer.visible = not paused
 	var body := get_tree().get_first_node_in_group("local_player")

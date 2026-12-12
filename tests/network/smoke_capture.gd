@@ -28,6 +28,24 @@ func press(action: String) -> void:
 	session._input(input)
 
 
+func click(label: String, index := 0) -> void:
+	for item: Button in album.find_children("*", "Button", true, false):
+		if item.text != label or not item.is_visible_in_tree():
+			continue
+		if index > 0:
+			index -= 1
+			continue
+		var pos := item.get_global_rect().get_center()
+		for down: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = down
+			event.position = pos
+			get_viewport().push_input(event, true)
+		return
+	check(false, "Missing button " + label)
+
+
 func shot(id: String) -> void:
 	await frames(4)
 	var image := get_viewport().get_texture().get_image()
@@ -51,6 +69,9 @@ func run() -> void:
 		push_error("Host not available")
 		get_tree().quit(1)
 		return
+	hero.correct_pose(Vector3(0,.95,-7.0), PI)
+	press("smoke_memories")
+	check(not album.opened, "M away from the Hearth")
 	hero.correct_pose(Vector3(0,.95,-3.4), PI)
 	await frames(4)
 	var stock: Dictionary = NetTransport.gathering.stockpile.duplicate()
@@ -59,23 +80,47 @@ func run() -> void:
 	check(album.opened and not hero.controls_enabled, "Open album at the fire")
 	await shot("Hearth-album")
 	for id in ["manual-1", "embers"]:
-		album._watch(id)
+		var ids: Array = NetTransport.memories.catalog.map(func(card): return card.id)
+		click("Watch", ids.find(id))
 		if not album.stage:
 			push_error("No playback for " + id + ": " + album._note.text)
 			get_tree().quit(1)
 			return
-		album._toggle()
+		await frames(2)
+		click("Pause")
+		check(album.paused and album.clip.id == id, "Mouse playback and pause")
 		check(album.stage.echoes.size() >= 3, "Missing family members")
 		check(album.stage.camera.current and not original.current, "Spectator camera")
 		var moment: float = album.clip.moment
 		album._jump(maxf(0, moment - .4))
-		album._moment()
+		click("Moment")
 		check(is_equal_approx(album.elapsed, moment), "Seek to milestone")
 		await shot(id)
 		check(is_equal_approx(album.elapsed, moment), "Paused while rendered")
 		if id == "manual-1":
-			await album._postcard()
-			check(DirAccess.get_files_at("user://Memories").size() > 0, "Postcard saved")
+			var in_frame := 0
+			var camera: Camera3D = album.stage.camera
+			for echo: Node3D in album.stage.echoes.values():
+				if echo.visible and camera.is_position_in_frustum(echo.global_position):
+					in_frame += 1
+			check(in_frame >= 3, "All three family members at the fire in the shot")
+			var before := camera.global_position
+			var drag := InputEventMouseMotion.new()
+			drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+			drag.position = Vector2(620,320)
+			drag.relative = Vector2(56,20)
+			get_viewport().push_input(drag, true)
+			check(before.distance_to(camera.global_position) > 0.1, "Reframe a paused shot")
+			click("Moment")
+			album._jump(album.clip.duration - .2)
+			await shot("late-arrival")
+			click("Postcard")
+			await frames(3)
+			var pictures := DirAccess.get_files_at("user://Memories")
+			check(not pictures.is_empty(), "Postcard saved")
+			if not pictures.is_empty():
+				var postcard := Image.load_from_file("user://Memories".path_join(pictures[0]))
+				check(postcard.save_png(folder.path_join("postcard.png")) == OK, "Copy actual postcard")
 		album._jump(0.0)
 		album._toggle()
 		await frames(5)
@@ -85,6 +130,11 @@ func run() -> void:
 		check(original.current and album.stage == null and session.get_node("World/Players").visible, "Restore live view")
 	press("ui_cancel")
 	check(hero.controls_enabled and not album.opened, "Restore input")
+	press("smoke_memories")
+	session._set_paused(true)
+	check(not album.opened and not hero.controls_enabled, "Pause takes ownership of the controls")
+	session._set_paused(false)
+	check(hero.controls_enabled, "Return after pause")
 	check(NetTransport.gathering.stockpile == stock, "Watching must not harvest again")
 	await session._leave()
 	print("SMOKE_CAPTURE errors=%d" % errors)

@@ -21,6 +21,9 @@ var _center := Vector3.ZERO
 var _range := 0.0
 var _last := -INF
 var _watching := false
+var _turn := 0.0
+var _lift := 0.0
+var _zoom := 1.0
 
 
 func begin(clip: Dictionary, viewer_camera: Camera3D) -> void:
@@ -115,38 +118,58 @@ func render_at(seconds: float, delta: float) -> void:
 	_last = seconds
 
 
+func compose(motion: Vector2, wheel: float) -> void:
+	_turn -= motion.x * 0.008
+	_lift = clampf(_lift + motion.y * 0.004, -0.32, 0.95)
+	_zoom = clampf(_zoom * pow(1.13, wheel), 0.55, 1.6)
+	_direct(_last, 0.0)
+
+
+func reset_composition() -> void:
+	_turn = 0.0
+	_lift = 0.0
+	_zoom = 1.0
+
+
 func _direct(seconds: float, delta: float) -> void:
 	var lead := _focus
 	var actor := echoes.get(_subject) as Node3D
 	if actor and actor.visible:
 		lead = actor.global_position
-	# Keep nearby family together. Someone on the other side of the map
-	# mustn't pull the shot away from the remembered deed.
+	# Use the fire as our measure when the family surrounds it. The people
+	# on opposite benches can be twice the Hearth radius apart.
+	var fire := Vector3.UP * 0.9
+	var around_fire := 1.0 - smoothstep(4.6, 6.0, lead.distance_to(fire))
 	var middle := lead
 	var weight := 1.0
-	var spread := 0.0
+	var group := {}
 	for echo: Node3D in echoes.values():
 		if not echo.visible or echo == actor:
 			continue
 		var gap := echo.global_position.distance_to(lead)
-		var influence := 1.0 - smoothstep(3.8, 6.0, gap)
+		var near_fire := 1.0 - smoothstep(4.6, 6.0, echo.global_position.distance_to(fire))
+		var influence := maxf(1.0 - smoothstep(3.8, 6.0, gap), around_fire * near_fire)
 		middle += echo.global_position * influence
 		weight += influence
-		spread = maxf(spread, gap * influence)
+		group[echo] = influence
 	middle /= weight
+	var spread := lead.distance_to(middle)
+	for echo: Node3D in group:
+		spread = maxf(spread, echo.global_position.distance_to(middle) * float(group[echo]))
 	var from_event := seconds - float(_clip.moment)
 	var close := 1.0 - smoothstep(1.0, 6.0, absf(from_event))
-	var distance := 5.1 + spread * 0.64 - close * 0.85
+	var distance := 5.1 + spread * 1.24 - close * 0.85
 	var seek := seconds < _last or seconds - _last > 0.4 or delta <= 0.0
 	var damping := 1.0 if seek else 1.0 - exp(-delta * 5.2)
 	_center = _center.lerp(middle, damping)
 	_range = lerpf(_range, distance, damping)
-	var angle := _angle + 0.30 * sin(from_event * 0.17)
-	var offset := Vector3(sin(angle), 0.38 - close * 0.13, cos(angle)) * _range
+	var angle := _angle + _turn + 0.30 * sin(from_event * 0.17)
+	var height := 0.38 - close * 0.13 + 0.22 * smoothstep(1.8, 4.0, spread) + _lift
+	var offset := Vector3(sin(angle), height, cos(angle)) * _range * _zoom
 	var target := _center + Vector3.UP * 0.11
 	Framing.frame(camera, target, offset)
 	var intro := minf(2.4, minf(float(_clip.duration) * 0.24, float(_clip.moment) * 0.8))
-	var drift := smoothstep(0.0, maxf(intro, 0.1), seconds)
+	var drift := smoothstep(0.0, intro, seconds) if intro >= 0.1 else 1.0
 	if drift < 1.0:
 		var end := camera.global_transform
 		var travel := _start.interpolate_with(end, drift)

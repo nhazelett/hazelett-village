@@ -25,6 +25,10 @@ var _pause := Button.new()
 var _seek := HSlider.new()
 var _flash := Label.new()
 var _shade := ColorRect.new()
+var _mist := ColorRect.new()
+var _keep_button := Button.new()
+var _folder_button := Button.new()
+const POSTCARDS := "user://Memories"
 var _pending := ""
 var _hidden := []
 var _taking := false
@@ -100,12 +104,21 @@ func _make_shelf() -> void:
 	_note.custom_minimum_size.y = 40
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
-	_button(actions, "Keep this moment", _keep, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button(actions, "Keep this moment", _keep, true, _keep_button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button(actions, "Postcards", _folder, false, _folder_button).tooltip_text = "Open saved pictures on this computer"
 	_button(actions, "Close", close)
 
 
 func _make_film() -> void:
+	add_child(_mist)
+	_mist.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mist.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var veil := ShaderMaterial.new()
+	veil.shader = preload("res://memories/mist.gdshader")
+	_mist.material = veil
+	_mist.hide()
 	add_child(_film)
+	_film.gui_input.connect(_compose)
 	_film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_film.hide()
 	_label(_film, _title, "", 36, Style.CREAM)
@@ -114,6 +127,13 @@ func _make_film() -> void:
 	_title.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_title.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_title.offset_top = 14
+	var hint := Label.new()
+	_label(_film, hint, "Drag to turn   ·   Scroll to zoom", 14, Style.CREAM)
+	hint.add_theme_constant_override("outline_size", 4)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hint.offset_top = 64
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bar := PanelContainer.new()
 	_film.add_child(bar)
 	bar.add_theme_stylebox_override("panel", Style.box(Color("0f2024e8"), Color("526660"), 14))
@@ -142,6 +162,18 @@ func _make_film() -> void:
 	_flash.offset_top = -104
 
 
+func _compose(event: InputEvent) -> void:
+	if not stage:
+		return
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		stage.compose(event.relative, 0.0)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			stage.compose(Vector2.ZERO, -1.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			stage.compose(Vector2.ZERO, 1.0)
+
+
 func _in_scene() -> bool:
 	var view = _session.evening_view
 	return view != null and (view.talk.active or view.arriving or (view.morning and view.morning.watching))
@@ -151,7 +183,9 @@ func _can_open(body) -> bool:
 	return body != null and _session.get_node("HUD").visible and not _session.get_node("Pause").visible \
 		and not _session.panels.visible and body.controls_enabled and not body.downed and not body.building \
 		and not _session.forge_bench.visible and not _session.feel_lab.visible and not _session.combo_studio.visible \
-		and not _in_scene() and NetTransport.memories.near_hearth(body.position)
+		and NetTransport.memories.near_hearth(body.position) and not _in_scene() \
+		and not _session.construction.palette.visible and not (_session.evening_view and _session.evening_view.board_open) \
+		and not body._guarding and not body._sword_click and not body.sword.busy(body._clock) and body.dodging == &""
 
 
 func handle(event: InputEvent) -> bool:
@@ -208,16 +242,21 @@ func _changed() -> void:
 
 
 func _keep() -> void:
+	if not _pending.is_empty():
+		return
 	_note.text = "The fire will remember the next 30 seconds, too."
 	NetTransport.memories.keep()
 
 
 func _notice(words: String) -> void:
 	_pending = ""
+	_keep_button.disabled = false
 	_note.text = words
 
 
 func _refresh() -> void:
+	_folder_button.visible = DirAccess.dir_exists_absolute(POSTCARDS)
+	_keep_button.disabled = not _pending.is_empty()
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
@@ -239,7 +278,7 @@ func _refresh() -> void:
 		_label(text, Label.new(), entry.title, 18, Style.CREAM)
 		var names := ", ".join(entry.participants)
 		var detail := Label.new()
-		_label(text, detail, "%s   ·   %s" % ["Recording" if entry.recording else _time(entry.duration), names], 14, AQUA)
+		_label(text, detail, "%s   ·   %s   ·   %s" % [str(entry.stamp).left(10), "Recording" if entry.recording else _time(entry.duration), names], 14, AQUA)
 		detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		detail.tooltip_text = names + "   ·   " + str(entry.stamp).left(10)
 		_button(row, "Watch", _watch.bind(entry.id))
@@ -249,6 +288,7 @@ func _watch(id: String) -> void:
 	if not _pending.is_empty():
 		return
 	_pending = id
+	_keep_button.disabled = true
 	_note.text = "Gathering the smoke…"
 	NetTransport.memories.watch(id)
 
@@ -262,6 +302,7 @@ func _play(memory: Dictionary) -> void:
 	_shade.hide()
 	_title.text = clip.title
 	_flash.text = ""
+	_mist.show()
 	_film.show()
 	_seek.max_value = clip.duration
 	_seek.set_value_no_signal(0)
@@ -279,11 +320,14 @@ func _time(seconds: float) -> String:
 
 
 func _update_clock() -> void:
+	_mist.material.set_shader_parameter("clock", elapsed)
+	_mist.material.set_shader_parameter("moment", clip.moment)
 	_clock.text = _time(elapsed) + " / " + _time(clip.duration)
 	_seek.set_value_no_signal(elapsed)
 
 
 func _moment() -> void:
+	stage.reset_composition()
 	_jump(clip.moment)
 
 
@@ -327,6 +371,11 @@ func _process(delta: float) -> void:
 			_pause.text = "Replay"
 
 
+func _folder() -> void:
+	if OS.shell_open(ProjectSettings.globalize_path(POSTCARDS)) != OK:
+		_note.text = "Pictures are in " + ProjectSettings.globalize_path(POSTCARDS)
+
+
 func _postcard() -> void:
 	if not stage or _taking:
 		return
@@ -340,9 +389,9 @@ func _postcard() -> void:
 	if not stage or current != stage:
 		return
 	var picture := get_viewport().get_texture().get_image()
-	var dir := "user://Memories"
-	var path := dir.path_join("%s-%d.png" % [clip.id, Time.get_ticks_msec()])
-	var result := DirAccess.make_dir_recursive_absolute(dir)
+	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
+	var path := POSTCARDS.path_join("%s-%s-%d-%d.png" % [stamp, clip.id, OS.get_process_id(), Time.get_ticks_usec()])
+	var result := DirAccess.make_dir_recursive_absolute(POSTCARDS)
 	if result == OK:
 		result = picture.save_png(path)
 	_film.show()
@@ -358,6 +407,7 @@ func _end_stage() -> void:
 		stage.queue_free()
 		stage = null
 	clip = {}
+	_mist.hide()
 	_pending = ""
 	_film.hide()
 
@@ -382,7 +432,8 @@ func close() -> void:
 			item.show()
 	_hidden.clear()
 	if is_instance_valid(_viewer):
-		_viewer.controls_enabled = not _viewer.downed and not _in_scene() and not _session.get_node("Pause").visible
+		var view = _session.evening_view
+		_viewer.controls_enabled = not (view and view._scene_lock) and not _session.get_node("Pause").visible
 		_viewer.speaker_input_until = Engine.get_physics_frames() + 1
 	_viewer = null
 	_session._update_mouse()
