@@ -35,10 +35,9 @@ func stage_builders(outbound: bool) -> void:
 		if outbound:
 			p += LOT
 			p.y = movement.Ground.height_at(p.x,p.z)+.93
-		NetTransport._motion[peer].position = p
-		body.correct_pose(p,0)
-		if peer != 1:
-			NetTransport.correct_move.rpc_id(peer,p,0)
+		# Bump pose revisions on every seat so packets from before staging
+		# cannot be mistaken for fresh moves on the other side of the map.
+		NetTransport.combat._relocate(peer,p,"")
 
 var departed_name: String
 var corrected_target: Vector3
