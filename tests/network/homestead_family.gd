@@ -85,7 +85,7 @@ func apply(command: Dictionary) -> void:
 				NetTransport.edit_card(command.label,command.shade,command.get("look",{}))
 		"market_stage":
 			# Only the fresh, isolated market harness mounts this platform.
-			var platform = load("res://tests/market/platform.gd")
+			var platform = load("res://studies/market/platform.gd")
 			add_child(platform.new())
 			if seat==1:
 				for peer: int in NetTransport._bodies:

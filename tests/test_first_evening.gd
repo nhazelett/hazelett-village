@@ -435,12 +435,12 @@ func test_road_lantern_inside_a_reserved_lot_is_allowed_during_the_mission() -> 
 	var plan := {"piece":"lantern","pos":[spot.x,spot.y,spot.z],"yaw":0.0,"error":"","level":0}
 	var pile := preload("res://world/gathering.gd").new()
 	pile.stockpile.assign({"wood":8,"stone":8})
-	assert_eq(Registry.Build.validate(plan,world,pile,spot,[],false),"That spot's reserved for the village")
+	assert_eq(Registry.Build.validate(plan,world,pile,spot,[],false),Registry.Build.Zones.RESERVED)
 	story.data.index = 3
 	assert_true(NetTransport.road_permit(plan))
 	assert_eq(Registry.Build.validate(plan,world,pile,spot,[],NetTransport.road_permit(plan)),"")
 	plan.piece = "pillar"
-	assert_eq(Registry.Build.validate(plan,world,pile,spot,[],NetTransport.road_permit(plan)),"That spot's reserved for the village")
+	assert_eq(Registry.Build.validate(plan,world,pile,spot,[],NetTransport.road_permit(plan)),Registry.Build.Zones.RESERVED)
 	assert_true(NetTransport.lantern_snap("hanging_lantern",marker+Vector3(-3,0,0)).is_finite(),"Hanging lanterns snap to the post too")
 	world.town = {}
 	NetTransport.evening = saved

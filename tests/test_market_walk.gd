@@ -1,6 +1,6 @@
 extends GutTest
-const Layout = preload("res://tests/market/layout.gd")
-const Check = preload("res://tests/market/walk_check.gd")
+const Layout = preload("res://studies/market/layout.gd")
+const Check = preload("res://studies/market/walk_check.gd")
 
 func test_fresh_market_sightlines_wagon_lanterns_tour_and_eight_seats() -> void:
 	var stage := Layout.new()

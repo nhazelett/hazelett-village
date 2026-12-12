@@ -1,7 +1,7 @@
 extends Node3D
 ## A standalone preview. Never opens a world file or connects to a host.
-const Layout = preload("res://tests/market/layout.gd")
-const Check = preload("res://tests/market/walk_check.gd")
+const Layout = preload("res://studies/market/layout.gd")
+const Check = preload("res://studies/market/walk_check.gd")
 var layout := Layout.new()
 var lens := Camera3D.new()
 var ui := Label.new()
@@ -18,6 +18,7 @@ var tour := Curve2D.new()
 var enabled := false
 
 func _ready() -> void:
+	get_window().title = "Market Walk | Hazelett Village"
 	add_child(layout)
 	if not layout.build():
 		get_tree().quit(2)
@@ -114,6 +115,7 @@ func _overview() -> void:
 	lens.look_at(Vector3(24,2,92))
 
 func _time_of_day() -> void:
+	layout.dusk(evening)
 	light.light_energy = .23 if evening else 1.22
 	sky.ambient_light_energy = .32 if evening else .68
 	sky.background_color = Color("46446c") if evening else Color("edbf91")

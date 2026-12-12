@@ -29,14 +29,21 @@ func _piece(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshIn
 	return item
 
 func refresh(town: Dictionary, world) -> void:
-	var stamp := JSON.stringify([town.claims,world.changes.size()])
+	var yards: Dictionary = town.get("legacy_yards",{})
+	var stamp := JSON.stringify([town.claims,yards,world.changes.size()])
 	if _signature == stamp:
 		return
 	_signature = stamp
 	_proposal = ""
-	if not has_meta("deeds") or get_meta("deeds")!=town.claims:
-		Zones.paint(_material,town.claims)
-		set_meta("deeds",town.claims.duplicate(true))
+	# New deeds cannot overlap the reserve, so they never invalidate the mask.
+	var cutouts := {}
+	for owner: String in town.claims:
+		if Zones.overlaps(Town.rect(town.claims[owner].rect)):
+			cutouts[owner] = town.claims[owner]
+	var imprint := JSON.stringify([cutouts,yards])
+	if get_meta("deeds","")!=imprint:
+		Zones.paint(_material,cutouts,yards)
+		set_meta("deeds",imprint)
 	for old in get_children():
 		remove_child(old)
 		old.queue_free()

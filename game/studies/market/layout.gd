@@ -6,7 +6,7 @@ const ZoneView = preload("res://world/zone_view.gd")
 const Story = preload("res://world/evening/first_evening.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Movement = preload("res://world/movement.gd")
-const Platform = preload("res://tests/market/platform.gd")
+const Platform = preload("res://studies/market/platform.gd")
 const DECK := Platform.DECK
 const RAMP_END := Platform.RAMP_END
 const ROAD := Platform.ROAD
@@ -33,6 +33,64 @@ var wheels: Array[Node3D] = []
 var mayor := Node3D.new()
 var family: Array[Node3D] = []
 var materials := {}
+var hearth_light := OmniLight3D.new()
+var sparks: Array[MeshInstance3D] = []
+var halo := MeshInstance3D.new()
+var fire_time := 0.0
+
+func _fire() -> void:
+	hearth_light.position = Vector3(0,DECK+2.4,0)
+	hearth_light.light_color = Color("ff8639")
+	hearth_light.omni_range = 21
+	add_child(hearth_light)
+	for i in 15:
+		var flame := CylinderMesh.new()
+		flame.radial_segments = 5
+		flame.rings = 1
+		flame.bottom_radius = .54 if i<5 else .41
+		flame.top_radius = 0
+		flame.height = 3.85-i*.17
+		var tongue := MeshInstance3D.new()
+		tongue.mesh = flame
+		tongue.material_override = _material(["ff6c20","ff9d25","ffe689"][i%3],true)
+		var offset := Vector2.RIGHT.rotated(i*2.4)*(.08+.056*i)
+		tongue.position = Vector3(offset.x,DECK+.42+flame.height*.5,offset.y)
+		tongue.rotation.z = -.27*offset.x
+		add_child(tongue)
+		sparks.append(tongue)
+	# A softly fading ember glow also reads on the compatibility renderer.
+	var plane := QuadMesh.new()
+	plane.size = Vector2(12,12)
+	var glow := StandardMaterial3D.new()
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var light_map := GradientTexture2D.new()
+	light_map.width = 128
+	light_map.height = 128
+	light_map.fill = GradientTexture2D.FILL_RADIAL
+	light_map.fill_from = Vector2(.5,.5)
+	light_map.fill_to = Vector2(1,.5)
+	light_map.gradient = Gradient.new()
+	light_map.gradient.offsets = PackedFloat32Array([0.0,.26,.6,1.0])
+	light_map.gradient.colors = PackedColorArray([Color("fff7adfb"),Color("ff842fa4"),Color("f750131c"),Color("ff5d1800")])
+	glow.albedo_texture = light_map
+	halo.mesh = plane
+	halo.material_override = glow
+	halo.position = Vector3(0,DECK+2,0)
+	add_child(halo)
+	dusk(false)
+
+func dusk(night: bool) -> void:
+	halo.visible = night
+	hearth_light.light_energy = 8.0 if night else 1.0
+
+func _process(delta: float) -> void:
+	fire_time += delta
+	for i in sparks.size():
+		sparks[i].scale.y = 1+.11*sin(4.3*fire_time+2.7*i)+.07*sin(fire_time*7+i)
+	halo.scale = Vector3.ONE*(1+.05*sin(3.7*fire_time))
 
 static func walk_point(p: Vector2) -> Vector3:
 	var at := Town.ground(p)
@@ -126,7 +184,7 @@ func _lamp(p: Vector2) -> void:
 	_block(district,at+Vector3.UP*3.15,Vector3(.68,.13,.68),"383544")
 	var light := OmniLight3D.new()
 	light.position = at+Vector3.UP*2.6
-	light.light_color = Color("ffbd78")
+	light.light_color = Color("ff963d") if p.y<30 else Color("ffbd78")
 	light.light_energy = 2.6
 	light.omni_range = 8
 	light.distance_fade_enabled = true
@@ -213,11 +271,18 @@ func _path(points: Array) -> void:
 		var a: Vector2 = points[i]
 		var b: Vector2 = points[i+1]
 		var steps := ceili(a.distance_to(b))
+		# Seat the edges as well as the centre in the existing cross slope.
+		var side := (b-a).normalized().orthogonal()
 		for j in steps:
-			var start := Town.ground(a.lerp(b,float(j)/steps))
-			var end := Town.ground(a.lerp(b,float(j+1)/steps))
-			var plank := _block(district,(start+end)*.5,Vector3(2.6,.11,start.distance_to(end)+.04),"ba9064")
-			plank.look_at(end)
+			var point := a.lerp(b,(j+.5)/steps)
+			if point.x<1.25:
+				continue
+			for strip in 6:
+				var offset := side*((strip-2.5)*.4)
+				var start := Town.ground(a.lerp(b,float(j)/steps)+offset)
+				var end := Town.ground(a.lerp(b,float(j+1)/steps)+offset)
+				var fill := _block(district,(start+end)*.5-Vector3.UP*.14,Vector3(.41,.33,start.distance_to(end)+.03),"996f47" if strip%2 else "a87950")
+				fill.look_at(end-Vector3.UP*.14)
 
 func build() -> bool:
 	if not world.load_layers() or not world.changes.is_empty() or not model.data.town.claims.is_empty():
@@ -230,9 +295,7 @@ func build() -> bool:
 	# underneath remains the same collision mesh, including on an old profile.
 	add_child(Platform.new())
 	_solid(self,Vector3(0,DECK+.24,0),Vector3(2.4,.48,2.4),"6a6056")
-	for i in 11:
-		var angle := i*TAU/11
-		_block(self,Vector3(.5*cos(angle),DECK+.8,.5*sin(angle)),Vector3(.38,1+.48*cos(angle*3),.37),"ff933a",true).rotation.z = .2*sin(angle)
+	_fire()
 	_tree_line()
 	_people()
 	_cart()

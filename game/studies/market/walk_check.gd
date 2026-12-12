@@ -1,7 +1,7 @@
 extends RefCounted
 ## Sweep a player and a two-metre cart at half-metre intervals. Raycast the
 ## actual surface below each sample and check the grade between adjacent hits.
-const Layout = preload("res://tests/market/layout.gd")
+const Layout = preload("res://studies/market/layout.gd")
 var issues := PackedStringArray()
 var visited := 0
 var max_grade := 0.0

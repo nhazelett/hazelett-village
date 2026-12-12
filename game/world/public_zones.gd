@@ -3,7 +3,7 @@ extends RefCounted
 ## the ENTIRE input X interval. A box spanning the lane or grazing the
 ## middle of an arc can miss every corner and still overlap the reserve.
 const Valley = preload("res://world/valley.gd")
-const RESERVED := "That spot's reserved for the village"
+const RESERVED := "That spot's reserved for the village (public grounds)"
 static var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/public_zones.json"))
 static var civic: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/mayor_morning.json")).center
 
@@ -56,7 +56,7 @@ const ORIGIN := Vector2(-180,-36)
 const PIXELS := 8
 const SIZE := Vector2i(360,272)*PIXELS
 
-static func mask(claims: Dictionary) -> Image:
+static func mask(claims: Dictionary, yards := {}) -> Image:
 	var image := Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_R8)
 	for i in SIZE.x:
 		var x := ORIGIN.x+(i+.5)/PIXELS
@@ -68,8 +68,15 @@ static func mask(claims: Dictionary) -> Image:
 		var area := rect(deed.rect)
 		if overlaps(area):
 			image.fill_rect(Rect2i((area.position-ORIGIN)*PIXELS,area.size*PIXELS),Color.BLACK)
+	for parts: Array in yards.values():
+		for edges: Array in parts:
+			var area := rect(edges)
+			var pixels := Rect2i((area.position-ORIGIN)*PIXELS,area.size*PIXELS)
+			pixels = pixels.intersection(Rect2i(Vector2i.ZERO,SIZE))
+			if pixels.has_area():
+				image.fill_rect(pixels,Color.BLACK)
 	return image
 
-static func paint(material: ShaderMaterial, claims: Dictionary) -> void:
-	material.set_shader_parameter("reserve_map",ImageTexture.create_from_image(mask(claims)))
+static func paint(material: ShaderMaterial, claims: Dictionary, yards := {}) -> void:
+	material.set_shader_parameter("reserve_map",ImageTexture.create_from_image(mask(claims,yards)))
 	material.set_shader_parameter("reserve_uv",Vector4(ORIGIN.x,ORIGIN.y,float(PIXELS)/SIZE.x,float(PIXELS)/SIZE.y))

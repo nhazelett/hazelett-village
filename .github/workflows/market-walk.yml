@@ -1,9 +1,12 @@
-name: Market walk preview
+name: Market Walk in the normal game
 
 on:
   pull_request:
     paths:
+      - 'game/studies/market/**'
       - 'tests/market/**'
+      - 'windows/Market Walk.bat'
+      - 'game/world/session_ui.gd'
       - '.github/workflows/market-walk.yml'
 
 permissions:
@@ -24,16 +27,11 @@ jobs:
           version: 4.6.1
           use-dotnet: false
           include-templates: true
-      - name: Stage a separate project in this disposable checkout
+      - name: Import the regular project for the preview
         run: |
-          mkdir -p frames logs preview game/tests/network
+          mkdir -p frames logs build game/tests/network
           cp tests/network/homestead_family.{gd,tscn} game/tests/network/
-          cp -R tests/market game/tests/
           python3 tools/install_godotsteam.py
-          sed -i 's|^config/name=.*|config/name="Market Walk Study"|; s|^run/main_scene=.*|run/main_scene="res://tests/market/walk.tscn"|' game/project.godot
-          # Scene-only export drops the GDScript preload chain and native libraries.
-          # Use the same export preset as the verified game, plus the study.
-          sed -i 's|^exclude_filter=.*|exclude_filter="addons/gut/*,tests/network/*"|' game/export_presets.cfg
           godot --headless --path game --import 2>&1 | tee logs/import.log
           if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/import.log; then exit 1; fi
       - name: Walk out and back, capture the reveal and return at dusk
@@ -44,24 +42,32 @@ jobs:
           export HV_MARKET_FRAMES="$GITHUB_WORKSPACE/frames"
           mkdir -p "$XDG_DATA_HOME"
           timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
-            --audio-driver Dummy --path game --resolution 1280x720 -- --verify-walk 2>&1 | tee logs/market-walk.log
+            --audio-driver Dummy --path game --resolution 1280x720 -- --market-walk --verify-walk 2>&1 | tee logs/market-walk.log
           grep -q 'MARKET WALK samples=' logs/market-walk.log
           if grep -Eq 'SCRIPT ERROR|^ERROR:' logs/market-walk.log; then exit 1; fi
           test -s frames/lanterns.png
       - name: Gather eight real peers on the same platform
         run: python3 tests/market/check_family.py "$RUNNER_TEMP/eight-on-stage" 2>&1 | tee logs/eight.log
-      - name: Export the Windows preview from the isolated project
+      - name: Export Hazelett Village with its usual launchers
         run: |
-          godot --headless --path game --export-release "Windows Desktop" "$GITHUB_WORKSPACE/preview/Market Walk.exe" 2>&1 | tee logs/export.log
-          test -s 'preview/Market Walk.exe'
-          grep -q 'tests/market/layout.gdc' logs/export.log
-          test -s preview/steam_api64.dll
-          cp game/addons/godotsteam/GodotSteam-LICENSE.txt preview/
-          cp tests/market/Controls.txt preview/
+          mkdir -p build
+          godot --headless --path game --export-release "Windows Desktop" \
+            "$GITHUB_WORKSPACE/build/Hazelett Village.exe" 2>&1 | tee logs/export.log
+          test -s "build/Hazelett Village.exe"
+          file "build/Hazelett Village.exe" | tee logs/windows-format.txt
+          grep -q 'PE32+.*x86-64' logs/windows-format.txt
+          cp game/addons/godotsteam/GodotSteam-LICENSE.txt build/
+          cp windows/*.bat windows/*.ps1 "windows/How to play.txt" game/network/player_colors.json build/
+          sed -n 's/^config\/version="\([^"]*\)"/v\1/p' game/project.godot > build/version.txt
+          grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' build/version.txt
+
+          grep -Fq 'studies/market/walk.gdc' logs/export.log
+          test -s 'build/Market Walk.bat'
+          test "$(find build -iname '*.exe' -type f | wc -l)" -eq 1
       - uses: actions/upload-artifact@v4
         with:
-          name: Market-Walk-Windows
-          path: preview/
+          name: Hazelett-Village-Windows-x64
+          path: build/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,17 +76,35 @@ jobs:
             frames/
             logs/
   windows:
-    name: Check the standalone Windows walk
+    name: Check the Windows launcher and the normal game
     needs: walk
     runs-on: windows-2025
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Market-Walk-Windows
+          name: Hazelett-Village-Windows-x64
       - shell: pwsh
         run: |
-          $p = Start-Process -FilePath '.\Market Walk.exe' -ArgumentList '--headless','--log-file','walk.log','--','--verify-walk' -WindowStyle Hidden -PassThru
-          if (-not $p.WaitForExit(90000)) { Get-Content -LiteralPath walk.log -Tail 60; throw 'Walk timed out' }
-          Get-Content -LiteralPath walk.log
-          if ($p.ExitCode -ne 0 -or -not (Select-String -Path walk.log -SimpleMatch 'MARKET WALK samples=') -or (Select-String -Path walk.log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Windows walk failed' }
+          $ErrorActionPreference = 'Stop'
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'walk-isolation'
+          $world = Join-Path $env:APPDATA 'Godot/app_userdata/Hazelett Village/worlds/hazelett'
+          New-Item -ItemType Directory -Path $world | Out-Null
+          $file = Join-Path $world 'world.json'
+          Set-Content -LiteralPath $file -Value 'untouched sentinel'
+          $hash = (Get-FileHash -LiteralPath $file).Hash
+          $stamp = (Get-Item -LiteralPath $file).LastWriteTimeUtc
+          if (@(Get-ChildItem -File -Filter '*.exe').Count -ne 1) { throw 'Expected one game executable' }
+          $exe = (Resolve-Path -LiteralPath '.\Hazelett Village.exe').Path
+          $original = (Get-FileHash -LiteralPath $exe).Hash
+          $proc = Start-Process -FilePath '.\Market Walk.bat' -ArgumentList '--verify-walk' -WindowStyle Hidden -PassThru
+          if (!$proc.WaitForExit(90000)) { throw 'Walk timed out' }
+          Get-Content -LiteralPath market-check.log
+          if ($proc.ExitCode -ne 0 -or !(Select-String -Path market-check.log -SimpleMatch 'MARKET WALK samples=1301') -or (Select-String -Path market-check.log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Market Walk launcher failed' }
+          if ((Get-FileHash -LiteralPath $file).Hash -ne $hash -or (Get-Item -LiteralPath $file).LastWriteTimeUtc -ne $stamp -or @(Get-ChildItem -LiteralPath $world -Force).Count -ne 1) { throw 'Walk touched a world' }
+          Write-Output 'PASS Market Walk.bat launched the study in Hazelett Village.exe with the world untouched'
+          $normal = Start-Process -FilePath $exe -ArgumentList '--headless','--quit-after','100','--log-file','title-check.log' -WindowStyle Hidden -PassThru
+          if (!$normal.WaitForExit(90000) -or $normal.ExitCode -ne 0) { throw 'Normal startup failed' }
+          Get-Content -LiteralPath title-check.log
+          if ((Select-String -Path title-check.log -Pattern 'MARKET WALK|SCRIPT ERROR|^ERROR:') -or (Get-FileHash -LiteralPath $exe).Hash -ne $original) { throw 'Normal launch changed' }
+          Write-Output 'PASS normal launch with the same unchanged executable'
