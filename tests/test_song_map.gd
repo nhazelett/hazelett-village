@@ -350,3 +350,50 @@ func test_instruments_turn_with_the_player_and_keep_contact() -> void:
 		assert_true(is_nan(actor.model.banjo_time))
 	for player in band.players.values():
 		player.stop()
+
+
+func test_clem_holds_the_neck_through_bow_reversals() -> void:
+	var band := _band()
+	var clem := _musician("clem")
+	var anchor := Vector3.ZERO
+	var drift := 0.0
+	var elbow_space := INF
+	var turn := 0.0
+	var last := Quaternion.IDENTITY
+	# Sample the lift, a short rest and the passage where the wrist flipped.
+	for i in range(13 * 60, 23 * 60):
+		band.update(FLAGS, FLAGS.duet_at + i / 60.0)
+		clem.follow_band(band)
+		clem.model._process(1.0 / 60.0)
+		var hand := clem.skeleton.get_bone_global_pose(clem._bone["LeftHand"])
+		var rotation := hand.basis.get_rotation_quaternion()
+		if i > 13 * 60:
+			turn = maxf(turn, last.angle_to(rotation))
+		last = rotation
+		if clem._lift == 1.0:
+			elbow_space = minf(elbow_space, clem._joint("RightUpperArm").x - clem._joint("RightLowerArm").x)
+			var knuckle := clem.instrument.to_local(clem.to_global(clem._joint("LeftMiddleProximal")))
+			if anchor == Vector3.ZERO:
+				anchor = knuckle
+			drift = maxf(drift, anchor.distance_to(knuckle))
+	assert_ne(anchor, Vector3.ZERO)
+	assert_gt(elbow_space, .045, "Leave room for the bowing elbow")
+	assert_lt(drift, .002)
+	assert_lt(rad_to_deg(turn), 6.0)
+	for player in band.players.values():
+		player.stop()
+
+
+func test_short_fiddle_note_finishes_its_stroke_before_the_rest() -> void:
+	var score := Band.SongMap.new(SONG)
+	# 75 ms of sound between two silences. The shoulder used to drive
+	# a full-length stroke in the last 42 ms of this note.
+	var last := score.stroke("fiddle", 103.695)
+	var travel := 0.0
+	for frame in range(1, 7):
+		var current := score.stroke("fiddle", 103.695 + frame / 60.0)
+		travel = maxf(travel, absf(current - last) * .15)
+		last = current
+	assert_gt(travel, .01)
+	assert_lt(travel, .055)
+	assert_eq(last, score.stroke("fiddle", 104.0))

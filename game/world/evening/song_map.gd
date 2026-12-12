@@ -32,7 +32,9 @@ func _curve(track: Dictionary, bowed: bool) -> Dictionary:
 		var finish := float(releases.get(next, next))
 		var distance := 1.0
 		if bowed:
-			var before: float = onset - notes[i-1] if i > 0 else INF
+			# The bow must reach its parked position by the release. A long
+			# silence after a short note gives it no extra travel time.
+			var before: float = float(releases.get(onset, onset)) - notes[i-1] if i > 0 else INF
 			distance = clampf(minf(before, finish - onset) / .43, .3, 1.0)
 		var peak := distance if i % 2 == 0 else -distance
 		if releases.has(onset) or i == 0:

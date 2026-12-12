@@ -372,6 +372,34 @@ func _fiddle_place(chest: Transform3D) -> Transform3D:
 	return pose
 
 
+# Clem's wrist sockets in fiddle space, fitted to the existing curled hand.
+# Interpolate the grasp as the instrument rises. The arm follows the hand,
+# so torso sway cannot move the knuckles along the fingerboard.
+func _hold_neck(prop: Transform3D) -> void:
+	var low := Transform3D(
+		Basis(Vector3(-.349,-.928,-.128), Vector3(.493,-.298,.817), Vector3(-.797,.222,.562)),
+		Vector3(-.084,.306,-.127))
+	var high := Transform3D(
+		Basis(Vector3(-.517,-.852,.084), Vector3(.267,-.067,.961), Vector3(-.813,.520,.262)),
+		Vector3(-.026,.243,-.143))
+	var grip := prop * low.orthonormalized().interpolate_with(high.orthonormalized(), _lift)
+	_bend("LeftUpperArm","LeftLowerArm","LeftHand",grip.origin,Vector3(.32,-1,-.23))
+	if model.guard and model.keep_clear:
+		model.guard.swivel_clear("Left")
+	# Share the turn with the forearm. Align the palm after elbow clearance.
+	var wrist: int = _bone["LeftHand"]
+	var arm: int = _bone["LeftLowerArm"]
+	var elbow := skeleton.get_bone_global_pose(arm)
+	var axis := elbow.origin.direction_to(skeleton.get_bone_global_pose(wrist).origin)
+	var desired := (_rig.basis.inverse() * grip.basis).orthonormalized()
+	var neutral := (desired * skeleton.get_bone_rest(wrist).basis.inverse()).orthonormalized()
+	var local_axis := skeleton.get_bone_rest(wrist).origin.normalized()
+	var aligned := Basis(Quaternion(neutral * local_axis, axis)) * neutral
+	var upper := skeleton.get_bone_global_pose(_bone["LeftUpperArm"]).basis.orthonormalized()
+	skeleton.set_bone_pose_rotation(arm, (upper.inverse() * aligned).get_rotation_quaternion())
+	skeleton.set_bone_pose_rotation(wrist, (aligned.inverse() * desired).get_rotation_quaternion())
+
+
 func _pose() -> void:
 	_relax_fingers()
 	model.position.y = 0
@@ -421,8 +449,11 @@ func _pose() -> void:
 		# Keep the original idle strum for songs without a map.
 		stroke = sin(_phase*7.0) if playing else 0.0
 	if bow:
-		var fingers := Vector3(-.12,.44,.69).lerp(Vector3(-.50,.43,-.50), _lift)
-		_reach("Left",prop*_left_grip,fingers,1)
+		if seated and not riding:
+			_hold_neck(prop)
+		else:
+			var fingers := Vector3(-.12,.44,.69).lerp(Vector3(-.50,.43,-.50), _lift)
+			_reach("Left",prop*_left_grip,fingers,1)
 		var face := prop.basis.z.normalized()
 		var axis := prop.basis.y.normalized().cross(face).normalized()
 		if axis.x<0:
@@ -434,13 +465,22 @@ func _pose() -> void:
 		bow.transform = resting.interpolate_with(raised, smoothstep(0.0,1.0,_lift))
 		var grip := bow.position + bow.basis.x * .05
 		var line := Vector3(.36,-.74,.60).lerp((axis*.35-face*.65+Vector3.BACK*.2).normalized(),_lift)
-		_reach("Right",grip,line,-1)
+		# Allow the collarbone to follow the bow instead of locking the
+		# elbow straight at the end of the stroke.
+		if seated and not riding and _lift > 0.0:
+			var shoulder := _joint("RightUpperArm") - _joint("RightShoulder")
+			var swing := deg_to_rad(14.0 + 10.0 * stroke) * _lift
+			_aim("RightShoulder", "RightUpperArm", shoulder.rotated(Vector3.UP, swing))
+		var guide := Vector3(-.45,-1,-.23)
+		if seated and not riding:
+			guide = guide.lerp(Vector3(-.9,-.71,-.25), _lift)
+		_reach("Right",grip,line,-1,guide)
 		if _lift < 1.0:
 			# Pin the parked wrist to the bow instead of passing ribcage
 			# movement through a changing forearm angle into the bow hand.
 			var wrist := grip - Vector3(.015, -.056, .066)
 			_bend("RightUpperArm", "RightLowerArm", "RightHand",
-				_joint("RightHand").lerp(wrist, 1.0 - _lift), Vector3(-.45,-1,-.23))
+				_joint("RightHand").lerp(wrist, 1.0 - _lift), guide)
 			_orient_hand("Right", line)
 	elif seated and not riding:
 		_play_banjo(prop,stroke)
@@ -453,7 +493,8 @@ func _pose() -> void:
 		_reach("Right",pick,Vector3(.35,-.85,.15),-1,Vector3(-.55,.55,-.55))
 	# Elbows roll out of the chest and belly; the hands stay on the strings.
 	if model.guard and model.keep_clear:
-		model.guard.swivel_clear("Left")
+		if not bow or not seated or riding:
+			model.guard.swivel_clear("Left")
 		model.guard.swivel_clear("Right")
 
 func _process(delta: float) -> void:
