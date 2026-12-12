@@ -8,10 +8,18 @@ extends CanvasLayer
 ## 3. Play runs the whole combo on your character (slow it down to check).
 ## 4. Save writes user://combos.json; Claude copies it into the game and
 ##    hooks the combos to LMB / RMB / the spell button.
+## Timing (Nick, 2026-12-12, kept simple on purpose): press "Tap it", the
+## combo plays, click where each hit should land. The hits move to your clicks
+## and it plays back. Repeat until it feels right, then Save. The timeline just
+## shows where the hits are (you can also drag them). Save also writes
+## user://combo_timing/<combo>.json for Chat.
 
 signal visibility_changed_by_user(open: bool)
 
 const ComboPose = preload("res://world/combo_pose.gd")
+const Timeline = preload("res://ui/combo_timeline.gd")
+const SwordPlay = preload("res://world/sword_play.gd")
+const TIMING_DIR := "user://combo_timing"
 const Style = preload("res://ui/village_theme.gd")
 const WIDTH := 460.0
 const LEAD := 0.22 # first hit lands this long after the button press
@@ -22,6 +30,7 @@ var current := 0
 var beat := 0
 var recording := false
 var _taps: Array[float] = []
+var _tap_types: Array[String] = [] # per tap while recording: swing / heavy / spell
 var _last_tap := 0.0
 var _play_speed := 1.0
 var _quiet := false # refreshing the sliders, not Nick moving them
@@ -37,6 +46,13 @@ var _at := HSlider.new()
 var _at_value := Label.new()
 var _record: Button
 var _rows := {} # key -> {slider, value}
+var timeline := Timeline.new()
+var _take: Button
+var _tapping := false
+var _take_start := 0.0
+var _flash := ColorRect.new()
+var _tick := AudioStreamPlayer.new()
+var _last_play_time := -1.0
 
 
 func _ready() -> void:
@@ -87,6 +103,8 @@ func _ready() -> void:
 	var rhythm := HBoxContainer.new()
 	column.add_child(rhythm)
 	_record = _button(rhythm, "Record rhythm", _toggle_record, true)
+	_take = _button(rhythm, "Tap it", _toggle_take)
+	_take.tooltip_text = "The combo plays: click (or press Space) where each hit should land"
 	_button(rhythm, "▶ Play", func(): _play(_play_speed))
 	_button(rhythm, "Slow", func(): _play(0.35))
 	var speed := HSlider.new()
@@ -100,6 +118,12 @@ func _ready() -> void:
 	speed.tooltip_text = "Play speed"
 	speed.value_changed.connect(func(v: float): _play_speed = v)
 	rhythm.add_child(speed)
+	_heading(column, "Timing")
+	column.add_child(timeline)
+	timeline.beat_picked.connect(func(i: int): _select_beat(i))
+	timeline.beat_moved.connect(_drag_beat)
+	timeline.cancel_moved.connect(func(t: float): _set_timing("cancel_after", t))
+	timeline.recover_moved.connect(func(t: float): _set_timing("recover", t))
 	_heading(column, "Hits")
 	var beat_row := HBoxContainer.new()
 	column.add_child(beat_row)
@@ -153,6 +177,14 @@ func _ready() -> void:
 	var save := _button(actions, "Save", save_now, true)
 	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(actions, "Close", func(): toggle(false))
+	_flash.color = Color(1.0, 0.9, 0.6, 0.0)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_flash)
+	move_child(_flash, 0)
+	_tick.stream = _tick_sound()
+	_tick.volume_db = -6.0
+	add_child(_tick)
 	_refresh_picker()
 	_select_combo(0)
 
@@ -162,6 +194,7 @@ func toggle(open := not visible) -> void:
 		return
 	visible = open
 	recording = false
+	_tapping = false
 	if open:
 		_hold_beat()
 	else:
@@ -216,9 +249,11 @@ func _refresh() -> void:
 		var b := _button(_beats, str(i + 1), func(): _select_beat(i))
 		b.disabled = i == beat
 		b.tooltip_text = "%s at %.2f s" % [beats[i].type, float(beats[i].at)]
+	timeline.show_combo(combos[current], beat)
 	if beats.is_empty():
 		return
 	beat = clampi(beat, 0, beats.size() - 1)
+	timeline.show_combo(combos[current], beat)
 	var b: Dictionary = beats[beat]
 	_quiet = true
 	_type.select(ComboPose.TYPES.find(b.type))
@@ -299,40 +334,157 @@ func _copy_previous() -> void:
 func _toggle_record() -> void:
 	recording = not recording
 	_taps.clear()
-	_record.text = "Stop" if recording else "Record rhythm"
-	status.text = "Tap Space (or click the game) once for each hit. Stops on its own after a pause." if recording else ""
+	_tap_types.clear()
+	_record.text = "Recording… tap Space" if recording else "Record rhythm"
+	status.text = "Tap once for each hit: Space or left click = swing, right click = heavy, side mouse button or Q = spell. Your first tap is the start of the combo, so take your time. Stops on its own after a pause." if recording else ""
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not recording:
+	if not visible or (not recording and not _tapping):
 		return
-	var tap := false
+	# Record rhythm uses the real buttons: Space or left click = swing,
+	# right click = heavy, the spell button (side mouse button or Q) = spell.
+	var kind := ""
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_SPACE:
-		tap = true
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		tap = not panel.get_global_rect().has_point(event.position)
-	if tap:
+		kind = "swing"
+	elif event is InputEventMouseButton and event.pressed and not panel.get_global_rect().has_point(event.position):
+		kind = {MOUSE_BUTTON_LEFT: "swing", MOUSE_BUTTON_RIGHT: "heavy"}.get(event.button_index, "")
+	if kind == "" and event.is_pressed() and not event.is_echo() and InputMap.has_action("spell") and event.is_action("spell"):
+		kind = "spell"
+	if kind != "":
 		get_viewport().set_input_as_handled()
-		record_tap(Time.get_ticks_msec() / 1000.0)
+		if _tapping:
+			take_tap(Time.get_ticks_msec() / 1000.0)
+		else:
+			record_tap(Time.get_ticks_msec() / 1000.0, kind)
 
 
 ## One tap of the rhythm (seconds, any clock). Tests call this directly.
-func record_tap(now: float) -> void:
+func record_tap(now: float, kind := "swing") -> void:
 	_taps.append(now)
+	_tap_types.append(kind)
 	_last_tap = now
 	status.text = "%d hit%s…" % [_taps.size(), "" if _taps.size() == 1 else "s"]
+	_record.text = "Recording… %d hit%s" % [_taps.size(), "" if _taps.size() == 1 else "s"]
+	status.text += "  " + " ".join(_tap_types.map(func(t): return {"swing": "swing", "heavy": "HEAVY", "spell": "SPELL"}[t]))
 
 
-func _process(_delta: float) -> void:
-	if recording and not _taps.is_empty() and Time.get_ticks_msec() / 1000.0 - _last_tap > TAP_TIMEOUT:
+func _process(delta: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if recording and not _taps.is_empty() and now - _last_tap > TAP_TIMEOUT:
 		finish_recording()
+	if _tapping and now - _take_start > ComboPose.length_of(combos[current]) + 0.8:
+		finish_take()
+	_flash.color.a = maxf(_flash.color.a - delta * 3.0, 0.0)
+	var settler := _settler() if visible else null
+	if settler and settler.combo and settler.combo.playing:
+		var t: float = settler.combo.time
+		for b: Dictionary in _beats_of():
+			if bool(b.hit) and _last_play_time < float(b.at) and t >= float(b.at):
+				_flash.color.a = 0.18
+				_tick.play()
+		_last_play_time = t
+		timeline.set_playhead(t)
+	elif timeline.playhead >= 0.0:
+		_last_play_time = -1.0
+		timeline.set_playhead(-1.0)
+
+
+## "Tap it": the combo plays from the press, so each click lands where you
+## want that hit. When it ends, the hits move to the clicks and it plays back.
+func _toggle_take() -> void:
+	if _tapping:
+		finish_take()
+		return
+	start_take(Time.get_ticks_msec() / 1000.0)
+
+
+func start_take(now: float) -> void:
+	_tapping = true
+	_taps.clear()
+	_take.text = "Stop"
+	_take_start = now
+	status.text = "Click (or press Space) where each hit should land."
+	_play(1.0)
+
+
+func take_tap(now: float) -> void:
+	_taps.append(now)
+	_last_tap = now
+	status.text = "%d tap%s…" % [_taps.size(), "" if _taps.size() == 1 else "s"]
+
+
+func finish_take() -> void:
+	_tapping = false
+	_take.text = "Tap it"
+	if _taps.is_empty():
+		status.text = "No clicks that time. Press Tap it and click while it plays."
+		return
+	var times := []
+	for tap in _taps:
+		times.append(snappedf(maxf(tap - _take_start, 0.02), 0.01))
+	_taps.clear()
+	apply_times(times)
+	status.text = "Hits moved to your clicks. Watch it, tap again if it's off, Save when it feels good."
+	_play(1.0)
+
+
+## Put the hits at these times (in order). Extra clicks add hits.
+func apply_times(times: Array) -> void:
+	var beats := _beats_of()
+	var hits := []
+	for i in beats.size():
+		if bool(beats[i].hit):
+			hits.append(i)
+	for i in times.size():
+		if i < hits.size():
+			beats[hits[i]].at = times[i]
+		else:
+			var b: Dictionary = ComboPose.new_beat(times[i])
+			b.pose = (beats[-1].pose as Dictionary).duplicate()
+			beats.append(b)
+	beats.sort_custom(func(a, b): return float(a.at) < float(b.at))
+	_refresh()
+
+
+func _drag_beat(index: int, at: float) -> void:
+	var beats := _beats_of()
+	if index < 0 or index >= beats.size():
+		return
+	beat = index
+	beats[index].at = at
+	_resort()
+	timeline._drag_index = beat
+	_refresh()
+
+
+func _set_timing(field: String, value: float) -> void:
+	combos[current][field] = snappedf(value, 0.01)
+	_refresh()
+
+
+## A short wooden tick for each hit during Play, made here so it needs no file.
+static func _tick_sound() -> AudioStreamWAV:
+	var rate := 22050
+	var data := PackedByteArray()
+	var frames := int(rate * 0.05)
+	data.resize(frames * 2)
+	for i in frames:
+		var t := float(i) / rate
+		var v := sin(TAU * 1250.0 * t) * exp(-t * 90.0) + sin(TAU * 420.0 * t) * exp(-t * 60.0) * 0.6
+		data.encode_s16(i * 2, int(clampf(v * 0.6, -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = data
+	return wav
 
 
 ## Turn the taps into beats. Existing poses are kept in order; new hits copy
 ## the last pose so there's always something to start from.
 func finish_recording() -> void:
 	recording = false
-	_record.text = "Record rhythm"
+	_record.text = "Got %d hit%s! Record again" % [_taps.size(), "" if _taps.size() == 1 else "s"] if not _taps.is_empty() else "Record rhythm"
 	if _taps.is_empty():
 		return
 	var beats := _beats_of()
@@ -342,11 +494,15 @@ func finish_recording() -> void:
 		if i >= beats.size() and not out.is_empty():
 			b.pose = (out[-1].pose as Dictionary).duplicate()
 		b.at = snappedf(LEAD + _taps[i] - _taps[0], 0.01)
+		if i < _tap_types.size():
+			b.type = _tap_types[i]
+			b.hit = true
 		out.append(b)
 	combos[current].beats = out
 	beat = 0
-	status.text = "Got %d hits. Now pose each one." % out.size()
+	status.text = "Got %d hits: %s. Play to feel it, Save when it's right (posing is optional)." % [out.size(), ", ".join(out.map(func(x): return str(x.type)))]
 	_taps.clear()
+	_tap_types.clear()
 	_refresh()
 
 
@@ -373,7 +529,48 @@ func _hold_beat() -> void:
 
 func save_now() -> void:
 	var path := ComboPose.save_all(combos)
-	status.text = "Saved %d combos. Tell Claude when you're happy with them." % combos.size() if path != "" else "Couldn't save."
+	var timing := save_timing(combos[current])
+	SwordPlay.reload() # new timing is live on the buttons right away
+	status.text = "Saved %d combos and the timing for Chat. Tell Claude when you're happy with them." % combos.size() if path != "" and timing != "" else "Couldn't save."
+
+
+## The hand-off for Chat: hit times, gaps, cancel point and recovery,
+## plus a picture of the timeline (on Nick's PC: %APPDATA%/Godot/app_userdata/
+## Hazelett Village/combo_timing/).
+func save_timing(item: Dictionary) -> String:
+	DirAccess.make_dir_recursive_absolute(TIMING_DIR)
+	var safe := str(item.name).to_lower().replace(" ", "_").validate_filename()
+	var hits := []
+	var gaps := []
+	var previous := -1.0
+	for b: Dictionary in item.beats:
+		if bool(b.hit):
+			hits.append({"at": float(b.at), "type": b.type})
+			if previous >= 0.0:
+				gaps.append(snappedf(float(b.at) - previous, 0.01))
+			previous = float(b.at)
+	var sheet := {
+		"combo": item.name,
+		"first_hit_after_press": float(item.beats[0].at) if not item.beats.is_empty() else 0.0,
+		"hits": hits,
+		"gaps_between_hits": gaps,
+		"cancel_after": Timeline.cancel_point(item),
+		"recover": float(item.get("recover", 0.45)),
+		"total": ComboPose.length_of(item),
+		"saved": Time.get_datetime_string_from_system(),
+	}
+	var path := TIMING_DIR.path_join(safe + ".json")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not file:
+		return ""
+	file.store_string(JSON.stringify(sheet, "\t"))
+	file.close()
+	if timeline.is_visible_in_tree() and DisplayServer.get_name() != "headless":
+		var shot := get_viewport().get_texture().get_image()
+		var area := Rect2i(timeline.get_global_rect())
+		if Rect2i(Vector2i.ZERO, shot.get_size()).encloses(area) and area.size.x > 0 and area.size.y > 0:
+			shot.get_region(area).save_png(TIMING_DIR.path_join(safe + ".png"))
+	return ProjectSettings.globalize_path(path)
 
 
 func _settler() -> Node:
