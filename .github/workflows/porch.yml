@@ -36,7 +36,7 @@ jobs:
           python3 tools/install_godotsteam.py
           godot --headless --path game --import > import.log 2>&1
           if grep -E '^\s*(SCRIPT ERROR|ERROR):' import.log; then exit 1; fi
-          xvfb-run -a -s "-screen 0 2160x1280x24" godot --display-driver x11 --rendering-method gl_compatibility \
+          timeout 240 xvfb-run -a -s "-screen 0 2160x1280x24" godot --display-driver x11 --rendering-method gl_compatibility \
             --audio-driver Dummy --resolution 1280x720 --path game res://tests/network/porch_capture.tscn \
             -- --instance=1 --session=porch 2>&1 | tee frames/capture.log
           grep -q 'PORCH views=10 errors=0' frames/capture.log

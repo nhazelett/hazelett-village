@@ -48,9 +48,9 @@ class Figure extends Button:
 	func _draw() -> void:
 		var ink := Art.CREAM if button_pressed else Art.INK
 		var h := float(shape.height)/184.
-		var shoulder := 6.9 + .021*shape.shoulders + .012*shape.build - .008*shape.frame
-		var waist := 4.7 + .014*shape.build + .028*shape.belly - .009*shape.frame
-		var hip := 4.9 + .013*shape.build + .018*shape.frame
+		var shoulder: float = 6.9 + .021*shape.shoulders + .012*shape.build - .008*shape.frame
+		var waist: float = 4.7 + .014*shape.build + .028*shape.belly - .009*shape.frame
+		var hip: float = 4.9 + .013*shape.build + .018*shape.frame
 		draw_set_transform(Vector2(size.x*.5,size.y-5),0,Vector2(1,h))
 		draw_circle(Vector2(0,-38),3.8,ink)
 		draw_rect(Rect2(-1.9,-36,3.8,5),ink)

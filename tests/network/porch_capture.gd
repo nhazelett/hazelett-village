@@ -56,7 +56,7 @@ func run() -> void:
 	for resolution in [Vector2i(1280,720), Vector2i(1920,1080)]:
 		get_window().size = resolution
 		await frames(5)
-		check(get_viewport().get_texture().get_size()==resolution,"Wrong window size")
+		check(Vector2i(get_viewport().get_texture().get_size())==resolution,"Wrong window size")
 		for key: String in Look.Body.LINEUP:
 			var look: Dictionary = Look.Body.LINEUP[key].duplicate()
 			look.merge({"hair":"hair_braid","hair_color":2,"skin":3,"face":3,"eyes":2})
