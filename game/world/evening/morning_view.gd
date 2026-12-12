@@ -24,10 +24,35 @@ var _dog_clip := ""
 var _survey_key := ""
 var _bench: Node3D
 var _seat_edge := Vector3.ZERO
+var _last_clock := -INF
+# Hale's 1.8 m rig: planted toes travel about .82 m/s in the shared Walk.
+const WALK_SPEED := .82
+const SAMPLE := .04
+
+# Hale's imported rest angles tip his boots up and point his chin at the sky.
+# A skeleton modifier runs after animation, gestures and additive breathing.
+# Godot restores the underlying pose each frame, so these offsets never stack.
+class HalePosture extends SkeletonModifier3D:
+	func _process_modification() -> void:
+		var rig := get_skeleton()
+		for joint: StringName in [&"LeftFoot", &"RightFoot", &"Head"]:
+			var bone := rig.find_bone(joint)
+			if bone < 0:
+				continue
+			var parent := rig.get_bone_parent(bone)
+			var axis := rig.get_bone_global_pose(parent).basis.orthonormalized().inverse() * Vector3.RIGHT
+			var pitch := deg_to_rad(19.0 if joint == &"Head" else 26.0)
+			var rotation := Quaternion(axis.normalized(), pitch) * rig.get_bone_pose_rotation(bone)
+			rig.set_bone_pose_rotation(bone, rotation.normalized())
+
 
 func _ready() -> void:
 	add_child(mayor)
 	mayor.setup("res://art/meshy/characters/mayor.glb",1.8)
+	mayor.skeleton.add_child(HalePosture.new())
+	for rest: StringName in [&"Idle", &"Sit"]:
+		mayor.animation.set_blend_time(rest, &"Walk", .20)
+		mayor.animation.set_blend_time(&"Walk", rest, .24)
 	mayor.add_child(ribbon)
 	for i in 12:
 		var a := TAU*i/6
@@ -101,50 +126,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	elif not acting and music.playing:
 		music.stop()
 	var landing := Vector2(park.x+.15,park.z-1.90)
-	var landing3 := Town.ground(landing)
-	var speaking := Town.ground(Town.MAYOR)
-	var heading := atan2(speaking.x-landing3.x,speaking.z-landing3.z)
-	var walking := acting and t>=2.3 and t<8
-	# One clip per frame: switching back and forth restarts the clip.
-	var clip: StringName = &"Walk" if walking else &"Idle"
-	mayor.rotation = Vector3.ZERO
-	if acting and t<2.3:
-		var f := clampf((t-.4)/1.9,0,1)
-		mayor.position = (park+Vector3(.13,.95,-.53)).lerp(landing3,f)+Vector3.UP*(sin(PI*f)*.38)
-		mayor.rotation.y = lerp_angle(2.7,heading,smoothstep(1.2,2.3,t))
-		mayor.rotation.z = lerpf(-1.25,0,f)+.37*sin(TAU*f)
-		if not _thumped and t>1:
-			_thumped = true
-			_sound()
-	elif walking:
-		var f := (t-2.3)/5.7
-		mayor.position = Town.ground(landing.lerp(Town.MAYOR,f))
-		mayor.rotation.y = heading
-	else:
-		var state := Town.mayor_state(town,clock)
-		var at: Vector2 = state.pos
-		mayor.position = Town.ground(at)
-		mayor.rotation.y = -.7
-		if state.seated and not acting:
-			# A16: his evening seat on the log bench by the fire.
-			clip = &"Sit"
-			mayor.rotation.y = float(state.yaw)
-			mayor.seat_y = _bench_top()
-		elif not acting and at.distance_to(Town.mayor_at(town,clock+.2))>.01:
-			var d := Town.mayor_at(town,clock+.2)-at
-			mayor.rotation.y = atan2(d.x,d.y)
-			clip = &"Walk"
-	var audience := face_target
-	var listener := get_tree().get_first_node_in_group("local_player") as Node3D
-	if acting and t >= 8.0 and listener:
-		audience = listener.global_position
-	if audience.is_finite() and clip == &"Idle":
-		var turn := atan2(audience.x-mayor.position.x,audience.z-mayor.position.z)
-		mayor.rotation.y = lerp_angle(heading,turn,smoothstep(8.0,8.6,t)) if acting else turn
-	if clip != &"Sit":
-		mayor.seat_y = NAN
-	mayor.set_meta("seated",clip == &"Sit")
-	mayor.play(clip)
+	_place_mayor(town, clock, acting, park, landing)
 	ribbon.visible = acting and t<8
 	scrapbook.visible = acting and t>=cues[4] and t<cues[6]
 	var dog: Dictionary = town.dog
@@ -215,6 +197,77 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 	if unveil and layout!=_survey_key:
 		_survey_key = layout
 		survey.refresh(town,NetTransport.registry,level_up and town.hearth.level>=2)
+
+
+## Presentation only. The scene clock and shared town data still own his exact position.
+func _place_mayor(town: Dictionary, clock: float, acting: bool, park: Vector3, landing: Vector2) -> void:
+	var t := maxf(0,clock-town.start)
+	var landing3 := Town.ground(landing)
+	var speaking := Town.ground(Town.MAYOR)
+	var heading := atan2(speaking.x-landing3.x,speaking.z-landing3.z)
+	var walking := acting and t>=2.3 and t<8
+	var speed := 0.0
+	var previous_yaw := mayor.rotation.y
+	# One clip per frame: switching back and forth restarts the clip.
+	var clip: StringName = &"Walk" if walking else &"Idle"
+	mayor.rotation = Vector3.ZERO
+	if acting and t<2.3:
+		var f := clampf((t-.4)/1.9,0,1)
+		mayor.position = (park+Vector3(.13,.95,-.53)).lerp(landing3,f)+Vector3.UP*(sin(PI*f)*.38)
+		mayor.rotation.y = lerp_angle(2.7,heading,smoothstep(1.2,2.3,t))
+		mayor.rotation.z = lerpf(-1.25,0,f)+.37*sin(TAU*f)
+		if not _thumped and t>1:
+			_thumped = true
+			_sound()
+	elif walking:
+		var f := (t-2.3)/5.7
+		speed = landing.distance_to(Town.MAYOR) / 5.7
+		mayor.position = Town.ground(landing.lerp(Town.MAYOR,f))
+		mayor.rotation.y = heading
+	else:
+		var state := Town.mayor_state(town,clock)
+		var at: Vector2 = state.pos
+		mayor.position = Town.ground(at)
+		mayor.rotation.y = -.7
+		if state.seated and not acting:
+			# A16: his evening seat on the log bench by the fire.
+			clip = &"Sit"
+			mayor.rotation.y = float(state.yaw)
+			mayor.seat_y = _bench_top()
+		elif not acting:
+			# A short sample follows his real route, including bends near the fire.
+			# Ignore discontinuities such as the first transition to his night seat.
+			var d := Town.mayor_at(town, clock + SAMPLE) - at
+			speed = d.length() / SAMPLE
+			if speed > .025 and speed < 3.0:
+				mayor.rotation.y = atan2(d.x,d.y)
+				clip = &"Walk"
+			elif not face_target.is_finite():
+				# Begin facing the next stop while the feet are still at rest.
+				var ahead := Town.mayor_at(town, clock + .4) - at
+				if ahead.length() > .01 and ahead.length() < 1.2:
+					mayor.rotation.y = atan2(ahead.x, ahead.y)
+	var audience := face_target
+	var listener := get_tree().get_first_node_in_group("local_player") as Node3D
+	if acting and t >= 8.0 and listener:
+		audience = listener.global_position
+	if audience.is_finite() and clip == &"Idle":
+		var turn := atan2(audience.x-mayor.position.x,audience.z-mayor.position.z)
+		mayor.rotation.y = turn
+	var dt := clock - _last_clock
+	_last_clock = clock
+	if acting and t >= 8.0:
+		mayor.rotation.y = lerp_angle(heading, mayor.rotation.y, smoothstep(8.0, 8.6, t))
+	elif not acting and clip != &"Sit" and dt >= 0.0 and dt < .5:
+		# Blend the shortest turn, independent of frame rate. Snap on reload/seek.
+		var eased := lerp_angle(previous_yaw, mayor.rotation.y, 1.0 - exp(-9.0 * dt))
+		mayor.rotation.y = rotate_toward(previous_yaw, eased, deg_to_rad(270.0) * dt)
+	if clip != &"Sit":
+		mayor.seat_y = NAN
+	mayor.set_meta("seated",clip == &"Sit")
+	mayor.unfocused = not acting and not audience.is_finite()
+	mayor.animation.speed_scale = clampf(speed / WALK_SPEED, .18, 2.1) if clip == &"Walk" else 1.0
+	mayor.play(clip)
 
 
 ## The Mayor's log bench (Hearth decor "bench_e"): its real top, so he sits on
