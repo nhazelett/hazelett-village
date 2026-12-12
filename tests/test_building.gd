@@ -94,6 +94,8 @@ func test_saved_open_door_and_floating_upper_floor_refund_after_restart() -> voi
 	var folder := ProjectSettings.globalize_path("user://build-%d"%Time.get_ticks_usec())
 	var store := Store.new(folder)
 	assert_true(store.open_world())
+	# Retain the original saved coordinates to exercise exact JSON round trips.
+	origin = Vector3(38,0,10)
 	var floor_plan := Rules.snap("floor", origin, 0, {})
 	var floor_record := placed(floor_plan,"lower")
 	var frame := placed(Rules.snap("doorway", origin + Vector3.BACK, 0, floor_record),"frame")

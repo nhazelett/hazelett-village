@@ -102,13 +102,13 @@ func test_support_styles_shared_sockets_and_place_reclaim_reload() -> void:
 	assert_eq(Supports.layout(b,world),{})
 
 func test_run_magnet_height_cost_and_plumb_posts() -> void:
-	var at := Vector2(32,16)
+	var at := Vector2(-50,32)
 	var plans := Fence.plans(at,at+Vector2(5,0),world,false)
 	assert_eq(plans.size(),3)
 	var gather := Gather.new()
 	gather.stockpile = {"wood":2,"stone":0}
-	assert_eq(Fence.check(plans,world,gather,Vector3(32,1,19),[],"local-1"),"Need more wood")
-	var high := fields(31,4,16,"gate")
+	assert_eq(Fence.check(plans,world,gather,Vector3(-50,1,35),[],"local-1"),"Need more wood")
+	var high := fields(-51,4,32,"gate")
 	row("high",{"op":"add","fields":high})
 	assert_eq(Fence.snap(at+Vector2(.72,0),world,false),at)
 	for i in plans.size():
