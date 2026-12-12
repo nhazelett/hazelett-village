@@ -6,7 +6,8 @@ on:
       - 'game/studies/market/**'
       - 'tests/market/**'
       - 'windows/Market Walk.bat'
-      - 'game/world/session_ui.gd'
+      - 'game/launch.*'
+      - 'game/project.godot'
       - '.github/workflows/market-walk.yml'
 
 permissions:

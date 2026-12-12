@@ -46,12 +46,6 @@ func _ready() -> void:
 	add_child(combo_studio)
 	combo_studio.visibility_changed_by_user.connect(func(_open): _update_mouse())
 	_setup_front()
-	# Attach controls first so the scene owns their child nodes on disposal.
-	# Only the walk launcher exits here, before any world or session is bound.
-	if "--market-walk" in OS.get_cmdline_user_args():
-		process_mode = Node.PROCESS_MODE_DISABLED
-		get_tree().change_scene_to_file.call_deferred("res://studies/market/walk.tscn")
-		return
 	get_tree().auto_accept_quit = false
 	%Version.text = SessionLog.build_label
 	_slot = SessionLog.arguments.instance
