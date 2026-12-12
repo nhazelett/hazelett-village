@@ -20,3 +20,12 @@ Night one (Bramble alone): first_embers_banjo loops. After the wagon: two_old_fr
 | into_the_whisperwood_d.ogg | Into the Whisperwood II, take D | d3907494-3744-4786-ab35-e92d6a826373 | 6/8, 78 bpm |
 
 Whisperwood shuffles these (`whisperwood.json` music.streams): every track once per round, never the same twice in a row, a 6-16 s quiet rest between, 2 s fade when you leave. Nick approved all four (2026-12-12). Converted from WAV with a 1.5 s fade in, 4 s fade out, loudness -18 LUFS, Vorbis q5. Add a track = drop the .ogg here and list it.
+
+## Daytime valley music
+
+| File | Song | Suno id |
+| --- | --- | --- |
+| morning_over_hazelett.ogg | Morning Over Hazelett, take A | dc8e8b01-ac75-45bd-946b-ad03d45c97da |
+| morning_over_hazelett_b.ogg | Morning Over Hazelett, take B | 5093ae61-17a2-466e-9908-a4c72bd900fa |
+
+`game/world/sky/day_music.gd` + `game/world/data/valley_music.json`: plays only by day after the Mayor's morning, softly (-9 dB under the band, -20 LUFS files), shuffled with 20-45 s quiet gaps, no new song late in the day, 7 s fade out at dusk before the band gathers, first song a few seconds after dawn, dips 10 dB while someone talks or a scene plays, silent inside Whisperwood.

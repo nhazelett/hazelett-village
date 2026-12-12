@@ -1,0 +1,12 @@
+{
+ "_note": "Daytime music for the home valley (Nick 2026-12-12). Quiet by design: under the world, never on top of it. Night belongs to the band at the Hearth.",
+ "streams": ["res://audio/music/morning_over_hazelett.ogg", "res://audio/music/morning_over_hazelett_b.ogg"],
+ "volume_db": -9.0,
+ "duck_db": -10.0,
+ "gap": [20, 45],
+ "first_delay": 4.0,
+ "fade_in": 3.0,
+ "fade_out": 7.0,
+ "night_off": 0.12,
+ "latest_start": 0.78
+}
