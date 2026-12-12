@@ -108,11 +108,14 @@ def run(family):
     assert state["night"] and state["song"] == "two_old_friends", state
     catalog(family, ["hearth-song"])
     print(f"Family duet captured at {state['offset']:.2f}s. No daytime or solo capture.", flush=True)
+    wait_for(family, lambda v: all(guest["fireflies"] for guest in v))
+    # A player who clicks Keep on hearing the cue must not get a duplicate.
     observe(family, seat=2)
-    ids = ["hearth-song", "manual-1"]
+    wait_for(family, lambda v: "still gathering" in v[1]["message"])
+    ids = ["hearth-song"]
     rows = catalog(family, ids)
     assert any(row["recording"] for row in rows), rows
-    partial = watch(family, 3, "manual-1")
+    partial = watch(family, 3, "hearth-song")
     assert partial["moved"] > 5, partial
     assert sorted(partial["names"]) == ["Juniper", "Moss", "Rowan"], partial
     assert sorted(partial["heights"]) == [163, 178, 190], partial
@@ -126,7 +129,7 @@ def run(family):
     family.step("edit_card", seat=4, label="Ash", shade=4, look={"height": 186})
     gather_at_fire(family)
     watch(family, 4, "hearth-song")
-    # Stop before the manual post-roll expires. The host must finalize it.
+    # Stop before the duet post-roll expires. The host must finalize it.
     assert any(row["recording"] for row in catalog(family, ids))
     family.stop()
 
@@ -139,29 +142,27 @@ def run(family):
     gather_at_fire(family)
     assert observe(family)[0]["world"] == state["world"]
     memories = [watch(family, 1, "hearth-song")]
-    next_request = observe(family)[0]["clock"] + .5
     memories.extend(watch(family, seat, "hearth-song") for seat in (2, 3, 4))
     assert len({m["digest"] for m in memories}) == 1, memories
-    wait_for(family, lambda v: v[0]["clock"] >= next_request)
-    assert watch(family, 1, "manual-1")["frames"] > partial["frames"]
+    assert memories[0]["frames"] > partial["frames"]
 
     # Exercise a complete minute through the production host clock, including a
-    # second group near the fire, a second manual slot and a simultaneous Keep.
+    # second group near the fire, a deliberate save and a simultaneous Keep.
     start = observe(family)[0]["clock"]
     family.step("move", targets={"local-1": [-2.1, -3.1], "local-2": [-.72, -2.8],
                                  "local-3": [.72, -2.9], "local-4": [2.1, -3.1]})
     wait_for(family, lambda v: v[0]["clock"] >= start + 30, timeout=90)
     observe(family, seat=4)
-    ids.append("manual-2")
+    ids.append("manual-1")
     catalog(family, ids)
     observe(family, seat=3)
     wait_for(family, lambda v: "still gathering" in v[2]["message"])
     wait_for(family, lambda v: not any(c["recording"] for c in v[0]["catalog"]), timeout=90)
     rows = catalog(family, ids)
-    full = next(c for c in rows if c["id"] == "manual-2")
+    full = next(c for c in rows if c["id"] == "manual-1")
     assert 29.8 <= full["moment"] <= 30.01 and 59.8 <= full["duration"] <= 60.01, full
     # Open the actual viewer in a guest process while everyone else plays.
-    observe(family, seat=4, viewer="manual-2")
+    observe(family, seat=4, viewer="manual-1")
     views = wait_for(family, lambda v: v[3]["watching"])
     assert all(v["cast_visible"] and v["controls"] and not v["watching"] for v in views[:3]), views
     assert not views[3]["cast_visible"] and not views[3]["controls"], views[3]
@@ -182,7 +183,7 @@ def run(family):
     assert song["details"]["seconds"] >= 8 and song["details"]["night_left"] > 0, song
     for verb in ("memory_marked", "memory_saved"):
         assert sorted(e["target"] for e in events if e["verb"] == verb) == ids
-    assert sum(e["verb"] == "memory_opened" for e in events) == 8
+    assert sum(e["verb"] == "memory_opened" for e in events) == 7
     assert sum(e["verb"] == "memory_favorite" for e in events) == 1
     print("PASS Smoke Memories: guest capture, late join, interrupted tail, identical four-player "
           "playback data and no repeated mission or rewards", flush=True)

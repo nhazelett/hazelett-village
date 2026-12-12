@@ -248,7 +248,7 @@ func _changed() -> void:
 
 
 func _keep() -> void:
-	if not _pending.is_empty():
+	if not _pending.is_empty() or NetTransport.memories.recording():
 		return
 	_note.text = "The fire will remember the next 30 seconds, too."
 	NetTransport.memories.keep()
@@ -256,13 +256,15 @@ func _keep() -> void:
 
 func _notice(words: String) -> void:
 	_pending = ""
-	_keep_button.disabled = false
+	_keep_button.disabled = NetTransport.memories.recording()
 	_note.text = words
 
 
 func _refresh() -> void:
 	_folder_button.visible = DirAccess.dir_exists_absolute(POSTCARDS)
-	_keep_button.disabled = not _pending.is_empty()
+	var busy: bool = NetTransport.memories.recording()
+	_keep_button.disabled = busy or not _pending.is_empty()
+	_keep_button.text = "Recording this moment…" if busy else "Keep this moment"
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()

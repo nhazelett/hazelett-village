@@ -143,7 +143,14 @@ func _collect(closing: bool) -> void:
 		_update_card(job.clip, card, false, not closing)
 
 
+func recording() -> bool:
+	return catalog.any(func(card): return card.recording)
+
+
 func _listen(now: float) -> void:
+	if recording():
+		_listening.listening(now, -1, [])
+		return
 	var town: Dictionary = net.evening.data.town
 	var flags: Dictionary = net.evening.data.flags
 	if not town.get("welcomed", false) or not Morning.night(town, now) or not flags.get("clem_present", false):
@@ -315,8 +322,8 @@ func _request(peer: int, id: String) -> void:
 		return
 	var actor: String = net._bodies[peer].stable_id
 	if id.is_empty():
-		if _now() < _keep_at:
-			_tell(peer, "The fire is still gathering that moment.")
+		if recording() or _now() < _keep_at:
+			_tell(peer, "The fire is still gathering that moment. It’s already in the album.")
 			return
 		for slot in range(1, MANUAL_SLOTS + 1):
 			var key := "manual-%d" % slot

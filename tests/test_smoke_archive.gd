@@ -3,6 +3,15 @@ extends GutTest
 const Archive = preload("res://memories/smoke_archive.gd")
 const Recorder = preload("res://memories/smoke_recorder.gd")
 const STAMP := "2026-12-12T12:00:00Z"
+const Session = preload("res://memories/smoke_session.gd")
+const Events = preload("res://persistence/event_log.gd")
+
+
+class Guest extends Node:
+	var stable_id := "local-1"
+	var player_name := "Ada"
+
+
 var _world: String
 var _archive: Archive
 
@@ -133,6 +142,46 @@ func test_bad_checksum_truncation_and_future_version_leave_other_cards_readable(
 		var cards := _archive.cards()
 		assert_eq(cards.size(), 1)
 		assert_eq(cards[0].id, "cabin")
+
+
+# Future producers are fixtures here. Exercise the real host event log, not
+# just the rules table, so a new producer cannot silently flood a saved album.
+func test_firsts_use_the_host_log_and_stay_unique_across_world_reopen() -> void:
+	var events := Events.new()
+	assert_eq(DirAccess.make_dir_recursive_absolute(_world), OK)
+	assert_eq(events.open(_world.path_join("events.jsonl")), OK)
+	var world := {"directory":_world, "created_at":STAMP, "events":events}
+	var host := Session.new()
+	var guest := Guest.new()
+	host.net = {"_world":world, "_bodies":{1:guest}, "_motion":{}, "_links":{}, "gathering":{"play_seconds":10.0}}
+	for pass_index in 2:
+		host.start(world)
+		# A participant is present and has been sampled on the host clock.
+		host._recorder.sample(10.0, {"local-1":[1.0, .9, .0, .0, "Idle", .0, ""]},
+			{"local-1":{"name":guest.player_name, "color":"8634cc", "look":{}}})
+		var pos := [1.0, .9, .0]
+		events.append("local-1", "mission_completed", "embers", pos, {})
+		events.append("local-1", "gear_equipped", "sword", pos, {"pick":{"whole":100}})
+		assert_eq(host.catalog.size(), 0 if pass_index == 0 else 7)
+		for copy in 2:
+			events.append("local-1", "boss_defeated", "old_stump", pos, {})
+			events.append("local-1", "weapon_found", "first_light", pos, {"rarity":"rare"})
+			events.append("local-1", "profession_awarded", "smith" if copy else "farmer", pos, {})
+			events.append("local-1", "magic_awakened", "light", pos, {})
+			for subject in ["sky_whales", "glowing_deer", "firefly_swarm"]:
+				events.append("local-1", "wonder_witnessed", subject, pos, {})
+		assert_eq(host.catalog.size(), 7)
+		host.finish()
+		guest.player_name = "Renamed"
+	assert_eq(_archive.cards().size(), 7)
+	for card: Dictionary in _archive.cards():
+		var clip := Archive.decode(_archive.read(card.id))
+		assert_false(clip.is_empty())
+		assert_false(JSON.stringify(clip).contains("local-1"))
+		assert_false(card.title.contains("Renamed"))
+	host.free()
+	guest.free()
+	events.close()
 
 
 func test_only_known_moments_and_canonical_manual_numbers_reach_disk() -> void:

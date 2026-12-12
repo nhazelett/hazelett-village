@@ -50,11 +50,6 @@ func shot(id: String) -> void:
 	await frames(4)
 	var image := get_viewport().get_texture().get_image()
 	check(image.save_png(folder.path_join(id + ".png")) == OK, "Save " + id)
-	if id in ["song-bloom", "Hearth-album"]:
-		image.resize(960, 540, Image.INTERPOLATE_LANCZOS)
-		var preview := Marshalls.raw_to_base64(image.save_jpg_to_buffer(.87))
-		for i in range(0, preview.length(), 4000):
-			print("PREVIEW ", id, " ", preview.substr(i,4000))
 
 
 func run() -> void:
@@ -84,7 +79,7 @@ func run() -> void:
 	var original_layers := rack_label.layers
 	var live_banjo: AudioStreamPlayer3D = session.evening_view.band.players.bramble
 	var volume := live_banjo.volume_db
-	for id in ["manual-1", "manual-2", "hearth-song"]:
+	for id in ["hearth-song", "manual-1"]:
 		var ids: Array = NetTransport.memories.catalog.map(func(card): return card.id)
 		click("Watch", ids.find(id))
 		if not album.stage:
@@ -103,7 +98,7 @@ func run() -> void:
 		check(is_equal_approx(album.elapsed, moment), "Seek to milestone")
 		await shot(id)
 		check(is_equal_approx(album.elapsed, moment), "Paused while rendered")
-		if id == "manual-1":
+		if id == "hearth-song":
 			var in_frame := 0
 			var camera: Camera3D = album.stage.camera
 			for echo: Node3D in album.stage.echoes.values():
@@ -120,7 +115,8 @@ func run() -> void:
 			click("Moment")
 			album._jump(album.clip.duration - .2)
 			await shot("late-arrival")
-		if id == "hearth-song":
+			click("Moment")
+			await frames(2)
 			var duet = album.stage.duet
 			check(duet != null and duet.visible and duet.musicians.size() == 2, "Both musicians by the fire")
 			check(live_banjo.volume_db < -60.0, "Only one local performance")
@@ -135,7 +131,7 @@ func run() -> void:
 			await shot("song-bloom")
 			check(is_equal_approx(duet.band.song_time, cue + delta), "Song follows seek")
 			check(album.stage._lights.multimesh.visible_instance_count > 0, "Fireflies return with the song")
-		if id == "manual-2":
+		if id == "manual-1":
 			click("Postcard")
 			await frames(3)
 			var pictures := DirAccess.get_files_at("user://Memories")

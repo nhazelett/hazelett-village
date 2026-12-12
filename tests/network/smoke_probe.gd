@@ -79,6 +79,7 @@ func run(command: Dictionary, seat: int) -> Dictionary:
 	var state := {"catalog":memories.catalog, "received":received, "message":message,
 		"players":NetTransport._bodies.size(), "watching":album.stage != null, "controls":body.controls_enabled,
 		"cast_visible":session.get_node("World/Players").visible}
+	state.fireflies = is_instance_valid(album._fireflies) and album._fireflies.visible and album._fireflies.multimesh.visible_instance_count > 0
 	if album.stage:
 		state.saved_names = album.clip.people.values().map(func(person): return person.name)
 		state.live_names = NetTransport._bodies.values().map(func(person): return person.player_name)
