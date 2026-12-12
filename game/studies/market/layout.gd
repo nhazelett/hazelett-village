@@ -1,5 +1,5 @@
 extends Node3D
-## Disposable geometry. No changes to Ground vertices or the production registry.
+## Disposable geometry. The terrain pins only apply during the preview mesh build.
 const Ground = preload("res://world/ground.gd")
 const Town = preload("res://world/evening/village_morning.gd")
 const ZoneView = preload("res://world/zone_view.gd")
@@ -99,7 +99,7 @@ func _fire() -> void:
 		sparks.append(tongue)
 	# A softly fading ember glow also reads on the compatibility renderer.
 	var plane := QuadMesh.new()
-	plane.size = Vector2(12,12)
+	plane.size = Vector2(16,16)
 	var glow := StandardMaterial3D.new()
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -123,7 +123,7 @@ func _fire() -> void:
 
 func dusk(night: bool) -> void:
 	halo.visible = night
-	hearth_light.light_energy = 8.0 if night else 1.0
+	hearth_light.light_energy = 12.0 if night else 1.0
 
 func _process(delta: float) -> void:
 	fire_time += delta
@@ -190,11 +190,11 @@ func _house(p: Vector2, facing: float, which: int, kind: String) -> void:
 	lots.append(area)
 	site.name = kind+str(which)
 	site.rotation.y = facing
-	site.position = Town.ground(p)
+	site.position = walk_point(p)
 	district.add_child(site)
 	# Local piers carry each stand-in across uneven ground, without grading.
 	for corner: Vector2 in [area.position,area.end,Vector2(area.end.x,area.position.y),Vector2(area.position.x,area.end.y)]:
-		site.position.y = maxf(site.position.y,Town.ground(corner).y)
+		site.position.y = maxf(site.position.y,walk_point(corner).y)
 	_solid(site,Vector3(0,h*.5-2,0),Vector3(wide,h+4,depth),"806752")
 	_block(site,Vector3(0,h*.5+.25,0),Vector3(wide+.1,h-.5,depth+.1),"e1b37a")
 	for side in [-1,1]:
@@ -331,8 +331,8 @@ func _path(points: Array) -> void:
 				continue
 			for strip in 6:
 				var offset := side*((strip-2.5)*.4)
-				var start := Town.ground(a.lerp(b,float(j)/steps)+offset)
-				var end := Town.ground(a.lerp(b,float(j+1)/steps)+offset)
+				var start := walk_point(a.lerp(b,float(j)/steps)+offset)
+				var end := walk_point(a.lerp(b,float(j+1)/steps)+offset)
 				var fill := _block(district,(start+end)*.5-Vector3.UP*.14,Vector3(.41,.33,start.distance_to(end)+.03),"996f47" if strip%2 else "a87950")
 				fill.look_at(end-Vector3.UP*.14)
 
@@ -372,15 +372,18 @@ func unveil() -> bool:
 	for i in 5:
 		var z := 80.0+i*1.6
 		var y := -.2+(i+1)*.68
-		_block(district,Vector3(-2,y-.40,z+.8),Vector3(4,.80,1.6),"967353")
+		_block(district,Vector3(-2,y-1.65,z+.8),Vector3(4,3.30,1.6),"967353")
 		_block(district,Vector3(-2,y-.08,z),Vector3(4.04,.16,.18),"573a29")
+	for pier in 9:
+		var deck_y := -.2+3.4*(pier+.5)/9
+		_block(district,Vector3(3,deck_y-1.23,71+2*pier),Vector3(2.88,1.96,2),"725036")
 	var ramp := _block(district,Vector3(3,1.46,79),Vector3(3,.14,18.33),"af8863")
 	ramp.rotation.x = -atan(3.4/18.0)
 	for i in SHOPS.size():
 		_house(SHOPS[i],-signf(SHOPS[i].x)*PI/2,i,"Shop")
 	_house(Vector2(0,124),PI,0,"Hall")
-	_solid(district,Town.ground(Vector2(7,71))+Vector3.UP*1.32,Vector3(2.1,2.64,.45),"714731")
-	_block(district,Town.ground(Vector2(7,71))+Vector3.UP*1.53,Vector3(1.6,1.28,.47),"f4db9d")
+	_solid(district,walk_point(Vector2(7,71))+Vector3.UP*1.32,Vector3(2.1,2.64,.45),"714731")
+	_block(district,walk_point(Vector2(7,71))+Vector3.UP*1.53,Vector3(1.6,1.28,.47),"f4db9d")
 	for z: float in [15,24,31,37,43,49,55,61,67,74,82,89,97,103,112]:
 		var side := 1.0 if lamps.size()%2 else -1.0
 		if z==24 or z==15:
