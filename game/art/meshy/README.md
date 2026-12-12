@@ -290,3 +290,6 @@ Both Mossback looks were re-rigged with Meshy's quadruped rig and given library 
 | --- | --- | --- |
 | creatures/mossback.glb | 01a26705-d09d-75b3-bfb6-dd0e1dcc62ff | Idle 1253, Walk 1259, Run 1257, Attack 1196 (quick lunge), AttackHeavy 1192 (big pounce slam), Die 1250, Alert 1249 |
 | creatures/mossback_bare.glb | 01a26705-d41b-7138-8675-d1895abca95c | same |
+
+## Beast-folk prototypes (bear fit study, 2026-12-12)
+- `wear/beast_bear_head.glb`, `wear/beast_bear_antlers.glb`, `wear/beast_bear_ruff.glb`: antlered bear head replacement, detachable antlers and neck ruff, from the center figure of docs/characters/beast-folk/antlered-bear.png. Fits and Meshy ids in `wear/beast_prototypes.json` (kept out of wear.json so the live picker ignores them). Fit sheet `wear/fit_bear.jpg`.
