@@ -64,6 +64,7 @@ var _extra_step := 0.0
 var _parry_pose_until := 0.0
 var _move_serial := 0
 var _travel_last := Vector3.ZERO
+var _travel_time := 0.0
 var _ctrl_clean := false
 var _shift_at := -INF
 var _shift_clean := false
@@ -561,6 +562,7 @@ func _start_move(move: String, heading: Vector3) -> void:
 		_extra_step = clampf(gap, 0.0, Feel.number("combat_flow", "assist", 0.45))
 	_move_serial += 1
 	_travel_last = Vector3.ZERO
+	_travel_time = 0.0
 	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + sword.length, sword.weapon)
 	if sword.combo.has("swing"):
 		$Settler.play_weapon_swing(str(sword.combo.swing), sword.length)
@@ -593,8 +595,9 @@ func _walk_travel(delta: float) -> void:
 	var combo: ComboPose = $Settler.combo
 	if not combo or delta <= 0.0:
 		return
-	var travel := combo.travel
-	if sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword"):
+	var light := sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword")
+	var travel: Vector3
+	if light:
 		# Walk up to the contact frame before the next physics tick can chain.
 		var elapsed := maxf(0.0, _clock - sword.started + delta)
 		var pose := ComboPose.sample(sword.combo, elapsed)
@@ -603,8 +606,18 @@ func _walk_travel(delta: float) -> void:
 			if beat.hit:
 				travel.z = maxf(_travel_last.z, float(pose.forward) + _extra_step * clampf(elapsed / maxf(float(beat.at), 0.001), 0.0, 1.0))
 				break
+	else:
+		# Counters, spells and other authored steps used the last rendered
+		# pose. At 30 fps that gave two physics ticks the same position.
+		# Keep the 60 Hz cadence, including the first tick at time zero.
+		var pose := ComboPose.sample(sword.combo, _travel_time)
+		travel = Vector3(float(pose.side), 0.0, float(pose.forward))
+		# A landed beat shifts started forward. Hold the current sample
+		# until the move clock catches up, even on a reversing step.
+		if _clock - sword.started >= _travel_time - 0.000001:
+			_travel_time += delta
 	var advance := travel - _travel_last
-	if lock.locked() and sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword"):
+	if lock.locked() and light:
 		var height := float(lock.target.call("contact_y")) if lock.target.has_method("contact_y") else INF
 		combo.track_focus(height, delta)
 		# Consume the authored travel even if the foe is already at our feet.

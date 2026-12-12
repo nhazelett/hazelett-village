@@ -494,3 +494,26 @@ func test_finisher_rotates_about_the_shifted_hips() -> void:
 		centres.append(sk.global_transform * sk.get_bone_global_pose(hips).origin)
 	assert_lt(centres[0].distance_to(centres[1]), 0.001)
 	assert_lt(centres[0].distance_to(centres[2]), 0.001)
+
+
+func test_counter_and_spell_steps_continue_between_renders_and_hold_on_contact() -> void:
+	var body := _body()
+	for move in ["Sword dodge counter", "Spell finisher"]:
+		var start := float(body._clock)
+		body._start_move(body.sword.begin(move, start), Vector3.ZERO)
+		var item: Dictionary = body.sword.combo
+		var contact := ceili(float(item.beats[1].at) / STEP)
+		var kind := str(SwordPlay.stats(move).kind)
+		var stop := float(SwordPlay.rules().hitstop[kind])
+		var hold := ceili(stop / STEP)
+		# Run the physics ticks with no render callbacks in between. A
+		# cached skeleton position cannot supply the missing steps.
+		for tick in range(30):
+			body._clock = start + tick * STEP
+			if tick == contact:
+				body.sword.started += stop
+			body._walk_travel(STEP)
+			var elapsed := tick - clampi(tick - contact, 0, hold)
+			var pose := ComboPose.sample(item, elapsed * STEP)
+			assert_almost_eq(float(body._travel_last.z), float(pose.forward), 0.0001,
+					"%s travel on tick %d" % [move, tick])
