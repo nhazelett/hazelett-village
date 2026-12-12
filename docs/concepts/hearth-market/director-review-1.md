@@ -37,3 +37,6 @@
 4. **Ezgi plus first villagers** fill neighborhood 1. Benchmark 12 and 50 homes with 8 players.
 5. **Growth:** neighborhoods 2+ unlock with boundary stones and happiness. NPC distance LOD and merged distant buildings come before 60+.
 6. **Art pass** (Meshy shop fronts, greens, edging) only after the walk test feels right.
+
+## Decided after this review
+- **Nick, 2026-12-11 8:29 PM ET:** players build homes **anywhere on suitable land outside the public zones**. This overrides challenge 2 above, and the bible is updated. Claims and builds still never move.
