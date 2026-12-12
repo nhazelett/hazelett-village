@@ -2,6 +2,12 @@
 	"_about": "C4b sword and shield. Which button plays which combo (combos.json, by name) and what each move does. Poses live in combos.json; numbers here are the rules.",
 	"hold_seconds": 0.25,
 	"chain_grace": 0.35,
+	"combat_flow": {
+		"buffer": 0.35,
+		"light_cancel": 0.0,
+		"heavy_cancel": 0.067,
+		"assist": 0.45
+	},
 	"pause_min": 0.25,
 	"pause_max": 0.9,
 	"counter_seconds": 0.8,
@@ -9,12 +15,12 @@
 	"parry_stagger": 1.4,
 	"armed_seconds": 5.0,
 	"hitstop": {
-		"light": 0.05,
+		"light": 0.033,
 		"heavy": 0.1,
 		"parry": 0.14
 	},
 	"shake": {
-		"light": 0.05,
+		"light": 0.02,
 		"heavy": 0.12,
 		"parry": 0.1
 	},

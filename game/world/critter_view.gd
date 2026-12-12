@@ -153,7 +153,8 @@ func update_state(stamp: int, row: Dictionary) -> void:
 	health = row.health
 	_state_at = _clock-float(row.age)
 	_last_hit = _clock-float(row.hurt_age)
-	_stagger = row.stagger
+	# Even an uninterruptible attack shows contact without changing its clock.
+	_stagger = maxf(float(row.stagger), float(Data.rules.behavior.light_stagger_seconds))
 	attack_id = row.get("attack_id", "")
 	attack_phase = row.get("phase", "")
 	_phase_at = _clock - float(row.get("phase_age", 0.0))

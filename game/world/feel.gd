@@ -20,6 +20,9 @@ static func _load() -> void:
 	_loaded = true
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	_data = parsed if parsed is Dictionary else {}
+	var moves: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/moveset.json"))
+	if moves is Dictionary:
+		_data["combat_flow"] = moves.get("combat_flow", {})
 	_overrides = {}
 	if FileAccess.file_exists(overrides_path):
 		var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(overrides_path))

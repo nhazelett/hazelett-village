@@ -55,6 +55,11 @@ var sword := SwordPlay.new()
 var lock := LockOn.new()
 var _sword_click := false
 var _guarding := false
+var _evade_until := -INF
+var _evade_roll := false
+var _evade_heading := Vector3.ZERO
+var _block_until := -INF
+var _extra_step := 0.0
 var _parry_pose_until := 0.0
 var _move_serial := 0
 var _travel_last := Vector3.ZERO
@@ -145,9 +150,8 @@ func _physics_process(delta: float) -> void:
 			else:
 				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"), not _sword_click and not sword.busy(_clock))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
-	var tap_dodge := false
 	if controls_enabled and not building and not using_help:
-		tap_dodge = _combat_input(direction, heading, delta)
+		_combat_input(direction, heading, delta)
 	elif lock.locked():
 		lock.release()
 		in_combat = false
@@ -166,9 +170,6 @@ func _physics_process(delta: float) -> void:
 	velocity.z = heading.z * speed
 	if attacking:
 		_walk_travel(delta)
-	var dodge_key := Input.is_action_just_pressed("dodge") or (in_combat and Input.is_action_just_pressed("jump")) or shift_ctrl_dodge() or tap_dodge
-	if controls_enabled and is_on_floor() and dodge_key and dodging == &"" and _clock >= _dodge_ready:
-		start_dodge(heading, Input.is_action_pressed("run"))
 	if _step_left > 0.0:
 		_step_left -= delta
 		if direction == Vector2.ZERO and dodging == &"":
@@ -186,7 +187,9 @@ func _physics_process(delta: float) -> void:
 		performed.emit("jump")
 	else:
 		velocity.y = maxf(-Movement.FALL_LIMIT, velocity.y - Movement.GRAVITY * delta)
-	if lock.locked() and (_guarding or dodging == &"sidestep") and not attacking:
+	if _guarding and not attacking:
+		rotation.y = lock.facing_yaw(position) if lock.locked() else orbit.yaw
+	elif lock.locked() and dodging == &"sidestep" and not attacking:
 		rotation.y = lerp_angle(rotation.y, lock.facing_yaw(position), 1.0 - exp(-12.0 * delta))
 	elif heading.length_squared() > 0.0001 and dodging == &"":
 		var facing := atan2(-heading.x, -heading.z)
@@ -236,6 +239,9 @@ func start_dodge(heading: Vector3, roll: bool) -> bool:
 	if roll:
 		rotation.y = atan2(-way.x, -way.z)
 	cancel_gather()
+	if _guarding:
+		_set_guard(false, false)
+		$Settler.end_move()
 	if sword.busy(_clock):
 		sword.cancel(_clock)
 		$Settler.end_move()
@@ -422,9 +428,8 @@ func correct_pose(next: Vector3, angle: float) -> void:
 
 # --- C4b sword and shield --------------------------------------------------
 
-## Lock-on, LMB/hold/spell moves, RMB block and parry. Returns true when a
-## Shift tap (locked on) should dodge.
-func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> bool:
+## Deliver outgoing hits before any input can replace the current move.
+func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> void:
 	var now := _clock
 	var sprinting := Input.is_action_pressed("run") and direction != Vector2.ZERO
 	# Ctrl alone (pressed and let go without Shift) locks on or lets go.
@@ -452,6 +457,36 @@ func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> bool:
 		_shift_clean = false
 	if in_combat and Input.is_action_just_released("run") and _shift_clean and now - _shift_at <= float(SwordPlay.number("tap_seconds", 0.2)):
 		tap = true
+	for beat: int in sword.due_hits(now):
+		_land(beat)
+	var buffer := maxf(0.3, Feel.number("combat_flow", "buffer", 0.35))
+	if tap or shift_ctrl_dodge() or Input.is_action_just_pressed("dodge") or (in_combat and Input.is_action_just_pressed("jump")):
+		_evade_until = now + buffer
+		_evade_heading = heading
+		_evade_roll = Input.is_action_pressed("run")
+	if Input.is_action_just_pressed("block"):
+		_block_until = now + buffer
+	if now <= _evade_until and is_on_floor() and dodging == &"" and now >= _dodge_ready and sword.can_cancel(now):
+		_evade_until = -INF
+		if start_dodge(_evade_heading, _evade_roll):
+			_block_until = -INF
+			_sword_click = false
+			return
+	var held_guard := Input.is_action_pressed("block")
+	var counter := _guarding and Input.is_action_just_pressed("gather_click")
+	if not counter and (not _sword_click or now <= _block_until) and (held_guard or now <= _block_until) and dodging == &"" and sword.can_cancel(now):
+		if sword.current != "":
+			sword.cancel(now)
+			$Settler.end_move()
+		_sword_click = false
+		if not _guarding:
+			_set_guard(true, now <= _block_until)
+			_block_until = -INF
+		elif now >= _parry_pose_until and not $Settler.combo.frozen:
+			_hold_block()
+		return
+	if _guarding:
+		_set_guard(false, false)
 	# Weapons: 1 = sword and shield, 2 = two-handed hammer (between moves).
 	for pick in [["weapon_sword", "sword"], ["weapon_hammer", "hammer"]]:
 		if InputMap.has_action(pick[0]) and Input.is_action_just_pressed(pick[0]) and not sword.busy(now) and not _guarding:
@@ -471,22 +506,6 @@ func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> bool:
 	if Input.is_action_just_pressed("spell"):
 		_start_move(sword.spell(now), heading)
 	_start_move(sword.tick(now), heading)
-	for beat: int in sword.due_hits(now):
-		_land(beat)
-	# Shield: a fresh press is a parry (and cuts a finished swing short);
-	# holding it blocks.
-	var pressed_guard := Input.is_action_just_pressed("block") and sword.can_cancel(now) and dodging == &""
-	if pressed_guard and sword.busy(now):
-		sword.cancel(now)
-		$Settler.end_move()
-	var want := Input.is_action_pressed("block") and not sword.busy(now) and dodging == &"" and not downed
-	if pressed_guard:
-		_set_guard(true, true)
-	elif want != _guarding:
-		_set_guard(want, false)
-	elif _guarding and now >= _parry_pose_until and not $Settler.combo.frozen:
-		_hold_block()
-	return tap
 
 
 ## LMB goes to the sword when a fight is on, or when there's nothing to chop.
@@ -527,6 +546,10 @@ func _start_move(move: String, heading: Vector3) -> void:
 		rotation.y = orbit.yaw
 	cancel_gather()
 	_guarding = false
+	_extra_step = 0.0
+	if lock.locked() and sword.weapon == "sword" and move in SwordPlay.lights_for("sword"):
+		var gap := position.distance_to(lock.target.global_position) - float(stats.get("reach", 2.0))
+		_extra_step = clampf(gap, 0.0, Feel.number("combat_flow", "assist", 0.45))
 	_move_serial += 1
 	_travel_last = Vector3.ZERO
 	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + sword.length, sword.weapon)
@@ -554,8 +577,18 @@ func _walk_travel(delta: float) -> void:
 	var combo: ComboPose = $Settler.combo
 	if not combo or delta <= 0.0:
 		return
-	var step: Vector3 = $Settler.global_basis * (combo.travel - _travel_last)
-	_travel_last = combo.travel
+	var travel := combo.travel
+	if sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword"):
+		# Walk up to the contact frame before the next physics tick can chain.
+		var elapsed := maxf(0.0, _clock - sword.started + delta)
+		var pose := ComboPose.sample(sword.combo, elapsed)
+		travel = Vector3(float(pose.side), 0.0, maxf(_travel_last.z, float(pose.forward)))
+		for beat: Dictionary in sword.combo.beats:
+			if beat.hit:
+				travel.z = maxf(_travel_last.z, float(pose.forward) + _extra_step * clampf(elapsed / maxf(float(beat.at), 0.001), 0.0, 1.0))
+				break
+	var step: Vector3 = $Settler.global_basis * (travel - _travel_last)
+	_travel_last = travel
 	velocity.x = step.x / delta
 	velocity.z = step.z / delta
 
@@ -588,7 +621,11 @@ func _set_guard(on: bool, parry: bool) -> void:
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.set_guard(self, on, parry)
 	if not on:
-		$Settler.end_move()
+		_parry_pose_until = 0.0
+		if $Settler.combo and $Settler.combo.frozen and sword.weapon == "sword":
+			$Settler.combo.lower_guard()
+		else:
+			$Settler.end_move()
 		if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 			NetTransport.combat.show_move(self, "")
 		return
@@ -600,15 +637,19 @@ func _set_guard(on: bool, parry: bool) -> void:
 		$Settler.play_weapon_swing(str(SwordPlay.stats(parry_move).swing), 0.2, _parry_pose_until - _clock)
 		if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 			NetTransport.combat.show_move(self, parry_move)
-	elif parry:
-		var item := SwordPlay.combo_for(parry_move)
-		_parry_pose_until = _clock + ComboPose.length_of(item)
-		$Settler.combo.body_travel = true
-		$Settler.combo.play(item)
-		if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
-			NetTransport.combat.show_move(self, parry_move)
 	else:
 		_hold_block()
+
+
+func _shield_punch() -> void:
+	var move := SwordPlay.slot("parry")
+	var item := SwordPlay.punch()
+	if item.is_empty():
+		return
+	_parry_pose_until = _clock + ComboPose.length_of(item)
+	$Settler.play_move(item)
+	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+		NetTransport.combat.show_move(self, move)
 
 
 func _hold_block() -> void:
@@ -617,7 +658,10 @@ func _hold_block() -> void:
 	if SwordPlay.stats(block_move).has("swing"):
 		$Settler.play_weapon_swing(str(SwordPlay.stats(block_move).swing), 0.2, 0.5)
 	else:
-		var item := SwordPlay.combo_for(block_move)
+		var item := SwordPlay.combo_for(block_move).duplicate()
+		if _parry_pose_until > 0.0:
+			item["_raised"] = true
+			_parry_pose_until = 0.0
 		var beats: Array = item.get("beats", [])
 		if beats.is_empty():
 			return
@@ -631,6 +675,8 @@ func _on_guard(kind: String) -> void:
 	match kind:
 		"parried":
 			sword.open_window("parry", _clock)
+			if sword.weapon == "sword" and not sword.busy(_clock) and dodging == &"":
+				_shield_punch()
 			$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
 			orbit.shake(float(SwordPlay.rules().get("shake", {}).get("parry", 0.1)))
 			Fx.sound(get_parent(), global_position + Vector3.UP * 0.4, "mine", 2.0)
@@ -646,9 +692,12 @@ func _on_guard(kind: String) -> void:
 ## Others see this player's move (sent through the host).
 func show_move(move: String, held := false) -> void:
 	if move.is_empty():
-		$Settler.end_move()
+		if $Settler.combo and $Settler.combo.frozen:
+			$Settler.combo.lower_guard()
+		else:
+			$Settler.end_move()
 		return
-	var item := SwordPlay.timing(move)
+	var item := SwordPlay.punch() if move == SwordPlay.slot("parry") else SwordPlay.timing(move)
 	if item.is_empty():
 		return
 	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + ComboPose.length_of(item), SwordPlay.weapon_of(move))

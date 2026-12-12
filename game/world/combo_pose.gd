@@ -12,6 +12,30 @@ extends SkeletonModifier3D
 ## Space: the settler's own (+Z forward, +X their left, +Y up).
 
 const DATA := "res://world/data/combos.json"
+# F6 used to write every bundled pose into the user file, even untouched ones.
+# Fingerprint the old preset poses only. Never replace timing or edited poses.
+const OLD_POSES := {
+	"Sword light 1": 92518952,
+	"Sword light 2": 979428444,
+	"Sword light 3": 2147277164,
+	"Sword light 4": 708344352,
+	"Sword pause thrust": 1137287928,
+	"Sword heavy": 1617811996,
+	"Sword dash cut": 1805481384,
+	"Sword spinning leap": 472840852,
+	"Sword riposte": 1372927384,
+	"Sword dodge counter": 1772855104,
+	"Spell burst": 1494866592,
+	"Spell finisher": 296410512,
+	"Spell then dash": 205324992,
+	"Shield block": 1007909928,
+	"Shield parry": 1937802016,
+	"Combo 19": 0
+}
+var _guard_anchor := {}
+var _lowering := false
+var _raise_time := 0.0
+
 static var user_path := "user://combos.json"
 const TYPES := ["swing", "heavy", "spell", "dodge"]
 ## [key, label, min, max, step]. Angles in degrees, distances in metres,
@@ -96,11 +120,28 @@ static func load_all() -> Array:
 			var name := str(item.get("name", "Combo"))
 			if not by_name.has(name):
 				order.append(name)
-			by_name[name] = tidy(item)
+			var loaded := tidy(item)
+			if path == user_path and by_name.has(name) and OLD_POSES.has(name):
+				_upgrade_poses(loaded, by_name[name])
+			by_name[name] = loaded
 	var out := []
 	for name in order:
 		out.append(by_name[name])
 	return out
+
+
+static func _upgrade_poses(saved: Dictionary, bundled: Dictionary) -> void:
+	if saved.beats.size() != bundled.beats.size():
+		return
+	var fields := keys()
+	fields.sort()
+	var stamp := 0
+	for beat: Dictionary in saved.beats:
+		for field in fields:
+			stamp = (stamp * 31 + roundi(float(beat.pose[field]) * 10000.0)) & 0x7fffffff
+	if stamp == OLD_POSES[saved.name]:
+		for i in saved.beats.size():
+			saved.beats[i].pose = bundled.beats[i].pose.duplicate()
 
 
 ## Fill missing fields so older or hand-written combos always work.
@@ -154,11 +195,11 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 		return neutral()
 	var frames := []
 	if float(beats[0].at) > 0.001:
-		frames.append({"at": 0.0, "pose": neutral()})
+		frames.append({"at": 0.0, "pose": item.get("_from", neutral())})
 	for beat in beats:
 		frames.append(beat)
 	var last: Dictionary = beats[-1].pose
-	var rest := neutral()
+	var rest: Dictionary = item.get("_return", neutral()).duplicate()
 	for key in KEEP:
 		rest[key] = last[key]
 	for key in SPINS:
@@ -199,10 +240,21 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 		"Shield block", "Shield parry":
 			pose.cover = clampf(float(pose.crouch)/.17,0.,1.)
 			pose.press = pose.cover if move_name=="Shield parry" else 0.
+			if item.has("_return"):
+				var peak := float(beats[0].at)
+				pose.press = smoothstep(0.0, peak, t) if t <= peak else 1.0 - smoothstep(peak, length_of(item), t)
 	return pose
 
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
+	_lowering = false
+	_guard_anchor.clear()
+	if body_travel and playing and str(combo.get("name", "")).begins_with("Sword light") and str(item.get("name", "")).begins_with("Sword light"):
+		var previous := sample(combo, time)
+		for key in KEEP + SPINS:
+			previous[key] = 0.0
+		item = item.duplicate()
+		item["_from"] = previous
 	combo = item
 	travel = Vector3.ZERO
 	time = 0.0
@@ -213,14 +265,32 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 
 
 func hold(item: Dictionary, at: float) -> void:
+	_lowering = false
+	_guard_anchor.clear()
 	combo = item
 	time = at
+	if body_travel and item.get("name") == "Shield block":
+		_raise_time = minf(at, 0.1)
+		time = at if item.has("_raised") else 0.0
 	playing = false
 	frozen = true
 	active = true
 
 
+func lower_guard() -> void:
+	if not frozen or combo.get("name") != "Shield block":
+		stop()
+		return
+	_lowering = true
+	frozen = false
+	playing = true
+	pause_left = 0.0
+	speed = 1.0
+
+
 func stop() -> void:
+	_guard_anchor.clear()
+	_lowering = false
 	if get_skeleton():
 		_reset_guard(get_skeleton())
 	playing = false
@@ -233,7 +303,14 @@ func stop() -> void:
 func _process_modification_with_delta(delta: float) -> void:
 	if combo.is_empty() or not (playing or frozen):
 		return
-	if playing and pause_left > 0.0:
+	if frozen and body_travel and combo.get("name") == "Shield block":
+		time = minf(float(combo.beats[0].at), time + delta * float(combo.beats[0].at) / maxf(_raise_time, 0.001))
+	if _lowering:
+		time -= delta * maxf(float(combo.beats[0].at), 0.001) / 0.1
+		if time <= 0.0:
+			stop()
+			return
+	elif playing and pause_left > 0.0:
 		pause_left -= delta
 	elif playing:
 		time += delta * speed
@@ -300,6 +377,14 @@ func apply(pose: Dictionary) -> void:
 		_aim(sk, side + "LowerArm", side + "Hand", to_skel * fore)
 	if space.get("physique"):
 		space.physique.guard.apply()
+	# Keep the upper body in settler space while the walk drives both legs.
+	if frozen and body_travel and combo.get("name") == "Shield block" and time >= float(combo.beats[0].at):
+		for bone_name in ["Spine", "Chest", "UpperChest", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "LeftHand", "RightHand"]:
+			var index := sk.find_bone(bone_name)
+			if index >= 0:
+				if not _guard_anchor.has(index):
+					_guard_anchor[index] = sk.get_bone_global_pose(index)
+				sk.set_bone_global_pose(index, _guard_anchor[index])
 	_guard_pose(sk,to_skel,pose)
 	var neck := sk.find_bone("Head")
 	if neck >= 0:
