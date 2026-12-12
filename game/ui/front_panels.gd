@@ -184,8 +184,8 @@ func open_controls() -> void:
 	controls.get_child(1).get_child(0).grab_focus()
 
 func _make_settings() -> void:
-	button(settings,"Controls",open_controls)
 	button(settings,"Edit player card",func(): open_card(Preferences.requested_color if Preferences.requested_color > 0 else SessionLog.arguments.instance,true))
+	button(settings,"Controls",open_controls)
 	for item in [["sensitivity","Mouse sensitivity"],["invert_y","Invert mouse Y"],["master","Master volume"],
 			["music","Music"],["effects","Effects"],["fullscreen","Fullscreen"],["hint","Show controls hint"]]:
 		var key: String = item[0]
