@@ -139,7 +139,7 @@ func _people() -> void:
 		if i!=8:
 			family.append(actor)
 		add_child(actor)
-		actor.position = walk_point(Vector2.RIGHT.rotated(i*TAU/8)*7 if i!=8 else TOUR[0])
+		actor.position = walk_point(Platform.gathering_spot(i) if i!=8 else TOUR[0])
 		_block(actor,Vector3.UP*1.0,Vector3(.56,.89,.4),COLORS[i%6] if i<8 else "36485c")
 		_block(actor,Vector3.UP*1.64,Vector3(.39,.41,.38),"d29a6d")
 		_block(actor,Vector3.UP*1.88,Vector3(.6,.1,.53),"834a30")
@@ -193,11 +193,12 @@ func _cart() -> void:
 				rim.rotation.x = theta
 				if i<4:
 					_block(hub,Vector3.ZERO,Vector3(.085,.83,.065),"b98545").rotation.x = theta
-	wagon.position = walk_point(Vector2(0,112))
+	wagon.position = wagon_point(112)
 
 static func wagon_point(z: float) -> Vector3:
 	# Turn off the lane and park beside the family on the stage.
-	return walk_point(Vector2(-5.5*(1.0-smoothstep(9,15,z)),z))
+	# Keep to one side while passing the Mayor on his outward walk.
+	return walk_point(Vector2(lerpf(-5.5,-.85,smoothstep(9,15,z)),z))
 
 func drive(z: float) -> void:
 	var at := wagon_point(z)

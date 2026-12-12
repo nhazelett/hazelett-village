@@ -5,6 +5,10 @@ const RAMP_END := 32.0
 const ROAD := 8.0
 const DROP := DECK+.32
 
+# Leave the sightline from the fire down the avenue open between two seats.
+static func gathering_spot(index: int) -> Vector2:
+	return Vector2.RIGHT.rotated((index+.5)*TAU/8)*7
+
 func _ready() -> void:
 	collision_layer = 1
 	var run := RAMP_END-12

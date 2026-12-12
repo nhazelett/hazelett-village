@@ -82,6 +82,10 @@ func run(stage: Layout) -> PackedStringArray:
 	for end in [Vector3(-6.6,4,81),Vector3(6.6,4,81),Vector3(0,15.9,118.7)]:
 		var sight := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye,end,5))
 		_require(sight.is_empty(),"Sightline blocked toward "+str(end))
+		# The figures are visual stand-ins, so a physics ray alone misses them.
+		for guest in view.family:
+			var figure := AABB(guest.position-Vector3(.32,0,.28),Vector3(.64,1.95,.56))
+			_require(figure.intersects_segment(eye,end)==null,"A guest hides the street from the fire")
 	_require(view.family.size()==8,"Eight seats")
 	for i in view.family.size():
 		var pos := view.family[i].position

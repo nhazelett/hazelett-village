@@ -51,13 +51,15 @@ func _ready() -> void:
 	_home()
 	for p: Vector2 in Layout.TOUR:
 		tour.add_point(p)
+	# Stroll the final metre back into position between demonstrations.
+	tour.add_point(Layout.TOUR[0])
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	ui.position = Vector2(22,22)
 	ui.add_theme_font_size_override("font_size",19)
 	ui.add_theme_constant_override("outline_size",6)
 	canvas.add_child(ui)
-	ui.text = "The Hearth   /   Enter to hear the Mayor's plan"
+	ui.text = "The Hearth   /   Press Enter to reveal the Mayor's plan"
 	if "--verify-walk" in OS.get_cmdline_user_args():
 		await _verify()
 		return
@@ -74,7 +76,7 @@ func _verify() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var errors := Check.new().run(layout)
-	layout.drive(104)
+	layout.drive(9)
 	await _frame("hearth")
 	lens.position = Vector3(-1,2.3,68)
 	lens.look_at(Vector3(0,5,106))

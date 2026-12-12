@@ -33,7 +33,7 @@ def main():
             roster = report["extra"]["positions"]
             assert report["extra"]["grounded"] and len(roster) == 8, report
             for i in range(8):
-                target = [7*math.cos(i*math.pi/4), 3.4, 7*math.sin(i*math.pi/4)]
+                target = [7*math.cos((i+.5)*math.pi/4), 3.4, 7*math.sin((i+.5)*math.pi/4)]
                 assert math.dist(roster[f"local-{i+1}"], target) < .25, roster
         party.stop()
         print("PASS Raised Hearth: eight grounded players, eight matching peer views")

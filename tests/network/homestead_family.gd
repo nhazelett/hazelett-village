@@ -90,12 +90,9 @@ func apply(command: Dictionary) -> void:
 			if seat==1:
 				for peer: int in NetTransport._bodies:
 					var camper = NetTransport._bodies[peer]
-					var at := Vector2.RIGHT.rotated((camper.slot-1)*TAU/8)*7
+					var at: Vector2 = platform.gathering_spot(camper.slot-1)
 					var p := Vector3(at.x,platform.DECK+.93,at.y)
-					NetTransport._motion[peer].position = p
-					camper.correct_pose(p,0)
-					if peer!=1:
-						NetTransport.correct_move.rpc_id(peer,p,0)
+					NetTransport.combat._relocate(peer,p,"")
 			await get_tree().create_timer(1.6).timeout
 		"market_roster":
 			var positions := {}
