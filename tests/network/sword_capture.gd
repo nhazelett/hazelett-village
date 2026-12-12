@@ -5,6 +5,7 @@ const ComboPose = preload("res://world/combo_pose.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
 const Player = preload("res://world/player.tscn")
 const Slots = preload("res://network/player_slots.gd")
+const Feel = preload("res://world/feel.gd")
 var lens := Camera3D.new()
 
 func _ready() -> void:
@@ -52,6 +53,33 @@ func run() -> void:
 		if not names.has(rules.slots[key]):
 			names.append(rules.slots[key])
 	var model: Node3D = settler.get_node("Model")
+	if OS.get_environment("HV_SWORD_TIERS") != "":
+		# One frame per sword tier (world/data/swords.json), mid-swing, same camera.
+		var tiers: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/swords.json")).tiers
+		var swing := SwordPlay.combo_for(names[0])
+		var beat: float = 0.0
+		for b in swing.beats:
+			if b.hit:
+				beat = float(b.at)
+				break
+		for row: Dictionary in tiers:
+			Feel.set_value("tools", "sword", row)
+			settler.arm(0.0)
+			await get_tree().process_frame
+			settler.arm(999.0)
+			settler.combo.body_travel = false
+			settler.combo.hold(swing, beat)
+			for f in 3:
+				await RenderingServer.frame_post_draw
+			var mid := model.global_position + Vector3(0, 1.0, 0)
+			lens.global_position = mid + Vector3(-3.6, 0.5, 1.2)
+			lens.look_at(mid)
+			for f in 2:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/tier_%03d.png" % [out, int(row.tier)])
+		print("SWORD_CAPTURE done")
+		get_tree().quit()
+		return
 	if OS.get_environment("HV_SWORD_PLAY") != "":
 		# Play every move at full speed in a row (30 fps frames for a video).
 		var frame := 0
