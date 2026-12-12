@@ -86,6 +86,10 @@ func _show_tool(kind: String, swinging: bool, fraction: float) -> void:
 ## Surface overrides are local. Never tint a shared player material. Keep the
 ## original weave, skin tones and hair mask under the silver-blue silhouette.
 func _silver(root: Node) -> void:
+	# A headless host still animates the actual rig. The dummy rendering
+	# backend has no shader parameters for per-surface materials.
+	if DisplayServer.get_name() == "headless":
+		return
 	if not _mist:
 		_mist = Shader.new()
 		_mist.code = """

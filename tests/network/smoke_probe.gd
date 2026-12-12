@@ -62,12 +62,14 @@ func run(command: Dictionary, seat: int) -> Dictionary:
 		received = {}
 		message = ""
 		if command.has("viewer"):
+			print("Smoke viewer ", command.viewer if command.viewer else "closing")
 			if command.viewer:
 				album.open_for(body)
 				if album.opened:
 					album._watch(command.viewer)
 			else:
 				album.close()
+				print("Smoke viewer closed")
 		elif command.has("pin"):
 			memories.favorite(command.pin)
 		elif command.has("watch"):

@@ -34,6 +34,7 @@ jobs:
         run: |
           python3 tools/verify_smoke.py --output "$RUNNER_TEMP/smoke" 2>&1 | tee logs/smoke/family.log
       - name: Watch the same memories on a live camera
+        if: ${{ !cancelled() }}
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
