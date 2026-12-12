@@ -9,6 +9,8 @@ uniform bool unveiled = false;
 uniform vec4 home_rect = vec4(0.0);
 uniform bool home_free = false;
 uniform vec2 path_points[24];
+uniform bool old_lane = false;
+uniform vec2 lane_points[24];
 uniform int path_count = 0;
 uniform float path_width = 1.15;
 uniform float clearing_radius = 6.6;
@@ -80,6 +82,11 @@ void fragment() {
 			break;
 		}
 		d = min(d, seg_dist(p, path_points[i], path_points[i + 1]));
+	}
+	if (old_lane && unveiled && abs(p.x) < 14.0 && p.y >= 0.0 && p.y <= 74.0) {
+		int k = clamp(int(p.y * 0.5), 0, 22);
+		float center = mix(lane_points[k].x, lane_points[k+1].x, clamp(p.y * 0.5 - float(k), 0.0, 1.0));
+		d = min(d, length(vec2(p.x - center, max(0.0, p.y - 72.0))));
 	}
 	float edge_noise = (fbm(p * 0.9) - 0.5) * 0.7;
 	float path = 1.0 - smoothstep(path_width * 0.55, path_width + 0.15, d + edge_noise);
