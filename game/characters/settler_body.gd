@@ -171,19 +171,20 @@ func _shape(p: Vector3, surface: String) -> Vector3:
 	var torso := (1.0-sleeve) * (1.0-smoothstep(1.47,1.56,y))
 	# Spread fullness over the ribcage and lower hem. The buckle
 	# sits on the curve of the tunic instead of forming its tip.
-	var h := (y-1.071)/.30
+	var h := (y-1.107)/.316
 	var roundness := sqrt(maxf(0.,1.-h*h))*smoothstep(.825,.968,y)
 	roundness *= 1.-smoothstep(1.215,1.44,y)
-	width += belly*(roundness-waist)*.24
-	# Let the tunic follow the lower abdomen and slope down over the belt.
-	var fullness := belly*maxf(0.,build)
-	width += fullness*(.095*roundness+.06*hip)
-	var athletic := maxf(0.,shoulders)*maxf(0.,build)*(1.-belly)
-	width += athletic*(.08*chest-.12*waist)
-	width += frame*thigh*.095
-	p.y -= fullness*.046*front*roundness*torso
+	width += belly*(roundness-waist)*.18
+	# Drape the belt over the lower abdomen while keeping the existing
+	# ribcage and sleeve envelope for moving arms.
+	var fullness := smoothstep(.65,1.,belly)*maxf(0.,build)
+	var lower := smoothstep(.86,.99,y)*(1.-smoothstep(1.09,1.23,y))
+	width += fullness*(.078*lower-.045*hip)
+	width += frame*thigh*.082
+	p.y -= fullness*.045*front*lower*torso
+	p.z += fullness*.024*front*lower*torso
 	p.x += (p.x - signf(p.x)*.073*(1.0-smoothstep(.65,.98,y))) * width * torso
-	p.z += ((p.z+.025)*(.06+.22*build+.10*hip*frame)*leg + front*(.166*belly*roundness+frame*(.069*bodice-.017*waist)+.044*shoulders*chest+.025*athletic*chest)) * torso
+	p.z += ((p.z+.025)*(.06+.22*build+.10*hip*frame)*leg + front*(.134*belly*roundness+frame*(.069*bodice-.017*waist)+.024*shoulders*chest)) * torso
 	# Let the cloth bridge the chest, with a gentle fall to the belt.
 	p.y -= .012*frame*bodice*front*torso
 	p.y += (p.y-1.45)*bicep

@@ -136,3 +136,15 @@ func test_four_builds_keep_height_and_compatible_hair_on_each_card() -> void:
 	c._process(.016)
 	assert_true(c.model.sk.get_node("Headwear/hair_ponytail").visible)
 	panel.back()
+
+func test_creator_builds_clear_the_tunic_across_work_animations() -> void:
+	const Catalog = preload("res://ui/porch/builds.gd")
+	var study := preload("res://characters/body_study.gd").new()
+	add_child_autofree(study)
+	for female in [false,true]:
+		for i in 4:
+			study.actor.set_shape(Catalog.frames(female)[i])
+			for pose in [2,3]:
+				for frame in 41:
+					study.show_pose(pose,float(frame)/40.)
+					assert_lt(study.actor.physique.guard.worst(),.006,"%s female=%s pose=%d frame=%d"%[Catalog.LABELS[i],female,pose,frame])

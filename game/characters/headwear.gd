@@ -37,7 +37,7 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 			var style := 2 if look.hair=="parted" else 0
 			if look.hat!="" and look.hair!="bare":
 				style = 1
-			elif look.hair=="hair_wavy":
+			elif look.hair in ["hair_wavy","hair_ponytail"]:
 				style = 1
 			view.set_surface_override_material(surface,_tint(original,hair,style))
 	for entry in CATALOG.data.pieces:
@@ -46,11 +46,13 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 		var file: String = entry.get("under_hat",entry.file) if look.hat!="" else entry.file
 		var mount := Node3D.new()
 		mount.name = entry.id
+		if look.hat=="hat_bonnet" and entry.kind=="hair":
+			mount.hide()
 		# Keep the chosen mesh attached so toggling the hat never edits
 		# the saved style. Tuck high ties and loose curls under tight caps.
 		if look.hat!="" and entry.id=="hair_ponytail":
 			mount.hide()
-		if look.hat in ["hat_bonnet","hat_trapper"] and entry.id in ["hair_bun","hair_curls","hair_tousled"]:
+		if look.hat=="hat_trapper" and entry.id in ["hair_bun","hair_curls","hair_tousled"]:
 			mount.hide()
 		socket.add_child(mount)
 		mount.position = Vector3(entry.offset[0],entry.offset[1],entry.offset[2])
@@ -68,6 +70,9 @@ static func fit(view: MeshInstance3D, look: Dictionary, hair: Color, beard: Colo
 				mount.scale *= Vector3(.92,1.,.87)
 			if entry.id=="hair_wavy" and look.hat in ["hat_trapper","hat_bonnet"]:
 				mount.scale *= Vector3(.9,1.,.86)
+		if entry.id=="hair_curls" and look.hat in ["hat_frontier","hat_straw"]:
+			mount.position.y -= .012
+			mount.scale *= Vector3(.89,.94,.92)
 		if entry.kind=="beard":
 			_fit_beard(mount,entry,view.skin,look)
 		mount.add_child(load(file).instantiate())
