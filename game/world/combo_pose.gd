@@ -379,6 +379,6 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
 	var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin
 	var punch := float(pose.get("press",0.))
-	var center := chest + axes * Vector3(.025+.07*punch,.035,.45+.15*punch)
-	var facing := axes * Basis(Vector3.UP,PI-.15*punch)
+	var center := chest + axes * Vector3(.025+.07*punch,.113,.51+.15*punch)
+	var facing := axes * Basis(Vector3.UP,-.15*punch)
 	plate.transform = rest.interpolate_with(forearm.affine_inverse()*Transform3D(facing,center),weight)
