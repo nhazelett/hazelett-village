@@ -25,6 +25,7 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 - After that pass, the PR merges once CI is green. Small leftovers become a new queue row, not another review loop.
 
 ## Docs
+- `docs/bible.md`: the game bible, the source of truth for WHAT the game is. Read the sections your task touches before you start. Don't change a decided rule, character or system on your own; DO look for efficiencies and pitch them as "Can I try this instead?". Claude keeps it in sync with Nick's master copy.
 - `docs/design.md`: pillars and roadmap.
 - `docs/milestones/M1.md`: current milestone spec and Nick's 5-minute acceptance test.
 
