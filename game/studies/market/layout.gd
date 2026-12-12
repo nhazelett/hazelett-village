@@ -24,7 +24,7 @@ const CROOKED := [Vector2(0,74),Vector2(21,76),Vector2(24,92),Vector2(39,95),Vec
 var model := Story.new()
 var world := Registry.new()
 var survey := ZoneView.new()
-var district := Node3D.new() # Added only after the welcome.
+var district: Node3D # Created only after the welcome.
 var lamps: Array[Vector2] = []
 var suppressions := 0
 var lots: Array[Rect2] = []
@@ -310,6 +310,7 @@ func unveil() -> bool:
 		return false
 	survey.reveal(true)
 	wagon.visible = true
+	district = Node3D.new()
 	add_child(district)
 	Ground.set_paths(PackedVector2Array([Vector2(0,12),Vector2(0,72),Vector2(0,118)]))
 	for i in SHOPS.size():

@@ -8,9 +8,10 @@ func test_fresh_market_sightlines_wagon_lanterns_tour_and_eight_seats() -> void:
 	var pins := Layout.Ground.pins.duplicate(true)
 	var before := Layout.Ground.height_at(0,0)
 	assert_true(stage.build())
-	assert_false(stage.district.is_inside_tree())
+	assert_null(stage.district)
 	assert_false(stage.model.data.town.welcomed)
 	assert_true(stage.unveil())
+	assert_true(stage.district.is_inside_tree())
 	assert_false(stage.unveil())
 	await get_tree().physics_frame
 	await get_tree().physics_frame
