@@ -1,0 +1,194 @@
+extends Node3D
+## Isolated four-click capture. Run with --fixed-fps 60 and a fresh profile.
+## HV_LIGHT_OUT is required. HV_LIGHT_VIEW = game, side, or hand.
+## HV_LIGHT_TIMING = A (saved) or B (spaced). No UI or speed changes.
+const SwordPlay = preload("res://world/sword_play.gd")
+const Player = preload("res://world/player.tscn")
+const Ground = preload("res://world/ground.gd")
+const Forest = preload("res://world/forest.gd")
+const Objects = preload("res://world/placed_objects.gd")
+const Lighting = preload("res://world/clearing_light.tscn")
+const SkyDriver = preload("res://world/sky/sky_driver.gd")
+const Registry = preload("res://world/world_registry.gd")
+const Save = preload("res://persistence/world_save.gd")
+const Motion = preload("res://network/motion_state.gd")
+const Slots = preload("res://network/player_slots.gd")
+
+const FOE := "review-mossback1"
+const FIRST := 12
+var out := OS.get_environment("HV_LIGHT_OUT")
+var view := OS.get_environment("HV_LIGHT_VIEW")
+var actor = Player.instantiate()
+var encounter := false
+
+
+func _ready() -> void:
+	if out.is_empty() or DirAccess.make_dir_recursive_absolute(out) != OK:
+		push_error("HV_LIGHT_OUT must be a writable capture folder")
+		get_tree().quit(1)
+		return
+	if OS.get_environment("HV_LIGHT_TIMING") == "B":
+		# Change only this capture's in-memory timing. Keep the first light and
+		# every move's poses, recovery, damage and energy settings identical.
+		var names := SwordPlay.lights_for("sword")
+		var beats_at: Array = SwordPlay.rules().light_preview_seconds
+		for i in range(1, 4):
+			var item := SwordPlay.combo_for(names[i])
+			var ratio := float(beats_at[i]) / float(item.beats[1].at)
+			for beat: Dictionary in item.beats:
+				beat.at = float(beat.at) * ratio
+	_run.call_deferred()
+
+
+func _physics_process(delta: float) -> void:
+	if encounter:
+		NetTransport.gathering.play_seconds += delta
+
+
+func _set_up_world() -> bool:
+	var map := Registry.new()
+	if not map.load_layers():
+		push_error(map.failure)
+		return false
+	var save := Save.new(out.path_join("session"))
+	if save.events.open(out.path_join("events.jsonl")) != OK:
+		return false
+	# Use real host combat, damage validation, AI and network views in one
+	# process without binding a port or reading/writing a family's world.
+	NetTransport.set_process(false)
+	NetTransport.set_physics_process(false)
+	NetTransport.registry = map
+	NetTransport._world = save
+	NetTransport.gathering = save.gathering
+	NetTransport._local_peer = 1
+	NetTransport.state = NetTransport.State.HOST
+	var lights := Lighting.instantiate()
+	add_child(lights)
+	var floor_body := Ground.new()
+	floor_body.collision_layer = 5
+	add_child(floor_body)
+	var forest := Forest.new()
+	forest.name = "Forest"
+	add_child(forest)
+	var objects := Objects.new()
+	add_child(objects)
+	objects.display(map, save.gathering)
+	var sky := SkyDriver.new()
+	add_child(sky)
+	sky.setup(lights.get_node("Environment").environment, lights.get_node("LastLight"))
+	sky.apply(SkyDriver.look(73.0), -1.0, 73.0)
+
+	var players := Node3D.new()
+	add_child(players)
+	NetTransport.combat.bind_map(players)
+	NetTransport.critters.bind_map(players)
+	NetTransport.combat.start(save.combat)
+	NetTransport.critters.start(save, [])
+	var start := Vector3(106.5, 0, -14.1)
+	start.y = Ground.height_at(start.x, start.z) + 0.94
+	actor.configure({"slot":1, "peer":1, "display_name":"", "start":start, "yaw":0.0,
+			"color":Slots.color_for(2).to_html(false)})
+	players.add_child(actor)
+	NetTransport._bodies[1] = actor
+	NetTransport._motion[1] = Motion.new(start, Time.get_ticks_msec())
+	NetTransport.combat.attach_player(actor)
+	actor.get_node("Settler").arm(12.0)
+	var target := start + Vector3.FORWARD * 2.6
+	target.y = Ground.height_at(target.x, target.z)
+	var creatures := NetTransport.critters
+	# Let the camera and imported models settle before the encounter starts.
+	creatures.set_physics_process(false)
+	var foe := creatures._new_brain(FOE, "mossback", "", target)
+	foe.yaw = 0.0
+	creatures._publish()
+	var enemy := creatures.views[FOE]
+	actor.lock.set_target(enemy)
+	print("REVIEW ", OS.get_environment("HV_LIGHT_TIMING"), " ", view,
+			" actor=", start, " foe=", target, " model=", enemy.variant_path)
+	_set_camera(start, target)
+	return true
+
+
+func _set_camera(start: Vector3, target: Vector3) -> void:
+	actor.orbit.pitch = -0.19
+	if view == "game" or view.is_empty():
+		return
+	var lens := Camera3D.new()
+	lens.near = 0.02
+	add_child(lens)
+	lens.make_current()
+	if view == "hand":
+		lens.fov = 33
+		var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
+		var hand := rig.find_bone("RightHand")
+		var palm: Vector3 = actor.get_node("Settler").sword_hand.socket.origin
+		rig.skeleton_updated.connect(func():
+			var point: Vector3 = rig.global_transform * rig.get_bone_global_pose(hand) * palm
+			lens.global_position = point + Vector3(0.54, 0.04, -0.21)
+			lens.look_at(point)
+		)
+	else:
+		lens.fov = 38
+		var mid := start.lerp(target + Vector3.UP * 1.0, 0.57)
+		lens.global_position = mid + Vector3(4.2, 0.47, 0.55)
+		lens.look_at(mid)
+
+
+func _run() -> void:
+	if not _set_up_world():
+		get_tree().quit(1)
+		return
+	for warm in 12:
+		await RenderingServer.frame_post_draw
+	actor.orbit.yaw = 1.02
+	var creatures := NetTransport.critters
+	var brain := creatures.brains[FOE]
+	var enemy := creatures.views[FOE]
+	var previous_hp := brain.health
+	var hits := 0
+	var reactions := 0
+	var taps := 0
+	var prior_move := ""
+	var hand = actor.get_node("Settler").sword_hand
+	var drift := 0.0
+	var press_at := FIRST
+	var frames := OS.get_environment("HV_LIGHT_FRAMES").to_int()
+	if frames <= 0:
+		frames = 120
+	for frame in frames:
+		if frame == FIRST:
+			encounter = true
+			creatures.set_physics_process(true)
+		if frame == press_at and taps < 4:
+			Input.action_press("gather_click")
+			taps += 1
+		elif Input.is_action_pressed("gather_click"):
+			Input.action_release("gather_click")
+		await RenderingServer.frame_post_draw
+		drift = maxf(drift, hand.contact_error())
+		if actor.sword.current != prior_move:
+			prior_move = actor.sword.current
+			if prior_move != "":
+				press_at = frame + 6
+				print("START ", frame, " ", prior_move, " at=", actor.position)
+		if brain.health < previous_hp:
+			hits += 1
+			if enemy.latest_action == "Hit" and is_equal_approx(enemy.health, brain.health):
+				reactions += 1
+			print("CONTACT ", frame, " hp=", brain.health, " previous=", previous_hp,
+					" reaction=", enemy.latest_action, " serial=", brain.action_serial,
+					" at=", actor.position, " camera=", get_viewport().get_camera_3d().name)
+			previous_hp = brain.health
+		var picture := get_viewport().get_texture().get_image()
+		if picture.save_png(out.path_join("%04d.png" % frame)) != OK:
+			push_error("Failed to write capture frame")
+			get_tree().quit(1)
+			return
+	print("LIGHT_REVIEW frames=", frames, " taps=", taps, " hits=", hits,
+			" reactions=", reactions, " grip_m=", drift, " joints=", hand.joint_count(), " player_hp=", NetTransport.combat.local_vitals().health)
+	encounter = false
+	NetTransport._world.events.close()
+	NetTransport._bodies.clear()
+	NetTransport._world = null
+	await get_tree().process_frame
+	get_tree().quit(0 if hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15 else 1)

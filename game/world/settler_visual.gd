@@ -9,6 +9,7 @@ const Movement = preload("res://world/movement.gd")
 const Feel = preload("res://world/feel.gd")
 const MOVE = preload("res://characters/player_clips.res")
 const TwoHandSwing = preload("res://world/two_hand_swing.gd")
+const SwordHand = preload("res://world/sword_hand.gd")
 const ComboPose = preload("res://world/combo_pose.gd")
 const TWO_HAND := &"two_hand" # feel.json clips.chop/mine value for the hand-built swings
 const SWORD := &"sword" # C4b: a sword move (combo_pose.gd) is playing
@@ -45,6 +46,8 @@ var painted := false
 @onready var original_mesh: ArrayMesh = mesh.mesh
 var adapt: SkeletonModifier3D
 var swing: TwoHandSwing
+var sword_hand: SwordHand
+var _flinch: ArmedFlinch
 var combo: ComboPose # C4 Combo Studio poses (and, later, real combos)
 @onready var _standing_transform: Transform3D = $Model.transform
 
@@ -68,6 +71,15 @@ func _ready() -> void:
 		combo.base = _standing_transform
 		combo.active = false
 		skeleton.add_child(combo)
+		_flinch = ArmedFlinch.new()
+		_flinch.active = false
+		skeleton.add_child(_flinch)
+		# Fit the fingers after the body and combat layers finish moving the wrist.
+		sword_hand = SwordHand.new()
+		sword_hand.name = "SwordHand"
+		sword_hand.active = false
+		skeleton.add_child(sword_hand)
+		sword_hand.setup(skeleton)
 		set_shape(Body.LINEUP.default)
 	_last_yaw = global_rotation.y
 
@@ -108,6 +120,16 @@ func tint_clothing(color: Color) -> void:
 ## release_action() or the next play_action (move/GetUp).
 func play_action(clip: StringName, seconds: float, blend := 0.08, hold := false, from := 0.0) -> void:
 	if not animation.has_animation(clip):
+		return
+	# Keep the configured action time. The stock full-body clips reset the
+	# hips and feet in the middle of a swing. Custom F7 clips still play.
+	if _flinch and _tool_kind == "sword" and not _downed and clip in [&"move/HitLight", &"move/HitHeavy"]:
+		action = clip
+		_action_left = seconds
+		if _hitstop_left > 0.0:
+			animation.speed_scale = _resume_scale
+			_hitstop_left = 0.0
+		_flinch.start(seconds, clip == &"move/HitHeavy")
 		return
 	var length := animation.get_animation(clip).length
 	from = clampf(from, 0.0, length * 0.9)
@@ -151,9 +173,20 @@ func play_two_hand(tool: String, seconds: float, hold: float) -> float:
 func play_move(item: Dictionary) -> void:
 	if not combo or item.is_empty():
 		return
+	if _flinch:
+		_flinch.active = false
 	if swing:
 		swing.stop()
-	play_action(&"Idle", ComboPose.length_of(item) + 0.05, 0.1)
+	var duration := ComboPose.length_of(item) + 0.05
+	if ComboPose.LightMotion.supports(item):
+		# Do not restart or accelerate the underlying idle on each click.
+		if animation.assigned_animation != &"Idle":
+			animation.play(&"Idle", 0.09)
+		animation.speed_scale = 1.0
+		_action_left = duration
+		_hitstop_left = 0.0
+	else:
+		play_action(&"Idle", duration, 0.1)
 	action = SWORD
 	combo.body_travel = true
 	combo.pause_left = 0.0
@@ -165,6 +198,8 @@ func play_move(item: Dictionary) -> void:
 func hold_move(item: Dictionary, at: float) -> void:
 	if not combo or item.is_empty():
 		return
+	if _flinch:
+		_flinch.active = false
 	if action == SWORD:
 		action = &""
 		_action_left = 0.0
@@ -282,6 +317,8 @@ func hold_tool(kind: String, seconds := 0.0) -> void:
 	if kind == _tool_kind:
 		return
 	_tool_kind = kind
+	if sword_hand:
+		sword_hand.release()
 	if _tool:
 		_tool.name = "OldToolHand" # frees next frame; keep the name free for the new one
 		_tool.queue_free()
@@ -299,12 +336,12 @@ func hold_tool(kind: String, seconds := 0.0) -> void:
 	hand.bone_name = "RightHand"
 	skeleton.add_child(hand)
 	_tool = hand
-	hand.add_child(tool_mesh(spec))
+	hand.add_child(tool_mesh(spec, sword_hand if kind == "sword" else null))
 
 
 ## The tool model laid along the hand: grip at the hand, head along +Y
 ## before feel.json's "turn" (degrees) fits it to the hand bone.
-static func tool_mesh(spec: Dictionary) -> Node3D:
+static func tool_mesh(spec: Dictionary, fist: SwordHand = null) -> Node3D:
 	# A forged sword (sword_forge.gd) comes in as a built node under "node".
 	var model: Node3D = spec.node if spec.get("node") is Node3D else load(str(spec.model)).instantiate()
 	var box := AABB()
@@ -320,6 +357,18 @@ static func tool_mesh(spec: Dictionary) -> Node3D:
 	var butt := box.get_center()[axis] - head * box.size[axis] * 0.5
 	var grip := box.get_center()
 	grip[axis] = butt + head * box.size[axis] * float(spec.grip)
+	if model.has_meta("grip_y"):
+		# Forge pieces are already in metres. Their meshes keep unused vertices
+		# from the source tiers, so a merged AABB can misplace the handle.
+		s = 1.0
+		grip = Vector3(0, float(model.get_meta("grip_y")), 0)
+	elif fist and axis == 1:
+		# Meshy swords are centred on Y. Off-centre decorations on a guard
+		# should not shift the grip. Whole tiers have authored grip boundaries.
+		grip.x = 0.0
+		grip.z = 0.0
+		if spec.has("cuts") and spec.cuts.size() >= 4:
+			grip.y = (float(spec.cuts[2]) + float(spec.cuts[3])) * 0.5
 	var holder := Node3D.new()
 	holder.name = "Tool"
 	var turn: Array = spec.get("turn", [0, 0, 0])
@@ -333,6 +382,8 @@ static func tool_mesh(spec: Dictionary) -> Node3D:
 	align.add_child(model)
 	model.scale = Vector3.ONE * s
 	model.position = -grip * s
+	if fist:
+		fist.equip(holder, model, grip)
 	return holder
 
 
@@ -364,6 +415,8 @@ func release_action() -> void:
 func set_downed(value: bool, fall: String, settled := false) -> void:
 	if value==_downed and (not value or _fall==StringName(fall)):
 		return
+	if _flinch:
+		_flinch.active = false
 	_downed = value
 	_fall = StringName(fall)
 	release_action()
@@ -445,3 +498,39 @@ func update_motion(motion: Vector3, grounded: bool, delta := 1.0 / 60.0) -> void
 		animation.speed_scale = 2.0
 	else:
 		animation.speed_scale = 1.0
+
+
+## React on top of the current pose without replacing its grounded legs.
+## Run after the combo and before the sword-hand contact probe.
+class ArmedFlinch extends SkeletonModifier3D:
+	var elapsed := 0.0
+	var duration := 0.0
+	var start_angle := 0.0
+	var peak_angle := 0.0
+	var angle := 0.0
+
+	func start(seconds: float, heavy: bool) -> void:
+		elapsed = 0.0
+		duration = seconds
+		start_angle = angle if active else 0.0
+		peak_angle = 24.0 if heavy else 15.0
+		active = true
+
+	func _process_modification_with_delta(delta: float) -> void:
+		elapsed += delta
+		if elapsed >= duration:
+			active = false
+			return
+		var rise := minf(0.09, duration * 0.27)
+		angle = lerpf(start_angle, peak_angle, smoothstep(0.0, rise, elapsed))
+		angle *= 1.0 - smoothstep(rise, duration, elapsed)
+		var sk := get_skeleton()
+		# The shoulders roll back with the chest. Keep the chin tucked.
+		for joint in [["Spine", 0.55], ["Chest", 0.45], ["Neck", -0.55]]:
+			var bone := sk.find_bone(joint[0])
+			if bone < 0:
+				continue
+			var pose := sk.get_bone_global_pose(bone)
+			var amount := deg_to_rad(angle * float(joint[1]))
+			pose.basis = Basis(Vector3.UP, -amount * 0.35) * Basis(Vector3.RIGHT, -amount) * pose.basis
+			sk.set_bone_global_pose(bone, pose)
