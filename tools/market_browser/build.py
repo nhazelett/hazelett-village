@@ -77,7 +77,13 @@ assert 'print("WALK_READY")' in src and "res://tests/market/walk.tscn" in config
 for args in [["--import"], ["--export-release", "Web", str(out/"walk.html")]]:
     subprocess.run(["godot", "--headless", "--path", str(work), *args], check=True)
 page = Path(__file__).with_name("walk.html").read_text()
-page = page.replace("@JS@", (out/"walk.js").read_text().replace("</script>", r"<\/script>"))
+# Godot's optional PWA update probe calls getRegistration() even on file:
+# where service workers cannot run. Only run that probe on HTTP(S) origins.
+loader = (out/"walk.js").read_text()
+loader = re.sub(r"""["']serviceWorker["']\s*in\s*navigator\b""",
+                r"""(location.protocol!=="file:"&&"serviceWorker" in navigator)""", loader)
+print("Web origin guards:", loader.count('location.protocol!=="file:"'))
+page = page.replace("@JS@", loader.replace("</script>", r"<\/script>"))
 for suffix in ("wasm", "pck"):
     data = (out/("walk."+suffix)).read_bytes()
     print("Bundled", suffix, len(data))
