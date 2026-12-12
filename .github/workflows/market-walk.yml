@@ -26,11 +26,14 @@ jobs:
           include-templates: true
       - name: Stage a separate project in this disposable checkout
         run: |
-          mkdir -p frames logs preview game/tests
+          mkdir -p frames logs preview game/tests/network
+          cp tests/network/homestead_family.{gd,tscn} game/tests/network/
           cp -R tests/market game/tests/
           python3 tools/install_godotsteam.py
           sed -i 's|^config/name=.*|config/name="Market Walk Study"|; s|^run/main_scene=.*|run/main_scene="res://tests/market/walk.tscn"|' game/project.godot
-          sed -i 's|^export_filter=.*|export_filter="scenes"\nexport_files=PackedStringArray("res://tests/market/walk.tscn")|; s|^exclude_filter=.*|exclude_filter="addons/gut/*"|' game/export_presets.cfg
+          # Scene-only export drops the GDScript preload chain and native libraries.
+          # Use the same export preset as the verified game, plus the study.
+          sed -i 's|^exclude_filter=.*|exclude_filter="addons/gut/*,tests/network/*"|' game/export_presets.cfg
           godot --headless --path game --import 2>&1 | tee logs/import.log
           if grep -Eq '^\s*(SCRIPT ERROR|ERROR):' logs/import.log; then exit 1; fi
       - name: Walk out and back, capture the reveal and return at dusk
@@ -45,10 +48,14 @@ jobs:
           grep -q 'MARKET WALK samples=' logs/market-walk.log
           if grep -Eq 'SCRIPT ERROR|^ERROR:' logs/market-walk.log; then exit 1; fi
           test -s frames/lanterns.png
-      - name: Package only the study scene and its dependencies
+      - name: Gather eight real peers on the same platform
+        run: python3 tests/market/check_family.py "$RUNNER_TEMP/eight-on-stage" 2>&1 | tee logs/eight.log
+      - name: Export the Windows preview from the isolated project
         run: |
           godot --headless --path game --export-release "Windows Desktop" "$GITHUB_WORKSPACE/preview/Market Walk.exe" 2>&1 | tee logs/export.log
           test -s 'preview/Market Walk.exe'
+          grep -q 'tests/market/layout.gdc' logs/export.log
+          test -s preview/steam_api64.dll
           cp game/addons/godotsteam/GodotSteam-LICENSE.txt preview/
           cp tests/market/Controls.txt preview/
       - uses: actions/upload-artifact@v4
@@ -74,6 +81,6 @@ jobs:
       - shell: pwsh
         run: |
           $p = Start-Process -FilePath '.\Market Walk.exe' -ArgumentList '--headless','--log-file','walk.log','--','--verify-walk' -WindowStyle Hidden -PassThru
-          if (-not $p.WaitForExit(90000)) { throw 'Walk timed out' }
+          if (-not $p.WaitForExit(90000)) { Get-Content -LiteralPath walk.log -Tail 60; throw 'Walk timed out' }
           Get-Content -LiteralPath walk.log
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path walk.log -SimpleMatch 'MARKET WALK samples=') -or (Select-String -Path walk.log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Windows walk failed' }

@@ -201,10 +201,13 @@ func fresh_garden() -> void:
 	await photo("completed-garden",center+Vector3(6,4,-7),center+Vector3.UP*.35,44)
 	# A sloping gate must still swing after the segment has been replaced.
 	var gate: Dictionary = world.objects[first]
-	var stand := Fence.flat(Build.point(gate))+Vector2(0,-2.3).rotated(-gate.yaw)
+	# Measure reach in 3D. A 2.3 m horizontal offset on the steepest
+	# eligible bank can put the player's center past the 3.2 m use radius.
+	var stand := Fence.flat(Build.point(gate))+Vector2(0,-1.3).rotated(-gate.yaw)
 	player.position = surface(stand)+Vector3.UP*.93
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	expect(player.position.distance_to(Build.point(gate))<=3.2,"Gate test player out of reach")
 	NetTransport.build("door","",Build.point(gate),0,first)
 	expect(world.objects[first].open,"Gate would not open on this slope")
 	NetTransport.build("door","",Build.point(gate),0,first)

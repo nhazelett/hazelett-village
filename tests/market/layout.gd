@@ -6,9 +6,10 @@ const ZoneView = preload("res://world/zone_view.gd")
 const Story = preload("res://world/evening/first_evening.gd")
 const Registry = preload("res://world/world_registry.gd")
 const Movement = preload("res://world/movement.gd")
-const DECK := 2.5
-const RAMP_END := 32.0
-const ROAD := 8.0
+const Platform = preload("res://tests/market/platform.gd")
+const DECK := Platform.DECK
+const RAMP_END := Platform.RAMP_END
+const ROAD := Platform.ROAD
 const COLORS := ["c76447","5b8992","e5b150","709275","996858","477979"]
 const HOMES := [Vector2(28,84),Vector2(43,85),Vector2(56,82),Vector2(70,87),
 	Vector2(30,101),Vector2(45,105),Vector2(58,100),Vector2(73,105),
@@ -226,11 +227,7 @@ func build() -> bool:
 	survey.refresh(world.town,world)
 	# A removable stage and an eight-metre ramp simulate the rise. The ground
 	# underneath remains the same collision mesh, including on an old profile.
-	_solid(self,Vector3(0,DECK*.5-.25,0),Vector3(24,DECK+.5,24),"888262",1)
-	var drop := DECK+.32
-	var run := RAMP_END-12
-	var ramp := _solid(self,Vector3(0,DECK-drop*.5-.1,12+run*.5),Vector3(ROAD,.2,sqrt(run*run+drop*drop)),"af8760",1)
-	ramp.rotation.x = atan(drop/run)
+	add_child(Platform.new())
 	_solid(self,Vector3(0,DECK+.24,0),Vector3(2.4,.48,2.4),"6a6056")
 	for i in 11:
 		var angle := i*TAU/11
