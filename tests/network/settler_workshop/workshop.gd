@@ -72,11 +72,19 @@ func _ready() -> void:
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var loading := _text("Opening the workshop…",365,325,550,65,32,MILK,true,true)
+	_text("H A Z E L E T T    V I L L A G E",365,266,550,28,15,GOLD,false,true)
+	var loading := _text("Opening the workshop…",338,308,604,65,32,MILK,true,true)
+	_sheet(464,403,352,4,INK)
+	var progress := ColorRect.new()
+	progress.color = GOLD
+	progress.position = Vector2(464,403)
+	overlay.add_child(progress)
 	for i in 6:
 		await get_tree().process_frame
 		var actor := Portrait.new()
+		actor.visible = false
 		add_child(actor)
+		actor.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		move_child(actor,1)
 		actor.size = Vector2(412,300)
 		if not actor.setup(folder.path_join("Workshop_%s.glb"%("M" if i<3 else "F")),i):
@@ -94,6 +102,7 @@ func _ready() -> void:
 			if job!="": get_tree().quit(1)
 			return
 		loading.text = "Fitting settlers     %d / 6" % (i+1)
+		progress.size = Vector2(352.*(i+1)/6.,4)
 	active = true
 	playing = job==""
 	_layout()
