@@ -42,6 +42,12 @@ jobs:
           for i,path in enumerate(sorted(glob.glob(os.environ['HV_SWORD_SHOTS']+'/pose_*.png'))):
               sheet.paste(Image.open(path).resize((300,171)),(300*(i%3),171*(i//3)))
           key='frames/'+os.environ['HV_SWORD_BODY']+'-'+os.environ['HV_SWORD_ANGLE']+'.png'
+          phases=sorted(glob.glob(os.environ['HV_SWORD_SHOTS']+'/phase_*.png'))
+          if phases:
+              sequence=Image.new("RGB",(1200,3375))
+              for i,path in enumerate(phases):
+                  sequence.paste(Image.open(path).resize((400,225)),(400*(i%3),225*(i//3)))
+              sequence.save("frames/anticipation-contact-recovery.png")
           sheet.save(key)
           buf=io.BytesIO()
           sheet.save(buf,"JPEG",quality=74)

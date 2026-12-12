@@ -184,6 +184,21 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 			# A jump arcs: up fast, hang, come down.
 			g = sin(f * PI * 0.5) if to > from else 1.0 - cos(f * PI * 0.5)
 		pose[key] = lerpf(from, to, g)
+	# Footwork is visual only. Movement and hit times still use the original tracks.
+	var move_name := str(item.get("name",""))
+	var plant := clampf(float(pose.crouch)/.26,0.,1.)
+	match move_name:
+		"Sword heavy":
+			pose.spread = .22*plant
+		"Sword pause thrust", "Sword dash cut":
+			pose.stride = .47*plant*clampf(t/float(beats[1].at),0.,1.) if beats.size()>1 else 0.
+		"Sword light 3":
+			pose.stride = .16*plant
+		"Sword light 1", "Sword light 2":
+			pose.hip_lead = (float(b.pose.twist)-float(a.pose.twist))*.17*sin(PI*f)
+		"Shield block", "Shield parry":
+			pose.cover = clampf(float(pose.crouch)/.17,0.,1.)
+			pose.press = pose.cover if move_name=="Shield parry" else 0.
 	return pose
 
 
@@ -206,6 +221,8 @@ func hold(item: Dictionary, at: float) -> void:
 
 
 func stop() -> void:
+	if get_skeleton():
+		_reset_guard(get_skeleton())
 	playing = false
 	frozen = false
 	active = false
@@ -253,11 +270,14 @@ func apply(pose: Dictionary) -> void:
 		if bone < 0:
 			continue
 		var share: float = entry[1]
-		var r := Basis(Vector3.UP, deg_to_rad(float(pose.twist) * share)) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend) * share)) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean) * share))
+		var lead := float(pose.get("hip_lead",0.)) * (1. if entry[0]=="Hips" else -1. if entry[0]=="Spine" else 0.)
+		var r := Basis(Vector3.UP, deg_to_rad(float(pose.twist) * share + lead)) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend) * share)) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean) * share))
 		var g := sk.get_bone_global_pose(bone)
 		sk.set_bone_global_pose(bone, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
 	for side in feet:
 		var target: Vector3 = feet[side].origin + to_skel * Vector3(0, float(pose.tuck), float(pose.tuck) * 0.3)
+		var foot_sign := 1.0 if side=="Left" else -1.0
+		target += to_skel * Vector3(foot_sign*float(pose.get("spread",0.)),0,(-1.18 if side=="Left" else .73)*float(pose.get("stride",0.)))
 		var knee := to_skel * Vector3(0.2 if side == "Left" else -0.2, 0, 1)
 		_two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot", target, knee)
 		var ankle := sk.find_bone(side+"Foot")
@@ -280,6 +300,7 @@ func apply(pose: Dictionary) -> void:
 		_aim(sk, side + "LowerArm", side + "Hand", to_skel * fore)
 	if space.get("physique"):
 		space.physique.guard.apply()
+	_guard_pose(sk,to_skel,pose)
 	var neck := sk.find_bone("Head")
 	if neck >= 0:
 		var g := sk.get_bone_global_pose(neck)
@@ -336,3 +357,28 @@ func _two_bone(sk: Skeleton3D, upper_name: String, lower_name: String, end_name:
 	var q2 := Quaternion((ge.origin - gl.origin).normalized(), (tip - gl.origin).normalized())
 	sk.set_bone_global_pose(lower, Transform3D(Basis(q2) * gl.basis, gl.origin))
 	sk.set_bone_global_pose(end, Transform3D(ge.basis, sk.get_bone_global_pose(end).origin))
+
+
+func _reset_guard(sk: Skeleton3D) -> void:
+	var plate := sk.get_node_or_null("ShieldArm/Shield") as Node3D
+	if plate and plate.has_meta("carry"):
+		plate.transform = plate.get_meta("carry")
+		plate.remove_meta("carry")
+
+func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
+	var weight := float(pose.get("cover",0.))
+	if weight<=0.:
+		_reset_guard(sk)
+		return
+	var plate := sk.get_node_or_null("ShieldArm/Shield") as Node3D
+	if not plate:
+		return
+	if not plate.has_meta("carry"):
+		plate.set_meta("carry",plate.transform)
+	var rest: Transform3D = plate.get_meta("carry")
+	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
+	var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin
+	var punch := float(pose.get("press",0.))
+	var center := chest + axes * Vector3(.025+.07*punch,.035,.45+.15*punch)
+	var facing := axes * Basis(Vector3.UP,PI-.15*punch)
+	plate.transform = rest.interpolate_with(forearm.affine_inverse()*Transform3D(facing,center),weight)

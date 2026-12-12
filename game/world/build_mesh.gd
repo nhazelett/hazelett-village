@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Rules = preload("res://world/build_rules.gd")
+const Cursor = preload("res://world/build_cursor.gd")
 const Kit = preload("res://art/cabin/cabin-kit.glb")
 const GardenBed = preload("res://art/meshy/props/garden_bed.glb")
 const LanternPost = preload("res://world/lantern_post.gd")
@@ -57,6 +58,8 @@ static func standalone_mesh(piece: String, opened := false) -> ArrayMesh:
 static func body(record: Dictionary, show_mesh := true) -> StaticBody3D:
 	var node := StaticBody3D.new()
 	node.collision_layer = 13
+	if record.piece == "doorway":
+		Cursor.add_opening(node)
 	if show_mesh:
 		var view := MeshInstance3D.new()
 		view.mesh = standalone_mesh(record.piece, record.open)

@@ -8,6 +8,10 @@ extends RefCounted
 ## cut / spinning leap. Right after a parry, a perfect dodge or a spell, LMB
 ## plays that counter. A short pause after light 2 branches into the thrust.
 ## Spell button: on its own a burst; right after a light hit, the finisher.
+##
+## Weapons (Nick, 2026-12-12): `weapon` picks a block in moveset.json
+## "weapons" (its own lights and slots). The hammer's moves are two-handed
+## swings (two_hand_swing.gd, feel.json swings) timed by "seconds"/"hits".
 
 const ComboPose = preload("res://world/combo_pose.gd")
 const PATH := "res://world/data/moveset.json"
@@ -15,6 +19,7 @@ const PATH := "res://world/data/moveset.json"
 static var _rules: Dictionary = {}
 static var _combos: Dictionary = {}
 
+var weapon := "sword" # which block of moveset.json "weapons" the buttons use
 var current := "" # move playing now ("" = none)
 var started := 0.0
 var length := 0.0
@@ -57,8 +62,60 @@ static func slot(key: String) -> String:
 	return str(rules().get("slots", {}).get(key, ""))
 
 
+## The weapon's own rules (its lights, slots, pause move), over the defaults.
+static func weapon_rules(kind: String) -> Dictionary:
+	return rules().get("weapons", {}).get(kind, {})
+
+
+static func slot_for(kind: String, key: String) -> String:
+	var own: Dictionary = weapon_rules(kind).get("slots", {})
+	return str(own.get(key, "")) if own.has(key) else slot(key)
+
+
+static func lights_for(kind: String) -> Array:
+	return weapon_rules(kind).get("lights", rules().get("lights", []))
+
+
+## Which weapon a move belongs to (others see the right one in your hands).
+static func weapon_of(move: String) -> String:
+	return str(stats(move).get("weapon", "sword"))
+
+
+static func weapons() -> Array:
+	return rules().get("weapons", {"sword": {}}).keys()
+
+
+## A move's timing: its Combo Studio combo, or for a two-handed swing a
+## combo built from the move's "seconds" and "hits" (no poses to play).
+static func timing(name: String) -> Dictionary:
+	var item := combo_for(name)
+	var stat := stats(name)
+	if not item.is_empty() or not stat.has("swing"):
+		return item
+	var beats := []
+	var last := 0.0
+	for at in stat.get("hits", [0.5]):
+		beats.append({"at": float(at), "type": str(stat.get("kind", "heavy")), "hit": true, "pose": {}})
+		last = float(at)
+	if beats.is_empty():
+		last = float(stat.get("seconds", 0.3))
+		beats.append({"at": last, "type": "", "hit": false, "pose": {}})
+	return {"name": name, "swing": str(stat.swing), "beats": beats, "recover": maxf(float(stat.get("seconds", last + 0.4)) - last, 0.05)}
+
+
 static func number(key: String, fallback: float) -> float:
 	return float(rules().get(key, fallback))
+
+
+## Change weapons (only between moves; a queued press is dropped).
+func equip(kind: String) -> bool:
+	if kind == weapon or not weapons().has(kind):
+		return false
+	weapon = kind
+	_queued = ""
+	_last_light = ""
+	windows.clear()
+	return true
 
 
 func busy(now: float) -> bool:
@@ -98,7 +155,7 @@ func held(now: float) -> String:
 	if _press_at < 0.0 or _heavy_fired or now - _press_at < number("hold_seconds", 0.25):
 		return ""
 	_heavy_fired = true
-	return _request(slot("leap") if _press_sprint else slot("heavy"), now)
+	return _request(slot_for(weapon, "leap") if _press_sprint else slot_for(weapon, "heavy"), now)
 
 
 ## LMB came up: a quick click plays the next light (or a counter).
@@ -113,9 +170,9 @@ func release(now: float, sprinting: bool) -> String:
 
 ## Spell side button.
 func spell(now: float) -> String:
-	var lights: Array = rules().get("lights", [])
+	var lights := lights_for(weapon)
 	var after_light: bool = current in lights and busy(now) or (_last_light != "" and now - _last_end <= number("chain_grace", 0.35))
-	var name := slot("spell_finisher") if after_light else slot("spell")
+	var name := slot_for(weapon, "spell_finisher") if after_light else slot_for(weapon, "spell")
 	return _request(name, now)
 
 
@@ -123,17 +180,18 @@ func _light_choice(now: float, sprinting: bool) -> String:
 	for kind in ["parry", "dodge", "spell"]:
 		if _window(kind, now):
 			windows.erase(kind)
-			return slot({"parry": "riposte", "dodge": "dodge_counter", "spell": "spell_dash"}[kind])
+			return slot_for(weapon, {"parry": "riposte", "dodge": "dodge_counter", "spell": "spell_dash"}[kind])
 	if sprinting and not busy(now):
-		return slot("dash")
-	var lights: Array = rules().get("lights", [])
+		return slot_for(weapon, "dash")
+	var lights := lights_for(weapon)
 	if lights.is_empty():
 		return ""
 	if busy(now) and current in lights:
 		return lights[(lights.find(current) + 1) % lights.size()]
 	var since := now - _last_end
-	if _last_light == str(rules().get("pause_after", "")) and since >= number("pause_min", 0.25) and since <= number("pause_max", 0.9):
-		return slot("pause")
+	var pause_after := str(weapon_rules(weapon).get("pause_after", rules().get("pause_after", "")))
+	if _last_light == pause_after and pause_after != "" and since >= number("pause_min", 0.25) and since <= number("pause_max", 0.9):
+		return slot_for(weapon, "pause")
 	if _last_light in lights and since <= number("chain_grace", 0.35) and _last_light != lights[-1]:
 		return lights[lights.find(_last_light) + 1]
 	return lights[0]
@@ -164,7 +222,7 @@ func tick(now: float) -> String:
 func begin(name: String, now: float) -> String:
 	if current != "":
 		_finish(now)
-	combo = combo_for(name)
+	combo = timing(name)
 	current = name
 	started = now
 	length = ComboPose.length_of(combo)
@@ -173,7 +231,7 @@ func begin(name: String, now: float) -> String:
 
 
 func _finish(now: float) -> void:
-	if current in rules().get("lights", []):
+	if current in lights_for(weapon):
 		_last_light = current
 	else:
 		_last_light = ""
@@ -219,6 +277,16 @@ static func reached(targets: Dictionary, at: Vector3, yaw: float, reach: float, 
 				continue
 		out.append(id)
 	return out
+
+
+## Most moves hit one foe (the nearest in front); sweeps hit everyone they
+## reach (Nick: "most moves single-target, some sweep"). "targets": 0 = all.
+static func limit(reached_ids: Array, targets: Dictionary, at: Vector3, count: int) -> Array:
+	if count <= 0 or reached_ids.size() <= count:
+		return reached_ids
+	var sorted := reached_ids.duplicate()
+	sorted.sort_custom(func(a, b): return at.distance_squared_to(targets[a]) < at.distance_squared_to(targets[b]))
+	return sorted.slice(0, count)
 
 
 ## Host: what happens when a foe's strike reaches a player.

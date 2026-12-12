@@ -16,6 +16,8 @@ var _deeds: Array[Rect2] = []
 var last_cell := Vector2i(1000,1000)
 var poll := 0.0
 var road := PackedVector2Array()
+var trail := Ground.Areas.trail()
+var trail_box := Ground.Areas.trail_bounds(trail)
 var rng := RandomNumberGenerator.new()
 
 
@@ -38,6 +40,9 @@ func _ready() -> void:
 		places[key] = [] as Array[Transform3D]
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://world/sky/grass_sway.gdshader")
+	var woods := Ground.Areas.bounds
+	sway.set_shader_parameter("wood_bounds",Vector4(woods.position.x,woods.position.y,woods.end.x,woods.end.y))
+	sway.set_shader_parameter("wood_edge",Ground.Areas.woods.forest.edge_blend)
 	for i in 11000:
 		var p := Vector2(rng.randf_range(-62,62), rng.randf_range(-62,62))
 		var s := rng.randf_range(0.8,1.5)
@@ -210,6 +215,8 @@ func _outer(cell: Vector2i) -> void:
 		if maxf(absf(p.x),absf(p.y)) < 62 or absf(p.x-Ground.Valley.channel(p.y)) < Ground.Valley.width(p.y)+1:
 			continue
 		if p.x<76 and absf(p.y)<12 and Ground.on_path(p.x,p.y,road,2.2):
+			continue
+		if trail_box.has_point(p) and Ground.on_path(p.x,p.y,trail,Ground.Areas.woods.path_width):
 			continue
 		var choice := dice.randf()
 		var k := "grass_a" if choice<.4 else "grass_b"
