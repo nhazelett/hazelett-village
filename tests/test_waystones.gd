@@ -39,4 +39,13 @@ func test_shared_destinations_and_recovery() -> void:
 	actor.recover(true)
 	assert_eq(actor.health,actor.maximum_health())
 	assert_eq(actor.stamina,actor.maximum_stamina())
+	# Late join and repeat delivery must not duplicate the entry. Switching
+	# back to a village without an unlock must clear the old choice.
+	guest.receive_stones({"wood_gate":true})
+	assert_eq(guest.destinations(),[0,1])
+	guest.selected = 1
+	guest.reset()
+	assert_eq(guest.selected,0)
+	assert_eq(guest.destinations(),[0])
+	assert_eq(guest.recovery_point(home,"wood_gate"),home)
 	guest.free()
