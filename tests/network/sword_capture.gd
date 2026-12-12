@@ -55,7 +55,11 @@ func run() -> void:
 	var item := SwordPlay.combo_for("Shield parry")
 	for angle in [0,90,180,270]:
 		var holder: Node3D = settler._shield.get_node("Shield")
-		holder.rotation_degrees.y = angle
+		var test := int(angle/90)
+		var degrees: float = [-90,-60,-35,0][test]
+		holder.rotation_degrees = Vector3(degrees,180,0)
+		holder.position = Vector3(0,.19,0)+holder.basis.z*.18
+		item.beats[0].pose.l_elbow = [36,65,90,112][test]
 		for side in [false,true]:
 			settler.combo.hold(item,.06)
 			var at := model.global_position + Vector3.UP*.99
