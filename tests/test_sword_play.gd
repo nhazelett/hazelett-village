@@ -335,6 +335,11 @@ func test_light_motion_carries_through_contacts_and_respects_custom_poses() -> v
 		assert_almost_eq(float(previous.forward), float(item.beats[1].pose.forward), 0.001)
 		var rest := ComboPose.sample(item, ComboPose.length_of(item))
 		assert_almost_eq(float(rest.motion_weight), 0.0, 0.001)
+	var repeat := SwordPlay.combo_for(names[0]).duplicate(true)
+	repeat["_from"] = previous
+	var wrapped := ComboPose.sample(repeat, 0.0)
+	for k in ["rx", "ry", "rz", "yaw", "twist", "motion_weight"]:
+		assert_almost_eq(float(wrapped[k]), float(previous[k]), 0.001, "4 to 1 " + k)
 	var edited := SwordPlay.combo_for(names[0]).duplicate(true)
 	edited.beats[1].at = 0.19
 	edited.cancel_after = 0.24

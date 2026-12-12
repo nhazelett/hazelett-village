@@ -36,7 +36,9 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 	var from := float(_clip.contacts[index - 1])
 	var to := float(_clip.contacts[index])
 	var previous: Dictionary = item.get("_from", {})
-	var connected := int(previous.get("light_index", 0)) == index - 1 and index > 1
+	var prior := int(previous.get("light_index", 0))
+	var connected := prior == index - 1 and index > 1
+	var looping := prior == 4 and index == 1
 	# Continue past a hit for a single tap. For a late second click, enter
 	# the next section at the frame the previous follow-through reached.
 	if connected:
@@ -48,7 +50,7 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 	var high := mini(low + 1, _clip.frames.size() - 1)
 	var weight := 1.0 - smoothstep(0.28, 1.0, recovery)
 	var enter := smoothstep(0.0, 0.34, phase)
-	if connected:
+	if connected or looping:
 		weight *= lerpf(float(previous.motion_weight), 1.0, enter)
 	else:
 		weight *= enter
@@ -61,10 +63,17 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 		var value := lerpf(float(_clip.frames[low][k]), float(_clip.frames[high][k]), frame - low)
 		if key in ["crouch", "sway"]:
 			value *= 0.01
+		# On a held chain the last hit can feed light one again. Keep the
+		# outgoing hand position and blend into the new windup instead of
+		# passing through idle for a single frame.
 		if key in ["twist", "pelvis", "bend", "lean", "crouch", "sway", "head"]:
 			value *= weight
-			if not connected:
+			if looping:
+				value = lerpf(float(previous[key]), value, enter)
+			elif not connected:
 				value += float(previous.get(key, 0.0)) * (1.0 - enter)
+		elif looping:
+			value = lerpf(float(previous[key]), value, enter)
 		pose[key] = value
 	pose.hip_lead = pose.pelvis - pose.twist * 0.25
 	pose.forward = float(item.beats[1].pose.forward) * smoothstep(0.05, 1.0, phase)

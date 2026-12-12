@@ -17,6 +17,7 @@ const THUMB := [Vector3(27, 21, -31), Vector3(23, 8, -31), Vector3(32, -11, -16)
 # closed fist toward the index finger, +Z out of the back of the hand.
 var socket := Transform3D.IDENTITY
 var _rotations: Dictionary[int, Quaternion] = {}
+var _shield_rotations: Dictionary[int, Quaternion] = {}
 var _hand := -1
 var _model: Node3D
 var _grip := Vector3.ZERO
@@ -27,10 +28,19 @@ func setup(sk: Skeleton3D) -> void:
 	_hand = sk.find_bone("RightHand")
 	if _hand < 0:
 		return
+	_cache_hand(sk, false)
+	_cache_hand(sk, true)
+
+
+func _other(finger: String, left: bool) -> String:
+	return finger.replace("_r", "_l").replace("Right", "Left") if left else finger
+
+
+func _cache_hand(sk: Skeleton3D, left: bool) -> void:
 	var knuckles := {}
 	var centre := Vector3.ZERO
 	for finger: String in FINGERS:
-		var bone := sk.find_bone(finger)
+		var bone := sk.find_bone(_other(finger, left))
 		if bone < 0:
 			return
 		var point := sk.get_bone_rest(bone).origin
@@ -40,18 +50,23 @@ func setup(sk: Skeleton3D) -> void:
 	var x := centre.slide(y).normalized()
 	var z := x.cross(y)
 	# Measured on the shared settler hand. Body scaling also scales this socket.
-	socket = Transform3D(Basis(x, y, z), centre - x * 0.023 - z * 0.037)
+	if not left:
+		socket = Transform3D(Basis(x, y, z), centre - x * 0.023 - z * 0.037)
+	# Reflect the curl on the shield side. Never drive either hand without
+	# the corresponding item.
+	var frame := Basis(x, y, -z if left else z)
+	var rotations := _shield_rotations if left else _rotations
 	for finger: String in FINGERS:
 		var directions: Array[Vector3] = []
 		for angle: int in FINGERS[finger]:
 			directions.append(Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(angle)))
-		_pose_chain(sk, sk.find_bone(finger), directions)
-	_pose_chain(sk, sk.find_bone("thumb_01_r"), THUMB)
+		_pose_chain(sk, sk.find_bone(_other(finger, left)), directions, frame, rotations)
+	_pose_chain(sk, sk.find_bone(_other("thumb_01_r", left)), THUMB, frame, rotations)
 
 
 # Cache absolute joint rotations from the rest pose once. The imported idle
 # and walk clips must not add their own bends to the closed fist.
-func _pose_chain(sk: Skeleton3D, bone: int, directions: Array) -> void:
+func _pose_chain(sk: Skeleton3D, bone: int, directions: Array, frame: Basis, rotations: Dictionary) -> void:
 	var parent := Basis.IDENTITY
 	for direction: Vector3 in directions:
 		if bone < 0:
@@ -61,9 +76,9 @@ func _pose_chain(sk: Skeleton3D, bone: int, directions: Array) -> void:
 			return
 		var rest := parent * sk.get_bone_rest(bone).basis.orthonormalized()
 		var before := rest * sk.get_bone_rest(children[0]).origin.normalized()
-		var target := socket.basis * direction.normalized()
+		var target := frame * direction.normalized()
 		var posed := Basis(Quaternion(before, target)) * rest
-		_rotations[bone] = (parent.transposed() * posed).get_rotation_quaternion()
+		rotations[bone] = (parent.transposed() * posed).get_rotation_quaternion()
 		parent = posed
 		bone = children[0]
 
@@ -84,6 +99,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
 	for bone: int in _rotations:
 		sk.set_bone_pose_rotation(bone, _rotations[bone])
+	if sk.has_node("ShieldArm"):
+		for joint: int in _shield_rotations:
+			sk.set_bone_pose_rotation(joint, _shield_rotations[joint])
 	_palm = sk.get_bone_global_pose(_hand) * socket.origin
 
 

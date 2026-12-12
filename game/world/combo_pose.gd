@@ -488,6 +488,16 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 	if not plate.has_meta("carry"):
 		plate.set_meta("carry",plate.transform)
 	var rest: Transform3D = plate.get_meta("carry")
+	# Clear the outside of the hip even on the wider builds. Apply this to
+	# the anchored pose each frame so a held block never accumulates roll.
+	var shoulder := sk.find_bone("RightUpperArm")
+	var arm := sk.get_bone_global_pose(shoulder)
+	arm.basis = Basis(axes.z, -0.06 * weight) * arm.basis
+	sk.set_bone_global_pose(shoulder, arm)
+	var hand := sk.find_bone("RightHand")
+	var wrist := sk.get_bone_global_pose(hand)
+	wrist.basis = Basis(axes.y, -0.54 * weight) * wrist.basis
+	sk.set_bone_global_pose(hand, wrist)
 	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
 	var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin
 	var punch := float(pose.get("press",0.))
