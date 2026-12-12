@@ -13,6 +13,12 @@ const WIDTH := 430.0
 
 ## [group, key, label, min, max, step]
 const SECTIONS := [
+	["Sword timing", [
+		["combat_flow", "buffer", "Input buffer (s)", 0.3, 0.6, 0.01],
+		["combat_flow", "light_cancel", "Light delay after contact (s)", 0.0, 0.15, 0.001],
+		["combat_flow", "heavy_cancel", "Heavy delay after contact (s)", 0.0, 0.25, 0.001],
+		["combat_flow", "assist", "Extra lock-on step (m)", 0.0, 0.75, 0.05],
+	]],
 	["Moving", [
 		["move", "jog_speed", "Jog speed (normal pace)", 2.0, 6.0, 0.1],
 		["move", "sprint_speed", "Sprint speed (Shift)", 4.0, 9.0, 0.1],
@@ -261,6 +267,7 @@ func _build_feel() -> void:
 			_button(hits, "Hit me: light", func(): _test_hit("light"))
 			_button(hits, "Heavy", func(): _test_hit("heavy"))
 			_button(hits, "Knock me down", func(): _test_hit("down"))
+			_button(hits, "Drop a red box", func(): if NetTransport.combat: NetTransport.combat.testing_red_box())
 			_feel_page.add_child(hits)
 
 

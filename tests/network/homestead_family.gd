@@ -10,6 +10,11 @@ var denial := ""
 var combat_clips: Array[String] = []
 var foe_phases := {}
 
+var red_box_events := []
+
+func _red_box_seen(finder: String, mine: bool) -> void:
+	red_box_events.append({"finder":finder,"mine":mine})
+
 func _enter_tree() -> void:
 	# Seed a saved card for a real first connection in the front-door regression.
 	if OS.get_environment("HV_FAMILY_CARD")=="1":
@@ -55,6 +60,24 @@ func apply(command: Dictionary) -> void:
 	var body = NetTransport._bodies[NetTransport._local_peer]
 	var extra := {}
 	match str(command.action):
+		"gear_pick":
+			var choice: Dictionary = command.choices.get(str(seat), {})
+			if not choice.is_empty():
+				NetTransport.select_gear(choice.kind, choice.get("pick", {}))
+		"gear_hits":
+			if seat == 1:
+				for player in NetTransport._bodies.values():
+					if player.stable_id == "local-2":
+						# Inject only the host callback, never a client hit RPC.
+						for i in 10:
+							NetTransport.landed_hit(player.peer_id, "hammer")
+						NetTransport.landed_hit(player.peer_id, "sword")
+		"gear_progress":
+			extra = {"hits":body.gear.hits, "toast":$Session.testing_notice.text}
+		"gear_state":
+			for player in NetTransport._bodies.values():
+				var visual = player.get_node("Settler")
+				extra[player.stable_id] = [player.sword.weapon, visual.sword_pick]
 		"fitting_room":
 			if seat==1:
 				var key := InputEventKey.new()
@@ -263,6 +286,29 @@ func apply(command: Dictionary) -> void:
 				extra.world_setting = panels.world_options.is_visible_in_tree()
 				extra.done_visible = panels.frame.get_global_rect().encloses(panels.settings.get_child(-1).get_global_rect())
 				panels.back()
+		"red_box_drop":
+			if not NetTransport.combat.red_box_found.is_connected(_red_box_seen):
+				NetTransport.combat.red_box_found.connect(_red_box_seen)
+			if seat==command.actor:
+				NetTransport.combat.testing_red_box()
+			await get_tree().create_timer(.5).timeout
+		"red_box_take":
+			if command.actors.any(func(a): return int(a)==seat):
+				var id: String = NetTransport.combat.nearby_red_box(body)
+				extra.id = id
+				extra.feet = [body.position.x,body.position.y,body.position.z]
+				if not id.is_empty():
+					NetTransport.combat.take_red_box(id)
+			await get_tree().create_timer(.8).timeout
+		"red_box_read":
+			extra.boxes = NetTransport.combat.red_boxes.duplicate(true)
+			extra.seen = red_box_events.duplicate(true)
+			extra.near = NetTransport.combat.nearby_red_box(body)
+			if seat==1:
+				extra.held = {}
+				for peer: int in NetTransport._bodies:
+					var id: String = NetTransport._bodies[peer].stable_id
+					extra.held[id] = NetTransport.combat.world.red_boxes_held(id)
 		"critters_enable":
 			Preferences.set_option("testing_unlocked",true)
 		"critter_find":

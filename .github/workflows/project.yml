@@ -124,6 +124,11 @@ jobs:
             grep -Eq 'GARDEN_RUN .*stage=3 .*failures=0' "logs/garden-$terrain.log"
           done
 
+      - name: Check Hearth gear, mastery and reload across four peers
+        run: |
+          set -o pipefail
+          python3 tools/verify_gear.py --output "$RUNNER_TEMP/gear-family" 2>&1 | tee logs/gear-family.log
+
       - name: Fence a shared garden across four peers and a restart
         run: python3 tools/verify_garden_family.py --output "$RUNNER_TEMP/garden-family"
 

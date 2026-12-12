@@ -11,6 +11,7 @@ var name_field := LineEdit.new()
 var frame := PanelContainer.new()
 const Art = preload("res://ui/porch/porch_art.gd")
 var card := Art.new()
+var controls := preload("res://ui/controls_page.gd").new()
 var settings := VBoxContainer.new()
 var heading := Label.new()
 var swatches := []
@@ -53,17 +54,21 @@ func _ready() -> void:
 	column.add_child(heading)
 	column.add_child(settings)
 	settings.add_theme_constant_override("separation",9)
+	column.add_child(controls)
+	controls.add_theme_constant_override("separation",9)
 	creator.add_child(card)
 	creator.panel = card
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.size = Vector2(384,696)
 	_make_card()
 	_make_settings()
+	controls.hide()
+	controls.back_requested.connect(open_settings)
 	resized.connect(_layout)
 	hide()
 
 func _layout() -> void:
-	frame.visible = page=="settings"
+	frame.visible = page in ["settings","controls"]
 	creator.visible = page=="card"
 	if creator.visible:
 		creator.position = Vector2.ZERO
@@ -72,7 +77,7 @@ func _layout() -> void:
 		return
 	var width := minf(460,size.x-22)
 	var settings_height := heading.get_combined_minimum_size().y+settings.get_combined_minimum_size().y+30
-	var height := minf(maxf(495,settings_height),size.y-26)
+	var height := minf(maxf(495,settings_height) if page=="settings" else 650,size.y-26)
 	frame.position = ((size-Vector2(width,height))*.5).floor()
 	frame.size = Vector2(width,height)
 
@@ -167,6 +172,7 @@ func _select(shade: int) -> void:
 		Art.swatch(swatches[i],Slots.color_for(i+1),i+1==selection)
 
 func open_card(shade: int,from_settings := false) -> void:
+	controls.hide()
 	_original_name = name_field.text
 	_return_to_settings = from_settings
 	page = "card"
@@ -193,8 +199,20 @@ func _save_card() -> void:
 	else:
 		close_panel()
 
+func open_controls() -> void:
+	page = "controls"
+	heading.text = "Controls"
+	card.hide()
+	settings.hide()
+	controls.refresh()
+	controls.show()
+	show()
+	_layout()
+	controls.get_child(1).get_child(0).grab_focus()
+
 func _make_settings() -> void:
 	button(settings,"Edit player card",func(): open_card(Preferences.requested_color if Preferences.requested_color > 0 else SessionLog.arguments.instance,true))
+	button(settings,"Controls",open_controls)
 	for item in [["sensitivity","Mouse sensitivity"],["invert_y","Invert mouse Y"],["master","Master volume"],
 			["music","Music"],["effects","Effects"],["fullscreen","Fullscreen"],["hint","Show controls hint"]]:
 		var key: String = item[0]
@@ -261,6 +279,7 @@ func _change(key: String,value: Variant) -> void:
 		Preferences.set_option(key,value)
 
 func open_settings() -> void:
+	controls.hide()
 	page = "settings"
 	heading.text = "Settings"
 	card.hide()
@@ -282,6 +301,12 @@ func open_settings() -> void:
 	settings.get_child(0).grab_focus()
 
 func back() -> void:
+	if page=="controls":
+		if controls.listening!="":
+			controls.refresh()
+		else:
+			open_settings()
+		return
 	if page=="card":
 		name_field.text = _original_name
 	if page=="card" and _return_to_settings:

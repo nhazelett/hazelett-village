@@ -315,6 +315,7 @@ func _start_host() -> void:
 	var key := str(steam_id) if online else "local-%d" % _slot
 	var slot := _online_slot(key, _slot) if online else _slot
 	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
+	_send_farm(SERVER)
 	hosted.emit()
 	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
 	var start: Vector3 = _bodies[SERVER].position
@@ -536,6 +537,7 @@ func register_player(slot: int, display_name: String, preferred := 0, appearance
 	_spawn_player(sender, key, slot, display_name, preferred, appearance)
 	_rpc_log("registration_accepted", "send", sender)
 	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
+	_send_farm(sender)
 	combat.sync_peer(sender)
 	critters.sync_peer(sender)
 
@@ -576,6 +578,8 @@ func registration_accepted(drops: Array, changes: Dictionary, harvest: Dictionar
 
 func _apply_object(event: Dictionary) -> void:
 	registry.apply_event(event)
+	if event.verb=="piece_removed":
+		gathering.farm.plots.erase(event.target)
 	if event.details.has("stockpile"):
 		gathering.stockpile.assign(event.details.stockpile)
 
@@ -940,6 +944,66 @@ func _online_slot(key: String, default_slot := 0) -> int:
 signal card_changed(peer: int)
 const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
+const Gear = preload("res://world/gear.gd")
+signal mastery_notice(words: String, seconds: float)
+
+
+func select_gear(kind: String, pick: Dictionary) -> void:
+	if state == State.HOST:
+		_choose_gear(SERVER, kind, pick)
+	elif state == State.CLIENT:
+		request_gear.rpc_id(SERVER, kind, pick)
+
+
+@rpc("any_peer","call_remote","reliable")
+func request_gear(kind: String, pick: Dictionary) -> void:
+	if state == State.HOST:
+		_choose_gear(multiplayer.get_remote_sender_id(), kind, pick)
+
+
+func _choose_gear(peer: int, kind: String, pick: Dictionary) -> void:
+	if not _motion.has(peer) or not _bodies.has(peer) or combat.is_down(peer):
+		return
+	var body = _bodies[peer]
+	var at: Vector3 = body.position if peer == SERVER else _motion[peer].position
+	if not Gear.choose(body.gear, at, kind, pick):
+		return
+	body.apply_gear(body.gear)
+	_capture(body)
+	_world.events.append(body.stable_id, "gear_equipped", kind, [at.x,at.y,at.z], {"pick":body.gear.pick if kind == "sword" else {}})
+	for id: int in _links:
+		gear_update.rpc_id(id, peer, body.gear)
+	_world.save("gear rack")
+
+
+@rpc("authority","call_remote","reliable")
+func gear_update(peer: int, record: Dictionary) -> void:
+	if _cards.has(peer):
+		_cards[peer].gear = record
+	if _bodies.has(peer):
+		_bodies[peer].apply_gear(record)
+
+
+func landed_hit(peer: int, kind: String) -> void:
+	if state != State.HOST or not _bodies.has(peer):
+		return
+	var body = _bodies[peer]
+	if kind != body.gear.kind:
+		return
+	var words := Gear.landed(body.gear, kind)
+	if peer == SERVER:
+		receive_mastery(kind, body.gear.hits[kind], words)
+	else:
+		receive_mastery.rpc_id(peer, kind, body.gear.hits[kind], words)
+
+
+@rpc("authority","call_remote","reliable")
+func receive_mastery(kind: String, hits: int, words: String) -> void:
+	if _bodies.has(_local_peer):
+		_bodies[_local_peer].gear.hits[kind] = hits
+	if not words.is_empty():
+		mastery_notice.emit(words, 2.5)
+
 
 func _choose_color(preferred: int, except_peer: int, saved_color := 0) -> int:
 	var taken := []
@@ -968,10 +1032,10 @@ func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, 
 	if appearance.get("requested",false)!=true and saved.has("look"):
 		source = saved.look
 	var look := BodyShape.clean(source)
-	_cards[id] = {"name":label,"shade":shade,"preferred":preferred,"look":look}
+	_cards[id] = {"gear":saved.get("gear",Gear.starter()),"name":label,"shade":shade,"preferred":preferred,"look":look}
 	_motion[id] = MotionState.new(start, Time.get_ticks_msec())
 	_motion[id].yaw = pose.w
-	_spawner.spawn({"peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
+	_spawner.spawn({"gear":_cards[id].gear, "peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
 		"yaw":pose.w,"look":look,"preferred":preferred,"color":Slots.color_for(shade).to_html(false),
 		"world_stamp":_world.created_at,"welcome":not saved.get("welcomed",false)})
 
@@ -994,7 +1058,7 @@ func _change_card(peer: int,label: String,preferred: int,look := {}) -> void:
 	if label.is_empty():
 		return
 	var shape := BodyShape.clean(_bodies[peer].look.merged(look,true))
-	var card := {"look":shape,"name":label,"shade":_choose_color(preferred,peer),"preferred":preferred}
+	var card := {"gear":_bodies[peer].gear,"look":shape,"name":label,"shade":_choose_color(preferred,peer),"preferred":preferred}
 	_receive_card(peer,card)
 	for id: int in _links:
 		card_update.rpc_id(id,peer,card)
@@ -1010,6 +1074,7 @@ func card_update(id: int,card: Dictionary) -> void:
 func _receive_card(id: int,card: Dictionary) -> void:
 	_cards[id] = card
 	if _bodies.has(id):
+		_bodies[id].apply_gear(card.gear)
 		_bodies[id].apply_card(card.name,card.shade,card.preferred,card.get("look",{}))
 		card_changed.emit(id)
 
@@ -1026,6 +1091,7 @@ func _body_entered(body: Node) -> void:
 		combat._publish(body.peer_id)
 	if _cards.has(body.peer_id):
 		var card: Dictionary = _cards[body.peer_id]
+		body.apply_gear(card.gear)
 		body.apply_card(card.name,card.shade,card.preferred,card.get("look",{}))
 	_log("Spawn %s peer=%d name=%s" % [body.stable_id, body.peer_id, body.player_name])
 	if _world:
@@ -1193,7 +1259,7 @@ func _capture(body: Node) -> void:
 	var pos: Vector3 = body.position if body.peer_id == SERVER else motion.position
 	var yaw: float = body.rotation.y if body.peer_id == SERVER else motion.yaw
 	_world.players[body.stable_id] = {"name": body.player_name, "slot": body.slot, "color": body.color.to_html(false),
-		"position":[pos.x,pos.y,pos.z],"yaw":yaw,"look":body.look,"preferred":body.requested_color,"welcomed":true}
+		"position":[pos.x,pos.y,pos.z],"yaw":yaw,"look":body.look,"preferred":body.requested_color,"welcomed":true,"gear":body.gear}
 
 
 func _player_event(body: Node, verb: String) -> void:
@@ -1483,3 +1549,78 @@ func _update_dog() -> void:
 func baxter_moved(dog: Dictionary) -> void:
 	if state == State.CLIENT:
 		evening.data.town.dog = dog
+
+var seed_choices := []
+
+func _send_farm(peer: int) -> void:
+	if not _bodies.has(peer):
+		return
+	var owner: String = _bodies[peer].stable_id
+	var choices := Gathering.Farm.seeds(_world.combat.carried.get(owner,[]))
+	if peer==SERVER:
+		seed_choices = choices
+	else:
+		receive_farm.rpc_id(peer,gathering.farm.snapshot(),choices,gathering.stockpile,gathering.farm.now())
+
+@rpc("authority","call_remote","reliable")
+func receive_farm(snapshot: Dictionary, choices: Array, pile: Dictionary, clock: float) -> void:
+	if state==State.CLIENT and gathering:
+		gathering.farm.restore(snapshot)
+		gathering.farm.offset = clock-Time.get_unix_time_from_system()
+		gathering.stockpile.assign(pile)
+		seed_choices = choices
+
+func tend(id: String,crop: String) -> void:
+	if state==State.CLIENT:
+		request_crop.rpc_id(SERVER,id,crop)
+	elif state==State.HOST:
+		_tend(SERVER,id,crop)
+
+@rpc("any_peer","call_remote","reliable")
+func request_crop(id: String,crop: String) -> void:
+	if state==State.HOST:
+		_tend(multiplayer.get_remote_sender_id(),id,crop)
+
+func _tend(peer: int,id: String,crop: String) -> void:
+	if not _bodies.has(peer) or not _motion.has(peer) or combat.is_down(peer) or id.length()>80 or crop.length()>32:
+		return
+	var farm := gathering.farm
+	var clock := farm.now()
+	var origin: Vector3 = _bodies[peer].position if peer==SERVER else _motion[peer].position
+	var owner: String = _bodies[peer].stable_id
+	var items: Array = _world.combat.carried.get(owner,[])
+	var bushes := Gathering.Farm.bushes()
+	var pos: Vector3
+	var plan: Dictionary
+	if bushes.has(id):
+		pos = bushes[id]
+		if origin.distance_to(pos)>3 or clock<float(farm.picked.get(id,0)) or not Gathering.Farm.clear_site(pos,registry):
+			return
+		var seed: String = farm.data.crops.keys().pick_random() if randf()<float(farm.data.chance) else ""
+		plan = {"verb":"bush_gathered","crop":seed}
+	else:
+		var bed: Dictionary = registry.objects.get(id,{})
+		if bed.get("piece")!="garden_bed":
+			return
+		pos = Build.point(bed)
+		if origin.distance_to(pos)>3:
+			return
+		plan = farm.action(id,crop,items,clock)
+		if plan.is_empty():
+			return
+	var row := Gathering.Events.row(owner,plan.verb,id,[pos.x,pos.y,pos.z],{"bed":id,"crop":plan.crop,"at":clock})
+	if not _world.events.write(row):
+		return
+	if bushes.has(id):
+		farm.picked[id] = clock+Gathering.Farm.DayCycle.CYCLE
+		if plan.crop!="":
+			_world.combat.add(owner,{"kind":"seed","id":plan.crop,"count":1})
+			_build_reason(peer,"Found a "+plan.crop+" seed")
+		else:
+			_build_reason(peer,"No seeds this time")
+	else:
+		farm.apply(id,plan,items,gathering.stockpile,clock)
+	_send_farm(SERVER)
+	for guest: int in _links:
+		_send_farm(guest)
+	_world.save(plan.verb)

@@ -9,6 +9,8 @@ const TOOL_DAMAGE := {"stone_axe":1, "stone_pick":1}
 const MATERIAL := {"pine":"wood", "boulder":"stone"}
 const PICKUPS := {"fallen_stick":"wood", "loose_stone":"stone"}
 
+const Farm = preload("res://world/farm.gd")
+var farm := Farm.new()
 var habitat: Registry
 
 func blocked(record: Dictionary) -> bool:
@@ -122,7 +124,7 @@ func apply_event(event: Dictionary, now_ms := -1) -> void:
 
 
 func snapshot() -> Dictionary:
-	return {"sites":sites.duplicate(true), "stockpile":stockpile.duplicate(), "play_seconds":play_seconds}
+	return {"farm":farm.snapshot(),"sites":sites.duplicate(true), "stockpile":stockpile.duplicate(), "play_seconds":play_seconds}
 
 
 static func _count(value: Variant) -> bool:
@@ -132,8 +134,12 @@ static func _count(value: Variant) -> bool:
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary or not Registry._number(data.get("play_seconds")) or data.play_seconds < 0:
 		return false
+	if data.has("farm") and not Farm.valid(data.farm):
+		return false
 	var pile: Variant = data.get("stockpile")
 	if not pile is Dictionary or not _count(pile.get("wood")) or not _count(pile.get("stone")):
+		return false
+	if pile.has("food") and not _count(pile.food):
 		return false
 	if not data.get("sites") is Dictionary:
 		return false
@@ -154,4 +160,7 @@ static func valid(data: Variant) -> bool:
 func restore(data: Dictionary) -> void:
 	sites = data.sites.duplicate(true)
 	stockpile = {"wood":int(data.stockpile.wood), "stone":int(data.stockpile.stone)}
+	farm.restore(data.get("farm",{}))
+	if data.stockpile.has("food"):
+		stockpile.food = int(data.stockpile.food)
 	play_seconds = data.play_seconds
