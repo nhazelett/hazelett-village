@@ -137,6 +137,8 @@ func _prepare_arrival() -> void:
 	clem.setup("clem")
 	wagon = Wagon.new()
 	add_child(wagon)
+	if not NetTransport.evening.data.town.welcomed:
+		wagon.board_mayor()
 	snoring = AudioStreamPlayer3D.new()
 	snoring.bus = &"Effects"
 	wagon.add_child(snoring)
@@ -233,6 +235,8 @@ func refresh() -> void:
 	if s.town.welcomed:
 		if not morning:
 			morning = MorningView.new()
+			if wagon:
+				morning.mayor = wagon.disembark()
 			add_child(morning)
 		var footprint := str(s.town.claims.keys())+str(s.town.stones)
 		if footprint != _town_layout:
@@ -443,6 +447,15 @@ func changed(lines: Array, arrival: bool) -> void:
 		arriving = true
 		watch = true
 		talk.end()
+		# Cover the host's return to the Hearth and the first camera cut.
+		var fade := ColorRect.new()
+		fade.color = Color("#19161b")
+		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud.add_child(fade)
+		fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var dissolve := fade.create_tween()
+		dissolve.tween_property(fade,"modulate:a",0.0,.45)
+		dissolve.tween_callback(fade.queue_free)
 		camera.make_current()
 		scene_line = 0
 		wagon_parked = false
@@ -482,8 +495,8 @@ func _settle() -> void:
 	refresh()
 
 func _stage_wagon(along: float, driving: bool) -> void:
-	var a := trail.sample_baked(maxf(0,along-.4))
-	var b := trail.sample_baked(minf(trail.get_baked_length(),along+.4))
+	var a := trail.sample_baked(maxf(0,along-1.3))
+	var b := trail.sample_baked(minf(trail.get_baked_length(),along+1.3))
 	wagon.position = trail.sample_baked(along)
 	wagon.position.y = Home.Build.Ground.height_at(wagon.position.x,wagon.position.z)
 	wagon.rotation.y = atan2(b.x-a.x,b.z-a.z)
@@ -493,11 +506,8 @@ func _cinema(t: float) -> void:
 	var scene: Dictionary = Story.chain.scene
 	var drive := float(scene.drive_seconds)
 	var sitting := float(scene.seat_seconds)
-	var phase := clampf(t/drive,0,1)
-	# Constant travel until the final stretch, then ease the wheels and ox to rest.
-	var travel := (phase if phase<=.85 else .85+(phase-.85)*(1.0-(phase-.85)/.30))/.925
 	if not wagon_parked:
-		_stage_wagon(travel*trail.get_baked_length(),t<drive)
+		_stage_wagon(Wagon.road_distance(trail.get_baked_length(),t,drive),t<drive)
 		_stage_clem(t,drive,sitting)
 		wagon_parked = t>=sitting
 	if t >= drive:
@@ -506,10 +516,7 @@ func _cinema(t: float) -> void:
 		return
 	bramble.audience = clem.global_position
 	clem.audience = bramble.global_position if not clem.walking and t>=drive else Vector3.INF
-	var mix := smoothstep(drive,drive+3.5,t)
-	var speakers := (clem.position+bramble.position)*.5+Vector3.UP*1.08
-	var target := (wagon.position+Vector3.UP*1.35).lerp(speakers,mix)
-	Framing.frame(camera,target,Vector3(-4,1.8,6.5).lerp(Vector3(1.2,1.15,5.4),mix))
+	_frame_arrival(t,drive)
 	if scene_line < scene.lines.size() and t >= float(scene.lines[scene_line][0]):
 		# If a peer receives the event late, show the line currently being spoken.
 		while scene_line+1 < scene.lines.size() and t >= float(scene.lines[scene_line+1][0]):
@@ -523,16 +530,44 @@ func _cinema(t: float) -> void:
 	if t >= float(last[0])+Framing.read_seconds(last[2]):
 		_settle()
 
+func _frame_arrival(t: float, drive: float) -> void:
+	if t < drive-4.6:
+		camera.fov = 46
+		var lead := wagon.global_basis.z*1.15
+		Framing.frame(camera,wagon.position+lead+Vector3.UP*1.2,Vector3(-3.1,1.24,6.4))
+	elif wagon.sleeper and t < drive-2.0:
+		# The open back and the ox are on opposite sides of the carriage.
+		camera.fov = 45
+		var rear := wagon.carriage.to_global(Vector3(.48,1.49,0))
+		Framing.frame(camera,rear,-wagon.global_basis.z*2.85 + Vector3.UP*.05)
+	elif t < drive:
+		camera.fov = 36
+		Framing.frame(camera,wagon.rider_position()+Vector3.UP*.79,Vector3(-3.8,.65,-1.4))
+	else:
+		# Stay on the clear side of the ox until Clem reaches the fire.
+		var together := not clem.riding and clem.seated
+		var speakers := (clem.position+bramble.position)*.5+Vector3.UP*1.24
+		camera.fov = 43
+		if together:
+			Framing.frame(camera,speakers,Vector3(.6,.85,4.5))
+		else:
+			Framing.frame(camera,speakers,Vector3(.48,1.1,-6.5))
+
 func _stage_clem(t: float, drive: float, sitting: float) -> void:
 	var seat := clem.bench.position
 	var step := wagon.to_global(Vector3(-1.25,0,.80))
 	step.y = Home.Build.Ground.height_at(step.x,step.z)
 	var rider := wagon.rider_position()
-	var walk_time := maxf(1.0,step.distance_to(seat)/1.45)
+	# Follow the same route around the fire as on later Hearth nights.
+	var path := Nights.route(Vector2(step.x,step.z),Vector2(seat.x,seat.z))
+	var length := 0.0
+	for i in path.size()-1:
+		length += path[i].distance_to(path[i+1])
+	var walk_time := maxf(1.0,length/1.45)
 	var walking := clampf((t-(sitting-walk_time))/walk_time,0,1)
 	var greeting := atan2(bramble.position.x-step.x,bramble.position.z-step.z)
 	clem.riding = t<drive+1.2
-	clem.walking = not clem.riding and walking>0 and walking<1
+	clem.walking = not clem.riding and walking>0 and t<sitting-.40
 	clem.seated = t<drive+.6 or t>=sitting-.40
 	clem.seat_weight = 1.0-smoothstep(drive,drive+.6,t) if t<drive+.6 else smoothstep(sitting-.40,sitting,t)
 	if t<drive:
@@ -543,9 +578,11 @@ func _stage_clem(t: float, drive: float, sitting: float) -> void:
 		clem.position = rider.lerp(step,down)+Vector3.UP*.12*sin(PI*down)
 		clem.rotation.y = lerp_angle(wagon.rotation.y,greeting,down)
 	else:
-		clem.position = step.lerp(seat,walking)
+		var at := Nights.along(path,walking)
+		clem.position = Vector3(at.x,0,at.y)
 		clem.position.y = Home.Build.Ground.height_at(clem.position.x,clem.position.z)
-		var heading := lerp_angle(greeting,atan2(seat.x-step.x,seat.z-step.z),smoothstep(0,.14,walking))
+		var tangent := Nights.along(path,walking+.04)-Nights.along(path,walking-.04)
+		var heading := lerp_angle(greeting,atan2(tangent.x,tangent.y),smoothstep(0,.14,walking))
 		clem.rotation.y = lerp_angle(heading,SEAT_YAW.clem,smoothstep(.85,1,walking))
 	clem.set_pose(t)
 

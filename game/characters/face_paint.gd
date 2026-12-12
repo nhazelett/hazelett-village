@@ -28,6 +28,7 @@ var _talk_left := 0.0
 var _mouth_next := 0.0
 var _mouth_weight := 0.0
 var _mouth_goal := 0.0
+var asleep := false
 var _blink_next := 2.0
 var _blink_left := 0.0
 
@@ -214,4 +215,4 @@ func _process(delta: float) -> void:
 	if _blink_left > 0.0:
 		_blink_left -= delta
 		shut = clampf(1.0 - absf(_blink_left - 0.08)/0.08, 0.0, 1.0)
-	material.set_shader_parameter("blink", shut)
+	material.set_shader_parameter("blink", 1.0 if asleep else shut)

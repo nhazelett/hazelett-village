@@ -239,7 +239,13 @@ func apply_combat_state(vitals, revision: int, action: String, placement: Array,
 		correct_pose(Vector3(placement[0],placement[1],placement[2]),placement[3])
 	if not is_node_ready():
 		return
-	if downed or action in ["heavy","get_up"]:
+	if action == "hearth":
+		_step_left = 0.0
+		last_step_position = position
+		if orbit:
+			orbit.yaw = rotation.y
+			orbit.pitch = -.18
+	if downed or action in ["heavy","get_up","hearth"]:
 		cancel_dodge()
 		cancel_gather()
 	$Settler.set_downed(downed,vitals.fall,initial or action.is_empty())

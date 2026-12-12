@@ -282,8 +282,12 @@ func _log(actor: String, verb: String, target: String, at: Vector3, details: Dic
 	details["sector"] = net.registry.sector_at(at).get("number",1)
 	net._world.events.append(actor,verb,target,[at.x,at.y,at.z],details)
 
-func _relocate(peer: int, at: Vector3, action: String) -> void:
-	var yaw: float = net._motion[peer].yaw if peer!=SERVER else net._bodies[peer].rotation.y
+func return_to_hearth(peer: int, at: Vector3) -> void:
+	_relocate(peer,at,"hearth",atan2(at.x,at.z))
+
+func _relocate(peer: int, at: Vector3, action: String, yaw := NAN) -> void:
+	if is_nan(yaw):
+		yaw = net._motion[peer].yaw if peer!=SERVER else net._bodies[peer].rotation.y
 	revisions[peer] = int(revisions.get(peer,0))+1
 	net.combat_relocate(peer,at,yaw)
 	_publish(peer,action,[at.x,at.y,at.z,yaw])

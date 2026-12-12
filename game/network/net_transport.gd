@@ -1421,6 +1421,47 @@ func _advance_evening(row: Dictionary) -> void:
 	if not evening.rows.is_empty():
 		_publish_evening()
 
+# The eight Hearth spawn points are reserved in hearth_decor.json. An old
+# save may still have timber over one. Check the actual player capsule and
+# keep distinct spots for guests, even if two have to use alternate spots.
+func _gather_at_hearth() -> void:
+	var reserved: Array[Vector3] = []
+	var query := PhysicsShapeQueryParameters3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = Movement.RADIUS
+	capsule.height = Movement.HALF_HEIGHT*2
+	query.shape = capsule
+	query.collision_mask = 1
+	var space := _players.get_world_3d().direct_space_state
+	for id: int in _bodies:
+		if _motion.has(id) and combat.is_down(id):
+			reserved.append(_motion[id].position)
+	for id: int in _bodies:
+		if not _motion.has(id) or combat.is_down(id):
+			continue
+		var slot: int = _bodies[id].slot
+		var spot := _hearth_spot(slot,reserved,space,query)
+		if spot.is_finite():
+			reserved.append(spot)
+			combat.return_to_hearth(id,spot)
+		else:
+			_log("No clear Hearth spot for slot %d, keeping previous position" % slot,"WARN")
+	_world.save("Hearth arrival")
+
+func _hearth_spot(slot: int, reserved: Array[Vector3], space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters3D) -> Vector3:
+	for radius: float in [0.0,-.95,1.05]:
+		for i in Slots.count():
+			var p := Movement.spawn_position(1+posmod(slot-1+i,Slots.count()))
+			if radius != 0:
+				p += Vector3(p.x,0,p.z).normalized()*radius
+				p.y = Build.Ground.height_at(p.x,p.z)+Movement.HALF_HEIGHT+.03
+			if reserved.any(func(other: Vector3): return p.distance_to(other)<1.0):
+				continue
+			query.transform = Transform3D(Basis.IDENTITY,p)
+			if not _inside_timber(p) and space.intersect_shape(query,1).is_empty():
+				return p
+	return Vector3.INF
+
 func _publish_evening() -> void:
 	registry.fixture_stage = int(evening.data.index)
 	# Commit the unlock before offering the once-only arrival to any viewer.
@@ -1437,6 +1478,10 @@ func _publish_evening() -> void:
 		if row.verb == "scene_played" and row.target == "mayor_welcome":
 			welcome_live = true
 		evening.rows.pop_front()
+	# Only the host consumes the successful scene event. Refresh, skip,
+	# late join and loading an existing save must never move the party.
+	if arrival:
+		_gather_at_hearth()
 	var lines := evening.speech.duplicate()
 	evening.speech.clear()
 	for peer: int in _links:

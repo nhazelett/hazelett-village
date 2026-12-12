@@ -25,6 +25,7 @@ var _rig: Transform3D
 var _left_grip: Vector3
 var _bridge: Vector3
 var _carry: Transform3D
+var _lift := 0.0
 ## Where the strings sit under the bow, in the fiddle's own units.
 const STRINGS := Vector3(0,-.11,.072)
 ## Banjo: where the picking fingers touch the strings, in the banjo's units.
@@ -60,9 +61,9 @@ func setup(id: String) -> void:
 	var banjo := id=="bramble"
 	instrument = (load(BANJO if banjo else FIDDLE) as PackedScene).instantiate()
 	_attach(instrument,&"UpperChest")
-	# Carried (walking, riding): the old chest-fixed placement.
-	var carry := _held(Vector3(.86,.47,.17),Vector3.BACK) if banjo else _held(Vector3(.62,.22,.75),Vector3.UP)
-	var carry_at := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(.10,chest.origin.y+.12,.19)
+	# Bramble keeps his travelling grip. Clem rests the fiddle across her lap.
+	var carry := _held(Vector3(.86,.47,.17),Vector3.BACK) if banjo else _held(Vector3(.94,.26,.18),Vector3(-.14,.60,.79))
+	var carry_at := Vector3(-.11,hip.y+.13,.22) if banjo else Vector3(-.17,hip.y+.22,.30)
 	_carry = chest.affine_inverse()*Transform3D(carry,carry_at-carry*_body())
 	instrument.transform = _carry
 	_left_grip = Vector3(0,.30,-.06) if banjo else Vector3(0,.30,-.035)
@@ -217,10 +218,20 @@ func _pose() -> void:
 		var rest := skeleton.get_bone_rest(neck).basis.get_rotation_quaternion()
 		skeleton.set_bone_pose_rotation(neck,skeleton.get_bone_pose_rotation(neck).slerp(rest*Quaternion(Vector3.UP,turn),.8))
 	var chest_now := _rig*skeleton.get_bone_global_pose(_chest)
-	instrument.transform = chest_now.affine_inverse()*_play_place() if seated and not riding else _carry
+	if bow:
+		var low := chest_now * _carry
+		var high := _play_place()
+		# Rotate around the fiddle body, keeping its neck and bow outside the chest.
+		var weight := smoothstep(0.0, 1.0, _lift)
+		var pose := low.interpolate_with(high, weight)
+		pose.origin = (low*_body()).lerp(high*_body(),weight) - pose.basis*_body()
+		pose.origin.z += .075*sin(PI*weight)
+		instrument.transform = chest_now.affine_inverse()*pose
+	else:
+		instrument.transform = chest_now.affine_inverse()*_play_place() if seated and not riding else _carry
 	(instrument.get_parent() as BoneAttachment3D).on_skeleton_update()
 	var prop := chest_now*instrument.transform
-	var stroke := sin(_phase*7.0) if playing else 0.0
+	var stroke := sin(_phase*7.0) if playing and (not bow or _lift >= 1.0) else 0.0
 	var left := prop*_left_grip
 	var bridge := prop*_bridge
 	var fret := Vector3(-.50,.43,-.50) if bow else Vector3(-.25,.72,-.32)
@@ -232,7 +243,10 @@ func _pose() -> void:
 			axis = -axis # frog on the player's right, tip over to the left
 		var contact := prop*STRINGS
 		var frog := contact+face*.019-axis*(.27+.15*stroke)
-		bow.transform = Transform3D(Basis(axis,face,axis.cross(face)),frog)
+		var at_rest := Transform3D(prop.basis.orthonormalized().rotated(face,PI/2), prop*Vector3(0,-.43,.13))
+		bow.transform = at_rest.interpolate_with(Transform3D(Basis(axis,face,axis.cross(face)),frog), smoothstep(0.0,1.0,_lift))
+		frog = bow.position
+		axis = bow.basis.x
 		_reach("Right",frog+axis*.05,(axis*.35-face*.65+Vector3.BACK*.2).normalized(),-1)
 	else:
 		# Picking hand between the bridge and the neck; the forearm drapes over
@@ -246,3 +260,6 @@ func _pose() -> void:
 
 func _process(delta: float) -> void:
 	_phase += delta
+	if bow:
+		var performing := playing and seated and not riding and not walking
+		_lift = move_toward(_lift, 1.0 if performing else 0.0, delta / .48)
