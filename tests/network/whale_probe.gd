@@ -10,6 +10,15 @@ static func run(command: Dictionary, seat: int) -> Dictionary:
 	if command.get("day", false) and seat == 1:
 		NetTransport.gathering.play_seconds = NetTransport.evening.data.town.start + 100.0
 		NetTransport._publish_evening()
+	if command.get("preview", false) and seat == 1:
+		var original: bool = Preferences.values.testing_unlocked
+		Preferences.values.testing_unlocked = true
+		var key := InputEventKey.new()
+		key.pressed = true
+		key.shift_pressed = true
+		key.physical_keycode = KEY_J
+		NetTransport.get_tree().current_scene.get_node("Session")._input(key)
+		Preferences.values.testing_unlocked = original
 	if command.get("start", false) and seat == 1:
 		var start := float(NetTransport.evening.data.town.start)
 		var block := 0 if NetTransport.memories.catalog.is_empty() else 1

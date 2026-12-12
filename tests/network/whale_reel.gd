@@ -13,6 +13,7 @@ var sky := SkyDriver.new()
 func _ready() -> void:
 	var lighting := preload("res://world/clearing_light.tscn").instantiate()
 	add_child(lighting)
+	add_child(sky)
 	add_child(clouds)
 	clouds.set_process(false)
 	sky.setup(lighting.get_node("Environment").environment, lighting.get_node("LastLight"))
@@ -56,17 +57,17 @@ func shot(t: float) -> void:
 	var aim := a.lerp(b, .42)
 	if t < 33.0:
 		# A view from the valley.
-		rig.position = Vector3(3, 2, 6)
+		rig.position = Vector3(3, 2, 81)
 		rig.fov = 28.0 - (t - START) * .72
 	elif t < 40.0:
 		# At cloud height the little one draws closer.
-		rig.position = aim + Vector3(-19.0 + (t - 33.0)*2.8, 5.5, 55)
-		rig.fov = 28.0
+		rig.position = aim + Vector3(11.0 + (t - 33.0)*1.7, 5.5, 55)
+		rig.fov = 30.0
 	elif t < 47.0:
 		# Mother's call and the answering voice.
-		aim += Vector3(5.0, 0.0, 0.0)
+		aim += Vector3(2.65, 0.0, 0.0)
 		rig.position = aim + Vector3(31.0 - (t - 40.0)*2.0, 3.0, 29.0)
-		rig.fov = 23.0
+		rig.fov = 27.8
 	else:
 		# The wide turn.
 		rig.position = aim + Vector3(-6.0 - (t - 47.0)*2.9, 10.0, 46.0 + (t - 47.0)*2.0)
