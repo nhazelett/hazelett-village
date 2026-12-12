@@ -257,9 +257,19 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 	return pose
 
 
+## The enemy can recoil during our pause. Keep the contact pose still,
+## then catch up to the visible surface without snapping the arm to it.
+func track_focus(world_y: float, delta: float) -> void:
+	if pause_left > 0.0 or time >= pending_contact:
+		return
+	if not is_finite(focus_y) or not is_finite(world_y):
+		focus_y = world_y
+	else:
+		focus_y = move_toward(focus_y, world_y, 2.8 * delta)
+
+
 func play(item: Dictionary, play_speed := 1.0) -> void:
 	pending_contact = INF
-	focus_y = INF
 	_lowering = false
 	_guard_anchor.clear()
 	if body_travel and playing and str(combo.get("name", "")).begins_with("Sword light") and str(item.get("name", "")).begins_with("Sword light"):
@@ -268,6 +278,8 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 			previous[key] = 0.0
 		item = item.duplicate()
 		item["_from"] = previous
+	else:
+		focus_y = INF
 	combo = item
 	travel = Vector3.ZERO
 	time = 0.0
@@ -376,6 +388,7 @@ func apply(pose: Dictionary) -> void:
 		var shift := Vector3(float(pose.get("sway", 0.0)), -float(pose.crouch), float(pose.get("drive", 0.0)))
 		sk.set_bone_global_pose(hips, Transform3D(g.basis, g.origin + to_skel * shift))
 	var turn := Basis(Vector3.UP, deg_to_rad(float(pose.twist))) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend))) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean)))
+	var torso := Basis.IDENTITY
 	for entry in SPINE:
 		var bone := sk.find_bone(entry[0])
 		if bone < 0:
@@ -386,6 +399,8 @@ func apply(pose: Dictionary) -> void:
 			# Let the full spine absorb the difference between hip and chest yaw.
 			lead = -float(pose.hip_lead) / 3.0
 		var r := Basis(Vector3.UP, deg_to_rad(float(pose.twist) * share + lead)) * Basis(Vector3.RIGHT, deg_to_rad(float(pose.bend) * share)) * Basis(Vector3.BACK, deg_to_rad(float(pose.lean) * share))
+		if light:
+			torso = r * torso
 		var g := sk.get_bone_global_pose(bone)
 		sk.set_bone_global_pose(bone, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
 	if not _light_feet.apply(self, sk, feet, pose):
@@ -398,7 +413,7 @@ func apply(pose: Dictionary) -> void:
 			var ankle := sk.find_bone(side+"Foot")
 			sk.set_bone_global_pose(ankle,Transform3D(feet[side].basis,sk.get_bone_global_pose(ankle).origin))
 	if light:
-		LightMotion.arms(self, sk, to_skel, pose, space)
+		LightMotion.arms(self, sk, to_skel, pose, space, torso)
 	else:
 		# Arms: aim the upper arm, then bend the elbow. Angles are in the body's
 		# space, so they ride along with the waist twist.
@@ -427,17 +442,32 @@ func apply(pose: Dictionary) -> void:
 					_guard_anchor[index] = sk.get_bone_global_pose(index)
 				sk.set_bone_global_pose(index, _guard_anchor[index])
 	_guard_pose(sk,to_skel,pose)
-	var neck := sk.find_bone("Head")
-	if neck >= 0:
-		var g := sk.get_bone_global_pose(neck)
+	var head := sk.find_bone("Head")
+	if head >= 0:
 		var r := Basis(Vector3.UP, deg_to_rad(float(pose.head)))
 		if light:
-			r = Basis(Vector3.RIGHT, deg_to_rad(-float(pose.bend) * 0.64)) * r
-		sk.set_bone_global_pose(neck, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
+			# Cancel the compounded spine rotation before adding the authored
+			# gaze. Retain a small nod and bank, and share the turn with the neck.
+			var gaze := Basis(Vector3.UP, deg_to_rad(pose.twist + pose.head))
+			gaze *= Basis(Vector3.RIGHT, deg_to_rad(pose.bend * 0.28))
+			gaze *= Basis(Vector3.BACK, deg_to_rad(pose.lean * 0.22))
+			r = gaze * torso.transposed()
+			var neck := sk.find_bone("Neck")
+			if neck >= 0:
+				var share := Basis.IDENTITY.slerp(r, 0.44)
+				var n := sk.get_bone_global_pose(neck)
+				n.basis = to_skel * share * to_skel.inverse() * n.basis
+				sk.set_bone_global_pose(neck, n)
+				r = r * share.transposed()
+		var g := sk.get_bone_global_pose(head)
+		sk.set_bone_global_pose(head, Transform3D(to_skel * r * to_skel.inverse() * g.basis, g.origin))
 	if is_instance_valid(model):
 		var spin := Basis(Vector3.UP, float(pose.spin_y) * TAU) * Basis(Vector3.RIGHT, float(pose.spin_x) * TAU) * Basis(Vector3.BACK, float(pose.spin_z) * TAU)
 		var move := Vector3(float(pose.side), float(pose.height), float(pose.forward))
 		var pivot := base.basis * sk.get_bone_global_rest(hips).origin if hips >= 0 else PIVOT
+		if light and hips >= 0:
+			# Keep the authored transfer in actor space throughout the turn.
+			pivot = (rig * sk.get_bone_global_pose(hips).origin) - base.origin
 		if body_travel:
 			travel = Vector3(move.x, 0.0, move.z)
 			move = Vector3(0.0, move.y, 0.0)

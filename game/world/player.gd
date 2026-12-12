@@ -605,13 +605,15 @@ func _walk_travel(delta: float) -> void:
 				break
 	var advance := travel - _travel_last
 	if lock.locked() and sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword"):
-		if lock.target.has_method("contact_y"):
-			combo.focus_y = float(lock.target.call("contact_y"))
+		var height := float(lock.target.call("contact_y")) if lock.target.has_method("contact_y") else INF
+		combo.track_focus(height, delta)
 		# Consume the authored travel even if the foe is already at our feet.
 		# Never accumulate a debt that snaps the player forward on unlock.
 		var gap := lock.target.global_position - global_position
 		gap.y = 0.0
 		advance.z = minf(advance.z, maxf(0.0, gap.length() - _light_spacing()))
+	else:
+		combo.track_focus(INF, delta)
 	var step: Vector3 = $Settler.global_basis * advance
 	_travel_last = travel
 	velocity.x = step.x / delta

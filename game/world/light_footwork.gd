@@ -12,12 +12,16 @@ var _origin := Vector3.ZERO
 var _start := {}
 var _last := {}
 var _landed := {}
+var _knee_from := {}
+var _knees := {}
 
 
 func reset() -> void:
 	_index = 0
 	_start.clear()
 	_last.clear()
+	_knee_from.clear()
+	_knees.clear()
 	_landed.clear()
 
 
@@ -35,7 +39,7 @@ func apply(modifier, sk: Skeleton3D, feet: Dictionary, pose: Dictionary) -> bool
 	# frame's yaw and lift rather than the previous frame's model transform.
 	var rig_in_model := model.global_transform.affine_inverse() * sk.global_transform
 	var flat := actor * base * rig_in_model
-	var pivot := flat * sk.get_bone_global_rest(sk.find_bone("Hips")).origin
+	var pivot := flat * sk.get_bone_global_pose(sk.find_bone("Hips")).origin
 	var spin := Basis(actor.basis.y.normalized(), TAU * float(pose.get("spin_y", 0.0)))
 	var lift_y := actor.basis.y * float(pose.get("height", 0.0))
 	var turn := Transform3D(spin, pivot - spin * pivot + lift_y)
@@ -47,6 +51,7 @@ func apply(modifier, sk: Skeleton3D, feet: Dictionary, pose: Dictionary) -> bool
 		_index = index
 		_origin = actor.origin
 		_start = _last.duplicate()
+		_knee_from = _knees.duplicate()
 		_landed.clear()
 	var delta := actor.origin - _origin
 	var stride := delta.dot(axes.z) / size
@@ -62,19 +67,26 @@ func apply(modifier, sk: Skeleton3D, feet: Dictionary, pose: Dictionary) -> bool
 		rest.origin += axes.y * SOLE_OFFSET * size
 		if not _start.has(side):
 			_start[side] = idle
+		var angle := _turn_angle(phase, lead) if index == 4 else 0.0
 		var goal: Transform3D
 		if _landed.has(side):
 			goal = _landed[side]
 		elif index < 4 and not lead:
 			goal = _push_off(_start[side], rest, axes, size, actor.origin, phase)
 		else:
-			goal = _step(_start[side], rest, axes, size, sign_x, delta, stride, pose, lead, turn)
+			goal = _step(_start[side], rest, axes, size, sign_x, delta, stride, pose, lead, pivot, angle, lift_y)
 		if phase >= 1.0 and not _landed.has(side):
 			_landed[side] = goal
-		# If the next light wasn't queued, gather the rear foot first, then
-		# settle the front one. A queued light instead inherits the live pair.
-		var knee := flat.basis.inverse() * axes * Vector3((0.24 if lead else 0.49) * sign_x, 0, 1)
+		# Carry the supporting knee across the handoff. During the turn,
+		# draw the knees forward under the chest as the boots tuck in.
+		var pole := Vector3((0.24 if lead else 0.49) * sign_x, 0, 1)
+		if _knee_from.has(side):
+			pole = Vector3(_knee_from[side]).lerp(pole, smoothstep(0.0, 0.34, phase))
+		if index == 4:
+			pole.x = lerpf(pole.x, 0.07 * sign_x, _tuck(phase))
+		var knee := flat.basis.inverse() * axes * pole
 		if phase > 1.0:
+			# An unqueued attack gathers the rear foot, then the front.
 			var settle := smoothstep(1.48, 2.0, phase) if lead else smoothstep(1.08, 1.60, phase)
 			var lift := minf(0.075 * size, goal.origin.distance_to(idle.origin) * 0.32)
 			goal = goal.interpolate_with(idle, settle)
@@ -82,6 +94,7 @@ func apply(modifier, sk: Skeleton3D, feet: Dictionary, pose: Dictionary) -> bool
 			var thigh := sk.get_bone_global_pose(sk.find_bone(side + "UpperLeg")).origin
 			var shin := sk.get_bone_global_pose(sk.find_bone(side + "LowerLeg")).origin
 			knee = knee.lerp((shin - thigh).normalized(), settle)
+		_knees[side] = axes.inverse() * flat.basis * knee
 		modifier._two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot",
 				to_rig * goal.origin, knee)
 		var foot := sk.get_bone_global_pose(ankle)
@@ -111,8 +124,19 @@ func _push_off(plant: Transform3D, rest: Transform3D, axes: Basis,
 	return Transform3D(roll * plant.basis, plant.origin + toe - roll * toe)
 
 
+static func _tuck(phase: float) -> float:
+	return smoothstep(0.13, 0.44, phase) * (1.0 - smoothstep(0.59, 0.84, phase))
+
+
+# A full rotation needs an unwrapped angle. Interpolating two transforms
+# instead would switch to the shortest arc halfway through the jump.
+static func _turn_angle(phase: float, lead: bool) -> float:
+	return TAU * (smoothstep(0.09, 0.81, phase) if lead else smoothstep(0.195, 0.94, phase))
+
+
 func _step(start: Transform3D, rest: Transform3D, axes: Basis, size: float, sign_x: float,
-		delta: Vector3, stride: float, pose: Dictionary, lead: bool, turn: Transform3D) -> Transform3D:
+		delta: Vector3, stride: float, pose: Dictionary, lead: bool,
+		pivot: Vector3, angle: float, lift_y: Vector3) -> Transform3D:
 	var finish := _index == 4
 	var phase := float(pose.phase)
 	var left := sign_x > 0.0
@@ -142,7 +166,9 @@ func _step(start: Transform3D, rest: Transform3D, axes: Basis, size: float, sign
 	foot.origin += (axes.y * lift + axes.z * swing) * size
 	foot.basis = Basis(axes.x, minf(lift * (3.6 if finish else 2.0), 0.60)) * foot.basis
 	if finish:
-		var launch := smoothstep(0.06, 0.25, phase) if lead else smoothstep(0.24, 0.39, phase)
-		var touch := smoothstep(0.61, 0.77, phase) if lead else smoothstep(0.72, 0.91, phase)
-		foot = foot.interpolate_with(turn * foot, launch * (1.0 - touch))
+		var rotate := Basis(axes.y, angle)
+		var offset := foot.origin - pivot
+		offset -= offset.slide(axes.y) * (0.32 * _tuck(phase))
+		foot.origin = pivot + rotate * offset + lift_y
+		foot.basis = rotate * foot.basis
 	return foot

@@ -429,3 +429,68 @@ func test_spell_on_last_recovery_tick_is_a_finisher() -> void:
 	var at := s.started + s.length
 	s.due_hits(at)
 	assert_eq(s.spell(at), "Spell finisher")
+
+
+func test_hit_pause_holds_the_arc_while_the_target_recoils() -> void:
+	var pose: ComboPose = _body().get_node("Settler").combo
+	var first := SwordPlay.combo_for("Sword light 1")
+	pose.body_travel = true
+	pose.play(first)
+	pose.track_focus(1.2, STEP)
+	pose.pending_contact = float(first.beats[1].at)
+	pose.time = pose.pending_contact
+	pose.track_focus(0.7, STEP)
+	assert_almost_eq(pose.focus_y, 1.2, 0.0001)
+	pose.pending_contact = INF
+	pose.pause_left = 2.0 * STEP
+	pose.track_focus(0.7, STEP)
+	assert_almost_eq(pose.focus_y, 1.2, 0.0001)
+	pose.pause_left = 0.0
+	pose.play(SwordPlay.combo_for("Sword light 2"))
+	pose.track_focus(0.7, STEP)
+	assert_between(pose.focus_y, 1.15, 1.19, "ease out of the held height")
+	pose.stop()
+	pose.play(first)
+	assert_false(is_finite(pose.focus_y))
+
+
+func test_light_tail_settles_without_a_second_pause() -> void:
+	for move in SwordPlay.lights_for("sword"):
+		var item := SwordPlay.combo_for(move).duplicate(true)
+		item.recover = 0.6
+		var hit := float(item.beats[1].at)
+		var carry := 0.12 if move == "Sword light 4" else 0.05
+		var end := ComboPose.sample(item, hit + carry)
+		var next := ComboPose.sample(item, hit + carry + STEP)
+		assert_lt(float(next.motion_weight), float(end.motion_weight), move)
+		assert_almost_eq(float(next.motion_frame), float(end.motion_frame), 0.001)
+
+
+func test_spin_legs_finish_one_turn_without_reversing() -> void:
+	const Feet = preload("res://world/light_footwork.gd")
+	for lead in [true, false]:
+		var last := Feet._turn_angle(0.0, lead)
+		assert_eq(last, 0.0)
+		for i in range(1, 17):
+			var angle := Feet._turn_angle(i / 16.0, lead)
+			assert_between(angle - last, 0.0, 0.83, "continuous foot turn")
+			last = angle
+		assert_almost_eq(last, TAU, 0.001)
+	assert_gt(Feet._turn_angle(0.5, true), Feet._turn_angle(0.5, false))
+
+
+func test_finisher_rotates_about_the_shifted_hips() -> void:
+	var visual = _body().get_node("Settler")
+	var modifier: ComboPose = visual.combo
+	var sk := modifier.get_skeleton()
+	var hips := sk.find_bone("Hips")
+	var item := SwordPlay.combo_for("Sword light 4")
+	var pose := ComboPose.sample(item, float(item.beats[1].at) * 0.5)
+	var centres: Array[Vector3] = []
+	for turn in [0.0, 0.5, 1.0]:
+		sk.reset_bone_poses()
+		pose.spin_y = turn
+		modifier.apply(pose)
+		centres.append(sk.global_transform * sk.get_bone_global_pose(hips).origin)
+	assert_lt(centres[0].distance_to(centres[1]), 0.001)
+	assert_lt(centres[0].distance_to(centres[2]), 0.001)

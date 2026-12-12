@@ -32,7 +32,8 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 	var hit := float(item.beats[1].at)
 	var end := float(item.beats[-1].at) + float(item.recover)
 	var phase := clampf(t / hit, 0.0, 1.0)
-	var recovery := clampf((t - hit) / maxf(0.001, end - hit), 0.0, 1.0)
+	var tail := maxf(0.001, end - hit)
+	var recovery := clampf((t - hit) / tail, 0.0, 1.0)
 	var from := float(_clip.contacts[index - 1])
 	var to := float(_clip.contacts[index])
 	var previous: Dictionary = item.get("_from", {})
@@ -44,11 +45,15 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 	if connected:
 		from = maxf(from, float(previous.motion_frame))
 	var frame := lerpf(from, to, phase)
+	var carry := 12.0 if index == 4 else 5.0
 	if t > hit:
-		frame += minf((t - hit) * 100.0, 12.0 if index == 4 else 5.0)
+		frame += minf((t - hit) * 100.0, carry)
 	var low := floori(frame)
 	var high := mini(low + 1, _clip.frames.size() - 1)
-	var weight := 1.0 - smoothstep(0.28, 1.0, recovery)
+	# Start settling as soon as the unchained follow-through runs out.
+	# Waiting a fixed share of recovery gave long Studio tails a second freeze.
+	var release := minf(0.28, carry / (100.0 * tail))
+	var weight := 1.0 - smoothstep(release, 1.0, recovery)
 	var enter := smoothstep(0.0, 0.34, phase)
 	if connected or looping:
 		weight *= lerpf(float(previous.motion_weight), 1.0, enter)
@@ -79,11 +84,11 @@ static func sample(item: Dictionary, t: float, pose: Dictionary) -> void:
 	pose.forward = float(item.beats[1].pose.forward) * smoothstep(0.05, 1.0, phase)
 	if index == 4:
 		pose.spin_y = smoothstep(0.09, 0.96, phase)
-		pose.height = 0.075 * sin(PI * clampf((phase - 0.26) / 0.52, 0.0, 1.0))
+		pose.height = 0.045 * sin(PI * clampf((phase - 0.26) / 0.52, 0.0, 1.0))
 
 
 ## Targets relative to the two shoulders adapt to limb lengths and torso shape.
-static func arms(modifier, sk: Skeleton3D, axes: Basis, pose: Dictionary, visual: Node3D) -> void:
+static func arms(modifier, sk: Skeleton3D, axes: Basis, pose: Dictionary, visual: Node3D, torso: Basis) -> void:
 	var weight := float(pose.motion_weight)
 	if weight <= 0.0:
 		return
@@ -106,7 +111,12 @@ static func arms(modifier, sk: Skeleton3D, axes: Basis, pose: Dictionary, visual
 		var offset := Vector3(pose.rx, pose.ry, pose.rz) if right else Vector3(pose.lx, pose.ly, pose.lz)
 		if right:
 			offset.y += correction * 34.0
+		# Let the shoulder blade travel on the ribs before solving the elbow.
+		# The wrist still aims at the authored target, independent of the shrug.
 		var goal := a.origin + axes * offset * (reach / 49.0)
+		var chest := axes * torso
+		_shoulder(sk, sk.find_bone(side + "Shoulder"), chest,
+				torso.transposed() * offset.normalized(), -1.0 if right else 1.0, weight)
 		var pole := axes * Vector3(-0.88 if right else 1.0, -1.0, -0.4)
 		modifier._two_bone(sk, side + "UpperArm", side + "LowerArm", side + "Hand", goal, pole)
 		if right and visual.get("sword_hand"):
@@ -124,3 +134,17 @@ static func arms(modifier, sk: Skeleton3D, axes: Basis, pose: Dictionary, visual
 				var blended := sk.get_bone_global_pose(indices[i])
 				blended.basis = original[i].basis.slerp(solved[i].basis, weight)
 				sk.set_bone_global_pose(indices[i], blended)
+
+## Reach across the body with the clavicle, lift it on the upswing and
+## let it drop as the arm passes the waist. Both sides follow the same rule.
+static func _shoulder(sk: Skeleton3D, index: int, chest: Basis, aim: Vector3,
+		side: float, weight: float) -> void:
+	if index < 0:
+		return
+	var reach := clampf(aim.z - side * aim.x * 0.45, -0.55, 1.0)
+	var lift := smoothstep(-0.35, 0.85, aim.y)
+	var yaw := Basis(Vector3.UP, -side * weight * deg_to_rad(14.0) * reach)
+	var roll := Basis(Vector3.BACK, side * weight * deg_to_rad(lerpf(-4.0, 18.0, lift)))
+	var shoulder := sk.get_bone_global_pose(index)
+	shoulder.basis = chest * yaw * roll * chest.transposed() * shoulder.basis
+	sk.set_bone_global_pose(index, shoulder)
