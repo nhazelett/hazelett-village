@@ -11,7 +11,7 @@ Read-only check of the active village on 11 December 2026, 8:19 pm ET save (sche
 | Existing civic center | 3 pieces | Road lamps 3 through 5 are in the center, outside all six individual lots. Skip a conflicting outline or lot. |
 | Beyond the old center | 1 piece | Keep lamp 6. |
 
-The 38 additions comprise 9 floors, 11 walls, one doorway, one door, 9 flat roofs, one garden bed and 6 hanging lanterns. No terrain pins. The duet has happened, the welcome hasn't. The first two lamp hooks are inside the new Hearth. Only a qualifying mission lamp can use the public-ground exception, never another owner's land.
+The 38 additions comprise 9 floors, 11 walls, one doorway, one door, 9 flat roofs, one garden bed and 6 hanging lanterns. No terrain pins. The duet has happened, the welcome hasn't. The first two lamp hooks are inside the new Hearth. Only a qualifying mission lamp or the accepted, unfinished fireside bench request can use the public-ground exception. Neither can override someone else's deed.
 
 The old suggestions first-03 through first-05 and outer-03 through outer-07 overlap the reserve. Those eight are candidate positions, not eight claimed homes. Keep nine suggestions at first, twenty after both rings open. The new H survey also works beyond either ring.
 

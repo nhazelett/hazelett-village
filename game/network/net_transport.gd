@@ -686,7 +686,7 @@ func _handle_build(peer: int, action: String, piece: String, aim: Vector3, turn:
 			return
 		var space := _players.get_world_3d().direct_space_state
 		var plan := placement_plan(piece,aim,turn,target,normal,space)
-		reason = Build.validate(plan,registry,gathering,origin,positions,road_permit(plan),actor)
+		reason = Build.validate(plan,registry,gathering,origin,positions,mission_permit(plan),actor)
 		if reason.is_empty():
 			plan.erase("error")
 			var cost: Dictionary = Build.catalog.pieces[piece].cost
@@ -1296,6 +1296,14 @@ func placement_plan(piece: String, aim: Vector3, turn: float, target: String, no
 			return {"piece":piece,"pos":[snapped.x,snapped.y,snapped.z],"yaw":0.0,"level":0,"supports":[],"error":""}
 		return Placement.resolve(piece,snapped,turn,"",Vector3.UP,registry,space)
 	return Placement.resolve(piece,aim,turn,target,normal,registry,space)
+
+func mission_permit(plan: Dictionary) -> bool:
+	# A single accepted board request needs a bench inside the Hearth.
+	# Use exactly the same radius as the request's completion check.
+	var seat: Dictionary = evening.data.board.get("fireside_seat",{})
+	if plan.piece=="bench" and not seat.get("done",true):
+		return Vector2(plan.pos[0],plan.pos[2]).length()<=float(Evening.requests.fireside_seat.radius)
+	return road_permit(plan)
 
 func road_permit(plan: Dictionary) -> bool:
 	if not evening.sites_ready():

@@ -174,7 +174,7 @@ static func intersects(boxes: Array, area: Rect2) -> bool:
 			return true
 	return false
 
-static func build_reason(town: Dictionary, boxes: Array, actor: String, removing := false, mission_lamp := false) -> String:
+static func build_reason(town: Dictionary, boxes: Array, actor: String, removing := false, public_task := false) -> String:
 	var claims: Dictionary = town.get("claims",{})
 	for owner: String in claims:
 		if owner != actor and intersects(boxes,rect(claims[owner].rect)):
@@ -189,7 +189,7 @@ static func build_reason(town: Dictionary, boxes: Array, actor: String, removing
 		var why := Zones.land_reason(area)
 		if why != "":
 			return why
-		if not mission_lamp and Zones.overlaps(area):
+		if not public_task and Zones.overlaps(area):
 			return RESERVED
 	return ""
 
