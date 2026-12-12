@@ -123,6 +123,12 @@ func prepare() -> void:
 		x += 6.5
 	_task = WorkerThreadPool.add_task(func(): _image = Paper.paint(pines))
 
+func _exit_tree() -> void:
+	# Never leave the painter running while the game shuts down.
+	if _task != -1:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
 func _process(_delta: float) -> void:
 	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)

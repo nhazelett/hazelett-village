@@ -8,7 +8,7 @@ const Valley = preload("res://world/valley.gd")
 const Areas = preload("res://world/world_areas.gd")
 
 const SIZE := 1024              # final pixels across
-const SAMPLE := 512             # height samples across
+const SAMPLE := 384             # height samples across (1.7 m each)
 const HALF := Valley.HALF_SIZE  # 320 m
 const PAPER := Color("#ecdcb8")
 const INK := Color("#4a321e")
