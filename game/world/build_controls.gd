@@ -369,7 +369,7 @@ func _physics_process(delta: float) -> void:
 		aim_label.text = reclaim_label(anchor, reclaimable)
 		if active and not palette.visible and not holding and anchor.piece in Rules.WALLS and selected not in Rules.WALLS:
 			aim_label.visible = true
-			aim_label.text = Cursor.face_label(anchor, from)
+			aim_label.text = "Partition" if Supports.partition(anchor, NetTransport.registry) else Cursor.face_label(anchor, from)
 		if held_time > 0:
 			aim_label.text += "  %d%%" % roundi(100 * held_time / .65)
 	# Local host removal can free the aimed physics body synchronously.
@@ -434,6 +434,10 @@ func _physics_process(delta: float) -> void:
 		line_view.visible = not holding
 		return
 	placement_aim = cursor.placement(selected, aim, target, anchor)
+	var edge_wall: bool = selected in Rules.WALLS and anchor.get("piece") == "floor"
+	if edge_wall:
+		# Aim selects the edge. Flip only the facing, keeping the same socket.
+		preview_rotation = float(Rules.FLIP_WALL) if turn % 2 else 0.0
 	var replacing := ""
 	var plan: Dictionary
 	if selected=="gate" and anchor.get("piece")=="fence":
@@ -452,7 +456,10 @@ func _physics_process(delta: float) -> void:
 	if Time.get_ticks_msec() >= _warning_until:
 		var caption: String = Rules.catalog.pieces[selected].label if reason.is_empty() else reason
 		if selected in Rules.WALLS and reason.is_empty():
-			caption += "   ·   %s facing you" % Cursor.face_label(plan, from)
+			if Supports.partition(plan,NetTransport.registry):
+				caption += "   ·   Partition"
+			else:
+				caption += "   ·   %s facing you" % Cursor.face_label(plan, from)
 		elif selected == "doorway" and anchor.get("piece") == "doorway":
 			caption = "Press 4 for a door, then aim through the opening"
 		if reason=="" and NetTransport.lantern_snap(selected,aim).is_finite():
@@ -461,7 +468,9 @@ func _physics_process(delta: float) -> void:
 			caption = "Replace fence with gate (fence refunded)"
 		if held_time > 0:
 			caption = "Picking up %s   %d%%" % [Rules.catalog.pieces[anchor.piece].label, mini(100, roundi(100 * held_time / 0.65))]
-		if selected != "ridge" and replacing.is_empty():
+		if edge_wall:
+			caption += "   ·   R / wheel  Flip"
+		elif selected != "ridge" and replacing.is_empty():
 			caption += "   ·   R / wheel  Rotate" + ("   ·   Shift  15°" if item else "")
 		var action := "Click  Place" if can_place else str(Rules.catalog.pieces[selected].label)
 		help.text = "%s\n%s   ·   1–%d  %s   ·   B  Pieces   ·   Hold F  Pick up   ·   Esc  Finish" % [caption, action, GROUPS[category].size(), category]

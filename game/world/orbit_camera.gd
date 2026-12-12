@@ -20,6 +20,7 @@ var camera := Camera3D.new()
 var listener := AudioListener3D.new()
 var _distance := LENGTH
 var _build_eye := false
+var _shoulder_room := INF
 var _shake := 0.0 # C2/C4 camera punch, metres; fades out quickly
 var _sweep := PhysicsShapeQueryParameters3D.new()
 
@@ -64,6 +65,7 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 	# could alternate between 2.4 and 1.55 m, switching views every few frames.
 	if not building:
 		_build_eye = false
+		_shoulder_room = INF
 	elif _build_eye:
 		_build_eye = pitch > .30 or target < minf(2.35, length)
 	else:
@@ -108,7 +110,13 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 	if building and absf(camera.h_offset) > .001:
 		# A clear boom alone doesn't ensure the shoulder is on this side of a wall.
 		var side := Vector3.RIGHT * camera.h_offset
-		camera.h_offset = signf(camera.h_offset) * _clear_distance(side, offset)
+		var room := _clear_distance(side, offset)
+		# Never ease through timber. Let the shoulder slide back out like the boom.
+		if room < _shoulder_room:
+			_shoulder_room = room
+		else:
+			_shoulder_room = lerpf(_shoulder_room, room, 1.0-exp(-EXTEND_RATE*delta))
+		camera.h_offset = signf(camera.h_offset) * _shoulder_room
 	camera.v_offset = 0.0
 	if _shake > 0.001:
 		camera.h_offset += randf_range(-1.0, 1.0) * _shake

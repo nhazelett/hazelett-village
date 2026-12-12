@@ -127,6 +127,37 @@ func test_shoulder_offset_cannot_look_through_side_wall() -> void:
 	await get_tree().physics_frame
 	orbit.follow(body, 1.0/60.0)
 	assert_true(orbit.camera.h_offset < .7)
+	var tight := orbit.camera.h_offset
+	wall.position.x = 4
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	orbit.follow(body, 1.0/60.0)
+	assert_gt(orbit.camera.h_offset,tight)
+	assert_true(orbit.camera.h_offset < tight+.15)
+	for i in 90:
+		orbit.follow(body, 1.0/60.0)
+	assert_gt(orbit.camera.h_offset,1.1)
 	body.building = false
 	orbit.follow(body, 1.0/60.0)
 	assert_gt(orbit.camera.h_offset, .7)
+
+class Room:
+	var objects := {}
+	func nearby(_p): return objects.keys()
+
+func test_walls_face_out_and_flip_in_place_with_only_perimeter_braces() -> void:
+	var room := Room.new()
+	var p := Rules.point(TILE)
+	for edge: Vector3 in [Vector3.RIGHT,Vector3.LEFT,Vector3.BACK,Vector3.FORWARD]:
+		var neighbor := Rules.snap("floor",p+edge,0,TILE)
+		for piece: String in Rules.WALLS:
+			room.objects = {"source": TILE}
+			var wall := Rules.snap(piece,p+edge,0,TILE,room)
+			assert_eq(Rules.direction(wall.yaw),edge)
+			assert_eq(Supports.inner_braces(wall,room).size(),2)
+			var flip := Rules.snap(piece,p+edge,Rules.FLIP_WALL,TILE,room)
+			assert_eq(Rules.point(wall),Rules.point(flip))
+			assert_eq(Rules.direction(flip.yaw),-edge)
+			room.objects.other = neighbor
+			assert_true(Supports.inner_braces(wall,room).is_empty())
+			assert_true(Supports.inner_braces(flip,room).is_empty())
