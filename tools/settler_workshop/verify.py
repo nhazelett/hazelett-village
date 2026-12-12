@@ -19,7 +19,10 @@ def check(path, sex):
     names = {m["name"] for m in doc["meshes"]}
     assert names >= {"Outfit1", "Outfit2", "Trousers", "Boots"}
     for i in range(3):
-        assert {f"Head{i}", f"Hair1For{i}", f"Hair2For{i}"} <= names
+        if doc["asset"]["extras"]["workshop"].get("gear_version")==2:
+            assert {f"Head{i}", f"Hair1For{i}", f"HatHairFor{i}", f"Hat1For{i}", f"Hat2For{i}", f"Straps{i}", "Pack", "Scarf"} <= names
+        else:
+            assert {f"Head{i}", f"Hair1For{i}", f"Hair2For{i}"} <= names
         assert (f"Beard{i}" in names) == (sex == "M")
     count = 0
     for mesh in doc["meshes"]:

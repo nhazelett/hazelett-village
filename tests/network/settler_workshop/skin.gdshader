@@ -11,6 +11,8 @@ uniform vec4 pupils;
 uniform int sculpt = -1;
 uniform bool female;
 uniform bool long_legs;
+uniform bool dressed;
+uniform bool work_shirt;
 uniform bool shod;
 varying vec3 rest;
 void vertex(){
@@ -27,6 +29,11 @@ void fragment(){
 	float x = abs(rest.x);
 	float y = rest.y;
 	float z = rest.z;
+	// Cover only the continuous interior of both top patterns. Stay well
+	// inside the neck, cuff and hem openings, even while the arms swing.
+	if (dressed && y>1.066 && y<1.447 && x<.365) {discard;}
+	// Each sleeve ends at a different point above the elbow.
+	if (dressed && y>1.30 && x>.37 && x<(work_shirt ? .465 : (female ? .408 : .433))) {discard;}
 	// Skip the buried shorts and legs. Both cuffs remain covered.
 	if ((long_legs && y>.27 && y<.981) || (shod && y<.206)) {discard;}
 	float lum = dot(tex,vec3(.3,.6,.1));

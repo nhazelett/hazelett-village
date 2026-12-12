@@ -1,17 +1,24 @@
 extends Control
-## A local study of two private rigs. This scene never loads player cards or village saves.
+## A standalone fitting room for eight private rigs. This scene never loads player cards or village saves.
 const Portrait = preload("portrait.gd")
 const DEFAULTS := [
 	["Rowan",0,1,2,0,1,2,0,3,5,2,180,1,1,1,0],
-	["Silas",1,2,7,1,3,1,1,6,0,1,190,0,1,1,3],
+	["Silas",1,0,7,1,3,1,1,6,0,1,190,0,1,1,3],
 	["Ellis",2,0,6,0,4,1,0,0,2,0,175,0,1,1,1],
 	["Nell",2,1,3,0,0,2,3,5,6,2,165,1,1,1,2],
 	["Ada",0,0,0,0,5,1,1,1,0,1,177,0,1,1,0],
-	["June",1,2,1,0,2,2,2,0,2,3,172,1,1,1,5]]
-const KEYS := ["name","face","hair","hair_dye","beard","skin","coat","eyes","dye","trim","style","height","freckles","boots","legs","bottom"]
-const OPTIONS := {"legs":["Original shorts","Work trousers"],"boots":["Barefoot","Leather boots"],"face":["Classic","Defined","Full"],"beard":["Clean shaven","Full beard"],"freckles":["Clear","Freckles"],"style":["Easygoing","Confident","Cheerful","Reserved"]}
-const PAL := {"bottom":Portrait.PANTS,"skin":Portrait.TONES,"hair_dye":Portrait.LOCKS,"eyes":Portrait.EYES,"dye":Portrait.DYES,"trim":Portrait.EDGE}
-var card_file := "user://SettlerWorkshop-v1.json"
+	["June",1,0,1,0,2,2,2,0,2,3,172,1,1,1,5]]
+const BODY_KEYS := ["name","face","hair","hair_dye","beard","skin","coat","eyes","dye","trim","style","height","freckles","boots","legs","bottom"]
+const GEAR_KEYS := ["hat","scarf","pack","hat_dye","scarf_dye","pack_dye"]
+const OPTIONS := {"hat":["None","Frontier hat","Kerchief"],"scarf":["None","Trail scarf"],"pack":["None","Rucksack"],"legs":["Original shorts","Work trousers"],"boots":["Barefoot","Leather boots"],"face":["Classic","Defined","Full"],"beard":["Clean shaven","Full beard"],"freckles":["Clear","Freckles"],"style":["Easygoing","Confident","Cheerful","Reserved"]}
+const PAL := {"hat_dye":Portrait.FELT,"scarf_dye":Portrait.DYES,"pack_dye":Portrait.LEATHER,"bottom":Portrait.PANTS,"skin":Portrait.TONES,"hair_dye":Portrait.LOCKS,"eyes":Portrait.EYES,"dye":Portrait.DYES,"trim":Portrait.EDGE}
+var card_file := "user://SettlerWorkshop-v3.json"
+var gear_file := "user://SettlerWorkshop-v2.json"
+var lineup: Array[Portrait] = []
+var folder: String
+var legacy_file := "user://SettlerWorkshop-v1.json"
+var turning := false
+var turn_button: Button
 const BASE := Color("#112426")
 const INK := Color("#1e3533")
 const MILK := Color("#fbf0d7")
@@ -52,13 +59,15 @@ func _ready() -> void:
 	backing.color = BASE
 	add_child(backing)
 	backing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var folder := OS.get_environment("HV_CHARACTERS")
+	folder = OS.get_environment("HV_CHARACTERS")
 	if folder=="": folder = OS.get_executable_path().get_base_dir().path_join("Characters")
 	for i in 6: cards.append(_default(i))
 	if job=="":
 		_read_cards()
 	else:
-		card_file = "user://SettlerWorkshop-test.json"
+		card_file = "user://SettlerWorkshop-test-build.json"
+		gear_file = "user://SettlerWorkshop-test-gear.json"
+		legacy_file = "user://SettlerWorkshop-test-legacy.json"
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -71,12 +80,19 @@ func _ready() -> void:
 		move_child(actor,1)
 		actor.size = Vector2(412,300)
 		if not actor.setup(folder.path_join("Workshop_%s.glb"%("M" if i<3 else "F")),i):
-			loading.text = "Check the two models in the Characters folder."
+			loading.add_theme_font_size_override("font_size",20)
+			loading.text = "Check the two Workshop models in the Characters folder."
 			push_error("Workshop model could not be fitted")
 			if job!="": get_tree().quit(1)
 			return
 		actors.append(actor)
 		actor.dress(cards[i])
+		if actor.fit_error!="":
+			loading.text = actor.fit_error
+			loading.add_theme_font_size_override("font_size",21)
+			push_error(actor.fit_error)
+			if job!="": get_tree().quit(1)
+			return
 		loading.text = "Fitting settlers     %d / 6" % (i+1)
 	active = true
 	playing = job==""
@@ -88,7 +104,9 @@ func _ready() -> void:
 
 func _default(i: int) -> Dictionary:
 	var item := {}
-	for j in KEYS.size(): item[KEYS[j]] = DEFAULTS[i][j]
+	for j in BODY_KEYS.size(): item[BODY_KEYS[j]] = DEFAULTS[i][j]
+	# A new settler always starts bareheaded. Colors do not equip items.
+	item.merge({"build":0,"hat":0,"scarf":0,"pack":0,"hat_dye":0,"scarf_dye":item.trim,"pack_dye":0})
 	return item
 
 
@@ -109,12 +127,17 @@ func _text(s: String,x: float,y: float,w: int,h: int,pt: int,ink: Color,book:=fa
 
 
 func _process(delta: float) -> void:
-	if not active or not playing or compare_faces: return
-	clock += delta
+	if not active or compare_faces or (not playing and not turning): return
+	if playing: clock += delta
+	if turning: yaw = wrapf(yaw+.74*delta,-PI,PI)
 	_pose()
 
 
 func _pose() -> void:
+	if not lineup.is_empty():
+		for look in lineup:
+			look.pose(clock,mode,2,yaw,pitch,zoom,expression)
+		return
 	for i in actors.size():
 		if not gallery and i!=at: continue
 		var offset: float = [.18,-.06,-.22,.24,.0,-.23][i] if gallery and not compare_faces else 0.
@@ -211,7 +234,19 @@ func _change(key: String, amount: int) -> void:
 
 
 func _set_choice(key: String, value: int) -> void:
+	if cards[at][key]==value: return
+	if key=="build" and not actors[at].can_fit(value):
+		status = actors[at].fit_error
+		_layout()
+		return
 	cards[at][key] = value
+	if key in ["hat","pack","scarf"]:
+		# Inspect the piece immediately, including after removing it.
+		turning = false
+		frame = 0 if key=="hat" else 1
+		yaw = PI-.32 if key=="pack" else .24
+		pitch = .07
+		zoom = 1.
 	actors[at].dress(cards[at])
 	_dirty()
 	_layout()
@@ -224,6 +259,7 @@ func _dirty() -> void:
 
 
 func _compare(enable: bool) -> void:
+	turning = false
 	compare_faces = enable
 	expression = 1 if enable else 0
 	for i in 6:
@@ -231,7 +267,7 @@ func _compare(enable: bool) -> void:
 		if enable:
 			# Same frame, lighting, dyes, pose and expression for all three
 			# shapes. None of these changes touch the editable cards.
-			for k in ["hair","beard","freckles","hair_dye","eyes","style","dye","trim"]:
+			for k in ["build","hat","pack","scarf","hair","beard","freckles","hair_dye","eyes","style","dye","trim"]:
 				preview[k] = 0
 			preview.skin = 1
 			preview.trim = 2
@@ -279,10 +315,12 @@ func _toggle() -> void:
 
 
 func _choose(i: int) -> void:
+	if not lineup.is_empty(): _clear_lineup()
 	if compare_faces: _compare(false)
 	at = posmod(i,6)
 	if gallery:
 		tab = 0 if frame==0 else 1
+	turning = false
 	gallery = false
 	yaw = .12
 	expression = 0
@@ -292,6 +330,7 @@ func _choose(i: int) -> void:
 
 
 func _gallery() -> void:
+	turning = false
 	gallery = true
 	yaw = 0.
 	zoom = 1.
@@ -302,9 +341,8 @@ func _gallery() -> void:
 
 func _panel(n: int) -> void:
 	tab = n
-	if tab==0: frame = 0
-	if tab==1: frame = 2
-	if tab==2: frame = 2
+	frame = [0,2,1,2][tab]
+	if tab!=2 and absf(yaw)>2.1: yaw = .14
 	zoom = 1.
 	_layout()
 
@@ -317,7 +355,7 @@ func _layout() -> void:
 	note = null
 	for i in 6:
 		var actor: Portrait = actors[i]
-		actor.visible = gallery or at==i
+		actor.visible = lineup.is_empty() and (gallery or at==i)
 		actor.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if actor.visible else SubViewport.UPDATE_DISABLED
 		if gallery:
 			actor.position = Vector2(20+(i%3)*416,78+floorf(i/3.)*318)
@@ -325,10 +363,14 @@ func _layout() -> void:
 			actor.scale = Vector2(.5,.5)
 		elif i==at:
 			actor.position = Vector2(384,70)
-			actor.size = Vector2(1344,975)
+			actor.size = Vector2(1344,870)
 			actor.scale = Vector2.ONE/1.5
 	_text("H A Z E L E T T    V I L L A G E",22,5,271,20,12,GOLD)
-	_text("Settler Workshop",21,21,240,41,28,MILK,true)
+	_text("Settler Workshop",21,21,248,41,26,MILK,true)
+	if not lineup.is_empty():
+		_lineup_ui()
+		_pose()
+		return
 	if gallery:
 		_button("Styled" if compare_faces else "Faces only",272,18,100,36,_compare_toggle,compare_faces).tooltip_text = "Compare the face shapes with matching hair and colors"
 	var angles := ["Front","¾ view","Profile"] if compare_faces else ["Portrait","Outfit","Full body"]
@@ -353,7 +395,7 @@ func _gallery_ui() -> void:
 		var y := 78+floori(i/3.)*318
 		_sheet(x,y+270,408,39,Color("#203635"))
 		_text(cards[i].name,x+15,y+269,202,39,22,MILK,true)
-		_text(OPTIONS.face[cards[i].face] if compare_faces else OPTIONS.style[cards[i].style],x+214,y+271,155,36,14,TEAL,false,true)
+		_text(OPTIONS.face[cards[i].face] if compare_faces else "%s   ·   %d cm" % [Portrait.BUILDS[cards[i].build],cards[i].height],x+214,y+271,155,36,14,TEAL,false,true)
 		_text("›",x+378,y+267,25,40,24,GOLD,true,true)
 		var open := _button("",x,y,408,309,_choose.bind(i))
 		open.tooltip_text = ("Edit " + str(cards[i].name)) if job=="" else ""
@@ -366,7 +408,10 @@ func _edit_ui() -> void:
 	_sheet(0,70,384,650,Color("#f2e3c5"))
 	_sheet(0,70,384,3,GOLD)
 	_button("‹    All six",24,90,110,35,_gallery,false,true)
-	_text(("MALE" if at<3 else "FEMALE")+"   /   LEAN",151,90,205,35,14,INK,false,true)
+	var brief: bool = tab==0 and cards[at].hat!=0
+	var summary: String = Portrait.BUILDS[cards[at].build]
+	if not brief: summary = ("Male" if at<3 else "Female")+"    ·    "+summary
+	_button(summary+"   ›",144,90,110 if brief else 215,35,_panel.bind(3),false,true).tooltip_text = "Change build and height"
 	_button("‹",24,140,39,44,_choose.bind(at-1),false,true)
 	_button("›",320,140,39,44,_choose.bind(at+1),false,true)
 	name_box = LineEdit.new()
@@ -385,19 +430,21 @@ func _edit_ui() -> void:
 	name_box.tooltip_text = "Type a name"
 	name_box.text_changed.connect(_rename)
 	name_box.text_submitted.connect(func(_s): name_box.release_focus())
-	for i in 3:
-		_button(["Features","Clothes","Movement"][i],24+113*i,201,109,38,_panel.bind(i),tab==i,true)
+	for i in 4:
+		var b := _button(["Features","Clothes","Accessories","Body"][i],[20,105,184,289][i],201,[81,75,101,75][i],38,_panel.bind(i),tab==i,true)
+		b.add_theme_font_size_override("font_size",14)
 	_sheet(24,252,335,1,Color("#c4b18e"))
 	match tab:
 		0:
 			_row("face","Face",269)
-			_row("hair","Hair & hats",313)
+			_row("hair","Hair",313)
 			if at<3: _row("beard","Beard",357)
 			_row("freckles","Detail",401 if at<3 else 357)
 			_swatches("skin","Skin",456)
 			_swatches("hair_dye","Hair",502)
 			_swatches("eyes","Eyes",548)
-			if at>=3: _text("Select the kerchief under Hair & hats.",25,402,336,32,14,INK)
+			if cards[at].hat!=0:
+				_button("Show hair",263,90,96,35,_set_choice.bind("hat",0),false,true)
 		1:
 			_row("coat","Top",269)
 			_row("legs","Legs",318)
@@ -407,11 +454,25 @@ func _edit_ui() -> void:
 			if cards[at].legs==1: _swatches("bottom","Legs",533)
 			else: _text("Shorts use the fabric color.",25,531,338,28,14,INK)
 		2:
-			_row("style","Bearing",272)
-			var cm := _text("Height     %d cm" % cards[at].height,26,335,332,34,17,INK)
+			_gear_row("hat","Head",267)
+			_swatches("hat_dye","Hat color",308)
+			_sheet(24,353,335,1,Color("#d3c5a6"))
+			_gear_row("scarf","Neck",365)
+			_swatches("scarf_dye","Scarf",406)
+			_sheet(24,451,335,1,Color("#d3c5a6"))
+			_gear_row("pack","Back",463)
+			_swatches("pack_dye","Leather",504)
+			_button("Remove all accessories",24,548,335,36,_strip_gear,false,true)
+		3:
+			_text("BUILD",26,262,80,26,13,INK)
+			for i in 4:
+				var b := _button(Portrait.BUILDS[i],24+84*i,290,80,35,_set_choice.bind("build",i),cards[at].build==i,true)
+				b.add_theme_font_size_override("font_size",14)
+			_button("Compare all four",24,334,332,36,_show_lineup,false,true).tooltip_text = "See this outfit and movement on every build"
+			var cm := _text("Height     %d cm" % cards[at].height,26,381,332,30,17,INK)
 			var height := HSlider.new()
 			overlay.add_child(height)
-			height.position = Vector2(26,377)
+			height.position = Vector2(26,410)
 			height.size = Vector2(327,26)
 			height.min_value = 155
 			height.max_value = 195
@@ -423,12 +484,12 @@ func _edit_ui() -> void:
 				cm.text="Height     %d cm" % v
 				_dirty()
 				_pose())
-			_text("155",26,404,100,24,13,INK)
-			_text("195",326,404,40,24,13,INK)
-			_text("EXPRESSION",26,455,330,30,13,INK)
+			_text("155",26,435,100,24,13,INK)
+			_text("195",326,435,40,24,13,INK)
+			_row("style","Bearing",465)
+			_text("EXPRESSION",26,510,330,25,13,INK)
 			for j in 4:
-				_button(["Auto","Neutral","Smile","Blink"][j],24+84*j,490,80,36,_expression.bind(j),j==expression,true)
-			_text("Auto follows the selected bearing.",26,537,335,26,14,INK)
+				_button(["Auto","Neutral","Smile","Blink"][j],24+84*j,539,80,36,_expression.bind(j),j==expression,true)
 	_sheet(24,597,335,1,Color("#c4b18e"))
 	_button("Restore preset",24,616,151,44,_restore,false,true)
 	_button("Save all six",185,616,174,44,_save,true,true)
@@ -436,10 +497,114 @@ func _edit_ui() -> void:
 	_button("Front",405,665,86,35,_turn_to.bind(0.))
 	_button("Side",499,665,84,35,_turn_to.bind(PI*.5))
 	_button("Back",591,665,84,35,_turn_to.bind(PI))
+	turn_button = _button("Stop turn" if turning else "Auto turn",685,665,104,35,_toggle_turn,turning)
 	_text("Drag to turn   ·   Scroll to zoom",953,665,303,35,15,MILK,false,true)
 
 
+func _clear_lineup() -> void:
+	for look in lineup:
+		look.visible = false
+		look.queue_free()
+	lineup.clear()
+
+
+func _show_lineup() -> void:
+	if not lineup.is_empty(): return
+	var original: Portrait = actors[at]
+	for build in Portrait.BUILDS.size():
+		if not original.can_fit(build):
+			status = original.fit_error
+			_layout()
+			return
+	# These previews have independent poses and dyes. Keep the actual card
+	# out of the comparison until the player chooses a build.
+	for build in Portrait.BUILDS.size():
+		var look := Portrait.new()
+		add_child(look)
+		move_child(look,1)
+		look.position = Vector2(16+314*build,80)
+		look.size = Vector2(459,741)
+		look.scale = Vector2.ONE/1.5
+		lineup.append(look)
+		if not look.setup(folder.path_join("Workshop_%s.glb"%("M" if at<3 else "F")),at):
+			status = "Check the Characters folder."
+			_clear_lineup()
+			_layout()
+			return
+		var preview: Dictionary = cards[at].duplicate()
+		preview.build = build
+		look.dress(preview)
+	yaw = .08
+	pitch = .035
+	zoom = 1.
+	frame = 2
+	turning = false
+	_layout()
+
+
+func _finish_lineup(build: int = -1) -> void:
+	_clear_lineup()
+	turning = false
+	if build>=0 and build!=cards[at].build:
+		_set_choice("build",build)
+	else:
+		_layout()
+
+
+func _lineup_ui() -> void:
+	_button("‹   Return",272,18,100,36,_finish_lineup)
+	for j in 3:
+		var angle: float = [0.,PI*.5,PI][j]
+		_button(["Front","Side","Back"][j],392+101*j,18,96,36,_turn_to.bind(angle))
+		_button(["Stand","Walk","Run"][j],731+93*j,18,88,36,_motion.bind(j),j==mode)
+	play_button = _button("Pause" if playing else "Play",1030,18,92,36,_toggle)
+	_button("×",1212,18,48,36,_exit).tooltip_text = "Close the workshop"
+	_button("?",1156,18,48,36,_help).tooltip_text = "Help"
+	for i in 4:
+		var x := 16+314*i
+		var selected: bool = i==cards[at].build
+		_sheet(x,574,306,49,GOLD if selected else Color("#203635"))
+		_text(Portrait.BUILDS[i],x+16,576,150,44,22,BASE if selected else MILK,true)
+		_text("Current" if selected else "Choose   ›",x+194,575,107,46,15,BASE if selected else TEAL,false,true)
+		var pick := _button("",x,574,306,49,_finish_lineup.bind(i))
+		pick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		pick.add_theme_stylebox_override("hover",_box(Color(1.,1.,1.,.10),GOLD,0))
+		pick.add_theme_stylebox_override("pressed",_box(Color(1.,1.,1.,.16),GOLD,0))
+	_text("%s    ·    %d cm" % [cards[at].name,cards[at].height],28,643,382,49,23,MILK,true)
+	_text("Drag to turn all four. Click a name to choose a build.",412,646,540,44,16,TEAL,false,true)
+	turn_button = _button("Stop turn" if turning else "Auto turn",1096,646,159,43,_toggle_turn,turning)
+
+
+func _gear_row(key: String,title: String,y: int) -> void:
+	_text(title,26,y,76,34,15,INK)
+	var choices: Array = OPTIONS[key]
+	for i in choices.size():
+		var x: int = [106,174,278][i] if key=="hat" else 106+i*128
+		var width: int = [64,100,81][i] if key=="hat" else 124
+		var b := _button(choices[i],x,y,width,34,_set_choice.bind(key,i),cards[at][key]==i,true)
+		b.add_theme_font_size_override("font_size",14)
+
+
+func _strip_gear() -> void:
+	var card: Dictionary = cards[at]
+	if not (card.hat or card.scarf or card.pack): return
+	for key in ["hat","scarf","pack"]: card[key] = 0
+	actors[at].dress(card)
+	turning = false
+	frame = 1
+	yaw = .12
+	zoom = 1.
+	_dirty()
+	_layout()
+
+
+func _toggle_turn() -> void:
+	turning = not turning
+	_layout()
+
+
 func _turn_to(angle: float) -> void:
+	if turning: _toggle_turn()
 	yaw = angle
 	pitch = .04
 	zoom = 1.
@@ -465,8 +630,9 @@ func _restore() -> void:
 
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and active:
-		_exit()
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if active: _exit()
+		else: get_tree().quit()
 
 
 func _exit() -> void:
@@ -492,7 +658,7 @@ func _help() -> void:
 	var dialog := AcceptDialog.new()
 	add_child(dialog)
 	dialog.title = "Settler Workshop"
-	dialog.dialog_text = "Faces only shows six heads in matching light. Choose an angle or expression.\nSelect Styled to return, or click a portrait to edit it.\nThe first row uses the male Lean rig, the second uses female Lean.\n\nFeatures    Face shape, hair and colors\nClothes      Change the outfit and dyes\nMovement  Height, bearing and expression\n\nDrag to turn. Scroll to zoom. Press Space to pause or play.\nEsc returns to all six. Ctrl + S saves all six locally.\n\nThese portraits are separate from your village saves."
+	dialog.dialog_text = "Faces only shows six heads in matching light. Choose an angle or expression.\nSelect Styled to return, or click a portrait to edit it.\nThe first row uses male bodies and the second uses female bodies.\n\nFeatures    Face shape, hair and colors\nClothes      Change the outfit and dyes\nAccessories    Headwear, scarf and rucksack\nBody          Build, height, bearing and expression\nCompare all four shows the same person and outfit in motion.\n\nDrag to turn. Scroll to zoom. Auto turn works while paused.\nEsc returns to all six. Ctrl + S saves all six locally.\n\nThese portraits are separate from your village saves."
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
 	dialog.popup_centered()
@@ -511,15 +677,23 @@ func _input(event: InputEvent) -> void:
 			KEY_SPACE:
 				if not compare_faces: _toggle()
 			KEY_ESCAPE:
-				if not gallery: _gallery()
+				if not lineup.is_empty(): _finish_lineup()
+				elif not gallery: _gallery()
 				else: _exit()
 			KEY_LEFT:
-				if not gallery: _choose(at-1)
+				if not gallery and lineup.is_empty(): _choose(at-1)
 			KEY_RIGHT:
-				if not gallery: _choose(at+1)
+				if not gallery and lineup.is_empty(): _choose(at+1)
 	if gallery or not event is InputEventMouse: return
-	if event.position.x < 384 or event.position.y < 72 or event.position.y > 660: return
+	if not lineup.is_empty():
+		if event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_LEFT and event.position.y>79 and event.position.y<575:
+			if turning: _toggle_turn()
+			yaw += event.relative.x*.009
+			_pose()
+		return
+	if event.position.x < 384 or event.position.y < 72 or event.position.y > 650: return
 	if event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
+		if turning: _toggle_turn()
 		yaw += event.relative.x*.009
 		pitch = clampf(pitch+event.relative.y*.004,-.49,.59)
 		_pose()
@@ -529,7 +703,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _decode(raw: Variant) -> Array:
-	if not raw is Dictionary or raw.get("version")!=1 or not raw.get("people") is Array or raw.people.size()!=6: return []
+	if not raw is Dictionary or not raw.get("people") is Array or raw.people.size()!=6: return []
+	# JSON numbers may be floats, while array membership is type-sensitive.
+	if typeof(raw.get("version")) not in [TYPE_FLOAT,TYPE_INT]: return []
+	if raw.version!=1 and raw.version!=2 and raw.version!=3: return []
+	var legacy: bool = raw.version==1
 	var valid := []
 	for i in 6:
 		var card: Variant = raw.people[i]
@@ -538,43 +716,59 @@ func _decode(raw: Variant) -> Array:
 		var title: String = card.name.strip_edges()
 		if title.is_empty() or title.length()>16: return []
 		clean.name = title
-		for k in KEYS:
+		var keys := BODY_KEYS.duplicate()
+		if not legacy: keys.append_array(GEAR_KEYS)
+		if raw.version==3: keys.append("build")
+		for k in keys:
 			if k=="name": continue
 			var value: Variant = card.get(k)
 			if typeof(value) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(value) or value!=int(value): return []
-			var limits := {"height":196,"coat":3,"hair":3,"beard":2 if i<3 else 1}
+			var limits := {"build":Portrait.BUILDS.size(),"height":196,"coat":3,"hair":3 if legacy else 2,"beard":2 if i<3 else 1}
 			var top: int = limits.get(k,0)
 			if top==0: top = PAL[k].size() if k in PAL else OPTIONS[k].size()
 			if value<(155 if k=="height" else 0) or value>=top: return []
 			clean[k] = int(value)
+		if legacy:
+			# V1 saved a hat as hairstyle 2, including two supplied presets.
+			# Start without headwear and leave the original V1 file intact.
+			if clean.hair==2: clean.hair = 0
+			clean.scarf = 1 if clean.coat==2 else 0
+			clean.scarf_dye = clean.trim
 		valid.append(clean)
 	return valid
 
 
+func _read_file(path: String) -> Array:
+	# A malformed primary file must not prevent loading the previous copy.
+	var parsed := JSON.new()
+	if parsed.parse(FileAccess.get_file_as_string(path))!=OK: return []
+	return _decode(parsed.data)
+
+
 func _read_cards() -> void:
-	for file in [card_file,card_file+".bak"]:
+	for file in [card_file,card_file+".bak",gear_file,gear_file+".bak",legacy_file,legacy_file+".bak"]:
 		if not FileAccess.file_exists(file): continue
-		var valid := _decode(JSON.parse_string(FileAccess.get_file_as_string(file)))
+		var valid := _read_file(file)
 		if not valid.is_empty():
 			cards = valid
 			return
 
 
 func _commit() -> bool:
-	var payload := JSON.stringify({"version":1,"people":cards},"  ")
+	if cards.size()!=6: return false
+	var payload := JSON.stringify({"version":3,"people":cards},"  ")
 	var fresh := FileAccess.open(card_file+".new",FileAccess.WRITE)
 	if not fresh: return false
 	fresh.store_string(payload)
 	fresh.flush()
 	fresh.close()
-	var read_back := _decode(JSON.parse_string(FileAccess.get_file_as_string(card_file+".new")))
+	var read_back := _read_file(card_file+".new")
 	if read_back!=cards: return false
-	if FileAccess.file_exists(card_file):
+	if FileAccess.file_exists(card_file) and not _read_file(card_file).is_empty():
 		if DirAccess.rename_absolute(card_file,card_file+".bak")!=OK: return false
-	var ok := DirAccess.rename_absolute(card_file+".new",card_file)==OK
-	if not ok and FileAccess.file_exists(card_file+".bak"):
-		DirAccess.rename_absolute(card_file+".bak",card_file)
-	return ok
+	# On failure the known-good backup stays readable, even if this save
+	# was requested immediately after recovery from a corrupt primary.
+	return DirAccess.rename_absolute(card_file+".new",card_file)==OK
 
 
 func _save() -> void:
@@ -587,6 +781,15 @@ func _save() -> void:
 
 
 func _proof() -> void:
+	if job=="cards":
+		await _check_cards()
+		return
+	if job=="motion":
+		await _build_reel()
+		return
+	if job=="builds":
+		await _build_proof()
+		return
 	if job=="film":
 		playing = false
 		await _reel()
@@ -601,27 +804,130 @@ func _proof() -> void:
 		if gallery or at!=3: failures+=1
 	_gallery()
 	var initial := cards.duplicate(true)
-	# Exercise all head, hair and beard pairings on each independent rig.
+	var v1 := initial.duplicate(true)
+	for i in 6:
+		v1[i].erase("build")
+		if cards[i].hat!=0 or cards[i].scarf!=0 or cards[i].pack!=0: failures+=1
+		for k in GEAR_KEYS: v1[i].erase(k)
+		v1[i].hair = 2
+		v1[i].coat = 2
+	var migrated := _decode(JSON.parse_string(JSON.stringify({"version":1,"people":v1})))
+	if migrated.size()!=6: failures+=1
+	for item in migrated:
+		if item.hat!=0 or item.hair!=0 or item.scarf!=1: failures+=1
 	var pairs := 0
+	var garments := 0
+	const ITEMS := {"Pack":"pack","Scarf":"scarf","Trousers":"legs","Boots":"boots"}
 	for i in 6:
 		var actor: Portrait = actors[i]
+		var test: Dictionary = cards[i].duplicate()
 		for f in 3:
-			for hair in 3:
-				for beard in (2 if i<3 else 1):
-					var test: Dictionary = cards[i].duplicate()
-					test.face = f
-					test.hair = hair
-					test.beard = beard
-					actor.dress(test)
-					for slot in 3:
-						if actor.heads[slot].visible!=(f==slot): failures+=1
-						for style in [1,2]:
-							if actor.parts["Hair%dFor%d"%[style,slot]].visible!=(slot==f and style==hair): failures+=1
-						if i<3 and actor.parts["Beard%d"%slot].visible!=(slot==f and beard==1): failures+=1
-					pairs+=1
+			for hair in 2:
+				for hat in 3:
+					for beard in (2 if i<3 else 1):
+						test.face = f
+						test.hair = hair
+						test.hat = hat
+						test.beard = beard
+						actor.dress(test)
+						for slot in 3:
+							if actor.heads[slot].visible!=(f==slot): failures+=1
+							if actor.parts["Hair1For%d"%slot].visible!=(slot==f and hair==1 and hat==0): failures+=1
+							if actor.parts["HatHairFor%d"%slot].visible!=(slot==f and hair==1 and hat==1): failures+=1
+							for j in [1,2]:
+								if actor.parts["Hat%dFor%d"%[j,slot]].visible!=(f==slot and hat==j): failures+=1
+							if i<3 and actor.parts["Beard%d"%slot].visible!=(slot==f and beard==1): failures+=1
+						if test.hair!=hair: failures+=1
+						pairs+=1
+		for coat in 3:
+			for flags in 16:
+				test.coat = coat
+				test.legs = flags&1
+				test.boots = (flags>>1)&1
+				test.pack = (flags>>2)&1
+				test.scarf = (flags>>3)&1
+				actor.dress(test)
+				for j in 3:
+					if actor.parts["Straps%d"%j].visible!=(j==coat and test.pack==1): failures+=1
+					if j and actor.parts["Outfit%d"%j].visible!=(j==coat): failures+=1
+				for key in ITEMS:
+					var option: String = ITEMS[key]
+					if actor.parts[key].visible!=(test[option]==1): failures+=1
+				garments+=1
 		actor.dress(cards[i])
-	print("FITTINGS ",pairs," combinations")
-
+	print("FITTINGS ",pairs," head combinations and ",garments," clothing combinations")
+	_choose(0)
+	_panel(2)
+	var choice := overlay.get_children().filter(func(n): return n is Button and n.text=="Frontier hat")
+	if choice.size()!=1:
+		failures+=1
+	else:
+		choice[0].pressed.emit()
+		if cards[0].hat!=1 or cards[0].hair!=1: failures+=1
+		await _shot("headwear")
+	_set_choice("pack",1)
+	await _shot("gearback")
+	_turn_to(.24)
+	await _shot("gearfront")
+	_set_choice("scarf",1)
+	await _shot("gearlayers")
+	_strip_gear()
+	if cards!=initial: failures+=1
+	_gallery()
+	for i in 6:
+		var card: Dictionary = cards[i]
+		card.pack = 1
+		card.scarf = int(i%2==0)
+		card.hat = 1 if i<3 else 2
+		card.hat_dye = i
+		card.hair = 1
+		actors[i].dress(card)
+	frame = 1
+	_layout()
+	await _shot("fittings")
+	yaw = PI
+	_pose()
+	await _shot("packs")
+	yaw = PI*.5
+	_pose()
+	await _shot("gearSide")
+	mode = 2
+	clock = .54
+	yaw = .47
+	_pose()
+	await _shot("gearRun")
+	yaw = 2.65
+	_pose()
+	await _shot("gearRunBack")
+	mode = 0
+	frame = 0
+	yaw = 0.
+	_layout()
+	await _shot("hats")
+	for i in 6:
+		cards[i].hat = 2 if i<3 else 1
+		actors[i].dress(cards[i])
+	_pose()
+	await _shot("hats2")
+	# Examine base, vest and shirt strap paths at both ends of the height slider.
+	for i in 6:
+		cards[i].hat = 0
+		cards[i].coat = i%3
+		cards[i].scarf = 0
+		cards[i].height = 155 if i%2==0 else 195
+		actors[i].dress(cards[i])
+	frame = 1
+	mode = 1
+	clock = .32
+	_layout()
+	await _shot("allStraps")
+	yaw = PI-.54
+	_pose()
+	await _shot("allStrapsBack")
+	cards = initial.duplicate(true)
+	mode = 0
+	for i in 6: actors[i].dress(cards[i])
+	print("After accessory tests ",failures)
 	_compare_toggle()
 	clock = 1.24
 	_pose()
@@ -642,7 +948,7 @@ func _proof() -> void:
 		if i==0: await _shot("features")
 		var before: Dictionary = cards[at].duplicate(true)
 		for k in ["face","hair","coat"]:
-			for j in 3: _change(k,1)
+			for j in _choices(k).size(): _change(k,1)
 		for k in ["boots","legs","freckles"]:
 			_change(k,1)
 			_change(k,-1)
@@ -654,7 +960,7 @@ func _proof() -> void:
 		cards[i].height=before.height
 		_panel(1)
 		if i==3: await _shot("styles")
-		_panel(2)
+		_panel(3)
 		if i==1: await _shot("motion")
 		for f in 3:
 			mode = f
@@ -666,16 +972,25 @@ func _proof() -> void:
 		_panel(0)
 		mode = 0
 		clock = 1.3
+	_set_choice("hat",1)
+	_set_choice("pack",1)
+	_set_choice("scarf",1)
+	_set_choice("pack_dye",2)
 	_rename("Juniper")
 	_change("face",1)
 	_set_choice("dye",3)
 	_set_choice("style",2)
 	_save()
+	print("Test card written ",not dirty)
 	var check := cards.duplicate(true)
 	if dirty: failures+=1
 	cards.clear()
 	_read_cards()
-	if cards!=check: failures+=1
+	if cards!=check:
+		print("Incorrect round trip ",cards.size())
+		failures+=1
+		cards = check
+	else: print("ROUND TRIP OK, including equipped accessories")
 	for i in 6:
 		at = i
 		_restore()
@@ -683,8 +998,11 @@ func _proof() -> void:
 	if dirty: failures+=1
 	if not _decode({"version":1,"people":[{},{}]}).is_empty(): failures+=1
 	var broken := cards.duplicate(true)
+	broken[3].hat = 3
+	if not _decode({"version":2,"people":broken}).is_empty(): failures+=1
+	broken = cards.duplicate(true)
 	broken[1].coat = 500
-	if not _decode({"version":1,"people":broken}).is_empty(): failures+=1
+	if not _decode({"version":2,"people":broken}).is_empty(): failures+=1
 	_gallery()
 	expression = 3
 	_pose()
@@ -713,53 +1031,305 @@ func _proof() -> void:
 
 
 func _reel() -> void:
-	# Fixed-rate portrait review. The first pass holds the head still in
-	# the same light, then the four replacement faces play their own idles.
-	_compare_toggle()
+	# Deterministic preview using the same slots and dressing code as the editor.
 	for shot in 8:
-		if shot in [2,3,4,5]:
-			var id: int = [1,2,5,3][shot-2]
-			_choose(id)
-			_panel(0)
-			_set_choice("hair",0)
-			_set_choice("beard",0)
-			_set_choice("skin",[2,3,1,1][shot-2])
-			_set_choice("hair_dye",[0,6,1,0][shot-2])
-			zoom = 1.02
-		elif shot==6:
-			_gallery()
-		elif shot==7:
-			_compare_toggle()
-			_camera(1)
-			_motion(1)
+		match shot:
+			0:
+				_gallery()
+			1:
+				_choose(0)
+				_panel(2)
+				_camera(0)
+			2:
+				_camera(1)
+				_set_choice("dye",0)
+				_set_choice("trim",0)
+			3:
+				_motion(1)
+				playing = false
+			4:
+				_choose(5)
+				_motion(0)
+				playing = false
+				_panel(2)
+				_set_choice("hat_dye",2)
+				_set_choice("scarf_dye",5)
+			5:
+				_set_choice("pack",1)
+				_set_choice("pack_dye",3)
+				_motion(1)
+				playing = false
+			6,7:
+				if shot==6:
+					for j in 6:
+						var look := _default(j)
+						look.hat = [0,1,0,0,0,2][j]
+						look.hat_dye = [0,0,1,2,4,2][j]
+						look.scarf = [1,0,0,0,1,0][j]
+						look.scarf_dye = [2,0,0,0,3,0][j]
+						look.pack = [1,1,0,1,0,1][j]
+						look.pack_dye = j
+						cards[j] = look
+						actors[j].dress(look)
+					mode = 1
+					frame = 1
+					_gallery()
+				else:
+					mode = 2
+					frame = 2
+					_layout()
 		for i in 90:
+			clock = 1.28+shot*3.+i/30.
 			var u := i/89.
-			clock = 1.5+shot*3.0+i/30.
-			if shot<=1:
-				var t := (shot*90.+i)/179.
-				yaw = 1.56*smoothstep(.07,.48,t)*(1.-smoothstep(.54,.97,t))
-				for b in overlay.get_children():
-					if b is Button and b.text in ["Front","¾ view","Profile"]:
-						var active_angle := "Profile" if yaw>1.18 else ("Front" if yaw<.26 else "¾ view")
-						b.add_theme_stylebox_override("normal",_box(GOLD if b.text==active_angle else INK))
-						b.add_theme_color_override("font_color",BASE if b.text==active_angle else MILK)
-			elif shot<6:
-				yaw = (.69 if shot%2==0 else -.69)*cos(PI*u)
-				# Include a natural blink in each solo shot.
-				clock = 2.4-at*1.731+i/30.
-			elif shot==6:
-				yaw = .25*cos(PI*u)
-			else:
-				yaw = .68
+			match shot:
+				0: yaw = -.27+.54*smoothstep(0.,1.,u)
+				1:
+					if i==17: _set_choice("hat",1)
+					if i==69: _set_choice("hat",0)
+					yaw = .43*cos(u*PI)
+				2:
+					if i==18: _set_choice("pack",1)
+					if i==58: _set_choice("scarf",1)
+					yaw = -.25+.53*u
+				3:
+					yaw = .28+PI*smoothstep(0.,.91,u)
+					zoom = 1.+.23*smoothstep(.41,1.,u)
+				4:
+					if i==18: _set_choice("scarf",1)
+					if i==44: _set_choice("hat",2)
+					yaw = -.37*cos(PI*u)
+				5:
+					yaw = PI+.57-1.38*u
+					zoom = 1.14
+				6: yaw = PI*(1.-smoothstep(0.,1.,u))
+				7: yaw = .14+.98*smoothstep(0.,1.,u)
 			play_button.text = "Pause"
 			_pose()
-			if i==0:
+			if i==0 or i in [17,18,44,58,69]:
 				for j in 3: await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
 			var photo := get_viewport().get_texture().get_image()
 			if photo.save_jpg(out.path_join("take%04d.jpg" % (shot*90+i)),.97)!=OK:
 				failures+=1
 				break
-		if shot in [2,3,4,5]: _restore()
 	print("FILM COMPLETE ", failures," failures")
+	get_tree().quit(failures)
+
+
+func _build_proof() -> void:
+	for slot in [0,3]:
+		_choose(slot)
+		_panel(3)
+		_show_lineup()
+		await _shot("compare%d"%slot)
+		_turn_to(PI*.5)
+		await _shot("side%d"%slot)
+		_finish_lineup(2)
+		_turn_to(.18)
+		await _shot("large%d"%slot)
+		_panel(2)
+		_set_choice("pack",1)
+		_set_choice("scarf",1)
+		mode = 2
+		clock = .46667
+		_layout()
+		await _shot("run%d"%slot)
+		_turn_to(PI-.4)
+		await _shot("pack%d"%slot)
+		_set_choice("coat",1)
+		_panel(3)
+		mode = 0
+		_show_lineup()
+		await _shot("vest%d"%slot)
+		_finish_lineup()
+	print("BUILD VIEWS COMPLETE ",failures," failures")
+	get_tree().quit(failures)
+
+
+func _build_reel() -> void:
+	# Fixed 24 fps. Keep the real controls, movement and camera in view.
+	_choose(0)
+	_set_choice("dye",0)
+	_set_choice("trim",0)
+	_panel(3)
+	for shot in 5:
+		match shot:
+			0:
+				_show_lineup()
+			1:
+				_finish_lineup(2)
+				mode = 1
+				_panel(3)
+			2:
+				mode = 2
+				_panel(2)
+				_set_choice("pack",1)
+				_set_choice("scarf_dye",1)
+				_set_choice("scarf",1)
+			3:
+				mode = 1
+				_choose(3)
+				_set_choice("coat",1)
+				_set_choice("dye",1)
+				_set_choice("trim",0)
+				_panel(3)
+				_show_lineup()
+			4:
+				_finish_lineup(1)
+				mode = 0
+				_panel(3)
+		for tick in 72:
+			var u := tick/71.
+			clock = 1.25+shot*3.+tick/24.
+			match shot:
+				0: yaw = .03+1.5*smoothstep(.14,.95,u)
+				1:
+					if tick==24: _set_choice("build",1)
+					if tick==48: _set_choice("build",3)
+					yaw = .54-.82*u
+				2: yaw = .14+2.90*smoothstep(.0,1.,u)
+				3: yaw = .75-1.24*smoothstep(.0,1.,u)
+				4:
+					if tick==28: _set_choice("build",2)
+					yaw = -.39+.93*u
+					zoom = 1.+.03*sin(PI*u)
+			play_button.text = "Pause"
+			_pose()
+			if tick==0 or tick in [24,28,48]:
+				for wait in 2: await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			if get_viewport().get_texture().get_image().save_jpg(out.path_join("shot%04d.jpg"%(shot*72+tick)),.98)!=OK:
+				failures+=1
+				break
+		print("Recorded shot ",shot+1," of 5")
+	print("BUILD REEL COMPLETE ",failures," failures")
+	get_tree().quit(failures)
+
+
+func _check(ok: bool,context: String) -> void:
+	if not ok:
+		failures+=1
+		push_error("Workshop check failed: "+context)
+
+
+func _click(label: String) -> void:
+	for button in overlay.get_children():
+		if button is Button and button.text==label:
+			button.pressed.emit()
+			return
+	_check(false,"Missing button "+label)
+
+
+func _check_cards() -> void:
+	# Read older files through the same disk and migration path as startup.
+	var initial := cards.duplicate(true)
+	var v1 := initial.duplicate(true)
+	var v2 := initial.duplicate(true)
+	for i in 6:
+		_check(initial[i].hat==0 and initial[i].build==0,"bareheaded Lean default")
+		v1[i].erase("build")
+		v2[i].erase("build")
+		for key in GEAR_KEYS: v1[i].erase(key)
+		v1[i].hair = 2
+		v1[i].coat = 2
+		v2[i].hat = i%3
+		v2[i].scarf = 1
+		v2[i].pack = 1
+		v2[i].height = 155+i*8
+		v2[i].name = "Player %d" % i
+	for path in [card_file,gear_file,legacy_file]:
+		for suffix in ["",".new",".bak"]:
+			if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
+	for version in [1,2]:
+		var path := legacy_file if version==1 else gear_file
+		var file := FileAccess.open(path,FileAccess.WRITE)
+		file.store_string(JSON.stringify({"version":version,"people":v1 if version==1 else v2}))
+		file.close()
+		cards.clear()
+		_read_cards()
+		_check(cards.size()==6,"open v%d"%version)
+		if cards.size()!=6:
+			get_tree().quit(1)
+			return
+		for i in 6:
+			if version==1:
+				_check(cards[i].hat==0 and cards[i].hair==0 and cards[i].scarf==1,"v1 accessories")
+			else:
+				var imported: Dictionary = v2[i].duplicate()
+				imported.build = 0
+				_check(cards[i]==imported,"v2 exact migration")
+	var old_v2 := FileAccess.get_file_as_string(gear_file)
+	var samples := 0
+	for slot in 6:
+		_choose(slot)
+		_click("Body")
+		var before: Dictionary = cards[slot].duplicate()
+		var actor: Portrait = actors[slot]
+		for build in [2,1,3,0]:
+			_click(Portrait.BUILDS[build])
+			_check(actor.fit==build,"body changed")
+			before.build = build
+			_check(cards[slot]==before,"preserve all other values")
+			for height in [155,195]:
+				var sliders := overlay.get_children().filter(func(n): return n is HSlider)
+				sliders.front().value = height
+				_check(cards[slot].height==height and is_equal_approx(actor.person.scale.y,height/184.),"height independent")
+				for action in 3:
+					mode = action
+					var clip := actor.player.get_animation(Portrait.MOTION[action])
+					for tick in 24:
+						clock = clip.length*tick/24.
+						_pose()
+						_check(actor.rig.get_bone_global_pose(actor.head).is_finite(),"head pose")
+						_check(actor.parts.Pack.skin==actor.face.skin,"gear binds")
+						_check(actor.parts["Straps%d"%before.coat].visible,"matching straps")
+						samples+=1
+			cards[slot].height = before.height
+		var copy := cards.duplicate(true)
+		_click("Compare all four")
+		_check(lineup.size()==4 and cards==copy,"preview isolation")
+		for j in lineup.size():
+			_check(lineup[j].fit==j and lineup[j].data.height==before.height,"matching height")
+			_check(lineup[j].face.mesh==actor.face.mesh,"matching face")
+			_check(lineup[j].parts.Pack.visible,"pack retained")
+		_click("‹   Return")
+		_check(lineup.is_empty() and cards==copy,"cancel comparison")
+		_click("Compare all four")
+		var picks := overlay.get_children().filter(func(n): return n is Button and n.size.y==49)
+		_check(picks.size()==4,"comparison choices")
+		var choice := slot%3+1
+		if picks.size()==4: picks[choice].pressed.emit()
+		before.build = choice
+		_check(cards[slot]==before and lineup.is_empty() and actor.fit==choice,"choose from lineup")
+		await get_tree().process_frame
+	_click("Save all six")
+	_check(not dirty,"save six")
+	var expected := cards.duplicate(true)
+	cards.clear()
+	_read_cards()
+	_check(cards==expected,"v3 disk round trip")
+	_check(FileAccess.get_file_as_string(gear_file)==old_v2,"v2 unchanged")
+	var invalid := expected.duplicate(true)
+	for bad in [-1,4,1.25,"1",null]:
+		invalid[1].build = bad
+		_check(_decode({"version":3,"people":invalid}).is_empty(),"bad build")
+	_check(_decode({"version":4,"people":expected}).is_empty(),"future version")
+	if cards.size()==6:
+		_gallery()
+		_compare_toggle()
+		_compare_toggle()
+		for i in 6: _check(actors[i].fit==expected[i].build,"restore from faces view")
+		_choose(1)
+		_click("Restore preset")
+		_check(cards[1]==initial[1],"restore slot")
+		_save()
+		var corrupt := FileAccess.open(card_file,FileAccess.WRITE)
+		corrupt.store_string("broken save")
+		corrupt.close()
+		cards.clear()
+		_read_cards()
+		_check(cards==expected,"previous copy after corrupt save")
+		_check(_commit() and _read_file(card_file+".bak")==expected,"keep good backup after recovery")
+	print("BUILD CHECKS 6 slots x 4 builds x 2 heights x 3 actions x 24 ticks = ",samples," poses")
+	print("SAVE CHECKS v1, v2, v3, backup, invalid data, preview isolation. Failures: ",failures)
 	get_tree().quit(failures)

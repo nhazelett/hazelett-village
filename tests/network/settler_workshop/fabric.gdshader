@@ -1,0 +1,38 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform vec3 dye : source_color;
+uniform bool leather = false;
+varying vec3 rest;
+
+void vertex() {
+	rest = vec3(UV,UV2.x);
+}
+
+float fleck(vec2 p) {
+	vec3 k = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+	k += dot(k,k.yzx + 33.33);
+	return fract((k.x + k.y)*k.z);
+}
+
+float fibers(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 t = smoothstep(vec2(0.), vec2(1.), fract(p));
+	return mix(mix(fleck(cell),fleck(cell+vec2(1,0)),t.x),
+	           mix(fleck(cell+vec2(0,1)),fleck(cell+vec2(1,1)),t.x),t.y);
+}
+
+void fragment() {
+	// Bind-space material coordinates prevent the grain sliding over the folds.
+	vec2 p = vec2(rest.x+.59*rest.z,rest.y-.42*rest.z);
+	float broad = fibers(p*26.)-.5;
+	float coarse = fibers(p*93.)-.5;
+	float detail = 1.-smoothstep(.0009,.004,max(fwidth(p).x,fwidth(p).y));
+	float threads = fibers(p*425.)-.5;
+	float twill = sin((p.x+p.y)*1580.)*cos((p.x-p.y)*1170.);
+	float grain = leather ? threads*.16 : threads*.1+twill*.038;
+	float shade = 1.+broad*.065+coarse*.07+grain*detail;
+	ALBEDO = dye * COLOR.rgb * shade;
+	ROUGHNESS = (leather ? .57 : .85)+.08*coarse;
+	SPECULAR = leather ? .36 : .19;
+}
