@@ -47,6 +47,20 @@ jobs:
           grep -q 'MARKET WALK samples=' logs/market-walk.log
           if grep -Eq 'SCRIPT ERROR|^ERROR:' logs/market-walk.log; then exit 1; fi
           test -s frames/lanterns.png
+          python3 -m pip install pillow
+          python3 - <<'PY'
+          import base64,glob,io
+          from PIL import Image
+          for path in sorted(glob.glob('frames/*.png')):
+              im=Image.open(path).convert("RGB")
+              im.thumbnail((900,550))
+              buf=io.BytesIO()
+              im.save(buf,"JPEG",quality=86)
+              data=base64.b64encode(buf.getvalue()).decode()
+              for i in range(0,len(data),6000):
+                  print('PROOF',path,i,data[i:i+6000])
+          PY
+
       - name: Gather eight real peers on the same platform
         run: python3 tests/market/check_family.py "$RUNNER_TEMP/eight-on-stage" 2>&1 | tee logs/eight.log
       - name: Export Hazelett Village with its usual launchers

@@ -9,11 +9,17 @@ const DROP := DECK+.32
 static func gathering_spot(index: int) -> Vector2:
 	return Vector2.RIGHT.rotated((index+.5)*TAU/8)*7
 
+# A smooth western exit keeps the three original rocks east of the ramp.
+static func exit_x(z: float) -> float:
+	return -10.5*smoothstep(0,32,z)
+
 func _ready() -> void:
 	collision_layer = 1
-	var run := RAMP_END-12
 	_slab(Vector3(0,DECK*.5-.25,0),Vector3(24,DECK+.5,24),0.0,"888262")
-	_slab(Vector3(0,DECK-DROP*.5-.1,12+run*.5),Vector3(ROAD,.2,sqrt(run*run+DROP*DROP)),atan(DROP/run),"af8760")
+	var slope := DROP/(RAMP_END-12)
+	for step in 20:
+		var z := 12.5+step
+		_slab(Vector3(exit_x(z),DECK-slope*(z-12)-.1,z),Vector3(ROAD,.2,sqrt(1+slope*slope)+.01),atan(slope),"af8760")
 
 func _slab(at: Vector3, size: Vector3, pitch: float, hex: String) -> void:
 	var box := BoxShape3D.new()

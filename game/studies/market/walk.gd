@@ -89,6 +89,9 @@ func _verify() -> void:
 	await _frame("neighborhood")
 	evening = true
 	_time_of_day()
+	lens.position = Vector3(14,12,39)
+	lens.look_at(Vector3(-5,2,12))
+	await _frame("ridge")
 	lens.position = Vector3(0,5.2,90)
 	lens.look_at(Vector3(0,2.5,5))
 	await _frame("lanterns")

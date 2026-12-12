@@ -15,19 +15,19 @@ const HOMES := [Vector2(28,84),Vector2(43,85),Vector2(56,82),Vector2(70,87),
 	Vector2(30,101),Vector2(45,105),Vector2(58,100),Vector2(73,105),
 	Vector2(27,123),Vector2(43,126),Vector2(56,123),Vector2(71,128)]
 const SHOPS := [Vector2(-12,81),Vector2(12,81),Vector2(-13,94),Vector2(13,94),Vector2(-12,106),Vector2(12,106)]
-const TOUR := [Vector2(1,5),Vector2(1,26),Vector2(-4,37),Vector2(-9.5,48),Vector2(-4,59),Vector2(1,67),Vector2(-1,72),Vector2(0,77),Vector2(-4,81),
+const TOUR := [Vector2(1,5),Vector2(-3,12),Vector2(-8,24),Vector2(-9.5,37),Vector2(-9.5,48),Vector2(-4,59),Vector2(1,67),Vector2(-1,72),Vector2(0,77),Vector2(-4,81),
 	Vector2(-2,81),Vector2(-2,94),Vector2(4,94),Vector2(-4,94),Vector2(-4,106),Vector2(4,106),
-	Vector2(3,114),Vector2(0,116),Vector2(0,70),Vector2(-5,59),Vector2(-10.5,48),Vector2(-5,37),Vector2(0,26),Vector2(0,5)]
+	Vector2(3,114),Vector2(0,116),Vector2(0,70),Vector2(-5,59),Vector2(-10.5,48),Vector2(-10.5,37),Vector2(-9,24),Vector2(-3,12),Vector2(0,5)]
 const LANE := [Vector2(0,5),Vector2(0,114),Vector2(0,5)]
 const GREEN := [Vector2(0,114),Vector2(22,114),Vector2(35,112),Vector2(51,114),Vector2(65,116)]
 const CROOKED := [Vector2(0,74),Vector2(21,76),Vector2(24,92),Vector2(39,95),Vector2(54,90),Vector2(63,94),Vector2(79,95)]
 # Study coordinates are relative to the fire. The ridge closes the north
 # side of the stage. Leave the live valley and its saves in place.
 static func lane_x(z: float) -> float:
-	return -10.5*smoothstep(26,48,z)*(1.0-smoothstep(48,70,z))
+	return Platform.exit_x(z)*(1.0-smoothstep(48,70,z))
 
 static func lane() -> Array:
-	var out := [Vector2(0,5)]
+	var out := [Vector2(0,5),Vector2(-2,9)]
 	for z in range(12,115,3):
 		out.append(Vector2(lane_x(z),z))
 	var back := out.duplicate()
@@ -136,7 +136,7 @@ static func walk_point(p: Vector2) -> Vector3:
 	at.y = grade(p.x,p.y,at.y)
 	if absf(p.x)<=12 and p.y>=-12 and p.y<=12:
 		at.y = DECK
-	elif absf(p.x)<=ROAD*.5 and p.y>12 and p.y<RAMP_END:
+	elif absf(p.x-lane_x(p.y))<=ROAD*.5 and p.y>12 and p.y<RAMP_END:
 		at.y = maxf(at.y,lerpf(DECK,-.32,(p.y-12)/(RAMP_END-12)))
 	return at
 
@@ -256,11 +256,11 @@ func _tree_line() -> void:
 			continue
 		var p := Vector2(item.pos[0],item.pos[2])
 		if absf(p.x)<5 and p.y>5 and p.y<116:
-			if absf(p.x-lane_x(p.y))<5.5 or absf(p.x)<1.1:
+			if absf(p.x-lane_x(p.y))<4.5 or (item.kind=="pine" and absf(p.x)<1.1):
 				suppressions += 1
 				continue
 			if item.kind=="boulder":
-				_block(self,walk_point(p)+Vector3.UP*.6,Vector3(2.4,2,1.9),"7b7872").rotation.y = .43
+				_block(self,walk_point(p)+Vector3.UP*.6,Vector3(2.1,1.9,1.8),"7b7872").rotation.y = .43
 			else:
 				locations.append(Vector3(p.x,float(item.scale),p.y))
 			continue
@@ -308,7 +308,7 @@ func _cart() -> void:
 static func wagon_point(z: float) -> Vector3:
 	# Turn off the lane and park beside the family on the stage.
 	# Keep to one side while passing the Mayor on his outward walk.
-	return walk_point(Vector2(lane_x(z)+lerpf(-5.5,-.85,smoothstep(9,15,z))+3.85*smoothstep(56,69,z),z))
+	return walk_point(Vector2(lane_x(z)+lerpf(-3.5,-.85,smoothstep(9,15,z))+3.85*smoothstep(56,69,z),z))
 
 func drive(z: float) -> void:
 	var at := wagon_point(z)
@@ -383,6 +383,8 @@ func unveil() -> bool:
 	_block(district,Town.ground(Vector2(7,71))+Vector3.UP*1.53,Vector3(1.6,1.28,.47),"f4db9d")
 	for z: float in [15,24,31,37,43,49,55,61,67,74,82,89,97,103,112]:
 		var side := 1.0 if lamps.size()%2 else -1.0
+		if z==24 or z==15:
+			side = -1.0
 		if z>=67:
 			side = -1.0 if z==74 or z==89 or z==103 else 1.0
 		_lamp(Vector2(lane_x(z)+side*(6.25 if z>=31 and z<=67 else 5.25),z))
