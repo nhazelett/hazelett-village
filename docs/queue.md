@@ -23,7 +23,6 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
-| A26 Sword moves: make every move look great in Combo Studio, on the P1 lineup bodies (Astra; after P1a) | Codex | [A26-sword-moves.md](tasks/A26-sword-moves.md) | `codex/a26-sword-moves` (#112) |
 
 ## Up next
 
@@ -36,6 +35,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| A26 + A29 Sword moves and combat speed: 4-hit light string ~0.9 s, input buffer, early dodge/block cancels, step-in, steady shield guard (0.08 s), parry punch | v0.6.27 | #112 |
 | S1 Controls page: see and change every key in Settings (F6-F12 reserved for testing tools) | v0.6.26 | #115 |
 | F1 First crops: plant in existing beds, harvest next day, 24 wild forage bushes out in the meadow (save schema 17) | v0.6.25 | #113 |
 | W3 Waystones: light the Whisperwood waystone, respawn near where you fell | v0.6.24 | #114 |
