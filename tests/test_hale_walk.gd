@@ -78,3 +78,52 @@ func test_hale_boot_and_gaze_correction_is_local_to_his_skeleton() -> void:
 	assert_lt(rig.get_bone_global_pose(toe).origin.y, original_toe.y)
 	var tilt := rig.get_bone_global_pose(head).basis * original_gaze.inverse()
 	assert_lt((tilt * Vector3.BACK).y, -.15)
+
+
+func test_hale_rests_his_arms_only_while_standing_free() -> void:
+	var view := View.new()
+	add_child_autofree(view)
+	var hale := view.mayor
+	hale.set_process(false)
+	hale.unfocused = true
+	var rig := hale.skeleton
+	var posture := rig.get_child(-1) as View.HalePosture
+	var left := rig.find_bone("LeftHand")
+	var right := rig.find_bone("RightHand")
+	for i in 40:
+		hale._process(1.0 / 30.0)
+	var foot := rig.find_bone("RightFoot")
+	var ankle := rig.get_bone_global_pose(foot).origin
+	var before_l := rig.get_bone_global_pose(left).origin
+	var before_r := rig.get_bone_global_pose(right).origin
+	posture._process_modification()
+	assert_lt(rig.get_bone_global_pose(left).origin.x, before_l.x - .02)
+	assert_gt(rig.get_bone_global_pose(right).origin.x, before_r.x + .02)
+	assert_true(ankle.is_equal_approx(rig.get_bone_global_pose(foot).origin))
+	assert_lt(hale.guard.worst(), .001)
+	# Return the outgoing idle to neutral within the clip crossfade.
+	for clip in [&"Idle", &"Walk", &"Wave", &"Sit"]:
+		hale.play(&"Walk") # cancels any remaining gesture
+		hale.play(&"Idle")
+		hale.unfocused = true
+		for i in 36:
+			hale._process(1.0 / 30.0)
+		assert_eq(posture.rest, 1.0)
+		hale.unfocused = clip != &"Idle"
+		if clip == &"Wave":
+			hale.gesture(clip)
+		else:
+			hale.play(clip)
+		hale._process(1.0 / 30.0)
+		if clip != &"Sit":
+			assert_gt(posture.rest, .8)
+			assert_lt(posture.rest, 1.0)
+		for i in 6:
+			hale._process(1.0 / 30.0)
+		assert_eq(hale.animation.assigned_animation, clip)
+		assert_eq(posture.rest, 0.0)
+		before_l = rig.get_bone_global_pose(left).origin
+		before_r = rig.get_bone_global_pose(right).origin
+		posture._process_modification()
+		assert_true(rig.get_bone_global_pose(left).origin.is_equal_approx(before_l))
+		assert_true(rig.get_bone_global_pose(right).origin.is_equal_approx(before_r))

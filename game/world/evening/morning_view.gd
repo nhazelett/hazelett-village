@@ -33,6 +33,21 @@ const SAMPLE := .04
 # A skeleton modifier runs after animation, gestures and additive breathing.
 # Godot restores the underlying pose each frame, so these offsets never stack.
 class HalePosture extends SkeletonModifier3D:
+	var actor: Human
+	var rest := 0.0
+
+	# Sample once per animated pose. Release within the existing .20 s walk
+	# and .30 s gesture blends, so the arms never snap back in one frame.
+	func sample_rest() -> void:
+		var clip := actor.animation.assigned_animation
+		var free := (clip == &"Idle" and actor.unfocused and actor.alive
+			and not actor.arms_busy and not actor.dancing and actor.groove <= 0.0)
+		if clip == &"Sit" or actor.arms_busy or actor.dancing:
+			rest = 0.0
+		else:
+			rest = move_toward(rest, 1.0 if free else 0.0, actor._elapsed_last * (1.1 if free else 5.0))
+
+
 	func _process_modification() -> void:
 		var rig := get_skeleton()
 		for joint: StringName in [&"LeftFoot", &"RightFoot", &"Head"]:
@@ -44,12 +59,45 @@ class HalePosture extends SkeletonModifier3D:
 			var pitch := deg_to_rad(19.0 if joint == &"Head" else 26.0)
 			var rotation := Quaternion(axis.normalized(), pitch) * rig.get_bone_pose_rotation(bone)
 			rig.set_bone_pose_rotation(bone, rotation.normalized())
+		if rest > 0.0:
+			var weight := smoothstep(0.0, 1.0, rest)
+			_rest_arms(rig, weight)
+			# Lower the raised toes and turn the rear boot in, pivoting at the ankles.
+			_adjust(rig, &"LeftFoot", Vector3(10, 0, 5), weight)
+			_adjust(rig, &"RightFoot", Vector3(9, 14, 8), weight)
+
+
+	# Ease the shoulders down and let the forearms hang by the vest. The right
+	# arm trails further back in the source pose, so it needs more correction.
+	func _rest_arms(rig: Skeleton3D, weight: float) -> void:
+		for side: String in ["Left", "Right"]:
+			var left := side == "Left"
+			var sign_x := 1.0 if left else -1.0
+			_adjust(rig, side + "Shoulder", Vector3(0, 0, -sign_x * 2.5), weight)
+			_adjust(rig, side + "UpperArm", Vector3(3 if left else -8, 0, -1 if left else -3), weight)
+			_adjust(rig, side + "LowerArm", Vector3(-3, 0, -6 if left else 15), weight)
+			_adjust(rig, side + "Hand", Vector3(7, sign_x * 5, sign_x * 5), weight)
+		if actor.guard and actor.keep_clear:
+			actor.guard.apply()
+
+
+	func _adjust(rig: Skeleton3D, joint: StringName, degrees: Vector3, weight: float) -> void:
+		var bone := rig.find_bone(joint)
+		if bone < 0:
+			return
+		var parent := rig.get_bone_parent(bone)
+		var axes := rig.get_bone_global_pose(parent).basis.orthonormalized()
+		var local := axes.inverse() * Basis.from_euler(degrees * (PI / 180.0) * weight) * axes
+		rig.set_bone_pose_rotation(bone, (local.get_rotation_quaternion() * rig.get_bone_pose_rotation(bone)).normalized())
 
 
 func _ready() -> void:
 	add_child(mayor)
 	mayor.setup("res://art/meshy/characters/mayor.glb",1.8)
-	mayor.skeleton.add_child(HalePosture.new())
+	var posture := HalePosture.new()
+	posture.actor = mayor
+	mayor.pose_sampled.connect(posture.sample_rest)
+	mayor.skeleton.add_child(posture)
 	for rest: StringName in [&"Idle", &"Sit"]:
 		mayor.animation.set_blend_time(rest, &"Walk", .20)
 		mayor.animation.set_blend_time(&"Walk", rest, .24)
