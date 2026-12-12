@@ -15,7 +15,9 @@ func test_first_light_and_reload() -> void:
 	var snapshot := village.snapshot()
 	assert_true(Saved.valid(snapshot))
 	var restored := Saved.new()
-	restored.restore(snapshot)
+	var wire: Dictionary = JSON.parse_string(JSON.stringify(snapshot))
+	assert_true(Saved.valid(wire))
+	restored.restore(wire)
 	assert_true(restored.lit.has("wood_gate"))
 
 func test_shared_destinations_and_recovery() -> void:
