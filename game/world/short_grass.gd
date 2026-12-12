@@ -12,6 +12,7 @@ var batches := {}
 var center := Vector2i(1000,1000)
 var mesh: ArrayMesh
 var roots: ImageTexture
+var root_mask: Image # Keep the same R8 field for footfalls, without reading back the texture.
 var road := PackedVector2Array()
 var road_box := Rect2()
 var trail := Ground.Areas.trail()
@@ -50,6 +51,7 @@ func paint_roots(world, clearance: Fixtures.Clearance) -> void:
 		var at := Vector2i((p+Vector2.ONE*Ground.HALF_SIZE)*DENSITY)
 		mask.blend_rect(brush,Rect2i(Vector2i.ZERO,brush.get_size()),at-Vector2i.ONE*radius)
 	mask.convert(Image.FORMAT_R8)
+	root_mask = mask
 	if roots:
 		roots.update(mask)
 		return

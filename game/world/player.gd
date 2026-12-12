@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 const Movement = preload("res://world/movement.gd")
-const Sounds = preload("res://world/camp_sounds.gd")
+const Footfalls = preload("res://world/footfalls.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
 const Slots = preload("res://network/player_slots.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
@@ -30,9 +30,7 @@ var door_target := ""
 var gather_input := preload("res://world/gather_input.gd").new()
 var gather_target := ""
 var _next_target_scan := 0
-var step_distance := 0.0
-var last_step_position: Vector3
-var step_index := 0
+var _steps: Footfalls
 var _remote_velocity := Vector3.ZERO
 var _floor_probe := PhysicsRayQueryParameters3D.new()
 const Feel = preload("res://world/feel.gd")
@@ -98,7 +96,6 @@ func configure(data: Dictionary) -> void:
 	set_multiplayer_authority(peer_id)
 	position = data.start
 	rotation.y = data.yaw
-	last_step_position = position
 	look = data.get("look",{})
 	requested_color = data.get("preferred",0)
 	first_visit = data.get("welcome",false)
@@ -126,7 +123,8 @@ func _ready() -> void:
 	_show_gear()
 	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":
-		$Footstep.stream = Sounds.footstep()
+		_steps = Footfalls.new()
+		_steps.setup(self,slot)
 	if downed and not NetTransport.is_local_player(peer_id):
 		$Name.text = player_name+" · Downed"
 	if NetTransport.is_local_player(peer_id):
@@ -150,7 +148,8 @@ func _physics_process(delta: float) -> void:
 		_floor_probe.to = global_position - Vector3.UP * (Movement.HALF_HEIGHT + 0.12)
 		var grounded := not get_world_3d().direct_space_state.intersect_ray(_floor_probe).is_empty()
 		$Settler.update_motion(_remote_velocity, grounded, delta)
-		_footfalls(grounded)
+		if _steps:
+			_steps.tick(self,_remote_velocity,grounded and not downed,delta)
 		return
 	_clock += delta
 	_practice_vitals.tick(delta)
@@ -228,7 +227,8 @@ func _physics_process(delta: float) -> void:
 	position.z = clampf(position.z, -Movement.EDGE, Movement.EDGE)
 	orbit.follow(self, delta)
 	$Settler.update_motion(get_real_velocity(), is_on_floor(), delta)
-	_footfalls(is_on_floor())
+	if _steps:
+		_steps.tick(self,get_real_velocity(),is_on_floor(),delta)
 
 
 ## Nick 2026-12-11: Shift+Ctrl dodges (a roll, since Shift is held), in either
@@ -411,22 +411,6 @@ func _gather_input(interrupted: bool, allow_click := true) -> void:
 		gather_input.accepted()
 		if pressed:
 			performed.emit("gather_once" if interact else "gather_click")
-
-
-func _footfalls(grounded: bool) -> void:
-	if not $Footstep.stream:
-		return
-	var stride := Vector2(position.x - last_step_position.x, position.z - last_step_position.z).length()
-	last_step_position = position
-	step_distance += minf(stride, 0.25)
-	if step_distance < 1.6:
-		return
-	step_distance = 0.0
-	if not grounded:
-		return
-	step_index += 1
-	$Footstep.pitch_scale = 0.95 + 0.09 * sin(step_index * 2.4 + slot)
-	$Footstep.play()
 
 
 func _process(delta: float) -> void:

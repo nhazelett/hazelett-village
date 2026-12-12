@@ -6,6 +6,8 @@ const Fixtures = preload("res://world/fixture_sites.gd")
 const Nature = preload("res://world/nature_meshes.gd")
 const CELL_SIZE := 8.0
 const CHUNK := 32
+const StepMarks = preload("res://world/step_marks.gd")
+var marks: StepMarks
 var grass := preload("res://world/short_grass.gd").new()
 var scatter_cells := {}
 var meshes := {}
@@ -32,6 +34,10 @@ func _ready() -> void:
 	for pair: Array in chain.get("track",[]):
 		road.append(Vector2(pair[0],pair[1]))
 	add_child(grass)
+	if DisplayServer.get_name() != "headless":
+		marks = StepMarks.new()
+		add_child(marks)
+		marks.bind_grass(grass.mesh.surface_get_material(0))
 	# Keep seeded accents separate from the denser, near-camera grass.
 	meshes = {
 		"sorrel": Shapes.sorrel(),
@@ -145,6 +151,7 @@ func refresh_scatter(world, at := Vector3.INF) -> void:
 	var clearance := Fixtures.clearance(world) if not at.is_finite() else null
 	if clearance and DisplayServer.get_name()!="headless":
 		grass.paint_roots(world,clearance)
+		marks.roots = grass.root_mask
 	if terrain_changed and not at.is_finite():
 		_pins = Ground.pins.duplicate()
 		_deeds = Ground.old_deeds.duplicate()
