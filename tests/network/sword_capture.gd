@@ -142,6 +142,15 @@ func run() -> void:
 				await RenderingServer.frame_post_draw
 			var mid := model.global_position + Vector3(0, 0.9, 0)
 			var views := {"a": Vector3(2.2, 0.5, -2.6), "b": Vector3(-3.2, 0.6, 0.4)}
+			# Keep legacy file names for the sheet builder. A requested angle
+			# must also apply to the stills, not just the moving reel.
+			match OS.get_environment("HV_SWORD_ANGLE"):
+				"front":
+					views.a = Vector3(0, 0.15, -3.4)
+				"side":
+					views.a = Vector3(-3.4, 0.15, 0)
+				"rear":
+					views.a = Vector3(0, 0.15, 3.4)
 			for v in views:
 				lens.global_position = mid + views[v] + settler.global_basis * Vector3.ZERO
 				lens.look_at(mid)
