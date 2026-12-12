@@ -1,6 +1,6 @@
 shader_type spatial;
-// A10 meadow ground: painterly grass patches, wildflower specks, a worn clearing
-// around the Hearth and soft dirt paths along the wagon road. All world-space.
+// Painted turf, warm wheel-worn lanes and cooler footpaths. All distances are metres.
+#include "res://world/sky/pasture.gdshaderinc"
 
 uniform vec2 path_points[24];
 uniform int path_count = 0;
@@ -10,35 +10,9 @@ uniform vec2 trail_points[24];
 uniform int trail_count;
 uniform float trail_width;
 uniform vec4 trail_bounds;
-uniform vec4 wood_bounds;
-uniform float wood_edge;
-uniform vec4 wood_tint;
 
 varying vec3 world_pos;
-
-float hash12(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
-}
-
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 4; i++) {
-		v += a * vnoise(p);
-		p = p * 2.07 + vec2(5.3, 1.7);
-		a *= 0.5;
-	}
-	return v;
-}
+varying float slope;
 
 float seg_dist(vec2 p, vec2 a, vec2 b) {
 	vec2 ab = b - a;
@@ -46,38 +20,32 @@ float seg_dist(vec2 p, vec2 a, vec2 b) {
 	return length(p - a - ab * t);
 }
 
-vec3 to_linear(vec3 c) {
-	return pow(c, vec3(2.2));
-}
-
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	slope = 1.0 - NORMAL.y;
 }
 
 void fragment() {
 	vec2 p = world_pos.xz;
-	float far = length(p - CAMERA_POSITION_WORLD.xz);
-	// Grass: three greens in broad soft patches, warmer on rises.
-	float big = fbm(p * 0.035);
-	float mid = fbm(p * 0.16 + 7.0);
-	vec3 deep = vec3(0.30, 0.40, 0.22);
-	vec3 meadow = vec3(0.45, 0.54, 0.29);
-	vec3 sun = vec3(0.62, 0.66, 0.33);
-	vec3 grass = mix(deep, meadow, smoothstep(0.3, 0.6, big));
-	grass = mix(grass, sun, smoothstep(0.55, 0.8, mid) * 0.55);
-	grass *= 0.92 + 0.16 * vnoise(p * 1.7);
-	// Wildflower specks (fade out with distance so they never shimmer).
-	vec2 cell = floor(p * 2.2);
-	float h = hash12(cell);
-	vec2 spot = (cell + 0.25 + 0.5 * vec2(hash12(cell + 3.1), hash12(cell + 8.7))) / 2.2;
-	float flower = step(0.86, h) * smoothstep(0.075, 0.035, length(p - spot)) * (1.0 - smoothstep(10.0, 22.0, far));
-	flower *= smoothstep(0.45, 0.6, fbm(p * 0.09 + 3.0));
-	vec3 petal = h > 0.96 ? vec3(0.95, 0.93, 0.86) : (h > 0.91 ? vec3(0.98, 0.80, 0.30) : vec3(0.72, 0.62, 0.92));
-	vec3 col = mix(grass, petal, flower);
-	vec2 inset = min(p - wood_bounds.xy, wood_bounds.zw - p);
-	float woods = smoothstep(0.0, wood_edge, min(inset.x, inset.y));
-	col = mix(col, mix(grass, wood_tint.rgb, 0.62), woods);
-	// Paths and the Hearth clearing: packed earth with soft ragged edges.
+	// Rotate the second set of brush marks so the same clumps and flecks
+	// never line up. The first two samples also drive blade colour.
+	vec2 turned = mat2(vec2(.8,.6),vec2(-.6,.8)) * p;
+	float hills = texture(detail, p / 155.0).r;
+	float patch = texture(detail, p / 29.0 + .32).r;
+	vec3 brush = texture(detail, turned / 7.3, -.6).rgb;
+	vec3 fine = texture(detail, p / 3.1).rgb;
+	vec3 grain = texture(detail, turned / 1.46 + .76).rgb;
+	float woods = canopy(p);
+	vec3 grass = pasture(hills, patch, woods);
+	float grass_mark = (fine.g-.46)*.39 + (brush.g-.46)*.20 + (grain.g-.46)*.17;
+	grass *= 1.0 + grass_mark + (brush.r-.5)*.24;
+	// High, exposed slopes show dry straw and soil, low banks darken at the water.
+	float eroded = smoothstep(.10,.41, slope + .16*(patch-.5) + .08*(fine.r-.5));
+	vec3 col = mix(grass, vec3(.56,.52,.405)*(.80+.4*brush.r+grass_mark), eroded*.85);
+	float root = texture(roots,p/valley_size+.5).r;
+	float litter = smoothstep(.12,.87,root + .38*(fine.r-.5) + .23*(brush.r-.5));
+	vec3 duff = mix(vec3(.487,.41,.317), vec3(.395,.392,.321), woods);
+	col = mix(col,duff*(1.0+grass_mark+.3*(fine.b-.46)),litter) * (1.0-.09*root);
 	float d = 1e5;
 	for (int i = 0; i < 23; i++) {
 		if (i + 1 >= path_count) {
@@ -85,31 +53,40 @@ void fragment() {
 		}
 		d = min(d, seg_dist(p, path_points[i], path_points[i + 1]));
 	}
-	float edge_noise = (fbm(p * 0.9) - 0.5) * 0.7;
-	float path = 1.0 - smoothstep(path_width * 0.55, path_width + 0.15, d + edge_noise);
-	// Keep distant pixels on the original wagon-road path pipeline.
+	// Broad wear, then tiny cuts into the verge. Avoid a dark outline
+	// around the clearing, especially in the grazing light at dusk.
+	float edge = (patch-.5)*.61 + (brush.r-.5)*.54 + (fine.r-.5)*.37 + grass_mark*.38;
+	float path = 1.0 - smoothstep(path_width-.39, path_width+.21, d + edge);
+	float trail = 0.0;
 	if (all(greaterThan(p,trail_bounds.xy)) && all(lessThan(p,trail_bounds.zw))) {
 		float trail_dist = 1e5;
 		for (int i = 0; i < 23; i++) {
 			if (i + 1 >= trail_count) { break; }
 			trail_dist = min(trail_dist, seg_dist(p, trail_points[i], trail_points[i + 1]));
 		}
-		path = max(path, 1.0 - smoothstep(trail_width * 0.49, trail_width + 0.3, trail_dist + edge_noise));
+		trail = 1.0 - smoothstep(trail_width*.50,trail_width+.12,trail_dist + edge*1.28);
 	}
-	float clearing = 1.0 - smoothstep(clearing_radius - 1.2, clearing_radius + 0.6, length(p) + edge_noise * 1.6);
-	float wear = max(path, clearing);
-	vec3 dirt = mix(vec3(0.50, 0.43, 0.33), vec3(0.62, 0.55, 0.43), vnoise(p * 2.3) * 0.7 + fbm(p * 0.4) * 0.3);
-	// Wheel ruts along the road, pebble flecks everywhere on dirt.
-	float ruts = (1.0 - smoothstep(0.08, 0.2, abs(d - 0.55))) * path * (1.0 - clearing);
-	dirt *= 1.0 - 0.18 * ruts;
-	vec2 fc = floor(p * 5.0);
-	vec2 fspot = (fc + 0.3 + 0.4 * vec2(hash12(fc + 1.3), hash12(fc + 4.1))) / 5.0;
-	float fleck = step(0.8, hash12(fc)) * smoothstep(0.035, 0.02, length(p - fspot)) * (1.0 - smoothstep(6.0, 14.0, far));
-	dirt = mix(dirt, vec3(0.70, 0.67, 0.62), fleck * 0.5);
-	// Grass fringe: a darker, lusher rim right at the edge of worn ground.
-	float rim = smoothstep(0.0, 0.35, wear) * (1.0 - smoothstep(0.35, 0.8, wear));
-	col = mix(col * (1.0 - 0.18 * rim), dirt, smoothstep(0.35, 0.75, wear));
-	vec3 bank = mix(vec3(.39,.34,.26),vec3(.67,.60,.43),mid+.16*vnoise(p*2.6));
-	ALBEDO = to_linear(mix(bank,col,COLOR.a));
+	float clearing = 1.0 - smoothstep(clearing_radius-1.15, clearing_radius+.49, length(p)+edge*2.2);
+	float wear = max(max(path,trail), clearing);
+	float dust = smoothstep(.035,.965,.38*patch+.35*brush.r+.27*fine.r);
+	vec3 dirt = mix(vec3(.56,.468,.377),vec3(.697,.611,.512),dust);
+	dirt *= mix(vec3(1.0),vec3(.91,.96,.97),woods);
+	// Only wagons leave paired compressed tracks. Both tracks break up on
+	// firmer soil and merge gradually into the open walking space by the fire.
+	float axle = .55 + (patch-.5)*.115 + (brush.r-.5)*.08;
+	float softness = smoothstep(.17,.69,.58*brush.r+.42*fine.r);
+	float rut = 1.0-smoothstep(.025,.13+.11*softness,abs(d-axle));
+	float tracks = path * (1.0-clearing) * (.28+.72*softness);
+	dirt *= 1.0 - rut*tracks*.17;
+	dirt *= 1.0 + (brush.b-.46)*.22 + (fine.b-.46)*.38 + (grain.b-.46)*.245 + (grain.r-.5)*.075;
+	float rim = 4.0*wear*(1.0-wear);
+	vec3 straw = mix(vec3(.48,.435,.29),vec3(.69,.635,.39),brush.r);
+	col = mix(col,straw*(1.0+grass_mark),rim*.76);
+	col = mix(col,dirt,smoothstep(.32,.79,wear));
+	// Terrain vertex alpha follows the real channel, including both fords.
+	float bank_mix = smoothstep(.05,.95,COLOR.a + (brush.r-.5)*.3);
+	vec3 bank = mix(vec3(.40,.35,.285),vec3(.72,.655,.50),smoothstep(.0,.8,COLOR.a));
+	bank *= .80+.29*brush.r+.11*fine.r + .45*(fine.b-.46) + .31*(grain.b-.46);
+	ALBEDO = pow(max(mix(bank,col,bank_mix),vec3(0.0)),vec3(2.2));
 	ROUGHNESS = 1.0;
 }
