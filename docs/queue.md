@@ -34,6 +34,7 @@ Claude moves rows to **Done** when it merges.
 | F1 First crops: plant, wait a day, harvest | Codex | [F1-first-crops.md](tasks/F1-first-crops.md) |
 | W3 Waystones: respawn near where you were (after W2) | Codex | [W3-waystones.md](tasks/W3-waystones.md) |
 | S1 Controls page: see and change every key | Codex | [S1-controls-page.md](tasks/S1-controls-page.md) |
+| A28 Hammer moves: make the six hammer swings look heavy and great on the lineup bodies (after A26) | Codex | [A28-hammer-moves.md](tasks/A28-hammer-moves.md) |
 
 ## Done (newest first)
 
