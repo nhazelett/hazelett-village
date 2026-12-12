@@ -2,6 +2,7 @@ extends Node3D
 ## Local-only spectator view. Nothing in a memory is submitted to the host.
 ## World/Players stays simulated, even while its render branch is hidden.
 
+const Pair = preload("res://wonders/whale_pair.gd")
 const Duet = preload("res://memories/stage_duet.gd")
 const Moments = preload("res://memories/smoke_moments.gd")
 const Echo = preload("res://memories/stage_echo.gd")
@@ -12,6 +13,10 @@ var camera := Camera3D.new()
 var echoes := {}
 var _wisps := Wisps.new()
 var duet: Duet
+var whales: Pair
+var _ears: AudioListener3D
+var _live_ears: AudioListener3D
+var _crossing := 0.0
 var _lights: Wisps
 var _song_at := 0.0
 var _clip: Dictionary
@@ -46,6 +51,8 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 		_label_layers[label] = label.layers
 		label.layers = 0
 	_watching = true
+	# A live flight must not drift through an older, unrelated recording.
+	NetTransport.whales.watching = true
 	for key: String in clip.people:
 		var echo := Echo.new()
 		add_child(echo)
@@ -53,6 +60,11 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 		echoes[key] = echo
 	add_child(_wisps)
 	for event: Dictionary in clip.events:
+		if event.verb == "wonder_witnessed" and event.target == "sky_whales" and clip.id == "wonder-sky_whales":
+			_crossing = event.flight_time - event.t
+			whales = Pair.new()
+			add_child(whales)
+			break
 		if event.verb == "hearth_song":
 			_song_at = event.t
 			_lights = Wisps.new()
@@ -65,6 +77,13 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 	add_child(camera)
 	camera.global_transform = _start
 	camera.make_current()
+	if whales:
+		# The normal listener belongs to the villager still at the fire.
+		# Only this viewer should hear the calls from up beside the pair.
+		_live_ears = get_viewport().get_audio_listener_3d()
+		_ears = AudioListener3D.new()
+		camera.add_child(_ears)
+		_ears.make_current()
 	_choose_shot()
 	render_at(0.0, 0.0)
 
@@ -73,6 +92,13 @@ func finish() -> void:
 	if not _watching:
 		return
 	_watching = false
+	if whales:
+		whales.fly(-1.0, false)
+		if _ears.is_inside_tree() and _ears.is_current():
+			_ears.clear_current()
+			if is_instance_valid(_live_ears) and _live_ears.is_inside_tree():
+				_live_ears.make_current()
+	NetTransport.whales.watching = false
 	if duet:
 		duet.finish()
 	for label in _label_layers:
@@ -140,6 +166,8 @@ func render_at(seconds: float, delta: float) -> void:
 		echo.visible = present.has(key)
 		if echo.visible:
 			echo.pose(present[key], upcoming.get(key, present[key]), u)
+	if whales:
+		whales.fly(seconds + _crossing, delta > 0.0 and DisplayServer.get_name() != "headless")
 	_direct(seconds, delta)
 	_wisps.drift(seconds, _center, _clip.events)
 	if _lights:
@@ -205,3 +233,41 @@ func _direct(seconds: float, delta: float) -> void:
 		travel.origin.y += sin(drift * PI) * minf(12.0, _start.origin.distance_to(end.origin) * 0.22)
 		camera.global_transform = travel
 	camera.fov = lerpf(_viewer.fov, 46.0 - 3.0 * close, drift)
+	if whales and seconds + _crossing >= 0.0:
+		_follow_whales(seconds, from_event)
+
+
+# Leave the family in the foreground for the lead-in. Drift up for the
+# sighting, then follow both animals at cloud level. Seeking is deterministic.
+func _follow_whales(seconds: float, from_event: float) -> void:
+	var t := minf(seconds + _crossing, Pair.Flight.DURATION)
+	var approach := smoothstep(-7.0, -0.3, from_event)
+	var weight := approach * smoothstep(0.0, 5.0, t)
+	if weight <= 0.0:
+		return
+	var end := flight_shot(t, _turn, _lift, _zoom)
+	var shot := camera.global_transform.interpolate_with(end, weight)
+	shot.origin.y += sin(PI * weight) * 14.0
+	camera.global_transform = shot
+	camera.fov = lerpf(camera.fov, 32.0, weight)
+
+
+static func _pair_center(t: float) -> Vector3:
+	return Pair.Flight.place(t, false).lerp(Pair.Flight.place(t, true), 0.41)
+
+
+static func flight_shot(t: float, turn: float, lift: float, zoom: float) -> Transform3D:
+	# Move around to the front for the answer. From the side the calf
+	# would be silhouetted against her mother's fin for several seconds.
+	var angle := 0.68 + 0.48 * smoothstep(29.0, 41.0, t) - 0.54 * smoothstep(44.0, 60.0, t)
+	var height := 0.05 - 0.31 * smoothstep(35.0, 48.0, t)
+	var distance := 54.0 - 10.0 * exp(-pow((t - 44.0) / 7.0, 2.0))
+	var arm := Vector3(sin(angle), height + lift, cos(angle)) * distance
+	var aim := _pair_center(t)
+	# Coast to a stop above the valley and pan after them. Holding the
+	# last view also covers clips ending just after the crossing.
+	if t > 60.0:
+		var u := minf(t - 60.0, 12.0)
+		arm += _pair_center(60.0 + u - u * u / 24.0) - aim
+	var offset := arm.rotated(Vector3.UP, turn) * zoom
+	return Transform3D(Basis.looking_at(-offset), aim + offset)

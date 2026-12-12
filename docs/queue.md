@@ -34,6 +34,7 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Version | PR |
 | --- | --- | --- |
+| Sky whales: a mother and calf cross the valley sky every five days (calls, shared clock), first sighting becomes a family memory; testing preview Shift+J | v0.6.33 | #131 |
 | Smoke Memories: family album at the Hearth (H), automatic "When the fireflies joined in" duet memory, Keep this moment, watch together with a free camera, postcards, host pins | v0.6.32 | #122 |
 | A29b Whole-body light combo: continuous four-light action with planted steps, hip shift and weight, sword seated in the palm, steps advance on physics ticks (steady at any frame rate) | v0.6.31 | #112 |
 | Weapon rack art: Meshy rack, moved just outside town where the wagon road leaves (Nick) | v0.6.30 | #125 |

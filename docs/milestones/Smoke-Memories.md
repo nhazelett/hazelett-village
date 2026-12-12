@@ -17,9 +17,13 @@ A family can watch an old moment together or catch up later. Each viewer directs
 
 The welcome scene, the solo tune, passing through the clearing, completing a routine mission, selecting gear, defeating ordinary creatures and seeing everyday fireflies all leave the album alone. Old saves start with an empty album. There is no retroactive capture.
 
+### Whales above the valley
+
+The first person to watch the mother or calf crossing the open sky earns one memory for the whole village. It includes the time along the flight, so both bodies and their voices follow the recording through a seek. See [Sky whales](Sky-Whales.md) for the encounter and camera tests.
+
 ### Hooks for upcoming features
 
-Only the shared musical night has a live producer today. The following rules are tested against example events for future systems. When a feature is ready, the host should write the event once the deed is complete or the player has seen the wonder. Include the player's stable actor ID, a three-coordinate position and the stable content ID as the target. Use the display name in `details.name` when needed. Keep testing and debug events marked as such. For future visual wonders the owning system will also need to supply the replayable effect.
+The duet and sky whales have live producers. The remaining rules are tested against example events for future systems. When a feature is ready, the host should write the event once the deed is complete or the player has seen the wonder. Include the player's stable actor ID, a three-coordinate position and the stable content ID as the target. Use the display name in `details.name` when needed. Keep testing and debug events marked as such. For future visual wonders the owning system will also need to supply the replayable effect.
 
 | Host event | What qualifies | How often |
 | --- | --- | --- |

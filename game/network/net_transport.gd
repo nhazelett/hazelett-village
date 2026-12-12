@@ -84,6 +84,7 @@ var _elapsed := 0.0
 var _clearance_probe: PhysicsShapeQueryParameters3D
 var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
 var _bodies: Dictionary = {}
+var whales := preload("res://wonders/sky_whales.gd").new()
 var memories := preload("res://memories/smoke_session.gd").new()
 
 
@@ -91,6 +92,9 @@ func _ready() -> void:
 	memories.name = "SmokeMemories"
 	memories.net = self
 	add_child(memories)
+	whales.name = "SkyWhales"
+	whales.net = self
+	add_child(whales)
 	combat.name = "Combat"
 	combat.net = self
 	add_child(combat)
@@ -546,6 +550,7 @@ func register_player(slot: int, display_name: String, preferred := 0, appearance
 	combat.sync_peer(sender)
 	critters.sync_peer(sender)
 	memories.sync_peer(sender)
+	whales.sync_peer(sender)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1303,6 +1308,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	whales.reset()
 	memories.reset()
 	combat.reset()
 	critters.reset()

@@ -148,6 +148,10 @@ static func _valid(clip: Dictionary) -> bool:
 	for event in clip.events:
 		if not event is Dictionary or not _time(event.get("t")) or not _coords(event.get("pos")) or not event.get("verb") is String or not event.get("actor") is String or not event.get("target") is String:
 			return false
+		if event.verb == "wonder_witnessed" and event.target == "sky_whales":
+			var flight: Variant = event.get("flight_time")
+			if not (flight is float or flight is int) or not is_finite(flight) or flight < 0.0 or flight >= 90.0:
+				return false
 		if event.verb == "hearth_song":
 			for field: String in ["offset", "night_age", "night_left"]:
 				var number: Variant = event.get(field)
