@@ -11,6 +11,7 @@ func test_first_light_and_reload() -> void:
 	var sites := Stones.locations(Saved.Areas.areas)
 	assert_true(sites.has("wood_gate"))
 	assert_gt(sites.wood_gate.z,35.0)
+	assert_false(Saved.Areas.inside(sites.wood_gate))
 	village.lit.wood_gate = true
 	var snapshot := village.snapshot()
 	assert_true(Saved.valid(snapshot))
@@ -30,6 +31,7 @@ func test_shared_destinations_and_recovery() -> void:
 	assert_eq(guest.destinations(),[0,1])
 	assert_eq(guest.recovery_point(home,""),home)
 	var revived := guest.recovery_point(home,"wood_gate")
+	assert_false(Saved.Areas.inside(revived))
 	assert_lt(revived.distance_to(guest.locations.wood_gate),3.0)
 	var actor := preload("res://world/vitals.gd").new()
 	actor.health = 0
