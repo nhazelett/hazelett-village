@@ -304,6 +304,7 @@ func _start_host() -> void:
 	_world = world
 	combat.start(world.combat)
 	evening = world.evening
+	Opening.setup(evening.data.town)
 	registry.town = evening.data.town
 	welcome_live = false
 	_next_dog_check = 0
@@ -416,6 +417,7 @@ func _process(delta: float) -> void:
 	if state == State.HOST:
 		gathering.play_seconds += delta
 		if gathering.play_seconds >= _next_regrow_check:
+			Opening.settle(self)
 			evening.tick(gathering.play_seconds)
 			Morning.welcome(evening,_world.players,gathering.play_seconds,false,registry)
 			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
@@ -961,6 +963,7 @@ func _online_slot(key: String, default_slot := 0) -> int:
 signal card_changed(peer: int)
 const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
+const Opening = preload("res://world/evening/opening.gd")
 const Gear = preload("res://world/gear.gd")
 signal mastery_notice(words: String, seconds: float)
 
@@ -983,7 +986,7 @@ func _choose_gear(peer: int, kind: String, pick: Dictionary) -> void:
 		return
 	var body = _bodies[peer]
 	var at: Vector3 = body.position if peer == SERVER else _motion[peer].position
-	if not Gear.choose(body.gear, at, kind, pick):
+	if Opening.locked(evening.data.town) or not Gear.choose(body.gear, at, kind, pick):
 		return
 	body.apply_gear(body.gear)
 	_capture(body)

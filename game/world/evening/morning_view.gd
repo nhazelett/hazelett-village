@@ -241,7 +241,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 		for fire in get_tree().get_nodes_in_group("hearth_fire"):
 			fire.set_hearth_level(int(town.hearth.level) if level_up else 1)
 	survey.visible = unveil
-	var layout := str(town.claims.size())+str(town.stones)+str(NetTransport.registry.changes.size())+str(level_up)
+	var layout := str(Survey.Opening.chapter(town))+":"+str(town.claims.size())+str(town.stones)+str(NetTransport.registry.changes.size())+str(level_up)
 	if unveil and layout!=_survey_key:
 		_survey_key = layout
 		survey.refresh(town,NetTransport.registry,level_up and town.hearth.level>=2)

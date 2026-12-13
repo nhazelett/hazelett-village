@@ -202,6 +202,7 @@ func _make_hud() -> void:
 func refresh() -> void:
 	var model := NetTransport.evening
 	var s: Dictionary = model.data
+	board.position = Home.point(model.position_of("board"))
 	if _layout != s.get("fixture_positions",{}):
 		_layout = s.get("fixture_positions",{}).duplicate(true)
 		var objects := get_parent().get_node_or_null("Objects")
@@ -221,7 +222,12 @@ func refresh() -> void:
 		wagon.visible = arrived
 	clem.visible = arrived
 	if arrived and not arriving and NetTransport.evening_time()-float(s.flags.wagon_arrived)>=Story.chain.scene.seat_seconds:
-		_stage_wagon(trail.get_baked_length(),false)
+		if s.town.get("settled",false):
+			wagon.position = Home.point(model.position_of("park"))
+			wagon.rotation.y = -PI*.5
+			wagon.place_on_road(0.0,false)
+		else:
+			_stage_wagon(trail.get_baked_length(),false)
 		wagon_parked = true
 		clem.position = clem.bench.position
 		clem.seated = true
