@@ -852,6 +852,9 @@ func _save() -> void:
 
 
 func _proof() -> void:
+	if job=="hair":
+		await _hair_review()
+		return
 	if job=="kinfaces":
 		await _kin_faces()
 		return
@@ -1620,4 +1623,33 @@ func _kin_faces() -> void:
 			look.sky.set_shader_parameter("edge",Color("222121"))
 			look.pose(0.,0,0,.66 if angle else 0.,0.,1.06,1,true)
 		await _shot("faces%d"%angle)
+	get_tree().quit(failures)
+
+
+func _hair_review() -> void:
+	for child in overlay.get_children(): child.queue_free()
+	_text("H A Z E L E T T    V I L L A G E     /     D E L V E R S",28,10,800,24,14,GOLD)
+	_text("Beard and braids",26,34,800,50,32,MILK,true)
+	for i in 6:
+		actors[i].visible = i%3!=2
+		actors[i].vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if actors[i].visible else SubViewport.UPDATE_DISABLED
+	for shot in 4:
+		for i in [0,1,3,4]:
+			var look: Portrait = actors[i]
+			var card := _default(0 if i<3 else 3)
+			_change_kin(card,1)
+			card.scarf = int(shot==1)
+			card.build = [1,0,2,3][shot]
+			card.hair_dye = 2
+			card.face = [0,1,2,0][shot]
+			card.pack = int(shot==1)
+			look.position = Vector2(24+622*(i%3),92+(311 if i>=3 else 0))
+			look.size = Vector2(1220,604)
+			look.scale = Vector2.ONE*.5
+			look.dress(card)
+			look.sky.set_shader_parameter("glow",Color("94775a" if i<3 else "798d81"))
+			look.sky.set_shader_parameter("edge",Color("222121"))
+			look.pose(.51,2 if shot==2 else (1 if shot==1 else 0),1,.08 if i%3==0 else 1.32,.02,1.85,0)
+			look.camera.position.y += .14
+		await _shot("hair%d"%shot)
 	get_tree().quit(failures)

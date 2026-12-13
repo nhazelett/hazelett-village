@@ -16,43 +16,50 @@ func configure(rest: Transform3D,fit: int,card: Dictionary,hair: Color,female: b
 		knot = MeshInstance3D.new()
 		add_child(knot)
 	knot.transform = rest.affine_inverse()
-	var key := [fit,card.scarf,hair,card.face]
+	var key := [fit,card.scarf,hair,card.pack]
 	if previous==key: return
 	previous = key
 	vertices = 0
 	base = hair
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var depth: float = [.151,.167,.192,.136][fit%4]+.052*card.scarf
+	# Distances from the chest in the fitted bind poses, from collar to hem.
+	var b := fit%4
 	if female:
-		depth = [.17,.19,.247,.152][fit%4]+.024*card.scarf
-	if female:
-		for sign_x in [-1.,1.]:
-			var x: float = sign_x
-			_braid([Vector3(.076*x,1.707,-.046),Vector3(.113*x,1.61,.015),
-				Vector3(.128*x,1.565,.107),Vector3(.124*x,1.49,depth-.023),
-				Vector3(.119*x,1.366,depth+.018),Vector3(.104*x,1.315,depth+.012)],.037)
-	else:
-		# Keep the short beard visible at the lips. Grow the longer locks
-		# from under the jaw and gather them toward the two brass rings.
 		base = hair.darkened(.13)
-		for j in range(-8,9):
-			var x := j/8.
-			var root := Vector3(.073*x,1.603+.032*x*x,.076-.042*x*x)
-			var chin := Vector3(.072*x,1.569+.015*x*x,.106-.059*x*x)
-			var bend := Vector3(.065*x,1.532,.144-.047*x*x)
-			var end := Vector3(.047*x,1.46+.022*x*x,depth+.012-.029*x*x)
-			_tube([root,chin,bend,end], [.009,.02,.019,.003],base.lightened(.012*posmod(j,4)))
+		var depth: float = [.160,.175,.235,.135][b]+.015*card.scarf+.008*card.pack
+		var collar: float = [.080,.091,.112,.073][b]+.045*card.scarf
 		for side in [-1.,1.]:
 			var x: float = side
-			_braid([Vector3(.033*x,1.572,.084),Vector3(.038*x,1.533,.135),
-				Vector3(.043*x,1.483,depth+.018),Vector3(.041*x,1.423,depth+.035),
-				Vector3(.034*x,1.369,depth+.039)],.036)
+			_braid([Vector3(.067*x,1.692,-.066),Vector3(.088*x,1.628,-.031),
+				Vector3(.094*x,1.58,.027),Vector3(.096*x,1.53,collar),
+				Vector3(.099*x,1.46,depth-.013),Vector3(.093*x,1.389,depth+.008),
+				Vector3(.086*x,1.321,depth)],.029,x)
+	else:
+		base = hair.darkened(.19)
+		var depth: float = [.152,.179,.199,.138][b]+.011*card.scarf
+		var throat: float = [.124,.142,.135,.119][b]+.024*card.scarf
+		# Overlap the cheek beard above the jaw and gather the strands
+		# into two soft bundles. Keep their ends within the collar line.
+		for j in range(-9,10):
+			var x := j/9.
+			var r := absf(x)
+			var root := Vector3(.075*x,1.609+.026*r,.081-.034*x*x)
+			var jaw := Vector3(.074*x,1.585+.018*r,.105-.031*x*x)
+			var chin := Vector3(.068*x,1.56+.018*r,.118-.035*x*x)
+			var fold := Vector3(.045*x+.009*signf(x),1.525+.014*r,throat-.028*x*x)
+			var tip := Vector3(.022*x+.021*signf(x),1.492+.022*(1.-r),depth-.012-.016*x*x)
+			_tube([root,jaw,chin,fold,tip],[.002,.009,.014,.014,.0002],base.lightened(.008*posmod(j,4)))
+		for side in [-1.,1.]:
+			var x: float = side
+			_braid([Vector3(.029*x,1.577,.094),Vector3(.031*x,1.538,throat+.003),
+				Vector3(.032*x,1.478,depth-.007),Vector3(.029*x,1.424,depth+.010),
+				Vector3(.025*x,1.387,depth+.012)],.029,x)
 	mat.shader = preload("plaits.gdshader")
 	tool.set_material(mat)
 	knot.mesh = tool.commit()
 
 
-func _braid(points: Array,r: float) -> void:
+func _braid(points: Array,r: float,side: float) -> void:
 	var curve := Curve3D.new()
 	curve.bake_interval = .004
 	for i in points.size():
@@ -62,19 +69,26 @@ func _braid(points: Array,r: float) -> void:
 	for strand in 3:
 		var path := []
 		var widths := []
-		for i in 53:
-			var t := i/52.
-			var a := TAU*(t*length/(5.*r)+strand/3.)
-			var size := r*(1.-.42*t)
-			var shift := Vector3(.54*sin(a),0,.255*sin(2.*a))*size
-			path.append(curve.sample_baked(length*t)+shift)
+		for i in 81:
+			var t := i/80.
+			var d := length*t
+			var axis := (curve.sample_baked(minf(length,d+.004))-curve.sample_baked(maxf(0.,d-.004))).normalized()
+			var front := axis.cross(Vector3.RIGHT).normalized()
+			var across := front.cross(axis)
+			var a := TAU*(t*length/(4.25*r)+strand/3.)
+			var size := r*(1.-.46*t)
+			var gather := 1.-smoothstep(.922,1.,t)
+			var shift := (across*side*.59*sin(a)+front*.29*sin(2.*a))*size*gather
+			path.append(curve.sample_baked(d)+shift)
 			widths.append(size*.54)
-		_tube(path,widths,base.lightened(.023*strand))
+		_tube(path,widths,base.lightened(.015*strand))
 	var end: Vector3 = points.back()
 	var dir: Vector3 = (end-points[-2]).normalized()
-	_tube([end-dir*r*.65,end,end+dir*r*.75,end+dir*r*1.32],[r*.37,r*.48,r*.52,.001],base)
-	_tube([end-dir*r*.67,end-dir*r*.61,end-dir*r*.5,end-dir*r*.15,end,end+dir*r*.05],
-		[r*.62,r*.76,r*.68,r*.68,r*.74,r*.45],BRASS)
+	var curl := Vector3(-side*.2,0.,-.1)*r
+	_tube([end-dir*r*.58,end,end+dir*r*.49,end+dir*r*.9+curl*.4,end+dir*r*1.18+curl],
+		[r*.24,r*.37,r*.42,r*.26,.0003],base)
+	_tube([end-dir*r*.55,end-dir*r*.54,end-dir*r*.45,end-dir*r*.38,end-dir*r*.05,end,end+dir*r*.03],
+		[r*.22,r*.60,r*.61,r*.56,r*.56,r*.60,r*.33],BRASS)
 
 
 func _tube(path: Array,radii: Array,dye: Color) -> void:

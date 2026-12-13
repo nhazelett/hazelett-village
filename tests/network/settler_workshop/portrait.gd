@@ -363,6 +363,8 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 		var skull := rig.get_bone_global_pose(head)*rig.get_bone_global_rest(head).affine_inverse()
 		var chest := rig.get_bone_global_pose(shoulder)*rig.get_bone_global_rest(shoulder).affine_inverse()
 		locks.mat.set_shader_parameter("chest",skull.affine_inverse()*chest)
+		var sway := .001 if mode==0 else (.005 if mode==1 else .009)
+		locks.mat.set_shader_parameter("swing",Vector2(sin(step-.52),.41*cos(2.*step-.76))*sway)
 	var blink := fposmod(k+sin(k*.76)*.23,3.76+index*.119)
 	var amount := smoothstep(.0,.075,blink)*(1.-smoothstep(.103,.219,blink))
 	var smile: float = [.42,.24,.86,.12][style]+.22*sin(.78*k)
