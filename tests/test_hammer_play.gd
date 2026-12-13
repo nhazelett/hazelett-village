@@ -315,3 +315,29 @@ func test_hammer_travel_is_independent_of_render_frames() -> void:
 		assert_almost_eq(actor.position.z,-3.0,.001,"same leap at %d fps" % fps)
 		actor.sword.cancel(actor._clock)
 		visual.end_move()
+
+
+func test_brace_survives_hit_stop_and_walking_until_release() -> void:
+	var actor := _body()
+	var visual = actor.get_node("Settler")
+	actor.sword.equip("hammer")
+	visual.arm(5.0,"hammer")
+	await _frames(3)
+	Input.action_press("block")
+	await _frames(2)
+	visual.hit_stop(.14)
+	await _frames(4)
+	assert_gte(float(visual.swing.time),.08,"even an early parry reaches brace within 0.1 s")
+	Input.action_press("walk_back")
+	var lowest := INF
+	var held := true
+	for frame in 48:
+		await get_tree().physics_frame
+		lowest = minf(lowest,visual.swing.time)
+		held = held and visual.swing.kind == "hammer_brace" and visual.swing.swinging()
+	Input.action_release("walk_back")
+	Input.action_release("block")
+	assert_true(held,"walking does not cancel the brace")
+	assert_gte(lowest,.08,"a held guard never winds up again")
+	await _frames(2)
+	assert_false(visual.swing.swinging(),"release ends the brace")

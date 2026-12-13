@@ -10,6 +10,9 @@ var last := {}
 var span := 0.0
 var base := Vector3.ZERO
 var synced_tick := 0
+var _boots := [Vector3.ZERO,Vector3.ZERO]
+var _step := 0.0
+var _moving := 0
 
 
 func rest(swing) -> void:
@@ -22,8 +25,37 @@ func start(swing, previous: Dictionary) -> void:
 	var hit: float = .08 if held else swing.seconds * swing.contact_fraction()
 	track.begin(swing.kind, swing.seconds, hit, previous)
 	base = swing.settler.global_position
+	_boots.fill(Vector3.ZERO)
+	_moving = 0
+	_step = 0.0
 	synced_tick = Engine.get_physics_frames()
 	_measure(swing)
+
+
+# One planted boot and one short step under the steady guard. Integrate
+# actual displacement on physics ticks, including backward and side steps.
+func guard_step(model, delta: float) -> void:
+	var travel: Vector3 = model.global_position-base
+	base = model.global_position
+	travel = model.global_basis.orthonormalized().transposed()*travel / model.physique.size
+	travel.y = 0.0
+	for i in 2:
+		_boots[i] = (_boots[i]-travel).limit_length(.24)
+	if _step == 0.0:
+		if travel.length_squared() < .000001 and _boots[_moving].length_squared() < .0004:
+			return
+		if travel.length_squared() > .000001:
+			_moving = 0 if travel.dot(Vector3(.63,0,.575)) > 0.0 else 1
+			if _boots[1-_moving].length_squared() > _boots[_moving].length_squared():
+				_moving = 1-_moving
+	var advance := minf(1.0-_step,delta/.16)
+	var goal := (travel*(.08/delta)).limit_length(.16)
+	_boots[_moving] = _boots[_moving].lerp(goal,advance/(1.0-_step))
+	_step += advance
+	_boots[_moving].y = .065*sin(PI*_step)
+	if _step >= 1.0:
+		_step = 0.0
+		_moving = 1-_moving
 
 
 func _measure(swing) -> void:
@@ -83,6 +115,8 @@ func _plant(swing, sk: Skeleton3D, p: Dictionary, size: float) -> float:
 		var idle := Vector3(.21,.0905,.09) if left else Vector3(-.15,.0905,-.325)
 		var wide := Vector3(.31,.0905,.255) if left else Vector3(-.32,.0905,-.32)
 		var target := idle.lerp(wide,plant)
+		if swing.kind == "hammer_brace":
+			target += _boots[0 if left else 1]
 		target.y += (.07 if left else .055)*sin(plant*PI)
 		# During a travelling attack the rear boot releases at takeoff.
 		# The lead boot lands before the impact, even on a truncated step.

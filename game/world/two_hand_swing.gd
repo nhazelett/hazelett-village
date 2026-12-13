@@ -114,6 +114,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if not active or not kind.begins_with("hammer_") or hammer.synced_tick == Engine.get_physics_frames():
 		return
+	if kind == "hammer_brace" and swinging():
+		# Keep the guard alive across the short underlying Idle clip. A
+		# walking player would otherwise cancel it and re-wind every .2 s.
+		if settler.action == settler.TWO_HAND:
+			settler._action_left = maxf(settler._action_left,hold_left)
+		hammer.guard_step(settler,delta)
+		# An early parry can start hit-stop before the hands are in place.
+		if _freeze > 0.0 and time < hammer.track.contact:
+			time = minf(time+delta,hammer.track.contact)
 	if _freeze > 0.0:
 		_freeze -= delta
 	else:

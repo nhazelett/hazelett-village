@@ -16,13 +16,13 @@ const THUMB := [Vector3(27, 21, -31), Vector3(23, 8, -31), Vector3(32, -11, -16)
 # In RightHand space. +X points out toward the knuckles, +Y through the
 # closed fist toward the index finger, +Z out of the back of the hand.
 var socket := Transform3D.IDENTITY
-var left_socket := Transform3D.IDENTITY
 var _rotations: Dictionary[int, Quaternion] = {}
 var _shield_rotations: Dictionary[int, Quaternion] = {}
 var _hand := -1
 var _model: Node3D
 var _grip := Vector3.ZERO
 var _palm := Vector3.ZERO
+var left_socket := Transform3D.IDENTITY
 
 
 func setup(sk: Skeleton3D) -> void:

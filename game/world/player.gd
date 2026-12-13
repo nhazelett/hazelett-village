@@ -184,7 +184,9 @@ func _physics_process(delta: float) -> void:
 		direction = direction if _guarding and not attacking else Vector2.ZERO
 		if attacking:
 			heading = Vector3.ZERO
-	if direction != Vector2.ZERO and $Settler.action in [Feel.clip("chop"), Feel.clip("mine")]:
+	# Gathering and the hammer share the two_hand layer. Walking cancels
+	# gathering, but the haft must stay up while moving in guard.
+	if not _guarding and direction != Vector2.ZERO and $Settler.action in [Feel.clip("chop"), Feel.clip("mine")]:
 		$Settler.release_action()
 	var speed := Movement.sprint_speed() if Input.is_action_pressed("run") else Movement.jog_speed()
 	speed *= Movement.surface_speed(position)
