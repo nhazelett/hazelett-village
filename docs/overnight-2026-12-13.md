@@ -1,6 +1,6 @@
 # Hazelett Village overnight report · December 13, 2026
 
-All seven changes are drafts. Nothing was merged. The story review order is #146, #147, #148, #149, then #150. Text and network testing are separate.
+All seven tasks and two follow-up fixes are drafts. Nothing was merged. The story review order is #146, #147, #148, #149, #150, #151, then #152. Text and network testing are separate.
 
 ## Tonight’s list
 
@@ -10,7 +10,7 @@ All seven changes are drafts. Nothing was merged. The story review order is #146
 4. ST1c done in [#148](https://github.com/nhazelett/hazelett-village/pull/148). The two-minute walk recorded Bramble at 29 seconds, Clem at 39 and Hale at 58.92, with Baxter beside a player.
 5. ST2 done in [#149](https://github.com/nhazelett/hazelett-village/pull/149). Four players raised the frame, held the wall, hung four sections and woke on day 3. The later models in the pictures are previews. The job with the old network test passed on its one retry.
 6. NET2 done in [#143](https://github.com/nhazelett/hazelett-village/pull/143). The local test connection was losing updates before simulated loss. All ten runs passed with the same 6% limit. First-window loss went from 9.78% to 1.90%.
-7. FAM1 done in [#150](https://github.com/nhazelett/hazelett-village/pull/150). [26 steps](#rehearsal), four characters, two nights, a restart and eight players in the same world. [Player 1 clips and logs](https://github.com/nhazelett/hazelett-village/actions/runs/49074678461) are in the fam-proof download.
+7. FAM1 done in [#150](https://github.com/nhazelett/hazelett-village/pull/150). [26 steps](#rehearsal), four characters, two nights, a restart and eight players in the same world. [Player 1 clips and logs](https://github.com/nhazelett/hazelett-village/actions/runs/49074678461) are in the fam-proof download. The two visual fixes are [#151](https://github.com/nhazelett/hazelett-village/pull/151) and [#152](https://github.com/nhazelett/hazelett-village/pull/152).
 
 ## Lines for Claude
 
@@ -21,7 +21,15 @@ All seven changes are drafts. Nothing was merged. The story review order is #146
 
 ## Rehearsal
 
-No unresolved player-facing bugs were reproduced in this run. The earlier rack failure came from the test requesting an unavailable choice. The walk ended early under the recorder’s real-time limit. It reached 0.52 m from the gate after measuring game time. One guest reported four resources still loaded when the recorder stopped immediately. Leaving through the session and letting it finish cleanup cleared that error. No game changes were made in the rehearsal. The hare went from 25 health to 0 and the Pinehollow boar from 80 to 30. The combat check required a landed hit. The restart compared the four identities and appearances, equipment and hits, construction IDs and pieces, shared supplies, plot, spawn, lantern count, wagon location, letter, bunting, chapter progress and building stages.
+**Visual findings from the stills**
+
+- Step 02 showed Juniper's name covering Bramble’s first sentence. [#151](https://github.com/nhazelett/hazelett-village/pull/151) puts the speech card in front. The four-player repeat reduced the number of name-coloured pixels across the words from 346 to zero. [Comparison](https://github.com/nhazelett/hazelett-village/tree/codex/fam1-fix-speech/screens/fam1-fix-speech) · [Logs](https://github.com/nhazelett/hazelett-village/actions/runs/49075735460).
+- Steps 23 and 24 showed oversized names in the cabin. [#152](https://github.com/nhazelett/hazelett-village/pull/152) caps their size at close range. The outline filled the whole 260-pixel sample before and measured 86 pixels after, both on waking and after reload. [Comparison](https://github.com/nhazelett/hazelett-village/tree/codex/fam1-fix-cabin-names/screens/fam1-fix-cabin-names) · [All 26 steps repeated](https://github.com/nhazelett/hazelett-village/actions/runs/49077083674).
+- **Open for Claude** — [The camera can still end up behind a teammate](https://github.com/nhazelett/hazelett-village/blob/codex/fam1-fix-cabin-names/screens/fam1-fix-cabin-names/after-23-day-three.jpg) when four players wake in a one-floor cabin. I left player and settler visibility alone. No other unresolved gameplay issues surfaced in this run.
+
+**Test notes**
+
+The table records the original mission and save checks. Those checks did not detect the two visual issues. The earlier rack failure came from the test requesting an unavailable choice. The walk ended early under the recorder’s real-time limit. It reached 0.52 m from the gate after measuring game time. One guest reported four resources still loaded when the recorder stopped immediately. Leaving through the session and letting it finish cleanup cleared that error. No game changes were made in the rehearsal. The hare went from 25 health to 0 and the Pinehollow boar from 80 to 30. The combat check required a landed hit. The restart compared the four identities and appearances, equipment and hits, construction IDs and pieces, shared supplies, plot, spawn, lantern count, wagon location, letter, bunting, chapter progress and building stages.
 
 The test opened the porch, used the random appearance button and pressed Ready for each new player. It sent normal requests for chores, construction, the rack, shared tasks and sleep. It moved players to work sites, to the animals between attempts and to the last 17 metres of the trail. It used movement input from there. It advanced waiting time for the two fire scenes, the Mayor’s welcome and walk, the next crop day and the eight-player visit. No mission was marked complete by a shortcut. Each video samples the step in order. Times below are elapsed seconds on the test computer, excluding video processing.
 
