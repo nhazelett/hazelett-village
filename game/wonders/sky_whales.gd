@@ -56,11 +56,9 @@ static func room_for_preview(town: Dictionary, now: float) -> bool:
 
 
 func preview() -> bool:
-	if net.state != net.State.HOST or not Preferences.testing_enabled() or elapsed() >= 0.0:
+	if not net.can_preview_wonder():
 		return false
 	var now: float = net.evening_time()
-	if not net.evening or not room_for_preview(net.evening.data.get("town", {}), now):
-		return false
 	# Start on approach. The preview neither advances time nor earns a first.
 	_preview_at = now - PREVIEW_START
 	for peer: int in net._links:
