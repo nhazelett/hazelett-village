@@ -1,0 +1,95 @@
+{
+ "kit": "human",
+ "version": 1,
+ "mesh": "body.glb",
+ "bodies": [
+  {
+   "id": "m_lean",
+   "label": "Lean",
+   "sex": "male",
+   "shape": "m_lean",
+   "scale": 1.0,
+   "top": false
+  },
+  {
+   "id": "m_muscular",
+   "label": "Muscular",
+   "sex": "male",
+   "shape": "m_muscular",
+   "scale": 1.0,
+   "top": false
+  },
+  {
+   "id": "m_large",
+   "label": "Large",
+   "sex": "male",
+   "shape": "m_large",
+   "scale": 1.0,
+   "top": false
+  },
+  {
+   "id": "m_petite",
+   "label": "Petite",
+   "sex": "male",
+   "shape": "m_petite",
+   "scale": 0.88,
+   "top": false
+  },
+  {
+   "id": "f_lean",
+   "label": "Lean",
+   "sex": "female",
+   "shape": "f_lean",
+   "scale": 1.0,
+   "top": true
+  },
+  {
+   "id": "f_muscular",
+   "label": "Muscular",
+   "sex": "female",
+   "shape": "f_muscular",
+   "scale": 1.0,
+   "top": true
+  },
+  {
+   "id": "f_large",
+   "label": "Large",
+   "sex": "female",
+   "shape": "f_large",
+   "scale": 1.0,
+   "top": true
+  },
+  {
+   "id": "f_petite",
+   "label": "Petite",
+   "sex": "female",
+   "shape": "f_petite",
+   "scale": 0.88,
+   "top": true
+  }
+ ],
+ "surfaces": [
+  "Skin",
+  "EyeWhite",
+  "Iris",
+  "Underwear",
+  "Top"
+ ],
+ "heights": [
+  {
+   "id": "short",
+   "label": "Short",
+   "scale": 0.95
+  },
+  {
+   "id": "medium",
+   "label": "Medium",
+   "scale": 1.0
+  },
+  {
+   "id": "tall",
+   "label": "Tall",
+   "scale": 1.05
+  }
+ ]
+}
