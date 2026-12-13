@@ -40,3 +40,14 @@ func test_newcomer_yields_and_paths_widen_at_an_obstruction() -> void:
 	assert_true(Walk._sample(newer,7.0).walking)
 	var pose := Walk._sample(elder,3)
 	assert_gt(Walk.avoid(pose,[Vector2.ZERO],6).length(),Walk.avoid(pose,[Vector2.ZERO],0).length())
+
+func test_walker_goes_around_baxter_beside_the_first_player() -> void:
+	var roster := Walk.rows(2)
+	var route: Dictionary = Walk.plan("dusk",Walk._from(roster,"afternoon"),roster).mayor
+	var player := Vector2(1.73,3.88)
+	var dog := player+player.normalized()*1.12
+	var minimum := INF
+	for i in range(500,600):
+		var pos := Walk.avoid(Walk._sample(route,i/10.0),[player,dog],0.0)
+		minimum = minf(minimum,minf(pos.distance_to(dog),pos.distance_to(player)))
+	assert_gt(minimum,1.0)

@@ -743,9 +743,11 @@ var _greeted := {}
 func _passers(town: Dictionary,clock: float,delta: float) -> void:
 	if not Nights.Schedule.enabled(town):
 		return
+	# Baxter lies just outside the player's own footprint.
 	var obstacles := []
 	for body in NetTransport._bodies.values():
 		obstacles.append(Vector2(body.position.x,body.position.z))
+	obstacles.append(Vector2(morning.baxter.position.x,morning.baxter.position.z))
 	var ghost = get_parent().get_parent().construction.ghost
 	if ghost.is_visible_in_tree():
 		obstacles.append(Vector2(ghost.global_position.x,ghost.global_position.z))
