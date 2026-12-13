@@ -1,0 +1,25 @@
+settler_lean_man 01a2702a-6496-7352-8507-2ae139bac64f rig=01a2702b-5d62-73c8-92f6-eeab2d34f92b
+settler_woman 01a2702a-6abb-7409-a113-6609640a18d8 rig=01a2702b-60aa-711a-a3f6-4a75cfc884c1
+settler_man 01a27037-b70f-7119-bb47-25d97a67a039
+settler_muscular_man 01a27037-bd3c-7521-8a2b-7f98a9171c3e
+settler_muscular_woman 01a27037-c31f-70b3-b972-dad18b16c19f
+settler_strong_woman 01a27037-ca84-74db-9d19-b596f18630ea
+settler_heavy_strong_woman 01a27037-d252-7119-8585-a1ee9a5af1da
+wood_lean_man 01a27037-d9ef-74af-aa50-9beda1f7daed
+wood_man 01a27037-e261-76d0-81cc-4efa55ecec9e
+wood_muscular_man 01a27037-e940-760f-adea-c6277d5dc8fc
+wood_woman 01a27037-ef6f-7257-b27d-51c054143090
+wood_muscular_woman 01a27037-f64c-7016-8cd1-fe3b9795d54a
+wood_strong_woman 01a27038-5eb4-74f1-9172-90243ba6f797
+wood_heavy_strong_woman 01a27038-64ef-7767-bfb5-25c9be7fbd32
+elder_lean_man 01a27038-6ca5-73ea-987c-ab736e6b4aac
+elder_man 01a27038-733d-728b-b1a6-89e5e771f8c5
+elder_muscular_man 01a27038-7ade-76bb-aa50-4fbd9769d464
+elder_woman 01a27038-8120-7478-b0fb-0c5587e5874a
+elder_muscular_woman 01a27038-8883-72ce-8a45-cb5c51c2fb71
+elder_strong_woman 01a27038-8f5c-7426-97ed-132cba6100bd
+elder_heavy_strong_woman 01a27038-977a-74d6-8361-2d5059153608
+hair_crew 01a27039-38d5-707f-9793-2c5460a61433
+hair_long_straight 01a27039-3c06-7442-afc5-231f428519bc
+hair_afro 01a27039-3f18-707d-b4c5-025026013d66
+hair_bob 01a27039-43ae-777b-881f-2ec54fd3c934
