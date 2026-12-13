@@ -5,6 +5,7 @@ extends RefCounted
 ## while the band plays, and wanders back off at dawn.
 ## Everything is a pure function of the shared play clock and synced world
 ## state, so host and clients agree without any new network messages.
+const Schedule = preload("res://world/evening/schedule.gd")
 const Decor = preload("res://world/hearth_decor.gd")
 const Ground = preload("res://world/ground.gd")
 ## Same values as village_morning.gd (tests/test_hearth_nights.gd checks).
@@ -105,6 +106,8 @@ static func day_spot(id: String, registry, park: Array) -> Vector2:
 
 ## Live talk/stand spot of Bramble or Clem for any evening model.
 static func live(id: String, evening, registry, now: float) -> Dictionary:
+	if Schedule.enabled(evening.data.town):
+		return Schedule.pose(id,evening.data.town,now)
 	var sites := {}
 	for who: String in ["bramble", "clem"]:
 		var p: Array = evening.position_of(who)

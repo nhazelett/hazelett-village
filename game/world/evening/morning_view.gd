@@ -241,7 +241,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 		for fire in get_tree().get_nodes_in_group("hearth_fire"):
 			fire.set_hearth_level(int(town.hearth.level) if level_up else 1)
 	survey.visible = unveil
-	var layout := str(Survey.Opening.chapter(town))+":"+str(town.claims.size())+str(town.stones)+str(NetTransport.registry.changes.size())+str(level_up)
+	var layout := str(town.claims.size())+str(town.stones)+str(NetTransport.registry.changes.size())+str(level_up)
 	if unveil and layout!=_survey_key:
 		_survey_key = layout
 		survey.refresh(town,NetTransport.registry,level_up and town.hearth.level>=2)
@@ -276,7 +276,7 @@ func _place_mayor(town: Dictionary, clock: float, acting: bool, park: Vector3, l
 		var state := Town.mayor_state(town,clock)
 		var at: Vector2 = state.pos
 		mayor.position = Town.ground(at)
-		mayor.rotation.y = -.7
+		mayor.rotation.y = float(state.yaw) if not acting else -.7
 		if state.seated and not acting:
 			# A16: his evening seat on the log bench by the fire.
 			clip = &"Sit"

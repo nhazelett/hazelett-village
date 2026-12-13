@@ -331,6 +331,7 @@ func _start_host() -> void:
 	if not evening.data.town.has("chapter") and resumed_duet:
 		Morning.welcome(evening,_world.players,gathering.play_seconds,true,registry)
 	Days.migrate(evening.data)
+	Morning.schedule(evening.data,gathering.play_seconds)
 	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
 	stag.restore()
 	_send_farm(SERVER)
@@ -1542,6 +1543,7 @@ func _advance_evening(row: Dictionary) -> void:
 
 func _publish_evening() -> void:
 	Days.sync(evening.data,gathering.play_seconds)
+	Morning.schedule(evening.data,gathering.play_seconds)
 	registry.fixture_stage = int(evening.data.index)
 	# Commit the unlock before offering the once-only arrival to any viewer.
 	if not evening.rows.is_empty() and not _world.save("mission"):

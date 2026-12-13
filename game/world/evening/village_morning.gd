@@ -1,5 +1,6 @@
 extends RefCounted
 const Ground = preload("res://world/ground.gd")
+const Schedule = preload("res://world/evening/schedule.gd")
 const Nights = preload("res://world/evening/hearth_nights.gd")
 static var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/mayor_morning.json"))
 static var _rings := {}
@@ -267,7 +268,13 @@ static func mayor_at(town: Dictionary, now: float) -> Vector2:
 	return mayor_state(town, now).pos
 
 ## A16: by day the Mayor makes his rounds; at night he sits by the fire.
+static func schedule(state: Dictionary, now: float) -> void:
+	var town: Dictionary = state.town
+	Schedule.sync(town,now,speech_times(town.facts)[-1],state.get("fixture_positions",{}))
+
 static func mayor_state(town: Dictionary, now: float) -> Dictionary:
+	if Schedule.enabled(town) and now-float(town.start)>=speech_times(town.facts)[-1]:
+		return Schedule.pose("mayor",town,now)
 	var route := mayor_route(town, now)
 	if now - float(town.get("start", 0.0)) < maxf(SCENE_SECONDS,speech_times(town.get("facts",{}))[-1]) + 6.0:
 		return {"pos": route, "seated": false, "walking": false, "yaw": -.7}
@@ -295,7 +302,29 @@ static func update_dog(town: Dictionary, now: float, players: Dictionary, landin
 	var target := Vector2.ZERO
 	var resting := night(town,now)
 	var who := ""
-	if resting:
+	var scheduled := Schedule.enabled(town)
+	var phase := Schedule.phase(town,now) if scheduled else ""
+	var trail: Dictionary = dog.get("trail",{})
+	if scheduled and phase in ["dusk","night"]:
+		who = dog.get("who","")
+		if not players.has(who):
+			who = ""
+		for id: String in players:
+			var distance: float = players[id].length()
+			if who=="" and (distance<8 or distance<float(trail.get(id,distance))-.25):
+				who = id
+			trail[id] = distance
+		target = Vector2(-1.8,2.6)
+		if who!="":
+			var owner: Vector2 = players[who]
+			target = owner + (owner.normalized() if owner.length()>.01 else Vector2.RIGHT)*1.12
+			resting = owner.length()<8
+	elif scheduled:
+		var book: Dictionary = Schedule.rows(int(town.chapter)).baxter
+		target = Schedule.point(book[phase])
+		trail = {}
+		resting = phase in ["midday","afternoon"]
+	elif resting:
 		var closest := INF
 		for id: String in players:
 			var p: Vector2 = players[id]
@@ -317,4 +346,6 @@ static func update_dog(town: Dictionary, now: float, players: Dictionary, landin
 	var yaw := here.angle_to_point(target)
 	town.dog = {"from":[here.x,here.y],"to":[target.x,target.y],"start":now,"end":now+here.distance_to(target)/1.45,
 		"resting":resting,"who":who,"yaw":PI*.5-yaw,"pet_end":0.0,"pet_pose":""}
+	if scheduled:
+		town.dog.trail = trail
 	return true

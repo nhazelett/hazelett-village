@@ -661,6 +661,8 @@ func _process(delta: float) -> void:
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
 		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
+	if morning and not welcome_live and not arriving and not talk.active:
+		_passers(state.town,clock,delta)
 	band.sync_dancers(welcome_live or arriving or talk.active)
 	_lock_for_scene(welcome_live or (arriving and watch))
 	bubble_time -= delta
@@ -735,6 +737,30 @@ func _process(delta: float) -> void:
 
 ## A16: Bramble and Clem spend the day at the garden and the wagon, then
 ## walk back to their seats for the night (hearth_nights.gd).
+var _blocked := {}
+var _greeted := {}
+
+func _passers(town: Dictionary,clock: float,delta: float) -> void:
+	if not Nights.Schedule.enabled(town):
+		return
+	var obstacles := []
+	for body in NetTransport._bodies.values():
+		obstacles.append(Vector2(body.position.x,body.position.z))
+	var ghost = get_parent().get_parent().construction.ghost
+	if ghost.is_visible_in_tree():
+		obstacles.append(Vector2(ghost.global_position.x,ghost.global_position.z))
+	var actors := {"bramble":bramble,"clem":clem,"mayor":morning.mayor}
+	for id: String in actors:
+		var pose := Nights.Schedule.pose(id,town,clock)
+		var at := Nights.Schedule.avoid(pose,obstacles,_blocked.get(id,0.0))
+		_blocked[id] = _blocked.get(id,0.0)+delta if at!=pose.pos else 0.0
+		if at!=pose.pos:
+			actors[id].position = Home.point([at.x,at.y])
+		if pose.hello!="" and _greeted.get(id,"")!=pose.hello:
+			var names := Nights.Schedule.NAMES
+			_say(id,"[LINE NEEDED: %s greets %s by name]"%[names[id],names[pose.hello]])
+		_greeted[id] = pose.hello
+
 func _nightly(state: Dictionary, clock: float) -> void:
 	if not state.town.welcomed or arriving:
 		return
