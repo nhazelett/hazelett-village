@@ -6,6 +6,9 @@ const Fixtures = preload("res://world/fixture_sites.gd")
 const Nature = preload("res://world/nature_meshes.gd")
 const CELL_SIZE := 8.0
 const CHUNK := 32
+const StepMarks = preload("res://world/step_marks.gd")
+var marks: StepMarks
+var grass := preload("res://world/short_grass.gd").new()
 var scatter_cells := {}
 var meshes := {}
 var streamed := {}
@@ -30,9 +33,14 @@ func _ready() -> void:
 	var chain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/chains/bramble.json"))
 	for pair: Array in chain.get("track",[]):
 		road.append(Vector2(pair[0],pair[1]))
-	# A10b: lush clumps, wildflower clumps in drifts, ferns near the tree line.
+	add_child(grass)
+	if DisplayServer.get_name() != "headless":
+		marks = StepMarks.new()
+		add_child(marks)
+		marks.bind_grass(grass.mesh.surface_get_material(0))
+	# Keep seeded accents separate from the denser, near-camera grass.
 	meshes = {
-		"grass_a": Shapes.grass_clump(11), "grass_b": Shapes.grass_clump(29),
+		"sorrel": Shapes.sorrel(),
 		"daisy": Shapes.flower_clump(5, Color("#f4f1e6")), "buttercup": Shapes.flower_clump(7, Color("#f5cc3a")),
 		"bluebell": Shapes.flower_clump(9, Color("#8c7be0")), "fern": Shapes.fern(3)}
 	var places := {}
@@ -52,11 +60,16 @@ func _ready() -> void:
 			continue
 		# Flowers gather in drifts instead of sprinkling evenly.
 		var drift := sin(p.x*.11+1.3)*cos(p.y*.09-.4)
-		var key := "grass_a" if pick < .5 else "grass_b"
+		var key := "sorrel"
 		if drift > .3 and pick < .5:
 			key = ["daisy","buttercup","bluebell"][int(absf(p.x*.07+p.y*.05))%3]
 		elif p.length() > 34 and pick > .86:
 			key = "fern"
+		elif pick < .34:
+			# Less broadleaf cover in town. Keep the yaw draw so future
+			# flower and fern positions do not move.
+			rng.randf()
+			continue
 		places[key].append(_placement(p, s))
 	for key in meshes:
 		var mesh: ArrayMesh = meshes[key]
@@ -128,12 +141,17 @@ func _draw_batch(mesh: Mesh, transforms: Array[Transform3D], parent: Node3D) -> 
 	parent.add_child(batch)
 
 
-## Decorative path gravel and tufts use the same clearance as world-layer items.
+## Decorative plants use the same clearance as world-layer items.
 ## Keep the seeded poses and update just the cells near an edited building.
 func refresh_scatter(world, at := Vector3.INF) -> void:
 	world_state = world
+	grass.invalidate(at)
+	poll = 0.0
 	var terrain_changed := _pins!=Ground.pins or _deeds!=Ground.old_deeds
 	var clearance := Fixtures.clearance(world) if not at.is_finite() else null
+	if clearance and DisplayServer.get_name()!="headless":
+		grass.paint_roots(world,clearance)
+		marks.roots = grass.root_mask
 	if terrain_changed and not at.is_finite():
 		_pins = Ground.pins.duplicate()
 		_deeds = Ground.old_deeds.duplicate()
@@ -169,6 +187,8 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if not cam:
 		return
+	if DisplayServer.get_name()!="headless":
+		grass.follow(cam.global_position,world_state)
 	var center := Vector2i(floori(cam.global_position.x/CHUNK),floori(cam.global_position.z/CHUNK))
 	if center==last_cell:
 		return
@@ -207,7 +227,7 @@ func _outer(cell: Vector2i) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 18000+(cell.x+10)*21+cell.y+10
 	var places := {}
-	var keys := ["grass_a","grass_b","daisy","buttercup","bluebell","fern","bush"]
+	var keys := ["daisy","buttercup","bluebell","fern","bush","sorrel"]
 	for k in keys:
 		places[k] = [] as Array[Transform3D]
 	for i in 135:
@@ -219,11 +239,11 @@ func _outer(cell: Vector2i) -> void:
 		if trail_box.has_point(p) and Ground.on_path(p.x,p.y,trail,Ground.Areas.woods.path_width):
 			continue
 		var choice := dice.randf()
-		var k := "grass_a" if choice<.4 else "grass_b"
+		var k := "sorrel"
 		if choice>.89:
 			k = "bush" if choice>.96 else "fern"
 		elif choice>.65 and sin(p.x*.09)*cos(p.y*.12)>.22:
-			k = keys[2+posmod(cell.x+cell.y,3)]
+			k = keys[posmod(cell.x+cell.y,3)]
 		var position3 := Vector3(p.x,Ground.height_at(p.x,p.y),p.y)
 		var scale_factor := dice.randf_range(.8,1.5)
 		places[k].append(Transform3D(Basis(Vector3.UP,dice.randf_range(0,TAU)).scaled(Vector3.ONE*scale_factor),position3))
