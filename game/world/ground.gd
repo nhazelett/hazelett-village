@@ -149,6 +149,7 @@ static func meadow() -> ShaderMaterial:
 	if _meadow == null:
 		_meadow = ShaderMaterial.new()
 		_meadow.shader = preload("res://world/sky/meadow.gdshader")
+		_meadow.set_shader_parameter("detail",preload("res://world/sky/ground_detail.png"))
 		var trail := Areas.trail()
 		_meadow.set_shader_parameter("trail_count",trail.size())
 		var trail_box := Areas.trail_bounds(trail)
@@ -161,7 +162,10 @@ static func meadow() -> ShaderMaterial:
 		_meadow.set_shader_parameter("wood_tint",Color(Areas.woods.forest.soil_tint))
 	return _meadow
 
+static var wagon_path := PackedVector2Array()
+
 static func set_paths(points: PackedVector2Array) -> void:
+	wagon_path = points.slice(0,24)
 	var padded := points.duplicate()
 	padded.resize(24)
 	meadow().set_shader_parameter("path_points",padded)

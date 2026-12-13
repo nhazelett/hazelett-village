@@ -124,19 +124,49 @@ static func _blade(st: SurfaceTool, foot: Vector3, dir: Vector3, height: float, 
 		facet(st, mid - right * 0.6, mid + right * 0.6, top, out, tip)
 
 
-static func grass_clump(seed_value: int) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
+## A low patch of fans, rooted across a half metre. A blade is one
+## two-sided triangle. Red stores root-to-tip light, green stores straw tint.
+static func short_grass() -> ArrayMesh:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 48631
 	var st := surface()
-	var blades := rng.randi_range(22, 28)
-	for i in blades:
-		var a := i * 2.399 + rng.randf_range(-.3, .3)
-		var dir := Vector3(cos(a), 0, sin(a))
-		var foot := dir * rng.randf_range(0.0, 0.22)
-		var h := rng.randf_range(0.26, 0.6)
-		var root := Color("#3f5a2c")
-		var tip := Color("#7fa046").lerp(Color("#b8b55a"), rng.randf() * 0.5)
-		_blade(st, foot, dir, h, h * rng.randf_range(0.25, 0.55), 0.028, root, tip)
+	for i in 10:
+		var center := Vector3(dice.randf_range(-.23,.23),0,dice.randf_range(-.23,.23))
+		var spin := dice.randf()*TAU
+		var size := dice.randf_range(.68,1.0)
+		for j in 4:
+			var angle := spin + j*1.57 + dice.randf_range(-.6,.6)
+			var dir := Vector3(cos(angle),0,sin(angle))
+			var foot := center + dir*dice.randf_range(.01,.06) - Vector3.UP*.014
+			var side := Vector3(dir.z,0,-dir.x)*dice.randf_range(.012,.025)
+			var tip := foot + (Vector3.UP*size + dir*dice.randf_range(.30,.92))*.16
+			var straw := dice.randf()
+			st.set_normal((Vector3.UP + dir*.16).normalized())
+			st.set_color(Color(.12,straw,0))
+			st.add_vertex(foot-side)
+			st.add_vertex(foot+side)
+			st.set_color(Color(dice.randf_range(.68,1.0),straw,0))
+			st.add_vertex(tip)
+	return st.commit()
+
+
+## A few low, broad leaves carry the silhouette past the fine blade layer.
+## Each leaf has a central fold and a lighter sun-facing half.
+static func sorrel() -> ArrayMesh:
+	var st := surface()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 19121
+	for i in 3:
+		var foot := Vector3(cos(2.4*i),0,sin(2.4*i))*.16 - Vector3.UP*.02
+		for j in 5:
+			var angle := i*2.6 + j*1.257
+			var dir := Vector3(cos(angle),0,sin(angle))
+			var side := Vector3(dir.z,0,-dir.x)*.037
+			var tip := foot+dir*dice.randf_range(.1,.21)+Vector3.UP*dice.randf_range(.075,.135)
+			var fold := foot.lerp(tip,.63) + Vector3.UP*.023
+			var tint := Color("#66905b").lerp(Color("#a0ab61"),dice.randf()*.52)
+			facet(st,foot,fold-side,tip,Vector3.UP,tint.darkened(.10))
+			facet(st,foot,tip,fold+side,Vector3.UP,tint)
 	return finish(st)
 
 
@@ -147,12 +177,12 @@ static func flower_clump(seed_value: int, petal: Color) -> ArrayMesh:
 	for i in 9:
 		var a := i * 2.399
 		var dir := Vector3(cos(a), 0, sin(a))
-		var h := rng.randf_range(0.2, 0.36)
+		var h := rng.randf_range(0.08, 0.15)
 		_blade(st, dir * 0.05, dir, h, h * 0.4, 0.026, Color("#3f5a2c"), Color("#86a84c"))
-	for f in rng.randi_range(5, 8):
+	for f in rng.randi_range(4, 7):
 		var a := rng.randf() * TAU
 		var dir := Vector3(cos(a), 0, sin(a))
-		var stem_top := dir * rng.randf_range(0.04, 0.24) + Vector3.UP * rng.randf_range(0.34, 0.5)
+		var stem_top := dir * rng.randf_range(0.04, 0.24) + Vector3.UP * rng.randf_range(0.15, 0.235)
 		var stem_side := Vector3(dir.z, 0, -dir.x) * 0.008
 		facet(st, dir * 0.03 - stem_side, dir * 0.03 + stem_side, stem_top, dir, Color("#4d6d33"))
 		facet(st, dir * 0.03 + stem_side, dir * 0.03 - stem_side, stem_top, -dir, Color("#4d6d33"))
@@ -162,13 +192,13 @@ static func flower_clump(seed_value: int, petal: Color) -> ArrayMesh:
 		for p in 5:
 			var pa := spin + TAU * p / 5.0
 			var pd := Vector3(cos(pa), 0.18, sin(pa))
-			var pr := Vector3(-sin(pa), 0, cos(pa)) * 0.034
-			var tipp := center + pd * 0.1
+			var pr := Vector3(-sin(pa), 0, cos(pa)) * 0.019
+			var tipp := center + pd * 0.052
 			facet(st, center - pr, center + pr, tipp, Vector3.UP, petal)
 			facet(st, center + pr, center - pr, tipp, Vector3.DOWN, petal.darkened(0.2))
 		for k in 4:
 			var ka := TAU * k / 4.0
-			facet(st, center + Vector3.UP * 0.012, center + Vector3(cos(ka), 0, sin(ka)) * 0.03, center + Vector3(cos(ka + PI / 2), 0, sin(ka + PI / 2)) * 0.03, Vector3.UP, heart)
+			facet(st, center + Vector3.UP * 0.012, center + Vector3(cos(ka), 0, sin(ka)) * 0.017, center + Vector3(cos(ka + PI / 2), 0, sin(ka + PI / 2)) * 0.017, Vector3.UP, heart)
 	return finish(st)
 
 
@@ -184,7 +214,7 @@ static func fern(seed_value: int) -> ArrayMesh:
 		var prev := Vector3.ZERO
 		for s in 6:
 			var t := (s + 1) / 6.0
-			var p := dir * length * t + Vector3.UP * (0.42 * sin(t * PI * 0.75))
+			var p := dir * length * t + Vector3.UP * (0.25 * sin(t * PI * 0.87))
 			var w := 0.11 * sin(t * PI) + 0.02
 			var c := Color("#355c2e").lerp(Color("#6f9a43"), t)
 			facet(st, prev, p + side * w, p, Vector3.UP, c)

@@ -29,11 +29,19 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
+| Opening script from the first fade-in: read and revise one scene at a time | Claude with Nick | [Current script and Nick's choices](concepts/hearth-market/opening-readthrough.md) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| Whisperwood Stag: a quiet dusk encounter after the whales, no marker or reward, first close encounter becomes a shared Smoke Memory, optional kneel (K); testing preview Shift+L | v0.6.34 | #135 |
+| Clem and Bramble listen to each other: Clem's fiddle rests during Bramble's solo, timed lift, natural smiles and corrected blinks | v0.6.34 | #128 |
+| Mayor Hale's stride matches his route, softer turns and idle poses | v0.6.34 | #129 |
+| Boot sounds on six surfaces (softer recordings on grass and dirt) and ground that reacts as you walk | v0.6.34 | #136 |
+| Short meadow grass you can see through, worn earth and a softer wagon-road edge | v0.6.34 | #133 |
+| A29 white and green trails for the four-light combo | v0.6.34 | #137 |
+| A29 follow-up: room at the Mossback (30 cm step, no creep), clean video-capture shutdown | v0.6.34 | #134 |
 | Sky whales: a mother and calf cross the valley sky every five days (calls, shared clock), first sighting becomes a family memory; testing preview Shift+J | v0.6.33 | #131 |
 | Smoke Memories: family album at the Hearth (H), automatic "When the fireflies joined in" duet memory, Keep this moment, watch together with a free camera, postcards, host pins | v0.6.32 | #122 |
 | A29b Whole-body light combo: continuous four-light action with planted steps, hip shift and weight, sword seated in the palm, steps advance on physics ticks (steady at any frame rate) | v0.6.31 | #112 |

@@ -1,7 +1,6 @@
 extends RefCounted
 
 # Original mono PCM, built once and shared by positional audio players.
-static var _step: AudioStreamWAV
 static var _fire: AudioStreamWAV
 const RATE := 16000
 static var _harvest := {}
@@ -43,22 +42,16 @@ static func harvest(key: String) -> AudioStreamWAV:
 	return stream
 
 
-static func footstep() -> AudioStreamWAV:
-	if _step == null:
-		_step = _synthesize(false)
-	return _step
-
-
 static func crackle() -> AudioStreamWAV:
 	if _fire == null:
-		_fire = _synthesize(true)
+		_fire = _fire_loop()
 	return _fire
 
 
-static func _synthesize(fire: bool) -> AudioStreamWAV:
+static func _fire_loop() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 4071 if fire else 2267
-	var frames := int(RATE * (5.0 if fire else 0.23))
+	rng.seed = 4071
+	var frames := RATE * 5
 	var pcm := PackedByteArray()
 	pcm.resize(frames * 2)
 	var low := 0.0
@@ -68,23 +61,16 @@ static func _synthesize(fire: bool) -> AudioStreamWAV:
 		var noise := rng.randf_range(-1.0, 1.0)
 		low += 0.11 * (noise - low)
 		var sample: float
-		if fire:
-			if rng.randf() < 0.0009:
-				pop = rng.randf_range(0.14, 0.78)
-			pop *= 0.965
-			sample = low * (0.30 + 0.08 * sin(t * TAU)) + noise * pop
-			sample *= minf(1.0, minf(t, float(frames - i) / RATE) * 50.0)
-		else:
-			var attack := minf(1.0, t * 180.0)
-			var heel := sin(TAU * (86.0 * t - 65.0 * t * t)) * exp(-27.0 * t)
-			var grit := low * exp(-18.0 * t) + noise * exp(-absf(t - 0.052) * 62.0) * 0.13
-			sample = attack * (0.46 * heel + 0.7 * grit)
+		if rng.randf() < 0.0009:
+			pop = rng.randf_range(0.14, 0.78)
+		pop *= 0.965
+		sample = low * (0.30 + 0.08 * sin(t * TAU)) + noise * pop
+		sample *= minf(1.0, minf(t, float(frames - i) / RATE) * 50.0)
 		pcm.encode_s16(i * 2, roundi(clampf(sample, -1.0, 1.0) * 32767.0))
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = RATE
 	stream.data = pcm
-	if fire:
-		stream.loop_end = frames
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = frames
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	return stream

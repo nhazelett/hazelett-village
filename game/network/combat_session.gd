@@ -48,6 +48,8 @@ var _guards := {} # C4b: peer -> {"block": bool, "parry_until": seconds}
 var _parried: Array[String] = []
 var _next_strike := {}
 var _strike_serial := {}
+var _held_move := ""
+var _refresh_move_at := 0
 
 func reset() -> void:
 	world = null
@@ -75,6 +77,8 @@ func reset() -> void:
 	_parried.clear()
 	_next_strike.clear()
 	_strike_serial.clear()
+	_held_move = ""
+	_refresh_move_at = 0
 	_clock = 0.0
 	_draw_bags({})
 	if is_instance_valid(_red_root):
@@ -759,8 +763,11 @@ func _strike(peer: int, move: String, beat: int, yaw: float, serial: int) -> Arr
 	var reached := Sword.reached(targets,at,yaw,float(stats.reach),float(stats.arc))
 	reached = Sword.limit(reached,targets,at,int(stats.get("targets",0)))
 	var stun := float(stats.get("stun",0.0))
+	# One accent per beat, even if the finishing sweep reaches several foes.
+	var light := Sword.lights_for("sword").find(move) + 1
 	for id: String in reached:
-		if net.damage_critter(id,float(stats.damage),peer,str(stats.kind)):
+		if net.damage_critter(id,float(stats.damage),peer,str(stats.kind),light):
+			light = 0
 			net.landed_hit(peer, Sword.weapon_of(move))
 		# Hammer blows stun whoever they reach (Nick, 2026-12-12).
 		if stun > 0.0:
@@ -817,15 +824,28 @@ func take_parried() -> Array[String]:
 	_parried.clear()
 	return out
 
+# A swing or guard change is a one-off event. Deliver it in order with the
+# hit, or other players can see a burst without ever seeing the swing.
+# A held hammer brace, unlike a swing, refreshes every physics tick. Its
+# remote pose lasts 600 ms, so four refreshes per second are plenty.
+func _move_due(move: String, held: bool, now_ms: int) -> bool:
+	if held and move == _held_move and now_ms < _refresh_move_at:
+		return false
+	_held_move = move if held else ""
+	_refresh_move_at = now_ms + 250
+	return true
+
 ## Everyone else sees the move (or the shield held up; "" = put down).
 func show_move(body, move: String, held := false) -> void:
+	if not _move_due(move, held, Time.get_ticks_msec()):
+		return
 	if net.state == net.State.HOST:
 		for guest: int in net._links:
 			receive_move.rpc_id(guest,body.peer_id,move,held)
 	elif net.state == net.State.CLIENT:
 		request_move.rpc_id(SERVER,move,held)
 
-@rpc("any_peer","call_remote","unreliable_ordered")
+@rpc("any_peer","call_remote","reliable")
 func request_move(move: String, held: bool) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	if not net._bodies.has(peer) or (not move.is_empty() and Sword.stats(move).is_empty()):
@@ -835,7 +855,7 @@ func request_move(move: String, held: bool) -> void:
 			receive_move.rpc_id(guest,peer,move,held)
 	receive_move(peer,move,held)
 
-@rpc("authority","call_remote","unreliable_ordered")
+@rpc("authority","call_remote","reliable")
 func receive_move(peer: int, move: String, held: bool) -> void:
 	if net._bodies.has(peer) and peer != net._local_peer and not is_down(peer):
 		net._bodies[peer].show_move(move,held)
