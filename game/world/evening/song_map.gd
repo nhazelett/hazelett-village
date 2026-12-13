@@ -32,7 +32,9 @@ func _curve(track: Dictionary, bowed: bool) -> Dictionary:
 		var finish := float(releases.get(next, next))
 		var distance := 1.0
 		if bowed:
-			var before: float = onset - notes[i-1] if i > 0 else INF
+			# The bow must reach its parked position by the release. A long
+			# silence after a short note gives it no extra travel time.
+			var before: float = float(releases.get(onset, onset)) - notes[i-1] if i > 0 else INF
 			distance = clampf(minf(before, finish - onset) / .43, .3, 1.0)
 		var peak := distance if i % 2 == 0 else -distance
 		if releases.has(onset) or i == 0:
@@ -65,7 +67,9 @@ func motion(part: String, seconds: float) -> float:
 			room = minf(room, float(span[0]) - seconds)
 			break
 		room = seconds - float(span[1])
-	return smoothstep(0.0, .14, room)
+	# Subtracting a song epoch can put an exact onset a few ULPs past
+	# the boundary. Keep the manual sit clip parked through that sample.
+	return 0.0 if room < .000001 else smoothstep(0.0, .14, room)
 
 
 func stroke(part: String, seconds: float) -> float:
@@ -88,3 +92,28 @@ func groove(seconds: float) -> float:
 			return lerpf(previous, amount, fade)
 		previous = amount
 	return 0.0
+
+
+# A held note can be followed by a brief rest without putting the fiddle away.
+# For a full break, release, lower onto the lap, then prepare BEFORE the next
+# attack. Sampling the score directly also handles late joins, loops and seeks.
+const LONG_REST := 4.0
+const RELEASE := .18
+const LOWER := .69
+const PREPARE := .86
+const READY := .15
+
+func fiddle_lift(seconds: float) -> float:
+	if not _tracks.has("fiddle"):
+		return 0.0
+	for span in _tracks.fiddle.rests:
+		var start := float(span[0])
+		var finish := float(span[1])
+		if seconds < start:
+			break
+		if seconds > finish or finish - start < LONG_REST:
+			continue
+		var down := 0.0 if start <= 0.0 else 1.0 - smoothstep(start + RELEASE, start + RELEASE + LOWER, seconds)
+		var up := 0.0 if finish >= float(sections.back().end) else smoothstep(finish - PREPARE, finish - READY, seconds)
+		return maxf(down, up)
+	return 1.0
