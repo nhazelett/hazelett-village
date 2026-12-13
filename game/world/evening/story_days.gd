@@ -110,6 +110,9 @@ static func morning(net) -> void:
 	town.sleeping = []
 	town.erase("dusk_at")
 	town.start = now
+	# Reset the scene latch before rebasing the town clock. Only an actual
+	# welcome event may start the Mayor's speech again.
+	net.welcome_live = false
 	if next == 2:
 		net.Morning.welcome(net.evening,net._world.players,now,true,net.registry)
 	net.evening._log("world","story_morning",str(next),[0,0,0],1)

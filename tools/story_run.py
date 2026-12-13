@@ -108,6 +108,7 @@ def run():
     command("age",seconds=70)
     shot("11-night",2,"night")
     sleep(2)
+    expect(welcome=False)
     shot("12-morning",3,"timed")
     stop()
 
