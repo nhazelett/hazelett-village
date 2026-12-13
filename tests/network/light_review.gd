@@ -121,9 +121,9 @@ func _set_camera(start: Vector3, target: Vector3) -> void:
 	add_child(lens)
 	lens.make_current()
 	if view in ["front", "rear"]:
-		var mid := start.lerp(target + Vector3.UP * 0.98, 0.42)
+		var mid := start.lerp(target + Vector3.UP * 0.98, 0.29)
 		lens.fov = 35
-		var offset := Vector3(-2.87, 0.83, -2.71) if view == "front" else Vector3(0.92, 1.10, 3.37)
+		var offset := Vector3(-2.98, 0.96, -2.86) if view == "front" else Vector3(0.40, 1.10, 3.36)
 		lens.global_position = mid + offset
 		lens.look_at(mid + Vector3(-0.19, 0.0, 0.0))
 	elif view == "hand":
@@ -161,6 +161,15 @@ func _run() -> void:
 	var turn := 0.0
 	var settled := 0.0
 	var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
+	# Skeleton3D restores the original bones after modifiers. Read the two
+	# joints while their final rendered transforms are still live.
+	var joints: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var palm_id := rig.find_bone("LeftHand")
+	var arm_id := rig.find_bone("LeftUpperArm")
+	rig.skeleton_updated.connect(func():
+		joints[0] = rig.global_transform * rig.get_bone_global_pose(palm_id).origin
+		joints[1] = rig.global_transform * rig.get_bone_global_pose(arm_id).origin
+	)
 	var effects := actor.get_node("CombatEffects") as Node
 	NetTransport.combat.guard_event.connect(func(result: String): outcomes.append(result))
 	var bursts := []
@@ -214,8 +223,8 @@ func _run() -> void:
 		if expected == "parried" and not outcomes.is_empty() and frame <= 144:
 			var plate := rig.get_node_or_null("ShieldArm/Shield") as Node3D
 			if plate:
-				var hand_at := rig.global_transform * rig.get_bone_global_pose(rig.find_bone("LeftHand")).origin
-				var shoulder := rig.global_transform * rig.get_bone_global_pose(rig.find_bone("LeftUpperArm")).origin
+				var hand_at := joints[0]
+				var shoulder := joints[1]
 				var relative: Vector3 = actor.to_local(plate.global_position)
 				outside = maxf(outside, actor.to_local(shoulder).x - relative.x)
 				wrist_left = maxf(wrist_left, -actor.to_local(hand_at).x)
