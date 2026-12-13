@@ -24,6 +24,10 @@ jobs:
           version: 4.6.1
           use-dotnet: false
           include-templates: false
+      - uses: actions/cache@v4
+        with:
+          path: game/.godot/imported
+          key: village-4.6.1-${{ hashFiles('game/**/*.import') }}
       - name: Import once and render the same views twice
         run: |
           mkdir -p proof/{before,after} game/tests/network
@@ -38,7 +42,7 @@ jobs:
               git restore --source=FETCH_HEAD game/ui/{preferences,village_theme}.gd
             fi
             export XDG_DATA_HOME="$RUNNER_TEMP/$phase" UI1_OUT="$PWD/proof/$phase"
-            timeout 480 xvfb-run -a -s "-screen 0 1920x1080x24" godot --display-driver x11 --rendering-method gl_compatibility --windowed --resolution "$SIZE" --fixed-fps 30 --path game res://tests/network/ui1.tscn -- --dev --instance=1 2>&1 | tee proof/$phase.log
+            timeout 480 xvfb-run -a -s "-screen 0 1920x1080x24" godot --display-driver x11 --rendering-method gl_compatibility --quit-after 145 --windowed --resolution "$SIZE" --fixed-fps 30 --path game res://tests/network/ui1.tscn -- --dev --instance=1 2>&1 | tee proof/$phase.log
             grep -q 'UI1 COMPLETE' proof/$phase.log
             if grep -Eq '^(SCRIPT ERROR|ERROR):' proof/$phase.log; then exit 1; fi
           done
@@ -54,5 +58,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for file in proof/*.jpg; do
-            echo "REVIEW $(basename "$file") $(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)"
+            sha=$(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            echo "REVIEW $(basename "$file") $sha"
           done
