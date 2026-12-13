@@ -39,6 +39,7 @@ var _guard_anchor := {}
 var _lowering := false
 var _lower_after_sweep := false
 var _impact_age := 0.0
+var _brace_feet := {}
 var _raise_time := 0.0
 var _block_age := INF
 
@@ -264,6 +265,7 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 				var back := clampf((t - peak) / (finish - peak), 0.0, 1.0)
 				var sweep := smoothstep(0.0, peak, t) * (1.0 - smoothstep(0.055, 0.94, back))
 				var turn := smoothstep(0.0, peak * 0.80, t) * (1.0 - smoothstep(0.0, 0.86, back))
+				pose.return_phase = back
 				pose.load_ratio = 1.0 - smoothstep(0.0, peak * 0.62, t)
 				pose.dip = sin(PI * back) * sin(PI * back)
 				pose.lift = smoothstep(0.62, 0.85, back) * (1.0 - smoothstep(0.85, 1.0, back))
@@ -291,6 +293,7 @@ func track_focus(world_y: float, delta: float) -> void:
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
 	_impact_age = 0.0
+	_brace_feet.clear()
 	_lower_after_sweep = false
 	light_frame = -1.0
 	pending_contact = INF
@@ -420,8 +423,20 @@ static func absorb_parry(pose: Dictionary, age: float) -> void:
 	var give := smoothstep(0.018, 0.105, age) * float(pose.load_ratio)
 	var dip := float(pose.dip)
 	pose.give = give
-	pose.crouch += 0.048 * give + 0.025 * dip
-	pose.drive = -0.032 * give
+	# Catch the weight on the rear boot, drive across to the lead knee,
+	# then gather the rear boot under the hip as the shield comes up.
+	var back := float(pose.return_phase)
+	var spread := smoothstep(0.012, 0.116, age)
+	var gather := smoothstep(0.24, 0.94, back)
+	var planted := spread * (1.0 - gather)
+	var drive := float(pose.sweep)
+	pose.brace = planted
+	pose.step_up = 0.082 * sin(PI * spread) + 0.062 * sin(PI * gather)
+	pose.heel = 0.36 * drive * (1.0 - gather)
+	pose.crouch += 0.125 * give + 0.066 * dip - 0.036 * drive
+	pose.sway += 0.067 * drive - 0.088 * give
+	pose.drive = -0.084 * give + 0.045 * drive
+	pose.hip_lead += 9.0 * drive - 5.0 * give
 	pose.bend -= 5.5 * give
 	pose.twist -= 5.0 * give
 	pose.l_elbow += 14.0 * give
@@ -452,6 +467,15 @@ func apply(pose: Dictionary) -> void:
 		var foot := sk.find_bone(side + "Foot")
 		if foot >= 0:
 			feet[side] = sk.get_bone_global_pose(foot)
+	# The idle clip keeps moving under the guard. Keep this short plant in
+	# settler space so locomotion and network corrections still own the root.
+	if pose.has("brace") and body_travel:
+		if _brace_feet.is_empty():
+			_brace_feet = feet.duplicate()
+		var release := smoothstep(0.78, 1.0, float(pose.return_phase))
+		for side in feet:
+			var start: Transform3D = _brace_feet[side]
+			feet[side] = start.interpolate_with(feet[side], release)
 	var hips := sk.find_bone("Hips")
 	if hips >= 0 and (light or float(pose.crouch) > 0.0):
 		var g := sk.get_bone_global_pose(hips)
@@ -479,9 +503,22 @@ func apply(pose: Dictionary) -> void:
 			var foot_sign := 1.0 if side=="Left" else -1.0
 			target += to_skel * Vector3(foot_sign*float(pose.get("spread",0.)),0,(-1.18 if side=="Left" else .73)*float(pose.get("stride",0.)))
 			var knee := to_skel * Vector3(0.2 if side == "Left" else -0.2, 0, 1)
+			var sole: Basis = feet[side].basis
+			if pose.has("brace"):
+				var brace := float(pose.brace)
+				if side == "Right":
+					var yaw := Basis(Vector3.UP, -0.33 * brace)
+					var roll := Basis(Vector3.RIGHT, float(pose.heel))
+					var toe := Vector3(0, -0.09, 0.231)
+					var step := Vector3(-0.205 * brace, float(pose.step_up), -0.095 * brace)
+					target += to_skel * (step + yaw * (toe - roll * toe))
+					sole = to_skel * yaw * roll * to_skel.inverse() * sole
+					knee = to_skel * Vector3(-0.2 - 0.56 * brace + 0.29 * float(pose.sweep), 0, 1)
+				else:
+					knee = to_skel * Vector3(0.2 + 0.39 * float(pose.sweep), 0, 1)
 			_two_bone(sk, side + "UpperLeg", side + "LowerLeg", side + "Foot", target, knee)
 			var ankle := sk.find_bone(side+"Foot")
-			sk.set_bone_global_pose(ankle,Transform3D(feet[side].basis,sk.get_bone_global_pose(ankle).origin))
+			sk.set_bone_global_pose(ankle,Transform3D(sole,sk.get_bone_global_pose(ankle).origin))
 	if light:
 		LightMotion.arms(self, sk, to_skel, pose, space, torso)
 	else:
@@ -638,8 +675,8 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 		var arc := 1.42 * sweep
 		var offset := Vector3(
 			0.025 + 0.67 * sin(arc) + 0.044 * give + 0.036 * dip,
-			0.113 + 0.064 * sweep + 0.055 * sin(PI * sweep) - 0.114 * give - 0.245 * dip + 0.043 * float(pose.lift),
-			0.51 - 0.42 * (1.0 - cos(arc)) - 0.068 * give - 0.082 * dip)
+			0.113 + 0.064 * sweep + 0.055 * sin(PI * sweep) - 0.051 * give - 0.214 * dip + 0.043 * float(pose.lift),
+			0.51 - 0.42 * (1.0 - cos(arc)) - 0.025 * give - 0.082 * dip)
 		center = chest + axes * offset
 		facing = axes * Basis(Vector3.UP, arc * 0.90 + 0.14 * give)
 		facing *= Basis(Vector3.RIGHT, -0.23 * give - 0.17 * sweep + 0.29 * dip)

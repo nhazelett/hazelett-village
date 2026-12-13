@@ -347,6 +347,13 @@ func test_parry_takes_weight_once_and_loops_under_the_outward_path() -> void:
 	assert_gt(float(hit.crouch), float(brace.crouch))
 	assert_lt(float(hit.drive), 0.0)
 	assert_gt(float(hit.l_elbow), float(brace.l_elbow))
+	assert_lt(float(hit.sway), -0.07)
+	assert_gt(float(hit.brace), 0.95)
+	var push := ComboPose.sample(item, peak)
+	ComboPose.absorb_parry(push, 0.14)
+	assert_gt(float(push.sway) - float(hit.sway), 0.18)
+	assert_gt(float(push.heel), 0.30)
+	assert_gt(float(hit.crouch) - float(push.crouch), 0.10)
 	for rate in [30, 60, 120, 144]:
 		var deepest := 0.0
 		for frame in range(ceili(finish * rate) + 1):
@@ -359,6 +366,9 @@ func test_parry_takes_weight_once_and_loops_under_the_outward_path() -> void:
 				assert_almost_eq(float(p.give), 0.0, 0.001)
 				deepest = maxf(deepest, float(p.dip))
 			if t == finish:
+				assert_almost_eq(float(p.brace), 0.0, 0.001)
+				assert_almost_eq(float(p.heel), 0.0, 0.001)
+				assert_almost_eq(float(p.step_up), 0.0, 0.001)
 				assert_almost_eq(float(p.lift) + float(p.dip), 0.0, 0.001)
 				assert_almost_eq(float(p.crouch), float(brace.crouch), 0.001)
 		assert_gt(deepest, 0.90)
