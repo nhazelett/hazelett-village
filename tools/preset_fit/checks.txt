@@ -1,0 +1,78 @@
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+
+elder_heavy_strong_woman.glb Walk | foot excursion 0.595 m | largest lower edge extension 45.3 mm at 8/16
+elder_heavy_strong_woman.glb Jog | foot excursion 0.819 m | largest lower edge extension 90.5 mm at 5/16
+elder_heavy_strong_woman.glb Sprint | foot excursion 0.455 m | largest lower edge extension 76.5 mm at 10/16
+elder_lean_man.glb Walk | foot excursion 0.594 m | largest lower edge extension 56.0 mm at 8/16
+elder_lean_man.glb Jog | foot excursion 0.807 m | largest lower edge extension 92.4 mm at 5/16
+elder_lean_man.glb Sprint | foot excursion 0.472 m | largest lower edge extension 90.7 mm at 10/16
+elder_man.glb Walk | foot excursion 0.614 m | largest lower edge extension 37.3 mm at 8/16
+elder_man.glb Jog | foot excursion 0.836 m | largest lower edge extension 58.8 mm at 14/16
+elder_man.glb Sprint | foot excursion 0.491 m | largest lower edge extension 48.2 mm at 2/16
+elder_muscular_man.glb Walk | foot excursion 0.654 m | largest lower edge extension 103.4 mm at 8/16
+elder_muscular_man.glb Jog | foot excursion 0.898 m | largest lower edge extension 154.8 mm at 5/16
+elder_muscular_man.glb Sprint | foot excursion 0.490 m | largest lower edge extension 135.7 mm at 3/16
+elder_muscular_woman.glb Walk | foot excursion 0.650 m | largest lower edge extension 111.6 mm at 8/16
+elder_muscular_woman.glb Jog | foot excursion 0.905 m | largest lower edge extension 207.9 mm at 5/16
+elder_muscular_woman.glb Sprint | foot excursion 0.491 m | largest lower edge extension 185.6 mm at 11/16
+elder_strong_woman.glb Walk | foot excursion 0.600 m | largest lower edge extension 57.8 mm at 8/16
+elder_strong_woman.glb Jog | foot excursion 0.851 m | largest lower edge extension 86.8 mm at 14/16
+elder_strong_woman.glb Sprint | foot excursion 0.440 m | largest lower edge extension 91.8 mm at 10/16
+elder_woman.glb Walk | foot excursion 0.619 m | largest lower edge extension 34.8 mm at 8/16
+elder_woman.glb Jog | foot excursion 0.859 m | largest lower edge extension 62.0 mm at 5/16
+elder_woman.glb Sprint | foot excursion 0.489 m | largest lower edge extension 56.6 mm at 10/16
+settler_heavy_strong_woman.glb Walk | foot excursion 0.627 m | largest lower edge extension 46.4 mm at 0/16
+settler_heavy_strong_woman.glb Jog | foot excursion 0.879 m | largest lower edge extension 90.0 mm at 4/16
+settler_heavy_strong_woman.glb Sprint | foot excursion 0.484 m | largest lower edge extension 88.6 mm at 10/16
+settler_lean_man.glb Walk | foot excursion 0.597 m | largest lower edge extension 45.8 mm at 8/16
+settler_lean_man.glb Jog | foot excursion 0.814 m | largest lower edge extension 73.7 mm at 5/16
+settler_lean_man.glb Sprint | foot excursion 0.466 m | largest lower edge extension 71.4 mm at 10/16
+settler_man.glb Walk | foot excursion 0.629 m | largest lower edge extension 38.9 mm at 8/16
+settler_man.glb Jog | foot excursion 0.868 m | largest lower edge extension 58.9 mm at 5/16
+settler_man.glb Sprint | foot excursion 0.462 m | largest lower edge extension 52.5 mm at 10/16
+settler_muscular_man.glb Walk | foot excursion 0.605 m | largest lower edge extension 96.0 mm at 8/16
+settler_muscular_man.glb Jog | foot excursion 0.825 m | largest lower edge extension 141.9 mm at 14/16
+settler_muscular_man.glb Sprint | foot excursion 0.468 m | largest lower edge extension 118.5 mm at 12/16
+settler_muscular_woman.glb Walk | foot excursion 0.629 m | largest lower edge extension 64.0 mm at 8/16
+settler_muscular_woman.glb Jog | foot excursion 0.867 m | largest lower edge extension 112.8 mm at 13/16
+settler_muscular_woman.glb Sprint | foot excursion 0.470 m | largest lower edge extension 96.9 mm at 11/16
+settler_strong_woman.glb Walk | foot excursion 0.624 m | largest lower edge extension 46.4 mm at 8/16
+settler_strong_woman.glb Jog | foot excursion 0.879 m | largest lower edge extension 63.1 mm at 4/16
+settler_strong_woman.glb Sprint | foot excursion 0.481 m | largest lower edge extension 69.4 mm at 10/16
+settler_woman.glb Walk | foot excursion 0.637 m | largest lower edge extension 120.6 mm at 8/16
+settler_woman.glb Jog | foot excursion 0.880 m | largest lower edge extension 190.8 mm at 13/16
+settler_woman.glb Sprint | foot excursion 0.476 m | largest lower edge extension 165.5 mm at 3/16
+wood_heavy_strong_woman.glb Walk | foot excursion 0.629 m | largest lower edge extension 62.0 mm at 8/16
+wood_heavy_strong_woman.glb Jog | foot excursion 0.866 m | largest lower edge extension 116.2 mm at 5/16
+wood_heavy_strong_woman.glb Sprint | foot excursion 0.480 m | largest lower edge extension 109.7 mm at 10/16
+wood_lean_man.glb Walk | foot excursion 0.605 m | largest lower edge extension 60.3 mm at 8/16
+wood_lean_man.glb Jog | foot excursion 0.819 m | largest lower edge extension 92.8 mm at 4/16
+wood_lean_man.glb Sprint | foot excursion 0.487 m | largest lower edge extension 79.3 mm at 10/16
+wood_man.glb Walk | foot excursion 0.628 m | largest lower edge extension 48.1 mm at 8/16
+wood_man.glb Jog | foot excursion 0.854 m | largest lower edge extension 82.1 mm at 4/16
+wood_man.glb Sprint | foot excursion 0.498 m | largest lower edge extension 84.2 mm at 10/16
+wood_muscular_man.glb Walk | foot excursion 0.622 m | largest lower edge extension 62.2 mm at 8/16
+wood_muscular_man.glb Jog | foot excursion 0.846 m | largest lower edge extension 88.9 mm at 13/16
+wood_muscular_man.glb Sprint | foot excursion 0.491 m | largest lower edge extension 79.1 mm at 3/16
+wood_muscular_woman.glb Walk | foot excursion 0.631 m | largest lower edge extension 45.4 mm at 8/16
+wood_muscular_woman.glb Jog | foot excursion 0.865 m | largest lower edge extension 84.0 mm at 5/16
+wood_muscular_woman.glb Sprint | foot excursion 0.483 m | largest lower edge extension 75.8 mm at 10/16
+wood_strong_woman.glb Walk | foot excursion 0.660 m | largest lower edge extension 50.8 mm at 8/16
+wood_strong_woman.glb Jog | foot excursion 0.929 m | largest lower edge extension 73.0 mm at 4/16
+wood_strong_woman.glb Sprint | foot excursion 0.504 m | largest lower edge extension 78.4 mm at 10/16
+wood_woman.glb Walk | foot excursion 0.630 m | largest lower edge extension 68.6 mm at 8/16
+wood_woman.glb Jog | foot excursion 0.868 m | largest lower edge extension 128.7 mm at 5/16
+wood_woman.glb Sprint | foot excursion 0.470 m | largest lower edge extension 110.3 mm at 11/16
+Reviewed 21 models. Errors 0
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+
+21 presets / 126 clip plays / 588 hair + hat fitting calls
+Saved { "Body": 6, "Outfit": 1, "Age": 1, "Hair": 4, "Beard": 0, "Hat": 2, "Motion": 5 } 853414ff
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+
+Restored { "Body": 6, "Outfit": 1, "Age": 1, "Hair": 4, "Beard": 0, "Hat": 2, "Motion": 5 } 853414ff
+Adult outfit restored
+Godot Engine v4.6.1.stable.mono.official.14d19694e - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 621.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+Checked 21 presets and all accessory IDs.
