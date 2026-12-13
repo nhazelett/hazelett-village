@@ -3,6 +3,20 @@ extends Node3D
 const Gear = preload("res://world/gear.gd")
 const Ground = preload("res://world/ground.gd")
 var prompt := Label3D.new()
+var solid := StaticBody3D.new()
+var barrier: StaticBody3D
+
+func set_available(open: bool) -> void:
+	visible = open
+	solid.collision_layer = 1 if open else 0
+	if not open and not barrier:
+		barrier = NetTransport.Opening.barrier(get_parent())
+	if barrier:
+		barrier.visible = not open
+		barrier.collision_layer = 0 if open else 9
+
+func _sync(_lines: Array, _arrival: bool) -> void:
+	set_available(not NetTransport.Opening.locked(NetTransport.evening.data.town))
 
 
 func _ready() -> void:
@@ -11,7 +25,7 @@ func _ready() -> void:
 	rotation.y = -PI * 0.5 # face back toward town
 	# Meshy weapon rack (task 01a26b4d-8b4f-715d-968b-0f9f541fa8eb), about 1.9 m wide.
 	add_child(preload("res://art/meshy/meshy_model.gd").fit_width(preload("res://art/meshy/decor/weapon_rack.glb"), 1.9))
-	var solid := StaticBody3D.new()
+	NetTransport.evening_changed.connect(_sync)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.8, 2.0, 1.0)

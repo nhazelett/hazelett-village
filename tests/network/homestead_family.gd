@@ -209,6 +209,9 @@ func apply(command: Dictionary) -> void:
 				await get_tree().create_timer(.08).timeout
 		"night":
 			if seat==1:
+				# The existing night test exercises the repeating cycle. It begins
+				# on the first morning without an authored chapter.
+				town.chapter = NetTransport.Days.chapters.size()+1
 				NetTransport.gathering.play_seconds = town.start+310
 				NetTransport._next_dog_check = 0
 				NetTransport._update_dog()

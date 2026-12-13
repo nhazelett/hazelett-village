@@ -10,6 +10,7 @@ var card_key := ""
 var requested_color := 0
 
 func _ready() -> void:
+	preload("res://ui/village_theme.gd").install()
 	load_file("user://front-door-%d.cfg"%SessionLog.arguments.instance)
 	apply()
 

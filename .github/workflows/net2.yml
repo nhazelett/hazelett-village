@@ -1,0 +1,36 @@
+name: NET2 join trace
+on:
+  pull_request:
+    paths: ['tools/net2.py', '.github/workflows/net2.yml', 'tests/network/net2*']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Prepare the standard four-player test
+        run: |
+          mkdir -p proof game/tests
+          cp -r tests/network game/tests/
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import >proof/import.log 2>&1
+          if grep -E '^\s*(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
+      - name: Measure each link from its first update
+        run: python3 tools/net2.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: net2-${{ matrix.pair }}
+          path: proof/
+          retention-days: 14

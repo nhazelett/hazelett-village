@@ -1,0 +1,63 @@
+name: UI1 text review
+on:
+  push:
+    branches: [codex/ui1-readable-text]
+    paths: ['.github/workflows/ui1.yml', 'game/ui/**', 'tests/network/ui1*', 'tools/ui1.py']
+permissions:
+  contents: write
+jobs:
+  capture:
+    if: github.repository == 'nhazelett/hazelett-village'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [1280x720, 1920x1080]
+    env:
+      SIZE: ${{ matrix.size }}
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - uses: actions/cache@v4
+        with:
+          path: game/.godot/imported
+          key: village-4.6.1-${{ hashFiles('game/**/*.import') }}
+      - name: Import once and render the same views twice
+        run: |
+          mkdir -p proof/{before,after} game/tests/network
+          cp tests/network/ui1* game/tests/network/
+          python3 tools/install_godotsteam.py
+          git grep -nE 'Caveat|\.FACE\b|add_theme_font_override' -- 'game/*.gd' 'game/*.tscn' | head -100 || true
+          godot --headless --path game --import >proof/import.log 2>&1
+          grep -E '^(SCRIPT ERROR|ERROR):' proof/import.log && exit 1 || true
+          git fetch --depth=1 origin ca50da1bc040d1a7fec9d3fd07244352eed6a2e5
+          for phase in after before; do
+            if [[ $phase == before ]]; then
+              git restore --source=FETCH_HEAD game/ui/{preferences,village_theme,feel_lab}.gd
+            fi
+            export XDG_DATA_HOME="$RUNNER_TEMP/$phase" UI1_OUT="$PWD/proof/$phase"
+            timeout 480 xvfb-run -a -s "-screen 0 1920x1080x24" godot --display-driver x11 --audio-driver Dummy --rendering-method gl_compatibility --quit-after 145 --windowed --resolution "$SIZE" --fixed-fps 30 --path game res://tests/network/ui1.tscn -- --dev --instance=1 2>&1 | tee proof/$phase.log
+            grep -q 'UI1 COMPLETE' proof/$phase.log
+            if grep -Eq '^(SCRIPT ERROR|ERROR):' proof/$phase.log; then exit 1; fi
+          done
+          python3 -m pip install Pillow
+          python3 tools/ui1.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui1-${{ matrix.size }}
+          path: proof/
+      - name: Stage the review sheets as unreferenced Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in proof/*.jpg; do
+            sha=$(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            echo "REVIEW $(basename "$file") $sha"
+          done

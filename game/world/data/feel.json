@@ -27,6 +27,8 @@
  "swings": {
   "hammer_sweep": {"tool": "hammer", "contact": 0.53333333},
   "hammer_backhand": {"tool": "hammer", "contact": 0.52},
+  "hammer_rise": {"tool": "hammer", "contact": 0.489795918367},
+  "hammer_hop": {"tool": "hammer", "contact": 0.466666666667},
   "hammer_overhead": {"tool": "hammer", "contact": 0.53913043},
   "hammer_slam": {"tool": "hammer", "contact": 0.61333333},
   "hammer_uppercut": {"tool": "hammer", "contact": 0.44210526},

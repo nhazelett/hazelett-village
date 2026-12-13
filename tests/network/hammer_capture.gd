@@ -64,7 +64,7 @@ func run() -> void:
 		settler.set_shape(preload("res://characters/settler_body.gd").LINEUP[shape_name])
 		await get_tree().process_frame
 	var at := Vector3(0, 1.45, 0)
-	var swings := ["hammer_sweep", "hammer_backhand", "hammer_overhead", "hammer_slam", "hammer_uppercut", "hammer_brace"]
+	var swings := ["hammer_sweep", "hammer_backhand", "hammer_rise", "hammer_hop", "hammer_overhead", "hammer_slam", "hammer_uppercut", "hammer_brace"]
 	if OS.get_environment("HV_HAMMER_TIERS") != "":
 		var tiers: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/hammers.json")).tiers
 		for tier: Dictionary in tiers:
@@ -88,11 +88,12 @@ func run() -> void:
 		var moments := [0.0, hit*.68, hit*.90, hit, hit+.14*(1.-hit), hit+.5*(1.-hit)]
 		if name == "hammer_brace":
 			moments = [0.0, .08, .9]
-		settler.play_weapon_swing(name, 1.0, 0.0)
+		var still_duration := 1.2 if name == "hammer_hop" else 1.0
+		settler.play_weapon_swing(name, still_duration, 0.0)
 		await get_tree().process_frame
 		settler.swing.freeze(999.0)
 		for index in moments.size():
-			settler.swing.time = clampf(moments[index], 0.0, 0.999)
+			settler.swing.time = still_duration * clampf(moments[index], 0.0, 0.999)
 			for i in 3:
 				await get_tree().process_frame
 			await _shot("%s/%s_%d_a.png" % [out, name, index], Vector3(-1.25, 0.10, -5.20), at)
@@ -147,7 +148,7 @@ func _lineup() -> void:
 		await RenderingServer.frame_post_draw
 	var total := 0
 	var miss := 0.0
-	for move in ["Hammer sweep","Hammer backhand","Hammer overhead","Hammer ground slam","Hammer uppercut","Hammer brace"]:
+	for move in ["Hammer sweep","Hammer backhand","Hammer rising uppercut","Hammer hop slam","Hammer overhead","Hammer ground slam","Hammer uppercut","Hammer brace"]:
 		var stats := SwordPlay.stats(move)
 		var duration := float(stats.get("seconds",.20))
 		var hit := float(stats.hits[0]) if stats.has("hits") else .08

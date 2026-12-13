@@ -42,6 +42,11 @@ func acceptConnection(_socket: int) -> int:
 
 func _established(socket: int) -> void:
 	_wire.get_peer(socket).set_timeout(0, 0, 0)
+	if OS.get_cmdline_user_args().has("--internet-shim=150"):
+		# ENet here only carries the fake Steam API over localhost. Slow
+		# registration ACKs mustn't add a second, variable loss simulator.
+		# Leave unreliable delivery, the actual shim and counters intact.
+		_wire.get_peer(socket).throttle_configure(5000, 2, 0)
 
 func _connected(socket: int) -> void:
 	_established(socket)

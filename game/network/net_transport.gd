@@ -308,6 +308,7 @@ func _start_host() -> void:
 	_world = world
 	combat.start(world.combat)
 	evening = world.evening
+	Opening.setup(evening.data.town)
 	registry.town = evening.data.town
 	welcome_live = false
 	_next_dog_check = 0
@@ -331,11 +332,14 @@ func _start_host() -> void:
 	var key := str(steam_id) if online else "local-%d" % _slot
 	var slot := _online_slot(key, _slot) if online else _slot
 	memories.start(world)
+	if not evening.data.town.has("chapter") and resumed_duet:
+		Morning.welcome(evening,_world.players,gathering.play_seconds,true,registry)
+	Days.migrate(evening.data)
+	Morning.schedule(evening.data,gathering.play_seconds)
 	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
 	stag.restore()
 	_send_farm(SERVER)
 	hosted.emit()
-	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
 	var start: Vector3 = _bodies[SERVER].position
 	if evening.sites_ready():
 		evening.recheck(registry,key,evening_roster(),gathering.play_seconds,[start.x,start.y,start.z],registry.sector_at(start).get("number",1))
@@ -420,8 +424,10 @@ func _process(delta: float) -> void:
 	if state == State.HOST:
 		gathering.play_seconds += delta
 		if gathering.play_seconds >= _next_regrow_check:
+			Opening.settle(self)
 			evening.tick(gathering.play_seconds)
-			Morning.welcome(evening,_world.players,gathering.play_seconds,false,registry)
+			Days.tick(self)
+			Projects.tick(self)
 			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
 				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
@@ -966,6 +972,9 @@ func _online_slot(key: String, default_slot := 0) -> int:
 signal card_changed(peer: int)
 const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
+const Projects = preload("res://world/evening/projects.gd")
+const Days = preload("res://world/evening/story_days.gd")
+const Opening = preload("res://world/evening/opening.gd")
 const Gear = preload("res://world/gear.gd")
 signal mastery_notice(words: String, seconds: float)
 
@@ -988,7 +997,7 @@ func _choose_gear(peer: int, kind: String, pick: Dictionary) -> void:
 		return
 	var body = _bodies[peer]
 	var at: Vector3 = body.position if peer == SERVER else _motion[peer].position
-	if not Gear.choose(body.gear, at, kind, pick):
+	if Opening.locked(evening.data.town) or not Gear.choose(body.gear, at, kind, pick):
 		return
 	body.apply_gear(body.gear)
 	_capture(body)
@@ -1425,6 +1434,13 @@ func music_clock(now: float) -> void:
 func nearby_speaker(at: Vector3, identity := "") -> String:
 	if not evening.sites_ready():
 		return ""
+	if identity.is_empty() and _bodies.has(_local_peer):
+		identity = _bodies[_local_peer].stable_id
+	if Days.at_bed(self,at,identity):
+		return "bed"
+	var task := Projects.near(evening.data.town,at,identity)
+	if not task.is_empty():
+		return task
 	var closest := ""
 	var distance := 2.9
 	for who: String in ["bramble","clem","board"]:
@@ -1481,9 +1497,16 @@ func _talk(peer: int, who: String, request: String) -> void:
 	var body = _bodies[peer]
 	var p: Vector3 = body.position if peer == SERVER else _motion[peer].position
 	var now := Time.get_ticks_msec()
-	if who.is_empty() or nearby_speaker(p,body.stable_id) != who or now < int(_talk_time.get(peer,0)):
+	if who.is_empty() or nearby_speaker(p,body.stable_id) != who or (now < int(_talk_time.get(peer,0)) and not (who=="job-wall" and request=="cancel")):
 		return
 	_talk_time[peer] = now + 450
+	if who.begins_with("job-"):
+		Projects.use(self,body.stable_id,p,who,request)
+		return
+	if who=="bed":
+		Days.put_to_bed(self,body.stable_id,p)
+		_publish_evening()
+		return
 	if who.begins_with("flag-"):
 		if Morning.claim(evening,registry,body.stable_id,body.player_name,who.trim_prefix("flag-"),p):
 			_publish_evening()
@@ -1534,6 +1557,8 @@ func _advance_evening(row: Dictionary) -> void:
 		_publish_evening()
 
 func _publish_evening() -> void:
+	Days.sync(evening.data,gathering.play_seconds)
+	Morning.schedule(evening.data,gathering.play_seconds)
 	registry.fixture_stage = int(evening.data.index)
 	# Commit the unlock before offering the once-only arrival to any viewer.
 	if not evening.rows.is_empty() and not _world.save("mission"):

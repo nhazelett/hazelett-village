@@ -1,0 +1,50 @@
+name: ST2 chapter two
+on:
+  push:
+    branches: [codex/st2-chapter-two]
+    paths-ignore: ['screens/**','docs/**']
+permissions:
+  contents: write
+jobs:
+  review:
+    if: github.repository == 'nhazelett/hazelett-village'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Import game and probes
+        run: |
+          mkdir -p proof game/tests/network
+          cp tests/network/st2* game/tests/network/
+          
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import >proof/import.log 2>&1
+          if grep -A3 -E '^(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
+      - name: Check game and capture evidence
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/profile" PROOF="$PWD/proof"
+          xvfb-run -a -s "-screen 0 1280x720x24" python3 -u tools/st2_run.py 2>&1 | tee proof/run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d-proof
+          path: proof/
+          retention-days: 21
+      - name: Stage the review sheets as unreferenced Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          for file in proof/*.jpg; do
+            sha=$(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            echo "REVIEW $(basename "$file") $sha"
+          done

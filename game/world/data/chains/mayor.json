@@ -1,0 +1,48 @@
+{
+  "id": "mayor",
+  "order": 2,
+  "givers": [
+    "mayor",
+    "bramble",
+    "clem"
+  ],
+  "entrance": "mayor_welcome",
+  "missions": [
+    {
+      "id": "2.1",
+      "giver": "Mayor",
+      "title": "A place to call your own",
+      "objective": "Claim a homestead",
+      "reward": "Your own plot and mailbox"
+    },
+    {
+      "id": "2.2",
+      "giver": "Bramble and Clem",
+      "title": "Somewhere for the music to sleep",
+      "objective": "Carry the first post to the staked lot by the entrance. Bring 20 wood.",
+      "reward": "Band House frame goes up. Wagon and ox move there."
+    },
+    {
+      "id": "2.3",
+      "giver": "Mayor",
+      "title": "The Mayor builds a house",
+      "objective": "Bring 10 wood and 5 stone. Hold a wall steady while he nails it.",
+      "reward": "His cottage is staked"
+    },
+    {
+      "id": "2.4",
+      "giver": "Mayor",
+      "title": "Hang the bunting",
+      "objective": "Hang bunting on four posts around the fire",
+      "reward": "Fire area grows. Tobin's letter arrives."
+    }
+  ],
+  "last": "2.4",
+  "night": "mayor_bench",
+  "hint": "tobin_letter",
+  "appears": [
+    "band_house",
+    "mayor_cottage",
+    "bunting"
+  ]
+}

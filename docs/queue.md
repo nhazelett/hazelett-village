@@ -28,13 +28,20 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
-| ST1 The real opening: clear start, story days, schedules (overnight Dec 13, then ST2 chapter 2) | Codex | [ST1-story-days-opening.md](tasks/ST1-story-days-opening.md) |
 | Opening script from the first fade-in: read and revise one scene at a time | Claude with Nick | [Current script and Nick's choices](concepts/hearth-market/opening-readthrough.md) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| Story opening: Mayor stakes only the Band House, fire circle cleared, story_gates switch (off by default) | v0.6.36 | #146 |
+| Story days: no clock in chapters, dusk on the last mission, shared bedtime brings the next chapter (save schema 19) | v0.6.36 | #147 |
+| Villager schedules: stations, booked spots, hello rule, fixed walk to the fire | v0.6.36 | #148 |
+| Chapter 2 playable: Band House frame, the Mayor's wall, bunting, Tobin's letter; stand-in building stages | v0.6.36 | #149 |
+| Family-night rehearsal (26 steps, 4 and 8 players) plus speech-card and cabin-name fixes | v0.6.36 | #150, #151, #152 |
+| Hammer four-tap chain: sweep, backhand, rising uppercut, hop slam | v0.6.36 | #140 |
+| Readable text: Alegreya Sans for body text and buttons | v0.6.36 | #144 |
+| Shaky-internet test: the fake Steam link no longer throttles itself (10/10 passes) | v0.6.36 | #143 |
 | A28 Hammer moves: whole-body sweep, backhand, overhead, ground slam, uppercut and two-handed brace, carried past contact | v0.6.35 | #140 |
 | A29 Shield sparks at the rim, gold parry wave, Mossback reaches its target | v0.6.35 | #141 |
 | Firefly Migration: one night in five, streams gather at the Hearth and lift, shared Smoke Memory; testing preview Shift+I | v0.6.35 | #138 |

@@ -276,12 +276,16 @@ func _place_mayor(town: Dictionary, clock: float, acting: bool, park: Vector3, l
 		var state := Town.mayor_state(town,clock)
 		var at: Vector2 = state.pos
 		mayor.position = Town.ground(at)
-		mayor.rotation.y = -.7
+		mayor.rotation.y = float(state.yaw) if not acting else -.7
 		if state.seated and not acting:
 			# A16: his evening seat on the log bench by the fire.
 			clip = &"Sit"
 			mayor.rotation.y = float(state.yaw)
 			mayor.seat_y = _bench_top()
+			if town.get("letter",false) and int(town.chapter)==2 and town.has("dusk_at"):
+				mayor.rotation.z = -.43*smoothstep(62,64,clock-float(town.dusk_at))
+		elif town.has("brace"):
+			mayor.rotation.x = -.24*absf(sin((clock-town.braced_at)*7))
 		elif not acting:
 			# A short sample follows his real route, including bends near the fire.
 			# Ignore discontinuities such as the first transition to his night seat.
