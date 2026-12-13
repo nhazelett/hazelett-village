@@ -1,5 +1,5 @@
 extends BoneAttachment3D
-## Sweep three interlaced locks through a tapered envelope in bind space.
+## Build a sculpted beard or interlaced plaits in bind space.
 var knot: MeshInstance3D
 var vertices := 0
 var mat := ShaderMaterial.new()
@@ -52,7 +52,10 @@ func _beard(style: int,b: int,scarf: int,face: int) -> void:
 	var throat: float = [.123,.14,.14,.115][b]+.027*scarf
 	var width: float = [.082,.088,.085][style]+.002*face
 	var start := vertices
-	const N := 96
+	# Broad locks share the jaw and tip. Keep the fine grain on the same
+	# surface so it follows the spring without a second layer of hair.
+	const N := 144
+	var relief: float = [.0035,.007,.009][style]
 	for i in 37:
 		var t := i/36.
 		for j in N:
@@ -60,14 +63,22 @@ func _beard(style: int,b: int,scarf: int,face: int) -> void:
 			var x := sin(a)
 			var z := cos(a)
 			var side := absf(x)
-			var wave := a+.046*sin(5.*a+8.*t)+.035*sin(11.*t-3.*a)
-			var ripple := cos(17.*wave)+.44*cos(29.*wave+3.*t)+.24*sin(43.*a+7.*t)
-			var line := .0032*ripple*smoothstep(0.,.13,t)*(1.-t)
 			var taper := pow(maxf(.0,1.-pow(t,3.8)),.47)
+			var bend := minf(t,.85)
+			var flow := a+.085*sin(6.*bend+2.*a)+.036*sin(4.*a-8.*bend)
+			var phase := 11.*flow+.52*sin(3.*a+.8)
+			var crest := .5+.5*cos(phase)
+			var groove := pow(1.-crest,3.)
+			var grain := sin(3.*phase+2.*t)+.5*cos(5.*phase-3.*t)
+			var growth := smoothstep(.02,.32,t)
+			var lock_shape := .62*crest-.55*groove+.09*grain
+			var line := relief*growth*taper*lock_shape*(.22+.78*smoothstep(-.25,.55,z))
 			var flare := .87+.13*smoothstep(0.,.3,t)
 			var jaw := 1.-smoothstep(.0,.45,t)
 			var high := 1.621+.032*smoothstep(.3,.99,side)
-			var y := 1.621-fall*t+(high-1.621)*jaw+.008*ripple*t*(1.-t)
+			var y := 1.621-fall*t+(high-1.621)*jaw
+			# Stagger the ends, keeping a shared point at the bottom.
+			y += fall*.073*(1.-crest)*smoothstep(.63,.96,t)*(1.-smoothstep(.96,1.,t))
 			var front := lerpf(.103,.132,smoothstep(.0,.015,fall*t))
 			front = lerpf(front,throat+.033,smoothstep(.02,.112,fall*t))
 			front = lerpf(front,depth+.045,smoothstep(.09,.22,fall*t))
@@ -76,16 +87,19 @@ func _beard(style: int,b: int,scarf: int,face: int) -> void:
 			var p := Vector3(x*(width*taper*flare+line),y,center+z*(radius*taper+line))
 			p.z += .005*jaw*side
 			p.x *= 1.-.33*jaw*smoothstep(.0,.7,-z)
-			var ridge := .13*sin(17.*wave)+.06*sin(29.*wave+3.*t)
+			var ridge := growth*taper*(.31*sin(phase)-.082*cos(3.*phase+2.*t))
 			var n := Vector3(x+ridge*z,-.10-.92*pow(t,3.),z*1.32-ridge*x).normalized()
 			tool.set_normal(n)
-			tool.set_color(base.darkened(.055*(1.-ripple)+.11*jaw))
+			var shade := .11*jaw+growth*(1.-smoothstep(.94,1.,t))*(.19*groove+.06*(1.-crest)-.041*grain)
+			tool.set_color(base.darkened(maxf(0.,shade)).lightened(maxf(0.,-shade)))
 			tool.add_vertex(p)
 			vertices += 1
 			if i>0:
 				var l := start+i*N+j
 				var r := start+i*N+(j+1)%N
-				for k in [l-N,r-N,l,l,r-N,r]: tool.add_index(k)
+				for k in [l-N,r-N,l]: tool.add_index(k)
+				if i<36:
+					for k in [l,r-N,r]: tool.add_index(k)
 	for side in [-1.,1.]:
 		var x: float = side
 		_tube([Vector3(.071*x,1.706,.019),Vector3(.076*x,1.678,.032),
