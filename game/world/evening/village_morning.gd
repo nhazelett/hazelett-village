@@ -273,6 +273,8 @@ static func schedule(state: Dictionary, now: float) -> void:
 	Schedule.sync(town,now,speech_times(town.facts)[-1],state.get("fixture_positions",{}))
 
 static func mayor_state(town: Dictionary, now: float) -> Dictionary:
+	if int(town.get("chapter",0))==2 and int(town.get("step",0))==2 and town.get("band_frame",false):
+		return {"pos":Vector2(46,10.95),"seated":false,"walking":false,"yaw":PI}
 	if Schedule.enabled(town) and now-float(town.start)>=speech_times(town.facts)[-1]:
 		return Schedule.pose("mayor",town,now)
 	var route := mayor_route(town, now)

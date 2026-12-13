@@ -85,7 +85,7 @@ func _sign(lot: Dictionary) -> void:
 		Posts.beam(signpost,Vector3(lines[i-1][0],1.15+lines[i-1][1],.058),Vector3(lines[i][0],1.15+lines[i][1],.058),.019,ink)
 
 func refresh(town: Dictionary,world,show_hearth: bool) -> void:
-	var key := JSON.stringify([Opening.chapter(town),town.claims,town.stones,show_hearth,world.changes.size()])
+	var key := JSON.stringify([Opening.chapter(town),town.get("band_frame",false),town.claims,town.stones,show_hearth,world.changes.size()])
 	if key == _stamp:
 		return
 	_stamp = key
@@ -97,6 +97,8 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lot: Dictionary in Opening.lots(town):
+		if lot.id=="band_house" and town.get("band_frame",false):
+			continue
 		_border(Town.rect(lot.rect),false)
 		_sign(lot)
 	var claimed := {}

@@ -42,6 +42,8 @@ static func migrate(state: Dictionary) -> void:
 		town.step = (0 if town.claims.is_empty() else 1) if town.welcomed else maxi(0,int(state.index))
 		if town.chapter == 1 and state.flags.has("wagon_arrived"):
 			town.dusk_at = state.flags.wagon_arrived
+	town.erase("brace")
+	town.erase("carrier")
 	# A loaded world has no online sleepers yet.
 	town.sleeping = []
 

@@ -37,6 +37,7 @@ var markers := Node3D.new()
 var bubble := preload("res://world/evening/speech_bubble.gd").new()
 var camera := Camera3D.new()
 var hud := CanvasLayer.new()
+var projects := preload("res://world/evening/project_view.gd").new()
 var tracker := PanelContainer.new()
 var title := Label.new()
 var objective := Label.new()
@@ -83,6 +84,7 @@ func set_stage(world: Node3D) -> void:
 		if id == "bramble":
 			actor.setup(id)
 	clem.hide()
+	add_child(projects)
 	board = Meshy.fit(Board,2.2)
 	add_child(board)
 	board.position = Home.point(NetTransport.evening.position_of("board"))
@@ -243,6 +245,10 @@ func refresh() -> void:
 		if not morning:
 			morning = MorningView.new()
 			add_child(morning)
+		projects.rebuild(s.town,board)
+		var session := get_parent().get_parent()
+		if session.has_method("_show_stockpile"):
+			session._show_stockpile()
 		var footprint := str(s.town.claims.keys())+str(s.town.stones)
 		if footprint != _town_layout:
 			_town_layout = footprint
@@ -297,6 +303,8 @@ func refresh() -> void:
 				var definition: Array = Story.chain.items[item]
 				lines.append("%s   ·   %s" % definition)
 			lines.append("")
+	if s.town.get("letter",false):
+		lines.append("Tobin   ·   Need a forge. Don't touch the cat.")
 	lines.append("E or Esc  ·  Close")
 	board_text.text = "\n".join(lines)
 
@@ -606,7 +614,10 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 		if speaker == "":
 			return false
 		_skip_physics = Engine.get_physics_frames()+2
-		if speaker == "board":
+		if speaker=="job-wall":
+			projects.holding = true
+			NetTransport.converse(speaker,"begin")
+		elif speaker == "board":
 			board_open = true
 			board_panel.show()
 			var bell := AudioStreamPlayer3D.new()
@@ -691,6 +702,12 @@ func _process(delta: float) -> void:
 				gap_message.show()
 				break
 	var speaker := NetTransport.nearby_speaker(body.position)
+	projects.update(body,state.town,clock,speaker)
+	if state.town.get("letter",false) and int(state.town.chapter)==2 and state.town.has("dusk_at"):
+		var age := clock-float(state.town.dusk_at)
+		if not projects.spoke and age>=60 and age<64:
+			projects.spoke = true
+			_say("mayor","[LINE NEEDED: Mayor falls asleep mid-sentence]")
 	if morning and state.town.welcomed:
 		var claim: Dictionary = state.town.claims.get(body.stable_id,{})
 		tracker.visible = tracker_open and morning.survey.visible and claim.is_empty()
@@ -710,8 +727,8 @@ func _process(delta: float) -> void:
 			var mission: Dictionary = Days.chapters[day].missions[step]
 			tracker.visible = tracker_open and not welcome_live
 			title.text = ("☾  " if mission.id==Days.chapters[day].last else "")+mission.title
-			objective.text = mission.objective
-			tally.text = ""
+			objective.text = mission.objective.split(" Bring")[0].trim_prefix("Bring 10 wood and 5 stone. ")
+			tally.text = projects.progress(state.town)
 	if speaker != "board" and board_open:
 		board_open = false
 		board_panel.hide()
@@ -731,6 +748,9 @@ func _process(delta: float) -> void:
 	elif arriving:
 		prompt.text = "X  ·  Skip" if Preferences.seen(WAGON_SCENE) else ""
 	elif not board_open and speaker != "" and not body.building:
+		if speaker.begins_with("job-"):
+			prompt.text = projects.prompt(speaker,state.town,clock)
+			return
 		prompt.text = {"bed":"E · Get up" if body.stable_id in state.town.get("sleeping",[]) else "E · Sleep","bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
 		prompt.text = ""
