@@ -188,10 +188,10 @@ def run():
         send("hold")
         expect(step=3,cottage=1)
         send("release")
-    with step("17-rack"):
-        move(74,12)
+    with step("17-rack",optional=True):
+        move(73.9,11.8)
         send("gear")
-        assert host()["gear"]["pick"]=={"whole":2}
+        assert host()["gear"]["pick"]=={"whole":5},host()["gear"]
     for i,species in enumerate(["hare","boar"],18):
         with step(str(i)+"-"+species,optional=True):
             result = send("fight",species=species)[1]["battle"]

@@ -144,7 +144,7 @@ func _process(_delta: float) -> void:
 				farm.offset += NetTransport.Gathering.Farm.DayCycle.CYCLE+1
 			NetTransport.tend(cmd.id,"" if cmd.harvest else NetTransport.seed_choices[0])
 		"gear":
-			NetTransport.select_gear("sword",{"whole":2})
+			NetTransport.select_gear("sword",{"whole":5})
 		"fight":
 			await duel(body,cmd.species)
 		"trail":
