@@ -64,6 +64,7 @@ def shot(key,day,phase,step=None):
     states = expect(day=day,phase=phase,peers=len(children),**({} if step is None else {"step":step}))
     print("STORY PASS",key,states,flush=True)
     command("shot",key=key)
+    assert (proof/f"{key}.jpg").stat().st_size>10000
 
 def sleep(day):
     command("bed",[1,2,3])

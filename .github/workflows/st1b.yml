@@ -33,6 +33,7 @@ jobs:
           if grep -A3 -E '^(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
       - name: Check game and capture evidence
         run: |
+          set -euo pipefail
           export XDG_DATA_HOME="$RUNNER_TEMP/profile" PROOF="$PWD/proof"
           xvfb-run -a -s "-screen 0 1280x720x24" python3 -u tools/story_run.py 2>&1 | tee proof/run.log
       - uses: actions/upload-artifact@v4
@@ -45,6 +46,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          shopt -s failglob
           for file in proof/*.jpg; do
-            echo "REVIEW $(basename "$file") $(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)"
+            sha=$(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            echo "REVIEW $(basename "$file") $sha"
           done

@@ -40,7 +40,7 @@ func _process(_delta: float) -> void:
 	if not FileAccess.file_exists(path):
 		return
 	var cmd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if int(cmd.serial)<=seen or seat not in cmd.seats:
+	if int(cmd.serial)<=seen or not cmd.seats.any(func(value): return int(value)==seat):
 		return
 	busy = true
 	print("STORY ",seat," ",cmd," ",status)
