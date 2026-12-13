@@ -740,7 +740,13 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	var me := get_tree().get_first_node_in_group("local_player") as Node3D
 	var at := me.global_position if me else Vector3.ZERO
 	Woods.shade(target,at,sky.clear_fog_begin)
-	sky.apply(target,delta,clock)
+	# The album and testing preview show the migration by moonlight
+	# without advancing the village clock or moving the musicians.
+	var remembered := NetTransport.migration.sky_time()
+	if remembered >= 0.0:
+		target = SkyDriver.look(remembered)
+		Woods.shade(target, at, sky.clear_fog_begin)
+	sky.apply(target,delta,remembered if remembered >= 0.0 else clock)
 	ambience.level_db = -12.0 - 19.0 * NetTransport.stag.quiet
 	ambience.set_night(float(sky.current.get("night",0.0)))
 	var day_t := -1.0
@@ -750,7 +756,7 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	var in_woods := me != null and Woods.Areas.inside(at)
 	var focused: bool = talk.active or (morning != null and morning.watching)
 	var flight := NetTransport.whales.elapsed()
-	focused = focused or NetTransport.stag.quiet > 0.03 or (flight >= 0.0 and flight < 81.0) or NetTransport.whales.watching
+	focused = focused or remembered >= 0.0 or NetTransport.stag.quiet > 0.03 or (flight >= 0.0 and flight < 81.0) or NetTransport.whales.watching
 	day_music.update(day_t,float(sky.current.get("night",0.0)),in_woods,focused,delta)
 	life.update(at,float(sky.current.get("night",0.0)))
 

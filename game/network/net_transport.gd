@@ -84,6 +84,7 @@ var _elapsed := 0.0
 var _clearance_probe: PhysicsShapeQueryParameters3D
 var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
 var _bodies: Dictionary = {}
+var migration := preload("res://wonders/firefly_migration.gd").new()
 var stag := preload("res://wonders/whisperwood_stag.gd").new()
 var whales := preload("res://wonders/sky_whales.gd").new()
 var memories := preload("res://memories/smoke_session.gd").new()
@@ -99,6 +100,9 @@ func _ready() -> void:
 	stag.name = "WhisperwoodStag"
 	stag.net = self
 	add_child(stag)
+	migration.name = "FireflyMigration"
+	migration.net = self
+	add_child(migration)
 	combat.name = "Combat"
 	combat.net = self
 	add_child(combat)
@@ -557,6 +561,7 @@ func register_player(slot: int, display_name: String, preferred := 0, appearance
 	memories.sync_peer(sender)
 	whales.sync_peer(sender)
 	stag.sync_peer(sender)
+	migration.sync_peer(sender)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1314,6 +1319,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	migration.reset()
 	stag.reset()
 	whales.reset()
 	memories.reset()
@@ -1402,10 +1408,11 @@ func road_permit(plan: Dictionary) -> bool:
 func can_preview_wonder() -> bool:
 	if state != State.HOST or not evening or not Preferences.testing_enabled() or whales.watching:
 		return false
-	if whales.elapsed() >= 0.0 or stag.elapsed() >= 0.0:
+	if whales.elapsed() >= 0.0 or stag.elapsed() >= 0.0 or migration.elapsed() >= 0.0:
 		return false
 	var clock := evening_time()
-	return whales.room_for_preview(evening.data.town, clock) and stag.room_for_preview(evening.data.town, clock)
+	var town: Dictionary = evening.data.town
+	return whales.room_for_preview(town, clock) and stag.room_for_preview(town, clock) and migration.room_for_preview(town, clock)
 
 
 func evening_time() -> float:

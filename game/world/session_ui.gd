@@ -500,6 +500,12 @@ static func typing(viewport: Viewport) -> bool:
 
 
 func _combat_input(event: InputEvent, body) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo and event.shift_pressed and event.physical_keycode == KEY_I and Preferences.testing_enabled():
+		if NetTransport.migration.preview():
+			_show_testing_notice("Firefly preview  ·  Follow the lights toward the Hearth.", 4.0)
+		else:
+			_show_testing_notice("The host can preview between sightings and recordings.", 3.5)
+		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.shift_pressed and event.physical_keycode == KEY_L and Preferences.testing_enabled():
 		if NetTransport.stag.preview():
 			var keys := preload("res://ui/bindings.gd")
