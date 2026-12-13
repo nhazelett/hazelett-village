@@ -14,9 +14,9 @@ def insert(path, anchor, line):
 
 wire = "tests/network/loopback_steam.gd"
 insert(wire, "\treturn {\"result\": 1 if _wire.put_packet",
-       'if bytes.size() >= 3 and bytes.decode_u16(1) == 1: print("NET2 tx ", socket, " ", bytes.slice(3).hex_encode().sha256_text(), " ", Time.get_ticks_msec())')
+       'if bytes.size() >= 3 and bytes.decode_u16(1) == 1: print("NET2 tx ", socket, " ", bytes.slice(3).hex_encode().sha256_text(), " ", Time.get_ticks_msec(), " ", _wire.get_unique_id(), " ", int(_wire.get_peer(socket).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE)))')
 insert(wire, "\t\t_sequence += 1",
-       'if data.size() >= 3 and data.decode_u16(1) == 1: print("NET2 rx ", socket, " ", data.slice(3).hex_encode().sha256_text(), " ", Time.get_ticks_msec())')
+       'if data.size() >= 3 and data.decode_u16(1) == 1: print("NET2 rx ", socket, " ", data.slice(3).hex_encode().sha256_text(), " ", Time.get_ticks_msec(), " ", _wire.get_unique_id())')
 insert(wire, "\t_wire.set_target_peer(socket)",
        'if bytes.size() > 1200: print("NET2 large ", socket, " ", bytes.size(), " ", Time.get_ticks_msec())')
 insert("network/internet_shim.gd", "\t\t\t\tcontinue\n\t\t\t# A lost reliable",
@@ -57,17 +57,28 @@ def run(label):
     packets = re.findall(r"NET2 (tx|rx|drop) (\d+) (\w+) (\d+)", data)
     for kind in ("tx", "rx", "drop"):
         print(kind, Counter(s for k,s,_,_ in packets if k == kind))
-    incoming = Counter(h for k,_,h,_ in packets if k == "rx")
-    absent = {}
-    for k,s,h,t in packets:
-        if k != "tx":
+    # Direct the hashes by source and target. Limit the diagnostic to the
+    # first 200 sends each way on the original three links so deliberate
+    # disconnects cannot be mistaken for loss. The gate still uses all
+    # measured intervals in verify_internet_logs().
+    incoming = Counter((s,d,h) for s,h,d in re.findall(r"NET2 rx (\d+) (\w+) \d+ (\d+)",data))
+    counts, missing, throttled = Counter(), Counter(), Counter()
+    for d,h,t,s,level in re.findall(r"NET2 tx (\d+) (\w+) (\d+) (\d+) (\d+)",data):
+        key = (s,d)
+        if counts[key] >= 200:
             continue
-        if incoming[h]:
-            incoming[h] -= 1
+        counts[key] += 1
+        if int(level)<32:
+            throttled[key] += 1
+        if incoming[s,d,h]:
+            incoming[s,d,h] -= 1
         else:
-            absent.setdefault(s, []).append(int(t))
-    for peer,times in absent.items():
-        print("no matching loopback receive", peer, len(times), times[:90])
+            missing[key] += 1
+    for key,n in counts.items():
+        if n == 200:
+            print("NET2 WIRE", label, *key, "count",n,"reduced",throttled[key],"missing",missing[key])
+    if result.returncode == 0:
+        assert sum(n==200 for n in counts.values())==6
     def rate(pair):
         return f"{pair[0]}/{pair[1]} ({100*pair[0]/pair[1]:.2f}%)" if pair[1] else "n/a"
     print("NET2 RESULT",label, rate(first), rate(rest), rate([sum(p) for p in zip(first, rest)]),
@@ -75,5 +86,15 @@ def run(label):
     print(data[-800:])
     return result.returncode
 
-# Baseline records failures, including the unchanged 6% gate.
-raise SystemExit(run("before"))
+# One diagnostic control records the ENet statistic with default throttling.
+# The original ten baseline rows are in run 49057076132.
+if os.environ.get("PAIR") == "1":
+    file = Path("game") / wire
+    fixed = file.read_text()
+    assert fixed.count("throttle_configure(5000, 2, 0)") == 1
+    file.write_text(fixed.replace("throttle_configure(5000, 2, 0)", "throttle_configure(5000, 2, 2)"))
+    try:
+        run("control")
+    finally:
+        file.write_text(fixed)
+raise SystemExit(run("after"))
