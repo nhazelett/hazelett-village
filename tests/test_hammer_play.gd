@@ -80,7 +80,12 @@ func test_hammer_buttons_chain_heavy_dash_and_counter() -> void:
 	assert_eq(s.tick(now), "Hammer backhand")
 	now = s.started + ComboPose.length_of(s.combo) + 0.05
 	s.tick(now)
-	assert_eq(_click(s, now), "Hammer overhead", "third in the chain")
+	assert_eq(_click(s, now), "Hammer rising uppercut", "third in the chain")
+	assert_eq(_click(s, now+.18),"","buffer fourth tap")
+	now = s.started+.66
+	assert_eq(s.tick(now),"Hammer hop slam")
+	assert_eq(_click(s,now+.18),"")
+	assert_eq(s.tick(s.started+.75),"Hammer sweep","fifth tap starts over")
 	now += 3.0
 	s.tick(now)
 	s.press(now, false)
@@ -182,7 +187,8 @@ func test_two_switches_to_the_hammer_and_swings_with_both_hands() -> void:
 
 const Builds = preload("res://ui/porch/builds.gd")
 const MOVES := ["Hammer sweep","Hammer backhand","Hammer overhead","Hammer ground slam",
-	"Hammer uppercut","Hammer brace","Hammer leaping slam","Hammer charge swing"]
+	"Hammer uppercut","Hammer brace","Hammer leaping slam","Hammer charge swing",
+	"Hammer rising uppercut","Hammer hop slam"]
 # Enclose the starter's head, then check clearance against the body in
 # tool-local coordinates. Hands are checked separately at both sockets.
 const HEAD := AABB(Vector3(-.205,.90,-.088),Vector3(.41,.271,.176))
@@ -301,6 +307,39 @@ func test_sweep_carries_the_next_windup_on_the_far_side() -> void:
 	assert_gt(float(finish.bend),50.0)
 	assert_gt(float(finish.drop),33.0)
 	assert_lt(float(finish.pitch),-22.0)
+
+
+func test_third_and_fourth_hit_volumes_and_timing() -> void:
+	var play := SwordPlay.new()
+	play.equip("hammer")
+	var cases := {
+		"front": Vector3(0,-.9,-2.30),
+		"side": Vector3(2.3,-.9,0),
+		"behind": Vector3(0,-.9,2.30),
+		"past_uppercut": Vector3(0,-.9,-2.61),
+		"past_slam": Vector3(0,-.9,-4.01),
+		"other_level": Vector3(0,2.51,-1.0),
+	}
+	for name in ["Hammer rising uppercut","Hammer hop slam"]:
+		var data := SwordPlay.stats(name)
+		var found := SwordPlay.reached(cases,Vector3.ZERO,0.,data.reach,data.arc)
+		if name == "Hammer rising uppercut":
+			assert_eq(found,["front"],"uppercut is directional")
+		else:
+			assert_eq(found,["front","side","behind","past_uppercut"],"slam reaches nearby foes around the landing")
+		play.begin(name,0.0)
+		var at := float(data.hits[0])
+		assert_true(play.due_hits(at-.001).is_empty())
+		assert_eq(play.due_hits(at),[0])
+		assert_true(play.due_hits(at+.20).is_empty(),"no double damage")
+	play.begin("Hammer rising uppercut",1.0)
+	play.press(1.42,false)
+	assert_eq(play.held(1.70),"Hammer hop slam","holding the fourth input still hops")
+	var motion := preload("res://world/hammer_motion.gd").new()
+	motion.begin("hammer_hop",1.2,.56,{})
+	assert_almost_eq(float(motion.sample(.35).flight),.159,.002)
+	assert_almost_eq(float(motion.sample(.56).flight),0.,.001)
+	assert_almost_eq(float(motion.sample(.56).floor_lock),1.,.001)
 
 
 func test_brace_settles_on_fifth_tick_and_stays_there() -> void:

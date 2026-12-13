@@ -287,7 +287,16 @@ func _process(delta: float) -> void:
 		if state != "attack" and not _pending_clip.is_empty():
 			_pending_clip = ""
 			_once_until = 0.0
-		if _clock >= _once_until:
+		# The late part of the Mossback Hit clip tumbles away from its
+		# stationary hurt volume. Blend off the grounded recoil during
+		# long stuns without shortening the host's stun or suppressing AI.
+		var grounded_recoil := species == "mossback" and reacting and state != "attack" and _stagger >= 1.0
+		if grounded_recoil and _animation.assigned_animation == &"Hit" and _animation.current_animation_position >= .48:
+			if _animation.has_animation(&"Idle"):
+				_animation.play(&"Idle",.13)
+			else:
+				_animation.pause()
+		if _clock >= _once_until and not grounded_recoil:
 			var idle_clip := &"Run" if running else (&"Walk" if moving else &"Idle")
 			if reacting and _animation.has_animation(&"Alert"):
 				idle_clip = &"Alert"

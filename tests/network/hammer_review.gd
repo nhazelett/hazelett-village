@@ -49,7 +49,13 @@ func _run() -> void:
 	var last_hit := -100
 	var ok := true
 	var finish := 420
-	var goals := ["Hammer uppercut"] if counter else ["Hammer sweep","Hammer backhand","Hammer overhead","Hammer ground slam"]
+	var prior := OS.get_environment("HV_HAMMER_PRIOR") == "1"
+	var goals := ["Hammer sweep","Hammer backhand","Hammer rising uppercut","Hammer hop slam"]
+	if prior:
+		goals = ["Hammer sweep","Hammer backhand","Hammer overhead","Hammer ground slam"]
+	if counter:
+		goals = ["Hammer uppercut"]
+	var apex := 0.0
 	for frame in 450:
 		if frame == FIRST:
 			encounter = true
@@ -69,7 +75,7 @@ func _run() -> void:
 		elif frame == press and taps < 4:
 			Input.action_press("gather_click")
 			taps += 1
-		elif Input.is_action_pressed("gather_click") and (taps < 4 or frame > press+20):
+		elif Input.is_action_pressed("gather_click") and (not prior or taps < 4 or frame > press+20):
 			Input.action_release("gather_click")
 		await RenderingServer.frame_post_draw
 		if move != actor.sword.current:
@@ -82,6 +88,12 @@ func _run() -> void:
 			var pose: Dictionary = swing.hammer.last
 			print("FINISH ",frame," move=",move," yaw=",pose.yaw," chest=",pose.turn,
 					" hip=",pose.hip," bend=",pose.bend," drop=",pose.drop)
+		if not move.is_empty() and swing.tool and swing.active:
+			var advance := float(swing.hammer.last.get("phase",0.0))
+			if move == "Hammer hop slam":
+				apex = maxf(apex,float(swing.hammer.last.get("flight",0.0)))
+			if advance >= .91 and hits < goals.size() and move == goals[hits]:
+				_measure_mesh(enemy,swing.tool,frame,advance)
 		if brain.health < previous_hp:
 			last_hit = frame
 			var distance: Vector3 = actor.global_position-brain.position
@@ -93,6 +105,8 @@ func _run() -> void:
 					" grip_m=",swing.last_error," phase=",phase," gap_m=",distance.length()," head=",head)
 			ok = ok and hits < goals.size() and goals[hits] == move and reacted and absf(phase-1.0)<.001
 			ok = ok and swing.last_error < .001 and distance.length() >= 2.29
+			if not counter:
+				ok = ok and hits < 4 and is_equal_approx(brain.health,float([118,96,64,22][hits]))
 			previous_hp = brain.health
 			hits += 1
 			if hits == goals.size():
@@ -106,6 +120,9 @@ func _run() -> void:
 		if frame >= finish:
 			break
 	ok = ok and hits == goals.size() and (not counter or parried)
+	if not counter and not prior:
+		print("HOP apex_m=",apex)
+		ok = ok and apex > .14 and apex < .18
 	print("HAMMER_REVIEW passed=",ok," hits=",hits," parried=",parried," player_hp=", NetTransport.combat.local_vitals().health)
 	encounter = false
 	Input.action_release("gather_click")
@@ -122,3 +139,28 @@ func _run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().quit(0 if ok else 1)
+
+
+# Visual evidence only. Sample deformed enemy vertices against the same
+# tool-local head box as the clipping suite, including the downswing before
+# the radial floor hit. The server continues to use its own reach and arc.
+func _measure_mesh(enemy: Node3D, tool: Node3D, frame: int, phase: float) -> void:
+	var box := AABB(Vector3(-.205,.90,-.088),Vector3(.41,.271,.176))
+	var nearest := INF
+	var inside := 0
+	for mesh: MeshInstance3D in enemy._model_mount.find_children("*","MeshInstance3D",true,false):
+		if not mesh.is_visible_in_tree() or not mesh.mesh:
+			continue
+		var shape: Mesh = mesh.bake_mesh_from_current_skeleton_pose() if mesh.skin else mesh.mesh
+		if not shape:
+			continue
+		var local := tool.global_transform.affine_inverse()*mesh.global_transform
+		for surface in shape.get_surface_count():
+			var points: PackedVector3Array = shape.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			for point in points:
+				var v := local * point
+				var gap := v.distance_to(v.clamp(box.position,box.end))
+				nearest = minf(nearest,gap)
+				if gap < .0001:
+					inside += 1
+	print("MESH ",frame," phase=",phase," nearest_m=",nearest," vertices_inside=",inside)

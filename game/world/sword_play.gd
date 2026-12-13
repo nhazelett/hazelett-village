@@ -176,6 +176,13 @@ func held(now: float) -> String:
 	if _press_at < 0.0 or _heavy_fired or now - _press_at < number("hold_seconds", 0.25):
 		return ""
 	_heavy_fired = true
+	# A held fourth press also finishes the chain. A standalone hold
+	# and sprint + hold keep their original ground and travelling slams.
+	if weapon == "hammer" and not _press_sprint:
+		var active_rise := current == "Hammer rising uppercut"
+		var recent_rise := current.is_empty() and _last_light == "Hammer rising uppercut" and now-_last_end <= number("chain_grace",.35)
+		if active_rise or recent_rise:
+			return _request("Hammer hop slam",now)
 	return _request(slot_for(weapon, "leap") if _press_sprint else slot_for(weapon, "heavy"), now)
 
 

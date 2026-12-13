@@ -51,7 +51,7 @@ jobs:
           for angle in front side; do
             export HV_HAMMER_VIEW="$angle" HV_HAMMER_SHOTS="$RUNNER_TEMP/$angle"
             record_scene capture "$angle" 1600x900
-            grep -q 'HAMMER_LINEUP frames=408 actors=8' "proof/$angle.log"
+            grep -q 'HAMMER_LINEUP frames=547 actors=8' "proof/$angle.log"
             encode_frames "$angle"
           done
           for mode in 0 1; do
@@ -65,7 +65,7 @@ jobs:
         if: github.head_ref == 'codex/a28-hammer-moves'
         uses: actions/checkout@v4
         with:
-          ref: e72b2912bac14cc87731d62d9170e5363a451b20
+          ref: cecd79d777cfe658d934e4be930e24ed017a7c65
           persist-credentials: false
           path: previous
           sparse-checkout-cone-mode: false
@@ -75,14 +75,16 @@ jobs:
             /game/world/sword_play.gd
             /game/world/player.gd
             /game/world/data/moveset.json
+            /game/world/data/feel.json
+            /game/world/critter_view.gd
       - name: Match the two real-time encounters and replay each contact
         if: github.head_ref == 'codex/a28-hammer-moves'
         shell: bash
         run: |
-          for file in hammer_motion.gd hammer_rig.gd sword_play.gd player.gd data/moveset.json; do
+          for file in hammer_motion.gd hammer_rig.gd sword_play.gd player.gd critter_view.gd data/feel.json data/moveset.json; do
             cp "previous/game/world/$file" "game/world/$file"
           done
-          export HV_HAMMER_VIEW=side HV_HAMMER_PNG=1
+          export HV_HAMMER_PRIOR=1 HV_HAMMER_VIEW=side HV_HAMMER_PNG=1
           for mode in 0 1; do
             export HV_HAMMER_COUNTER="$mode" HV_HAMMER_SHOTS="$RUNNER_TEMP/old-$mode"
             mkdir -p "$HV_HAMMER_SHOTS"

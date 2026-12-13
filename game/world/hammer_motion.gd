@@ -60,12 +60,27 @@ const RISE := [
 	[1.31,36,45,-13,6,10,9, 2,166,42,44,102,80,31],
 	[1.56,14,22,-5,11,5,1, 0,147,42,32,79,54,33],
 ]
+# Carry the high finish of the uppercut into a compact knee load.
+# The final descent and grounded recovery share the slam's rim lock.
+const HOP := [
+	READY,
+	[.17,14,24,6,14,5,4, 2,151,41,25,95,84,32],
+	[.28,1,11,12,24,2,1, 2,147,42,14,104,88,34],
+	[.42,-6,-4,0,8,-2,-3, -2,168,33,4,122,90,36],
+	[.63,-9,-17,-14,6,-4,-6, -3,186,26,0,146,90,34],
+	[.75,1,-12,-10,9,0,-2, -1,183,30,0,144,90,30],
+	[.85,8,-3,10,16,3,7, 0,152,46,0,102,90,23],
+	[.93,10,3,31,24,4,13, 0,115,62,0,41,90,18],
+	[.966,10,5,41,30,5,16, 0,88,67,0,5,90,17],
+	SLAM[8], SLAM[9], SLAM[10], SLAM[11], SLAM[12],
+]
 const BRACE := [1,-10,-5,11,17,1,4, 1,133,45,-87,15,12,46]
 
 var _rows: Array
 var _prior := {}
 var _back := false
 var _held := false
+var _hop := false
 var _leap := false
 var _charge := false
 var contact: float
@@ -78,12 +93,14 @@ func begin(kind: String, duration: float, hit: float, previous: Dictionary) -> v
 	contact = hit
 	_back = kind == "hammer_backhand"
 	_held = kind == "hammer_brace"
+	_hop = kind == "hammer_hop"
 	_leap = kind == "hammer_leap"
 	_charge = kind == "hammer_charge"
 	match kind:
 		"hammer_overhead": _rows = HIGH
 		"hammer_slam", "hammer_leap": _rows = SLAM
-		"hammer_uppercut": _rows = RISE
+		"hammer_uppercut", "hammer_rise": _rows = RISE
+		"hammer_hop": _rows = HOP
 		"hammer_brace": _rows = [READY, BRACE]
 		_: _rows = SWEEP
 
@@ -111,7 +128,7 @@ func sample(t: float) -> Dictionary:
 	# Feed the sweep finish into the reverse load. Blending back through
 	# the ready pose would pull the head in and start a second wind-up.
 	var reverse := _back and float(_prior.get("yaw",0.0)) > 65.0
-	var carry := smoothstep(0.0, 1.0 if _held else 0.51, phase)
+	var carry := smoothstep(0.0, 1.0 if _held else (.28 if _hop else .51), phase)
 	var p := {"phase":phase}
 	for j in CHANNELS.size():
 		var k := j + 1
@@ -142,9 +159,13 @@ func sample(t: float) -> Dictionary:
 	if _held:
 		p.left = carry
 		p.right = carry
-	p.floor_lock = smoothstep(.966,1.0,phase)*(1.0-smoothstep(1.33,1.54,phase)) if _rows == SLAM else 0.0
+	p.floor_lock = smoothstep(.966,1.0,phase)*(1.0-smoothstep(1.33,1.54,phase)) if _rows == SLAM or _hop else 0.0
 	p.flight = 0.0
-	if _leap or _charge:
+	if _hop:
+		# A 0.36 s arc at normal gravity. The boots set just before impact.
+		var t_air := clampf((phase-.31)*contact,0.0,.36)
+		p.flight = 4.905*t_air*(.36-t_air)
+	elif _leap or _charge:
 		var airborne := clampf((phase-.25)/.70,0.,1.)
 		p.flight = sin(PI*airborne) * (0.30 if _leap else 0.06)
 	return p

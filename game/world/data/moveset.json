@@ -189,6 +189,36 @@
 				0.52
 			]
 		},
+		"Hammer rising uppercut": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 32,
+			"reach": 2.0,
+			"arc": 70,
+			"targets": 0,
+			"stun": 1.2,
+			"stamina": "heavy_attack",
+			"swing": "hammer_rise",
+			"hit_pause": 0.033,
+			"follow_through": 0.16,
+			"seconds": 0.98,
+			"hits": [0.48]
+		},
+		"Hammer hop slam": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 42,
+			"reach": 3.4,
+			"arc": 360,
+			"targets": 0,
+			"stun": 2.0,
+			"stamina": "heavy_attack",
+			"swing": "hammer_hop",
+			"hit_pause": 0.1,
+			"follow_through": 0.15,
+			"seconds": 1.2,
+			"hits": [0.56]
+		},
 		"Hammer overhead": {
 			"weapon": "hammer",
 			"kind": "heavy",
@@ -298,7 +328,8 @@
 			"lights": [
 				"Hammer sweep",
 				"Hammer backhand",
-				"Hammer overhead"
+				"Hammer rising uppercut",
+				"Hammer hop slam"
 			],
 			"pause_after": "",
 			"slots": {
