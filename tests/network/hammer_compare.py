@@ -1,5 +1,4 @@
 """Cut the two Godot takes at actual damage ticks. Never interpolate poses."""
-import base64
 import os
 from pathlib import Path
 import re
@@ -52,9 +51,9 @@ def hits(name):
     return [int(v) for v in re.findall(r"^CONTACT (\d+) ", log, re.M)]
 
 
-pair(0, "Sweep   /   Backhand   /   Overhead   /   Ground slam")
+pair(0, "Original combo   /   Four taps with uppercut and hop slam")
 pair(1, "Parry   /   Uppercut")
-for mode, titles in enumerate([["Sweep", "Backhand", "Overhead", "Ground slam"], ["Uppercut"]]):
+for mode, titles in enumerate([["Sweep", "Backhand", "Third hit    /    Overhead to uppercut", "Finisher    /    Ground slam to hop slam"], ["Uppercut"]]):
     old, new = hits(f"old-{mode}"), hits(f"mossback-{mode}")
     assert len(old) == len(new) == len(titles)
     for idx, title in enumerate(titles):
@@ -66,11 +65,9 @@ ff("-f", "concat", "-safe", 0, "-i", playlist, "-c", "copy",
    "-movflags", "+faststart", PROOF / "Hammer-Before-After.mp4")
 
 # Small visual check for reviewers reading the Actions log. Top to bottom
-# shows the sweep, backhand and overhead ten physics ticks past impact.
+# shows the uppercut, hop apex and landing on the fourth tap.
 sheet = PROOF / "Follow-through.jpg"
-ff(*[arg for part in parts[2:5] for arg in ("-ss", "1.667", "-i", part)],
+ff(*[arg for part, at in [(parts[4], "1.20"), (parts[5], "0.20"), (parts[5], "1.0")]
+     for arg in ("-ss", at, "-i", part)],
    "-filter_complex", "[0:v][1:v][2:v]vstack=inputs=3,scale=1080:-2[out]",
    "-map", "[out]", "-frames:v", "1", "-q:v", "3", sheet)
-encoded = base64.b64encode(sheet.read_bytes()).decode()
-for pos in range(0, len(encoded), 3500):
-    print("A28_PREVIEW", encoded[pos:pos+3500])
