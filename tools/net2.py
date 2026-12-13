@@ -62,10 +62,14 @@ def run(label):
     # disconnects cannot be mistaken for loss. The gate still uses all
     # measured intervals in verify_internet_logs().
     incoming = Counter((s,d,h) for s,h,d in re.findall(r"NET2 rx (\d+) (\w+) \d+ (\d+)",data))
+    # The replacement guest can keep sending for 10+ seconds after the
+    # host is intentionally killed. Identify the initial group by the
+    # destinations the host actually addressed, in order of connection.
+    guests = list(dict.fromkeys(s for k,s,_,_ in packets if k=="tx" and s!="1"))[:3]
     counts, missing, throttled = Counter(), Counter(), Counter()
     for d,h,t,s,level in re.findall(r"NET2 tx (\d+) (\w+) (\d+) (\d+) (\d+)",data):
         key = (s,d)
-        if counts[key] >= 200:
+        if (d if s=="1" else s) not in guests or counts[key] >= 200:
             continue
         counts[key] += 1
         if int(level)<32:
@@ -86,15 +90,4 @@ def run(label):
     print(data[-800:])
     return result.returncode
 
-# One diagnostic control records the ENet statistic with default throttling.
-# The original ten baseline rows are in run 49057076132.
-if os.environ.get("PAIR") == "1":
-    file = Path("game") / wire
-    fixed = file.read_text()
-    assert fixed.count("throttle_configure(5000, 2, 0)") == 1
-    file.write_text(fixed.replace("throttle_configure(5000, 2, 0)", "throttle_configure(5000, 2, 2)"))
-    try:
-        run("control")
-    finally:
-        file.write_text(fixed)
 raise SystemExit(run("after"))

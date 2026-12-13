@@ -27,8 +27,6 @@ jobs:
           godot --headless --path game --import >proof/import.log 2>&1
           if grep -E '^\s*(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
       - name: Measure each link from its first update
-        env:
-          PAIR: ${{ matrix.pair }}
         run: python3 tools/net2.py
       - uses: actions/upload-artifact@v4
         if: always()
