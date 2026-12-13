@@ -171,6 +171,9 @@ func _run() -> void:
 	var legs: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 	var bones := [rig.find_bone("LeftFoot"), rig.find_bone("RightFoot"), rig.find_bone("Hips"), rig.find_bone("RightLowerLeg")]
 	var planted: Array[Vector3] = []
+	var ready := [Vector3.ZERO, Vector3.ZERO]
+	var raise_m := 0.0
+	var ready_start := 0.0
 	var step_width := 0.0
 	var hip_drop := 0.0
 	var transfer := 0.0
@@ -181,6 +184,11 @@ func _run() -> void:
 	rig.skeleton_updated.connect(func():
 		joints[0] = rig.global_transform * rig.get_bone_global_pose(palm_id).origin
 		joints[1] = rig.global_transform * rig.get_bone_global_pose(arm_id).origin
+		var tool := rig.get_node_or_null("ToolHand/Tool") as Node3D
+		if tool and expected == "parried":
+			var grip := rig.global_transform * rig.get_bone_global_pose(rig.find_bone("RightHand")) * tool.transform
+			ready[0] = actor.to_local(grip.origin)
+			ready[1] = actor.global_basis.inverse() * grip.basis.y.normalized()
 		for i in bones.size():
 			legs[i] = actor.to_local(rig.global_transform * rig.get_bone_global_pose(bones[i]).origin)
 	)
@@ -246,6 +254,7 @@ func _run() -> void:
 				if frame == 116:
 					contact = relative
 					planted.assign(legs)
+					ready_start = ready[0].y
 				if not planted.is_empty():
 					step_width = maxf(step_width, legs[1].x - planted[1].x)
 					hip_drop = maxf(hip_drop, planted[2].y - legs[2].y)
@@ -261,6 +270,12 @@ func _run() -> void:
 					low = minf(low, relative.y)
 				if frame == 144:
 					height = relative.y
+					raise_m = ready[0].y - ready_start
+					print("READY ", view, " rise=", raise_m, " grip=", ready[0], " direction=", ready[1])
+					if raise_m < 0.12 or ready[1].z > -0.85:
+						push_error("Missing post-parry sword lift")
+						get_tree().quit(1)
+						return
 				if frame in [116, 118, 122, 125, 128, 130, 134, 136, 138, 140, 142, 144]:
 					print("SWEEP ", frame, " shield=", relative, " hand=", actor.to_local(hand_at), " yaw=", enemy._visual.rotation.y)
 				if frame == 144:

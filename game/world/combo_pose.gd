@@ -39,6 +39,9 @@ var _guard_anchor := {}
 var _lowering := false
 var _lower_after_sweep := false
 var _impact_age := 0.0
+var _ready_age := INF
+var _ready_only := false
+var _handoff := 0.0
 var _brace_feet := {}
 var _raise_time := 0.0
 var _block_age := INF
@@ -292,6 +295,9 @@ func track_focus(world_y: float, delta: float) -> void:
 
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
+	_handoff = ready_weight(_ready_age) if item.get("name") == "Sword riposte" else 0.0
+	_ready_only = false
+	_ready_age = 0.0 if body_travel and item.get("name") == "Shield parry" and item.has("_return") else INF
 	_impact_age = 0.0
 	_brace_feet.clear()
 	_lower_after_sweep = false
@@ -317,6 +323,10 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 
 
 func hold(item: Dictionary, at: float) -> void:
+	if not (playing and combo.has("_return") and item.get("name") == "Shield block"):
+		_ready_age = INF
+	_ready_only = false
+	_handoff = 0.0
 	_lower_after_sweep = false
 	_block_age = INF
 	pending_contact = INF
@@ -365,6 +375,9 @@ func lower_guard() -> void:
 
 
 func stop() -> void:
+	_ready_only = false
+	_ready_age = INF
+	_handoff = 0.0
 	light_frame = -1.0
 	pending_contact = INF
 	_light_feet.reset()
@@ -384,6 +397,13 @@ func display_time() -> float:
 
 
 func _process_modification_with_delta(delta: float) -> void:
+	_ready_age += delta
+	if _ready_only:
+		if ready_weight(_ready_age) <= 0.0:
+			stop()
+		else:
+			_ready_arm(get_skeleton(), ready_weight(_ready_age))
+		return
 	if combo.is_empty() or not (playing or frozen):
 		return
 	if frozen and body_travel and combo.get("name") == "Shield block":
@@ -392,7 +412,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _lowering:
 		time -= delta * maxf(float(combo.beats[0].at), 0.001) / 0.1
 		if time <= 0.0:
+			var elapsed := _ready_age
 			stop()
+			# Let locomotion resume while only the right arm finishes its cue.
+			if ready_weight(elapsed) > 0.0:
+				_ready_age = elapsed
+				_ready_only = true
+				active = true
+				_ready_arm(get_skeleton(), ready_weight(elapsed))
 			return
 	elif playing and pause_left > 0.0:
 		_impact_age += minf(delta, pause_left)
@@ -549,6 +576,8 @@ func apply(pose: Dictionary) -> void:
 					_guard_anchor[index] = sk.get_bone_global_pose(index)
 				sk.set_bone_global_pose(index, _guard_anchor[index])
 	_guard_pose(sk,to_skel,pose)
+	var carry := _handoff * (1.0 - smoothstep(0.0, 0.10, time))
+	_ready_arm(sk, maxf(ready_weight(_ready_age), carry))
 	var head := sk.find_bone("Head")
 	if head >= 0:
 		var r := Basis(Vector3.UP, deg_to_rad(float(pose.head)))
@@ -692,3 +721,36 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 					palm.lerp(grip, reach), (elbow - upper).normalized().lerp(pole, reach))
 	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
 	plate.transform = rest.interpolate_with(forearm.affine_inverse()*Transform3D(facing,center),weight)
+
+
+## Raise after contact, keep the cue through the default counter window,
+## then relax. The input controller alone decides whether a counter starts.
+static func ready_weight(age: float) -> float:
+	return smoothstep(0.215, 0.465, age) * (1.0 - smoothstep(0.8, 1.02, age))
+
+
+func _ready_arm(sk: Skeleton3D, amount: float) -> void:
+	if amount <= 0.0 or not sk or not is_instance_valid(model):
+		return
+	var tool := sk.get_node_or_null("ToolHand/Tool") as Node3D
+	var fist := sk.get_node_or_null("SwordHand") as SkeletonModifier3D
+	if not tool or not fist or not fist.active:
+		return
+	var space := model.get_parent() as Node3D
+	var axes := (sk.global_basis.inverse() * space.global_basis).orthonormalized()
+	var upper := sk.get_bone_global_pose(sk.find_bone("RightUpperArm")).origin
+	var elbow := sk.get_bone_global_pose(sk.find_bone("RightLowerArm")).origin
+	var hand := sk.find_bone("RightHand")
+	var wrist := sk.get_bone_global_pose(hand)
+	var length_m := upper.distance_to(elbow) + elbow.distance_to(wrist.origin)
+	var target := upper + axes * Vector3(-0.19, -0.20, 0.50) * length_m
+	var pole := axes * Vector3(-0.66, -0.82, -0.40)
+	var start := wrist.basis
+	_two_bone(sk, "RightUpperArm", "RightLowerArm", "RightHand",
+			wrist.origin.lerp(target, amount), (elbow - upper).normalized().lerp(pole, amount))
+	wrist = sk.get_bone_global_pose(hand)
+	# Local +Y on the equipped model includes its authored socket rotation.
+	var facing := Basis(Vector3.UP, 0.19) * Basis(Vector3.RIGHT, 1.44)
+	var goal := axes * facing * tool.basis.orthonormalized().inverse()
+	wrist.basis = start.orthonormalized().slerp(goal, amount)
+	sk.set_bone_global_pose(hand, wrist)
