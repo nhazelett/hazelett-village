@@ -18,6 +18,11 @@ func still(id: String) -> void:
 	assert(get_viewport().get_texture().get_image().save_jpg(where.path_join(id+".jpg"),.93)==OK)
 
 func run() -> void:
+	# Drain the title mix before freeing its camera in offline movie mode.
+	if session.title_camera:
+		session.title_camera.music.stop()
+	for i in 4:
+		await get_tree().process_frame
 	session._host()
 	NetTransport.gathering.play_seconds = 100
 	NetTransport.Days.shortcut(NetTransport,"jump",2)
@@ -86,7 +91,14 @@ func run() -> void:
 	assert(town.dog.resting and town.dog.who=="local-1")
 	print("ST1C PASS")
 	camera.clear_current()
+	# Returning to the title restarts the looped fire and banjo. Let the
+	# movie mixer retire its playbacks before the last audio buffer.
+	session._quitting = true
 	await session._leave()
+	for kind in ["AudioStreamPlayer","AudioStreamPlayer3D","AudioStreamPlayer2D"]:
+		for audio in get_tree().root.find_children("*",kind,true,false):
+			audio.stop()
+			audio.stream = null
 	for i in 12:
 		await get_tree().process_frame
 	get_tree().quit()
