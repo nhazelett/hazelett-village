@@ -60,6 +60,14 @@ const RISE := [
 	[1.31,36,45,-13,6,10,9, 2,166,42,44,102,80,31],
 	[1.56,14,22,-5,11,5,1, 0,147,42,32,79,54,33],
 ]
+# Meet the near cheek on the ascent, then cross the centre line.
+# The separate parry counter meets a charging target farther forward.
+const COMBO_RISE := [
+	RISE[0], RISE[1], RISE[2], RISE[3],
+	[.9,9,-10,26,27,1,10, -3,81,52,-34,-24,90,21],
+	[1,19,6,16,20,4,13, 0,96,54,-17,-13,90,19],
+	RISE[6], RISE[7], RISE[8],
+]
 # Carry the high finish of the uppercut into a compact knee load.
 # The final descent and grounded recovery share the slam's rim lock.
 const HOP := [
@@ -99,7 +107,8 @@ func begin(kind: String, duration: float, hit: float, previous: Dictionary) -> v
 	match kind:
 		"hammer_overhead": _rows = HIGH
 		"hammer_slam", "hammer_leap": _rows = SLAM
-		"hammer_uppercut", "hammer_rise": _rows = RISE
+		"hammer_uppercut": _rows = RISE
+		"hammer_rise": _rows = COMBO_RISE
 		"hammer_hop": _rows = HOP
 		"hammer_brace": _rows = [READY, BRACE]
 		_: _rows = SWEEP

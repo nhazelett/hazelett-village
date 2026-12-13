@@ -93,7 +93,9 @@ func _run() -> void:
 			if move == "Hammer hop slam":
 				apex = maxf(apex,float(swing.hammer.last.get("flight",0.0)))
 			if advance >= .91 and hits < goals.size() and move == goals[hits]:
-				_measure_mesh(enemy,swing.tool,frame,advance)
+				var overlap := _measure_mesh(enemy,swing.tool,frame,advance)
+				if move == "Hammer rising uppercut" and brain.health < previous_hp:
+					ok = ok and overlap > 0
 		if brain.health < previous_hp:
 			last_hit = frame
 			var distance: Vector3 = actor.global_position-brain.position
@@ -144,7 +146,7 @@ func _run() -> void:
 # Visual evidence only. Sample deformed enemy vertices against the same
 # tool-local head box as the clipping suite, including the downswing before
 # the radial floor hit. The server continues to use its own reach and arc.
-func _measure_mesh(enemy: Node3D, tool: Node3D, frame: int, phase: float) -> void:
+func _measure_mesh(enemy: Node3D, tool: Node3D, frame: int, phase: float) -> int:
 	var box := AABB(Vector3(-.205,.90,-.088),Vector3(.41,.271,.176))
 	var nearest := INF
 	var inside := 0
@@ -164,3 +166,4 @@ func _measure_mesh(enemy: Node3D, tool: Node3D, frame: int, phase: float) -> voi
 				if gap < .0001:
 					inside += 1
 	print("MESH ",frame," phase=",phase," nearest_m=",nearest," vertices_inside=",inside)
+	return inside
