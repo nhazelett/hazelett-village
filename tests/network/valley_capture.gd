@@ -24,6 +24,9 @@ func sample(label: String) -> void:
 func run() -> void:
 	get_window().size = Vector2i(1280,720)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# Measure scene and code cost, not edge smoothing: MSAA runs on the CPU in the
+	# llvmpipe software renderer (about 3x the frame) but is cheap on real GPUs (Nick, 2026-12-13).
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	session.title_camera.set_process(true)
 	session.title_camera._set_focus(true)
 	await sample("title")
