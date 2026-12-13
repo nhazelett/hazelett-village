@@ -38,6 +38,7 @@ var focus_y := INF # world height of the visible foe, when locked
 var _guard_anchor := {}
 var _lowering := false
 var _raise_time := 0.0
+var _block_age := INF
 
 static var user_path := "user://combos.json"
 const TYPES := ["swing", "heavy", "spell", "dodge"]
@@ -293,6 +294,7 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 
 
 func hold(item: Dictionary, at: float) -> void:
+	_block_age = INF
 	pending_contact = INF
 	focus_y = INF
 	var returning := combo.has("_return") and playing
@@ -306,6 +308,16 @@ func hold(item: Dictionary, at: float) -> void:
 	playing = false
 	frozen = true
 	active = true
+
+
+func absorb_block() -> void:
+	if frozen and combo.get("name") == "Shield block":
+		_block_age = 0.0
+
+
+## A quick give and a slower return, sampled from the held pose each frame.
+static func block_weight(age: float) -> float:
+	return smoothstep(0.0, 0.055, age) * (1.0 - smoothstep(0.055, 0.24, age))
 
 
 func lower_guard() -> void:
@@ -342,6 +354,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if combo.is_empty() or not (playing or frozen):
 		return
 	if frozen and body_travel and combo.get("name") == "Shield block":
+		_block_age += delta
 		time = minf(float(combo.beats[0].at), time + delta * float(combo.beats[0].at) / maxf(_raise_time, 0.001))
 	if _lowering:
 		time -= delta * maxf(float(combo.beats[0].at), 0.001) / 0.1
@@ -549,9 +562,20 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 	var wrist := sk.get_bone_global_pose(hand)
 	wrist.basis = Basis(axes.y, -0.54 * weight) * wrist.basis
 	sk.set_bone_global_pose(hand, wrist)
+	var recoil := block_weight(_block_age) if frozen and _block_age < 0.24 else 0.0
+	if recoil > 0.0:
+		var spine := sk.find_bone("Spine")
+		var back := sk.get_bone_global_pose(spine)
+		back.basis = Basis(axes.x, -0.085 * recoil) * back.basis
+		sk.set_bone_global_pose(spine, back)
+		var left := sk.find_bone("LeftUpperArm")
+		var upper := sk.get_bone_global_pose(left)
+		upper.basis = Basis(axes.x, 0.12 * recoil) * upper.basis
+		sk.set_bone_global_pose(left, upper)
 	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
 	var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin
 	var punch := float(pose.get("press",0.))
 	var center := chest + axes * Vector3(.025+.07*punch,.113,.51+.15*punch)
-	var facing := axes * Basis(Vector3.UP,-.15*punch)
+	center -= axes * Vector3(0.0, 0.018, 0.064) * recoil
+	var facing := axes * Basis(Vector3.UP,-.15*punch) * Basis(Vector3.RIGHT,-.16*recoil)
 	plate.transform = rest.interpolate_with(forearm.affine_inverse()*Transform3D(facing,center),weight)

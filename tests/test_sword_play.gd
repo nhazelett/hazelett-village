@@ -652,3 +652,51 @@ func test_combat_effects_stay_in_world_space_outside_the_player_roster() -> void
 	assert_eq(roster.get_child_count(), children, "no extra peer on sound start")
 	sound.free()
 	assert_eq(roster.get_child_count(), children, "no lost peer on sound end")
+
+
+class GuardViewer extends RefCounted:
+	var hits := []
+
+	func show_shield_impact(kind: String) -> void:
+		hits.append(kind)
+
+
+func test_defender_only_gets_the_counter_and_everyone_sees_contact() -> void:
+	var session := preload("res://network/combat_session.gd").new()
+	autofree(session)
+	var defender := GuardViewer.new()
+	var watcher := GuardViewer.new()
+	session.net = {"_bodies":{1:watcher, 2:defender}, "_local_peer":1, "critters":{"views":{}}}
+	var results := []
+	session.guard_event.connect(func(kind: String): results.append(kind))
+	session.receive_guard(2, "blocked", "guard-foe")
+	session.receive_guard(2, "parried", "guard-foe")
+	assert_eq(defender.hits, ["blocked", "parried"])
+	assert_true(watcher.hits.is_empty())
+	assert_true(results.is_empty(), "observing a parry never opens a counter")
+	session.net._local_peer = 2
+	session.receive_guard(2, "dodged", "guard-foe")
+	session.receive_guard(2, "blocked", "guard-foe")
+	assert_eq(defender.hits, ["blocked", "parried", "blocked"])
+	assert_eq(results, ["dodged", "blocked"])
+	session.net._bodies.erase(1)
+	session.receive_guard(1, "parried", "guard-foe")
+	assert_true(watcher.hits.is_empty(), "a departed defender leaves no effect")
+
+
+func test_guard_and_mossback_recover_without_changing_their_origins() -> void:
+	const View = preload("res://world/critter_view.gd")
+	assert_eq(View.swipe_extension(1.0), 0.0)
+	assert_almost_eq(View.swipe_extension(2.3), 0.68, 0.001)
+	assert_almost_eq(View.swipe_extension(3.1), 0.78, 0.001)
+	assert_eq(View.swipe_weight(-0.2), 0.0)
+	assert_eq(View.swipe_weight(0.0), 1.0)
+	assert_eq(ComboPose.block_weight(0.0), 0.0)
+	assert_eq(ComboPose.block_weight(0.055), 1.0)
+	for fps in [30, 60, 120]:
+		var t := 0.0
+		for frame in fps:
+			t += 1.0 / fps
+			if t > 0.25:
+				assert_eq(View.swipe_weight(t), 0.0)
+				assert_eq(ComboPose.block_weight(t), 0.0)

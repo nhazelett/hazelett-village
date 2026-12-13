@@ -2,6 +2,8 @@ extends Node3D
 ## Isolated four-click capture. Run with --fixed-fps 60 and a fresh profile.
 ## HV_LIGHT_OUT is required. HV_LIGHT_VIEW = game, side, night, or hand.
 ## HV_LIGHT_TIMING = A (saved) or B (spaced). No UI or speed changes.
+## HV_LIGHT_GUARD optionally continues into the first swipe at 60 fps.
+const ShieldImpact = preload("res://world/shield_impact.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
 const Player = preload("res://world/player.tscn")
 const Ground = preload("res://world/ground.gd")
@@ -145,6 +147,11 @@ func _run() -> void:
 	var creatures := NetTransport.critters
 	var brain := creatures.brains[FOE]
 	var enemy := creatures.views[FOE]
+	var expected := OS.get_environment("HV_LIGHT_GUARD")
+	var outcomes := []
+	var impact_frames := 0
+	var effects := actor.get_node("CombatEffects") as Node
+	NetTransport.combat.guard_event.connect(func(result: String): outcomes.append(result))
 	var bursts := []
 	actor.light_effects.burst_emitted.connect(func(light: int): bursts.append(light))
 	var painted := 0
@@ -160,6 +167,11 @@ func _run() -> void:
 	if frames <= 0:
 		frames = 120
 	for frame in frames:
+		# Same incoming swipe. Hold early to block or tap inside the 0.2 s window.
+		if not expected.is_empty() and frame == (109 if expected == "parried" else 89):
+			Input.action_press("block")
+		if frame == 144:
+			Input.action_release("block")
 		if frame == FIRST:
 			encounter = true
 			creatures.set_physics_process(true)
@@ -185,6 +197,9 @@ func _run() -> void:
 					" reaction=", enemy.latest_action, " serial=", brain.action_serial,
 					" at=", actor.position, " camera=", get_viewport().get_camera_3d().name)
 			previous_hp = brain.health
+		for child in effects.get_children():
+			if child is ShieldImpact and child._parry == (expected == "parried") and child._mesh.get_surface_count() > 0:
+				impact_frames += 1
 		var picture := get_viewport().get_texture().get_image()
 		if picture.save_png(out.path_join("%04d.png" % frame)) != OK:
 			push_error("Failed to write capture frame")
@@ -194,12 +209,22 @@ func _run() -> void:
 			" reactions=", reactions, " grip_m=", drift, " joints=", hand.joint_count(), " player_hp=", NetTransport.combat.local_vitals().health)
 	var quiet: bool = not actor.light_effects.is_processing() and not actor.light_effects._burst.is_processing()
 	print("LIGHT_PAINT contacts=", painted, " bursts=", bursts, " quiet=", quiet)
+	if not expected.is_empty():
+		var clear := true
+		for child in effects.get_children():
+			if child is ShieldImpact:
+				clear = false
+		print("SHIELD_REVIEW expected=", expected, " outcomes=", outcomes, " impact_frames=", impact_frames, " clear=", clear)
+		if outcomes != [expected] or impact_frames == 0 or not clear or NetTransport.combat.local_vitals().health != 100:
+			_finish(false)
+			return
 	_finish(hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15
 			and painted == 4 and bursts == [1, 2, 3, 4] and quiet)
 
 
 func _finish(passed: bool) -> void:
 	encounter = false
+	Input.action_release("block")
 	Input.action_release("gather_click")
 	actor.set_physics_process(false)
 	# The fixture opens only the event log, not a persistent world. Detach
