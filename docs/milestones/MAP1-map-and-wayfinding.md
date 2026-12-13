@@ -10,12 +10,15 @@ Nick couldn't tell where quests come from or how to reach the Whisperwood. This 
 - **Landmarks** so the family can orient: Old Watchtower on the Old Ridge crest (W), Old Mill by the north ford (NE), Old Well in Deer Meadow (SW), Giant Oak on East Bluff (E). Each has a map icon and name, and a red diamond on the compass strip within 260 m (named when nearly straight ahead).
 - **Fingerpost** at the Whisperwood trailhead (-4, 68.5): "Whisperwood" points down the trail, "Hearth" points home.
 
+- **Village area** on the map: a warm wash with a dashed edge (land.json `village`, r 158) and every planned homestead lot dotted in, so the family can see where the village will grow.
+- **Land plan in the world** (land.json `zones`, `paths`): `tools/generate_wilds.py` picks trees and rocks per zone kind (woods, grove, plains, meadow, rocky) instead of noise, with wobbly edges. Woods inside the village circle thin to a grove. Lattice IDs never change for a site that keeps its kind. Two ponds are dug into the terrain (`Valley.ponds()`, water level just under the lowest bank, slows wading like the river) with water discs. Footpaths are worn into the grass by the meadow shader (`lane_segs`, up to 64 segments after smoothing) and grass stays off them; fork fingerposts come from `posts`. The map and corner map draw ponds and footpaths. Tests: `tests/test_land.gd`.
+
 ## Rules
 - **Client-side only.** Everything is built on each copy from state the host already shares (`NetTransport.evening.data`, `NetTransport.combat.lit`, the players node, the registry). No new RPCs, no save data, no events. Host authority is unchanged.
 - **Goals** live in `game/ui/wayfinding.gd` (pure, unit-tested in `tests/test_wayfinding.gd`). Order: meet Bramble, or the current Bramble mission, then the homestead claim, then request-board requests, then unlit waystones. New quest systems should add their goals there, with `giver` set when an NPC should wear the "!".
 - **Following**: the player's pick (local only), else the first goal with a location.
 - **The parchment is painted at runtime** from real ground heights, so DM drops and world changes show up automatically (`game/ui/map_paper.gd`, worker thread, about 1 s).
-- **DM-editable data**: map names in `game/world/data/map_labels.json`, fingerposts in `game/world/data/signposts.json`. Landmarks, land zones, paths and fork posts in `game/world/data/land.json` (zones and paths are a DRAFT plan awaiting Nick; only `landmarks` and `posts` are in the world so far). Landmarks keep a clearing (`clear` metres) that `tools/generate_wilds.py` skips when it builds `wilds.json`.
+- **DM-editable data**: map names in `game/world/data/map_labels.json`, fingerposts in `game/world/data/signposts.json`. Landmarks, land zones, paths and fork posts in `game/world/data/land.json` (Nick approved the whole plan 2026-12-13). Landmarks keep a clearing (`clear` metres) that `tools/generate_wilds.py` skips when it builds `wilds.json`.
 - **Fonts**: Alegreya Sans Medium and Bold (OFL) everywhere on the map, compass and signs. Nick found the handwritten font too hard to read.
 - New input actions `open_map` (M) and `corner_map` (N) can be rebound on the controls page.
 

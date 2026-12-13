@@ -4,7 +4,7 @@
  "labels": [
   {"text": "Whisperwood", "at": [-250, -104], "size": 34, "color": "#2c443d"},
   {"text": "keep to the trail", "at": [-250, -90], "size": 18, "color": "#2c443d"},
-  {"text": "Hearthmeadow", "at": [0, -86], "size": 26},
+  {"text": "Hearthmeadow", "at": [-10, -178], "size": 24},
   {"text": "Pinehollow", "at": [-72, -128], "size": 22},
   {"text": "Old Ridge", "at": [-160, -132], "size": 22},
   {"text": "East Bluff", "at": [262, -36], "size": 22},

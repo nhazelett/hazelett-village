@@ -5,6 +5,7 @@ extends CanvasLayer
 ## panel lists what people are waiting on you for; click a row or an icon to
 ## follow it on the compass. Purely local: nothing is sent to the host.
 const Paper = preload("res://ui/map_paper.gd")
+const Ground = preload("res://world/ground.gd")
 const Way = preload("res://ui/wayfinding.gd")
 const Areas = preload("res://world/world_areas.gd")
 const Registry = preload("res://world/world_registry.gd")
@@ -29,7 +30,8 @@ var _texture: ImageTexture
 var _task := -1
 var _image: Image
 var _signature := ""
-static var landmarks: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://world/data/land.json")) as Dictionary).get("landmarks", [])
+static var land: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/land.json"))
+static var landmarks: Array = land.get("landmarks", [])
 static var labels: Array = (JSON.parse_string(FileAccess.get_file_as_string(LABELS_PATH)) as Dictionary).get("labels", [])
 
 func _ready() -> void:
@@ -306,6 +308,7 @@ class MapView extends Control:
 		var k := clampf(sqrt(zoom), 1.0, 2.0)   # icons grow a little as you zoom in
 		if owner_map.sectors_box.button_pressed:
 			_draw_sectors()
+		_draw_village(s)
 		# Village green.
 		draw_arc(to_screen(Vector2.ZERO), 64.0 * s, 0, TAU, 64, Color(INK, .35), 1.5)
 		# Whisperwood trail, dashed.
@@ -314,6 +317,12 @@ class MapView extends Control:
 		for p in trail:
 			points.append(to_screen(p))
 		_dashed(points, 8.0, 6.0, Color(INK, .9), 2.5)
+		# Footpaths to the landmarks (land.json), dashed lighter than the trail.
+		for seg: Vector4 in Ground.lane_segments():
+			_dashed(PackedVector2Array([to_screen(Vector2(seg.x, seg.y)), to_screen(Vector2(seg.z, seg.w))]), 5.0, 4.0, Color("#8a5a2a", .85), 2.0)
+		for zone: Dictionary in owner_map.land.get("zones", []):
+			if zone.kind == "pond":
+				_label(str(zone.name), to_screen(Vector2(zone.circle[0], zone.circle[1] + zone.circle[2] + 7.0)), int(13 * k), Color("#284a60"))
 		# Lantern road east of the Hearth.
 		var road := PackedVector2Array([to_screen(Vector2.ZERO)])
 		for marker: Array in NetTransport.evening.road():
@@ -381,6 +390,31 @@ class MapView extends Control:
 				var r := 6.0 * k
 				draw_line(at - Vector2(r, r), at + Vector2(r, r), Color("#aa3228"), 3.0)
 				draw_line(at - Vector2(r, -r), at + Vector2(r, -r), Color("#aa3228"), 3.0)
+
+	## Where the village will grow (Nick, 12-13): a warm wash, a dashed edge and
+	## every planned homestead lot, claimed or not.
+	func _draw_village(s: float) -> void:
+		var town: Dictionary = owner_map.land.get("village", {})
+		if town.is_empty():
+			return
+		var middle := to_screen(Vector2(town.center[0], town.center[1]))
+		var reach := float(town.radius) * s
+		draw_circle(middle, reach, Color("#d9a75a", .16))
+		var ring := PackedVector2Array()
+		for i in 97:
+			ring.append(middle + Vector2.RIGHT.rotated(TAU * i / 96.0) * reach)
+		_dashed(ring, 10.0, 7.0, Color("#8a5a2a", .8), 2.0)
+		for lot_ring: Dictionary in Way.Morning.catalog.bounds:
+			for i in int(lot_ring.count):
+				var center := (Vector2.RIGHT.rotated(TAU * i / float(lot_ring.count)) * float(lot_ring.radius)).round()
+				var half := Vector2.ONE * float(lot_ring.side) * .5
+				var corners := PackedVector2Array([center - half, center + Vector2(half.x, -half.y), center + half, center + Vector2(-half.x, half.y), center - half])
+				for j in corners.size():
+					corners[j] = to_screen(corners[j])
+				_dashed(corners, 3.0, 4.0, Color(INK, .35), 1.0)
+		var title_size := int(clampf(22.0 * sqrt(zoom), 18.0, 34.0) * size.x / 1000.0 + 4.0)
+		_label(str(town.name), to_screen(Vector2(town.center[0], town.center[1] - 82.0)), title_size, Color("#6e3c18"))
+		_label(str(town.note), to_screen(Vector2(town.center[0], town.center[1] - 82.0)) + Vector2(0, title_size * .95), int(title_size * .6), Color("#6e3c18", .9))
 
 	func _draw_homes(k: float) -> void:
 		var claims: Dictionary = NetTransport.evening.data.get("town", {}).get("claims", {})

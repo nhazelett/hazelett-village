@@ -99,6 +99,10 @@ func _keep(p: Vector2, clearance: Fixtures.Clearance) -> bool:
 		return false
 	if absf(p.x-Ground.Valley.channel(p.y)) < Ground.Valley.width(p.y)+1.35:
 		return false
+	if Ground.Valley.pond_at(p.x,p.y,1.5) >= 0:
+		return false
+	if p.length_squared() > 3600.0 and Ground.on_lane(p.x,p.y,1.05):
+		return false
 	if road_box.has_point(p) and Ground.on_path(p.x,p.y,road,1.26):
 		return false
 	if trail_box.has_point(p) and Ground.on_path(p.x,p.y,trail,Ground.Areas.woods.path_width):

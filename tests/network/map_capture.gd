@@ -116,6 +116,18 @@ func run() -> void:
 		eye.y = maxf(ground.height_at(eye.x, eye.z) + 1.8, at.y + 2.0)
 		await shot("landmark-" + str(mark.id), eye, at + Vector3.UP * h * .45, 55)
 	var landmarks_ok := marks == 4
+	# Ponds hold water and the footpaths are worn into the grass.
+	var Valley := preload("res://world/valley.gd")
+	var ponds_ok := Valley.ponds().size() == 2
+	for pond: Vector4 in Valley.ponds():
+		var middle := Vector3(pond.x, pond.w, pond.y)
+		ponds_ok = ponds_ok and ground.height_at(pond.x, pond.y) < pond.w - .3
+		var eye := middle + Vector3(pond.z + 12.0, 0, pond.z + 12.0)
+		eye.y = maxf(ground.height_at(eye.x, eye.z), pond.w) + 6.0
+		await shot("pond-%d" % int(pond.x), eye, middle, 55)
+	await shot("path-ridge", Vector3(-6, ground.height_at(-6, -50) + 4.0, -50), Vector3(-60, ground.height_at(-60, -70) + 1.0, -70), 60)
+	await shot("path-east-road", Vector3(80, ground.height_at(80, 24) + 5.0, 24), Vector3(150, ground.height_at(150, 70), 70), 60)
+	landmarks_ok = landmarks_ok and ponds_ok
 	var passed := landmarks_ok and meet_first and bramble_bang and whisper_goal and painted and opened and full and zoomed and west and closed and following and compass and bang_shot and corner_on and corner_hidden and corner_back and turned
 	print("MAP_VERIFIED meet_first=", meet_first, " bang=", bramble_bang, " whisper_goal=", whisper_goal,
 		" painted=", painted, " opened=", opened, " closed=", closed, " following=", following, " corner=", corner_on, corner_hidden, corner_back, " landmarks=", marks, " passed=", passed)

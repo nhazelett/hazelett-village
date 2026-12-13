@@ -21,6 +21,45 @@ def near_road(x, z, track, width=3):
     return False
 
 
+# Land kinds from land.json (Nick approved the plan 2026-12-13). Each row is the
+# chance a lattice site holds (pine, boulder, fallen stick, loose stone).
+KINDS = {
+    "woods": (.74, .044, .049, .037),
+    "grove": (.2, .02, .04, .03),
+    "plains": (.022, .016, .02, .03),
+    "meadow": (.008, .006, .012, .02),
+    "rocky": (.1, .22, .02, .2),
+}
+
+
+def inside(zone, x, z):
+    if "circle" in zone:
+        cx, cz, r = zone["circle"]
+        return math.hypot(x - cx, z - cz) < r
+    pts, hit = zone["poly"], False
+    for (xi, zi), (xj, zj) in zip(pts, pts[-1:] + pts[:-1]):
+        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi:
+            hit = not hit
+    return hit
+
+
+def land_kind(land, x, z):
+    """Last matching zone wins. A wobble keeps zone edges from looking ruled."""
+    wx = x + 7 * math.sin(z * .061 + 1.3) + 4 * math.sin(z * .17)
+    wz = z + 7 * math.cos(x * .057 - .4) + 4 * math.cos(x * .15)
+    kind = "plains"
+    for zone in land["zones"]:
+        if zone["kind"] == "pond":
+            continue
+        if inside(zone, wx, wz):
+            kind = zone["kind"]
+    # Homes grow inside the village circle: woods there thin to a grove.
+    town = land["village"]
+    if kind == "woods" and math.hypot(x - town["center"][0], z - town["center"][1]) < town["radius"]:
+        kind = "grove"
+    return kind
+
+
 def generate():
     track = json.loads((ROOT / "chains/bramble.json").read_text())["track"]
     woods = json.loads((ROOT / "whisperwood.json").read_text())
@@ -28,8 +67,10 @@ def generate():
         (ROOT / "areas.json").read_text())["areas"] if area["id"] == "whisperwood")
     forest = woods["forest"]
     # Landmarks (land.json) keep a clearing; skipped sites never renumber others.
-    landmarks = [(*mark["at"], mark.get("clear", 0)) for mark in
-                 json.loads((ROOT / "land.json").read_text())["landmarks"]]
+    land = json.loads((ROOT / "land.json").read_text())
+    landmarks = [(*mark["at"], mark.get("clear", 0)) for mark in land["landmarks"]]
+    ponds = [zone["circle"] for zone in land["zones"] if zone["kind"] == "pond"]
+    paths = [path["points"] for path in land["paths"]]
     rows = []
     for iz in range(-39, 40):
         for ix in range(-39, 40):
@@ -44,16 +85,20 @@ def generate():
                 continue
             if any(math.hypot(x - lx, z - lz) < clear for lx, lz, clear in landmarks):
                 continue
-            cover = math.sin(x * .028) * math.cos(z * .036) + .4 * math.sin((x + z) * .047)
+            if any(math.hypot(x - px, z - pz) < r + 6 for px, pz, r in ponds):
+                continue
+            if any(near_road(x, z, path, 2.6) for path in paths):
+                continue
+            land_here = "woods" if max(abs(x), abs(z)) > 296 else land_kind(land, x, z)
+            pine, boulder, stick, stone = KINDS[land_here]
             roll = rng.random()
-            pine_chance = .74 if cover > -.08 or max(abs(x), abs(z)) > 296 else .07
-            if roll < pine_chance:
+            if roll < pine:
                 kind = "pine"
-            elif roll < pine_chance + .044:
+            elif roll < pine + boulder:
                 kind = "boulder"
-            elif roll < pine_chance + .093:
+            elif roll < pine + boulder + stick:
                 kind = "fallen_stick"
-            elif roll < pine_chance + .13:
+            elif roll < pine + boulder + stick + stone:
                 kind = "loose_stone"
             elif west < x < east and north < z < south and roll < forest["density"]:
                 kind = "pine"

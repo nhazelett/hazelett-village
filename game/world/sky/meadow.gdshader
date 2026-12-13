@@ -10,6 +10,10 @@ uniform vec2 trail_points[24];
 uniform int trail_count;
 uniform float trail_width;
 uniform vec4 trail_bounds;
+// Dirt footpaths to the landmarks (world/data/land.json): one segment per entry.
+uniform vec4 lane_segs[64];
+uniform int lane_count = 0;
+uniform float lane_width = .95;
 
 varying vec3 world_pos;
 varying float slope;
@@ -66,6 +70,12 @@ void fragment() {
 		}
 		trail = 1.0 - smoothstep(trail_width*.50,trail_width+.12,trail_dist + edge*1.28);
 	}
+	float lane_dist = 1e5;
+	for (int i = 0; i < 64; i++) {
+		if (i >= lane_count) { break; }
+		lane_dist = min(lane_dist, seg_dist(p, lane_segs[i].xy, lane_segs[i].zw));
+	}
+	trail = max(trail, 1.0 - smoothstep(lane_width*.5, lane_width+.14, lane_dist + edge*1.4));
 	float clearing = 1.0 - smoothstep(clearing_radius-1.15, clearing_radius+.49, length(p)+edge*2.2);
 	float wear = max(max(path,trail), clearing);
 	float dust = smoothstep(.035,.965,.38*patch+.35*brush.r+.27*fine.r);

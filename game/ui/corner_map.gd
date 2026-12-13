@@ -4,6 +4,7 @@ extends Control
 ## pins and what you're following. N hides or shows it (saved per device).
 const Way = preload("res://ui/wayfinding.gd")
 const Paper = preload("res://ui/map_paper.gd")
+const Ground = preload("res://world/ground.gd")
 const BOLD = preload("res://ui/fonts/AlegreyaSans-Bold.ttf")
 const INK := Color("#4a321e")
 const GOLD := Color("#e8a828")
@@ -76,6 +77,12 @@ func _draw() -> void:
 		if last != Vector2.INF and (s.distance_to(c) < RADIUS or last.distance_to(c) < RADIUS):
 			draw_line(_clip(last, c), _clip(s, c), Color(INK, .8), 2.0)
 		last = s
+	# Footpaths (land.json), lighter than the trail.
+	for seg: Vector4 in Ground.lane_segments():
+		var a := _spot(Vector2(seg.x, seg.y), me, turn)
+		var b := _spot(Vector2(seg.z, seg.w), me, turn)
+		if a.distance_to(c) < RADIUS or b.distance_to(c) < RADIUS:
+			draw_line(_clip(a, c), _clip(b, c), Color("#8a5a2a", .75), 1.5)
 	# Places and pins.
 	for place: Dictionary in finder.places:
 		if place.kind == "hearth":

@@ -66,7 +66,19 @@ static func paint() -> Image:
 			img.set_pixel(ix, iz, c)
 	img.resize(SIZE, SIZE, Image.INTERPOLATE_CUBIC)
 	_river(img)
+	_ponds(img)
 	return img
+
+static func _ponds(img: Image) -> void:
+	var mpp := metres_per_pixel()
+	for pond: Vector4 in Valley.ponds():
+		var reach := (pond.z + 1.0) / mpp
+		var middle := Vector2((pond.x + HALF) / mpp, (pond.y + HALF) / mpp)
+		for py in range(maxi(int(middle.y - reach) - 1, 0), mini(int(middle.y + reach) + 2, SIZE)):
+			for px in range(maxi(int(middle.x - reach) - 1, 0), mini(int(middle.x + reach) + 2, SIZE)):
+				var d := Vector2(px + .5, py + .5).distance_to(middle)
+				if d < reach:
+					img.set_pixel(px, py, WATER_EDGE if d > reach - 1.6 else WATER)
 
 static func _river(img: Image) -> void:
 	var mpp := metres_per_pixel()

@@ -160,7 +160,52 @@ static func meadow() -> ShaderMaterial:
 		_meadow.set_shader_parameter("wood_bounds",Vector4(Areas.bounds.position.x,Areas.bounds.position.y,Areas.bounds.end.x,Areas.bounds.end.y))
 		_meadow.set_shader_parameter("wood_edge",Areas.woods.forest.edge_blend)
 		_meadow.set_shader_parameter("wood_tint",Color(Areas.woods.forest.soil_tint))
+		var lanes := lane_segments()
+		_meadow.set_shader_parameter("lane_count",mini(lanes.size(),64))
+		lanes.resize(64)
+		_meadow.set_shader_parameter("lane_segs",lanes)
 	return _meadow
+
+## Footpaths from land.json as (ax, az, bx, bz) segments for the meadow shader,
+## each authored leg split once along a Catmull-Rom curve so bends look worn in.
+static var _lanes := PackedVector4Array()
+static func lane_segments() -> PackedVector4Array:
+	if not _lanes.is_empty():
+		return _lanes
+	var land: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Valley.LAND_PATH))
+	for path: Dictionary in land.get("paths", []):
+		var pts: Array[Vector2] = []
+		for p: Array in path.points:
+			pts.append(Vector2(p[0],p[1]))
+		var smooth: Array[Vector2] = [pts[0]]
+		for i in pts.size()-1:
+			var a := pts[maxi(i-1,0)]
+			var d := pts[mini(i+2,pts.size()-1)]
+			var mid := pts[i].lerp(pts[i+1],.5)*1.125-(a+d)*.0625
+			smooth.append_array([mid,pts[i+1]])
+		for i in smooth.size()-1:
+			_lanes.append(Vector4(smooth[i].x,smooth[i].y,smooth[i+1].x,smooth[i+1].y))
+	return _lanes
+
+static var _lane_cells := {}
+## True within `width` metres (up to 4) of a land.json footpath.
+static func on_lane(x: float, z: float, width := 1.2) -> bool:
+	if _lane_cells.is_empty():
+		_lane_cells[Vector2i(9999,9999)] = []
+		for seg: Vector4 in lane_segments():
+			var box := Rect2(Vector2(seg.x,seg.y),Vector2.ZERO).expand(Vector2(seg.z,seg.w)).grow(4.0)
+			for cx in range(floori(box.position.x/16.0),floori(box.end.x/16.0)+1):
+				for cz in range(floori(box.position.y/16.0),floori(box.end.y/16.0)+1):
+					if not _lane_cells.has(Vector2i(cx,cz)):
+						_lane_cells[Vector2i(cx,cz)] = []
+					_lane_cells[Vector2i(cx,cz)].append(seg)
+	var p := Vector2(x,z)
+	for seg: Vector4 in _lane_cells.get(Vector2i(floori(x/16.0),floori(z/16.0)),[]):
+		var a := Vector2(seg.x,seg.y)
+		var b := Vector2(seg.z,seg.w)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b)) < width:
+			return true
+	return false
 
 static var wagon_path := PackedVector2Array()
 
@@ -308,6 +353,18 @@ func _river() -> void:
 			surface.set_color(Color(Valley.ford(z),0,0))
 			surface.set_normal(Vector3.UP)
 			surface.add_vertex(Vector3(Valley.channel(z)+corner.x*(Valley.width(z)+1.8),Valley.WATER_Y,z))
+	# Ponds (land.json): a flat disc a little wider than the water; the banks hide its rim.
+	for pond: Vector4 in Valley.ponds():
+		var middle := Vector3(pond.x,pond.w,pond.y)
+		var reach := pond.z+3.0
+		for i in 40:
+			for a: float in [0.0,float(i)/40.0,float(i+1)/40.0]:
+				surface.set_color(Color(.35,0,0))
+				surface.set_normal(Vector3.UP)
+				if a == 0.0:
+					surface.add_vertex(middle)
+				else:
+					surface.add_vertex(middle+Vector3(cos(a*TAU),0,sin(a*TAU))*reach)
 	var water := MeshInstance3D.new()
 	water.mesh = surface.commit()
 	var material := ShaderMaterial.new()

@@ -1,6 +1,7 @@
 {
  "format": 1,
- "note": "Land plan for the valley (DRAFT for Nick, 2026-12-12). Shapes are in metres from the Hearth, north is -z. kind: woods (dense pines), grove (a few trees), plains (open grass, rare lone trees), meadow (open grass + wildflowers), rocky (boulders and loose stone, sparse pines), pond (water). Paths are walkable dirt tracks; posts are fingerposts at forks.",
+ "note": "Land plan for the valley (Nick approved 2026-12-13). Shapes are in metres from the Hearth, north is -z. kind: woods (dense pines), grove (a few trees), plains (open grass, rare lone trees), meadow (open grass + wildflowers), rocky (boulders and loose stone, sparse pines), pond (water). Paths are walkable dirt tracks; posts are fingerposts at forks.",
+ "village": {"name": "Hazelett Village", "note": "homesteads, shops and the town grow here", "center": [0, 0], "radius": 158},
  "zones": [
   {"id": "hearthmeadow", "name": "Hearthmeadow", "kind": "plains", "circle": [0, 0, 165]},
   {"id": "pinehollow", "name": "Pinehollow", "kind": "woods", "poly": [[-150, -150], [-40, -175], [-20, -120], [-45, -80], [-110, -95], [-150, -110]]},
@@ -18,8 +19,8 @@
   {"id": "east-bluff-rocks", "name": "East Bluff Rocks", "kind": "rocky", "circle": [268, -30, 26]},
   {"id": "bluff-top", "name": "Bluff Top", "kind": "meadow", "circle": [258, 40, 34]},
   {"id": "east-bluff-woods-s", "name": "East Bluff", "kind": "woods", "poly": [[245, 90], [320, 80], [320, 320], [240, 320], [235, 180]]},
-  {"id": "willow-pond", "name": "Willow Pond", "kind": "pond", "circle": [-55, 150, 14]},
-  {"id": "frog-pond", "name": "Frog Pond", "kind": "pond", "circle": [92, -168, 10]}
+  {"id": "willow-pond", "name": "Willow Pond", "kind": "pond", "circle": [-70, 210, 14]},
+  {"id": "frog-pond", "name": "Frog Pond", "kind": "pond", "circle": [120, -162, 10]}
  ],
  "paths": [
   {"id": "ridge-path", "name": "Ridge path", "points": [[-12, -62], [-40, -68], [-80, -72], [-112, -78]]},
@@ -27,7 +28,7 @@
   {"id": "ford-path", "name": "North ford", "points": [[128, -80], [148, -64], [175, -58], [205, -60], [232, -54]]},
   {"id": "east-road", "name": "East road", "points": [[68, 8.5], [95, 30], [130, 62], [168, 95], [200, 112], [228, 110], [248, 80], [256, 58]]},
   {"id": "well-path", "name": "Well path", "points": [[-112, 76], [-114, 58], [-112, 42]]},
-  {"id": "pond-path", "name": "Pond path", "points": [[-6, 62], [-14, 90], [-30, 118], [-46, 138]]}
+  {"id": "pond-path", "name": "Pond path", "points": [[-6, 62], [-14, 90], [-30, 118], [-46, 138], [-58, 166], [-66, 192]]}
  ],
  "posts": [
   {"id": "ridge-fork", "at": [-14, -66], "boards": [{"text": "Old Watchtower", "toward": [-40, -68]}, {"text": "Hearth", "toward": [0, 0]}]},

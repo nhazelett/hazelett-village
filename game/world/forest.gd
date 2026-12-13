@@ -234,6 +234,8 @@ func _outer(cell: Vector2i) -> void:
 		var p := (Vector2(cell)+Vector2(dice.randf(),dice.randf()))*CHUNK
 		if maxf(absf(p.x),absf(p.y)) < 62 or absf(p.x-Ground.Valley.channel(p.y)) < Ground.Valley.width(p.y)+1:
 			continue
+		if Ground.Valley.pond_at(p.x,p.y,1.0) >= 0:
+			continue
 		if p.x<76 and absf(p.y)<12 and Ground.on_path(p.x,p.y,road,2.2):
 			continue
 		if trail_box.has_point(p) and Ground.on_path(p.x,p.y,trail,Ground.Areas.woods.path_width):
