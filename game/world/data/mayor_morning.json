@@ -21,6 +21,17 @@
       "stone": "outer-boundary"
     }
   ],
+  "after_welcome": {
+    "park": [53, -4],
+    "board": [27.8, 1.5],
+    "stockpile": [28, -2]
+  },
+  "show_lots": {
+    "2": ["band_house"],
+    "3": ["smith"],
+    "5": ["farm"],
+    "6": ["kitchen"]
+  },
   "lots": [
     {
       "id": "hall",
@@ -78,8 +89,8 @@
       "doodle": ""
     },
     {
-      "id": "shop",
-      "name": "Village shop",
+      "id": "band_house",
+      "name": "Band House",
       "rect": [
         49,
         -13,

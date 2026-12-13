@@ -5,6 +5,7 @@ extends RefCounted
 ## while the band plays, and wanders back off at dawn.
 ## Everything is a pure function of the shared play clock and synced world
 ## state, so host and clients agree without any new network messages.
+const Schedule = preload("res://world/evening/schedule.gd")
 const Decor = preload("res://world/hearth_decor.gd")
 const Ground = preload("res://world/ground.gd")
 ## Same values as village_morning.gd (tests/test_hearth_nights.gd checks).
@@ -19,6 +20,12 @@ const NIGHTLY := ["bramble", "clem", "mayor"]
 static func gather(town: Dictionary, now: float) -> float:
 	if not town.get("welcomed", false):
 		return 1.0
+	var days = preload("res://world/evening/story_days.gd")
+	if days.active(town):
+		if town.has("dusk_at"):
+			return clampf((now-float(town.dusk_at))/WALK,0,1)
+		var morning_data = load("res://world/evening/village_morning.gd")
+		return 1.0-clampf((now-float(town.start)-morning_data.speech_times(town.facts)[-1]-6.0)/WALK,0,1)
 	var t := maxf(0.0, now - float(town.start))
 	var day := floori(t / DAY_SECONDS)
 	if day % 2 == 1:
@@ -99,6 +106,8 @@ static func day_spot(id: String, registry, park: Array) -> Vector2:
 
 ## Live talk/stand spot of Bramble or Clem for any evening model.
 static func live(id: String, evening, registry, now: float) -> Dictionary:
+	if Schedule.enabled(evening.data.town):
+		return Schedule.pose(id,evening.data.town,now)
 	var sites := {}
 	for who: String in ["bramble", "clem"]:
 		var p: Array = evening.position_of(who)

@@ -275,7 +275,7 @@ var garden: Node3D
 var shown_food := 0
 
 func _enter_world() -> void:
-	gear_rack.show()
+	gear_rack.set_available(not NetTransport.Opening.locked(NetTransport.evening.data.town))
 	_end_title()
 	_entered_id = ""
 	if is_instance_valid(garden):
@@ -460,7 +460,7 @@ func _input(event: InputEvent) -> void:
 			# Let the player's orbit handle mouse look even while actions are locked.
 			return
 		if own and own.controls_enabled and not own.building and not own.downed and event.is_action_pressed("gather_once"):
-			if NetTransport.Gear.near_rack(own.position) and not own.sword.busy(own._clock) and not own._guarding and not (evening_view and evening_view.talk.active):
+			if gear_rack.visible and NetTransport.Gear.near_rack(own.position) and not own.sword.busy(own._clock) and not own._guarding and not (evening_view and evening_view.talk.active):
 				gear_panel.open(own)
 				_update_mouse()
 				get_viewport().set_input_as_handled()

@@ -1,4 +1,5 @@
 extends Node3D
+const Days = preload("res://world/evening/story_days.gd")
 const Story = preload("res://world/evening/first_evening.gd")
 const Home = Story.Home
 const Props = preload("res://world/evening/evening_props.gd")
@@ -36,6 +37,7 @@ var markers := Node3D.new()
 var bubble := preload("res://world/evening/speech_bubble.gd").new()
 var camera := Camera3D.new()
 var hud := CanvasLayer.new()
+var projects := preload("res://world/evening/project_view.gd").new()
 var tracker := PanelContainer.new()
 var title := Label.new()
 var objective := Label.new()
@@ -82,6 +84,7 @@ func set_stage(world: Node3D) -> void:
 		if id == "bramble":
 			actor.setup(id)
 	clem.hide()
+	add_child(projects)
 	board = Meshy.fit(Board,2.2)
 	add_child(board)
 	board.position = Home.point(NetTransport.evening.position_of("board"))
@@ -172,6 +175,7 @@ func _make_hud() -> void:
 	var v := _box(tracker,Vector2(-352,14),true)
 	for label in [title,objective,tally]:
 		v.add_child(label)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.modulate = Color("#f5d89c")
 	title.add_theme_font_size_override("font_size",19)
 	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -202,6 +206,7 @@ func _make_hud() -> void:
 func refresh() -> void:
 	var model := NetTransport.evening
 	var s: Dictionary = model.data
+	board.position = Home.point(model.position_of("board"))
 	if _layout != s.get("fixture_positions",{}):
 		_layout = s.get("fixture_positions",{}).duplicate(true)
 		var objects := get_parent().get_node_or_null("Objects")
@@ -221,7 +226,12 @@ func refresh() -> void:
 		wagon.visible = arrived
 	clem.visible = arrived
 	if arrived and not arriving and NetTransport.evening_time()-float(s.flags.wagon_arrived)>=Story.chain.scene.seat_seconds:
-		_stage_wagon(trail.get_baked_length(),false)
+		if s.town.get("settled",false):
+			wagon.position = Home.point(model.position_of("park"))
+			wagon.rotation.y = -PI*.5
+			wagon.place_on_road(0.0,false)
+		else:
+			_stage_wagon(trail.get_baked_length(),false)
 		wagon_parked = true
 		clem.position = clem.bench.position
 		clem.seated = true
@@ -235,6 +245,10 @@ func refresh() -> void:
 		if not morning:
 			morning = MorningView.new()
 			add_child(morning)
+		projects.rebuild(s.town,board)
+		var session := get_parent().get_parent()
+		if session.has_method("_show_stockpile"):
+			session._show_stockpile()
 		var footprint := str(s.town.claims.keys())+str(s.town.stones)
 		if footprint != _town_layout:
 			_town_layout = footprint
@@ -252,7 +266,7 @@ func refresh() -> void:
 			gap_beacons.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(p.x,y+.52,p.y)))
 	show_feedback(s.get("feedback",{}) if tracker.visible else {})
 	if tracker.visible:
-		title.text = m.title
+		title.text = ("☾  " if m.id==Story.chain.last else "")+m.title
 		objective.text = m.objective
 		var report: Dictionary = s.get("feedback",{})
 		if report.has("floors"):
@@ -289,6 +303,8 @@ func refresh() -> void:
 				var definition: Array = Story.chain.items[item]
 				lines.append("%s   ·   %s" % definition)
 			lines.append("")
+	if s.town.get("letter",false):
+		lines.append("Tobin   ·   Need a forge. Don't touch the cat.")
 	lines.append("E or Esc  ·  Close")
 	board_text.text = "\n".join(lines)
 
@@ -598,7 +614,10 @@ func handle(event: InputEvent, at: Vector3) -> bool:
 		if speaker == "":
 			return false
 		_skip_physics = Engine.get_physics_frames()+2
-		if speaker == "board":
+		if speaker=="job-wall":
+			projects.holding = true
+			NetTransport.converse(speaker,"begin")
+		elif speaker == "board":
 			board_open = true
 			board_panel.show()
 			var bell := AudioStreamPlayer3D.new()
@@ -632,7 +651,7 @@ func _process(delta: float) -> void:
 	_update_sky(state,clock,delta)
 	_nightly(state,clock)
 	# A16: after the welcome the band plays on Hearth nights, not all day.
-	var gathered := Nights.gather(state.town,clock) >= 1.0
+	var gathered := Nights.gather(state.town,clock) >= 1.0 or Days.block(state.town,clock)=="dusk"
 	band.update(state.flags if gathered else {},clock)
 	bramble.follow_band(band, arriving)
 	if clem.model:
@@ -653,6 +672,8 @@ func _process(delta: float) -> void:
 		morning.draw(state.town,clock,NetTransport.welcome_active(),wagon.position)
 		if was_watching and not morning.watching:
 			Preferences.mark_seen(WELCOME_SCENE)
+	if morning and not welcome_live and not arriving and not talk.active:
+		_passers(state.town,clock,delta)
 	band.sync_dancers(welcome_live or arriving or talk.active)
 	_lock_for_scene(welcome_live or (arriving and watch))
 	bubble_time -= delta
@@ -681,13 +702,33 @@ func _process(delta: float) -> void:
 				gap_message.show()
 				break
 	var speaker := NetTransport.nearby_speaker(body.position)
-	if morning:
+	projects.update(body,state.town,clock,speaker)
+	if state.town.get("letter",false) and int(state.town.chapter)==2 and state.town.has("dusk_at"):
+		var age := clock-float(state.town.dusk_at)
+		if not projects.spoke and age>=60 and age<64:
+			projects.spoke = true
+			_say("mayor","[LINE NEEDED: Mayor falls asleep mid-sentence]")
+	if morning and state.town.welcomed:
 		var claim: Dictionary = state.town.claims.get(body.stable_id,{})
 		tracker.visible = tracker_open and morning.survey.visible and claim.is_empty()
 		if tracker.visible:
 			title.text = "A place to call your own"
 			objective.text = "Walk to a gold flag on the homestead ring. Press E to claim your plot."
 			tally.text = ""
+	if Days.active(state.town):
+		var day := int(state.town.chapter)
+		var step := int(state.town.step)
+		if state.town.has("dusk_at"):
+			tracker.visible = tracker_open and not arriving and Days.block(state.town,clock)=="night"
+			title.text = "☾  Night"
+			objective.text = "E · Sleep in the shared cabin or on a floor at home." if not state.spawn.is_empty() else "E · Rest at the Hearth."
+			tally.text = "%d / %d" % [state.town.sleeping.size(),NetTransport.evening_roster().size()]
+		elif day == 2 and step > 0 and step <= Days.last(day):
+			var mission: Dictionary = Days.chapters[day].missions[step]
+			tracker.visible = tracker_open and not welcome_live
+			title.text = ("☾  " if mission.id==Days.chapters[day].last else "")+mission.title
+			objective.text = mission.objective.split(" Bring")[0].trim_prefix("Bring 10 wood and 5 stone. ")
+			tally.text = projects.progress(state.town)
 	if speaker != "board" and board_open:
 		board_open = false
 		board_panel.hide()
@@ -707,12 +748,41 @@ func _process(delta: float) -> void:
 	elif arriving:
 		prompt.text = "X  ·  Skip" if Preferences.seen(WAGON_SCENE) else ""
 	elif not board_open and speaker != "" and not body.building:
-		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
+		if speaker.begins_with("job-"):
+			prompt.text = projects.prompt(speaker,state.town,clock)
+			return
+		prompt.text = {"bed":"E · Get up" if body.stable_id in state.town.get("sleeping",[]) else "E · Sleep","bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
 		prompt.text = ""
 
 ## A16: Bramble and Clem spend the day at the garden and the wagon, then
 ## walk back to their seats for the night (hearth_nights.gd).
+var _blocked := {}
+var _greeted := {}
+
+func _passers(town: Dictionary,clock: float,delta: float) -> void:
+	if not Nights.Schedule.enabled(town):
+		return
+	# Baxter lies just outside the player's own footprint.
+	var obstacles := []
+	for body in NetTransport._bodies.values():
+		obstacles.append(Vector2(body.position.x,body.position.z))
+	obstacles.append(Vector2(morning.baxter.position.x,morning.baxter.position.z))
+	var ghost = get_parent().get_parent().construction.ghost
+	if ghost.is_visible_in_tree():
+		obstacles.append(Vector2(ghost.global_position.x,ghost.global_position.z))
+	var actors := {"bramble":bramble,"clem":clem,"mayor":morning.mayor}
+	for id: String in actors:
+		var pose := Nights.Schedule.pose(id,town,clock)
+		var at := Nights.Schedule.avoid(pose,obstacles,_blocked.get(id,0.0))
+		_blocked[id] = _blocked.get(id,0.0)+delta if at!=pose.pos else 0.0
+		if at!=pose.pos:
+			actors[id].position = Home.point([at.x,at.y])
+		if pose.hello!="" and _greeted.get(id,"")!=pose.hello:
+			var names := Nights.Schedule.NAMES
+			_say(id,"[LINE NEEDED: %s greets %s by name]"%[names[id],names[pose.hello]])
+		_greeted[id] = pose.hello
+
 func _nightly(state: Dictionary, clock: float) -> void:
 	if not state.town.welcomed or arriving:
 		return
@@ -729,9 +799,15 @@ func _nightly(state: Dictionary, clock: float) -> void:
 			actor.set_pose(clock)
 
 func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
-	# Dusk until the lanterns, then night; after the Mayor's morning, the full day/night cycle.
 	var target: Dictionary
-	if state.get("town",{}).get("welcomed",false):
+	var phase := Days.block(state.town,clock)
+	if phase in Days.CLOCK:
+		target = SkyDriver.look(Days.CLOCK[phase])
+	elif phase=="night":
+		target = SkyDriver.night_look(clock)
+	elif phase=="dusk":
+		target = SkyDriver.dusk_look()
+	elif state.get("town",{}).get("welcomed",false):
 		target = SkyDriver.look(clock-float(state.town.start))
 	elif last_stage >= 3:
 		target = SkyDriver.night_look(clock)
@@ -750,7 +826,9 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	ambience.level_db = -12.0 - 19.0 * NetTransport.stag.quiet
 	ambience.set_night(float(sky.current.get("night",0.0)))
 	var day_t := -1.0
-	if state.get("town",{}).get("welcomed",false):
+	if phase in Days.CLOCK:
+		day_t = fposmod(clock,day_music.DAY)
+	elif phase=="timed" and state.get("town",{}).get("welcomed",false):
 		var since := fposmod(clock-float(state.town.start),SkyDriver.CYCLE)
 		day_t = since if since < day_music.DAY else -1.0
 	var in_woods := me != null and Woods.Areas.inside(at)

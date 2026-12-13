@@ -1,4 +1,5 @@
 extends Node3D
+const Opening = preload("res://world/evening/opening.gd")
 const Town = preload("res://world/evening/village_morning.gd")
 const Fit = preload("res://art/meshy/meshy_model.gd")
 const Posts = preload("res://world/evening/evening_props.gd")
@@ -72,7 +73,7 @@ func _sign(lot: Dictionary) -> void:
 	signpost.rotation.y = atan2(inward.x,inward.y)
 	Posts.box(signpost,Vector3(0,.52,-.09),Vector3(.12,1.04,.12),"745637")
 	Posts.box(signpost,Vector3.UP*1.0,Vector3(1.43,.59,.09),"79603c")
-	_label(signpost,"Coming soon!",Vector3(0,.93,.052),.0039)
+	_label(signpost,lot.name,Vector3(0,.93,.052),.0039)
 	var ink := "dcc795"
 	var lines: Array = []
 	match lot.doodle:
@@ -84,7 +85,7 @@ func _sign(lot: Dictionary) -> void:
 		Posts.beam(signpost,Vector3(lines[i-1][0],1.15+lines[i-1][1],.058),Vector3(lines[i][0],1.15+lines[i][1],.058),.019,ink)
 
 func refresh(town: Dictionary,world,show_hearth: bool) -> void:
-	var key := JSON.stringify([town.claims,town.stones,show_hearth,world.changes.size()])
+	var key := JSON.stringify([Opening.chapter(town),town.get("band_frame",false),town.claims,town.stones,show_hearth,world.changes.size()])
 	if key == _stamp:
 		return
 	_stamp = key
@@ -95,8 +96,9 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	add_child(_canvas)
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_border(Town.rect(Town.catalog.center),true)
-	for lot: Dictionary in Town.catalog.lots:
+	for lot: Dictionary in Opening.lots(town):
+		if lot.id=="band_house" and town.get("band_frame",false):
+			continue
 		_border(Town.rect(lot.rect),false)
 		_sign(lot)
 	var claimed := {}

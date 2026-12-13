@@ -225,7 +225,21 @@ func _show_page(feel: bool) -> void:
 	_tab_moves.disabled = not feel
 
 
+func _story_jump(day: int) -> void:
+	NetTransport.Days.shortcut(NetTransport,"jump",day+1)
+
 func _build_feel() -> void:
+	_heading(_feel_page,"Story days · host")
+	var story := HBoxContainer.new()
+	_feel_page.add_child(story)
+	for pair in [["Finish mission","finish"],["Dusk","dusk"],["Morning","morning"]]:
+		_button(story,pair[0],NetTransport.Days.shortcut.bind(NetTransport,pair[1]))
+	var jump := MenuButton.new()
+	jump.text = "Jump to chapter"
+	for day in range(1, NetTransport.Days.chapters.size()+2):
+		jump.get_popup().add_item(str(day))
+	jump.get_popup().index_pressed.connect(_story_jump)
+	_feel_page.add_child(jump)
 	for section in SECTIONS:
 		_heading(_feel_page, section[0])
 		for spec in section[1]:

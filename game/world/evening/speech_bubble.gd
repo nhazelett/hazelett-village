@@ -11,6 +11,8 @@ var tail := Polygon2D.new()
 func _ready() -> void:
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	no_depth_test = true
+	# Draw the card after player names, even when the speaker stands behind them.
+	render_priority = 1
 	pixel_size = .0036
 	visibility_range_end = 16.0
 	surface.transparent_bg = true
