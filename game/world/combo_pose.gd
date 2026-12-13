@@ -91,6 +91,8 @@ var pause_left := 0.0 # hit-stop: hold the pose this many seconds
 # Only the local player arms this marker. The render tick can get ahead of
 # physics. Hold the contact pose until due_hits reports a hit or a miss.
 var pending_contact := INF
+# Last live light sample, shared with the trail after all bone modifiers run.
+var light_frame := -1.0
 
 
 static func keys() -> Array:
@@ -269,6 +271,7 @@ func track_focus(world_y: float, delta: float) -> void:
 
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
+	light_frame = -1.0
 	pending_contact = INF
 	_lowering = false
 	_guard_anchor.clear()
@@ -317,6 +320,7 @@ func lower_guard() -> void:
 
 
 func stop() -> void:
+	light_frame = -1.0
 	pending_contact = INF
 	_light_feet.reset()
 	_guard_anchor.clear()
@@ -371,6 +375,7 @@ func apply(pose: Dictionary) -> void:
 	# Character space -> skeleton space (rotation only).
 	var rig := space.global_transform.affine_inverse() * sk.global_transform
 	var light := pose.has("light_index")
+	light_frame = float(pose.motion_frame) if light and float(pose.phase) < 1.6 else -1.0
 	if light and is_instance_valid(model):
 		# Solve in the unturned model frame. The previous spin must not
 		# cancel this frame's rotation when we set model.transform below.

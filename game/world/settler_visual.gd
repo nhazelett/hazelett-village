@@ -383,6 +383,10 @@ static func tool_mesh(spec: Dictionary, fist: SwordHand = null) -> Node3D:
 	model.scale = Vector3.ONE * s
 	model.position = -grip * s
 	if fist:
+		# Follow the equipped mesh, including assembled blades whose bounding
+		# boxes contain unused vertices from their source tiers.
+		var tip: float = box.end[axis] if head > 0 else box.position[axis]
+		fist.blade_span = absf(float(model.get_meta("tip_y", tip)) - grip[axis]) * s
 		fist.equip(holder, model, grip)
 	return holder
 

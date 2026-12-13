@@ -84,6 +84,7 @@ var _elapsed := 0.0
 var _clearance_probe: PhysicsShapeQueryParameters3D
 var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
 var _bodies: Dictionary = {}
+var stag := preload("res://wonders/whisperwood_stag.gd").new()
 var whales := preload("res://wonders/sky_whales.gd").new()
 var memories := preload("res://memories/smoke_session.gd").new()
 
@@ -95,6 +96,9 @@ func _ready() -> void:
 	whales.name = "SkyWhales"
 	whales.net = self
 	add_child(whales)
+	stag.name = "WhisperwoodStag"
+	stag.net = self
+	add_child(stag)
 	combat.name = "Combat"
 	combat.net = self
 	add_child(combat)
@@ -324,6 +328,7 @@ func _start_host() -> void:
 	var slot := _online_slot(key, _slot) if online else _slot
 	memories.start(world)
 	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
+	stag.restore()
 	_send_farm(SERVER)
 	hosted.emit()
 	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
@@ -545,12 +550,13 @@ func register_player(slot: int, display_name: String, preferred := 0, appearance
 	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name, preferred, appearance)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(false), evening.data,welcome_active(),Build.Ground.pins,_cards)
 	_send_farm(sender)
 	combat.sync_peer(sender)
 	critters.sync_peer(sender)
 	memories.sync_peer(sender)
 	whales.sync_peer(sender)
+	stag.sync_peer(sender)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -806,8 +812,8 @@ func _safe_start(p: Vector3, embedded := false) -> Vector3:
 func apply_hit(target_peer: int, amount: float, source_id: String, kind: String) -> bool:
 	return combat.apply_hit(target_peer,amount,source_id,kind)
 
-func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String) -> bool:
-	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind)
+func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String, light := 0) -> bool:
+	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind,light)
 
 func parry_window(critter_id: String) -> bool:
 	return state == State.HOST and critters.parry_window(critter_id)
@@ -1308,6 +1314,7 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	stag.reset()
 	whales.reset()
 	memories.reset()
 	combat.reset()
@@ -1390,6 +1397,16 @@ func road_permit(plan: Dictionary) -> bool:
 		return lantern_snap(plan.piece,at).is_equal_approx(at)
 	return plan.piece == "lantern" and int(evening.data.index) >= 3 and Evening.Home.marker_index(
 		at, evening.road(), Evening.chain.marker_radius) >= 0
+
+# A test showing must leave both natural windows and other previews free.
+func can_preview_wonder() -> bool:
+	if state != State.HOST or not evening or not Preferences.testing_enabled() or whales.watching:
+		return false
+	if whales.elapsed() >= 0.0 or stag.elapsed() >= 0.0:
+		return false
+	var clock := evening_time()
+	return whales.room_for_preview(evening.data.town, clock) and stag.room_for_preview(evening.data.town, clock)
+
 
 func evening_time() -> float:
 	return gathering.play_seconds if state == State.HOST else Time.get_ticks_msec()/1000.0 + _clock_offset

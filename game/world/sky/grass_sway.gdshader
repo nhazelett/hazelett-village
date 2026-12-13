@@ -1,5 +1,5 @@
 shader_type spatial;
-// Grass tufts lean and ripple in a gentle breeze (A9). Same flat vertex colors as before.
+// Grass tufts lean and ripple in a gentle breeze (A9). Broad leaves, flowers and ferns.
 
 uniform vec4 wood_bounds;
 uniform float wood_edge = 10.0;
@@ -22,6 +22,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = to_linear(COLOR.rgb * mix(vec3(1.0), vec3(.52,.75,.94), shade));
+	ALBEDO = to_linear(max(COLOR.rgb,vec3(.32,.33,.21)) * mix(vec3(1.0), vec3(.52,.75,.94), shade));
+	NORMAL = normalize(mix(NORMAL, VIEW_MATRIX[1].xyz, .72));
 	ROUGHNESS = 1.0;
 }

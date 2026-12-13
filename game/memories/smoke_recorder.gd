@@ -8,6 +8,7 @@ const MAX_FRAMES := 1300 # 1,201 at 20 Hz, plus headroom for timing jitter.
 const MAX_EVENTS := 512
 const MAX_PENDING := 8
 const MAX_PEOPLE := 64 # Includes guests who left before the end of the clip.
+const StagPath = preload("res://wonders/stag_path.gd")
 
 
 class Ring:
@@ -72,7 +73,7 @@ func sample(now: float, poses: Dictionary, people: Dictionary) -> void:
 static func _world_target(verb: String, target: String) -> String:
 	match verb:
 		"wonder_witnessed":
-			if target == "sky_whales":
+			if target in ["sky_whales", "glowing_deer"]:
 				return target
 		"hearth_song":
 			if target == "two_old_friends":
@@ -106,6 +107,13 @@ func event(now: float, row: Dictionary) -> void:
 		if not row.get("details", {}).has("flight_time"):
 			return
 		extra.flight_time = row.details.flight_time
+	if row.verb == "wonder_witnessed" and row.target == "glowing_deer":
+		var visit: Dictionary = row.get("details", {})
+		if not StagPath.valid_event(visit):
+			return
+		# Store the path and gesture only. The cast alias identifies the guest.
+		extra = {"home":visit.home.duplicate(), "axis":visit.axis.duplicate(),
+			"bow":visit.bow, "visit_time":visit.visit_time}
 	var entry := [now, row.get("actor", ""), row.verb, _world_target(row.verb, row.get("target", "")), row.pos.duplicate(), extra]
 	_events.push(entry)
 	for pending: Dictionary in _pending.values():
@@ -171,7 +179,7 @@ static func _clip(pending: Dictionary, now: float) -> Dictionary:
 		events.append({
 			"t":row[0] - start, "actor":aliases.get(row[1], ""), "verb":row[2],
 			"target":row[3], "pos":row[4].duplicate()
-		}.merged(row[5]))
+		}.merged(row[5].duplicate(true)))
 	return {
 		"id":pending.id, "title":pending.title, "moment":moment, "duration":duration,
 		"focus":pending.focus.duplicate(), "people":people.duplicate(true),

@@ -741,6 +741,7 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	var at := me.global_position if me else Vector3.ZERO
 	Woods.shade(target,at,sky.clear_fog_begin)
 	sky.apply(target,delta,clock)
+	ambience.level_db = -12.0 - 19.0 * NetTransport.stag.quiet
 	ambience.set_night(float(sky.current.get("night",0.0)))
 	var day_t := -1.0
 	if state.get("town",{}).get("welcomed",false):
@@ -749,7 +750,7 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	var in_woods := me != null and Woods.Areas.inside(at)
 	var focused: bool = talk.active or (morning != null and morning.watching)
 	var flight := NetTransport.whales.elapsed()
-	focused = focused or (flight >= 0.0 and flight < 81.0) or NetTransport.whales.watching
+	focused = focused or NetTransport.stag.quiet > 0.03 or (flight >= 0.0 and flight < 81.0) or NetTransport.whales.watching
 	day_music.update(day_t,float(sky.current.get("night",0.0)),in_woods,focused,delta)
 	life.update(at,float(sky.current.get("night",0.0)))
 

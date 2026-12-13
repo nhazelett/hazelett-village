@@ -19,6 +19,7 @@ func blocked(record: Dictionary) -> bool:
 var sites := {} # Stable ID -> kind and damage, or kind and regrow_at (play seconds).
 var stockpile := {"wood":0, "stone":0}
 var play_seconds := 0.0
+var stag_visit := {} # Optional host save, not part of the guest harvest snapshot.
 var regrow_seconds := 1200.0
 var pickup_respawn_seconds := 600.0
 var _ready_at := {} # One cooldown per actor across both tools and all targets.
@@ -123,8 +124,11 @@ func apply_event(event: Dictionary, now_ms := -1) -> void:
 		stockpile[details.material] = int(details.total)
 
 
-func snapshot() -> Dictionary:
-	return {"farm":farm.snapshot(),"sites":sites.duplicate(true), "stockpile":stockpile.duplicate(), "play_seconds":play_seconds}
+func snapshot(include_private := true) -> Dictionary:
+	var data := {"farm":farm.snapshot(),"sites":sites.duplicate(true), "stockpile":stockpile.duplicate(), "play_seconds":play_seconds}
+	if include_private and not stag_visit.is_empty():
+		data.stag_visit = stag_visit.duplicate(true)
+	return data
 
 
 static func _count(value: Variant) -> bool:
@@ -133,6 +137,8 @@ static func _count(value: Variant) -> bool:
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary or not Registry._number(data.get("play_seconds")) or data.play_seconds < 0:
+		return false
+	if data.has("stag_visit") and not preload("res://wonders/stag_path.gd").valid_save(data.stag_visit):
 		return false
 	if data.has("farm") and not Farm.valid(data.farm):
 		return false
@@ -164,3 +170,4 @@ func restore(data: Dictionary) -> void:
 	if data.stockpile.has("food"):
 		stockpile.food = int(data.stockpile.food)
 	play_seconds = data.play_seconds
+	stag_visit = data.get("stag_visit", {}).duplicate(true)
