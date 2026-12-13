@@ -12,12 +12,13 @@ def label_width(still):
     with Image.open(still) as image:
         assert image.size == (960, 540)
         # The local player is centred when the cabin wall pulls the camera in.
-        # Count columns with at least two pixels of black type outline.
-        box = image.crop((294, 60, 660, 182)).convert("L")
+        # Exclude the shaded Food counter at top left. A name wider than the
+        # central 260 columns already fails, so a clipped width is sufficient.
+        box = image.crop((350, 90, 610, 150)).convert("L")
         ink = [x for x in range(box.width)
                if sum(box.getpixel((x, y)) < 26 for y in range(box.height)) >= 2]
         width = max(ink) - min(ink) + 1
-        print(still, "label width", width, flush=True)
+        print(still, "name outline span inside centre crop", width, flush=True)
         return width
 
 
