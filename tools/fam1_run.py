@@ -256,5 +256,9 @@ if __name__=="__main__":
             errors.extend(l for l in content.splitlines() if "ERROR:" in l)
         print("FAM findings",bugs,errors[:8])
     assert len(report)==26 and not errors,errors
+    for clip in sorted(out.glob("*.mp4")):
+        duration = float(subprocess.check_output(["ffprobe","-v","error","-show_entries",
+                         "format=duration","-of","csv=p=0",str(clip)]))
+        assert duration>=1.8, (clip,duration)
     assert not bugs, bugs
     assert len(list(out.glob("*.mp4")))==26 and len(list(out.glob("*.jpg")))==26

@@ -193,7 +193,18 @@ func _process(_delta: float) -> void:
 		"help":
 			NetTransport.converse(cmd.get("task",status.near),cmd.get("request",""))
 		"quit":
-			NetTransport.leave()
+			# The observer used to tear down the tree in the very frame
+			# that leave queued player nodes for deletion. Drain those
+			# frees and the audio mix before ending this test process.
+			game._quitting = true
+			game.hint.persist()
+			await game._leave()
+			for kind in ["AudioStreamPlayer","AudioStreamPlayer3D","AudioStreamPlayer2D"]:
+				for audio in get_tree().root.find_children("*",kind,true,false):
+					audio.stop()
+					audio.stream = null
+			for tick in 12:
+				await get_tree().process_frame
 			get_tree().quit()
 			return
 	seen = int(cmd.serial)
