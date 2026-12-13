@@ -40,8 +40,7 @@ func test_every_hammer_move_has_rules_a_swing_and_tiers_exist() -> void:
 			assert_eq(timing.beats.filter(func(b): return b.hit).size(), 1, name + " lands once")
 			# The swing's contact matches the hit moment.
 			var contact := float(Feel.get_value("swings", str(stats.swing)).contact) * float(stats.seconds)
-			if not stats.has("lunge") and name != "Hammer charge swing":
-				assert_almost_eq(contact, float(stats.hits[0]), 0.03, name + " hits when the hammer lands")
+			assert_almost_eq(contact, float(stats.hits[0]), 0.00001, name + " hits when the hammer lands")
 	var tiers: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/hammers.json")).tiers
 	assert_eq(tiers.size(), 12)
 	for tier: Dictionary in tiers:
@@ -179,3 +178,202 @@ func test_two_switches_to_the_hammer_and_swings_with_both_hands() -> void:
 	Preferences.values.testing_unlocked = testing
 	for a in ["gather_click", "block", "weapon_hammer", "weapon_sword"]:
 		Input.action_release(a)
+
+
+const Builds = preload("res://ui/porch/builds.gd")
+const MOVES := ["Hammer sweep","Hammer backhand","Hammer overhead","Hammer ground slam",
+	"Hammer uppercut","Hammer brace","Hammer leaping slam","Hammer charge swing"]
+# Enclose the starter's head, then check clearance against the body in
+# tool-local coordinates. Hands are checked separately at both sockets.
+const HEAD := AABB(Vector3(-.205,.90,-.088),Vector3(.41,.271,.176))
+const BODY := {"Head":.18,"Neck":.12,"UpperChest":.22,"Chest":.23,"Spine":.24,"Hips":.23,
+	"LeftLowerLeg":.11,"RightLowerLeg":.11,"LeftUpperArm":.10,"RightUpperArm":.10,
+	"LeftLowerArm":.085,"RightLowerArm":.085,"LeftFoot":.12,"RightFoot":.12}
+
+
+func _clearance(sk: Skeleton3D, to_tool: Transform3D) -> float:
+	var smallest := INF
+	for bone: String in BODY:
+		var joint := sk.get_bone_global_pose(sk.find_bone(bone))
+		var point := to_tool * joint.origin
+		var closest := point.clamp(HEAD.position,HEAD.end)
+		smallest = minf(smallest,point.distance_to(closest) - float(BODY[bone]))
+	return smallest
+
+
+func _geometry(visual, move: String) -> Dictionary:
+	var swing = visual.swing
+	var sk: Skeleton3D = swing.get_skeleton()
+	var stats := SwordPlay.stats(move)
+	var duration := float(stats.get("seconds",.2))
+	visual.play_weapon_swing(stats.swing,duration)
+	swing.freeze(999.0)
+	var hit := float(stats.hits[0]) if stats.has("hits") else .08
+	var error := 0.0
+	var depth := INF
+	var clearance := INF
+	var floor_at_hit := INF
+	var planted := 0.0
+	var max_turn := 0.0
+	var last := Transform3D.IDENTITY
+	var sample_count := ceili(duration*60.0)
+	var holder: Node3D = swing.tool
+	for frame in sample_count+1:
+		swing.time = hit if frame == sample_count else frame*STEP
+		sk.reset_bone_poses()
+		visual.adapt.apply()
+		swing.hammer.pose(swing,sk)
+		var to_tool: Transform3D = holder.global_transform.affine_inverse()*sk.global_transform
+		for side in ["Left","Right"]:
+			var hand := sk.get_bone_global_pose(sk.find_bone(side+"Hand"))
+			var socket: Transform3D = visual.sword_hand.socket if side=="Right" else visual.sword_hand.left_socket
+			var target := Vector3.UP*float(swing.hammer.span) if side=="Right" else Vector3.ZERO
+			error = maxf(error,(to_tool*hand*socket.origin).distance_to(target))
+		var y := INF
+		for vertex in swing.hammer.head_points:
+			y = minf(y,(holder.transform*Vector3(vertex)).y)
+		depth = minf(depth,y)
+		clearance = minf(clearance,_clearance(sk,to_tool))
+		planted = maxf(planted,swing.foot_error)
+		if frame == sample_count:
+			floor_at_hit = y
+		elif frame > 0:
+			max_turn = maxf(max_turn,rad_to_deg(last.basis.get_rotation_quaternion().angle_to(holder.basis.get_rotation_quaternion())))
+		last = holder.transform
+	swing.stop()
+	swing.active = false
+	return {"error":error,"floor":depth,"body":clearance,"plant":planted,"contact":floor_at_hit,"turn":max_turn}
+
+
+func test_eight_creator_builds_at_60_hz() -> void:
+	var body := _body()
+	body.set_physics_process(false)
+	body.position.y = .9
+	var visual = body.get_node("Settler")
+	visual.arm(60.0,"hammer")
+	for female in [false,true]:
+		for index in Builds.LABELS.size():
+			visual.set_shape(Builds.frames(female)[index])
+			for move: String in MOVES:
+				var data := _geometry(visual,move)
+				var label := "%s %s %s" % ["F" if female else "M",Builds.LABELS[index],move]
+				print("A28 ",label," ",data)
+				assert_lt(float(data.plant),.001,label+" planted boots")
+				assert_lt(float(data.error),.001,label+" both palms")
+				assert_gte(float(data.floor),-.001,label+" above ground")
+				assert_gt(float(data.body),0.0,label+" clear of body")
+				if move.ends_with("slam"):
+					assert_almost_eq(float(data.contact),0.0,.001,label+" stops at floor")
+				assert_null(visual._shield,label)
+
+
+func test_attack_queue_preserves_the_finish_without_delaying_defence() -> void:
+	var s := SwordPlay.new()
+	s.equip("hammer")
+	s.begin("Hammer sweep",0.0)
+	var contact := float(s.combo.beats[0].at)
+	assert_eq(_click(s,.12),"")
+	assert_true(s.can_cancel(contact+.06),"a dodge is still available")
+	assert_eq(s.tick(contact+.06),"","queued attack waits for follow-through")
+	assert_eq(s.tick(contact+.151),"Hammer backhand")
+	assert_lt(SwordPlay.impact_pause("Hammer sweep"),.04)
+	assert_almost_eq(SwordPlay.impact_pause("Hammer ground slam"),.10,.001)
+
+
+func test_sweep_carries_the_next_windup_on_the_far_side() -> void:
+	var motion := preload("res://world/hammer_motion.gd").new()
+	motion.begin("hammer_sweep",1.05,.56,{})
+	var hit := motion.sample(.56)
+	var exit_pose := motion.sample(.70)
+	assert_gt(float(hit.hip),float(hit.turn))
+	assert_gt(float(exit_pose.turn),80.0)
+	assert_gt(float(exit_pose.yaw),120.0)
+	assert_gt(float(exit_pose.x),float(hit.x))
+	assert_almost_eq(float(exit_pose.right),1.0,.001)
+	motion.begin("hammer_backhand",1.0,.52,exit_pose)
+	for tick in 16:
+		var pose := motion.sample(tick*STEP)
+		assert_gt(float(pose.yaw),115.0,"stay on far side until reverse")
+		assert_gt(float(pose.turn),60.0,"no reset through ready")
+		assert_almost_eq(float(pose.left),1.0,.001)
+	motion.begin("hammer_overhead",1.15,.62,{})
+	var finish := motion.sample(.73)
+	assert_gt(float(finish.bend),50.0)
+	assert_gt(float(finish.drop),33.0)
+	assert_lt(float(finish.pitch),-22.0)
+
+
+func test_brace_settles_on_fifth_tick_and_stays_there() -> void:
+	var body := _body()
+	var visual = body.get_node("Settler")
+	var swing = visual.swing
+	body.set_physics_process(false)
+	visual.arm(15.0,"hammer")
+	visual.play_weapon_swing("hammer_brace",.2,.5)
+	var sk: Skeleton3D = swing.get_skeleton()
+	var held := Transform3D.IDENTITY
+	for i in 33:
+		swing.time = i*STEP
+		sk.reset_bone_poses()
+		visual.adapt.apply()
+		swing.hammer.pose(swing,sk)
+		if i == 5:
+			held = swing.tool.transform
+			assert_eq(swing.hammer.last.phase,1.0)
+			assert_lt(absf(held.basis.y.y),.4,"haft crosses the torso")
+		elif i > 5:
+			assert_true(held.is_equal_approx(swing.tool.transform),"no guard drift at tick %d" % i)
+	assert_null(visual._shield)
+
+
+func test_hammer_travel_is_independent_of_render_frames() -> void:
+	var actor := _body()
+	actor.set_physics_process(false)
+	var visual = actor.get_node("Settler")
+	var swing = visual.swing
+	actor.sword.equip("hammer")
+	actor.orbit.yaw = 0.0
+	for fps in [30,60,120]:
+		actor.position = Vector3(0,.9,0)
+		actor._clock = 0.
+		actor._start_move(actor.sword.begin("Hammer leaping slam",0.0),Vector3.ZERO)
+		for tick in 52:
+			actor._clock = tick*STEP
+			actor._walk_travel(STEP)
+			actor.position += actor.velocity*STEP
+			var draws := 2 if fps==120 else (1 if fps==60 or tick%2==0 else 0)
+			for draw in draws:
+				var sk: Skeleton3D = swing.get_skeleton()
+				sk.reset_bone_poses()
+				visual.adapt.apply()
+				swing._process_modification_with_delta(1.0/fps)
+			assert_almost_eq(float(swing.time),tick*STEP,.00001,"render does not advance the clock")
+		assert_almost_eq(actor.position.z,-3.0,.001,"same leap at %d fps" % fps)
+		actor.sword.cancel(actor._clock)
+		visual.end_move()
+
+
+func test_brace_survives_hit_stop_and_walking_until_release() -> void:
+	var actor := _body()
+	var visual = actor.get_node("Settler")
+	actor.sword.equip("hammer")
+	visual.arm(5.0,"hammer")
+	await _frames(3)
+	Input.action_press("block")
+	await _frames(2)
+	visual.hit_stop(.14)
+	await _frames(4)
+	assert_gte(float(visual.swing.time),.08,"even an early parry reaches brace within 0.1 s")
+	Input.action_press("walk_back")
+	var lowest := INF
+	var held := true
+	for frame in 48:
+		await get_tree().physics_frame
+		lowest = minf(lowest,visual.swing.time)
+		held = held and visual.swing.kind == "hammer_brace" and visual.swing.swinging()
+	Input.action_release("walk_back")
+	Input.action_release("block")
+	assert_true(held,"walking does not cancel the brace")
+	assert_gte(lowest,.08,"a held guard never winds up again")
+	await _frames(2)
+	assert_false(visual.swing.swinging(),"release ends the brace")

@@ -1,0 +1,87 @@
+name: Firefly migration
+on:
+  pull_request:
+    paths:
+      - 'game/wonders/firefly*'
+      - 'tests/network/firefly*'
+      - 'tests/test_firefly_migration.gd'
+      - 'tools/verify_fireflies.py'
+      - '.github/workflows/firefly-migration.yml'
+permissions:
+  contents: read
+jobs:
+  visit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Import the models and capture scene
+        run: |
+          mkdir -p proof game/tests/network "$RUNNER_TEMP/footage"
+          cp tests/network/{homestead_family.*,seed_mayor.*,smoke_probe.gd,firefly*} game/tests/network/
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import >proof/import.log 2>&1
+          if grep -E '^\s*(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
+      - name: Observe a guest's encounter on four peers and reload the village
+        run: |
+          python3 tools/verify_fireflies.py --output "$RUNNER_TEMP/firefly" 2>&1 | tee proof/family.log
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Watch from the player camera and replay the guest's memory
+        id: camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/firefly/profile"
+          timeout 1250 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --rendering-method gl_compatibility \
+            --windowed --resolution 1280x720 --fixed-fps 24 --write-movie "$RUNNER_TEMP/footage/view.png" \
+            --path game res://tests/network/firefly_capture.tscn -- --instance=1 --session=arrival 2>&1 | tee proof/camera.log
+          grep -q FIREFLY_CAPTURE_OK proof/camera.log
+          if grep -Eq '^\s*(SHADER ERROR|SCRIPT ERROR|ERROR):' proof/camera.log; then exit 1; fi
+      - name: Join the two camera takes with the game's stereo mix
+        if: ${{ !cancelled() && steps.camera.outcome != 'skipped' }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess
+          footage = pathlib.Path(os.environ["RUNNER_TEMP"]) / "footage"
+          log = pathlib.Path("proof/camera.log").read_text()
+          marks = dict(re.findall(r"^FOOTAGE (\w+) (\d+) ", log, re.M))
+          args = ["ffmpeg", "-v", "error", "-framerate", "24", "-pattern_type", "glob", "-i", str(footage / "*.png")]
+          waves = list(footage.glob("*.wav"))
+          if waves:
+              args += ["-i", str(waves[0])]
+          # Leave incomplete footage uncut for diagnosis when a check fails.
+          if "FIREFLY_CAPTURE_OK" in log:
+              assert len(waves) == 1, "Missing game audio"
+              cuts = []
+              for label in ("live", "album"):
+                  start, end = int(marks[label]), int(marks[label + "_end"])
+                  fade = (end - start) / 24 - .35
+                  cuts.extend([
+                      f"[0:v]trim=start_frame={start}:end_frame={end},setpts=PTS-STARTPTS,"
+                      f"fade=in:0:7,fade=t=out:st={fade}:d=0.35[v{label}]",
+                      f"[1:a]atrim=start={start/24}:end={end/24},asetpts=PTS-STARTPTS,"
+                      f"afade=t=in:d=0.24,afade=t=out:st={fade}:d=0.35[a{label}]"
+                  ])
+              cuts.append("[vlive][alive][valbum][aalbum]concat=n=2:v=1:a=1[v][a]")
+              args += ["-filter_complex", ";".join(cuts), "-map", "[v]", "-map", "[a]"]
+          subprocess.run(args + ["-c:v", "libx264", "-r", "24", "-crf", "15", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                                "-c:a", "aac", "-b:a", "224k", "-movflags", "+faststart", "proof/Firefly-Migration.mp4"],
+                         check=True)
+          PY
+      - name: Inspect family logs on failure
+        if: failure()
+        run: |
+          find "$RUNNER_TEMP/firefly" -name '*.log' -print -exec tail -n 22 {} \; || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Firefly-Migration
+          path: proof

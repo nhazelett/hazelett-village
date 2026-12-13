@@ -9,6 +9,7 @@ const MAX_CARD := 8192
 const MAX_PACKED := 2 * 1024 * 1024
 const MAX_RAW := 8 * 1024 * 1024
 const Moments = preload("res://memories/smoke_moments.gd")
+const FireflyPath = preload("res://wonders/firefly_path.gd")
 const StagPath = preload("res://wonders/stag_path.gd")
 # Retain readable clips made by early builds, without generating new ones.
 const EARLY_IDS := ["embers", "cabin", "garden", "road"]
@@ -149,6 +150,9 @@ static func _valid(clip: Dictionary) -> bool:
 	for event in clip.events:
 		if not event is Dictionary or not _time(event.get("t")) or not _coords(event.get("pos")) or not event.get("verb") is String or not event.get("actor") is String or not event.get("target") is String:
 			return false
+		if event.verb == "wonder_witnessed" and event.target == "firefly_swarm":
+			if not FireflyPath.valid_time(event.get("migration_time")):
+				return false
 		if event.verb == "wonder_witnessed" and event.target == "sky_whales":
 			var flight: Variant = event.get("flight_time")
 			if not (flight is float or flight is int) or not is_finite(flight) or flight < 0.0 or flight >= 90.0:

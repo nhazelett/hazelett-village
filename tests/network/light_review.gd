@@ -2,6 +2,8 @@ extends Node3D
 ## Isolated four-click capture. Run with --fixed-fps 60 and a fresh profile.
 ## HV_LIGHT_OUT is required. HV_LIGHT_VIEW = game, side, night, or hand.
 ## HV_LIGHT_TIMING = A (saved) or B (spaced). No UI or speed changes.
+## HV_LIGHT_GUARD optionally continues into the first swipe at 60 fps.
+const ShieldImpact = preload("res://world/shield_impact.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
 const Player = preload("res://world/player.tscn")
 const Ground = preload("res://world/ground.gd")
@@ -118,7 +120,13 @@ func _set_camera(start: Vector3, target: Vector3) -> void:
 	lens.near = 0.02
 	add_child(lens)
 	lens.make_current()
-	if view == "hand":
+	if view in ["front", "rear"]:
+		var mid := start.lerp(target + Vector3.UP * 0.98, 0.29)
+		lens.fov = 35
+		var offset := Vector3(-2.98, 0.96, -2.86) if view == "front" else Vector3(0.40, 1.10, 3.36)
+		lens.global_position = mid + offset
+		lens.look_at(mid + Vector3(-0.19, 0.0, 0.0))
+	elif view == "hand":
 		lens.fov = 33
 		var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
 		var hand := rig.find_bone("RightHand")
@@ -145,6 +153,25 @@ func _run() -> void:
 	var creatures := NetTransport.critters
 	var brain := creatures.brains[FOE]
 	var enemy := creatures.views[FOE]
+	var expected := OS.get_environment("HV_LIGHT_GUARD")
+	var outcomes := []
+	var impact_frames := 0
+	var outside := 0.0
+	var wrist_left := 0.0
+	var turn := 0.0
+	var settled := 0.0
+	var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
+	# Skeleton3D restores the original bones after modifiers. Read the two
+	# joints while their final rendered transforms are still live.
+	var joints: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var palm_id := rig.find_bone("LeftHand")
+	var arm_id := rig.find_bone("LeftUpperArm")
+	rig.skeleton_updated.connect(func():
+		joints[0] = rig.global_transform * rig.get_bone_global_pose(palm_id).origin
+		joints[1] = rig.global_transform * rig.get_bone_global_pose(arm_id).origin
+	)
+	var effects := actor.get_node("CombatEffects") as Node
+	NetTransport.combat.guard_event.connect(func(result: String): outcomes.append(result))
 	var bursts := []
 	actor.light_effects.burst_emitted.connect(func(light: int): bursts.append(light))
 	var painted := 0
@@ -160,6 +187,11 @@ func _run() -> void:
 	if frames <= 0:
 		frames = 120
 	for frame in frames:
+		# Same incoming swipe. Hold early to block or tap inside the 0.2 s window.
+		if not expected.is_empty() and frame == (109 if expected == "parried" else 89):
+			Input.action_press("block")
+		if frame == (119 if view == "front" else 144):
+			Input.action_release("block")
 		if frame == FIRST:
 			encounter = true
 			creatures.set_physics_process(true)
@@ -185,6 +217,22 @@ func _run() -> void:
 					" reaction=", enemy.latest_action, " serial=", brain.action_serial,
 					" at=", actor.position, " camera=", get_viewport().get_camera_3d().name)
 			previous_hp = brain.health
+		for child in effects.get_children():
+			if child is ShieldImpact and child._parry == (expected == "parried") and child._mesh.get_surface_count() > 0:
+				impact_frames += 1
+		if expected == "parried" and not outcomes.is_empty() and frame <= 144:
+			var plate := rig.get_node_or_null("ShieldArm/Shield") as Node3D
+			if plate:
+				var hand_at := joints[0]
+				var shoulder := joints[1]
+				var relative: Vector3 = actor.to_local(plate.global_position)
+				outside = maxf(outside, actor.to_local(shoulder).x - relative.x)
+				wrist_left = maxf(wrist_left, -actor.to_local(hand_at).x)
+				turn = maxf(turn, -enemy._visual.rotation.y)
+				if frame in [116, 125, 130, 134, 138, 144]:
+					print("SWEEP ", frame, " shield=", relative, " hand=", actor.to_local(hand_at), " yaw=", enemy._visual.rotation.y)
+				if frame == 144:
+					settled = absf(relative.x)
 		var picture := get_viewport().get_texture().get_image()
 		if picture.save_png(out.path_join("%04d.png" % frame)) != OK:
 			push_error("Failed to write capture frame")
@@ -194,12 +242,27 @@ func _run() -> void:
 			" reactions=", reactions, " grip_m=", drift, " joints=", hand.joint_count(), " player_hp=", NetTransport.combat.local_vitals().health)
 	var quiet: bool = not actor.light_effects.is_processing() and not actor.light_effects._burst.is_processing()
 	print("LIGHT_PAINT contacts=", painted, " bursts=", bursts, " quiet=", quiet)
+	if not expected.is_empty():
+		var clear := true
+		for child in effects.get_children():
+			if child is ShieldImpact:
+				clear = false
+		print("SHIELD_REVIEW expected=", expected, " outcomes=", outcomes, " impact_frames=", impact_frames, " clear=", clear)
+		if outcomes != [expected] or impact_frames == 0 or not clear or NetTransport.combat.local_vitals().health != 100:
+			_finish(false)
+			return
+	if expected == "parried":
+		print("DEFLECTION ", view, " outside_shoulder=", outside, " hand_left=", wrist_left, " foe_yaw=", turn, " finish=", settled)
+		if outside < 0.25 or wrist_left < 0.35 or turn < 0.30 or (view != "front" and settled > 0.18):
+			_finish(false)
+			return
 	_finish(hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15
 			and painted == 4 and bursts == [1, 2, 3, 4] and quiet)
 
 
 func _finish(passed: bool) -> void:
 	encounter = false
+	Input.action_release("block")
 	Input.action_release("gather_click")
 	actor.set_physics_process(false)
 	# The fixture opens only the event log, not a persistent world. Detach

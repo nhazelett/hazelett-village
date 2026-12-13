@@ -148,7 +148,9 @@ func recording() -> bool:
 
 
 func _listen(now: float) -> void:
-	if recording():
+	# Give the little duet its own evening. Do not trigger its flourish
+	# from a testing preview, or record two firsts over the same lights.
+	if recording() or net.migration.elapsed() >= 0.0 or net.migration.phase(net.evening.data.town, now + 16.0) >= 0.0:
 		_listening.listening(now, -1, [])
 		return
 	var town: Dictionary = net.evening.data.town

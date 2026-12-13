@@ -28,13 +28,17 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
-| A28 Hammer moves: make the six hammer swings look heavy and great on the lineup bodies (after A26) | Codex | [A28-hammer-moves.md](tasks/A28-hammer-moves.md) |
+| ST1 The real opening: clear start, story days, schedules (overnight Dec 13, then ST2 chapter 2) | Codex | [ST1-story-days-opening.md](tasks/ST1-story-days-opening.md) |
 | Opening script from the first fade-in: read and revise one scene at a time | Claude with Nick | [Current script and Nick's choices](concepts/hearth-market/opening-readthrough.md) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| A28 Hammer moves: whole-body sweep, backhand, overhead, ground slam, uppercut and two-handed brace, carried past contact | v0.6.35 | #140 |
+| A29 Shield sparks at the rim, gold parry wave, Mossback reaches its target | v0.6.35 | #141 |
+| Firefly Migration: one night in five, streams gather at the Hearth and lift, shared Smoke Memory; testing preview Shift+I | v0.6.35 | #138 |
+| Story script v2 approved: repo copy, bible section, ST1 task | (docs) | #142 |
 | Whisperwood Stag: a quiet dusk encounter after the whales, no marker or reward, first close encounter becomes a shared Smoke Memory, optional kneel (K); testing preview Shift+L | v0.6.34 | #135 |
 | Clem and Bramble listen to each other: Clem's fiddle rests during Bramble's solo, timed lift, natural smiles and corrected blinks | v0.6.34 | #128 |
 | Mayor Hale's stride matches his route, softer turns and idle poses | v0.6.34 | #129 |

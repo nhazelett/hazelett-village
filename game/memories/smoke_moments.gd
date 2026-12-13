@@ -6,7 +6,7 @@ const LISTEN := 8.0
 const WONDERS := {
 	"sky_whales": "Whales above the valley",
 	"glowing_deer": "When the Forest Remembered Us",
-	"firefly_swarm": "A field of fireflies"
+	"firefly_swarm": "The Night the Valley Came Home"
 }
 const TRIGGERS := ["boss_defeated", "critter_killed", "weapon_found", "profession_awarded",
 	"magic_awakened", "wonder_witnessed", "hearth_song"]

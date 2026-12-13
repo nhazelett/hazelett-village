@@ -37,7 +37,9 @@ const OLD_POSES := {
 var focus_y := INF # world height of the visible foe, when locked
 var _guard_anchor := {}
 var _lowering := false
+var _lower_after_sweep := false
 var _raise_time := 0.0
+var _block_age := INF
 
 static var user_path := "user://combos.json"
 const TYPES := ["swing", "heavy", "spell", "dodge"]
@@ -255,7 +257,20 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 			pose.press = pose.cover if move_name=="Shield parry" else 0.
 			if item.has("_return"):
 				var peak := float(beats[0].at)
-				pose.press = smoothstep(0.0, peak, t) if t <= peak else 1.0 - smoothstep(peak, length_of(item), t)
+				# The hips lead, the shield travels through the contact, then
+				# stays open for a beat as the opponent reels.
+				var finish := length_of(item)
+				var release := 1.0 - smoothstep(peak + 0.024, finish, t)
+				var sweep := smoothstep(0.0, peak, t) * release
+				var turn := smoothstep(0.0, peak * 0.82, t) * (1.0 - smoothstep(peak, finish, t))
+				pose.press = sweep
+				pose.sweep = sweep
+				pose.twist += 34.0 * turn
+				pose.head -= 26.0 * turn
+				pose.hip_lead = 7.0 * sin(PI * clampf(t / peak, 0.0, 1.0))
+				pose.sway = 0.053 * turn
+				pose.lean -= 4.0 * turn
+				pose.r_reach -= 18.0 * turn
 	return pose
 
 
@@ -271,6 +286,7 @@ func track_focus(world_y: float, delta: float) -> void:
 
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
+	_lower_after_sweep = false
 	light_frame = -1.0
 	pending_contact = INF
 	_lowering = false
@@ -293,6 +309,8 @@ func play(item: Dictionary, play_speed := 1.0) -> void:
 
 
 func hold(item: Dictionary, at: float) -> void:
+	_lower_after_sweep = false
+	_block_age = INF
 	pending_contact = INF
 	focus_y = INF
 	var returning := combo.has("_return") and playing
@@ -306,6 +324,25 @@ func hold(item: Dictionary, at: float) -> void:
 	playing = false
 	frozen = true
 	active = true
+
+
+func absorb_block() -> void:
+	if frozen and combo.get("name") == "Shield block":
+		_block_age = 0.0
+
+
+## A quick give and a slower return, sampled from the held pose each frame.
+static func block_weight(age: float) -> float:
+	return smoothstep(0.0, 0.055, age) * (1.0 - smoothstep(0.055, 0.24, age))
+
+
+## Let a successful tap finish its arc even after protection ends.
+## A counter, dodge or new guard still replaces this pose immediately.
+func finish_sweep() -> bool:
+	if not playing or not combo.has("_return") or combo.get("name") != "Shield parry":
+		return false
+	_lower_after_sweep = true
+	return true
 
 
 func lower_guard() -> void:
@@ -342,6 +379,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if combo.is_empty() or not (playing or frozen):
 		return
 	if frozen and body_travel and combo.get("name") == "Shield block":
+		_block_age += delta
 		time = minf(float(combo.beats[0].at), time + delta * float(combo.beats[0].at) / maxf(_raise_time, 0.001))
 	if _lowering:
 		time -= delta * maxf(float(combo.beats[0].at), 0.001) / 0.1
@@ -354,9 +392,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		time += delta * speed
 		if time >= length_of(combo):
 			if combo.has("_return"):
+				var lower := _lower_after_sweep
 				var final_pose: Dictionary = combo["_return"]
 				hold({"name": "Shield block", "_raised": true, "beats": [{"at": 0.08, "pose": final_pose}]}, 0.08)
 				apply(sample(combo, time))
+				if lower:
+					lower_guard()
 				return
 			apply(sample(combo, length_of(combo)))
 			stop()
@@ -549,9 +590,37 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 	var wrist := sk.get_bone_global_pose(hand)
 	wrist.basis = Basis(axes.y, -0.54 * weight) * wrist.basis
 	sk.set_bone_global_pose(hand, wrist)
-	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
+	var recoil := block_weight(_block_age) if frozen and _block_age < 0.24 else 0.0
+	if recoil > 0.0:
+		var spine := sk.find_bone("Spine")
+		var back := sk.get_bone_global_pose(spine)
+		back.basis = Basis(axes.x, -0.085 * recoil) * back.basis
+		sk.set_bone_global_pose(spine, back)
+		var left := sk.find_bone("LeftUpperArm")
+		var upper := sk.get_bone_global_pose(left)
+		upper.basis = Basis(axes.x, 0.12 * recoil) * upper.basis
+		sk.set_bone_global_pose(left, upper)
 	var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin
 	var punch := float(pose.get("press",0.))
 	var center := chest + axes * Vector3(.025+.07*punch,.113,.51+.15*punch)
-	var facing := axes * Basis(Vector3.UP,-.15*punch)
+	center -= axes * Vector3(0.0, 0.018, 0.064) * recoil
+	var facing := axes * Basis(Vector3.UP,-.15*punch) * Basis(Vector3.RIGHT,-.16*recoil)
+	if pose.has("sweep"):
+		var sweep := float(pose.sweep)
+		# +X is the settler's left. Turn the face with the forearm, opening
+		# out from the chest on a rising arc rather than extending forward.
+		var arc := sweep * 1.27
+		var lift := 0.085 * sweep + 0.041 * sin(PI * sweep)
+		center = chest + axes * Vector3(0.025 + 0.65 * sin(arc), 0.113 + lift, 0.51 - 0.43 * (1.0 - cos(arc)))
+		facing = axes * Basis(Vector3.UP, arc * 0.90) * Basis(Vector3.RIGHT, -0.14 * sweep)
+		var palm := sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin
+		var grip := center + facing * Vector3(-0.105, 0.065, -0.097)
+		var pole := axes * Vector3(0.9, -0.85, 0.52 - 0.8 * sweep)
+		if sweep > 0.0:
+			var reach := smoothstep(0.0, 0.60, sweep)
+			var elbow := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm")).origin
+			var upper := sk.get_bone_global_pose(sk.find_bone("LeftUpperArm")).origin
+			_two_bone(sk, "LeftUpperArm", "LeftLowerArm", "LeftHand",
+					palm.lerp(grip, reach), (elbow - upper).normalized().lerp(pole, reach))
+	var forearm := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm"))
 	plate.transform = rest.interpolate_with(forearm.affine_inverse()*Transform3D(facing,center),weight)
