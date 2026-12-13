@@ -8,7 +8,7 @@ var phase := OS.get_environment("PHASE")
 func _ready() -> void:
 	run.call_deferred()
 
-func seed() -> void:
+func seed_cabin() -> void:
 	var world := Save.new()
 	assert(world.open_world())
 	world.evening.data.index = 4
@@ -24,7 +24,7 @@ func seed() -> void:
 	for i in layout.size():
 		var part: Array = layout[i]
 		world.object_changes["cabin-%d"%i] = {"op":"add","fields":{"kind":"building","piece":part[0],
-			"pos":[part[1],2.5 if i==5 else 0,part[2]+7],"yaw":part[3],"level":0,"open":false,"builder":"local-1","paid":{"wood":1,"stone":0}}}
+			"pos":[part[1],2.4 if i==5 else 0,part[2]+7],"yaw":part[3]*PI*.5,"level":0,"open":false,"builder":"local-1","paid":{"wood":1,"stone":0}}}
 	assert(world.save("legacy cabin"))
 	world.events.close()
 	assert(DirAccess.copy_absolute(ProjectSettings.globalize_path(Save.DIRECTORY+"/world.json"),path+"/original.json")==OK)
@@ -45,7 +45,7 @@ func shoot(key: String, target: Vector3, distance: float) -> void:
 
 func run() -> void:
 	if phase == "before":
-		seed()
+		seed_cabin()
 	game._host()
 	for frame in 22:
 		await get_tree().process_frame
