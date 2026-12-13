@@ -192,7 +192,9 @@ func _physics_process(delta: float) -> void:
 		direction = direction if _guarding and not attacking else Vector2.ZERO
 		if attacking:
 			heading = Vector3.ZERO
-	if direction != Vector2.ZERO and $Settler.action in [Feel.clip("chop"), Feel.clip("mine")]:
+	# Gathering and the hammer share the two_hand layer. Walking cancels
+	# gathering, but the haft must stay up while moving in guard.
+	if not _guarding and direction != Vector2.ZERO and $Settler.action in [Feel.clip("chop"), Feel.clip("mine")]:
 		$Settler.release_action()
 	var speed := Movement.sprint_speed() if Input.is_action_pressed("run") else Movement.jog_speed()
 	speed *= Movement.surface_speed(position)
@@ -596,11 +598,26 @@ func _light_spacing() -> float:
 ## The body walks the move's travel (forward lunges, leaps, dashes).
 func _walk_travel(delta: float) -> void:
 	if sword.combo.has("swing"):
-		# Hammer: feet planted, except a charge or leap carries you in up to the hit.
-		var lunge := float(SwordPlay.stats(sword.current).get("lunge", 0.0))
-		var first := float(sword.combo.beats[0].at) if not sword.combo.beats.is_empty() else 0.0
-		var going := lunge > 0.0 and first > 0.0 and _clock - sword.started < first
-		var step := Vector3.FORWARD.rotated(Vector3.UP, rotation.y) * (lunge / first if going else 0.0)
+		var swing = $Settler.swing
+		var first := float(sword.combo.beats[0].at)
+		var elapsed := maxf(0.0,_clock-sword.started)
+		# _land pins the beat before hit-stop shifts sword.started forward.
+		if swing and swing.kind == sword.combo.swing:
+			swing.sync_hammer(elapsed,first)
+		var lunge := float(SwordPlay.stats(sword.current).get("lunge",0.0))
+		# A planted step closes the last 30 cm on a locked Mossback.
+		var approach := lock.locked() and str(lock.target.get("species")) == "mossback"
+		if approach and lunge == 0.0:
+			lunge = .30
+		var travel := lunge*smoothstep(.22,.78,elapsed/first)
+		var advance := maxf(0.0,travel-_travel_last.z)
+		_travel_last.z = travel
+		if lock.locked():
+			var gap := lock.target.global_position-global_position
+			gap.y = 0.0
+			var space := 2.30 if approach else _light_spacing()
+			advance = minf(advance,maxf(0.0,gap.length()-space))
+		var step := Vector3.FORWARD.rotated(Vector3.UP,rotation.y)*advance/delta
 		velocity.x = step.x
 		velocity.z = step.z
 		return
@@ -650,6 +667,8 @@ func _land(beat: int) -> void:
 	if $Settler.combo:
 		$Settler.combo.pending_contact = INF
 	var stats := SwordPlay.stats(sword.current)
+	if sword.combo.has("swing") and $Settler.swing:
+		$Settler.swing.time = float(sword.combo.beats[beat].at)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.strike(self, sword.current, beat, _move_serial)
 	if stats.get("spell", false):
@@ -663,7 +682,7 @@ func _land(beat: int) -> void:
 	if reached.is_empty():
 		return
 	var kind := str(stats.get("kind", "light"))
-	var stop := float(SwordPlay.rules().get("hitstop", {}).get(kind, 0.05))
+	var stop := SwordPlay.impact_pause(sword.current)
 	if sword.current in SwordPlay.lights_for("sword"):
 		$Settler.combo.time = float(sword.combo.beats[beat].at)
 	$Settler.hit_stop(stop)

@@ -222,10 +222,27 @@ func _light_choice(now: float, sprinting: bool) -> String:
 
 ## Start now if the current move allows it; otherwise queue it for the
 ## moment it can be cancelled (button presses are never lost mid-swing).
+# A queued attack should finish the outgoing arc. Dodge and guard still
+# have their existing cancel window, independent of the attack queue.
+func _can_chain(now: float) -> bool:
+	if not can_cancel(now):
+		return false
+	if weapon != "hammer" or not busy(now) or combo.has("cancel_after"):
+		return true
+	var follow := float(stats(current).get("follow_through",0.0))
+	return combo.beats.is_empty() or now >= started + float(combo.beats.back().at) + follow
+
+
+static func impact_pause(move: String) -> float:
+	var item := stats(move)
+	var fallback := float(rules().get("hitstop",{}).get(str(item.get("kind","light")),0.05))
+	return float(item.get("hit_pause",fallback))
+
+
 func _request(name: String, now: float) -> String:
 	if name.is_empty():
 		return ""
-	if can_cancel(now):
+	if _can_chain(now):
 		return begin(name, now)
 	_queued = name
 	_queue_until = now + maxf(0.3, Feel.number("combat_flow", "buffer", 0.35)) if weapon == "sword" else INF
@@ -237,7 +254,7 @@ func tick(now: float) -> String:
 	_finish_expired(now)
 	if now > _queue_until:
 		_queued = ""
-	if _queued != "" and can_cancel(now):
+	if _queued != "" and _can_chain(now):
 		var name := _queued
 		_queued = ""
 		return begin(name, now)
