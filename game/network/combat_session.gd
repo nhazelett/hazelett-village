@@ -809,15 +809,23 @@ func guard_result(peer: int, brain) -> String:
 		_parried.append(brain.id)
 	if not outcome.is_empty():
 		_log(net._bodies[peer].stable_id,"player_"+outcome,brain.id,_position(peer),{"attack":brain.attack_id})
-		if peer == net._local_peer:
-			guard_event.emit(outcome)
-		elif net._links.has(peer):
-			receive_guard.rpc_id(peer,outcome)
+		# Share the one-off impact, never a persistent flag on the player.
+		# Send it before the defender can start the return animation.
+		for guest: int in net._links:
+			if guest == peer or outcome != "dodged":
+				receive_guard.rpc_id(guest, peer, outcome, brain.id)
+		receive_guard(peer, outcome, brain.id)
 	return outcome
 
 @rpc("authority","call_remote","reliable")
-func receive_guard(kind: String) -> void:
-	guard_event.emit(kind)
+func receive_guard(peer: int, kind: String, source: String) -> void:
+	if kind == "parried" and net.critters.views.has(source):
+		net.critters.views[source].pause_swipe(
+				float(Sword.rules().get("hitstop", {}).get("parry", 0.14)), net._bodies.get(peer) as Node3D)
+	if kind in ["blocked", "parried"] and net._bodies.has(peer):
+		net._bodies[peer].show_shield_impact(kind)
+	if peer == net._local_peer:
+		guard_event.emit(kind)
 
 func take_parried() -> Array[String]:
 	var out := _parried.duplicate()

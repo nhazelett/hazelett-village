@@ -5,6 +5,7 @@ const Footfalls = preload("res://world/footfalls.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
 const Slots = preload("res://network/player_slots.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
+const ShieldImpact = preload("res://world/shield_impact.gd")
 const LightSweep = preload("res://world/light_sweep.gd")
 const LockOn = preload("res://world/lock_on.gd")
 const ComboPose = preload("res://world/combo_pose.gd")
@@ -697,6 +698,10 @@ func _set_guard(on: bool, parry: bool) -> void:
 		NetTransport.combat.set_guard(self, on, parry)
 	if not on:
 		_parry_pose_until = 0.0
+		if $Settler.combo and $Settler.combo.finish_sweep():
+			if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+				NetTransport.combat.show_move(self, "")
+			return
 		if $Settler.combo and $Settler.combo.frozen and sword.weapon == "sword":
 			$Settler.combo.lower_guard()
 		else:
@@ -716,15 +721,12 @@ func _set_guard(on: bool, parry: bool) -> void:
 		_hold_block()
 
 
-func _shield_punch() -> void:
-	var move := SwordPlay.slot("parry")
+func _shield_sweep() -> void:
 	var item := SwordPlay.punch()
 	if item.is_empty():
 		return
 	_parry_pose_until = _clock + ComboPose.length_of(item)
 	$Settler.play_move(item)
-	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
-		NetTransport.combat.show_move(self, move)
 
 
 func _hold_block() -> void:
@@ -742,17 +744,44 @@ func _hold_block() -> void:
 		NetTransport.combat.show_move(self, block_move, true)
 
 
+## Remote impacts never trigger a local counter, camera kick or sound.
+func show_shield_impact(kind: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var plate := get_node_or_null("Settler/Model/Rig/GeneralSkeleton/ShieldArm/Shield") as Node3D
+	var camera := get_viewport().get_camera_3d()
+	if not plate or not plate.is_visible_in_tree() or not camera:
+		return # A two-handed brace has no shield.
+	if not orbit and camera.global_position.distance_squared_to(global_position) > 28.0 * 28.0:
+		return
+	var parry := kind == "parried"
+	if not parry:
+		$Settler.combo.absorb_block()
+	var hit := ShieldImpact.new()
+	$CombatEffects.add_child(hit)
+	hit.start(plate.global_transform, camera, parry, orbit != null)
+	# The host's guard result reaches every viewer. Start the remote
+	# animation here instead of waiting for another trip via the defender.
+	if parry and not orbit and $Settler.combo and $Settler.combo.frozen:
+		_shield_sweep()
+		$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
+
+
 ## The host says a foe's strike was parried, perfectly dodged or blocked.
 func _on_guard(kind: String) -> void:
 	match kind:
 		"parried":
 			sword.open_window("parry", _clock)
+			var pause := float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14))
 			if _guarding and sword.weapon == "sword" and not sword.busy(_clock) and dodging == &"":
-				_shield_punch()
-			$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
+				_shield_sweep()
+				# Keep the pause out of the time available to sweep.
+				_parry_pose_until += pause
+			$Settler.hit_stop(pause)
 			orbit.shake(float(SwordPlay.rules().get("shake", {}).get("parry", 0.1)))
 			Fx.sound($CombatEffects, global_position + Vector3.UP * 0.4, "mine", 2.0)
-			_flash(Color(1.0, 0.82, 0.3), 0.9)
+			if sword.weapon != "sword":
+				_flash(Color(1.0, 0.82, 0.3), 0.9)
 		"dodged":
 			sword.open_window("dodge", _clock)
 			_flash(Color(0.6, 0.85, 1.0), 0.6)
@@ -764,6 +793,8 @@ func _on_guard(kind: String) -> void:
 ## Others see this player's move (sent through the host).
 func show_move(move: String, held := false) -> void:
 	if move.is_empty():
+		if $Settler.combo and $Settler.combo.finish_sweep():
+			return
 		if $Settler.combo and $Settler.combo.frozen:
 			$Settler.combo.lower_guard()
 		else:

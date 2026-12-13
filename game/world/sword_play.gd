@@ -53,12 +53,18 @@ static func combo_for(name: String) -> Dictionary:
 
 static func punch() -> Dictionary:
 	var block := combo_for(slot("block"))
-	var item := combo_for(slot("parry")).duplicate()
+	var item := combo_for(slot("parry")).duplicate(true)
 	if block.get("beats", []).is_empty() or item.get("beats", []).is_empty():
 		return {}
 	item["_from"] = block.beats[0].pose
 	item["_return"] = block.beats[0].pose
-	item["recover"] = 0.10
+	# Give the forearm room to clear the shoulder before it comes back.
+	# Stretch short parry tracks proportionally without editing the studio copy.
+	var scale := 0.145 / maxf(float(item.beats[0].at), 0.001)
+	if scale > 1.0:
+		for beat: Dictionary in item.beats:
+			beat.at = maxf(0.145, float(beat.at) * scale)
+	item["recover"] = 0.185
 	return item
 
 
