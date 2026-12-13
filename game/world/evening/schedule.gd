@@ -4,6 +4,12 @@ extends RefCounted
 const Days = preload("res://world/evening/story_days.gd")
 const ORDER := ["bramble","clem","mayor"]
 const NAMES := {"bramble":"Bramble","clem":"Clem","mayor":"Mayor"}
+# Hello rule lines, newer villager first ("speaker>other"). Written by Claude, Dec 13.
+const HELLOS := {
+	"clem>bramble": "Morning, Bramble. Don't you dare tune without me.",
+	"mayor>bramble": "Bramble! Splendid day for it, whatever it turns out to be!",
+	"mayor>clem": "Clem! I was just telling Baxter how lucky we are to have you.",
+}
 const INTERVAL := .25
 static var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/stations.json"))
 static var _timed := {}

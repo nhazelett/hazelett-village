@@ -707,7 +707,7 @@ func _process(delta: float) -> void:
 		var age := clock-float(state.town.dusk_at)
 		if not projects.spoke and age>=60 and age<64:
 			projects.spoke = true
-			_say("mayor","[LINE NEEDED: Mayor falls asleep mid-sentence]")
+			_say("mayor","And tomorrow, my friends, we build the finest little town this side of the... of the...")
 	if morning and state.town.welcomed:
 		var claim: Dictionary = state.town.claims.get(body.stable_id,{})
 		tracker.visible = tracker_open and morning.survey.visible and claim.is_empty()
@@ -779,8 +779,7 @@ func _passers(town: Dictionary,clock: float,delta: float) -> void:
 		if at!=pose.pos:
 			actors[id].position = Home.point([at.x,at.y])
 		if pose.hello!="" and _greeted.get(id,"")!=pose.hello:
-			var names := Nights.Schedule.NAMES
-			_say(id,"[LINE NEEDED: %s greets %s by name]"%[names[id],names[pose.hello]])
+			_say(id,Nights.Schedule.HELLOS.get(id+">"+pose.hello,"Morning, %s." % Nights.Schedule.NAMES[pose.hello]))
 		_greeted[id] = pose.hello
 
 func _nightly(state: Dictionary, clock: float) -> void:
