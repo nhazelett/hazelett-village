@@ -71,13 +71,14 @@ jobs:
           sparse-checkout: |
             game
             tools
+            tests/network
       - name: Match the two real-time encounters and replay each contact
         if: github.head_ref == 'codex/a28-hammer-moves'
         shell: bash
         run: |
           # Keep both snapshots internally consistent as other combat PRs land.
           mkdir -p previous/game/tests/network
-          cp tests/network/{hammer_review,light_review}.{gd,tscn} previous/game/tests/network/
+          cp previous/tests/network/{hammer_review,light_review}.{gd,tscn} previous/game/tests/network/
           (cd previous && python3 tools/install_godotsteam.py)
           godot --headless --path previous/game --import > proof/previous-import.log 2>&1
           export HV_HAMMER_PRIOR=1 HV_HAMMER_VIEW=side HV_HAMMER_PNG=1
