@@ -24,6 +24,7 @@ var _impact := 0.0
 var _swipe_reach := 0.0
 var _swipe_contact := -INF
 var _swipe_hold := -INF
+var _swipe_pause := 0.0
 var _deflect_side := 0.0
 var _radius := 0.0
 var _action_serial := -1
@@ -234,6 +235,7 @@ func _play_strike(clip: String) -> void:
 func pause_swipe(seconds: float, defender: Node3D = null) -> void:
 	if attack_id == "mossback_swipe" and attack_phase == "active" and _animation:
 		_swipe_hold = _clock + seconds
+		_swipe_pause = seconds
 		_deflect_side = 0.0
 		if is_instance_valid(defender):
 			var plate := defender.get_node_or_null("Settler/Model/Rig/GeneralSkeleton/ShieldArm/Shield") as Node3D
@@ -457,8 +459,11 @@ func _draw_tell() -> void:
 		var extension := _swipe_reach * swipe_weight(_clock - _swipe_contact)
 		if is_finite(_swipe_hold):
 			# The frozen airborne pose projects the snout another 8 cm.
-			# Recede with the return push so it cannot go through the plate.
-			extension = maxf(0.0, _swipe_reach - 0.08) * (1.0 - smoothstep(-0.018, 0.135, _clock - _swipe_hold))
+			# Keep the muzzle against the plate as it gives, then peel away.
+			var age := _clock - _swipe_hold
+			var press := smoothstep(0.018, 0.105, age + _swipe_pause) * (1.0 - smoothstep(0.0, 0.09, age))
+			extension = maxf(0.0, _swipe_reach - 0.08) * (1.0 - smoothstep(-0.018, 0.135, age))
+			extension += minf(0.105, _swipe_reach) * absf(_deflect_side) * press
 		_visual.position.z = extension if state != "dead" else 0.0
 		var reel := Vector2.ZERO
 		if is_finite(_swipe_hold) and state != "dead":

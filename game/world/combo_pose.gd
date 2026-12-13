@@ -38,6 +38,7 @@ var focus_y := INF # world height of the visible foe, when locked
 var _guard_anchor := {}
 var _lowering := false
 var _lower_after_sweep := false
+var _impact_age := 0.0
 var _raise_time := 0.0
 var _block_age := INF
 
@@ -257,19 +258,22 @@ static func sample(item: Dictionary, t: float) -> Dictionary:
 			pose.press = pose.cover if move_name=="Shield parry" else 0.
 			if item.has("_return"):
 				var peak := float(beats[0].at)
-				# The hips lead, the shield travels through the contact, then
-				# stays open for a beat as the opponent reels.
+				# The elbow follows the hips out. The arm keeps falling as the
+				# torso unwinds, then scoops back up through a different arc.
 				var finish := length_of(item)
-				var release := 1.0 - smoothstep(peak + 0.024, finish, t)
-				var sweep := smoothstep(0.0, peak, t) * release
-				var turn := smoothstep(0.0, peak * 0.82, t) * (1.0 - smoothstep(peak, finish, t))
+				var back := clampf((t - peak) / (finish - peak), 0.0, 1.0)
+				var sweep := smoothstep(0.0, peak, t) * (1.0 - smoothstep(0.055, 0.94, back))
+				var turn := smoothstep(0.0, peak * 0.80, t) * (1.0 - smoothstep(0.0, 0.86, back))
+				pose.load_ratio = 1.0 - smoothstep(0.0, peak * 0.62, t)
+				pose.dip = sin(PI * back) * sin(PI * back)
+				pose.lift = smoothstep(0.62, 0.85, back) * (1.0 - smoothstep(0.85, 1.0, back))
 				pose.press = sweep
 				pose.sweep = sweep
-				pose.twist += 34.0 * turn
-				pose.head -= 26.0 * turn
+				pose.twist += 38.0 * turn
+				pose.head -= 30.0 * turn
 				pose.hip_lead = 7.0 * sin(PI * clampf(t / peak, 0.0, 1.0))
-				pose.sway = 0.053 * turn
-				pose.lean -= 4.0 * turn
+				pose.sway = 0.066 * turn
+				pose.lean -= 6.0 * turn + 3.0 * float(pose.dip)
 				pose.r_reach -= 18.0 * turn
 	return pose
 
@@ -286,6 +290,7 @@ func track_focus(world_y: float, delta: float) -> void:
 
 
 func play(item: Dictionary, play_speed := 1.0) -> void:
+	_impact_age = 0.0
 	_lower_after_sweep = false
 	light_frame = -1.0
 	pending_contact = INF
@@ -387,6 +392,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			stop()
 			return
 	elif playing and pause_left > 0.0:
+		_impact_age += minf(delta, pause_left)
 		pause_left -= delta
 	elif playing:
 		time += delta * speed
@@ -402,7 +408,25 @@ func _process_modification_with_delta(delta: float) -> void:
 			apply(sample(combo, length_of(combo)))
 			stop()
 			return
-	apply(sample(combo, display_time()))
+	var pose := sample(combo, display_time())
+	if pose.has("sweep"):
+		absorb_parry(pose, _impact_age)
+	apply(pose)
+
+
+## Keep the contact frame, then let the arm compress while the strike is
+## paused. The planted legs carry a little of that load into the counter.
+static func absorb_parry(pose: Dictionary, age: float) -> void:
+	var give := smoothstep(0.018, 0.105, age) * float(pose.load_ratio)
+	var dip := float(pose.dip)
+	pose.give = give
+	pose.crouch += 0.048 * give + 0.025 * dip
+	pose.drive = -0.032 * give
+	pose.bend -= 5.5 * give
+	pose.twist -= 5.0 * give
+	pose.l_elbow += 14.0 * give
+	pose.l_reach -= 18.0 * give + 10.0 * dip
+	pose.r_reach += 9.0 * give - 7.0 * dip
 
 
 ## Put the skeleton (and the model, for travel/jumps/spins) into `pose`.
@@ -607,17 +631,24 @@ func _guard_pose(sk: Skeleton3D, axes: Basis, pose: Dictionary) -> void:
 	var facing := axes * Basis(Vector3.UP,-.15*punch) * Basis(Vector3.RIGHT,-.16*recoil)
 	if pose.has("sweep"):
 		var sweep := float(pose.sweep)
-		# +X is the settler's left. Turn the face with the forearm, opening
-		# out from the chest on a rising arc rather than extending forward.
-		var arc := sweep * 1.27
-		var lift := 0.085 * sweep + 0.041 * sin(PI * sweep)
-		center = chest + axes * Vector3(0.025 + 0.65 * sin(arc), 0.113 + lift, 0.51 - 0.43 * (1.0 - cos(arc)))
-		facing = axes * Basis(Vector3.UP, arc * 0.90) * Basis(Vector3.RIGHT, -0.14 * sweep)
+		var give := float(pose.get("give", 0.0))
+		var dip := float(pose.dip)
+		# +X is left. The elbow folds in under load and trails the rim
+		# through the low part of the recovery. The last lift settles high.
+		var arc := 1.42 * sweep
+		var offset := Vector3(
+			0.025 + 0.67 * sin(arc) + 0.044 * give + 0.036 * dip,
+			0.113 + 0.064 * sweep + 0.055 * sin(PI * sweep) - 0.114 * give - 0.245 * dip + 0.043 * float(pose.lift),
+			0.51 - 0.42 * (1.0 - cos(arc)) - 0.068 * give - 0.082 * dip)
+		center = chest + axes * offset
+		facing = axes * Basis(Vector3.UP, arc * 0.90 + 0.14 * give)
+		facing *= Basis(Vector3.RIGHT, -0.23 * give - 0.17 * sweep + 0.29 * dip)
+		facing *= Basis(Vector3.BACK, -0.25 * give - 0.36 * dip + 0.22 * sweep)
 		var palm := sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin
 		var grip := center + facing * Vector3(-0.105, 0.065, -0.097)
 		var pole := axes * Vector3(0.9, -0.85, 0.52 - 0.8 * sweep)
-		if sweep > 0.0:
-			var reach := smoothstep(0.0, 0.60, sweep)
+		var reach := maxf(smoothstep(0.0, 0.60, sweep), maxf(give, dip))
+		if reach > 0.0:
 			var elbow := sk.get_bone_global_pose(sk.find_bone("LeftLowerArm")).origin
 			var upper := sk.get_bone_global_pose(sk.find_bone("LeftUpperArm")).origin
 			_two_bone(sk, "LeftUpperArm", "LeftLowerArm", "LeftHand",

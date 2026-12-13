@@ -336,6 +336,34 @@ func test_parry_opens_to_the_settlers_left_then_squares_up() -> void:
 		assert_gt(greatest, 0.98)
 
 
+func test_parry_takes_weight_once_and_loops_under_the_outward_path() -> void:
+	var item := SwordPlay.punch()
+	var peak := float(item.beats[0].at)
+	var finish := ComboPose.length_of(item)
+	var brace := ComboPose.sample(item, 0.0)
+	ComboPose.absorb_parry(brace, 0.0)
+	var hit := ComboPose.sample(item, 0.0)
+	ComboPose.absorb_parry(hit, 0.105)
+	assert_gt(float(hit.crouch), float(brace.crouch))
+	assert_lt(float(hit.drive), 0.0)
+	assert_gt(float(hit.l_elbow), float(brace.l_elbow))
+	for rate in [30, 60, 120, 144]:
+		var deepest := 0.0
+		for frame in range(ceili(finish * rate) + 1):
+			var t := minf(float(frame) / rate, finish)
+			var p := ComboPose.sample(item, t)
+			ComboPose.absorb_parry(p, 0.14)
+			if t <= peak:
+				assert_almost_eq(float(p.dip), 0.0, 0.001)
+			else:
+				assert_almost_eq(float(p.give), 0.0, 0.001)
+				deepest = maxf(deepest, float(p.dip))
+			if t == finish:
+				assert_almost_eq(float(p.lift) + float(p.dip), 0.0, 0.001)
+				assert_almost_eq(float(p.crouch), float(brace.crouch), 0.001)
+		assert_gt(deepest, 0.90)
+
+
 func test_release_during_contact_finishes_sweep_and_counter_can_replace_it() -> void:
 	var pose: ComboPose = _body().get_node("Settler").combo
 	pose.body_travel = true

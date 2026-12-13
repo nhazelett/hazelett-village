@@ -160,6 +160,10 @@ func _run() -> void:
 	var wrist_left := 0.0
 	var turn := 0.0
 	var settled := 0.0
+	var contact := Vector3.ZERO
+	var give := Vector3.ZERO
+	var low := INF
+	var height := -INF
 	var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
 	# Skeleton3D restores the original bones after modifiers. Read the two
 	# joints while their final rendered transforms are still live.
@@ -229,7 +233,15 @@ func _run() -> void:
 				outside = maxf(outside, actor.to_local(shoulder).x - relative.x)
 				wrist_left = maxf(wrist_left, -actor.to_local(hand_at).x)
 				turn = maxf(turn, -enemy._visual.rotation.y)
-				if frame in [116, 125, 130, 134, 138, 144]:
+				if frame == 116:
+					contact = relative
+				if frame == 122:
+					give = relative - contact
+				if frame >= 135:
+					low = minf(low, relative.y)
+				if frame == 144:
+					height = relative.y
+				if frame in [116, 118, 122, 125, 128, 130, 134, 136, 138, 140, 142, 144]:
 					print("SWEEP ", frame, " shield=", relative, " hand=", actor.to_local(hand_at), " yaw=", enemy._visual.rotation.y)
 				if frame == 144:
 					settled = absf(relative.x)
@@ -253,6 +265,10 @@ func _run() -> void:
 			return
 	if expected == "parried":
 		print("DEFLECTION ", view, " outside_shoulder=", outside, " hand_left=", wrist_left, " foe_yaw=", turn, " finish=", settled)
+		print("RECOVERY ", view, " give=", give, " rise=", height - low)
+		if give.y > -0.065 or give.z < 0.045 or height - low < 0.065:
+			_finish(false)
+			return
 		if outside < 0.25 or wrist_left < 0.35 or turn < 0.30 or (view != "front" and settled > 0.18):
 			_finish(false)
 			return
