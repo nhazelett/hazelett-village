@@ -293,6 +293,7 @@ func dress(card: Dictionary) -> void:
 	body.set_shader_parameter("shod",card.boots==1)
 	var fabric := Color(DYES[card.dye])
 	face = heads[card.face]
+	face.material_override.set_shader_parameter("forge_marks",female and fit>=4)
 	for k in heads: heads[k].visible = k==card.face
 	for material: ShaderMaterial in [body,face.material_override]:
 		material.set_shader_parameter("female",female)
@@ -314,8 +315,7 @@ func dress(card: Dictionary) -> void:
 		if card.hat==1 and card.hair==1: worn.append("HatHairFor%d"%card.face)
 	elif card.hair==1:
 		worn.append("Hair1For%d"%card.face)
-	var beard: int = card.beard if fit<4 or female else card.whiskers
-	if beard>0: worn.append("Beard%d"%card.face)
+	if fit<4 and not female and card.beard>0: worn.append("Beard%d"%card.face)
 	locks.configure(rig.get_bone_global_rest(head),fit,card,hair,female)
 	if card.scarf==1: worn.append("Scarf")
 	if card.pack==1:
@@ -340,6 +340,7 @@ func dress(card: Dictionary) -> void:
 
 
 func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float, expression: int, compare_faces:=false) -> void:
+	var seconds := t
 	var k := 0. if compare_faces else t + index*1.731
 	var clip: String = MOTION[mode]
 	if player.assigned_animation!=clip: player.play(clip,0.)
@@ -363,8 +364,7 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 		var skull := rig.get_bone_global_pose(head)*rig.get_bone_global_rest(head).affine_inverse()
 		var chest := rig.get_bone_global_pose(shoulder)*rig.get_bone_global_rest(shoulder).affine_inverse()
 		locks.mat.set_shader_parameter("chest",skull.affine_inverse()*chest)
-		var sway := .001 if mode==0 else (.005 if mode==1 else .009)
-		locks.mat.set_shader_parameter("swing",Vector2(sin(step-.52),.41*cos(2.*step-.76))*sway)
+		locks.simulate(seconds,mode,skull*Vector3(0.,1.59,.12))
 	var blink := fposmod(k+sin(k*.76)*.23,3.76+index*.119)
 	var amount := smoothstep(.0,.075,blink)*(1.-smoothstep(.103,.219,blink))
 	var smile: float = [.42,.24,.86,.12][style]+.22*sin(.78*k)

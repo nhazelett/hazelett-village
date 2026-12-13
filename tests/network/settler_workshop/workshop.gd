@@ -10,7 +10,7 @@ const DEFAULTS := [
 	["June",1,0,1,0,2,2,2,0,2,3,172,1,1,1,5]]
 const BODY_KEYS := ["name","face","hair","hair_dye","beard","skin","coat","eyes","dye","trim","style","height","freckles","boots","legs","bottom"]
 const GEAR_KEYS := ["hat","scarf","pack","hat_dye","scarf_dye","pack_dye"]
-const OPTIONS := {"ancestry":["Human","Delver"],"whiskers":["Clean shaven","Full beard","Braided"],"plaits":["None","Twin plaits"],"hat":["None","Frontier hat","Kerchief"],"scarf":["None","Trail scarf"],"pack":["None","Rucksack"],"legs":["Original shorts","Work trousers"],"boots":["Barefoot","Leather boots"],"face":["Classic","Defined","Full"],"beard":["Clean shaven","Full beard"],"freckles":["Clear","Freckles"],"style":["Easygoing","Confident","Cheerful","Reserved"]}
+const OPTIONS := {"ancestry":["Human","Delver"],"whiskers":["Cropped","Bushy","Long"],"plaits":["None","Twin plaits"],"hat":["None","Frontier hat","Kerchief"],"scarf":["None","Trail scarf"],"pack":["None","Rucksack"],"legs":["Original shorts","Work trousers"],"boots":["Barefoot","Leather boots"],"face":["Classic","Defined","Full"],"beard":["Clean shaven","Full beard"],"freckles":["Clear","Freckles"],"style":["Easygoing","Confident","Cheerful","Reserved"]}
 const PAL := {"hat_dye":Portrait.FELT,"scarf_dye":Portrait.DYES,"pack_dye":Portrait.LEATHER,"bottom":Portrait.PANTS,"skin":Portrait.TONES,"hair_dye":Portrait.LOCKS,"eyes":Portrait.EYES,"dye":Portrait.DYES,"trim":Portrait.EDGE}
 const CLOTHES := ["coat","legs","boots","dye","trim","bottom"]
 const FORGE := [3,1,1,1,0,1]
@@ -852,6 +852,9 @@ func _save() -> void:
 
 
 func _proof() -> void:
+	if job in ["spring","beards"]:
+		await _spring_reel()
+		return
 	if job=="hair":
 		await _hair_review()
 		return
@@ -1426,7 +1429,29 @@ func _check_cards() -> void:
 		_click("Body")
 		var lock_key := "whiskers" if slot<3 else "plaits"
 		_set_choice(lock_key,0)
-		_check(not actor.locks.visible,"braids off")
+		_check(actor.locks.visible==(slot<3),"male cropped beard or female braids off")
+		if slot<3:
+			for j in 3:
+				_check(not actor.parts["Beard%d"%j].visible,"no second beard")
+		if slot==0:
+			var peaks := []
+			for length in 3:
+				_set_choice("whiskers",length)
+				var peak := 0.
+				for tick in 121:
+					actor.pose(tick/60.,2,1,.0,.0,1.,0)
+					var offset: Vector3 = actor.locks.mat.get_shader_parameter("swing")
+					peak = maxf(peak,offset.length())
+					_check(offset.is_finite() and offset.length()<=.0321,"bounded spring")
+					for j in 3: _check(not actor.parts["Beard%d"%j].visible,"single beard")
+				var paused: Vector3 = actor.locks.drift
+				actor.pose(2.,2,1,.8,.0,1.,0)
+				_check(actor.locks.drift==paused,"freeze spring when paused")
+				actor.pose(2.,0,1,.8,.0,1.,0)
+				_check(actor.locks.drift==Vector3.ZERO,"reset on motion change")
+				peaks.append(peak)
+			_check(peaks[2]>peaks[1] and peaks[1]>peaks[0] and peaks[2]>.001,"length response")
+			print("RUN spring peaks in model metres ",peaks)
 		_set_choice(lock_key,2 if slot<3 else 1)
 		for build in 4:
 			_click(Portrait.BUILDS[build])
@@ -1652,4 +1677,44 @@ func _hair_review() -> void:
 			look.pose(.51,2 if shot==2 else (1 if shot==1 else 0),1,.08 if i%3==0 else 1.32,.02,1.85,0)
 			look.camera.position.y += .14
 		await _shot("hair%d"%shot)
+	get_tree().quit(failures)
+
+
+func _spring_reel() -> void:
+	for child in overlay.get_children(): child.queue_free()
+	_text("H A Z E L E T T    V I L L A G E     /     D E L V E R S",30,12,880,30,14,GOLD)
+	var title := _text("Long beard and cheek marks",27,40,1090,52,34,MILK,true)
+	for i in 6:
+		actors[i].visible = i==0 or i==3
+		actors[i].vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if actors[i].visible else SubViewport.UPDATE_DISABLED
+	for j in 2:
+		var i := j*3
+		var look: Portrait = actors[i]
+		var card := _default(i)
+		_change_kin(card,1)
+		card.hair_dye = 2
+		card.build = 1-j
+		look.position = Vector2(24+620*j,105)
+		look.size = Vector2(612,580)
+		look.scale = Vector2.ONE
+		look.dress(card)
+	for shot in 3:
+		title.text = ["Long beard and cheek marks","Walking   /   Long beard","Running   /   Bushy beard"][shot]
+		if shot==2:
+			var card: Dictionary = actors[0].data.duplicate(true)
+			card.whiskers = 1
+			actors[0].dress(card)
+		for tick in (48 if job=="spring" else 2):
+			var u := tick/47.
+			for i in [0,3]:
+				var look: Portrait = actors[i]
+				var angle: float = [.04+.36*u,.40+.89*u,1.29-1.30*u][shot]
+				look.pose(.21+shot*2.+tick/24.,shot,1,angle,.02,1.69 if shot==0 else 1.42,0)
+				look.camera.position.y += .134 if shot==0 else .104
+			if tick==0:
+				for rep in 3: await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			if tick==1: img.save_png(out.path_join("look%d.png"%shot))
+			if job=="spring" and img.save_jpg(out.path_join("%04d.jpg"%(shot*48+tick)),.98)!=OK: failures+=1
 	get_tree().quit(failures)

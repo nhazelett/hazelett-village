@@ -10,15 +10,17 @@ const BRASS := Color("e7ad50")
 
 
 func configure(rest: Transform3D,fit: int,card: Dictionary,hair: Color,female: bool) -> void:
-	visible = fit>=4 and (card.plaits==1 if female else card.whiskers==2)
+	visible = fit>=4 and (card.plaits==1 if female else true)
 	if not visible: return
 	if not knot:
 		knot = MeshInstance3D.new()
 		add_child(knot)
 	knot.transform = rest.affine_inverse()
-	var key := [fit,card.scarf,hair,card.pack]
+	var key := [fit,card.scarf,hair,card.pack,card.face,card.whiskers]
 	if previous==key: return
 	previous = key
+	last_mode = -1
+	flexibility = .8 if female else [.02,.16,.82][card.whiskers]
 	vertices = 0
 	base = hair
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -35,28 +37,96 @@ func configure(rest: Transform3D,fit: int,card: Dictionary,hair: Color,female: b
 				Vector3(.099*x,1.46,depth-.013),Vector3(.093*x,1.389,depth+.008),
 				Vector3(.086*x,1.321,depth)],.029,x)
 	else:
-		base = hair.darkened(.19)
-		var depth: float = [.152,.179,.199,.138][b]+.011*card.scarf
-		var throat: float = [.124,.142,.135,.119][b]+.024*card.scarf
-		# Overlap the cheek beard above the jaw and gather the strands
-		# into two soft bundles. Keep their ends within the collar line.
-		for j in range(-9,10):
-			var x := j/9.
-			var r := absf(x)
-			var root := Vector3(.075*x,1.609+.026*r,.081-.034*x*x)
-			var jaw := Vector3(.074*x,1.585+.018*r,.105-.031*x*x)
-			var chin := Vector3(.068*x,1.56+.018*r,.118-.035*x*x)
-			var fold := Vector3(.045*x+.009*signf(x),1.525+.014*r,throat-.028*x*x)
-			var tip := Vector3(.022*x+.021*signf(x),1.492+.022*(1.-r),depth-.012-.016*x*x)
-			_tube([root,jaw,chin,fold,tip],[.002,.009,.014,.014,.0002],base.lightened(.008*posmod(j,4)))
-		for side in [-1.,1.]:
-			var x: float = side
-			_braid([Vector3(.029*x,1.577,.094),Vector3(.031*x,1.538,throat+.003),
-				Vector3(.032*x,1.478,depth-.007),Vector3(.029*x,1.424,depth+.010),
-				Vector3(.025*x,1.387,depth+.012)],.029,x)
+		base = hair.darkened(.12)
+		_beard(card.whiskers,b,card.scarf,card.face)
 	mat.shader = preload("plaits.gdshader")
 	tool.set_material(mat)
 	knot.mesh = tool.commit()
+
+
+# One continuous volume. The upper lip and sideburns belong to the same
+# generated surface. No human beard is drawn underneath the chin.
+func _beard(style: int,b: int,scarf: int,face: int) -> void:
+	var fall: float = [.094,.153,.215][style]
+	var depth: float = [.148,.178,.195,.134][b]+.017*scarf
+	var throat: float = [.123,.14,.14,.115][b]+.027*scarf
+	var width: float = [.082,.088,.085][style]+.002*face
+	var start := vertices
+	const N := 96
+	for i in 37:
+		var t := i/36.
+		for j in N:
+			var a := TAU*j/N
+			var x := sin(a)
+			var z := cos(a)
+			var side := absf(x)
+			var wave := a+.046*sin(5.*a+8.*t)+.035*sin(11.*t-3.*a)
+			var ripple := cos(17.*wave)+.44*cos(29.*wave+3.*t)+.24*sin(43.*a+7.*t)
+			var line := .0032*ripple*smoothstep(0.,.13,t)*(1.-t)
+			var taper := pow(maxf(.0,1.-pow(t,3.8)),.47)
+			var flare := .87+.13*smoothstep(0.,.3,t)
+			var jaw := 1.-smoothstep(.0,.45,t)
+			var high := 1.621+.032*smoothstep(.3,.99,side)
+			var y := 1.621-fall*t+(high-1.621)*jaw+.008*ripple*t*(1.-t)
+			var front := lerpf(.103,.132,smoothstep(.0,.015,fall*t))
+			front = lerpf(front,throat+.033,smoothstep(.02,.112,fall*t))
+			front = lerpf(front,depth+.045,smoothstep(.09,.22,fall*t))
+			var radius := lerpf(.067,.034,smoothstep(0.,.16,fall*t))
+			var center := front-radius
+			var p := Vector3(x*(width*taper*flare+line),y,center+z*(radius*taper+line))
+			p.z += .005*jaw*side
+			p.x *= 1.-.33*jaw*smoothstep(.0,.7,-z)
+			var ridge := .13*sin(17.*wave)+.06*sin(29.*wave+3.*t)
+			var n := Vector3(x+ridge*z,-.10-.92*pow(t,3.),z*1.32-ridge*x).normalized()
+			tool.set_normal(n)
+			tool.set_color(base.darkened(.055*(1.-ripple)+.11*jaw))
+			tool.add_vertex(p)
+			vertices += 1
+			if i>0:
+				var l := start+i*N+j
+				var r := start+i*N+(j+1)%N
+				for k in [l-N,r-N,l,l,r-N,r]: tool.add_index(k)
+	for side in [-1.,1.]:
+		var x: float = side
+		_tube([Vector3(.071*x,1.706,.019),Vector3(.076*x,1.678,.032),
+			Vector3(.076*x,1.646,.046),Vector3(.067*x,1.61,.065),Vector3(.06*x,1.58,.075)],
+			[.004,.011,.015,.015,.003],base.darkened(.10))
+		_tube([Vector3(0,1.643,.107),Vector3(.014*x,1.644,.115),
+			Vector3(.032*x,1.636,.111),Vector3(.046*x,1.62,.102),
+			Vector3(.056*x,1.605,.093),Vector3(.064*x,1.599,.088)],
+			[.006,.010,.013,.014,.011,.001],base.darkened(.05))
+
+
+var last_time := -1.
+var last_mode := -1
+var last_anchor := Vector3.ZERO
+var drift := Vector3.ZERO
+var velocity := Vector3.ZERO
+var flexibility := 1.
+
+
+func simulate(time: float,mode: int,anchor: Vector3) -> void:
+	var dt := time-last_time
+	if last_mode!=mode or dt<0. or dt>.16:
+		drift = Vector3.ZERO
+		velocity = Vector3.ZERO
+	elif dt>.00001:
+		# Damped spring in character space. Substep slow preview frames.
+		var count := ceili(dt*120.)
+		var h := dt/count
+		var travel := (anchor-last_anchor)/count
+		for i in count:
+			drift -= travel
+			velocity -= (drift*235.+velocity*20.)*h
+			drift = (drift+velocity*h).limit_length(.032)
+		last_anchor = anchor
+	elif dt==0.:
+		return
+	last_mode = mode
+	last_anchor = anchor
+	last_time = time
+	var offset := drift*flexibility
+	mat.set_shader_parameter("swing",Vector3(offset.x,offset.y*.4,clampf(offset.z,-.005,.017)))
 
 
 func _braid(points: Array,r: float,side: float) -> void:

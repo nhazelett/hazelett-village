@@ -10,6 +10,7 @@ uniform float freckle;
 uniform vec4 pupils;
 uniform int sculpt = -1;
 uniform bool female;
+uniform bool forge_marks;
 uniform bool long_legs;
 uniform bool dressed;
 uniform bool work_shirt;
@@ -71,6 +72,15 @@ void fragment(){
 		float spot = step(.73,noise(cell+1.)) * (1.-smoothstep(.11,.24,length(v)));
 		float zone = 1.-smoothstep(.28,1.,length((vec2(x,y)-vec2(.037,1.679))/vec2(.035,.013)));
 		albedo *= 1.-spot*zone*freckle*vec3(.24,.32,.37);
+	}
+	if (forge_marks && z>.035) {
+		vec2 q = (vec2(x,y)-vec2(.046,1.671))*1000.;
+		q.y -= q.x*.28;
+		float diamond = abs(q.x)+.77*abs(q.y);
+		float wing = abs(q.y-abs(q.x)+10.);
+		float ink = max(1.-smoothstep(4.,5.5,diamond),(1.-smoothstep(.9,1.8,wing))*(1.-smoothstep(7.,9.,abs(q.x))));
+		albedo = mix(albedo,vec3(.44,.18,.096),ink*.92);
+		albedo = mix(albedo,vec3(1.,.76,.31),1.-smoothstep(1.6,2.8,diamond));
 	}
 	albedo = clamp(albedo,vec3(.001),vec3(1.));
 	ALBEDO = OUTPUT_IS_SRGB?albedo:pow(albedo,vec3(2.2));
