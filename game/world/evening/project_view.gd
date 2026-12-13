@@ -8,6 +8,7 @@ var plank: MeshInstance3D
 var letter: Node3D
 var last := ""
 var holding := false
+var confirmed := -1
 var spoke := false
 
 func structure(id: String, stage: int) -> void:
@@ -83,10 +84,14 @@ func update(body, town: Dictionary, clock: float, nearby: String) -> void:
 	if plank:
 		plank.rotation.z = 0 if town.has("brace") else -.17
 	var mine: bool = town.get("brace","")==body.stable_id
+	if not mine or not holding:
+		confirmed = -1
+	elif confirmed<0:
+		confirmed = Time.get_ticks_msec()
 	if holding and (nearby!="job-wall" or not Input.is_action_pressed("gather_once")):
 		holding = false
 		NetTransport.converse("job-wall","cancel")
-	elif mine and holding and clock-float(town.braced_at)>=Work.HOLD+.15:
+	elif mine and holding and Time.get_ticks_msec()-confirmed>=Work.HOLD*1000:
 		holding = false
 		NetTransport.converse("job-wall","finish")
 
@@ -103,7 +108,9 @@ func prompt(task: String, town: Dictionary, clock: float) -> String:
 	if not Work.ready(town,clock):
 		return "Waiting for Mayor Hale"
 	if town.has("brace"):
-		return "Steady…  %d%%"%clampi(int(100*(clock-town.braced_at)/Work.HOLD),0,100)
+		if confirmed<0:
+			return "Wall held"
+		return "Steady…  %d%%"%clampi(int(.1*(Time.get_ticks_msec()-confirmed)/Work.HOLD),0,100)
 	return "Hold E · Steady the wall"
 
 func progress(town: Dictionary) -> String:

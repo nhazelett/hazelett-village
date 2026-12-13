@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 		"wood":NetTransport.gathering.stockpile.wood,"stone":NetTransport.gathering.stockpile.stone,
 		"carry":town.has("carrier"),"brace":town.has("brace"),"letter":town.get("letter",false),
 		"band":Work.stage(town,"band"),"cottage":Work.stage(town,"cottage"),"pins":town.get("ribbons",0),
-		"park":NetTransport.evening.position_of("park")})
+		"park":NetTransport.evening.position_of("park"),"held":Input.is_action_pressed("gather_once")})
 	write("state",status)
 	var path := folder.path_join("command.json")
 	if not FileAccess.file_exists(path):

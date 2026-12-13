@@ -65,7 +65,7 @@ static func tick(net) -> void:
 				continue
 			var p: Vector3 = body.position if peer==1 else net._motion[peer].position
 			keep = int(town.chapter)==2 and ((key=="carrier" and int(town.step)==1) or (
-				key=="brace" and near(town,p,holder)=="job-wall" and net.evening_time()-town.braced_at<12))
+				key=="brace" and near(town,p,holder)=="job-wall" and Time.get_ticks_msec()-int(town.get("brace_ms",0))<12000))
 		if not keep:
 			town.erase(key)
 			net.evening._log(holder,"project_released",key,[0,0,0],1)
@@ -93,8 +93,11 @@ static func use(net, actor: String, p: Vector3, task: String, action: String) ->
 			if action=="begin" and not town.has("brace") and enough(pile,price) and ready(town,now):
 				town.brace = actor
 				town.braced_at = now
+				town.brace_ms = Time.get_ticks_msec()
 			elif town.get("brace","")==actor:
-				var elapsed := now-float(town.braced_at)
+				var elapsed := (Time.get_ticks_msec()-int(town.brace_ms))*.001
+				if action=="finish" and elapsed<HOLD:
+					return
 				town.erase("brace")
 				if action=="finish" and elapsed>=HOLD and elapsed<12 and enough(pile,price):
 					spent = price
