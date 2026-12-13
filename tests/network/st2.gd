@@ -84,6 +84,14 @@ func _process(_delta: float) -> void:
 					if peer!=1:
 						NetTransport.correct_move.rpc_id(peer,p,0)
 			await get_tree().create_timer(.85).timeout
+		"hold":
+			Input.action_press("gather_once")
+			var press := InputEventAction.new()
+			press.action = &"gather_once"
+			press.pressed = true
+			assert(game.evening_view.handle(press,body.position))
+		"release":
+			Input.action_release("gather_once")
 		"help":
 			NetTransport.converse(cmd.get("task",status.near),cmd.get("request",""))
 		"preview":

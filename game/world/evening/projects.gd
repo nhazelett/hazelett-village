@@ -42,6 +42,9 @@ static func near(town: Dictionary, p: Vector3, actor: String) -> String:
 			return id
 	return ""
 
+static func ready(town: Dictionary, now: float) -> bool:
+	return Town.mayor_at(town,now).distance_to(Vector2(46,10.95))<.12
+
 static func cost(step: int, count: int) -> Vector2i:
 	var extra := mini(2,roundi((count-1)/3.0))
 	return Vector2i(20+extra*3,0) if step==1 else Vector2i(10+extra*2,5+extra)
@@ -87,7 +90,7 @@ static func use(net, actor: String, p: Vector3, task: String, action: String) ->
 			if Opening.clear_site(net.registry,park,Vector2(4.6,1.6)) and net.registry.Fixtures.clear(net.registry,net.registry.fixture_positions,"park",park,false):
 				net.registry.fixture_positions.park = park.duplicate()
 		"job-wall":
-			if action=="begin" and not town.has("brace") and enough(pile,price):
+			if action=="begin" and not town.has("brace") and enough(pile,price) and ready(town,now):
 				town.brace = actor
 				town.braced_at = now
 			elif town.get("brace","")==actor:

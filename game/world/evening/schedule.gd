@@ -151,7 +151,11 @@ static func sync(town: Dictionary, now: float, welcome_length: float, sites: Dic
 	var block := phase(town,now)
 	if block=="night":
 		block = "dusk"
-	if town.get("station_block","")==block and town.has("walks"):
+	# The music house delivery calls Hale across the road during lunch.
+	# Route him from his current position just like a change of station.
+	var building: bool = town.get("band_frame",false) and int(town.step)==2 and block=="midday"
+	var key := "wall" if building else block
+	if town.get("station_block","")==key and town.has("walks"):
 		return
 	var roster := rows(int(town.chapter)).duplicate(true)
 	for id in ["bramble","clem"]:
@@ -163,13 +167,21 @@ static func sync(town: Dictionary, now: float, welcome_length: float, sites: Dic
 	if town.has("walks"):
 		for id: String in ORDER:
 			starts[id] = pose(id,town,now)
-	town.station_block = block
+	if building:
+		roster.mayor.midday = [46,10.95]
+		roster.mayor.delay = 0
+	town.station_block = key
 	town.station_time = maxf(now,float(town.start)+welcome_length) if block=="morning" else now
 	town.walks = plan(block,starts,roster)
+	if building:
+		town.walks.mayor.sit = false
 
 static func pose(id: String, town: Dictionary, now: float) -> Dictionary:
 	if town.has("walks") and Days.active(town):
-		return _sample(town.walks[id],now-float(town.station_time))
+		var here := _sample(town.walks[id],now-float(town.station_time))
+		if id=="mayor" and town.station_block=="wall" and not here.walking:
+			here.yaw = PI
+		return here
 	var block := phase(town,now)
 	if block=="night": block = "dusk"
 	var key := str(town.chapter)+block

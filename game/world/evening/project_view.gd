@@ -100,6 +100,8 @@ func prompt(task: String, town: Dictionary, clock: float) -> String:
 		return "Need %d wood and %d stone"%[price.x,price.y]
 	if task=="job-frame":
 		return "E · Raise the frame"
+	if not Work.ready(town,clock):
+		return "Waiting for Mayor Hale"
 	if town.has("brace"):
 		return "Steady…  %d%%"%clampi(int(100*(clock-town.braced_at)/Work.HOLD),0,100)
 	return "Hold E · Steady the wall"
