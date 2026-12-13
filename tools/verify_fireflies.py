@@ -16,7 +16,8 @@ def probe(family, **fields):
 
 
 def together(family, earliest, look=0, preview=False):
-    deadline = time.monotonic() + 25
+    # Allow the requested part of the performance to play before timing out.
+    deadline = time.monotonic() + earliest + 15
     while True:
         states = probe(family, look=look)
         host = states[0]
