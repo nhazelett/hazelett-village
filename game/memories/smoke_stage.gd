@@ -2,6 +2,7 @@ extends Node3D
 ## Local-only spectator view. Nothing in a memory is submitted to the host.
 ## World/Players stays simulated, even while its render branch is hidden.
 
+const Flock = preload("res://wonders/firefly_flock.gd")
 const Pair = preload("res://wonders/whale_pair.gd")
 const Spirit = preload("res://wonders/stag_spirit.gd")
 const StagPath = preload("res://wonders/stag_path.gd")
@@ -16,6 +17,8 @@ var camera := Camera3D.new()
 var echoes := {}
 var _wisps := Wisps.new()
 var duet: Duet
+var migration: Flock
+var _swarm_offset := 0.0
 var whales: Pair
 var stag: Spirit
 var _visit := {}
@@ -65,6 +68,12 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 		echoes[key] = echo
 	add_child(_wisps)
 	for event: Dictionary in clip.events:
+		if clip.id == "wonder-firefly_swarm" and event.verb == "wonder_witnessed" and event.target == "firefly_swarm":
+			_swarm_offset = event.migration_time - event.t
+			migration = Flock.new()
+			add_child(migration)
+			NetTransport.migration.replay = true
+			break
 		if event.verb == "wonder_witnessed" and event.target == "glowing_deer" and clip.id == "wonder-glowing_deer":
 			_visit = event.merged({"approach":true}, true)
 			stag = Spirit.new()
@@ -75,7 +84,7 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 			whales = Pair.new()
 			add_child(whales)
 			break
-		if event.verb == "hearth_song":
+		if event.verb == "hearth_song" and clip.id != "wonder-firefly_swarm":
 			_song_at = event.t
 			_lights = Wisps.new()
 			add_child(_lights)
@@ -87,7 +96,7 @@ func begin(clip: Dictionary, viewer_camera: Camera3D, view = null) -> void:
 	add_child(camera)
 	camera.global_transform = _start
 	camera.make_current()
-	if whales or stag:
+	if whales or stag or migration:
 		# The normal listener belongs to the villager still at the fire.
 		# The viewer should hear the scene through the memory camera.
 		_live_ears = get_viewport().get_audio_listener_3d()
@@ -110,6 +119,7 @@ func finish() -> void:
 		_ears.clear_current()
 		if is_instance_valid(_live_ears) and _live_ears.is_inside_tree():
 			_live_ears.make_current()
+	NetTransport.migration.replay = false
 	NetTransport.whales.watching = false
 	if duet:
 		duet.finish()
@@ -185,6 +195,9 @@ func render_at(seconds: float, delta: float) -> void:
 		stag.show_at(_visit, t, delta > 0.0 and DisplayServer.get_name() != "headless")
 		if echoes.has(_visit.actor):
 			StagCrouch.apply(echoes[_visit.actor], StagPath.kneel(_visit, t))
+	if migration:
+		NetTransport.migration.replay_time = seconds + _swarm_offset
+		migration.fly(seconds + _swarm_offset, delta > 0.0)
 	_direct(seconds, delta)
 	_wisps.drift(seconds, _center, _clip.events)
 	if _lights:
@@ -250,10 +263,31 @@ func _direct(seconds: float, delta: float) -> void:
 		travel.origin.y += sin(drift * PI) * minf(12.0, _start.origin.distance_to(end.origin) * 0.22)
 		camera.global_transform = travel
 	camera.fov = lerpf(_viewer.fov, 46.0 - 3.0 * close, drift)
+	if migration:
+		_follow_lights(seconds + _swarm_offset, lead, drift)
 	if whales and seconds + _crossing >= 0.0:
 		_follow_whales(seconds, from_event)
 	if stag:
 		_follow_stag(_visit_time(seconds), lead, drift)
+
+
+# Drift from the recorded witness toward the Hearth. As the streams
+# lift, pull back to hold the treetops and the bonfire in the same shot.
+func _follow_lights(t: float, lead: Vector3, drift: float) -> void:
+	var weight := drift * smoothstep(0.0, 6.0, t) * (1.0 - smoothstep(56.0, 63.0, t))
+	if weight <= 0.0:
+		return
+	var before := camera.global_transform
+	var gather := smoothstep(23.0, 39.0, t)
+	var lift := smoothstep(39.0, 53.0, t)
+	var target := lead.lerp(Vector3.UP, 0.51 + 0.49 * gather)
+	target.y += 0.77 + gather * 0.72 + lift * 8.3
+	var radius := 10.0 + 0.6 * lead.distance_to(target) + 4.8 * gather + 9.0 * lift
+	var bearing := atan2(_focus.x, _focus.z) - 0.52 + t * 0.027 + _turn
+	var arm := Vector3(sin(bearing), 0.17 + 0.16 * gather - 0.38 * lift + _lift, cos(bearing))
+	Framing.frame(camera, target, arm * radius * _zoom)
+	camera.global_transform = before.interpolate_with(camera.global_transform, weight)
+	camera.fov = lerpf(camera.fov, 57.0, weight)
 
 
 func _visit_time(seconds: float) -> float:

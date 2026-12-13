@@ -8,6 +8,7 @@ const MAX_FRAMES := 1300 # 1,201 at 20 Hz, plus headroom for timing jitter.
 const MAX_EVENTS := 512
 const MAX_PENDING := 8
 const MAX_PEOPLE := 64 # Includes guests who left before the end of the clip.
+const FireflyPath = preload("res://wonders/firefly_path.gd")
 const StagPath = preload("res://wonders/stag_path.gd")
 
 
@@ -73,7 +74,7 @@ func sample(now: float, poses: Dictionary, people: Dictionary) -> void:
 static func _world_target(verb: String, target: String) -> String:
 	match verb:
 		"wonder_witnessed":
-			if target in ["sky_whales", "glowing_deer"]:
+			if target in ["sky_whales", "glowing_deer", "firefly_swarm"]:
 				return target
 		"hearth_song":
 			if target == "two_old_friends":
@@ -101,6 +102,11 @@ func event(now: float, row: Dictionary) -> void:
 	if row.verb == "hearth_song":
 		for field: String in ["offset", "night_age", "night_left"]:
 			extra[field] = float(row.details[field])
+	if row.verb == "wonder_witnessed" and row.target == "firefly_swarm":
+		var age: Variant = row.get("details", {}).get("migration_time")
+		if not FireflyPath.valid_time(age):
+			return
+		extra.migration_time = age
 	if row.verb == "wonder_witnessed" and row.target == "sky_whales":
 		# Older producers can report a sighting without a pose clock.
 		# Keep the player recording, but never invent a time for the pair.
