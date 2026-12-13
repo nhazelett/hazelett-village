@@ -137,6 +137,7 @@ func _ready() -> void:
 	layer = 110
 	visible = false
 	panel.add_theme_stylebox_override("panel", Style.box(Color("#1c2822f0"), Color("#968667"), 12))
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
 	panel.anchor_bottom = 1.0
