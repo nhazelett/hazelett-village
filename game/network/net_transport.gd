@@ -84,9 +84,25 @@ var _elapsed := 0.0
 var _clearance_probe: PhysicsShapeQueryParameters3D
 var _motion: Dictionary = {} # Host-accepted poses keyed by the actual sender's peer ID.
 var _bodies: Dictionary = {}
+var migration := preload("res://wonders/firefly_migration.gd").new()
+var stag := preload("res://wonders/whisperwood_stag.gd").new()
+var whales := preload("res://wonders/sky_whales.gd").new()
+var memories := preload("res://memories/smoke_session.gd").new()
 
 
 func _ready() -> void:
+	memories.name = "SmokeMemories"
+	memories.net = self
+	add_child(memories)
+	whales.name = "SkyWhales"
+	whales.net = self
+	add_child(whales)
+	stag.name = "WhisperwoodStag"
+	stag.net = self
+	add_child(stag)
+	migration.name = "FireflyMigration"
+	migration.net = self
+	add_child(migration)
 	combat.name = "Combat"
 	combat.net = self
 	add_child(combat)
@@ -292,6 +308,7 @@ func _start_host() -> void:
 	_world = world
 	combat.start(world.combat)
 	evening = world.evening
+	Opening.setup(evening.data.town)
 	registry.town = evening.data.town
 	welcome_live = false
 	_next_dog_check = 0
@@ -314,10 +331,15 @@ func _start_host() -> void:
 	_log("Hosted on %s peer=1" % endpoint)
 	var key := str(steam_id) if online else "local-%d" % _slot
 	var slot := _online_slot(key, _slot) if online else _slot
+	memories.start(world)
+	if not evening.data.town.has("chapter") and resumed_duet:
+		Morning.welcome(evening,_world.players,gathering.play_seconds,true,registry)
+	Days.migrate(evening.data)
+	Morning.schedule(evening.data,gathering.play_seconds)
 	_spawn_player(SERVER, key, slot, _display_name, Preferences.requested_color, Preferences.join_look())
+	stag.restore()
 	_send_farm(SERVER)
 	hosted.emit()
-	Morning.welcome(evening,_world.players,gathering.play_seconds,resumed_duet,registry)
 	var start: Vector3 = _bodies[SERVER].position
 	if evening.sites_ready():
 		evening.recheck(registry,key,evening_roster(),gathering.play_seconds,[start.x,start.y,start.z],registry.sector_at(start).get("number",1))
@@ -402,8 +424,10 @@ func _process(delta: float) -> void:
 	if state == State.HOST:
 		gathering.play_seconds += delta
 		if gathering.play_seconds >= _next_regrow_check:
+			Opening.settle(self)
 			evening.tick(gathering.play_seconds)
-			Morning.welcome(evening,_world.players,gathering.play_seconds,false,registry)
+			Days.tick(self)
+			Projects.tick(self)
 			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
 				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
@@ -536,10 +560,14 @@ func register_player(slot: int, display_name: String, preferred := 0, appearance
 	_links[sender] = LinkStats.new()
 	_spawn_player(sender, key, slot, display_name, preferred, appearance)
 	_rpc_log("registration_accepted", "send", sender)
-	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(), evening.data,welcome_active(),Build.Ground.pins,_cards)
+	registration_accepted.rpc_id(sender, registry.drop_ops, registry.changes, gathering.snapshot(false), evening.data,welcome_active(),Build.Ground.pins,_cards)
 	_send_farm(sender)
 	combat.sync_peer(sender)
 	critters.sync_peer(sender)
+	memories.sync_peer(sender)
+	whales.sync_peer(sender)
+	stag.sync_peer(sender)
+	migration.sync_peer(sender)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -795,8 +823,8 @@ func _safe_start(p: Vector3, embedded := false) -> Vector3:
 func apply_hit(target_peer: int, amount: float, source_id: String, kind: String) -> bool:
 	return combat.apply_hit(target_peer,amount,source_id,kind)
 
-func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String) -> bool:
-	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind)
+func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String, light := 0) -> bool:
+	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind,light)
 
 func parry_window(critter_id: String) -> bool:
 	return state == State.HOST and critters.parry_window(critter_id)
@@ -944,6 +972,9 @@ func _online_slot(key: String, default_slot := 0) -> int:
 signal card_changed(peer: int)
 const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
+const Projects = preload("res://world/evening/projects.gd")
+const Days = preload("res://world/evening/story_days.gd")
+const Opening = preload("res://world/evening/opening.gd")
 const Gear = preload("res://world/gear.gd")
 signal mastery_notice(words: String, seconds: float)
 
@@ -966,7 +997,7 @@ func _choose_gear(peer: int, kind: String, pick: Dictionary) -> void:
 		return
 	var body = _bodies[peer]
 	var at: Vector3 = body.position if peer == SERVER else _motion[peer].position
-	if not Gear.choose(body.gear, at, kind, pick):
+	if Opening.locked(evening.data.town) or not Gear.choose(body.gear, at, kind, pick):
 		return
 	body.apply_gear(body.gear)
 	_capture(body)
@@ -1132,6 +1163,7 @@ func _physics_process(delta: float) -> void:
 	own_state.position = own.position
 	own_state.yaw = own.rotation.y
 	own_state.pose_ms = Time.get_ticks_msec()
+	memories.tick()
 	var poses := {}
 	for id: int in _motion:
 		var motion: MotionState = _motion[id]
@@ -1195,6 +1227,7 @@ func correct_move(next: Vector3, yaw: float) -> void:
 func _on_peer_disconnected(id: int) -> void:
 	_log("Peer disconnected id=%d" % id)
 	if state == State.HOST:
+		memories.forget_peer(id)
 		_links.erase(id)
 		if _bodies.has(id):
 			_finish_player(_bodies[id])
@@ -1280,6 +1313,7 @@ func _close_world(reason: String) -> void:
 			_finish_player(body)
 		critters.capture()
 		_world.save(reason)
+		memories.finish()
 		_world.events.close()
 		_world = null
 
@@ -1294,6 +1328,10 @@ func _exit_tree() -> void:
 
 func leave() -> void:
 	_close_world("host_quit")
+	migration.reset()
+	stag.reset()
+	whales.reset()
+	memories.reset()
 	combat.reset()
 	critters.reset()
 	Build.Ground.set_deeds({})
@@ -1375,6 +1413,17 @@ func road_permit(plan: Dictionary) -> bool:
 	return plan.piece == "lantern" and int(evening.data.index) >= 3 and Evening.Home.marker_index(
 		at, evening.road(), Evening.chain.marker_radius) >= 0
 
+# A test showing must leave both natural windows and other previews free.
+func can_preview_wonder() -> bool:
+	if state != State.HOST or not evening or not Preferences.testing_enabled() or whales.watching:
+		return false
+	if whales.elapsed() >= 0.0 or stag.elapsed() >= 0.0 or migration.elapsed() >= 0.0:
+		return false
+	var clock := evening_time()
+	var town: Dictionary = evening.data.town
+	return whales.room_for_preview(town, clock) and stag.room_for_preview(town, clock) and migration.room_for_preview(town, clock)
+
+
 func evening_time() -> float:
 	return gathering.play_seconds if state == State.HOST else Time.get_ticks_msec()/1000.0 + _clock_offset
 
@@ -1385,6 +1434,13 @@ func music_clock(now: float) -> void:
 func nearby_speaker(at: Vector3, identity := "") -> String:
 	if not evening.sites_ready():
 		return ""
+	if identity.is_empty() and _bodies.has(_local_peer):
+		identity = _bodies[_local_peer].stable_id
+	if Days.at_bed(self,at,identity):
+		return "bed"
+	var task := Projects.near(evening.data.town,at,identity)
+	if not task.is_empty():
+		return task
 	var closest := ""
 	var distance := 2.9
 	for who: String in ["bramble","clem","board"]:
@@ -1441,9 +1497,16 @@ func _talk(peer: int, who: String, request: String) -> void:
 	var body = _bodies[peer]
 	var p: Vector3 = body.position if peer == SERVER else _motion[peer].position
 	var now := Time.get_ticks_msec()
-	if who.is_empty() or nearby_speaker(p,body.stable_id) != who or now < int(_talk_time.get(peer,0)):
+	if who.is_empty() or nearby_speaker(p,body.stable_id) != who or (now < int(_talk_time.get(peer,0)) and not (who=="job-wall" and request=="cancel")):
 		return
 	_talk_time[peer] = now + 450
+	if who.begins_with("job-"):
+		Projects.use(self,body.stable_id,p,who,request)
+		return
+	if who=="bed":
+		Days.put_to_bed(self,body.stable_id,p)
+		_publish_evening()
+		return
 	if who.begins_with("flag-"):
 		if Morning.claim(evening,registry,body.stable_id,body.player_name,who.trim_prefix("flag-"),p):
 			_publish_evening()
@@ -1494,6 +1557,8 @@ func _advance_evening(row: Dictionary) -> void:
 		_publish_evening()
 
 func _publish_evening() -> void:
+	Days.sync(evening.data,gathering.play_seconds)
+	Morning.schedule(evening.data,gathering.play_seconds)
 	registry.fixture_stage = int(evening.data.index)
 	# Commit the unlock before offering the once-only arrival to any viewer.
 	if not evening.rows.is_empty() and not _world.save("mission"):

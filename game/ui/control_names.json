@@ -1,4 +1,5 @@
 {
+  "smoke_memories": "Smoke Memories at the Hearth",
   "walk_forward": "Move forward",
   "walk_back": "Move back",
   "walk_left": "Move left",
@@ -11,6 +12,7 @@
   "block": "Block",
   "spell": "Spell",
   "lock_switch": "Switch target",
+  "stag_crouch": "Kneel quietly",
   "dodge": "Dodge",
   "dodge_chord": "Dodge chord",
   "weapon_sword": "Sword and shield",

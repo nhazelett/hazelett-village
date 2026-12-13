@@ -21,6 +21,10 @@ var variant_path := ""
 var _phase_at := 0.0
 var _phase_duration := 0.0
 var _impact := 0.0
+var _swipe_reach := 0.0
+var _swipe_contact := -INF
+var _swipe_hold := -INF
+var _deflect_side := 0.0
 var _radius := 0.0
 var _action_serial := -1
 var _profile: Dictionary
@@ -37,6 +41,8 @@ var _ring_material: StandardMaterial3D
 var _ring_center := Vector3.INF
 var _ring_radius := 0.0
 var _animation: AnimationPlayer
+var _contact_rig: Skeleton3D
+var _contact_bone := -1
 var _bar: Sprite3D
 var _state_at := 0.0
 var _last_hit := -INF
@@ -85,6 +91,12 @@ func configure(animal: String) -> void:
 		for node in body.find_children("*","AnimationPlayer",true,false):
 			_animation = node
 			break
+		if species == "mossback":
+			for rig: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+				_contact_bone = rig.find_bone("neck1")
+				if _contact_bone >= 0:
+					_contact_rig = rig
+					break
 		_own_materials(body)
 	else:
 		_placeholder()
@@ -101,6 +113,15 @@ func configure(animal: String) -> void:
 	_bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_bar.visible = false
 	add_child(_bar)
+
+## The rendered silhouette can rise far above the gameplay origin during
+## a tell. Only the character animation uses this, never the hit resolver.
+func contact_y() -> float:
+	if is_instance_valid(_contact_rig):
+		var mark := _contact_rig.to_global(_contact_rig.get_bone_global_pose(_contact_bone).origin)
+		return mark.y + 0.22
+	return global_position.y + float(_profile.height) * 0.68
+
 
 func _own_materials(body: Node3D) -> void:
 	for mesh: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
@@ -162,6 +183,14 @@ func update_state(stamp: int, row: Dictionary) -> void:
 	_impact = row.get("impact", 0.0)
 	_radius = row.get("radius", 0.0)
 	telegraph_kind = ""
+	if attack_id == "mossback_swipe" and attack_phase == "active":
+		_swipe_contact = _phase_at + _phase_duration * _impact
+		_swipe_hold = -INF
+		_swipe_reach = 0.0
+		var defender := NetTransport._bodies.get(target) as Node3D
+		if is_instance_valid(defender):
+			var forward := global_basis.z.dot(defender.global_position - global_position)
+			_swipe_reach = swipe_extension(forward)
 	if attack_phase in ["windup", "active"]:
 		telegraph_kind = "gold" if row.parry else "red"
 	var hostile: bool = (_profile.get("foe", false) and health > 0) or (target != 0 and state in ["chase","attack"])
@@ -201,8 +230,31 @@ func _play_strike(clip: String) -> void:
 	_pending_at = _clock + maxf(0.0, hit_in - contact / speed)
 	_once_until = INF # hold the current pose until the strike starts
 
+## Only the creature the host identified pauses. Keep simulation time running.
+func pause_swipe(seconds: float, defender: Node3D = null) -> void:
+	if attack_id == "mossback_swipe" and attack_phase == "active" and _animation:
+		_swipe_hold = _clock + seconds
+		_deflect_side = 0.0
+		if is_instance_valid(defender):
+			var plate := defender.get_node_or_null("Settler/Model/Rig/GeneralSkeleton/ShieldArm/Shield") as Node3D
+			if plate and plate.is_visible_in_tree():
+				_deflect_side = global_basis.x.dot(-defender.global_basis.x)
+		_animation.pause()
+
+
+## The muzzle turns first. The shoulders follow and settle a little later.
+## This is local to the rendered model, never the host's position or aim.
+static func deflection(age: float) -> Vector2:
+	var turn := smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.20, 0.52, age))
+	var weight := smoothstep(0.045, 0.22, age) * (1.0 - smoothstep(0.22, 0.54, age))
+	return Vector2(turn, weight)
+
+
 func _start_pending() -> void:
 	if _pending_clip.is_empty() or _clock < _pending_at:
+		return
+	if _pending_clip == "Hit":
+		_play("Hit", true)
 		return
 	if state == "attack" and _animation:
 		_animation.play(_pending_clip, -1, _pending_speed)
@@ -214,7 +266,15 @@ func _start_pending() -> void:
 func _play(animation: StringName, once := false) -> void:
 	_pending_clip = ""
 	if _animation and _animation.has_animation(animation):
-		_animation.play(animation)
+		if animation == &"Hit" and _clock < _swipe_hold:
+			_pending_clip = "Hit"
+			_pending_at = _swipe_hold
+			_once_until = INF
+			return
+		var deflected := animation == &"Hit" and absf(_clock - _swipe_hold) < 0.05
+		_animation.play(animation, 0.08 if deflected else -1.0)
+		if once and animation == &"Hit":
+			_animation.seek(0.0, true)
 		if once:
 			_once_until = _clock+_animation.get_animation(animation).length
 
@@ -265,10 +325,19 @@ func _process(delta: float) -> void:
 		_visual.rotation.x = 0.0
 	if _animation:
 		_start_pending()
-		if state != "attack" and not _pending_clip.is_empty():
+		if state != "attack" and _pending_clip not in ["", "Hit"]:
 			_pending_clip = ""
 			_once_until = 0.0
-		if _clock >= _once_until:
+		# The late part of the Mossback Hit clip tumbles away from its
+		# stationary hurt volume. Blend off the grounded recoil during
+		# long stuns without shortening the host's stun or suppressing AI.
+		var grounded_recoil := species == "mossback" and reacting and state != "attack" and _stagger >= 1.0
+		if grounded_recoil and _animation.assigned_animation == &"Hit" and _animation.current_animation_position >= .48:
+			if _animation.has_animation(&"Idle"):
+				_animation.play(&"Idle",.13)
+			else:
+				_animation.pause()
+		if _clock >= _once_until and not grounded_recoil:
 			var idle_clip := &"Run" if running else (&"Walk" if moving else &"Idle")
 			if reacting and _animation.has_animation(&"Alert"):
 				idle_clip = &"Alert"
@@ -352,6 +421,17 @@ func _draw_slam_ring(strength: float) -> void:
 	color.a = strength
 	_ring_material.albedo_color = color
 
+## The swipe clip rises in place. Bridge only the last airborne stretch
+## along the committed heading, without moving the brain or its hit box.
+static func swipe_extension(forward: float) -> float:
+	# At impact the snout reaches 1.12 m and a raised shield sits 0.5 m out.
+	return clampf(forward - 1.62, 0.0, 0.78)
+
+
+static func swipe_weight(seconds: float) -> float:
+	return smoothstep(-0.18, -0.012, seconds) * (1.0 - smoothstep(0.012, 0.235, seconds))
+
+
 func _draw_tell() -> void:
 	var power := 0.0
 	var lean := 0.0
@@ -373,6 +453,20 @@ func _draw_tell() -> void:
 		_glow.set_shader_parameter("strength",power)
 	for mesh: MeshInstance3D in _meshes:
 		mesh.material_overlay = _glow if power > 0.0 else null
+	if species == "mossback" and _animation and _animation.has_animation(&"Attack"):
+		var extension := _swipe_reach * swipe_weight(_clock - _swipe_contact)
+		if is_finite(_swipe_hold):
+			# The frozen airborne pose projects the snout another 8 cm.
+			# Recede with the return push so it cannot go through the plate.
+			extension = maxf(0.0, _swipe_reach - 0.08) * (1.0 - smoothstep(-0.018, 0.135, _clock - _swipe_hold))
+		_visual.position.z = extension if state != "dead" else 0.0
+		var reel := Vector2.ZERO
+		if is_finite(_swipe_hold) and state != "dead":
+			reel = deflection(_clock - _swipe_hold) * _deflect_side
+		_visual.rotation.y = 0.49 * reel.x
+		_visual.position.x = 0.14 * reel.y
+		if state != "dead":
+			_visual.rotation.z = -0.085 * reel.y
 	var strike_clip := &"Attack" if telegraph_kind == "gold" else &"AttackHeavy"
 	if not _animation or not _animation.has_animation(strike_clip):
 		if lean > 0.0 or thrust > 0.0:
@@ -394,7 +488,8 @@ func _ground_model() -> void:
 	var samples: Array = calibration.get(String(clip),[])
 	if not samples.is_empty() and _animation.has_animation(clip):
 		var duration := _animation.get_animation(clip).length
-		var progress := _animation.current_animation_position/duration if _animation.is_playing() else 1.0
+		var moving_or_held := _animation.is_playing() or _pending_clip == "Hit"
+		var progress := _animation.current_animation_position/duration if moving_or_held else 1.0
 		var index := clampf(progress,0.0,1.0)*(samples.size()-1)
 		correction = lerpf(samples[floori(index)],samples[ceili(index)],fmod(index,1.0))
 	_model_mount.position.y = float(_profile.height)*correction

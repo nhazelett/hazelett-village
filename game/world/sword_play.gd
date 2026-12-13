@@ -53,12 +53,18 @@ static func combo_for(name: String) -> Dictionary:
 
 static func punch() -> Dictionary:
 	var block := combo_for(slot("block"))
-	var item := combo_for(slot("parry")).duplicate()
+	var item := combo_for(slot("parry")).duplicate(true)
 	if block.get("beats", []).is_empty() or item.get("beats", []).is_empty():
 		return {}
 	item["_from"] = block.beats[0].pose
 	item["_return"] = block.beats[0].pose
-	item["recover"] = 0.10
+	# Give the forearm room to clear the shoulder before it comes back.
+	# Stretch short parry tracks proportionally without editing the studio copy.
+	var scale := 0.145 / maxf(float(item.beats[0].at), 0.001)
+	if scale > 1.0:
+		for beat: Dictionary in item.beats:
+			beat.at = maxf(0.145, float(beat.at) * scale)
+	item["recover"] = 0.185
 	return item
 
 
@@ -176,6 +182,13 @@ func held(now: float) -> String:
 	if _press_at < 0.0 or _heavy_fired or now - _press_at < number("hold_seconds", 0.25):
 		return ""
 	_heavy_fired = true
+	# A held fourth press also finishes the chain. A standalone hold
+	# and sprint + hold keep their original ground and travelling slams.
+	if weapon == "hammer" and not _press_sprint:
+		var active_rise := current == "Hammer rising uppercut"
+		var recent_rise := current.is_empty() and _last_light == "Hammer rising uppercut" and now-_last_end <= number("chain_grace",.35)
+		if active_rise or recent_rise:
+			return _request("Hammer hop slam",now)
 	return _request(slot_for(weapon, "leap") if _press_sprint else slot_for(weapon, "heavy"), now)
 
 
@@ -186,11 +199,13 @@ func release(now: float, sprinting: bool) -> String:
 	_heavy_fired = false
 	if was_heavy:
 		return ""
+	_finish_expired(now)
 	return _request(_light_choice(now, sprinting), now)
 
 
 ## Spell side button.
 func spell(now: float) -> String:
+	_finish_expired(now)
 	var lights := lights_for(weapon)
 	var after_light: bool = current in lights and busy(now) or (_last_light != "" and now - _last_end <= number("chain_grace", 0.35))
 	var name := slot_for(weapon, "spell_finisher") if after_light else slot_for(weapon, "spell")
@@ -220,10 +235,27 @@ func _light_choice(now: float, sprinting: bool) -> String:
 
 ## Start now if the current move allows it; otherwise queue it for the
 ## moment it can be cancelled (button presses are never lost mid-swing).
+# A queued attack should finish the outgoing arc. Dodge and guard still
+# have their existing cancel window, independent of the attack queue.
+func _can_chain(now: float) -> bool:
+	if not can_cancel(now):
+		return false
+	if weapon != "hammer" or not busy(now) or combo.has("cancel_after"):
+		return true
+	var follow := float(stats(current).get("follow_through",0.0))
+	return combo.beats.is_empty() or now >= started + float(combo.beats.back().at) + follow
+
+
+static func impact_pause(move: String) -> float:
+	var item := stats(move)
+	var fallback := float(rules().get("hitstop",{}).get(str(item.get("kind","light")),0.05))
+	return float(item.get("hit_pause",fallback))
+
+
 func _request(name: String, now: float) -> String:
 	if name.is_empty():
 		return ""
-	if can_cancel(now):
+	if _can_chain(now):
 		return begin(name, now)
 	_queued = name
 	_queue_until = now + maxf(0.3, Feel.number("combat_flow", "buffer", 0.35)) if weapon == "sword" else INF
@@ -232,11 +264,10 @@ func _request(name: String, now: float) -> String:
 
 ## Per frame: starts a queued move once allowed; returns it if it started.
 func tick(now: float) -> String:
-	if current != "" and not busy(now):
-		_finish(now)
+	_finish_expired(now)
 	if now > _queue_until:
 		_queued = ""
-	if _queued != "" and can_cancel(now):
+	if _queued != "" and _can_chain(now):
 		var name := _queued
 		_queued = ""
 		return begin(name, now)
@@ -253,6 +284,13 @@ func begin(name: String, now: float) -> String:
 	length = ComboPose.length_of(combo)
 	_hit_index = 0
 	return name
+
+
+# Input can arrive on the very tick recovery ends, before tick() runs.
+# Record the outgoing light before choosing the next light or spell.
+func _finish_expired(now: float) -> void:
+	if current != "" and not busy(now):
+		_finish(now)
 
 
 func _finish(now: float) -> void:

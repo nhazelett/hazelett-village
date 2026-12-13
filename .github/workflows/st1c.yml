@@ -1,0 +1,56 @@
+name: ST1c dusk walk
+on:
+  push:
+    branches: [codex/st1c-schedules]
+    paths-ignore: ['screens/**','docs/**']
+permissions:
+  contents: write
+jobs:
+  review:
+    if: github.repository == 'nhazelett/hazelett-village'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Import game and probes
+        run: |
+          mkdir -p proof game/tests/network
+          cp tests/network/st1c* game/tests/network/
+          
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import >proof/import.log 2>&1
+          if grep -A3 -E '^(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
+      - name: Check game and capture evidence
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/profile" PROOF="$PWD/proof"
+          mkdir -p "$RUNNER_TEMP/movie"
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          timeout 1500 xvfb-run -a -s "-screen 0 960x540x24" godot --display-driver x11 --rendering-method gl_compatibility --windowed --resolution 960x540 --fixed-fps 12 --path game --quit-after 1490 --verbose --write-movie "$RUNNER_TEMP/movie/take.avi" res://tests/network/st1c.tscn -- --instance=1 --dev 2>&1 | tee proof/walk.log
+          grep -q 'ST1C PASS' proof/walk.log
+          ffmpeg -v error -i "$RUNNER_TEMP/movie/take.avi" -ss 0.9 -t 120 -pix_fmt yuv420p -c:v libx264 -crf 19 -preset fast -c:a aac -movflags +faststart proof/Walk.mp4
+          ffprobe -v error -show_entries format=duration proof/Walk.mp4
+          if grep -A3 -E '^(SCRIPT ERROR|ERROR):' proof/walk.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c-proof
+          path: proof/
+          retention-days: 21
+      - name: Stage the review sheets as unreferenced Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          for file in proof/*.jpg; do
+            sha=$(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            echo "REVIEW $(basename "$file") $sha"
+          done

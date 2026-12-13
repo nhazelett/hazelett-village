@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Forge = preload("res://world/sword_forge.gd")
-const RACK := Vector3(4.5, 0, -3.6)
+## Just outside town where the wagon road leaves (Nick: not at the Hearth).
+const RACK := Vector3(74.0, 0, 10.5)
 const REACH := 2.4
 static var levels: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/gear.json")).levels
 

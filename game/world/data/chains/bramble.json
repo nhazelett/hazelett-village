@@ -1,5 +1,12 @@
 {
   "id": "bramble",
+  "order": 1,
+  "givers": ["bramble"],
+  "entrance": "arrival",
+  "last": "road",
+  "night": "two_old_friends",
+  "hint": "mayor_wagon",
+  "appears": ["cabin","garden_bed","lanterns","wagon"],
   "speaker": "Old Bramble",
   "positions": {
     "bramble": [

@@ -27,6 +27,7 @@ const Styling = preload("res://ui/village_theme.gd")
 const TitleClearing = preload("res://ui/title_clearing.gd")
 var title_camera: Camera3D
 @onready var panels = $Overlay/FrontPanels
+var album := preload("res://memories/smoke_album.gd").new()
 var combat_hud := preload("res://ui/combat_hud.gd").new()
 var hint := preload("res://ui/controls_hint.gd").new()
 var identity_label := Label.new()
@@ -49,6 +50,8 @@ var _testing_notice_serial := 0
 
 
 func _ready() -> void:
+	add_child(album)
+	album.setup(self)
 	add_child(construction)
 	add_child(feel_lab)
 	feel_lab.visibility_changed_by_user.connect(func(_open): _update_mouse())
@@ -291,7 +294,7 @@ var garden: Node3D
 var shown_food := 0
 
 func _enter_world() -> void:
-	gear_rack.show()
+	gear_rack.set_available(not NetTransport.Opening.locked(NetTransport.evening.data.town))
 	_end_title()
 	_entered_id = ""
 	if is_instance_valid(garden):
@@ -419,6 +422,7 @@ func _close_room(look: Dictionary) -> void:
 
 
 func _show_menu(message: String) -> void:
+	album.close()
 	gear_panel.close()
 	gear_rack.hide()
 	_close_room({})
@@ -466,6 +470,8 @@ func _input(event: InputEvent) -> void:
 		# A text box (F8 report, chat, names) owns the keyboard: letters like
 		# T (tracker) and B (build) must reach it, not the game (Nick 2026-12-11).
 		return
+	if album.handle(event):
+		return
 	if is_instance_valid(fitting_room):
 		if event.is_action_pressed("ui_cancel"):
 			_close_room({})
@@ -482,7 +488,7 @@ func _input(event: InputEvent) -> void:
 			# Let the player's orbit handle mouse look even while actions are locked.
 			return
 		if own and own.controls_enabled and not own.building and not own.downed and event.is_action_pressed("gather_once"):
-			if NetTransport.Gear.near_rack(own.position) and not own.sword.busy(own._clock) and not own._guarding and not (evening_view and evening_view.talk.active):
+			if gear_rack.visible and NetTransport.Gear.near_rack(own.position) and not own.sword.busy(own._clock) and not own._guarding and not (evening_view and evening_view.talk.active):
 				gear_panel.open(own)
 				_update_mouse()
 				get_viewport().set_input_as_handled()
@@ -530,6 +536,26 @@ static func typing(viewport: Viewport) -> bool:
 
 
 func _combat_input(event: InputEvent, body) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo and event.shift_pressed and event.physical_keycode == KEY_I and Preferences.testing_enabled():
+		if NetTransport.migration.preview():
+			_show_testing_notice("Firefly preview  ·  Follow the lights toward the Hearth.", 4.0)
+		else:
+			_show_testing_notice("The host can preview between sightings and recordings.", 3.5)
+		return true
+	if event is InputEventKey and event.pressed and not event.echo and event.shift_pressed and event.physical_keycode == KEY_L and Preferences.testing_enabled():
+		if NetTransport.stag.preview():
+			var keys := preload("res://ui/bindings.gd")
+			var key := keys.caption(keys.snapshot().stag_crouch[0])
+			_show_testing_notice("Stag preview  ·  Keep still. Hold %s as it comes close." % key, 5.0)
+		else:
+			_show_testing_notice("The host needs open ground and a quiet moment to preview the stag.", 4.0)
+		return true
+	if event is InputEventKey and event.pressed and not event.echo and event.shift_pressed and event.physical_keycode == KEY_J and Preferences.testing_enabled():
+		if NetTransport.whales.preview():
+			_show_testing_notice("Sky whales  ·  Look up from the Hearth. Preview only.", 4.0)
+		else:
+			_show_testing_notice("Host preview unavailable during or just before another sighting.", 3.0)
+		return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F5:
 		_set_paused(true)
 		fitting_room = preload("res://ui/body_room.gd").new()
@@ -563,6 +589,8 @@ func _combat_input(event: InputEvent, body) -> bool:
 	return false
 
 func _set_paused(paused: bool) -> void:
+	if paused:
+		album.close()
 	$Pause.visible = paused
 	$HintLayer.visible = not paused
 	var body := get_tree().get_first_node_in_group("local_player")
@@ -605,7 +633,7 @@ func _release_mouse() -> void:
 
 
 func _update_mouse() -> void:
-	if $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and not gear_panel.visible and not valley_map.visible and get_window().has_focus():
+	if not album.opened and $HUD.visible and not $Pause.visible and not construction.palette.visible and not feel_lab.visible and not combo_studio.visible and not forge_bench.visible and not gear_panel.visible and not valley_map.visible and get_window().has_focus():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		_release_mouse()

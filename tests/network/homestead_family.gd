@@ -10,6 +10,7 @@ var denial := ""
 var combat_clips: Array[String] = []
 var foe_phases := {}
 
+var smoke_probe
 var red_box_events := []
 
 func _red_box_seen(finder: String, mine: bool) -> void:
@@ -208,6 +209,9 @@ func apply(command: Dictionary) -> void:
 				await get_tree().create_timer(.08).timeout
 		"night":
 			if seat==1:
+				# The existing night test exercises the repeating cycle. It begins
+				# on the first morning without an authored chapter.
+				town.chapter = NetTransport.Days.chapters.size()+1
 				NetTransport.gathering.play_seconds = town.start+310
 				NetTransport._next_dog_check = 0
 				NetTransport._update_dog()
@@ -422,6 +426,17 @@ func apply(command: Dictionary) -> void:
 				await get_tree().process_frame
 				Input.mouse_mode = old_mode
 				extra.moved = not is_equal_approx(before,body.orbit.yaw)
+		"whales":
+			extra = load("res://tests/network/whale_probe.gd").run(command, seat)
+		"migration":
+			extra = load("res://tests/network/firefly_probe.gd").run(command, seat)
+		"stag":
+			extra = load("res://tests/network/stag_probe.gd").run(command, seat)
+		"smoke":
+			# Other standalone CI probes copy only this driver.
+			if smoke_probe == null:
+				smoke_probe = load("res://tests/network/smoke_probe.gd").new()
+			extra = smoke_probe.run(command, seat)
 		"finish":
 			pass
 	town = NetTransport.evening.data.town

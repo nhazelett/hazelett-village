@@ -1,0 +1,60 @@
+name: ST1a fire circle
+on:
+  push:
+    branches: [codex/st1a-clear-start]
+    paths-ignore: ['screens/**','docs/**']
+permissions:
+  contents: write
+jobs:
+  review:
+    if: github.repository == 'nhazelett/hazelett-village'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - uses: actions/cache@v4
+        with:
+          path: game/.godot/imported
+          key: village-4.6.1-${{ hashFiles('game/**/*.import') }}
+      - name: Import game and probes
+        run: |
+          mkdir -p proof game/tests/network
+          cp tests/network/st1a* game/tests/network/
+          
+          python3 tools/install_godotsteam.py
+          godot --headless --path game --import >proof/import.log 2>&1
+          if grep -A3 -E '^(SCRIPT ERROR|ERROR):' proof/import.log; then exit 1; fi
+      - name: Check game and capture evidence
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/profile" PROOF="$PWD/proof"
+          git fetch --depth=1 origin ca50da1bc040d1a7fec9d3fd07244352eed6a2e5
+          for phase in before after locked; do
+            export PHASE="$phase"
+            args=()
+            if [[ $phase = before ]]; then git restore --source=FETCH_HEAD game/world game/network; fi
+            if [[ $phase = after ]]; then git restore --source=HEAD game/world game/network; fi
+            if [[ $phase = locked ]]; then args+=(--story-gates=on); fi
+            timeout 250 xvfb-run -a -s "-screen 0 1280x720x24" godot --display-driver x11 --audio-driver Dummy --rendering-method gl_compatibility --windowed --resolution 1280x720 --fixed-fps 30 --path game --quit-after 95 res://tests/network/st1a.tscn -- --instance=1 "${args[@]}" 2>&1 | tee proof/$phase.log
+            grep -q "ST1A PASS $phase" proof/$phase.log
+            if grep -A3 -E '^(SCRIPT ERROR|ERROR):' proof/$phase.log; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a-proof
+          path: proof/
+          retention-days: 21
+      - name: Stage the review sheets as unreferenced Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in proof/*.jpg; do
+            echo "REVIEW $(basename "$file") $(base64 -w0 "$file" | jq -Rs '{content:.,encoding:"base64"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)"
+          done

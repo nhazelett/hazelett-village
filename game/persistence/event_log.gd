@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal written(event: Dictionary)
+
 const VERSION := 1
 var _file: FileAccess
 
@@ -28,11 +30,12 @@ func append(actor: String, verb: String, target: String, pos: Variant, details: 
 
 
 func write(event: Dictionary) -> bool:
-	var written := _file.store_line(JSON.stringify(event, "", false, true))
+	var stored := _file.store_line(JSON.stringify(event, "", false, true))
 	_file.flush()
-	if not written or _file.get_error() != OK:
+	if not stored or _file.get_error() != OK:
 		SessionLog.sink.write_line("ERROR", "Could not append event %s to %s." % [event.verb, _file.get_path()])
 		return false
+	written.emit(event)
 	return true
 
 

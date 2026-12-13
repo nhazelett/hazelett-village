@@ -16,7 +16,13 @@ The clearing geometry, pine and rock meshes, ground cover, sparks and sky were a
 
 The Whisperwood sign, trail and low mist are original Godot work for Hazelett Village. The gateway reuses the crag and slate meshes and the cabin kit hanging lantern. The forest reuses the credited spruces, firs and rocks with a regional palette.
 
-The clearing sounds are original to Hazelett Village. `game/world/camp_sounds.gd` synthesizes footsteps and the fire loop, as well as the axe strike, ringing pick, breaking rock and falling-tree thud. The loose-item pickup pop uses a short rising tone. The tree impact combines a falling bass tone with filtered noise. The stone tools, stumps and gathered material effects are original Godot geometry.
+`game/world/camp_sounds.gd` synthesizes the fire loop, as well as the axe strike, ringing pick, breaking rock and falling-tree thud. The loose-item pickup pop uses a short rising tone. The tree impact combines a falling bass tone with filtered noise. The stone tools, stumps and gathered material effects are original Godot geometry.
+
+## Settler footsteps
+
+Nick supplied the soft boot and grass walking effects from his paid [ElevenLabs](https://elevenlabs.io/) subscription. Five boot strikes and six grass brushes were edited and combined with original Hazelett Village Foley for the meadow, dirt road and pine floor. The sixth boot combines two different heel and toe recordings. Wood, stone and water use the original synthesis.
+
+The finished mix is part of the playable settler in `game/world/player.tscn`. The source recordings stay private. See [ElevenCreative Terms, Exhibit 4](https://elevenlabs.io/creative-terms) for permitted uses. Keep these effects integrated in the game.
 
 ## A0 placeholder settler
 

@@ -32,8 +32,8 @@ def run(family):
     family.start(2)
     family.start(3)
     check(family, {key: ["sword", {"whole": 1}] for key in expected})
-    family.step("move", targets={"local-1": [3.1, -3.5], "local-2": [4.4, -2.3],
-                                 "local-3": [5.9, -3.5]})
+    family.step("move", targets={"local-1": [72.6, 10.4], "local-2": [73.9, 11.8],
+                                 "local-3": [75.4, 10.4]})
     family.step("gear_pick", choices=choices)
     check(family, expected, resend=choices)
     family.step("gear_hits")
@@ -46,7 +46,7 @@ def run(family):
             break
         assert time.monotonic() < deadline, progress
         time.sleep(.1)
-    family.step("move", targets={"local-2": [24, -12]})
+    family.step("move", targets={"local-2": [94, 2]})
     family.step("gear_pick", choices={"2": choices["1"]})
     time.sleep(.5)
     check(family, expected)

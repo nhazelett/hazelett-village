@@ -1,12 +1,16 @@
 extends CharacterBody3D
 
 const Movement = preload("res://world/movement.gd")
-const Sounds = preload("res://world/camp_sounds.gd")
+const Footfalls = preload("res://world/footfalls.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
 const Slots = preload("res://network/player_slots.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
+const ShieldImpact = preload("res://world/shield_impact.gd")
+const LightSweep = preload("res://world/light_sweep.gd")
 const LockOn = preload("res://world/lock_on.gd")
 const ComboPose = preload("res://world/combo_pose.gd")
+# Only players belong directly in the network roster. CombatEffects is a
+# top-level child so one-shot sounds and bursts stay where they started.
 const Fx = preload("res://world/gather_effects.gd")
 
 signal performed(action: String)
@@ -30,9 +34,7 @@ var door_target := ""
 var gather_input := preload("res://world/gather_input.gd").new()
 var gather_target := ""
 var _next_target_scan := 0
-var step_distance := 0.0
-var last_step_position: Vector3
-var step_index := 0
+var _steps: Footfalls
 var _remote_velocity := Vector3.ZERO
 var _floor_probe := PhysicsRayQueryParameters3D.new()
 const Feel = preload("res://world/feel.gd")
@@ -53,6 +55,7 @@ var respawn_at := Vector3.INF
 var _practice_vitals := preload("res://world/vitals.gd").new()
 ## C4b sword and shield (sword_play.gd decides the move, lock_on.gd the target).
 var sword := SwordPlay.new()
+var light_effects: LightSweep
 var gear := preload("res://world/gear.gd").starter()
 var lock := LockOn.new()
 var _sword_click := false
@@ -65,6 +68,7 @@ var _extra_step := 0.0
 var _parry_pose_until := 0.0
 var _move_serial := 0
 var _travel_last := Vector3.ZERO
+var _travel_time := 0.0
 var _ctrl_clean := false
 var _shift_at := -INF
 var _shift_clean := false
@@ -97,7 +101,6 @@ func configure(data: Dictionary) -> void:
 	set_multiplayer_authority(peer_id)
 	position = data.start
 	rotation.y = data.yaw
-	last_step_position = position
 	look = data.get("look",{})
 	requested_color = data.get("preferred",0)
 	first_visit = data.get("welcome",false)
@@ -125,7 +128,13 @@ func _ready() -> void:
 	_show_gear()
 	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":
-		$Footstep.stream = Sounds.footstep()
+		_steps = Footfalls.new()
+		_steps.setup(self,slot)
+		if $Settler.sword_hand:
+			light_effects = LightSweep.new()
+			add_child(light_effects)
+			light_effects.bind($Settler, peer_id, NetTransport.is_local_player(peer_id))
+			NetTransport.critters.sword_contact.connect(light_effects.on_contact)
 	if downed and not NetTransport.is_local_player(peer_id):
 		$Name.text = player_name+" · Downed"
 	if NetTransport.is_local_player(peer_id):
@@ -149,7 +158,8 @@ func _physics_process(delta: float) -> void:
 		_floor_probe.to = global_position - Vector3.UP * (Movement.HALF_HEIGHT + 0.12)
 		var grounded := not get_world_3d().direct_space_state.intersect_ray(_floor_probe).is_empty()
 		$Settler.update_motion(_remote_velocity, grounded, delta)
-		_footfalls(grounded)
+		if _steps:
+			_steps.tick(self,_remote_velocity,grounded and not downed,delta)
 		return
 	_clock += delta
 	_practice_vitals.tick(delta)
@@ -183,7 +193,9 @@ func _physics_process(delta: float) -> void:
 		direction = direction if _guarding and not attacking else Vector2.ZERO
 		if attacking:
 			heading = Vector3.ZERO
-	if direction != Vector2.ZERO and $Settler.action in [Feel.clip("chop"), Feel.clip("mine")]:
+	# Gathering and the hammer share the two_hand layer. Walking cancels
+	# gathering, but the haft must stay up while moving in guard.
+	if not _guarding and direction != Vector2.ZERO and $Settler.action in [Feel.clip("chop"), Feel.clip("mine")]:
 		$Settler.release_action()
 	var speed := Movement.sprint_speed() if Input.is_action_pressed("run") else Movement.jog_speed()
 	speed *= Movement.surface_speed(position)
@@ -227,7 +239,8 @@ func _physics_process(delta: float) -> void:
 	position.z = clampf(position.z, -Movement.EDGE, Movement.EDGE)
 	orbit.follow(self, delta)
 	$Settler.update_motion(get_real_velocity(), is_on_floor(), delta)
-	_footfalls(is_on_floor())
+	if _steps:
+		_steps.tick(self,get_real_velocity(),is_on_floor(),delta)
 
 
 ## Nick 2026-12-11: Shift+Ctrl dodges (a roll, since Shift is held), in either
@@ -412,22 +425,6 @@ func _gather_input(interrupted: bool, allow_click := true) -> void:
 			performed.emit("gather_once" if interact else "gather_click")
 
 
-func _footfalls(grounded: bool) -> void:
-	if not $Footstep.stream:
-		return
-	var stride := Vector2(position.x - last_step_position.x, position.z - last_step_position.z).length()
-	last_step_position = position
-	step_distance += minf(stride, 0.25)
-	if step_distance < 1.6:
-		return
-	step_distance = 0.0
-	if not grounded:
-		return
-	step_index += 1
-	$Footstep.pitch_scale = 0.95 + 0.09 * sin(step_index * 2.4 + slot)
-	$Footstep.play()
-
-
 func _process(delta: float) -> void:
 	if orbit or delta <= 0.0:
 		return
@@ -575,37 +572,62 @@ func _start_move(move: String, heading: Vector3) -> void:
 	if lock.locked() and sword.weapon == "sword" and move in SwordPlay.lights_for("sword"):
 		var offset: Vector3 = lock.target.global_position - position
 		offset.y = 0.0
-		var gap := offset.length() - float(stats.get("reach", 2.0)) - 0.6
+		# Assist toward visual contact before the wider damage arc is reached.
+		var gap := offset.length() - _light_spacing() - 0.65
 		_extra_step = clampf(gap, 0.0, Feel.number("combat_flow", "assist", 0.45))
 	_move_serial += 1
 	_travel_last = Vector3.ZERO
+	_travel_time = 0.0
 	$Settler.arm(SwordPlay.number("armed_seconds", 5.0) + sword.length, sword.weapon)
 	if sword.combo.has("swing"):
 		$Settler.play_weapon_swing(str(sword.combo.swing), sword.length)
 	else:
 		$Settler.play_move(sword.combo)
+		if ComboPose.LightMotion.supports(sword.combo):
+			$Settler.combo.pending_contact = float(sword.combo.beats[1].at)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.show_move(self, move)
-	Fx.sound(get_parent(), global_position, "swing", -4.0)
+	Fx.sound($CombatEffects, global_position, "swing", -4.0)
 	performed.emit("sword")
+
+
+func _light_spacing() -> float:
+	var spacing: Dictionary = SwordPlay.rules().get("light_spacing", {})
+	return float(spacing.get(str(lock.target.get("species")), spacing.get("default", 1.18)))
 
 
 ## The body walks the move's travel (forward lunges, leaps, dashes).
 func _walk_travel(delta: float) -> void:
 	if sword.combo.has("swing"):
-		# Hammer: feet planted, except a charge or leap carries you in up to the hit.
-		var lunge := float(SwordPlay.stats(sword.current).get("lunge", 0.0))
-		var first := float(sword.combo.beats[0].at) if not sword.combo.beats.is_empty() else 0.0
-		var going := lunge > 0.0 and first > 0.0 and _clock - sword.started < first
-		var step := Vector3.FORWARD.rotated(Vector3.UP, rotation.y) * (lunge / first if going else 0.0)
+		var swing = $Settler.swing
+		var first := float(sword.combo.beats[0].at)
+		var elapsed := maxf(0.0,_clock-sword.started)
+		# _land pins the beat before hit-stop shifts sword.started forward.
+		if swing and swing.kind == sword.combo.swing:
+			swing.sync_hammer(elapsed,first)
+		var lunge := float(SwordPlay.stats(sword.current).get("lunge",0.0))
+		# A planted step closes the last 30 cm on a locked Mossback.
+		var approach := lock.locked() and str(lock.target.get("species")) == "mossback"
+		if approach and lunge == 0.0:
+			lunge = .30
+		var travel := lunge*smoothstep(.22,.78,elapsed/first)
+		var advance := maxf(0.0,travel-_travel_last.z)
+		_travel_last.z = travel
+		if lock.locked():
+			var gap := lock.target.global_position-global_position
+			gap.y = 0.0
+			var space := 2.30 if approach else _light_spacing()
+			advance = minf(advance,maxf(0.0,gap.length()-space))
+		var step := Vector3.FORWARD.rotated(Vector3.UP,rotation.y)*advance/delta
 		velocity.x = step.x
 		velocity.z = step.z
 		return
 	var combo: ComboPose = $Settler.combo
 	if not combo or delta <= 0.0:
 		return
-	var travel := combo.travel
-	if sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword"):
+	var light := sword.weapon == "sword" and sword.current in SwordPlay.lights_for("sword")
+	var travel: Vector3
+	if light:
 		# Walk up to the contact frame before the next physics tick can chain.
 		var elapsed := maxf(0.0, _clock - sword.started + delta)
 		var pose := ComboPose.sample(sword.combo, elapsed)
@@ -614,7 +636,28 @@ func _walk_travel(delta: float) -> void:
 			if beat.hit:
 				travel.z = maxf(_travel_last.z, float(pose.forward) + _extra_step * clampf(elapsed / maxf(float(beat.at), 0.001), 0.0, 1.0))
 				break
-	var step: Vector3 = $Settler.global_basis * (travel - _travel_last)
+	else:
+		# Counters, spells and other authored steps used the last rendered
+		# pose. At 30 fps that gave two physics ticks the same position.
+		# Keep the 60 Hz cadence, including the first tick at time zero.
+		var pose := ComboPose.sample(sword.combo, _travel_time)
+		travel = Vector3(float(pose.side), 0.0, float(pose.forward))
+		# A landed beat shifts started forward. Hold the current sample
+		# until the move clock catches up, even on a reversing step.
+		if _clock - sword.started >= _travel_time - 0.000001:
+			_travel_time += delta
+	var advance := travel - _travel_last
+	if lock.locked() and light:
+		var height := float(lock.target.call("contact_y")) if lock.target.has_method("contact_y") else INF
+		combo.track_focus(height, delta)
+		# Consume the authored travel even if the foe is already at our feet.
+		# Never accumulate a debt that snaps the player forward on unlock.
+		var gap := lock.target.global_position - global_position
+		gap.y = 0.0
+		advance.z = minf(advance.z, maxf(0.0, gap.length() - _light_spacing()))
+	else:
+		combo.track_focus(INF, delta)
+	var step: Vector3 = $Settler.global_basis * advance
 	_travel_last = travel
 	velocity.x = step.x / delta
 	velocity.z = step.z / delta
@@ -622,7 +665,11 @@ func _walk_travel(delta: float) -> void:
 
 ## A hit beat: the host decides damage; this screen gets the punch.
 func _land(beat: int) -> void:
+	if $Settler.combo:
+		$Settler.combo.pending_contact = INF
 	var stats := SwordPlay.stats(sword.current)
+	if sword.combo.has("swing") and $Settler.swing:
+		$Settler.swing.time = float(sword.combo.beats[beat].at)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.strike(self, sword.current, beat, _move_serial)
 	if stats.get("spell", false):
@@ -636,11 +683,13 @@ func _land(beat: int) -> void:
 	if reached.is_empty():
 		return
 	var kind := str(stats.get("kind", "light"))
-	var stop := float(SwordPlay.rules().get("hitstop", {}).get(kind, 0.05))
+	var stop := SwordPlay.impact_pause(sword.current)
+	if sword.current in SwordPlay.lights_for("sword"):
+		$Settler.combo.time = float(sword.combo.beats[beat].at)
 	$Settler.hit_stop(stop)
 	sword.started += stop # the combo waits out the hit-stop too
 	orbit.shake(float(SwordPlay.rules().get("shake", {}).get(kind, 0.05)))
-	Fx.sound(get_parent(), reached[0].global_position, "chop", -2.0)
+	Fx.sound($CombatEffects, reached[0].global_position, "chop", -2.0)
 
 
 func _set_guard(on: bool, parry: bool) -> void:
@@ -649,6 +698,10 @@ func _set_guard(on: bool, parry: bool) -> void:
 		NetTransport.combat.set_guard(self, on, parry)
 	if not on:
 		_parry_pose_until = 0.0
+		if $Settler.combo and $Settler.combo.finish_sweep():
+			if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+				NetTransport.combat.show_move(self, "")
+			return
 		if $Settler.combo and $Settler.combo.frozen and sword.weapon == "sword":
 			$Settler.combo.lower_guard()
 		else:
@@ -668,15 +721,12 @@ func _set_guard(on: bool, parry: bool) -> void:
 		_hold_block()
 
 
-func _shield_punch() -> void:
-	var move := SwordPlay.slot("parry")
+func _shield_sweep() -> void:
 	var item := SwordPlay.punch()
 	if item.is_empty():
 		return
 	_parry_pose_until = _clock + ComboPose.length_of(item)
 	$Settler.play_move(item)
-	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
-		NetTransport.combat.show_move(self, move)
 
 
 func _hold_block() -> void:
@@ -694,28 +744,57 @@ func _hold_block() -> void:
 		NetTransport.combat.show_move(self, block_move, true)
 
 
+## Remote impacts never trigger a local counter, camera kick or sound.
+func show_shield_impact(kind: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var plate := get_node_or_null("Settler/Model/Rig/GeneralSkeleton/ShieldArm/Shield") as Node3D
+	var camera := get_viewport().get_camera_3d()
+	if not plate or not plate.is_visible_in_tree() or not camera:
+		return # A two-handed brace has no shield.
+	if not orbit and camera.global_position.distance_squared_to(global_position) > 28.0 * 28.0:
+		return
+	var parry := kind == "parried"
+	if not parry:
+		$Settler.combo.absorb_block()
+	var hit := ShieldImpact.new()
+	$CombatEffects.add_child(hit)
+	hit.start(plate.global_transform, camera, parry, orbit != null)
+	# The host's guard result reaches every viewer. Start the remote
+	# animation here instead of waiting for another trip via the defender.
+	if parry and not orbit and $Settler.combo and $Settler.combo.frozen:
+		_shield_sweep()
+		$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
+
+
 ## The host says a foe's strike was parried, perfectly dodged or blocked.
 func _on_guard(kind: String) -> void:
 	match kind:
 		"parried":
 			sword.open_window("parry", _clock)
+			var pause := float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14))
 			if _guarding and sword.weapon == "sword" and not sword.busy(_clock) and dodging == &"":
-				_shield_punch()
-			$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
+				_shield_sweep()
+				# Keep the pause out of the time available to sweep.
+				_parry_pose_until += pause
+			$Settler.hit_stop(pause)
 			orbit.shake(float(SwordPlay.rules().get("shake", {}).get("parry", 0.1)))
-			Fx.sound(get_parent(), global_position + Vector3.UP * 0.4, "mine", 2.0)
-			_flash(Color(1.0, 0.82, 0.3), 0.9)
+			Fx.sound($CombatEffects, global_position + Vector3.UP * 0.4, "mine", 2.0)
+			if sword.weapon != "sword":
+				_flash(Color(1.0, 0.82, 0.3), 0.9)
 		"dodged":
 			sword.open_window("dodge", _clock)
 			_flash(Color(0.6, 0.85, 1.0), 0.6)
 		"blocked":
 			orbit.shake(0.04)
-			Fx.sound(get_parent(), global_position + Vector3.UP * 0.4, "chop", -4.0)
+			Fx.sound($CombatEffects, global_position + Vector3.UP * 0.4, "chop", -4.0)
 
 
 ## Others see this player's move (sent through the host).
 func show_move(move: String, held := false) -> void:
 	if move.is_empty():
+		if $Settler.combo and $Settler.combo.finish_sweep():
+			return
 		if $Settler.combo and $Settler.combo.frozen:
 			$Settler.combo.lower_guard()
 		else:
@@ -750,7 +829,7 @@ func _spell_flash() -> void:
 	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.albedo_color = Color(0.55, 0.8, 1.0, 0.8)
 	burst.material_override = glow
-	get_parent().add_child(burst)
+	$CombatEffects.add_child(burst)
 	burst.global_position = global_position + Vector3.FORWARD.rotated(Vector3.UP, rotation.y) * 1.4 + Vector3.UP * 0.3
 	burst.scale = Vector3.ONE * 0.3
 	var light := OmniLight3D.new()
@@ -763,7 +842,7 @@ func _spell_flash() -> void:
 	grow.tween_property(glow, "albedo_color:a", 0.0, 0.35)
 	grow.tween_property(light, "light_energy", 0.0, 0.35)
 	grow.chain().tween_callback(burst.queue_free)
-	Fx.sound(get_parent(), burst.global_position, "swing", 2.0)
+	Fx.sound($CombatEffects, burst.global_position, "swing", 2.0)
 
 
 ## A quick colored flash round the player (parry gold, perfect dodge blue).

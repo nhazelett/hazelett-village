@@ -28,12 +28,35 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File |
 | --- | --- | --- |
-| A28 Hammer moves: make the six hammer swings look heavy and great on the lineup bodies (after A26) | Codex | [A28-hammer-moves.md](tasks/A28-hammer-moves.md) |
+| Opening script from the first fade-in: read and revise one scene at a time | Claude with Nick | [Current script and Nick's choices](concepts/hearth-market/opening-readthrough.md) |
 
 ## Done (newest first)
 
 | Task | Version | PR |
 | --- | --- | --- |
+| Story opening: Mayor stakes only the Band House, fire circle cleared, story_gates switch (off by default) | v0.6.36 | #146 |
+| Story days: no clock in chapters, dusk on the last mission, shared bedtime brings the next chapter (save schema 19) | v0.6.36 | #147 |
+| Villager schedules: stations, booked spots, hello rule, fixed walk to the fire | v0.6.36 | #148 |
+| Chapter 2 playable: Band House frame, the Mayor's wall, bunting, Tobin's letter; stand-in building stages | v0.6.36 | #149 |
+| Family-night rehearsal (26 steps, 4 and 8 players) plus speech-card and cabin-name fixes | v0.6.36 | #150, #151, #152 |
+| Hammer four-tap chain: sweep, backhand, rising uppercut, hop slam | v0.6.36 | #140 |
+| Readable text: Alegreya Sans for body text and buttons | v0.6.36 | #144 |
+| Shaky-internet test: the fake Steam link no longer throttles itself (10/10 passes) | v0.6.36 | #143 |
+| A28 Hammer moves: whole-body sweep, backhand, overhead, ground slam, uppercut and two-handed brace, carried past contact | v0.6.35 | #140 |
+| A29 Shield sparks at the rim, gold parry wave, Mossback reaches its target | v0.6.35 | #141 |
+| Firefly Migration: one night in five, streams gather at the Hearth and lift, shared Smoke Memory; testing preview Shift+I | v0.6.35 | #138 |
+| Story script v2 approved: repo copy, bible section, ST1 task | (docs) | #142 |
+| Whisperwood Stag: a quiet dusk encounter after the whales, no marker or reward, first close encounter becomes a shared Smoke Memory, optional kneel (K); testing preview Shift+L | v0.6.34 | #135 |
+| Clem and Bramble listen to each other: Clem's fiddle rests during Bramble's solo, timed lift, natural smiles and corrected blinks | v0.6.34 | #128 |
+| Mayor Hale's stride matches his route, softer turns and idle poses | v0.6.34 | #129 |
+| Boot sounds on six surfaces (softer recordings on grass and dirt) and ground that reacts as you walk | v0.6.34 | #136 |
+| Short meadow grass you can see through, worn earth and a softer wagon-road edge | v0.6.34 | #133 |
+| A29 white and green trails for the four-light combo | v0.6.34 | #137 |
+| A29 follow-up: room at the Mossback (30 cm step, no creep), clean video-capture shutdown | v0.6.34 | #134 |
+| Sky whales: a mother and calf cross the valley sky every five days (calls, shared clock), first sighting becomes a family memory; testing preview Shift+J | v0.6.33 | #131 |
+| Smoke Memories: family album at the Hearth (H), automatic "When the fireflies joined in" duet memory, Keep this moment, watch together with a free camera, postcards, host pins | v0.6.32 | #122 |
+| A29b Whole-body light combo: continuous four-light action with planted steps, hip shift and weight, sword seated in the palm, steps advance on physics ticks (steady at any frame rate) | v0.6.31 | #112 |
+| Weapon rack art: Meshy rack, moved just outside town where the wagon road leaves (Nick) | v0.6.30 | #125 |
 | P1d Make your settler on the dusk porch: live mirror, Male/Female x Lean/Muscular/Large/Petite, height slider, fitted hair under hats | v0.6.29 | #110 |
 | G1 Gear rack and weapon mastery: pick one weapon at the Hearth rack per outing, 30 mastery levels (no bonuses yet), keys 1/2 testing only (save schema 18) | v0.6.28 | #121 |
 | A26 + A29 Sword moves and combat speed: 4-hit light string ~0.9 s, input buffer, early dodge/block cancels, step-in, steady shield guard (0.08 s), parry punch | v0.6.27 | #112 |

@@ -5,6 +5,21 @@ const MUTED := Color("#c5cbb9")
 const INK := Color("#202b26")
 const FACE = preload("res://ui/fonts/Caveat.ttf")
 
+const BODY = preload("res://ui/fonts/AlegreyaSans-Medium.ttf")
+const STRONG = preload("res://ui/fonts/AlegreyaSans-Bold.ttf")
+
+# Install once before the front door and the independent HUD layers are built.
+# Large headings can still opt into FACE. Keep icon and monospace fonts intact.
+static func install() -> void:
+	var theme := ThemeDB.get_default_theme()
+	theme.default_font = BODY
+	for kind in ["Label", "LineEdit", "TextEdit", "ItemList", "Tree", "PopupMenu", "TooltipLabel", "ProgressBar"]:
+		theme.set_font("font", kind, BODY)
+	for kind in ["Button", "CheckButton", "CheckBox", "MenuButton", "OptionButton", "LinkButton"]:
+		theme.set_font("font", kind, STRONG)
+	theme.set_font("normal_font", "RichTextLabel", BODY)
+	theme.set_font("bold_font", "RichTextLabel", STRONG)
+
 static func box(color: Color,edge := Color.TRANSPARENT,radius := 8) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color

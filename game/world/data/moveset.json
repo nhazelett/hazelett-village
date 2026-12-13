@@ -8,6 +8,8 @@
 		"heavy_cancel": 0.067,
 		"assist": 0.45
 	},
+	"light_preview_seconds": [0.16, 0.22, 0.32, 0.44],
+	"light_spacing": {"default": 1.18, "mossback": 2.30, "thornling": 1.14},
 	"pause_min": 0.25,
 	"pause_max": 0.9,
 	"counter_seconds": 0.8,
@@ -163,6 +165,8 @@
 			"stun": 0.0,
 			"stamina": "light_attack",
 			"swing": "hammer_sweep",
+			"hit_pause": 0.033,
+			"follow_through": 0.15,
 			"seconds": 1.05,
 			"hits": [
 				0.56
@@ -178,10 +182,42 @@
 			"stun": 0.0,
 			"stamina": "light_attack",
 			"swing": "hammer_backhand",
+			"hit_pause": 0.033,
+			"follow_through": 0.15,
 			"seconds": 1.0,
 			"hits": [
 				0.52
 			]
+		},
+		"Hammer rising uppercut": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 32,
+			"reach": 2.0,
+			"arc": 70,
+			"targets": 0,
+			"stun": 1.2,
+			"stamina": "heavy_attack",
+			"swing": "hammer_rise",
+			"hit_pause": 0.033,
+			"follow_through": 0.16,
+			"seconds": 0.98,
+			"hits": [0.48]
+		},
+		"Hammer hop slam": {
+			"weapon": "hammer",
+			"kind": "heavy",
+			"damage": 42,
+			"reach": 3.4,
+			"arc": 360,
+			"targets": 0,
+			"stun": 2.0,
+			"stamina": "heavy_attack",
+			"swing": "hammer_hop",
+			"hit_pause": 0.1,
+			"follow_through": 0.15,
+			"seconds": 1.2,
+			"hits": [0.56]
 		},
 		"Hammer overhead": {
 			"weapon": "hammer",
@@ -193,6 +229,8 @@
 			"stun": 1.2,
 			"stamina": "heavy_attack",
 			"swing": "hammer_overhead",
+			"hit_pause": 0.05,
+			"follow_through": 0.14,
 			"seconds": 1.15,
 			"hits": [
 				0.62
@@ -208,6 +246,8 @@
 			"stun": 2.0,
 			"stamina": "heavy_attack",
 			"swing": "hammer_slam",
+			"hit_pause": 0.1,
+			"follow_through": 0.15,
 			"seconds": 1.5,
 			"hits": [
 				0.92
@@ -222,7 +262,9 @@
 			"targets": 0,
 			"stun": 1.6,
 			"stamina": "heavy_attack",
-			"swing": "hammer_slam",
+			"swing": "hammer_leap",
+			"hit_pause": 0.1,
+			"follow_through": 0.15,
 			"seconds": 1.4,
 			"hits": [
 				0.84
@@ -238,7 +280,9 @@
 			"targets": 0,
 			"stun": 0.0,
 			"stamina": "light_attack",
-			"swing": "hammer_sweep",
+			"swing": "hammer_charge",
+			"hit_pause": 0.033,
+			"follow_through": 0.15,
 			"seconds": 1.0,
 			"hits": [
 				0.5
@@ -255,6 +299,8 @@
 			"stun": 1.5,
 			"stamina": "",
 			"swing": "hammer_uppercut",
+			"hit_pause": 0.033,
+			"follow_through": 0.16,
 			"seconds": 0.95,
 			"hits": [
 				0.42
@@ -278,11 +324,12 @@
 	"weapons": {
 		"sword": {},
 		"hammer": {
-			"_about": "Nick 2026-12-12: big two-handed hammer. Slower, hits harder, hits several foes at once, can stun. No shield: RMB braces the haft (block and parry still work). Swings are two_hand_swing.gd keys in feel.json swings.",
+			"_about": "Nick 2026-12-12: big two-handed hammer. Slower, hits harder, hits several foes at once, can stun. No shield: RMB braces the haft (block and parry still work). HammerMotion uses the hit beat for contact.",
 			"lights": [
 				"Hammer sweep",
 				"Hammer backhand",
-				"Hammer overhead"
+				"Hammer rising uppercut",
+				"Hammer hop slam"
 			],
 			"pause_after": "",
 			"slots": {
