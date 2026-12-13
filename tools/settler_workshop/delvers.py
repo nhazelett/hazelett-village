@@ -4,46 +4,67 @@ from pathlib import Path
 import sys
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 from scipy.interpolate import PchipInterpolator
 
 from build_fits import Glb, Tailor, encode, fade, make, require
 from check_build_motion import poses, skin
 from fit_swing import adjust
 
-# Extra shoulder opening in degrees over the human clips. The shorter
-# forearms pass higher over the belt. Order is stand, walk, run.
-OPENING = {
-    "F_DelverLarge": (3.5, 4.5, 6.5),
-    "F_DelverLean": (1.5, 2.5, 3.0),
-    "F_DelverMuscular": (0.0, 1.0, 4.0),
-    "F_DelverPetite": (1.5, 3.5, 3.5),
-    "M_DelverLarge": (6.0, 8.0, 4.5),
-    "M_DelverLean": (0.0, 2.5, 8.5),
-    "M_DelverMuscular": (0.0, 6.0, 9.0),
-    "M_DelverPetite": (2.5, 4.5, 7.0),
-}
+# Additional arm clearance in degrees for idle, walk and run.
+OPENING = {"F_DelverLean": (0.,2.,0.), "M_DelverLean": (0.,1.,0.)}
+FLOOR = .35
 
 
 class Delver(Tailor):
-    # Keep the common neck and crown coordinates. Floor is now +55 cm.
+    # Preserve a shared neck rim. Allocate a complete shin and thigh below
+    # the pelvis and use a shorter rise from belt to ribs.
     vertical = PchipInterpolator([0,.105,.52,.97,1.27,1.45,1.55,1.85],
-                                 [.55,.64,.842,1.085,1.276,1.45,1.55,1.85])
-    reach = PchipInterpolator([0,.21,.47,.75,1.05],[0,.229,.445,.691,.988])
+                                 [FLOOR,.43,.754,1.104,1.321,1.455,1.55,1.85])
 
     def __init__(self, key):
         self.key = key
+        self.width,self.depth,self.arm = {
+            "Lean": (.84,.834,.875), "Muscular": (.801,.813,.847),
+            "Large": (.762,.786,.849), "Petite": (.756,.765,.785)
+        }[key.split("Delver")[1]]
 
     def warp(self, pos):
         x,y,z = pos.T
         r = abs(x)
-        arm = fade(.235,.39,r)*fade(1.13,1.34,y)
-        body = 1-fade(1.455,1.55,y)
-        width = 1+.072*body+.09*fade(1.40,1.49,y)*fade(.115,.20,r)
-        thick = 1.05+.105*fade(.36,.55,r)-.16*fade(.64,.82,r)
-        ny = np.where(y>=1.45,y,self.vertical(y))
-        return np.column_stack((x*width*(1-arm)+np.sign(x)*self.reach(r)*arm,
-                                ny*(1-arm)+(1.445+(y-1.445)*thick)*arm,
-                                z*((1+.105*body)*(1-arm)+thick*arm)))
+        neck = fade(1.458,1.55,y)*(1-fade(.104,.17,r))
+        sleeve = fade(.172,.34,r)*fade(1.18,1.365,y)
+        ankle = 1-fade(.18,.43,y)
+        width = self.width+.038*fade(1.19,1.44,y)+.03*ankle
+        cuff = self.arm+.04*fade(.4,.57,r)
+        reach = .85+.02*fade(.61,.91,r)
+        nx = x*((1-sleeve)*width+sleeve*reach)
+        ny = self.vertical(y)*(1-sleeve)+(1.45+(y-1.445)*cuff)*sleeve
+        nz = z*((self.depth*(1-ankle)+.746*ankle)*(1-sleeve)+cuff*sleeve)
+        shaped = np.column_stack((nx,ny,nz))
+        return shaped+(pos-shaped)*neck[:,None]
+
+
+def gait(m, clip):
+    # Scale excursions around each joint's own mean pose, retaining the
+    # lead leg, counter-swing and phase of the hand-authored loops.
+    running = clip["name"]=="Run-loop"
+    if clip["name"]=="Idle-loop":
+        return
+    gains = {"pelvis":.56,"spine":.48 if running else .7,
+             "thigh":.84 if running else .91,"calf":.86 if running else .93,
+             "foot":.76,"clavicle":.62,"upperarm":.82 if running else .98,
+             "lowerarm":.88,"neck":.62,"Head":.72}
+    for ch in clip["channels"]:
+        target = ch["target"]
+        name = m.doc["nodes"][target["node"]]["name"].split("_")[0]
+        if target["path"]!="rotation" or name not in gains:
+            continue
+        q = m.array(clip["samplers"][ch["sampler"]]["output"])
+        rot = Rotation.from_quat(q)
+        mean = rot[:-1].mean()
+        out = (mean*Rotation.from_rotvec((mean.inv()*rot).as_rotvec()*gains[name])).as_quat()
+        q[:] = np.where((out*q).sum(axis=1,keepdims=True)<0,-out,out)
 
 
 def bake(src, key, target):
@@ -82,25 +103,27 @@ def bake(src, key, target):
     original = next(mesh for mesh in pattern.doc["meshes"] if mesh["name"]=="Boots")["primitives"][0]
     basis = world[bones.index(64),:3,:3]
     for clip in m.doc["animations"]:
+        gait(m,clip)
         name = clip["name"]
         ch, = [c for c in clip["channels"] if c["target"]["path"]=="translation"]
         require(ch["target"]["node"]==63,"Expected pelvis")
         idx = clip["samplers"][ch["sampler"]]["output"]
         track = m.array(idx)
         rest = doc["nodes"][63]["translation"]
-        track[:] = nodes[63]["translation"] + (track-rest)*[.85,.58,.61]
+        track[:] = nodes[63]["translation"] + (track-rest)*[.52,.69,.68]
 
         def sole():
-            return skin(m,boots,poses(m,name),slice(None))[:,:,1].min(axis=1)-.55
+            return skin(m,boots,poses(m,name),slice(None))[:,:,1].min(axis=1)-FLOOR
 
-        lift = np.maximum(0,skin(pattern,original,poses(pattern,name),slice(None))[:,:,1].min(axis=1))*.56
+        lift = np.maximum(0,skin(pattern,original,poses(pattern,name),slice(None))[:,:,1].min(axis=1))*.54
         # Keep the original run's airborne phase, scaled for the shorter legs.
         track[:] += (lift-sole())[:,None]*np.linalg.inv(basis)[:,1]
         require(abs(sole()-lift).max()<.0001,"Boot alignment failed")
         m.doc["accessors"][idx].update(min=track.min(0).tolist(),max=track.max(0).tolist())
         require(np.allclose(track[0],track[-1],atol=.0001),"Loop seam")
+    m.doc["asset"]["extras"]["delver_height_cm"] = 149
     target.write_bytes(encode(m.doc,bytes(m.buffer)))
-    adjust(target,target,key,OPENING[key])
+    adjust(target,target,key,OPENING.get(key,(0.,0.,0.)))
 
 
 if __name__=="__main__":

@@ -30,6 +30,8 @@ python verify.py /private/output/Characters
 python verify_heads.py /private/rigs/Characters /private/output/Characters
 python check_build_motion.py /private/output/Characters/*.glb
 python delvers.py /private/output/Characters
+python verify_delvers.py /private/output/Characters
+python check_build_motion.py /private/output/Characters/Fit_*_Delver*.glb
 ```
 
 The final directory contains the two original Workshop files with adjusted arm clips and fourteen compact Fit files. Each Fit stores only the ten body, clothing and gear meshes and the three locomotion clips. Heads, hair, hats and texture maps are reused from the corresponding Workshop file. The loader checks joint order, hierarchy, part names, surface counts and bind order before swapping geometry. A comparison creates four temporary instances of one portrait and never edits the other five slots.
@@ -40,7 +42,7 @@ The character uses the Workshop surface and garment topology. Cross sections and
 
 Faces retain their original eye spacing, jaw, nose and chin. Classic comes from Lean, Defined from Muscular and Full from Large. A shared neck ring and matching skin weights keep the cut aligned in motion. Check new sources against the calibrated landmarks before using them.
 
-Delvers use the completed human fits. The rebake shortens legs, shifts hips, changes shoulder width, shortens reach and thickens forearms. The original neck seam stays in place. The floor moves up 55 cm in model space, giving a 129 cm reference stature. Geometry, normals, gear and bind matrices change together. Each clip receives a pelvis translation correction using the lowest boot vertex at each key and a fraction of the original airborne lift. This is an in-place preview with no terrain solver. The walk uses a slower cadence and a periodic timing offset. The lower strands blend toward the chest pose to reduce swinging when the head turns. There is no hair collision solver.
+Delvers use the completed human fits. The rebake shortens legs, shifts hips, changes shoulder width, shortens reach and thickens forearms. The original neck seam stays in place. The floor moves up 35 cm in model space, giving a 149 cm reference stature. The loader checks that measurement to guard against mixing old and new fits. Always extract into a fresh folder. The editable height remains 117–147 cm and the v4 save format is unchanged. Geometry, normals, gear and bind matrices change together. Each clip receives a pelvis translation correction using the lowest boot vertex at each key and a fraction of the original airborne lift. This is an in-place preview with no terrain solver. The walk uses a small periodic timing offset. The bake reduces rotation around the mean pose of each joint to stabilize the pelvis, shoulders and head. verify_delvers.py checks the neck, loop seam, floor contact, head travel and shoulder tilt on the baked clips. Use the paired preview to judge weight transfer and character appeal. The lower strands blend toward the chest pose to reduce swinging when the head turns. There is no hair collision solver.
 
 ### Validation
 

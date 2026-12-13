@@ -1373,7 +1373,7 @@ func _check_cards() -> void:
 			for height in [117,147]:
 				var sliders := overlay.get_children().filter(func(n): return n is HSlider)
 				sliders.front().value = height
-				_check(cards[slot].delver_height==height and is_equal_approx(actor.person.scale.y,height/129.),"Delver height")
+				_check(cards[slot].delver_height==height and is_equal_approx(actor.person.scale.y,height/149.),"Delver height")
 				for action in 3:
 					mode = action
 					var clip := actor.player.get_animation(Portrait.MOTION[action])
@@ -1476,7 +1476,7 @@ func _delvers() -> void:
 		mode = 2
 		clock = .925
 		yaw = .55
-		_pose()
+		_layout()
 		await _shot("run%d"%i)
 		mode = 0
 		_finish_lineup(1)

@@ -22,29 +22,31 @@ func configure(rest: Transform3D,fit: int,card: Dictionary,hair: Color,female: b
 	vertices = 0
 	base = hair
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var depth: float = [.19,.216,.243,.175][fit%4]+.052*card.scarf
+	var depth: float = [.151,.167,.192,.136][fit%4]+.052*card.scarf
 	if female:
-		depth = [.216,.235,.324,.202][fit%4]+.024*card.scarf
+		depth = [.17,.19,.247,.152][fit%4]+.024*card.scarf
 	if female:
 		for sign_x in [-1.,1.]:
 			var x: float = sign_x
 			_braid([Vector3(.076*x,1.707,-.046),Vector3(.113*x,1.61,.015),
-				Vector3(.128*x,1.565,.107),Vector3(.146*x,1.49,depth-.023),
-				Vector3(.134*x,1.366,depth+.018),Vector3(.112*x,1.247,depth+.028)],.037)
+				Vector3(.128*x,1.565,.107),Vector3(.124*x,1.49,depth-.023),
+				Vector3(.119*x,1.366,depth+.018),Vector3(.104*x,1.315,depth+.012)],.037)
 	else:
-		for j in range(-5,6):
-			var x := j/5.
-			var start := Vector3(.067*x,1.635,.089-.047*x*x)
-			_tube([start,Vector3(.076*x,1.585,.114-.048*x*x),
-				Vector3(.062*x,1.531,.161-.055*x*x),Vector3(.049*x,1.472,depth+.012-.05*x*x),
-				Vector3(.035*x,1.425,depth+.024-.04*x*x)],
-				[.01,.023,.028,.021,.002],base.lightened(.016*posmod(j,3)))
+		# Keep the short beard visible at the lips. Grow the longer locks
+		# from under the jaw and gather them toward the two brass rings.
+		base = hair.darkened(.13)
+		for j in range(-8,9):
+			var x := j/8.
+			var root := Vector3(.073*x,1.603+.032*x*x,.076-.042*x*x)
+			var chin := Vector3(.072*x,1.569+.015*x*x,.106-.059*x*x)
+			var bend := Vector3(.065*x,1.532,.144-.047*x*x)
+			var end := Vector3(.047*x,1.46+.022*x*x,depth+.012-.029*x*x)
+			_tube([root,chin,bend,end], [.009,.02,.019,.003],base.lightened(.012*posmod(j,4)))
 		for side in [-1.,1.]:
 			var x: float = side
-			_braid([Vector3(.063*x,1.61,.057),Vector3(.077*x,1.56,.109),
-				Vector3(.079*x,1.482,depth-.006),Vector3(.073*x,1.379,depth+.022)],.021)
-		_braid([Vector3(0,1.571,.116),Vector3(0,1.503,depth+.008),
-			Vector3(0,1.414,depth+.051),Vector3(0,1.284,depth+.058)],.049)
+			_braid([Vector3(.033*x,1.572,.084),Vector3(.038*x,1.533,.135),
+				Vector3(.043*x,1.483,depth+.018),Vector3(.041*x,1.423,depth+.035),
+				Vector3(.034*x,1.369,depth+.039)],.036)
 	mat.shader = preload("plaits.gdshader")
 	tool.set_material(mat)
 	knot.mesh = tool.commit()

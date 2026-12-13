@@ -161,7 +161,7 @@ def check(path, original=False):
     # Mask in the same original coordinates as skin.gdshader, even on larger builds.
     exposed = ((y > 1.30) & (x > .215)) & ((x >= .365) | (y >= 1.447))
     female = "_F" in path.stem
-    floor_y = .55 if "_Delver" in path.stem else 0.
+    floor_y = .35 if "_Delver" in path.stem else 0.
 
     def sleeve(end, probe_end):
         mask = exposed & (x < probe_end)

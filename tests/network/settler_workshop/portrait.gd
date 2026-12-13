@@ -247,6 +247,9 @@ func can_fit(build: int) -> bool:
 	if gltf.append_from_file(path,state)!=OK: return false
 	var extras: Variant = state.json.get("asset",{}).get("extras",{})
 	if not extras is Dictionary or extras.get("workshop_fit")!=_fit_key(build): return false
+	if build>=4 and extras.get("delver_height_cm")!=149:
+		fit_error = "Extract the matching Characters folder."
+		return false
 	var model := gltf.generate_scene(state,30.,false,false) as Node3D
 	if not model: return false
 	var candidate := _capture_fit(model)
@@ -336,8 +339,8 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 	if player.assigned_animation!=clip: player.play(clip,0.)
 	var span := player.get_animation(clip).length
 	if fit>=4 and mode==1:
-		t *= .92
-		t += .012*sin(2.*TAU*(t+index*.213)/span)
+		t *= 1.02
+		t += .005*sin(2.*TAU*(t+index*.213)/span)
 	var phase := 0. if compare_faces else fposmod(t+index*.213,span)
 	rig.reset_bone_poses()
 	player.seek(phase,true)
@@ -368,8 +371,8 @@ func pose(t: float, mode: int, frame: int, yaw: float, pitch: float, zoom: float
 	if expression==3: amount=1.
 	face.set_blend_shape_value(forms.Blink,amount)
 	face.set_blend_shape_value(forms.Smile,clampf(smile,0.,1.))
-	var floor_y := .55 if fit>=4 else 0.
-	var h: float = data.delver_height/129. if fit>=4 else data.height/184.
+	var floor_y := .35 if fit>=4 else 0.
+	var h: float = data.delver_height/149. if fit>=4 else data.height/184.
 	person.position.y = -floor_y*h
 	person.scale = Vector3.ONE*h
 	person.rotation.y = yaw
