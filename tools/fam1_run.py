@@ -88,7 +88,12 @@ def piece(kind,x,z,anchor="",height=0):
 
 def bundle(kind,goal):
     material = "wood" if kind=="pine" else "stone"
-    got = send("work",kind=kind,goal=goal)[1][material]
+    got = host()[material]
+    for batch in range(6):
+        if got>=goal:
+            break
+        got = send("work",kind=kind,goal=goal)[1][material]
+        print("FAM round",kind,batch,got,flush=True)
     assert got>=goal, (kind,goal,got)
     expect(**{material:got})
 

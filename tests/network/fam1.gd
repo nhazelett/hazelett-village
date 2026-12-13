@@ -94,7 +94,7 @@ func _process(_delta: float) -> void:
 		"work":
 			var material: String = "wood" if cmd.kind=="pine" else "stone"
 			var attempts := 0
-			while NetTransport.gathering.stockpile[material]<int(cmd.goal) and attempts<6:
+			while NetTransport.gathering.stockpile[material]<int(cmd.goal) and attempts<1:
 				attempts += 1
 				var used := []
 				var round_targets := {}
@@ -104,10 +104,10 @@ func _process(_delta: float) -> void:
 					var aim := Vector2.RIGHT.rotated(TAU*round_targets.size()/4)*35
 					for id: String in NetTransport.registry.objects:
 						var obj: Dictionary = NetTransport.registry.objects[id]
-						if obj.kind!=cmd.kind or id in used or NetTransport.gathering.blocked(obj) or NetTransport.gathering.site_for(id,obj).has("regrow_at"):
+						if obj.kind!=cmd.kind or id in used or NetTransport.gathering.site_for(id,obj).has("regrow_at"):
 							continue
 						var gap := Town.point([obj.pos[0],obj.pos[2]]).distance_squared_to(aim)
-						if gap<best:
+						if gap<best and not NetTransport.gathering.blocked(obj):
 							best = gap
 							chosen = id
 					if chosen.is_empty():
@@ -117,10 +117,12 @@ func _process(_delta: float) -> void:
 					var at := NetTransport.Build.point(NetTransport.registry.objects[chosen])
 					jump(peer,Town.ground(Vector2(at.x,at.z+1.72))+Vector3.UP*.95)
 				await get_tree().create_timer(.8).timeout
-				for i in 6:
+				for i in 5:
+					var due := Time.get_ticks_msec()+NetTransport.Gathering.swing_ms()+10
 					for peer: int in round_targets:
 						NetTransport._accept_gather(peer,round_targets[peer],false)
-					await get_tree().create_timer(NetTransport.Gathering.swing_ms()/1000.0+.06).timeout
+					while Time.get_ticks_msec()<due:
+						await get_tree().process_frame
 				print("FAM gathered ",material," ",NetTransport.gathering.stockpile)
 		"piece":
 			var aim := Town.ground(Town.point(cmd.xy))+Vector3.UP*float(cmd.get("height",0))
