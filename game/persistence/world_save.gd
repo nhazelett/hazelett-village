@@ -9,7 +9,7 @@ const Evening = preload("res://world/evening/first_evening.gd")
 const CombatWorld = preload("res://world/combat_world.gd")
 const CritterSave = preload("res://world/critter_save.gd")
 const Gear = preload("res://world/gear.gd")
-const VERSION := 18
+const VERSION := 19
 const WORLD := "hazelett"
 const DIRECTORY := "user://worlds/hazelett"
 const INTERVAL_MS := 60000
@@ -92,6 +92,10 @@ static func migrate(from_version: int, document: Dictionary) -> Dictionary:
 			if player is Dictionary:
 				if not player.has("gear"):
 					player.gear = Gear.starter()
+	if from_version < 19 and document.get("missions") is Dictionary and document.missions.get("town") is Dictionary:
+		var town: Dictionary = document.missions.town
+		if not town.has("story_gates"):
+			town.story_gates = false
 	document["schema_version"] = VERSION
 	return document
 

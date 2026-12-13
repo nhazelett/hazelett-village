@@ -43,6 +43,12 @@ static func _coordinates(value: Variant, size: int) -> bool:
 static func valid(town: Variant) -> bool:
 	if not town is Dictionary or not town.get("welcomed") is bool or not town.get("start") is float and not town.get("start") is int:
 		return false
+	if town.has("chapter"):
+		for field in ["chapter","step"]:
+			if not _number(town.get(field)) or town[field] < 0 or int(town[field])!=town[field]:
+				return false
+		if not _number(town.get("dusk_at",0.0)) or not town.get("sleeping",[]) is Array:
+			return false
 	if not town.get("story_gates",false) is bool:
 		return false
 	if not town.get("claims") is Dictionary or not town.get("facts") is Dictionary or not town.get("dog") is Dictionary or not town.get("stones") is Array or not town.get("hearth") is Dictionary:
@@ -252,6 +258,9 @@ static func line_at(index: int, facts: Dictionary) -> String:
 	return line.format(facts)
 
 static func night(town: Dictionary, now: float) -> bool:
+	var days = preload("res://world/evening/story_days.gd")
+	if days.active(town):
+		return days.block(town,now)=="night"
 	return floori(maxf(0,now-town.start)/DAY_SECONDS)%2 == 1
 
 static func mayor_at(town: Dictionary, now: float) -> Vector2:

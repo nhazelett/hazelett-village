@@ -1,4 +1,5 @@
 extends Node3D
+const Days = preload("res://world/evening/story_days.gd")
 const Story = preload("res://world/evening/first_evening.gd")
 const Home = Story.Home
 const Props = preload("res://world/evening/evening_props.gd")
@@ -172,6 +173,7 @@ func _make_hud() -> void:
 	var v := _box(tracker,Vector2(-352,14),true)
 	for label in [title,objective,tally]:
 		v.add_child(label)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.modulate = Color("#f5d89c")
 	title.add_theme_font_size_override("font_size",19)
 	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -258,7 +260,7 @@ func refresh() -> void:
 			gap_beacons.multimesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(p.x,y+.52,p.y)))
 	show_feedback(s.get("feedback",{}) if tracker.visible else {})
 	if tracker.visible:
-		title.text = m.title
+		title.text = ("☾  " if m.id==Story.chain.last else "")+m.title
 		objective.text = m.objective
 		var report: Dictionary = s.get("feedback",{})
 		if report.has("floors"):
@@ -638,7 +640,7 @@ func _process(delta: float) -> void:
 	_update_sky(state,clock,delta)
 	_nightly(state,clock)
 	# A16: after the welcome the band plays on Hearth nights, not all day.
-	var gathered := Nights.gather(state.town,clock) >= 1.0
+	var gathered := Nights.gather(state.town,clock) >= 1.0 or Days.block(state.town,clock)=="dusk"
 	band.update(state.flags if gathered else {},clock)
 	bramble.follow_band(band, arriving)
 	if clem.model:
@@ -687,12 +689,26 @@ func _process(delta: float) -> void:
 				gap_message.show()
 				break
 	var speaker := NetTransport.nearby_speaker(body.position)
-	if morning:
+	if morning and state.town.welcomed:
 		var claim: Dictionary = state.town.claims.get(body.stable_id,{})
 		tracker.visible = tracker_open and morning.survey.visible and claim.is_empty()
 		if tracker.visible:
 			title.text = "A place to call your own"
 			objective.text = "Walk to a gold flag on the homestead ring. Press E to claim your plot."
+			tally.text = ""
+	if Days.active(state.town):
+		var day := int(state.town.chapter)
+		var step := int(state.town.step)
+		if state.town.has("dusk_at"):
+			tracker.visible = tracker_open and not arriving and Days.block(state.town,clock)=="night"
+			title.text = "☾  Night"
+			objective.text = "E · Sleep in the shared cabin or on a floor at home." if not state.spawn.is_empty() else "E · Rest at the Hearth."
+			tally.text = "%d / %d" % [state.town.sleeping.size(),NetTransport.evening_roster().size()]
+		elif day == 2 and step > 0 and step <= Days.last(day):
+			var mission: Dictionary = Days.chapters[day].missions[step]
+			tracker.visible = tracker_open and not welcome_live
+			title.text = ("☾  " if mission.id==Days.chapters[day].last else "")+mission.title
+			objective.text = mission.objective
 			tally.text = ""
 	if speaker != "board" and board_open:
 		board_open = false
@@ -713,7 +729,7 @@ func _process(delta: float) -> void:
 	elif arriving:
 		prompt.text = "X  ·  Skip" if Preferences.seen(WAGON_SCENE) else ""
 	elif not board_open and speaker != "" and not body.building:
-		prompt.text = {"bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
+		prompt.text = {"bed":"E · Get up" if body.stable_id in state.town.get("sleeping",[]) else "E · Sleep","bramble":"E · Talk to Old Bramble","clem":"E · Talk to Clem","board":"E · Read village requests","mayor":"E · Talk to Mayor Hale","baxter":"E · Pet Baxter"}.get(speaker,"E · Plant your homestead flag")
 	else:
 		prompt.text = ""
 
@@ -735,9 +751,15 @@ func _nightly(state: Dictionary, clock: float) -> void:
 			actor.set_pose(clock)
 
 func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
-	# Dusk until the lanterns, then night; after the Mayor's morning, the full day/night cycle.
 	var target: Dictionary
-	if state.get("town",{}).get("welcomed",false):
+	var phase := Days.block(state.town,clock)
+	if phase in Days.CLOCK:
+		target = SkyDriver.look(Days.CLOCK[phase])
+	elif phase=="night":
+		target = SkyDriver.night_look(clock)
+	elif phase=="dusk":
+		target = SkyDriver.dusk_look()
+	elif state.get("town",{}).get("welcomed",false):
 		target = SkyDriver.look(clock-float(state.town.start))
 	elif last_stage >= 3:
 		target = SkyDriver.night_look(clock)
@@ -750,7 +772,9 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 	ambience.level_db = -12.0 - 19.0 * NetTransport.stag.quiet
 	ambience.set_night(float(sky.current.get("night",0.0)))
 	var day_t := -1.0
-	if state.get("town",{}).get("welcomed",false):
+	if phase in Days.CLOCK:
+		day_t = fposmod(clock,day_music.DAY)
+	elif phase=="timed" and state.get("town",{}).get("welcomed",false):
 		var since := fposmod(clock-float(state.town.start),SkyDriver.CYCLE)
 		day_t = since if since < day_music.DAY else -1.0
 	var in_woods := me != null and Woods.Areas.inside(at)

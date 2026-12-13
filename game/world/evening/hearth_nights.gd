@@ -19,6 +19,12 @@ const NIGHTLY := ["bramble", "clem", "mayor"]
 static func gather(town: Dictionary, now: float) -> float:
 	if not town.get("welcomed", false):
 		return 1.0
+	var days = preload("res://world/evening/story_days.gd")
+	if days.active(town):
+		if town.has("dusk_at"):
+			return clampf((now-float(town.dusk_at))/WALK,0,1)
+		var morning_data = load("res://world/evening/village_morning.gd")
+		return 1.0-clampf((now-float(town.start)-morning_data.speech_times(town.facts)[-1]-6.0)/WALK,0,1)
 	var t := maxf(0.0, now - float(town.start))
 	var day := floori(t / DAY_SECONDS)
 	if day % 2 == 1:
