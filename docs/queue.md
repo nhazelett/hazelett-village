@@ -23,12 +23,12 @@ Claude moves rows to **Done** when it merges.
 
 | Task | Owner | File | Branch / PR |
 | --- | --- | --- | --- |
+| A28 Hammer moves: make the six hammer swings look heavy and great on the lineup bodies (after A26) | Codex | [A28-hammer-moves.md](tasks/A28-hammer-moves.md) | `codex/a28-hammer-moves` |
 
 ## Up next
 
 | Task | Owner | File |
 | --- | --- | --- |
-| A28 Hammer moves: make the six hammer swings look heavy and great on the lineup bodies (after A26) | Codex | [A28-hammer-moves.md](tasks/A28-hammer-moves.md) |
 
 ## Done (newest first)
 

@@ -1,0 +1,68 @@
+name: A28 hammer reels
+on:
+  pull_request:
+    paths:
+      - 'game/world/hammer_*.gd'
+      - 'tests/network/hammer_*.gd'
+      - '.github/workflows/hammer-reels.yml'
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Prepare review scenes
+        shell: bash
+        run: |
+          mkdir -p proof/stills game/tests/network
+          cp tests/network/{hammer_capture,hammer_review,light_review}.{gd,tscn} game/tests/network/
+          python3 tools/install_godotsteam.py
+          if ! command -v ffmpeg; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          godot --headless --path game --import > proof/import.log 2>&1
+      - name: Record the eight builds and two live encounters
+        shell: bash
+        run: |
+          function record_scene() {
+            mkdir -p "$HV_HAMMER_SHOTS"
+            timeout 450 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility \
+              --audio-driver Dummy --disable-vsync --fixed-fps 60 --resolution "$3" --path game \
+              "res://tests/network/hammer_$1.tscn" -- --instance=1 2>&1 | tee "proof/$2.log"
+            ! grep -q 'SCRIPT ERROR:' "proof/$2.log" || exit 1
+          }
+          function encode_frames() {
+            ffmpeg -loglevel error -framerate 60 -i "$HV_HAMMER_SHOTS/%04d.png" \
+              -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p -movflags +faststart "proof/$1.mp4"
+          }
+          export HV_HAMMER_SHOTS="$PWD/proof/stills"
+          record_scene capture stills 960x640
+          grep -q 'HAMMER_CAPTURE done' proof/stills.log
+          for angle in front side; do
+            export HV_HAMMER_VIEW="$angle" HV_HAMMER_SHOTS="$RUNNER_TEMP/$angle"
+            record_scene capture "$angle" 1600x900
+            grep -q 'HAMMER_LINEUP frames=423 actors=8' "proof/$angle.log"
+            encode_frames "$angle"
+          done
+          for mode in 0 1; do
+            export HV_HAMMER_COUNTER="$mode" HV_HAMMER_VIEW=side HV_HAMMER_PNG=1
+            export HV_HAMMER_SHOTS="$RUNNER_TEMP/mossback-$mode"
+            record_scene review "mossback-$mode" 1152x648
+            grep -q 'HAMMER_REVIEW passed=true' "proof/mossback-$mode.log"
+            encode_frames "mossback-$mode"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: A28-hammer-reels-and-stills
+          path: proof/

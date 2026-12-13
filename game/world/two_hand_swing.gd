@@ -3,7 +3,8 @@ extends SkeletonModifier3D
 ## hands. The axe swings sideways from the waist and stops dead in the trunk;
 ## the pickaxe goes up over the head and comes straight down.
 ##
-## The tool follows key poses from feel.json swings.<tool> (Settler space: the
+## Hammer moves use HammerMotion and HammerRig. Gathering
+## follows key poses from feel.json swings.<tool> (Settler space: the
 ## body faces +Z, its left is +X). Each key turns the waist (twist, degrees,
 ## + is to the body's left), bends it (bend, + is forward), and places the
 ## lower hand's grip and the handle's direction in front of the chest before
@@ -20,6 +21,8 @@ const BLEND_IN := 0.08
 const BLEND_OUT := 0.18
 const FINGERS := ["index_0%d", "middle_0%d", "ring_0%d", "pinky_0%d"]
 
+var hammer := preload("res://world/hammer_rig.gd").new()
+var carrying := false
 var settler: Node3D
 var _shown := "" # the tools entry the visible tool came from
 var tool: Node3D # holder: origin = lower hand's grip, +Y toward the head
@@ -42,7 +45,8 @@ var foot_error := 0.0 # farthest foot from where it was planted (tests)
 ## `hold` seconds. Returns the seconds until the tool lands.
 func start(tool_kind: String, swing_seconds: float, hold: float) -> float:
 	var spec: Variant = Feel.get_value("swings", tool_kind)
-	if not (spec is Dictionary) or (spec.get("keys", []) as Array).is_empty():
+	var heavy := tool_kind.begins_with("hammer_")
+	if not (spec is Dictionary) or (not heavy and (spec.get("keys", []) as Array).is_empty()):
 		stop()
 		return 0.0
 	_spec = spec
@@ -51,12 +55,18 @@ func start(tool_kind: String, swing_seconds: float, hold: float) -> float:
 	if shown != _shown or not is_instance_valid(tool):
 		_set_tool(shown)
 		_shown = shown
+	var previous := hammer.track.sample(time) if heavy and swinging() and kind.begins_with("hammer_") else {}
 	kind = tool_kind
 	seconds = maxf(swing_seconds, 0.2)
 	time = 0.0
 	hold_left = hold
 	_freeze = 0.0
 	active = true
+	carrying = false
+	if heavy:
+		hammer.start(self,previous)
+		weight = 1.0
+		return hammer.track.contact
 	return contact_fraction() * seconds
 
 
@@ -94,7 +104,72 @@ func _set_tool(tool_kind: String) -> void:
 	settler.add_child(tool)
 
 
+## The attacking player supplies its hit-stop-aware combat clock. Remote
+## copies and holds still advance at physics cadence, never per render.
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(settler):
+		return
+	if kind.is_empty():
+		_carry_hammer()
+		return
+	if not active or not kind.begins_with("hammer_") or hammer.synced_tick == Engine.get_physics_frames():
+		return
+	if _freeze > 0.0:
+		_freeze -= delta
+	else:
+		if time < seconds:
+			time = minf(time+delta, seconds)
+		else:
+			hold_left = maxf(hold_left-delta,0.0)
+	if kind == "hammer_brace" and swinging() and settler._tool_kind == "hammer":
+		# A guard can outlast the underlying Idle action.
+		settler._tool.hide()
+
+
+# The default tool attachment is one-handed. While armed, keep the
+# equipment timer and attachment but let this modifier draw the only mesh.
+func _carry_hammer() -> void:
+	var ready: bool = settler._tool_kind == "hammer" and settler.action == &""
+	if ready:
+		settler._tool.hide()
+		if _shown != "hammer" or not is_instance_valid(tool):
+			_set_tool("hammer")
+			_shown = "hammer"
+		if not carrying:
+			carrying = true
+			active = true
+			hammer.rest(self)
+	elif carrying:
+		carrying = false
+		active = false
+		if is_instance_valid(tool):
+			tool.hide()
+
+
+func sync_hammer(elapsed: float, beat: float) -> void:
+	hammer.synced_tick = Engine.get_physics_frames()
+	hammer.track.contact = beat
+	time = maxf(time,elapsed)
+	_freeze = 0.0
+
+
 func _process_modification_with_delta(delta: float) -> void:
+	if carrying:
+		if is_instance_valid(tool):
+			tool.visible = true
+		hammer.pose(self,get_skeleton())
+		return
+	if kind.begins_with("hammer_"):
+		if is_instance_valid(tool):
+			tool.visible = swinging()
+		if swinging():
+			hammer.pose(self,get_skeleton())
+		else:
+			kind = ""
+			active = false
+			weight = 0.0
+			_carry_hammer()
+		return
 	if kind == "":
 		return
 	if _freeze > 0.0:

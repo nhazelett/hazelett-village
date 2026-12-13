@@ -16,6 +16,7 @@ const THUMB := [Vector3(27, 21, -31), Vector3(23, 8, -31), Vector3(32, -11, -16)
 # In RightHand space. +X points out toward the knuckles, +Y through the
 # closed fist toward the index finger, +Z out of the back of the hand.
 var socket := Transform3D.IDENTITY
+var left_socket := Transform3D.IDENTITY
 var _rotations: Dictionary[int, Quaternion] = {}
 var _shield_rotations: Dictionary[int, Quaternion] = {}
 var _hand := -1
@@ -50,7 +51,9 @@ func _cache_hand(sk: Skeleton3D, left: bool) -> void:
 	var x := centre.slide(y).normalized()
 	var z := x.cross(y)
 	# Measured on the shared settler hand. Body scaling also scales this socket.
-	if not left:
+	if left:
+		left_socket = Transform3D(Basis(x, y, z), centre - x * 0.023 + z * 0.037)
+	else:
 		socket = Transform3D(Basis(x, y, z), centre - x * 0.023 - z * 0.037)
 	# Reflect the curl on the shield side. Never drive either hand without
 	# the corresponding item.
@@ -103,6 +106,14 @@ func _process_modification_with_delta(_delta: float) -> void:
 		for joint: int in _shield_rotations:
 			sk.set_bone_pose_rotation(joint, _shield_rotations[joint])
 	_palm = sk.get_bone_global_pose(_hand) * socket.origin
+
+
+## The two-hand modifier supplies both wrists. Reuse the bind-calibrated
+## finger and thumb rotations without equipping a sword or a shield.
+func close_both(sk: Skeleton3D) -> void:
+	for poses in [_rotations, _shield_rotations]:
+		for bone: int in poses:
+			sk.set_bone_pose_rotation(bone, poses[bone])
 
 
 func joint_count() -> int:
