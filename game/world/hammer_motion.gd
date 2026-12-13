@@ -64,8 +64,9 @@ const RISE := [
 # The separate parry counter meets a charging target farther forward.
 const COMBO_RISE := [
 	RISE[0], RISE[1], RISE[2], RISE[3],
-	[.9,9,-10,26,27,1,10, -3,81,52,-34,-24,90,21],
-	[1,19,6,16,20,4,13, 0,96,54,-17,-13,90,19],
+	[.91,7,-16,28,29,0,9, -4,78,51,-39,-25,90,23],
+	[1,13,-4,23,24.73,2.16,11.52, -1.91,85.1,52.85,-28.7,-21.94,90,20],
+	[1.05,20,7,15,19,4,13, 0,99,54,-15,-9,90,19],
 	RISE[6], RISE[7], RISE[8],
 ]
 # Carry the high finish of the uppercut into a compact knee load.
