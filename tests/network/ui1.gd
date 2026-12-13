@@ -59,16 +59,26 @@ func run() -> void:
 	# Fixture is display-only. Render the actual shelf and its real buttons.
 	NetTransport.memories.catalog.append({"id":"sample", "title":"Whisperwood Stag", "favorite":true,
 		"recording":false,"stamp":"2026-12-12","duration":59.0,"participants":["Nick","Ezgi","Makayla","Nazlı"]})
+	assert(NetTransport.memories.near_hearth(body.position))
 	game.album.opened = true
 	game.album._viewer = body
 	game.album._back()
 	await shoot("album")
+	var recorder = NetTransport.memories._recorder
+	var stamp: float = NetTransport.evening_time()
+	assert(recorder.mark(stamp, "ui-proof", "Smoke Memories", body.position))
+	game.album._pending = "ui-proof"
+	game.album._play(recorder.snapshot(stamp, "ui-proof")[0])
+	await shoot("playback")
 	game.album.close()
 	for key in ["forge_bench","combo_studio","feel_lab"]:
 		var layer = game.get(key)
 		layer.toggle(true)
 		await shoot(key)
 		layer.toggle(false)
+	game._set_paused(true)
+	await shoot("pause")
+	game._set_paused(false)
 	ProblemReport.open()
 	await shoot("report")
 	ProblemReport.close()

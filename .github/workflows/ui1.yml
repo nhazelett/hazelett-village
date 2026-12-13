@@ -39,10 +39,10 @@ jobs:
           git fetch --depth=1 origin ca50da1bc040d1a7fec9d3fd07244352eed6a2e5
           for phase in after before; do
             if [[ $phase == before ]]; then
-              git restore --source=FETCH_HEAD game/ui/{preferences,village_theme}.gd
+              git restore --source=FETCH_HEAD game/ui/{preferences,village_theme,feel_lab}.gd
             fi
             export XDG_DATA_HOME="$RUNNER_TEMP/$phase" UI1_OUT="$PWD/proof/$phase"
-            timeout 480 xvfb-run -a -s "-screen 0 1920x1080x24" godot --display-driver x11 --rendering-method gl_compatibility --quit-after 145 --windowed --resolution "$SIZE" --fixed-fps 30 --path game res://tests/network/ui1.tscn -- --dev --instance=1 2>&1 | tee proof/$phase.log
+            timeout 480 xvfb-run -a -s "-screen 0 1920x1080x24" godot --display-driver x11 --audio-driver Dummy --rendering-method gl_compatibility --quit-after 145 --windowed --resolution "$SIZE" --fixed-fps 30 --path game res://tests/network/ui1.tscn -- --dev --instance=1 2>&1 | tee proof/$phase.log
             grep -q 'UI1 COMPLETE' proof/$phase.log
             if grep -Eq '^(SCRIPT ERROR|ERROR):' proof/$phase.log; then exit 1; fi
           done

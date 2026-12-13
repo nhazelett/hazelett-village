@@ -6,8 +6,8 @@ import os
 root = Path("proof")
 size = os.environ["SIZE"]
 w, h = map(int, size.split("x"))
-views = "title settings controls creator album combat forge_bench combo_studio feel_lab report palette build".split()
-sheet = Image.new("RGB", (w*4+100, (h+62)*6+84), "#152723")
+views = "title settings controls creator album playback combat forge_bench combo_studio feel_lab report pause palette build".split()
+sheet = Image.new("RGB", (w*4+100, (h+62)*7+84), "#152723")
 pen = ImageDraw.Draw(sheet)
 font = ImageFont.truetype("game/ui/fonts/AlegreyaSans-Bold.ttf", 32)
 pen.text((20, 14), f"Hazelett Village   /   {size}    •    Before and after", "#ebcb89", font)
