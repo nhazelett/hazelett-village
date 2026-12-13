@@ -7,6 +7,7 @@ func _initialize():
 func go():
 	var kit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KIT + "kit.json"))
 	var world := Node3D.new(); root.add_child(world)
+	root.msaa_3d = Viewport.MSAA_4X if OS.get_environment("HV_AA") != "0" else Viewport.MSAA_DISABLED
 	var cam := Camera3D.new(); world.add_child(cam)
 	cam.fov = 20; cam.position = Vector3(0, 0.95, 16.0)
 	var env := Environment.new()
@@ -36,6 +37,7 @@ func go():
 		a.scale = Vector3.ONE * float(b.scale)
 		var m: MeshInstance3D = a.find_child("Body", true, false)
 		m.set_blend_shape_value(m.find_blend_shape_by_name(b.shape), 1.0)
+		preload("res://characters/bodykit_fit.gd").apply(a.find_child("GeneralSkeleton", true, false), m, kit)
 		var skin := StandardMaterial3D.new(); skin.albedo_color = skins[i % 4]; skin.roughness = .62
 		skin.subsurf_scatter_enabled = false
 		m.set_surface_override_material(0, skin)

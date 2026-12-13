@@ -70,13 +70,15 @@ def both(name):  # left + right detail target
 # Body presets: macro muscle, macro weight, extra detail shapes, uniform scale.
 # Amounts above 1 push a shape past MakeHuman's own range on purpose.
 RECIPES = {
-    "lean":     dict(muscle=0.55, weight=-0.6, scale=1.0, extra={"torso/torso-vshape-incr": 0.25}),
-    "muscular": dict(muscle=2.0, weight=0.25, scale=1.0, extra={
-        "torso/torso-muscle-pectoral-incr": 0.6, "torso/torso-muscle-dorsi-incr": 0.6,
-        "torso/torso-vshape-incr": 0.5}),
-    "large":    dict(muscle=0.3, weight=3.0, scale=1.0, extra={
-        "stomach/stomach-pregnant-incr": 0.55, "neck/neck-double-incr": 0.5,
-        "buttocks/buttocks-volume-incr": 0.5}),
+    "lean":     dict(muscle=0.5, weight=-0.6, scale=1.0, extra={"torso/torso-vshape-incr": 0.25}),
+    "muscular": dict(muscle=1.0, weight=0.2, scale=1.0, extra={
+        "torso/torso-muscle-pectoral-incr": 0.8, "torso/torso-muscle-dorsi-incr": 0.8,
+        "torso/torso-vshape-incr": 0.6, "arms/~upperarm-muscle-incr": 0.8, "arms/~lowerarm-muscle-incr": 0.6,
+        "legs/~upperleg-muscle-incr": 0.6}),
+    "large":    dict(muscle=0.3, weight=1.0, scale=1.0, extra={
+        "stomach/stomach-pregnant-incr": 0.7, "neck/neck-double-incr": 0.6, "buttocks/buttocks-volume-incr": 0.5,
+        "torso/torso-scale-horiz-incr": 0.35, "torso/torso-scale-depth-incr": 0.35, "hip/hip-scale-horiz-incr": 0.4,
+        "arms/~upperarm-fat-incr": 0.7, "arms/~lowerarm-fat-incr": 0.5, "legs/~upperleg-fat-incr": 0.6}),
     "petite":   dict(muscle=-0.2, weight=-0.3, scale=0.88, extra={}),
 }
 SEXES = {"m": "male", "f": "female"}
@@ -84,17 +86,47 @@ LABELS = {"lean": "Lean", "muscular": "Muscular", "large": "Large", "petite": "P
 
 
 def shape(sex, recipe):
-    d = macro(sex, recipe["muscle"], recipe["weight"])
-    for path, amount in recipe["extra"].items():
-        try:
-            d = d + amount * target(path)
-        except Exception as error:  # a missing optional shape must not hide itself
-            raise SystemExit(f"missing target {path}: {error}")
-    return V + d
+    return V + macro(sex, recipe["muscle"], recipe["weight"]) + detail(recipe["extra"])
 
+
+def detail(recipe):
+    """Sum of detail targets. A name starting with "~" means both the l- and r- target."""
+    d = np.zeros_like(V)
+    for path, amount in recipe.items():
+        section, name = path.split("/")
+        names = [f"l-{name[1:]}", f"r-{name[1:]}"] if name.startswith("~") else [name]
+        for n in names:
+            d = d + amount * target(f"{section}/{n}")
+    return d
+
+
+def elder(sex):  # MakeHuman age 25 -> 90, averaged over its three ancestry blends
+    races = ("caucasian", "african", "asian")
+    return sum(target(f"macrodetails/{r}-{sex}-old") - target(f"macrodetails/{r}-{sex}-young") for r in races) / 3
+
+
+# Face presets: shared by both sexes, applied on top of any body.
+FACES = {
+    "face_soft":   {"head/head-round": 1.00, "cheek/~cheek-volume-incr": 0.85, "nose/nose-scale-horiz-incr": 0.51,
+                    "chin/chin-prominent-decr": 0.51},
+    "face_strong": {"head/head-square": 1.00, "chin/chin-width-incr": 1.00, "chin/chin-prominent-incr": 0.68,
+                    "eyebrows/eyebrows-trans-down": 0.68, "nose/nose-hump-incr": 0.68},
+    "face_long":   {"head/head-oval": 1.00, "head/head-scale-horiz-decr": 0.51, "nose/nose-scale-vert-incr": 0.68,
+                    "chin/chin-height-incr": 0.68},
+    "face_heart":  {"head/head-invertedtriangular": 1.00, "cheek/~cheek-bones-incr": 1.00, "chin/chin-width-decr": 0.85,
+                    "mouth/mouth-upperlip-volume-incr": 0.68, "nose/nose-point-up": 0.51},
+    "face_broad":  {"head/head-rectangular": 0.85, "nose/nose-scale-horiz-incr": 1.00, "nose/nose-flaring-incr": 0.85,
+                    "mouth/mouth-scale-horiz-incr": 0.68, "mouth/mouth-lowerlip-volume-incr": 0.85},
+    "face_fine":   {"head/head-triangular": 0.68, "nose/nose-scale-horiz-decr": 0.85, "nose/nose-greek-incr": 0.68,
+                    "chin/chin-triangle": 0.68, "eyes/~eye-scale-incr": 0.51},
+}
 
 neutral = (V + macro("male", 0, 0) + V + macro("female", 0, 0)) / 2
 PRESETS = {f"{s}_{b}": shape(SEXES[s], r) for s in SEXES for b, r in RECIPES.items()}
+for s in SEXES:  # ages are deltas on the neutral body; "grown" is the young->elder blend at 0.35
+    PRESETS[f"{s}_elder"] = neutral + elder(SEXES[s])
+for name, recipe in FACES.items():
+    PRESETS[name] = neutral + detail(recipe)
 
 # ------------------------------------------------------------- to Blender
 keep_groups = ("body", "helper-l-eye", "helper-r-eye")
@@ -144,7 +176,7 @@ for poly, i in zip(mesh.polygons, faces):
         # Picked on the shared neutral shape, so every preset keeps the same faces covered.
         corners = np.array([mesh.vertices[n].co for n in poly.vertices])
         h, side = corners[:, 2] / 1.73, np.abs(corners[:, 0]) / 1.73
-        if np.all((h > 0.43) & (h < 0.60) & (side < 0.2)):
+        if np.all((h > 0.405) & (h < 0.60) & (side < 0.2)):
             poly.material_index = 3
         elif np.all((h > 0.69) & (h < 0.78) & (side < np.where(h < 0.745, 0.105, 0.125))):
             poly.material_index = 4  # "Top": the game shows it as skin on male bodies
@@ -183,17 +215,69 @@ for name, spec in rig.items():
         arm.edit_bones[RENAME.get(name, name)].parent = arm.edit_bones[RENAME.get(spec["parent"], spec["parent"])]
 bpy.ops.object.mode_set(mode="OBJECT")
 
-per_vertex = {}
+# Blend shapes move the skin but not the bones. For each shape, record how much
+# longer or shorter each bone's offset from its parent gets, so the game can move
+# the joints with the body (game/characters/bodykit_fit.gd).
+def joints(points):
+    pos = to_blender(points)
+    def at(spec):
+        if spec["strategy"] == "CUBE":
+            return pos[sorted(GROUP_VERTS[spec["cube_name"]])].mean(axis=0)
+        return pos[spec["vertex_indices"]].mean(axis=0) if spec["strategy"] == "MEAN" else np.array(spec["default_position"])
+    return {n: at(spec["head"]) for n, spec in rig.items()}
+
+
+# The Godot import renames bones to the humanoid profile (game/characters/ual_humanoid.tres).
+PROFILE = {}
+for line in open(os.path.join(os.path.dirname(__file__), "../../game/characters/ual_humanoid.tres")):
+    if line.startswith("bone_map/"):
+        key, value = line.split(" = ")
+        PROFILE[value.strip().strip('&"')] = key[len("bone_map/"):]
+base_joints = joints(neutral)
+BONE_SCALE = {}
+for shape_name, points in PRESETS.items():
+    j = joints(points)
+    ratios = {}
+    for n, spec in rig.items():
+        if spec["parent"]:
+            before = np.linalg.norm(base_joints[n] - base_joints[spec["parent"]])
+            after = np.linalg.norm(j[n] - j[spec["parent"]])
+            if before > 1e-4 and abs(after / before - 1) > 0.002:
+                ratios[PROFILE.get(RENAME.get(n, n), RENAME.get(n, n))] = round(float(after / before - 1), 4)
+    BONE_SCALE[shape_name] = ratios
+
+bone_names = [RENAME.get(b, b) for b in rig]
+column = {b: i for i, b in enumerate(bone_names)}
+W = np.zeros((len(used), len(bone_names)))
 for bone, pairs in weights.items():
     for v, w in pairs:
         if v in index and w > 0:
-            per_vertex.setdefault(index[v], []).append((RENAME.get(bone, bone), w))
-groups = {RENAME.get(b, b): body.vertex_groups.new(name=RENAME.get(b, b)) for b in rig}
+            W[index[v], column[RENAME.get(bone, bone)]] += w
+W[W.sum(axis=1) == 0, column["Head"]] = 1.0  # eye helpers carry no weights: they ride the head
+
+# Soften the shoulder weights. The game rig has no helper bones, so with the raw
+# weights the top of the shoulder folds into a flat shelf when the arm comes down.
+shoulder = [column[f"{b}_{s}"] for b in ("clavicle", "upperarm") for s in "lr"] + [column["spine_03"]]
+neighbours = [set() for _ in used]
+for i in faces:
+    f = [index[v] for v in F[i]]
+    for a_ in f:
+        neighbours[a_].update(f)
+region = np.where(W[:, shoulder].sum(axis=1) > 0.05)[0]
+for _ in range(8):
+    smoothed = W.copy()
+    for n in region:
+        near = list(neighbours[n])
+        smoothed[n] = 0.5 * W[n] + 0.5 * W[near].mean(axis=0)
+    W = smoothed
+
+groups = {b: body.vertex_groups.new(name=b) for b in bone_names}
 for n in range(len(used)):
-    pairs = sorted(per_vertex.get(n, [("Head", 1.0)]), key=lambda p: -p[1])[:4]
-    total = sum(w for _, w in pairs)
-    for bone, w in pairs:
-        groups[bone].add([n], w / total, "REPLACE")
+    top = np.argsort(-W[n])[:4]
+    total = W[n, top].sum()
+    for c in top:
+        if W[n, c] > 1e-4:
+            groups[bone_names[c]].add([n], float(W[n, c] / total), "REPLACE")
 body.parent = rig_obj
 body.modifiers.new("Skeleton", "ARMATURE").object = rig_obj
 
@@ -206,6 +290,11 @@ kit = {
     "bodies": [{"id": f"{s}_{b}", "label": LABELS[b], "sex": SEXES[s], "shape": f"{s}_{b}",
                 "scale": RECIPES[b]["scale"], "top": s == "f"} for s in SEXES for b in RECIPES],
     "surfaces": ["Skin", "EyeWhite", "Iris", "Underwear", "Top"],
+    "ages": [{"id": "young", "label": "Young", "amount": 0.0}, {"id": "grown", "label": "Grown", "amount": 0.35},
+             {"id": "elder", "label": "Elder", "amount": 1.0}],
+    "age_shape": {"male": "m_elder", "female": "f_elder"},
+    "faces": [{"id": n, "label": n[5:].title(), "shape": n} for n in FACES],
+    "bone_scale": BONE_SCALE,
     "heights": [{"id": "short", "label": "Short", "scale": 0.95}, {"id": "medium", "label": "Medium", "scale": 1.0},
                 {"id": "tall", "label": "Tall", "scale": 1.05}],
 }
