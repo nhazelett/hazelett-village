@@ -3,6 +3,8 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform vec3 dye : source_color;
 uniform bool leather = false;
+uniform bool forge = false;
+uniform vec3 edging : source_color;
 varying vec3 rest;
 
 void vertex() {
@@ -33,6 +35,20 @@ void fragment() {
 	float grain = leather ? threads*.16 : threads*.1+twill*.038;
 	float shade = 1.+broad*.065+coarse*.07+grain*detail;
 	ALBEDO = dye * COLOR.rgb * shade;
+	if (forge) {
+		float x = abs(rest.x);
+		float y = rest.y;
+		float seam = y - 1.362 - .45*x;
+		float panel = smoothstep(-.003,.003,seam);
+		vec3 hide = vec3(.095,.038,.017);
+		if (OUTPUT_IS_SRGB) { hide = vec3(.34,.20,.12); }
+		float line = 1.-smoothstep(.002,.005,abs(seam+.011));
+		float piping = 1.-smoothstep(.003,.006,abs(x-.044));
+		float studs = 1.-smoothstep(.004,.007,length(vec2(x-.065,mod(y+.015,.063)-.0315)));
+		float braid = 1.-smoothstep(.003,.006,abs(y-1.106-.018*abs(fract(x*16.)*2.-1.)));
+		vec3 ground = mix(dye,hide,max(panel,1.-smoothstep(.034,.04,x)));
+		ALBEDO = mix(ground,edging,max(max(piping,studs),max(line,braid))) * shade * COLOR.rgb;
+	}
 	ROUGHNESS = (leather ? .57 : .85)+.08*coarse;
 	SPECULAR = leather ? .36 : .19;
 }

@@ -73,8 +73,10 @@ def expressions(obj,body):
     weights = np.linspace(0., 1., 9)
     checked = 0
     hats = [0, 1] if "Tuck" in delta else [0]
-    for blink, smile, hat in product(weights, weights, hats):
+    for blink, smile, hat, kin in product(weights, weights, hats, [0,1] if "Delver" in delta else [0]):
         pos = p + blink * delta["Blink"] + smile * delta["Smile"]
+        if kin:
+            pos += delta["Delver"]
         if hat:
             pos += delta["Tuck"]
         alignment = (normals(pos, tri) * rest).sum(1)

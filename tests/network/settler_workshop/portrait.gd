@@ -181,7 +181,7 @@ func setup(path: String, which: int) -> bool:
 	for slot in 3:
 		if not parts.has_all(["Hair1For%d"%slot,"Hat1For%d"%slot,"Hat2For%d"%slot,"Straps%d"%slot]):
 			return false
-	if not _meshes.has_all(FIT_PARTS) or not heads.has_all([0,1,2]) or not forms.has_all(["Smile","Blink"]):
+	if not _meshes.has_all(FIT_PARTS) or not heads.has_all([0,1,2]) or not forms.has_all(["Smile","Blink","Delver"]):
 		return false
 	if not fits.has(path):
 		var lean := _capture_fit(person)
@@ -302,7 +302,13 @@ func dress(card: Dictionary) -> void:
 		material.set_shader_parameter("cloth",fabric.darkened(.22))
 		material.set_shader_parameter("freckle",float(card.freckles))
 	# Headwear changes the visible silhouette, never the chosen hairstyle.
-	var worn := ["Outfit%d"%card.coat]
+	var pattern: int = 1 if card.coat==3 else card.coat
+	var worn := ["Outfit%d"%pattern]
+	face.set_blend_shape_value(forms.Delver,1. if fit>=4 else 0.)
+	if not female:
+		parts["Beard%d"%card.face].set_blend_shape_value(0,1. if fit>=4 else 0.)
+	materials.cloth.set_shader_parameter("forge",card.coat==3)
+	materials.cloth.set_shader_parameter("edging",Color(EDGE[card.trim]))
 	if card.hat!=0:
 		worn.append("Hat%dFor%d"%[card.hat,card.face])
 		if card.hat==1 and card.hair==1: worn.append("HatHairFor%d"%card.face)
@@ -314,7 +320,7 @@ func dress(card: Dictionary) -> void:
 	if card.scarf==1: worn.append("Scarf")
 	if card.pack==1:
 		worn.append("Pack")
-		worn.append("Straps%d"%card.coat)
+		worn.append("Straps%d"%pattern)
 	if card.legs==1: worn.append("Trousers")
 	if card.boots==1: worn.append("Boots")
 	for k in parts: parts[k].visible = k in worn

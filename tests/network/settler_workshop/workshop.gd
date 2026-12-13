@@ -12,7 +12,10 @@ const BODY_KEYS := ["name","face","hair","hair_dye","beard","skin","coat","eyes"
 const GEAR_KEYS := ["hat","scarf","pack","hat_dye","scarf_dye","pack_dye"]
 const OPTIONS := {"ancestry":["Human","Delver"],"whiskers":["Clean shaven","Full beard","Braided"],"plaits":["None","Twin plaits"],"hat":["None","Frontier hat","Kerchief"],"scarf":["None","Trail scarf"],"pack":["None","Rucksack"],"legs":["Original shorts","Work trousers"],"boots":["Barefoot","Leather boots"],"face":["Classic","Defined","Full"],"beard":["Clean shaven","Full beard"],"freckles":["Clear","Freckles"],"style":["Easygoing","Confident","Cheerful","Reserved"]}
 const PAL := {"hat_dye":Portrait.FELT,"scarf_dye":Portrait.DYES,"pack_dye":Portrait.LEATHER,"bottom":Portrait.PANTS,"skin":Portrait.TONES,"hair_dye":Portrait.LOCKS,"eyes":Portrait.EYES,"dye":Portrait.DYES,"trim":Portrait.EDGE}
-var card_file := "user://SettlerWorkshop-v4.json"
+const CLOTHES := ["coat","legs","boots","dye","trim","bottom"]
+const FORGE := [3,1,1,1,0,1]
+var card_file := "user://SettlerWorkshop-v5.json"
+var kin_file := "user://SettlerWorkshop-v4.json"
 var build_file := "user://SettlerWorkshop-v3.json"
 var gear_file := "user://SettlerWorkshop-v2.json"
 var lineup: Array[Portrait] = []
@@ -66,7 +69,8 @@ func _ready() -> void:
 	if job=="":
 		_read_cards()
 	else:
-		card_file = "user://SettlerWorkshop-test-kin.json"
+		card_file = "user://SettlerWorkshop-test-clothes.json"
+		kin_file = "user://SettlerWorkshop-test-kin.json"
 		build_file = "user://SettlerWorkshop-test-build.json"
 		gear_file = "user://SettlerWorkshop-test-gear.json"
 		legacy_file = "user://SettlerWorkshop-test-legacy.json"
@@ -118,7 +122,28 @@ func _default(i: int) -> Dictionary:
 	for j in BODY_KEYS.size(): item[BODY_KEYS[j]] = DEFAULTS[i][j]
 	# A new settler always starts bareheaded. Colors do not equip items.
 	item.merge({"ancestry":0,"delver_height":132,"whiskers":2,"plaits":1,"build":0,"hat":0,"scarf":0,"pack":0,"hat_dye":0,"scarf_dye":item.trim,"pack_dye":0})
+	item.spare = FORGE.duplicate()
 	return item
+
+
+func _change_kin(card: Dictionary, ancestry: int) -> void:
+	if card.ancestry==ancestry: return
+	var old := []
+	for j in CLOTHES.size():
+		var key: String = CLOTHES[j]
+		old.append(card[key])
+		card[key] = card.spare[j]
+	card.spare = old
+	card.ancestry = ancestry
+
+
+func _starter() -> void:
+	var original := _default(at)
+	_change_kin(original,cards[at].ancestry)
+	for key in CLOTHES: cards[at][key] = original[key]
+	actors[at].dress(cards[at])
+	_dirty()
+	_camera(2)
 
 
 func _text(s: String,x: float,y: float,w: int,h: int,pt: int,ink: Color,book:=false,center:=false) -> Label:
@@ -212,7 +237,7 @@ func _sheet(x: int,y: int,w: int,h: int,color: Color) -> void:
 
 func _choices(key: String) -> Array:
 	if key=="hair": return actors[at].settings.hair
-	if key=="coat": return actors[at].settings.outfits
+	if key=="coat": return actors[at].settings.outfits + ["Forge vest"]
 	return OPTIONS[key]
 
 
@@ -252,7 +277,8 @@ func _set_choice(key: String, value: int) -> void:
 		status = actors[at].fit_error
 		_layout()
 		return
-	cards[at][key] = value
+	if key=="ancestry": _change_kin(cards[at],value)
+	else: cards[at][key] = value
 	if key=="ancestry":
 		frame = 2
 		zoom = 1.
@@ -429,7 +455,7 @@ func _edit_ui() -> void:
 	_button("Side by side",403,132,193,35,_show_lineup.bind(true))
 	var dwarf: bool = cards[at].ancestry==1
 	for j in 2:
-		_button(OPTIONS.ancestry[j],403+j*99,88,94,36,_set_choice.bind("ancestry",j),j==cards[at].ancestry).tooltip_text = "Change ancestry and keep your outfit"
+		_button(OPTIONS.ancestry[j],403+j*99,88,94,36,_set_choice.bind("ancestry",j),j==cards[at].ancestry).tooltip_text = "Each ancestry remembers its clothes"
 	_sheet(0,70,384,650,Color("#f2e3c5"))
 	_sheet(0,70,384,3,GOLD)
 	_button("‹    All six",24,90,110,35,_gallery,false,true)
@@ -472,6 +498,7 @@ func _edit_ui() -> void:
 			if cards[at].hat!=0:
 				_button("Show hair",263,90,96,35,_set_choice.bind("hat",0),false,true)
 		1:
+			_button("Delver starter" if dwarf else "Human starter",403,176,193,35,_starter)
 			_row("coat","Top",269)
 			_row("legs","Legs",318)
 			_row("boots","Feet",367)
@@ -559,7 +586,7 @@ func _show_lineup(pair:=false) -> void:
 			_layout()
 			return
 		var preview: Dictionary = cards[at].duplicate()
-		if pair: preview.ancestry = build
+		if pair: _change_kin(preview,build)
 		else: preview.build = build
 		look.dress(preview)
 	yaw = .08
@@ -603,7 +630,7 @@ func _lineup_ui() -> void:
 		pick.add_theme_stylebox_override("hover",_box(Color(1.,1.,1.,.10),GOLD,0))
 		pick.add_theme_stylebox_override("pressed",_box(Color(1.,1.,1.,.16),GOLD,0))
 	_text("%s    ·    %d cm" % [cards[at].name,_cm(cards[at])],28,643,382,49,23,MILK,true)
-	_text("Same build and outfit   ·   Drag to turn both" if pair else "Drag to turn all four. Click a name to choose a build.",412,646,540,44,16,TEAL,false,true)
+	_text("Same build and scale   ·   Drag to turn both" if pair else "Drag to turn all four. Click a name to choose a build.",412,646,540,44,16,TEAL,false,true)
 	turn_button = _button("Stop turn" if turning else "Auto turn",1096,646,159,43,_toggle_turn,turning)
 
 
@@ -690,7 +717,7 @@ func _help() -> void:
 	var dialog := AcceptDialog.new()
 	add_child(dialog)
 	dialog.title = "Settler Workshop"
-	dialog.dialog_text = "Faces only shows six heads in matching light. Choose an angle or expression.\nSelect Styled to return, or click a portrait to edit it.\nThe first row uses male bodies and the second uses female bodies.\n\nHuman / Delver    Switch ancestry and keep both heights.\nFeatures    Face shape, hair and colors\nClothes      Change the outfit and dyes\nAccessories    Headwear, scarf and rucksack\nBody          Build, height, bearing and expression\nCompare all four shows the same person and outfit in motion.\n\nDrag to turn. Scroll to zoom. Auto turn works while paused.\nEsc returns to all six. Ctrl + S saves all six locally.\n\nThese portraits are separate from your village saves."
+	dialog.dialog_text = "Faces only shows six heads in matching light. Choose an angle or expression.\nSelect Styled to return, or click a portrait to edit it.\nThe first row uses male bodies and the second uses female bodies.\n\nHuman / Delver    Switch ancestry and keep both heights and outfits.\nFeatures    Face shape, hair and colors\nClothes      Change the outfit and dyes\nAccessories    Headwear, scarf and rucksack\nBody          Build, height, bearing and expression\nCompare all four shows the same person and outfit in motion.\n\nDrag to turn. Scroll to zoom. Auto turn works while paused.\nEsc returns to all six. Ctrl + S saves all six locally.\n\nThese portraits are separate from your village saves."
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
 	dialog.popup_centered()
@@ -738,7 +765,7 @@ func _decode(raw: Variant) -> Array:
 	if not raw is Dictionary or not raw.get("people") is Array or raw.people.size()!=6: return []
 	# JSON numbers may be floats, while array membership is type-sensitive.
 	if typeof(raw.get("version")) not in [TYPE_FLOAT,TYPE_INT]: return []
-	if raw.version!=1 and raw.version!=2 and raw.version!=3 and raw.version!=4: return []
+	if raw.version!=1 and raw.version!=2 and raw.version!=3 and raw.version!=4 and raw.version!=5: return []
 	var legacy: bool = raw.version==1
 	var valid := []
 	for i in 6:
@@ -751,12 +778,12 @@ func _decode(raw: Variant) -> Array:
 		var keys := BODY_KEYS.duplicate()
 		if not legacy: keys.append_array(GEAR_KEYS)
 		if raw.version>=3: keys.append("build")
-		if raw.version==4: keys.append_array(["ancestry","delver_height","plaits","whiskers"])
+		if raw.version>=4: keys.append_array(["ancestry","delver_height","plaits","whiskers"])
 		for k in keys:
 			if k=="name": continue
 			var value: Variant = card.get(k)
 			if typeof(value) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(value) or value!=int(value): return []
-			var limits := {"delver_height":148,"build":Portrait.BUILDS.size(),"height":196,"coat":3,"hair":3 if legacy else 2,"beard":2 if i<3 else 1}
+			var limits := {"delver_height":148,"build":Portrait.BUILDS.size(),"height":196,"coat":4 if raw.version==5 else 3,"hair":3 if legacy else 2,"beard":2 if i<3 else 1}
 			var top: int = limits.get(k,0)
 			if top==0: top = PAL[k].size() if k in PAL else OPTIONS[k].size()
 			if value<(155 if k=="height" else (117 if k=="delver_height" else 0)) or value>=top: return []
@@ -767,6 +794,17 @@ func _decode(raw: Variant) -> Array:
 			if clean.hair==2: clean.hair = 0
 			clean.scarf = 1 if clean.coat==2 else 0
 			clean.scarf_dye = clean.trim
+		if raw.version==5:
+			var spare: Variant = card.get("spare")
+			if not spare is Array or spare.size()!=CLOTHES.size(): return []
+			for j in CLOTHES.size():
+				var value: Variant = spare[j]
+				if typeof(value) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(value) or value!=int(value): return []
+				if value<0 or value>=[4,2,2,Portrait.DYES.size(),Portrait.EDGE.size(),Portrait.PANTS.size()][j]: return []
+				clean.spare[j] = int(value)
+		elif clean.ancestry==1:
+			# Existing Delvers keep their saved outfit. Restore their old shared look on Human too.
+			for j in CLOTHES.size(): clean.spare[j] = clean[CLOTHES[j]]
 		valid.append(clean)
 	return valid
 
@@ -779,7 +817,7 @@ func _read_file(path: String) -> Array:
 
 
 func _read_cards() -> void:
-	for file in [card_file,card_file+".bak",build_file,build_file+".bak",gear_file,gear_file+".bak",legacy_file,legacy_file+".bak"]:
+	for file in [card_file,card_file+".bak",kin_file,kin_file+".bak",build_file,build_file+".bak",gear_file,gear_file+".bak",legacy_file,legacy_file+".bak"]:
 		if not FileAccess.file_exists(file): continue
 		var valid := _read_file(file)
 		if not valid.is_empty():
@@ -789,7 +827,7 @@ func _read_cards() -> void:
 
 func _commit() -> bool:
 	if cards.size()!=6: return false
-	var payload := JSON.stringify({"version":4,"people":cards},"  ")
+	var payload := JSON.stringify({"version":5,"people":cards},"  ")
 	var fresh := FileAccess.open(card_file+".new",FileAccess.WRITE)
 	if not fresh: return false
 	fresh.store_string(payload)
@@ -814,6 +852,9 @@ func _save() -> void:
 
 
 func _proof() -> void:
+	if job=="kinfaces":
+		await _kin_faces()
+		return
 	if job=="dvfilm":
 		await _delver_film()
 		return
@@ -1276,7 +1317,7 @@ func _check_cards() -> void:
 		v2[i].pack = 1
 		v2[i].height = 155+i*8
 		v2[i].name = "Player %d" % i
-	for path in [card_file,build_file,gear_file,legacy_file]:
+	for path in [card_file,kin_file,build_file,gear_file,legacy_file]:
 		for suffix in ["",".new",".bak"]:
 			if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
 	for version in [1,2]:
@@ -1352,6 +1393,12 @@ func _check_cards() -> void:
 	cards.clear()
 	_read_cards()
 	_check(cards==old_people,"import v3 builds as humans")
+	var prior := cards.duplicate(true)
+	for person in prior: person.erase("spare")
+	prior[0].ancestry = 1
+	var imported_v4 := _decode(JSON.parse_string(JSON.stringify({"version":4,"people":prior})))
+	_check(imported_v4.size()==6,"v4 import")
+	for field in CLOTHES: _check(imported_v4[0][field]==prior[0][field],"keep saved Delver outfit")
 	for slot in 6:
 		_choose(slot)
 		_click("Body")
@@ -1362,7 +1409,18 @@ func _check_cards() -> void:
 		_click("‹   Return")
 		_check(cards==human,"cancel ancestry pair")
 		_click("Delver")
+		_check(cards[slot].coat==3 and actor.parts.Outfit1.visible and actor.parts.Straps1.visible,"Forge vest and pack")
+		_check(actor.face.get_blend_shape_value(actor.forms.Delver)==1.,"Delver face")
 		_check(actor.locks.visible and cards[slot].hat==human[slot].hat,"Delver accessories")
+		_click("Clothes")
+		_set_choice("dye",4)
+		_click("Human")
+		_check(cards[slot].dye==human[slot].dye,"Human dye unchanged")
+		_click("Delver")
+		_check(cards[slot].dye==4,"remember Delver dye")
+		_click("Delver starter")
+		_check(cards[slot].dye==1 and cards[slot].coat==3,"reset wardrobe")
+		_click("Body")
 		var lock_key := "whiskers" if slot<3 else "plaits"
 		_set_choice(lock_key,0)
 		_check(not actor.locks.visible,"braids off")
@@ -1387,6 +1445,8 @@ func _check_cards() -> void:
 		for j in 4: _check(lineup[j].fit==4+j,"Delver comparison")
 		_finish_lineup(human[slot].build)
 		_click("Human")
+		for field in CLOTHES: _check(cards[slot][field]==human[slot][field],"restore Human clothes")
+		_check(actor.face.get_blend_shape_value(actor.forms.Delver)==0.,"Human face")
 		_check(_cm(cards[slot])==human[slot].height and not actor.locks.visible,"restore Human")
 		if slot%3!=2: _click("Delver")
 		await get_tree().process_frame
@@ -1396,17 +1456,17 @@ func _check_cards() -> void:
 	var expected := cards.duplicate(true)
 	cards.clear()
 	_read_cards()
-	_check(cards==expected,"v4 disk round trip")
+	_check(cards==expected,"v5 disk round trip")
 	_check(FileAccess.get_file_as_string(gear_file)==old_v2,"v2 unchanged")
 	var invalid := expected.duplicate(true)
 	for bad in [-1,4,1.25,"1",null]:
 		invalid[1].build = bad
 		_check(_decode({"version":3,"people":invalid}).is_empty(),"bad build")
-	_check(_decode({"version":5,"people":expected}).is_empty(),"future version")
+	_check(_decode({"version":6,"people":expected}).is_empty(),"future version")
 	for bad in [["ancestry",2],["whiskers",-1],["plaits",2],["delver_height",116],["delver_height",148]]:
 		invalid = expected.duplicate(true)
 		invalid[1][bad[0]] = bad[1]
-		_check(_decode({"version":4,"people":invalid}).is_empty(),"invalid Delver field")
+		_check(_decode({"version":5,"people":invalid}).is_empty(),"invalid Delver field")
 	if cards.size()==6:
 		_gallery()
 		_compare_toggle()
@@ -1424,7 +1484,7 @@ func _check_cards() -> void:
 		_check(cards==expected,"previous copy after corrupt save")
 		_check(_commit() and _read_file(card_file+".bak")==expected,"keep good backup after recovery")
 	print("BUILD CHECKS 6 slots x 2 ancestries x 4 builds x 2 heights x 3 actions x 24 ticks = ",samples," poses")
-	print("SAVE CHECKS v1, v2, v3, v4, backup, invalid data, preview isolation. Failures: ",failures)
+	print("SAVE CHECKS v1, v2, v3, v4, v5, backup, invalid data, preview isolation. Failures: ",failures)
 	get_tree().quit(failures)
 
 
@@ -1434,7 +1494,7 @@ func _delvers() -> void:
 	for child in overlay.get_children(): child.queue_free()
 	_text("H A Z E L E T T    V I L L A G E     /     S E T T L E R    W O R K S H O P",28,14,860,28,14,GOLD)
 	_text("Human and Delver",26,42,850,55,36,MILK,true)
-	_text("Same outfit     /     Same scale",840,50,402,42,20,TEAL,false,true)
+	_text("Starter outfits     /     Same scale",840,50,402,42,20,TEAL,false,true)
 	for i in 6:
 		actors[i].visible = i in [0,1,3,4]
 		actors[i].vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if actors[i].visible else SubViewport.UPDATE_DISABLED
@@ -1442,12 +1502,13 @@ func _delvers() -> void:
 		var i: int = [0,1,4,3][j]
 		var look: Portrait = actors[i]
 		var card := _default(0 if j<2 else 3)
-		card.ancestry = 1 if j in [1,2] else 0
-		card.hair_dye = 2 if card.ancestry else 1
+		card.ancestry = 0
+		card.hair_dye = 2 if j in [1,2] else 1
 		card.dye = 0
 		card.trim = 0
 		card.build = 1 if j<2 else 0
 		card.bottom = 0
+		if j in [1,2]: _change_kin(card,1)
 		var x := 20+311*j
 		look.position = Vector2(x,108)
 		look.size = Vector2(458,780)
@@ -1467,7 +1528,7 @@ func _delvers() -> void:
 	for i in [0,3]:
 		_choose(i)
 		_set_choice("ancestry",1)
-		_set_choice("dye",0)
+		_set_choice("dye",1)
 		_set_choice("trim",0)
 		_set_choice("hair_dye",2)
 		_panel(1)
@@ -1499,7 +1560,7 @@ func _delver_film() -> void:
 		mode = [1,0,1,0,2][shot]
 		_choose(0 if shot<3 else 3)
 		_set_choice("ancestry",1)
-		_set_choice("dye",0)
+		_set_choice("dye",1)
 		_set_choice("trim",0)
 		_set_choice("hair_dye",2)
 		_set_choice("build",1 if shot<3 else 0)
@@ -1528,4 +1589,35 @@ func _delver_film() -> void:
 			if snap.save_jpg(out.path_join("dv%04d.jpg"%(shot*72+tick)),.98)!=OK: failures+=1
 			if tick==3 and snap.save_png(out.path_join("scene%d.png"%shot))!=OK: failures+=1
 		print("Recorded Delver shot ",shot+1," of 5")
+	get_tree().quit(failures)
+
+
+func _kin_faces() -> void:
+	for child in overlay.get_children(): child.queue_free()
+	_text("H A Z E L E T T    V I L L A G E      /      S E T T L E R    W O R K S H O P",30,12,880,28,14,GOLD)
+	_text("Human",24,45,608,48,30,MILK,true,true)
+	_text("Delver",648,45,608,48,30,MILK,true,true)
+	for i in 6:
+		actors[i].visible = i%3!=2
+		actors[i].vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if actors[i].visible else SubViewport.UPDATE_DISABLED
+	for angle in 2:
+		for i in [0,1,3,4]:
+			var look: Portrait = actors[i]
+			var card := _default(0 if i<3 else 3)
+			_change_kin(card,i%3)
+			card.whiskers = 0
+			card.plaits = 0
+			card.hair = 0
+			card.hair_dye = 1
+			card.coat = 2
+			card.dye = 0
+			card.trim = 0
+			look.position = Vector2(24+622*(i%3),101+(304 if i>=3 else 0))
+			look.size = Vector2(1220,592)
+			look.scale = Vector2.ONE*.5
+			look.dress(card)
+			look.sky.set_shader_parameter("glow",Color("94775a"))
+			look.sky.set_shader_parameter("edge",Color("222121"))
+			look.pose(0.,0,0,.66 if angle else 0.,0.,1.06,1,true)
+		await _shot("faces%d"%angle)
 	get_tree().quit(failures)
