@@ -68,29 +68,26 @@ jobs:
           ref: cecd79d777cfe658d934e4be930e24ed017a7c65
           persist-credentials: false
           path: previous
-          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /game/world/hammer_motion.gd
-            /game/world/hammer_rig.gd
-            /game/world/sword_play.gd
-            /game/world/player.gd
-            /game/world/data/moveset.json
-            /game/world/data/feel.json
-            /game/world/critter_view.gd
+            game
+            tools
       - name: Match the two real-time encounters and replay each contact
         if: github.head_ref == 'codex/a28-hammer-moves'
         shell: bash
         run: |
-          for file in hammer_motion.gd hammer_rig.gd sword_play.gd player.gd critter_view.gd data/feel.json data/moveset.json; do
-            cp "previous/game/world/$file" "game/world/$file"
-          done
+          # Keep both snapshots internally consistent as other combat PRs land.
+          mkdir -p previous/game/tests/network
+          cp tests/network/{hammer_review,light_review}.{gd,tscn} previous/game/tests/network/
+          (cd previous && python3 tools/install_godotsteam.py)
+          godot --headless --path previous/game --import > proof/previous-import.log 2>&1
           export HV_HAMMER_PRIOR=1 HV_HAMMER_VIEW=side HV_HAMMER_PNG=1
           for mode in 0 1; do
             export HV_HAMMER_COUNTER="$mode" HV_HAMMER_SHOTS="$RUNNER_TEMP/old-$mode"
             mkdir -p "$HV_HAMMER_SHOTS"
             timeout 450 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility \
-              --audio-driver Dummy --disable-vsync --fixed-fps 60 --resolution 1152x648 --path game \
+              --audio-driver Dummy --disable-vsync --fixed-fps 60 --resolution 1152x648 --path previous/game \
               res://tests/network/hammer_review.tscn -- --instance=1 2>&1 | tee "proof/old-$mode.log"
+            ! grep -q 'SCRIPT ERROR:' "proof/old-$mode.log" || exit 1
             grep -q 'HAMMER_REVIEW passed=true' "proof/old-$mode.log"
           done
           python3 tests/network/hammer_compare.py
