@@ -85,4 +85,8 @@ func run() -> void:
 	assert(closest>.85)
 	assert(town.dog.resting and town.dog.who=="local-1")
 	print("ST1C PASS")
+	camera.clear_current()
+	await session._leave()
+	for i in 12:
+		await get_tree().process_frame
 	get_tree().quit()
