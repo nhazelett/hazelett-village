@@ -154,7 +154,9 @@ def run():
             expect(lit=index+1)
         expect(index=4,phase="dusk")
     with step("10-first-fire"):
-        send("age",seconds=90)
+        for seconds in [6,7,7,9,35]:
+            send("age",seconds=seconds)
+            time.sleep(.6)
         move(0,5)
         expect(phase="night")
     with step("11-morning"):
@@ -200,6 +202,7 @@ def run():
     with step("20-gate",optional=True):
         send("trail")
         x,z = host()["at"]
+        print("FAM gate position",x,z,flush=True)
         assert abs(x+244)<5 and abs(z-32)<2,(x,z,host()["open"])
     with step("21-bunting"):
         for i in [0,1,2,3]:
@@ -208,7 +211,9 @@ def run():
         expect(letter=True,phase="dusk")
     with step("22-band-night"):
         move(0,5)
-        send("age",seconds=70)
+        for seconds in [12,12,12,12,10,6]:
+            send("age",seconds=seconds)
+            time.sleep(.8)
         expect(day=2,phase="night")
     with step("23-day-three"):
         bedtime(2)
@@ -251,4 +256,5 @@ if __name__=="__main__":
             errors.extend(l for l in content.splitlines() if "ERROR:" in l)
         print("FAM findings",bugs,errors[:8])
     assert len(report)==26 and not errors,errors
+    assert not bugs, bugs
     assert len(list(out.glob("*.mp4")))==26 and len(list(out.glob("*.jpg")))==26

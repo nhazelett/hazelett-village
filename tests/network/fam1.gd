@@ -152,12 +152,21 @@ func _process(_delta: float) -> void:
 			jump(1,Town.ground(areas.threshold+Vector2(0,17))+Vector3.UP*.95)
 			body.orbit.yaw = 0
 			await get_tree().create_timer(.6).timeout
-			var end := Time.get_ticks_msec()+12000
+			# Software rendering can spend several real seconds per simulated second.
+			var start := Engine.get_physics_frames()
+			var end := Time.get_ticks_msec()+42000
+			var ticks := Engine.physics_ticks_per_second
+			print("FAM trail start ",body.position)
 			Input.action_press("walk_forward")
 			while body.position.z>areas.threshold.y+.55 and Time.get_ticks_msec()<end:
+				if (Engine.get_physics_frames()-start)%ticks==0:
+					print("FAM trail ",Engine.get_physics_frames()-start," ",body.position)
+				if Engine.get_physics_frames()-start>ticks*12:
+					break
 				body.orbit.yaw = 0
 				await get_tree().physics_frame
 			Input.action_release("walk_forward")
+			print("FAM trail end ",Engine.get_physics_frames()-start," ",body.position)
 		"claim":
 			for edges: Array in Town.plots(town).values():
 				if Town.free_plot(town,edges,NetTransport.registry):
