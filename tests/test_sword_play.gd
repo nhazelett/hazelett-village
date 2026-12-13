@@ -700,3 +700,16 @@ func test_guard_and_mossback_recover_without_changing_their_origins() -> void:
 			if t > 0.25:
 				assert_eq(View.swipe_weight(t), 0.0)
 				assert_eq(ComboPose.block_weight(t), 0.0)
+
+
+func test_last_sparks_can_fade_between_frames_before_wave_expires() -> void:
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.position = Vector3(1, 1, 5)
+	var impact := preload("res://world/shield_impact.gd").new()
+	add_child_autofree(impact)
+	impact.start(Transform3D.IDENTITY, camera, true, true)
+	assert_eq(impact._mesh.get_surface_count(), 1)
+	impact._age = 0.3499
+	impact._redraw()
+	assert_eq(impact._mesh.get_surface_count(), 0)

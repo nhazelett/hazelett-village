@@ -87,8 +87,11 @@ func _redraw() -> void:
 	if _flash:
 		_flash.light_energy = (4.1 if _parry else 1.2) * kick * kick
 	_mesh.clear_surfaces()
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	if not _parry:
+	# All the parry sparks can fade before the wave expires. A variable
+	# frame step may land inside that gap. Never submit an empty surface.
+	var started := not _parry
+	if started:
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 		_dust(t, size)
 	var count := (32 if _parry else 24) if _local else (16 if _parry else 13)
 	var warm := GOLD if _parry else AMBER
@@ -100,6 +103,9 @@ func _redraw() -> void:
 		var fade := 1.0 - smoothstep(0.45, 1.0, life)
 		if fade <= 0.0:
 			continue
+		if not started:
+			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			started = true
 		var speed := size * (0.35 + 0.65 * seed) * (1.16 if _parry else 0.86)
 		var away := (0.61 if _parry else -0.13) + 0.56*cos(3.11*i)
 		var path := (ray + _forward * away) * speed
@@ -116,6 +122,8 @@ func _redraw() -> void:
 		_spark(tip, axis * length, width, warm, fade)
 		if i % 2 == 0:
 			_spark(tip + axis * 0.048, axis * 0.044 * fade, width * 0.57, HOT, fade)
+	if not started:
+		return
 	if kick > 0.0:
 		var front := _eye * 0.21
 		var x := _eye.cross(Vector3.UP).normalized()
