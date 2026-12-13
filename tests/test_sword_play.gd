@@ -314,6 +314,49 @@ func test_shield_pulse_starts_and_returns_in_cover() -> void:
 	assert_almost_eq(float(ComboPose.sample(pulse, peak).press), 1.0, 0.001)
 
 
+func test_parry_opens_to_the_settlers_left_then_squares_up() -> void:
+	const View = preload("res://world/critter_view.gd")
+	var saved := SwordPlay.combo_for("Shield parry").duplicate(true)
+	var sweep := SwordPlay.punch()
+	var peak := float(sweep.beats[0].at)
+	var open := ComboPose.sample(sweep, peak)
+	assert_gt(float(open.twist), 15.0)
+	assert_gt(float(open.sway), 0.04)
+	assert_lt(absf(float(open.twist) + float(open.head)), 12.0)
+	assert_eq(SwordPlay.combo_for("Shield parry"), saved)
+	assert_eq(View.deflection(0.0), Vector2.ZERO)
+	assert_gt(View.deflection(peak).x, 0.95)
+	assert_gt(View.deflection(0.22).y, 0.95)
+	assert_eq(View.deflection(0.55), Vector2.ZERO)
+	for rate in [30, 60, 120, 144]:
+		var greatest := 0.0
+		for frame in rate:
+			var p := ComboPose.sample(sweep, minf(ComboPose.length_of(sweep), float(frame) / rate))
+			greatest = maxf(greatest, float(p.sweep))
+		assert_gt(greatest, 0.98)
+
+
+func test_release_during_contact_finishes_sweep_and_counter_can_replace_it() -> void:
+	var pose: ComboPose = _body().get_node("Settler").combo
+	pose.body_travel = true
+	pose.play(SwordPlay.punch())
+	pose.pause_left = 0.14
+	assert_true(pose.finish_sweep())
+	pose._process_modification_with_delta(0.14)
+	assert_eq(pose.time, 0.0)
+	pose._process_modification_with_delta(0.15)
+	assert_gt(float(ComboPose.sample(pose.combo, pose.time).sweep), 0.99)
+	pose._process_modification_with_delta(0.19)
+	assert_true(pose._lowering)
+	pose._process_modification_with_delta(0.11)
+	assert_false(pose.active)
+	pose.play(SwordPlay.punch())
+	assert_true(pose.finish_sweep())
+	pose.play(SwordPlay.combo_for("Sword riposte"))
+	assert_false(pose._lower_after_sweep)
+	assert_false(pose.finish_sweep())
+
+
 func test_light_motion_carries_through_contacts_and_respects_custom_poses() -> void:
 	var names := SwordPlay.lights_for("sword")
 	var previous := {}

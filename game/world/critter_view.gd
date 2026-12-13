@@ -24,6 +24,7 @@ var _impact := 0.0
 var _swipe_reach := 0.0
 var _swipe_contact := -INF
 var _swipe_hold := -INF
+var _deflect_side := 0.0
 var _radius := 0.0
 var _action_serial := -1
 var _profile: Dictionary
@@ -230,10 +231,23 @@ func _play_strike(clip: String) -> void:
 	_once_until = INF # hold the current pose until the strike starts
 
 ## Only the creature the host identified pauses. Keep simulation time running.
-func pause_swipe(seconds: float) -> void:
+func pause_swipe(seconds: float, defender: Node3D = null) -> void:
 	if attack_id == "mossback_swipe" and attack_phase == "active" and _animation:
 		_swipe_hold = _clock + seconds
+		_deflect_side = 0.0
+		if is_instance_valid(defender):
+			var plate := defender.get_node_or_null("Settler/Model/Rig/GeneralSkeleton/ShieldArm/Shield") as Node3D
+			if plate and plate.is_visible_in_tree():
+				_deflect_side = global_basis.x.dot(-defender.global_basis.x)
 		_animation.pause()
+
+
+## The muzzle turns first. The shoulders follow and settle a little later.
+## This is local to the rendered model, never the host's position or aim.
+static func deflection(age: float) -> Vector2:
+	var turn := smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.20, 0.52, age))
+	var weight := smoothstep(0.045, 0.22, age) * (1.0 - smoothstep(0.22, 0.54, age))
+	return Vector2(turn, weight)
 
 
 func _start_pending() -> void:
@@ -437,6 +451,13 @@ func _draw_tell() -> void:
 			# Recede with the return push so it cannot go through the plate.
 			extension = maxf(0.0, _swipe_reach - 0.08) * (1.0 - smoothstep(-0.018, 0.135, _clock - _swipe_hold))
 		_visual.position.z = extension if state != "dead" else 0.0
+		var reel := Vector2.ZERO
+		if is_finite(_swipe_hold) and state != "dead":
+			reel = deflection(_clock - _swipe_hold) * _deflect_side
+		_visual.rotation.y = 0.49 * reel.x
+		_visual.position.x = 0.14 * reel.y
+		if state != "dead":
+			_visual.rotation.z = -0.085 * reel.y
 	var strike_clip := &"Attack" if telegraph_kind == "gold" else &"AttackHeavy"
 	if not _animation or not _animation.has_animation(strike_clip):
 		if lean > 0.0 or thrust > 0.0:

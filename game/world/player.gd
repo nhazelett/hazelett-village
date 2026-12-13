@@ -695,6 +695,10 @@ func _set_guard(on: bool, parry: bool) -> void:
 		NetTransport.combat.set_guard(self, on, parry)
 	if not on:
 		_parry_pose_until = 0.0
+		if $Settler.combo and $Settler.combo.finish_sweep():
+			if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
+				NetTransport.combat.show_move(self, "")
+			return
 		if $Settler.combo and $Settler.combo.frozen and sword.weapon == "sword":
 			$Settler.combo.lower_guard()
 		else:
@@ -714,15 +718,12 @@ func _set_guard(on: bool, parry: bool) -> void:
 		_hold_block()
 
 
-func _shield_punch() -> void:
-	var move := SwordPlay.slot("parry")
+func _shield_sweep() -> void:
 	var item := SwordPlay.punch()
 	if item.is_empty():
 		return
 	_parry_pose_until = _clock + ComboPose.length_of(item)
 	$Settler.play_move(item)
-	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
-		NetTransport.combat.show_move(self, move)
 
 
 func _hold_block() -> void:
@@ -756,6 +757,11 @@ func show_shield_impact(kind: String) -> void:
 	var hit := ShieldImpact.new()
 	$CombatEffects.add_child(hit)
 	hit.start(plate.global_transform, camera, parry, orbit != null)
+	# The host's guard result reaches every viewer. Start the remote
+	# animation here instead of waiting for another trip via the defender.
+	if parry and not orbit and $Settler.combo and $Settler.combo.frozen:
+		_shield_sweep()
+		$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
 
 
 ## The host says a foe's strike was parried, perfectly dodged or blocked.
@@ -765,8 +771,8 @@ func _on_guard(kind: String) -> void:
 			sword.open_window("parry", _clock)
 			var pause := float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14))
 			if _guarding and sword.weapon == "sword" and not sword.busy(_clock) and dodging == &"":
-				_shield_punch()
-				# The paused pose used to consume almost the entire shield push.
+				_shield_sweep()
+				# Keep the pause out of the time available to sweep.
 				_parry_pose_until += pause
 			$Settler.hit_stop(pause)
 			orbit.shake(float(SwordPlay.rules().get("shake", {}).get("parry", 0.1)))
@@ -784,6 +790,8 @@ func _on_guard(kind: String) -> void:
 ## Others see this player's move (sent through the host).
 func show_move(move: String, held := false) -> void:
 	if move.is_empty():
+		if $Settler.combo and $Settler.combo.finish_sweep():
+			return
 		if $Settler.combo and $Settler.combo.frozen:
 			$Settler.combo.lower_guard()
 		else:

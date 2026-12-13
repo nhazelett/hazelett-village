@@ -120,7 +120,13 @@ func _set_camera(start: Vector3, target: Vector3) -> void:
 	lens.near = 0.02
 	add_child(lens)
 	lens.make_current()
-	if view == "hand":
+	if view in ["front", "rear"]:
+		var mid := start.lerp(target + Vector3.UP * 0.98, 0.42)
+		lens.fov = 35
+		var offset := Vector3(-2.87, 0.83, -2.71) if view == "front" else Vector3(0.92, 1.10, 3.37)
+		lens.global_position = mid + offset
+		lens.look_at(mid + Vector3(-0.19, 0.0, 0.0))
+	elif view == "hand":
 		lens.fov = 33
 		var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
 		var hand := rig.find_bone("RightHand")
@@ -150,6 +156,11 @@ func _run() -> void:
 	var expected := OS.get_environment("HV_LIGHT_GUARD")
 	var outcomes := []
 	var impact_frames := 0
+	var outside := 0.0
+	var wrist_left := 0.0
+	var turn := 0.0
+	var settled := 0.0
+	var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
 	var effects := actor.get_node("CombatEffects") as Node
 	NetTransport.combat.guard_event.connect(func(result: String): outcomes.append(result))
 	var bursts := []
@@ -170,7 +181,7 @@ func _run() -> void:
 		# Same incoming swipe. Hold early to block or tap inside the 0.2 s window.
 		if not expected.is_empty() and frame == (109 if expected == "parried" else 89):
 			Input.action_press("block")
-		if frame == 144:
+		if frame == (119 if view == "front" else 144):
 			Input.action_release("block")
 		if frame == FIRST:
 			encounter = true
@@ -200,6 +211,19 @@ func _run() -> void:
 		for child in effects.get_children():
 			if child is ShieldImpact and child._parry == (expected == "parried") and child._mesh.get_surface_count() > 0:
 				impact_frames += 1
+		if expected == "parried" and not outcomes.is_empty() and frame <= 144:
+			var plate := rig.get_node_or_null("ShieldArm/Shield") as Node3D
+			if plate:
+				var hand_at := rig.global_transform * rig.get_bone_global_pose(rig.find_bone("LeftHand")).origin
+				var shoulder := rig.global_transform * rig.get_bone_global_pose(rig.find_bone("LeftUpperArm")).origin
+				var relative: Vector3 = actor.to_local(plate.global_position)
+				outside = maxf(outside, actor.to_local(shoulder).x - relative.x)
+				wrist_left = maxf(wrist_left, -actor.to_local(hand_at).x)
+				turn = maxf(turn, -enemy._visual.rotation.y)
+				if frame in [116, 125, 130, 134, 138, 144]:
+					print("SWEEP ", frame, " shield=", relative, " hand=", actor.to_local(hand_at), " yaw=", enemy._visual.rotation.y)
+				if frame == 144:
+					settled = absf(relative.x)
 		var picture := get_viewport().get_texture().get_image()
 		if picture.save_png(out.path_join("%04d.png" % frame)) != OK:
 			push_error("Failed to write capture frame")
@@ -216,6 +240,11 @@ func _run() -> void:
 				clear = false
 		print("SHIELD_REVIEW expected=", expected, " outcomes=", outcomes, " impact_frames=", impact_frames, " clear=", clear)
 		if outcomes != [expected] or impact_frames == 0 or not clear or NetTransport.combat.local_vitals().health != 100:
+			_finish(false)
+			return
+	if expected == "parried":
+		print("DEFLECTION ", view, " outside_shoulder=", outside, " hand_left=", wrist_left, " foe_yaw=", turn, " finish=", settled)
+		if outside < 0.25 or wrist_left < 0.35 or turn < 0.30 or (view != "front" and settled > 0.18):
 			_finish(false)
 			return
 	_finish(hits == 4 and reactions == 4 and drift < 0.001 and hand.joint_count() == 15

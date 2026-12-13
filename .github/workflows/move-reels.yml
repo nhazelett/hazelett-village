@@ -91,3 +91,88 @@ jobs:
         with:
           name: A26-reels
           path: frames/
+
+  shield:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6
+        with:
+          version: 4.6.1
+          use-dotnet: false
+          include-templates: false
+      - name: Check the release and hold from opposite sides of the shield
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          HV_LIGHT_TIMING: A
+          HV_LIGHT_FRAMES: "166"
+          HV_LIGHT_GUARD: parried
+        run: |
+          mkdir -p preview game/tests/network
+          cp tests/network/light_review.{gd,tscn} game/tests/network/
+          python3 tools/install_godotsteam.py
+          if ! command -v ffmpeg; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          python3 -m pip install pillow
+          godot --headless --path game --import > preview/import.log 2>&1
+          for view in front rear; do
+            export HV_LIGHT_VIEW="$view" HV_LIGHT_OUT="$RUNNER_TEMP/$view"
+            log="preview/$view.log"
+            timeout 420 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility \
+              --write-movie "$RUNNER_TEMP/$view.avi" --disable-vsync --fixed-fps 60 --resolution 960x540 \
+              --path game res://tests/network/light_review.tscn 2>&1 | tee "$log"
+            grep -q 'DEFLECTION ' "$log"
+            if grep -Eq 'SCRIPT ERROR:|SHADER ERROR:' "$log"; then exit 1; fi
+          done
+          cd "$RUNNER_TEMP"
+          # Use the numbered captures to omit boot frames from the visual track.
+          ffmpeg -loglevel error -framerate 60 -i rear/%04d.png -framerate 60 -i front/%04d.png \
+            -i rear.avi -i front.avi -filter_complex "
+            [0:v]split=2[r][rr];[1:v]split=2[f][ff];
+            [r]trim=start_frame=72:end_frame=162,setpts=PTS-STARTPTS[r1];
+            [f]trim=start_frame=72:end_frame=162,setpts=PTS-STARTPTS[f1];
+            [rr]trim=start_frame=100:end_frame=160,setpts=4*(PTS-STARTPTS),fps=60[r2];
+            [ff]trim=start_frame=100:end_frame=160,setpts=4*(PTS-STARTPTS),fps=60[f2];
+            [r1][f1][r2][f2]concat=n=4:v=1:a=0,fps=60,format=yuv420p[v];
+            [2:a]atrim=start_sample=68000:end_sample=140000,asetpts=PTS-STARTPTS,afade=out:st=1.40:d=0.1[a];
+            [3:a]atrim=start_sample=68000:end_sample=140000,asetpts=PTS-STARTPTS,afade=out:st=1.40:d=0.1[b];
+            [2:a]atrim=start_sample=90400:end_sample=138400,asetpts=PTS-STARTPTS,asetrate=24000,aresample=48000,atempo=0.5,apad,atrim=duration=4,afade=out:st=3.7:d=0.3[c];
+            [3:a]atrim=start_sample=90400:end_sample=138400,asetpts=PTS-STARTPTS,asetrate=24000,aresample=48000,atempo=0.5,apad,atrim=duration=4,afade=out:st=3.7:d=0.3[d];
+            [a][b][c][d]concat=n=4:v=0:a=1[aud]" \
+            -map '[v]' -map '[aud]' -c:v libx264 -crf 16 -preset fast -c:a aac -b:a 160k -movflags +faststart \
+            "$GITHUB_WORKSPACE/preview/Left-Parry.mp4"
+          ffmpeg -v error -xerror -i "$GITHUB_WORKSPACE/preview/Left-Parry.mp4" -f null -
+      - name: Show the contact, opening and recovery
+        if: always()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 - <<'PY'
+          from PIL import Image
+          import base64, io, os
+          for name in ['front','rear']:
+              sheet=Image.new('RGB',(960,810))
+              for j,n in enumerate([116,126,130,134,138,144]):
+                  path=f'{name}/{n:04d}.png'
+                  if os.path.exists(path):
+                      shot=Image.open(path).resize((480,270), Image.Resampling.LANCZOS)
+                      sheet.paste(shot,((j%2)*480,(j//2)*270))
+              buf=io.BytesIO()
+              sheet.save(buf,'JPEG',quality=86)
+              data=base64.b64encode(buf.getvalue()).decode()
+              for k in range(0,len(data),6000):
+                  print('PARRY_FRAME',name,k,data[k:k+6000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Left-Parry
+          path: preview/Left-Parry.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Left-Parry-logs
+          path: preview/*.log

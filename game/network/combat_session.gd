@@ -820,7 +820,8 @@ func guard_result(peer: int, brain) -> String:
 @rpc("authority","call_remote","reliable")
 func receive_guard(peer: int, kind: String, source: String) -> void:
 	if kind == "parried" and net.critters.views.has(source):
-		net.critters.views[source].pause_swipe(float(Sword.rules().get("hitstop", {}).get("parry", 0.14)))
+		net.critters.views[source].pause_swipe(
+				float(Sword.rules().get("hitstop", {}).get("parry", 0.14)), net._bodies.get(peer) as Node3D)
 	if kind in ["blocked", "parried"] and net._bodies.has(peer):
 		net._bodies[peer].show_shield_impact(kind)
 	if peer == net._local_peer:
