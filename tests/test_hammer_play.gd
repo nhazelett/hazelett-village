@@ -267,6 +267,42 @@ func test_eight_creator_builds_at_60_hz() -> void:
 				assert_null(visual._shield,label)
 
 
+func test_attack_queue_preserves_the_finish_without_delaying_defence() -> void:
+	var s := SwordPlay.new()
+	s.equip("hammer")
+	s.begin("Hammer sweep",0.0)
+	var contact := float(s.combo.beats[0].at)
+	assert_eq(_click(s,.12),"")
+	assert_true(s.can_cancel(contact+.06),"a dodge is still available")
+	assert_eq(s.tick(contact+.06),"","queued attack waits for follow-through")
+	assert_eq(s.tick(contact+.151),"Hammer backhand")
+	assert_lt(SwordPlay.impact_pause("Hammer sweep"),.04)
+	assert_almost_eq(SwordPlay.impact_pause("Hammer ground slam"),.10,.001)
+
+
+func test_sweep_carries_the_next_windup_on_the_far_side() -> void:
+	var motion := preload("res://world/hammer_motion.gd").new()
+	motion.begin("hammer_sweep",1.05,.56,{})
+	var hit := motion.sample(.56)
+	var exit_pose := motion.sample(.70)
+	assert_gt(float(hit.hip),float(hit.turn))
+	assert_gt(float(exit_pose.turn),80.0)
+	assert_gt(float(exit_pose.yaw),120.0)
+	assert_gt(float(exit_pose.x),float(hit.x))
+	assert_almost_eq(float(exit_pose.right),1.0,.001)
+	motion.begin("hammer_backhand",1.0,.52,exit_pose)
+	for tick in 16:
+		var pose := motion.sample(tick*STEP)
+		assert_gt(float(pose.yaw),115.0,"stay on far side until reverse")
+		assert_gt(float(pose.turn),60.0,"no reset through ready")
+		assert_almost_eq(float(pose.left),1.0,.001)
+	motion.begin("hammer_overhead",1.15,.62,{})
+	var finish := motion.sample(.73)
+	assert_gt(float(finish.bend),50.0)
+	assert_gt(float(finish.drop),33.0)
+	assert_lt(float(finish.pitch),-22.0)
+
+
 func test_brace_settles_on_fifth_tick_and_stays_there() -> void:
 	var body := _body()
 	var visual = body.get_node("Settler")

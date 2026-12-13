@@ -682,7 +682,7 @@ func _land(beat: int) -> void:
 	if reached.is_empty():
 		return
 	var kind := str(stats.get("kind", "light"))
-	var stop := float(SwordPlay.rules().get("hitstop", {}).get(kind, 0.05))
+	var stop := SwordPlay.impact_pause(sword.current)
 	if sword.current in SwordPlay.lights_for("sword"):
 		$Settler.combo.time = float(sword.combo.beats[beat].at)
 	$Settler.hit_stop(stop)

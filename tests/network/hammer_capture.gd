@@ -152,7 +152,7 @@ func _lineup() -> void:
 		var duration := float(stats.get("seconds",.20))
 		var hit := float(stats.hits[0]) if stats.has("hits") else .08
 		var frames := roundi(duration*60) if stats.has("hits") else 54
-		var stop := 6 if stats.has("hits") else 0
+		var stop := roundi(SwordPlay.impact_pause(move)*60) if stats.has("hits") else 0
 		var beat := ceili(hit*60.0)
 		print("REEL ",move," start=", total, " contact=",total+beat)
 		for visual in cast:

@@ -11,7 +11,7 @@ permissions:
 jobs:
   capture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
@@ -51,7 +51,7 @@ jobs:
           for angle in front side; do
             export HV_HAMMER_VIEW="$angle" HV_HAMMER_SHOTS="$RUNNER_TEMP/$angle"
             record_scene capture "$angle" 1600x900
-            grep -q 'HAMMER_LINEUP frames=423 actors=8' "proof/$angle.log"
+            grep -q 'HAMMER_LINEUP frames=408 actors=8' "proof/$angle.log"
             encode_frames "$angle"
           done
           for mode in 0 1; do
@@ -61,6 +61,42 @@ jobs:
             grep -q 'HAMMER_REVIEW passed=true' "proof/mossback-$mode.log"
             encode_frames "mossback-$mode"
           done
+      - name: Fetch the original A28 motion for this review
+        if: github.head_ref == 'codex/a28-hammer-moves'
+        uses: actions/checkout@v4
+        with:
+          ref: e72b2912bac14cc87731d62d9170e5363a451b20
+          persist-credentials: false
+          path: previous
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /game/world/hammer_motion.gd
+            /game/world/hammer_rig.gd
+            /game/world/sword_play.gd
+            /game/world/player.gd
+            /game/world/data/moveset.json
+      - name: Match the two real-time encounters and replay each contact
+        if: github.head_ref == 'codex/a28-hammer-moves'
+        shell: bash
+        run: |
+          for file in hammer_motion.gd hammer_rig.gd sword_play.gd player.gd data/moveset.json; do
+            cp "previous/game/world/$file" "game/world/$file"
+          done
+          export HV_HAMMER_VIEW=side HV_HAMMER_PNG=1
+          for mode in 0 1; do
+            export HV_HAMMER_COUNTER="$mode" HV_HAMMER_SHOTS="$RUNNER_TEMP/old-$mode"
+            mkdir -p "$HV_HAMMER_SHOTS"
+            timeout 450 xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility \
+              --audio-driver Dummy --disable-vsync --fixed-fps 60 --resolution 1152x648 --path game \
+              res://tests/network/hammer_review.tscn -- --instance=1 2>&1 | tee "proof/old-$mode.log"
+            grep -q 'HAMMER_REVIEW passed=true' "proof/old-$mode.log"
+          done
+          python3 tests/network/hammer_compare.py
+      - uses: actions/upload-artifact@v4
+        if: github.head_ref == 'codex/a28-hammer-moves'
+        with:
+          name: Hammer-Before-After
+          path: proof/Hammer-Before-After.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

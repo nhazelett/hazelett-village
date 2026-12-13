@@ -147,10 +147,13 @@ func _plant(swing, sk: Skeleton3D, p: Dictionary, size: float) -> float:
 		var plant := float(p.left if i==0 else p.right)
 		var target := targets[i]
 		var ankle := sk.find_bone(side+"Foot")
-		var pole := Vector3(sign_x*(.40+.24*plant),0,1)
+		# Let the loaded knee and toe open with the pelvis while the
+		# planted ankle stays at its solved position.
+		var pivot := deg_to_rad(p.hip)*.42*plant if swing.kind != "hammer_brace" else 0.0
+		var pole := Vector3(sign_x*(.40+.24*plant),0,1).rotated(Vector3.UP,pivot)
 		swing._two_bone(sk,side+"UpperLeg",side+"LowerLeg",side+"Foot",target,pole)
 		var foot := sk.get_bone_global_pose(ankle)
-		foot.basis = Basis(Vector3.UP,sign_x*(.12+.23*plant))*sk.get_bone_global_rest(ankle).basis
+		foot.basis = Basis(Vector3.UP,sign_x*(.12+.23*plant)+pivot)*sk.get_bone_global_rest(ankle).basis
 		sk.set_bone_global_pose(ankle,foot)
 		var toe := sk.find_bone(side+"Toes")
 		if toe >= 0:

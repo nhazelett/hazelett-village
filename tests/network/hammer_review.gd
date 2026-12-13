@@ -46,6 +46,7 @@ func _run() -> void:
 	var press := FIRST
 	var taps := 0
 	var move := ""
+	var last_hit := -100
 	var ok := true
 	var finish := 420
 	var goals := ["Hammer uppercut"] if counter else ["Hammer sweep","Hammer backhand","Hammer overhead","Hammer ground slam"]
@@ -77,7 +78,12 @@ func _run() -> void:
 				if not counter:
 					press = frame+12
 				print("START ",frame," ",move)
+		if frame == last_hit+10 and not counter:
+			var pose: Dictionary = swing.hammer.last
+			print("FINISH ",frame," move=",move," yaw=",pose.yaw," chest=",pose.turn,
+					" hip=",pose.hip," bend=",pose.bend," drop=",pose.drop)
 		if brain.health < previous_hp:
+			last_hit = frame
 			var distance: Vector3 = actor.global_position-brain.position
 			distance.y = 0.0
 			var reacted: bool = enemy.latest_action=="Hit" and is_equal_approx(enemy.health,brain.health)
