@@ -806,8 +806,8 @@ func _safe_start(p: Vector3, embedded := false) -> Vector3:
 func apply_hit(target_peer: int, amount: float, source_id: String, kind: String) -> bool:
 	return combat.apply_hit(target_peer,amount,source_id,kind)
 
-func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String) -> bool:
-	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind)
+func damage_critter(critter_id: String, amount: float, attacker_peer: int, kind: String, light := 0) -> bool:
+	return state == State.HOST and critters.damage(critter_id,amount,attacker_peer,kind,light)
 
 func parry_window(critter_id: String) -> bool:
 	return state == State.HOST and critters.parry_window(critter_id)

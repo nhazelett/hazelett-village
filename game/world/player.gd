@@ -5,8 +5,11 @@ const Sounds = preload("res://world/camp_sounds.gd")
 const Orbit = preload("res://world/orbit_camera.gd")
 const Slots = preload("res://network/player_slots.gd")
 const SwordPlay = preload("res://world/sword_play.gd")
+const LightSweep = preload("res://world/light_sweep.gd")
 const LockOn = preload("res://world/lock_on.gd")
 const ComboPose = preload("res://world/combo_pose.gd")
+# Only players belong directly in the network roster. CombatEffects is a
+# top-level child so one-shot sounds and bursts stay where they started.
 const Fx = preload("res://world/gather_effects.gd")
 
 signal performed(action: String)
@@ -53,6 +56,7 @@ var respawn_at := Vector3.INF
 var _practice_vitals := preload("res://world/vitals.gd").new()
 ## C4b sword and shield (sword_play.gd decides the move, lock_on.gd the target).
 var sword := SwordPlay.new()
+var light_effects: LightSweep
 var gear := preload("res://world/gear.gd").starter()
 var lock := LockOn.new()
 var _sword_click := false
@@ -127,6 +131,11 @@ func _ready() -> void:
 	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":
 		$Footstep.stream = Sounds.footstep()
+		if $Settler.sword_hand:
+			light_effects = LightSweep.new()
+			add_child(light_effects)
+			light_effects.bind($Settler, peer_id, NetTransport.is_local_player(peer_id))
+			NetTransport.critters.sword_contact.connect(light_effects.on_contact)
 	if downed and not NetTransport.is_local_player(peer_id):
 		$Name.text = player_name+" · Downed"
 	if NetTransport.is_local_player(peer_id):
@@ -591,7 +600,7 @@ func _start_move(move: String, heading: Vector3) -> void:
 			$Settler.combo.pending_contact = float(sword.combo.beats[1].at)
 	if NetTransport.state in [NetTransport.State.HOST,NetTransport.State.CLIENT]:
 		NetTransport.combat.show_move(self, move)
-	Fx.sound(get_parent(), global_position, "swing", -4.0)
+	Fx.sound($CombatEffects, global_position, "swing", -4.0)
 	performed.emit("sword")
 
 
@@ -676,7 +685,7 @@ func _land(beat: int) -> void:
 	$Settler.hit_stop(stop)
 	sword.started += stop # the combo waits out the hit-stop too
 	orbit.shake(float(SwordPlay.rules().get("shake", {}).get(kind, 0.05)))
-	Fx.sound(get_parent(), reached[0].global_position, "chop", -2.0)
+	Fx.sound($CombatEffects, reached[0].global_position, "chop", -2.0)
 
 
 func _set_guard(on: bool, parry: bool) -> void:
@@ -739,14 +748,14 @@ func _on_guard(kind: String) -> void:
 				_shield_punch()
 			$Settler.hit_stop(float(SwordPlay.rules().get("hitstop", {}).get("parry", 0.14)))
 			orbit.shake(float(SwordPlay.rules().get("shake", {}).get("parry", 0.1)))
-			Fx.sound(get_parent(), global_position + Vector3.UP * 0.4, "mine", 2.0)
+			Fx.sound($CombatEffects, global_position + Vector3.UP * 0.4, "mine", 2.0)
 			_flash(Color(1.0, 0.82, 0.3), 0.9)
 		"dodged":
 			sword.open_window("dodge", _clock)
 			_flash(Color(0.6, 0.85, 1.0), 0.6)
 		"blocked":
 			orbit.shake(0.04)
-			Fx.sound(get_parent(), global_position + Vector3.UP * 0.4, "chop", -4.0)
+			Fx.sound($CombatEffects, global_position + Vector3.UP * 0.4, "chop", -4.0)
 
 
 ## Others see this player's move (sent through the host).
@@ -786,7 +795,7 @@ func _spell_flash() -> void:
 	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	glow.albedo_color = Color(0.55, 0.8, 1.0, 0.8)
 	burst.material_override = glow
-	get_parent().add_child(burst)
+	$CombatEffects.add_child(burst)
 	burst.global_position = global_position + Vector3.FORWARD.rotated(Vector3.UP, rotation.y) * 1.4 + Vector3.UP * 0.3
 	burst.scale = Vector3.ONE * 0.3
 	var light := OmniLight3D.new()
@@ -799,7 +808,7 @@ func _spell_flash() -> void:
 	grow.tween_property(glow, "albedo_color:a", 0.0, 0.35)
 	grow.tween_property(light, "light_energy", 0.0, 0.35)
 	grow.chain().tween_callback(burst.queue_free)
-	Fx.sound(get_parent(), burst.global_position, "swing", 2.0)
+	Fx.sound($CombatEffects, burst.global_position, "swing", 2.0)
 
 
 ## A quick colored flash round the player (parry gold, perfect dodge blue).

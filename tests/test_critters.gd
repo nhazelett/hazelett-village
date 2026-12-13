@@ -512,3 +512,35 @@ func test_death_creates_loot_events_and_survives_world_reload() -> void:
 	for name in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path.path_join(name))
 	DirAccess.remove_absolute(path)
+
+
+func test_light_burst_requires_a_fresh_confirmed_health_change() -> void:
+	var herd := Herd.new()
+	autofree(herd)
+	herd._root = Node3D.new()
+	add_child_autofree(herd._root)
+	var body := Brain.new("brush", "mossback", "", Vector3.ZERO)
+	var emitted := []
+	herd.sword_contact.connect(func(peer: int, target: Node3D, light: int):
+		emitted.append([peer, target.get("critter_id"), light]))
+	var row := herd._metadata(body)
+	herd.receive_states(10, {body.id: row})
+	row.striker = 21
+	row.sword_light = 2
+	herd.receive_states(20, {body.id: row})
+	assert_true(emitted.is_empty(), "no health change")
+	row.health -= 10.0
+	herd.receive_states(30, {body.id: row})
+	herd.receive_states(30, {body.id: row})
+	assert_eq(emitted, [[21, "brush", 2]], "duplicate updates are silent")
+	body.health = row.health - 10.0
+	var snapshot := herd._metadata(body)
+	assert_false(snapshot.has("sword_light"), "no impact in saved or late-join state")
+	herd.receive_states(40, {body.id: snapshot})
+	assert_eq(emitted.size(), 1, "an untagged hit stays unpainted")
+	row.health = 0.0
+	row.state = "dead"
+	row.action = "Die"
+	row.sword_light = 4
+	herd.receive_states(50, {body.id: row})
+	assert_eq(emitted, [[21, "brush", 2], [21, "brush", 4]], "a lethal finisher still lands")

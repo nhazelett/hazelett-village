@@ -353,8 +353,10 @@ func test_light_motion_carries_through_contacts_and_respects_custom_poses() -> v
 func test_sword_socket_drives_all_five_digits_only_while_equipped() -> void:
 	var actor := _body()
 	var visual = actor.get_node("Settler")
+	visual.set_sword({})
 	visual.arm(5.0)
 	assert_eq(visual.sword_hand.joint_count(), 15)
+	assert_almost_eq(float(visual.sword_hand.blade_span), 0.8075, 0.002, "trail follows the equipped tip")
 	assert_true(visual.sword_hand.active)
 	visual.arm(0.0)
 	assert_false(visual.sword_hand.active)
@@ -517,3 +519,136 @@ func test_counter_and_spell_steps_continue_between_renders_and_hold_on_contact()
 			var pose := ComboPose.sample(item, elapsed * STEP)
 			assert_almost_eq(float(body._travel_last.z), float(pose.forward), 0.0001,
 					"%s travel on tick %d" % [move, tick])
+
+
+class ReviewMossback extends FakeFoe:
+	var species := "mossback"
+
+
+func test_lights_leave_space_for_the_leading_knee_at_the_mossback() -> void:
+	var body := _body()
+	var foe := ReviewMossback.new()
+	add_child_autofree(foe)
+	# Same 2.6 m approach as light_review. Measure flat distance at the
+	# feet, including the entire step into hit two before the deeper lean.
+	foe.global_position = Vector3(0.0, 0.0, -2.6)
+	body.lock.set_target(foe)
+	var gap := 2.6
+	for move in SwordPlay.lights_for("sword"):
+		body._start_move(body.sword.begin(move, body._clock), Vector3.ZERO)
+		var beat: Dictionary = body.sword.combo.beats[1]
+		for tick in range(ceili(float(beat.at) / STEP)):
+			body._walk_travel(STEP)
+			body.position += body.velocity * STEP
+			body._clock += STEP
+			var next := body.global_position.z - foe.global_position.z
+			assert_between(next, 2.29, gap + 0.0001, move)
+			gap = next
+		var stats := SwordPlay.stats(move)
+		var reached := SwordPlay.reached({"foe": foe.position}, body.position, body.rotation.y,
+				float(stats.reach), float(stats.arc))
+		assert_has(reached, "foe", move)
+		assert_almost_eq(gap, 2.30, 0.002, "30 cm opening step, no further creep")
+
+
+func test_sweep_windows_stay_on_the_action_when_f6_changes_the_timing() -> void:
+	const Sweep = preload("res://world/light_sweep.gd")
+	var body := _body()
+	var combo: ComboPose = body.get_node("Settler").combo
+	var names := SwordPlay.lights_for("sword")
+	for i in names.size():
+		var item := SwordPlay.combo_for(names[i]).duplicate(true)
+		for scale in [0.8, 1.6]:
+			for beat in item.beats:
+				beat.at *= scale
+			combo.play(item)
+			combo.apply(ComboPose.sample(item, float(item.beats[1].at)))
+			assert_eq(Sweep.stroke_at(combo.light_frame), i)
+			combo.stop()
+			assert_eq(Sweep.stroke_at(combo.light_frame), -1)
+	assert_eq(Sweep.stroke_at(0.0), -1, "quiet before the first swing")
+	assert_eq(Sweep.stroke_at(87.0), -1, "quiet after the last swing")
+
+
+func test_sweep_samples_break_on_teleport_and_remain_bounded() -> void:
+	var sweep := preload("res://world/light_sweep.gd").new()
+	autofree(sweep)
+	for i in 64:
+		sweep._time = float(i) / 240.0
+		sweep._append(1, Vector3.RIGHT * i * 0.03, Vector3.UP)
+		sweep._previous = 1
+	assert_eq(sweep._points.size(), sweep.MAX_POINTS)
+	sweep._append(1, Vector3.LEFT * 9.0, Vector3.UP)
+	assert_eq(sweep._points.size(), 1, "no stroke across a position correction")
+	sweep._append(1, Vector3.LEFT * 9.0, Vector3.UP)
+	assert_eq(sweep._points.size(), 1, "no extra point on a frozen frame")
+
+
+func test_long_blade_turn_at_30_fps_keeps_the_stroke() -> void:
+	var sweep := preload("res://world/light_sweep.gd").new()
+	autofree(sweep)
+	sweep._append(3, Vector3.ZERO, Vector3.RIGHT * 1.37)
+	sweep._previous = 3
+	sweep._time = 1.0 / 30.0
+	sweep._append(3, Vector3.LEFT * 0.80, Vector3(-0.70, 0.0, 1.18))
+	assert_eq(sweep._points.size(), 2, "wide turn with a moving grip")
+	assert_gt(sweep._points.back().power, 1.0)
+
+
+func test_first_visible_impact_is_full_strength_at_30_and_60_fps() -> void:
+	var burst := preload("res://world/light_burst.gd").new()
+	add_child_autofree(burst)
+	burst.setup(true)
+	var camera := Camera3D.new()
+	burst.add_child(camera)
+	camera.position = Vector3.BACK * 4.0
+	for fps in [30, 60]:
+		burst.impact(Vector3.ZERO, Vector3.RIGHT, camera, 4)
+		var peak := burst._flash.light_energy
+		burst._process(1.0 / fps)
+		assert_eq(burst._flash.light_energy, peak)
+		assert_eq(burst._live.back().age, 0.0)
+		burst._process(1.0 / fps)
+		assert_lt(burst._flash.light_energy, peak)
+		burst._process(0.25)
+		assert_false(burst.is_processing())
+		assert_false(burst._flash.visible)
+		assert_false(burst._mist.visible)
+
+
+func test_only_repeated_guard_refreshes_are_coalesced() -> void:
+	var combat := preload("res://network/combat_session.gd").new()
+	autofree(combat)
+	var brace := SwordPlay.slot_for("hammer", "block")
+	var shield := SwordPlay.slot_for("sword", "block")
+	var lights := SwordPlay.lights_for("sword")
+	var sent := 0
+	for frame in 60:
+		if combat._move_due(brace, true, roundi(frame * 1000.0 / 60.0)):
+			sent += 1
+	assert_eq(sent, 4, "refresh the 600 ms brace without sending every tick")
+	assert_true(combat._move_due("", false, 980), "release is immediate")
+	assert_true(combat._move_due(brace, true, 990), "re-press is immediate")
+	assert_true(combat._move_due(shield, true, 1000), "a different guard is immediate")
+	for i in lights.size():
+		assert_true(combat._move_due(lights[i], false, 1020 + 170 * i), lights[i])
+	assert_true(combat._move_due(lights.back(), false, 1570), "never suppress a repeated attack")
+	assert_true(combat._move_due(brace, true, 1580))
+	combat.reset()
+	assert_true(combat._move_due(brace, true, 1590), "a new world starts clean")
+
+
+func test_combat_effects_stay_in_world_space_outside_the_player_roster() -> void:
+	var body := _body()
+	var roster := body.get_parent()
+	var children := roster.get_child_count()
+	var sound := AudioStreamPlayer3D.new()
+	var hit := Vector3(3.0, 1.5, -4.0)
+	sound.position = hit
+	body.get_node("CombatEffects").add_child(sound)
+	body.position += Vector3(2.0, 0.0, -1.0)
+	body.rotate_y(PI / 2.0)
+	assert_eq(sound.global_position, hit, "contact sound stays at the hit")
+	assert_eq(roster.get_child_count(), children, "no extra peer on sound start")
+	sound.free()
+	assert_eq(roster.get_child_count(), children, "no lost peer on sound end")
