@@ -29,6 +29,11 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 - `docs/design.md`: pillars and roadmap.
 - `docs/milestones/M1.md`: current milestone spec and Nick's 5-minute acceptance test.
 
+## Development tools
+- Use Godot 4.6.1 and GDScript for the game. Use Blender for model work and [Three.js Asset Studio](tools/asset-studio/README.md) to inspect GLBs, skeletons, animations and lighting. Playwright checks the browser preview. Verify final appearance, performance and gameplay in Godot.
+- Check the current machine or workspace before relying on a tool. On Windows, look in `%LOCALAPPDATA%\Hazelett Village\DevTools\Launch` or Start → **Hazelett Dev Tools**. The project installer is `Setup Development Tools.bat`. Check for existing tools before reinstalling.
+- **Development Console** exposes Node.js, npm, Blender and `%GODOT%`. It starts in a managed preview copy. Edit the actual checkout and test its `tools/asset-studio` directory using the linked README. Use `npm test` there for preview changes. A Windows installation does not carry over to cloud sessions.
+
 ## Task queue
 - When Nick says "do the next task", follow `docs/queue.md`: take the top Codex row under "Up next" (or finish the one already "In progress"), read its file in `docs/tasks/`, and open one PR.
 
