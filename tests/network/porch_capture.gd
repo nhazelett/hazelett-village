@@ -70,7 +70,7 @@ func run() -> void:
 			check(editor.look.hair=="hair_braid",tag+" braid")
 			check(book.apply_card.get_global_rect().end.y<=resolution.y,tag+" Ready visible")
 			check(book.card.get_global_rect().end.x < editor.area.get_global_rect().get_center().x,tag+" separate framing")
-			if key in ["default","big_belly","tall_lean"]:
+			if key in ["default","female"]:
 				await shot(tag)
 		await click(editor.tabs[1])
 		await click(editor.fields.skin[4])
@@ -81,10 +81,9 @@ func run() -> void:
 		await shot("hair-%d"%resolution.y)
 		await click(editor.tabs[0])
 		await click(editor.sex_buttons[0])
-		await click(editor.figures[2])
-		check(Shapes.selected(editor.look)==2 and editor.look.frame==0,"Pick a silhouette")
+		check(Shapes.selected(editor.look)==0 and editor.look.frame==0,"Standard male fit")
 		await click(editor.sex_buttons[1])
-		check(Shapes.selected(editor.look)==2 and editor.look.frame==100,"Female Large")
+		check(Shapes.selected(editor.look)==0 and editor.look.frame==100,"Standard female fit")
 		check(book.card_actions.get_global_rect().position.y>editor.fields.height[0].get_global_rect().end.y,"Height clear of actions")
 		var before: Dictionary = editor.look.duplicate()
 		await click(book.card_actions.get_child(1))
@@ -92,17 +91,19 @@ func run() -> void:
 		check(before==editor.look,"Undo restores everything")
 	var sheet := Image.create(2880,1600,false,Image.FORMAT_RGBA8)
 	sheet.fill(Color("302725"))
+	# One body per sex: male and female at short, standard and tall heights.
 	for i in 8:
-		var shape: Dictionary = Shapes.frames(i>=4)[i%4].duplicate()
+		var shape: Dictionary = Shapes.frames(i>=4)[0].duplicate()
+		shape.height = [155,0,181,195,155,0,172,195][i] if i%4!=1 else shape.height
 		shape.merge({"hair":"hair_bun" if i>=4 else "parted","hair_color":2,"skin":3,"face":3,"eyes":2})
 		editor.begin(shape,3)
-		if i==2 or i==4:
+		if i==1 or i==5:
 			await frames(4)
-			shot("male-large" if i==2 else "female-lean")
+			shot("male-standard" if i==1 else "female-standard")
 		for angle in 2:
 			editor.model.rotation.y = angle*PI*.5
 			await frames(3)
-			check_image(editor.stage,Shapes.LABELS[i%4])
+			check_image(editor.stage,"fit %d"%i)
 			var picture: Image = editor.stage.get_texture().get_image()
 			var rect := picture.get_used_rect()
 			var cut := picture.get_region(rect)
@@ -110,7 +111,7 @@ func run() -> void:
 			var scale_factor := minf(346./rect.size.x,755./picture.get_height())
 			cut.resize(roundi(rect.size.x*scale_factor),roundi(rect.size.y*scale_factor),Image.INTERPOLATE_LANCZOS)
 			sheet.blend_rect(cut,Rect2i(Vector2i.ZERO,cut.get_size()),Vector2i(i*360+180-cut.get_width()/2,angle*800+780-cut.get_height()))
-	check(sheet.save_png(output.path_join("eight-builds-front-and-side.png"))==OK,"Lineup")
+	check(sheet.save_png(output.path_join("two-fits-four-heights-front-and-side.png"))==OK,"Lineup")
 	get_window().size = Vector2i(1280,720)
 	await frames(4)
 	var styles := Look.Wear.ids("hair")

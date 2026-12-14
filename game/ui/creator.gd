@@ -21,7 +21,6 @@ var controls := VBoxContainer.new()
 var pages := []
 var tabs := []
 var fields := {}
-var figures := []
 var sex_buttons := []
 var keep_height := false
 var saved_beard := ""
@@ -112,15 +111,7 @@ func _ready() -> void:
 		var button := _button(options,caption,_sex.bind(caption=="Female"))
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		sex_buttons.append(button)
-	_choice(0,"preset","Build",Shapes.LABELS)
-	var strip := HBoxContainer.new()
-	strip.add_theme_constant_override("separation",6)
-	pages[0].add_child(strip)
-	for i in Shapes.LABELS.size():
-		var figure := Shapes.Figure.new(Shapes.frames()[i],Shapes.LABELS[i])
-		strip.add_child(figure)
-		figure.pressed.connect(_body.bind(i))
-		figures.append(figure)
+	# One body per sex (Nick): no build picker. Height is the only size control.
 	var height := _row(0,"Height")
 	var number := _label(height,"")
 	number.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -277,13 +268,10 @@ func _choice(page: int, key: String, caption: String, options: Array) -> void:
 		picker.add_item(option)
 	fields[key] = [picker,options]
 	picker.item_selected.connect(func(index):
-		if key=="preset":
-			_body(index)
-		else:
-			look[key] = _ids(key)[index] if key in Look.Wear.KINDS else index
-			if key=="hair":
-				saved_hair = ""
-			dirty = true)
+		look[key] = _ids(key)[index] if key in Look.Wear.KINDS else index
+		if key=="hair":
+			saved_hair = ""
+		dirty = true)
 
 func _ids(kind: String) -> Array:
 	if kind!="hair":
@@ -298,7 +286,6 @@ func _sex(female: bool) -> void:
 	if female==(look.frame>=50):
 		_refresh()
 		return
-	var index := maxi(Shapes.selected(look),0)
 	if female:
 		saved_beard = look.beard
 		look.beard = ""
@@ -310,7 +297,7 @@ func _sex(female: bool) -> void:
 			saved_hair = look.hair
 			look.hair = "parted"
 	look.frame = 100 if female else 0
-	_body(index)
+	_body(0)
 
 func _body(index: int) -> void:
 	var height: int = look.height
@@ -340,14 +327,7 @@ func _swatches(page: int,key: String,caption: String,palette: Array) -> void:
 
 func _synced(key: String) -> void:
 	var field: Array = fields[key]
-	if key=="preset":
-		var which := Shapes.selected(look)
-		field[0].select(which)
-		if which<0:
-			field[0].text = "Custom"
-		for i in figures.size():
-			figures[i].set_pressed_no_signal(i==which)
-	elif key=="height":
+	if key=="height":
 		field[0].set_value_no_signal(look.height)
 		field[1].text = "%d cm" % look.height
 	elif field[0] is OptionButton:
@@ -358,7 +338,7 @@ func _synced(key: String) -> void:
 
 func begin(value: Dictionary, color_index: int) -> void:
 	look = Look.clean(value)
-	keep_height = Shapes.selected(look)<0 or look.height!=Shapes.frames(look.frame>=50)[Shapes.selected(look)].height
+	keep_height = look.height!=Shapes.frames(look.frame>=50)[0].height
 	saved_hair = ""
 	saved_beard = ""
 	shade = color_index
@@ -377,9 +357,6 @@ func _refresh() -> void:
 	var female: bool = look.frame>=50
 	for i in 2:
 		Art.button(sex_buttons[i],false,i==int(female))
-	for i in figures.size():
-		figures[i].shape = Shapes.frames(female)[i]
-		figures[i].queue_redraw()
 	var hair: OptionButton = fields.hair[0]
 	hair.clear()
 	for id: String in _ids("hair"):

@@ -42,7 +42,7 @@ func run() -> void:
 	for i in 4:
 		await get_tree().process_frame
 	var settler = body.get_node("Settler")
-	var shape_name := OS.get_environment("HV_SWORD_BODY") # P1 lineup body, e.g. big_belly
+	var shape_name := OS.get_environment("HV_SWORD_BODY") # "default" (male) or "female": the only two fits
 	if shape_name != "":
 		settler.set_shape(preload("res://characters/settler_body.gd").LINEUP[shape_name])
 		await get_tree().process_frame
