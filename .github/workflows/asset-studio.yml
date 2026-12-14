@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'tools/asset-studio/**'
+      - 'Setup Development Tools.bat'
+      - 'tools/setup-windows.mjs'
       - 'game/characters/settler.glb'
       - 'game/art/cabin/cabin-kit.glb'
       - '.github/workflows/asset-studio.yml'
@@ -29,3 +31,28 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx --no-install playwright install chromium --only-shell
       - run: npm test
+  windows-setup:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/asset-studio
+            game/characters
+            game/art/cabin
+      - name: Install and verify the Windows tools
+        shell: cmd
+        run: call "Setup Development Tools.bat" --unattended
+      - name: Confirm launchers and repeat setup with existing tools
+        shell: cmd
+        run: |
+          if not exist "%LOCALAPPDATA%\Hazelett Village\DevTools\Launch\Asset Studio.bat" exit /b 1
+          if not exist "%LOCALAPPDATA%\Hazelett Village\DevTools\Launch\Development Console.bat" exit /b 1
+          if not exist "%LOCALAPPDATA%\Hazelett Village\DevTools\Godot-4.6.1\Godot_v4.6.1-stable_win64.exe" exit /b 1
+          call "Setup Development Tools.bat" --unattended
+      - name: Show setup log
+        if: always()
+        shell: pwsh
+        run: Get-Content -LiteralPath "$env:LOCALAPPDATA\Hazelett Village\DevTools\Setup.log"
