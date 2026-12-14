@@ -1,0 +1,31 @@
+name: Asset Studio
+on:
+  pull_request:
+    paths:
+      - 'tools/asset-studio/**'
+      - 'game/characters/settler.glb'
+      - 'game/art/cabin/cabin-kit.glb'
+      - '.github/workflows/asset-studio.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: tools/asset-studio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/asset-studio
+            game/characters
+            game/art/cabin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install chromium --only-shell
+      - run: npm test

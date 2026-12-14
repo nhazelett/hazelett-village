@@ -1,0 +1,11 @@
+{
+  "name": "hazelett-village-asset-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node check.mjs && node smoke.cjs"
+  },
+  "dependencies": { "three": "0.185.1" },
+  "devDependencies": { "playwright": "1.62.1" }
+}
