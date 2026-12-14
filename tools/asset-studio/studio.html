@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data: blob:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>Asset Studio · Hazelett Village</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f1c586;--cream:#fff2d9;--muted:#b1bfb8;--line:#ffffff24}
+body{margin:0;background:#101e20;color:var(--cream);font:15px system-ui,sans-serif}
+main{display:grid;grid-template-columns:1fr 330px;min-height:100dvh}
+#stage{position:sticky;top:0;isolation:isolate;overflow:hidden;height:100dvh;background:radial-gradient(ellipse at 50% 67%,var(--haze,#edb77d),transparent 65%),linear-gradient(var(--sky,#193842),#476064 58%,#1a302f)}
+canvas{position:absolute;width:100%;height:100%;inset:0}
+#world{cursor:grab;touch-action:none}#world:active{cursor:grabbing}
+#land{pointer-events:none;z-index:-1}
+header{position:absolute;top:30px;left:34px;display:flex;gap:12px;align-items:center;pointer-events:none;text-shadow:0 1px 5px #16282a}
+header svg{width:44px;color:var(--gold)}
+h1,h2{font:normal 32px/1.1 Georgia,serif;margin:4px 0}
+small,label,legend{font:600 11px system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+#hint{position:absolute;bottom:22px;text-align:center;left:0;right:0;font-size:13px;pointer-events:none;text-shadow:0 1px 4px #000}
+aside{padding:38px 28px 22px;border-left:1px solid #e2c49044;background:linear-gradient(160deg,#203332,#101c20);display:flex;flex-direction:column;gap:22px}
+h2{font-size:28px;overflow-wrap:anywhere;margin-bottom:10px}
+#metrics,p{font-size:13px;color:var(--muted);line-height:1.6;margin:0}
+hr{border:none;border-top:1px solid var(--line);margin:0}
+button,select{font:inherit;font-size:14px;color:var(--cream);border:1px solid var(--line);border-radius:9px;background:#102222b0;padding:11px 10px;cursor:pointer;min-height:42px;min-width:0}
+button:hover,select:hover{border-color:var(--gold)}
+button:disabled,select:disabled{opacity:.48;cursor:default}
+button[aria-pressed=true]{background:#315448;border-color:#8fc6ad}
+select{width:100%;text-overflow:ellipsis}
+.row{display:flex;gap:7px;margin-top:9px}
+.row button{flex:1}.row select{flex:2}
+#open{width:100%;background:var(--gold);color:#2a281d;font-weight:650;margin-top:10px}
+#open:hover{background:#ffe3ad}
+#notice{position:absolute;left:6%;right:6%;bottom:11%;text-align:center;padding:15px;border-radius:10px;background:#122526ed;color:#ffe5b8;pointer-events:none}
+footer{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}
+footer button{border:0;background:none;color:var(--muted);padding:0;font-size:12px;text-decoration:underline}
+dialog{max-width:min(500px,90vw);background:#1b3030;color:var(--cream);border:1px solid var(--gold);border-radius:12px;padding:24px}
+dialog::backdrop{background:#07121699}pre{white-space:pre-wrap;font:13px/1.5 system-ui}
+@media(max-width:760px){
+ main{display:block}#stage{position:relative;height:55dvh;min-height:325px}
+ header{top:14px;left:16px}header svg{width:30px}h1{font-size:22px}#hint{bottom:10px;font-size:12px}
+ aside{padding:20px;gap:14px;border-left:none}h2{font-size:24px;margin-bottom:5px}select{font-size:16px}
+}
+</style>
+<script type="importmap"><!--IMPORTS--></script>
+</head>
+<body>
+<main>
+<section id="stage" aria-label="Model preview">
+<canvas id="land"></canvas><canvas id="world" aria-label="Drag model to orbit, pinch or scroll to zoom"></canvas>
+<header>
+<svg viewBox="0 0 48 54" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+<path d="M24 2 45 14 45 39 24 52 3 39 3 14Z M9 36 19 20 29 36H9ZM19 36V43M24 27 32 14 40 27H36L41 35H29M32 35V41M11 16H19M15 12V20"/>
+</svg>
+<div><small>Hazelett Village</small><h1>Asset Studio</h1></div></header>
+<div id="notice" role="status">Opening the workshop… If this stays visible, open the downloaded file in Chrome or Edge with WebGL 2 enabled.</div>
+<div id="hint">Drag to orbit &nbsp; · &nbsp; Scroll or pinch to zoom</div>
+</section>
+<aside>
+<div><small>On the stand</small><h2 id="name">Settler</h2><div id="metrics"></div></div>
+<hr>
+<div><label for="asset">Village models</label>
+<div class="row"><select id="asset"><option value="settler">Settler</option></select></div>
+<input id="file" type="file" accept=".glb" hidden>
+<button id="open">＋ &nbsp; Open a local GLB</button></div>
+<div><label for="clip">Animation</label><div class="row"><select id="clip"></select><button id="play">Pause</button></div></div>
+<div><label for="light">Lighting</label><div class="row"><select id="light"><option>Golden hour</option><option>Daylight</option><option>Moonlight</option></select></div></div>
+<div><small>Inspection</small><div class="row"><button id="spin" aria-pressed="false">Rotate</button><button id="bones" aria-pressed="false">Skeleton</button></div>
+<div class="row"><button id="wire" aria-pressed="false">Wireframe</button><button id="reset">Reset view</button></div></div>
+<p>Drop a self-contained .glb onto the stand. Files stay on this device. Check the final look in Godot.</p>
+<footer>Three.js &nbsp;·&nbsp; Offline <button id="credits">Credits</button></footer>
+</aside>
+</main>
+<dialog><h2>Credits</h2><p>Hazelett Village cabin kit by the project team. Settler adapted from Quaternius Universal Base Characters, Modular Character Outfits and Universal Animation Library (CC0).</p><pre><!--LICENSE--></pre><form method="dialog"><button>Close</button></form></dialog>
+<script id="settler" type="application/octet-stream"><!--SETTLER--></script>
+<script id="cabin" type="application/octet-stream"><!--CABIN--></script>
+<script type="module"><!--STUDIO--></script>
+</body></html>
