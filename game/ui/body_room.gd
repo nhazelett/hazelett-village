@@ -73,7 +73,8 @@ func _ready() -> void:
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		buttons.append(button)
 	stack.add_child(sliders)
-	for key in Body.LIMITS:
+	# One body per sex (Nick): height is the only size control.
+	for key in ["height"]:
 		var group := VBoxContainer.new()
 		group.size_flags_horizontal = SIZE_EXPAND_FILL
 		sliders.add_child(group)
@@ -130,7 +131,7 @@ func select(index: int) -> void:
 		var model := models[i]
 		var shape: Dictionary = Body.LINEUP.values()[i]
 		model.visible = chosen<0 or chosen==i
-		model.position.x = (i-2.5)*2.1 if chosen<0 else 0.
+		model.position.x = (i-.5)*2.1 if chosen<0 else 0.
 		Style.button(buttons[i],chosen==i)
 		if model.actor.shape != shape:
 			model.actor.set_shape(shape)

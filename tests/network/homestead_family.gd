@@ -87,7 +87,7 @@ func apply(command: Dictionary) -> void:
 				$Session._input(key)
 				var room = $Session.fitting_room
 				if room:
-					room.select(2)
+					room.select(1)
 					room.show_pose(6)
 					room.use.pressed.emit()
 					var site := NetTransport.evening.position_of("board")

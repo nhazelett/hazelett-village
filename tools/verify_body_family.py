@@ -22,7 +22,7 @@ def run(session):
     session.round("create")
     preview = session.step("fitting_room")[0]["extra"]
     print(preview, flush=True)
-    assert preview == {"height": 155, "board": "board"}
+    assert preview == {"height": 172, "board": "board"}
     expected = {}
     for seat in range(1, 9):
         if seat > 1:
@@ -35,7 +35,9 @@ def run(session):
                     beard=["beard_full","beard_short","beard_handlebar","beard_muttonchops","","","",""][seat-1])
         session.step("edit_card", seat=seat, label=f"Camper {seat}", shade=seat,
                      look=dict(look, ignored="never replicate"))
-        expected[f"local-{seat}"] = look
+        # One body per sex: build numbers are snapped to the fit, height is kept.
+        fit = dict(build=-20, belly=0, shoulders=-31, frame=100) if look["frame"] >= 50 else dict(build=0, belly=0, shoulders=0, frame=0)
+        expected[f"local-{seat}"] = dict(look, **fit)
         check(session, expected)
     session.stop()
     session.round("reload")
