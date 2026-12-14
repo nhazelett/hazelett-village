@@ -125,6 +125,12 @@ func _ready() -> void:
 	$Settler.set_shape(look)
 	$Settler.tint_clothing(color)
 	$Settler.set_downed(downed,_down_fall,true)
+	# A private art build can include the slot-one visual on the player's rig.
+	# The host already assigns slot numbers. Cards and saves stay unchanged.
+	if slot == 1 and ResourceLoader.exists("res://ridge/player_layer.tscn"):
+		var visual := load("res://ridge/player_layer.tscn") as PackedScene
+		if visual:
+			$Settler/Model/Rig/GeneralSkeleton.add_child(visual.instantiate())
 	_show_gear()
 	_floor_probe.collision_mask = 1
 	if DisplayServer.get_name() != "headless":

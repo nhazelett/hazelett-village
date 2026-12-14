@@ -355,6 +355,10 @@ func _physics_process(_delta: float) -> void:
 				var target: Array = JSON.parse_string(FileAccess.get_file_as_string(path))
 				if body.position.distance_to(Vector3(target[0], target[1], target[2])) > 0.08 or absf(angle_difference(body.rotation.y, target[3])) > 0.05:
 					return
+			if not ridge_matches():
+				record("failure", "Incorrect slot-one character after replication")
+				get_tree().quit(1)
+				return
 			record("restored", positions())
 			phase = "finish_restart"
 		"finish_restart":
@@ -379,6 +383,10 @@ func _physics_process(_delta: float) -> void:
 						return
 				screenshot("before")
 				departed_name = bodies.get_node(player_key(drop_slot)).player_name
+				if not ridge_matches():
+					record("failure", "Incorrect slot-one character after replication")
+					get_tree().quit(1)
+					return
 				record("ready", positions())
 				phase = "start"
 		"start":
@@ -639,3 +647,23 @@ func _physics_process(_delta: float) -> void:
 					return
 				record("done", "Host closed the world. " + version.text)
 				get_tree().quit()
+
+
+func ridge_matches() -> bool:
+	# The optional scene only ships in private character builds.
+	if not ResourceLoader.exists("res://ridge/player_layer.tscn"):
+		return true
+	var found := 0
+	for player in bodies.get_children():
+		var sk := player.get_node("Settler/Model/Rig/GeneralSkeleton")
+		if player.slot == 1:
+			if not sk.has_node("Ridge") or not sk.has_node("Ridge02") or not sk.has_node("FieldClothes"):
+				return false
+			if sk.get_node("SettlerMesh").visible or not sk.get_node("FieldClothes").visible:
+				return false
+			found += 1
+		elif sk.has_node("Ridge") or not sk.get_node("SettlerMesh").visible:
+			return false
+	if found == 1:
+		record("ridge", {"hero_slot":1,"roster":bodies.get_child_count()})
+	return found == 1
