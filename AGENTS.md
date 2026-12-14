@@ -37,3 +37,6 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 
 ## Problem reports
 - F8 in game saves a report to `user://reports/<time>/` (screenshot, note, log tail, info.json). Keep F8 free for it. See `docs/tasks/process.md`.
+
+## Character art
+- Before working on a face, hairstyle, facial animation or body fit, read [the character workflow](art/character-workflow.md). Start from a verified copy and preserve Nick's approved Ridge 02.
