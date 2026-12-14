@@ -1,23 +1,13 @@
 extends RefCounted
-## Whole silhouettes use the same five integers as older cards. The authored
-## frames remain intact when the player moves the height slider.
+## One standard fit per sex. The fit stays intact when the player moves the
+## height slider.
 const Look = preload("res://characters/appearance.gd")
 const Art = preload("res://ui/porch/porch_art.gd")
-const LABELS := ["Lean","Muscular","Large","Petite"]
-# The existing frame field carries the choice on cards and across the
-# network. Keep older, intermediate shapes until the player edits them.
-const MALE := [
-	{"height":181,"build":0,"belly":0,"shoulders":0,"frame":0},
-	{"height":184,"build":74,"belly":0,"shoulders":86,"frame":0},
-	{"height":181,"build":92,"belly":100,"shoulders":58,"frame":0},
-	{"height":162,"build":-55,"belly":2,"shoulders":-48,"frame":0}
-]
-const FEMALE := [
-	{"height":172,"build":-20,"belly":0,"shoulders":-31,"frame":100},
-	{"height":175,"build":63,"belly":0,"shoulders":72,"frame":100},
-	{"height":172,"build":89,"belly":100,"shoulders":33,"frame":100},
-	{"height":156,"build":-63,"belly":0,"shoulders":-76,"frame":100}
-]
+# ONE BODY PER SEX (Nick): a single standard fit for each. Height is the
+# only size control. Never add Lean, Muscular, Large, Petite or other builds.
+const LABELS := ["Standard"]
+const MALE := [Look.Body.FITS.male]
+const FEMALE := [Look.Body.FITS.female]
 
 static func frames(female := false) -> Array:
 	return FEMALE if female else MALE
@@ -34,7 +24,7 @@ static func selected(look: Dictionary) -> int:
 
 static func roll(rng: RandomNumberGenerator) -> Dictionary:
 	var result := Look.roll(rng)
-	var shape: Dictionary = frames(result.frame>=50)[rng.randi_range(0,3)]
+	var shape: Dictionary = frames(result.frame>=50)[0]
 	result.merge(shape,true)
 	if not Look.Wear.styles(result.frame>=50).has(result.hair):
 		result.hair = "parted"

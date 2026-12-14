@@ -16,6 +16,17 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 6. Godot version is pinned (see `docs/milestones/M1.md`). Don't upgrade without Fable.
 7. Tests run headless in CI on every PR. Don't skip or disable tests to get green.
 
+## LOCKED: one body per sex (Nick, 2026-12-14)
+- Every character, player or NPC, uses ONE standard male body or ONE standard female body. **Height is the only size control.**
+- Do NOT make, offer or pitch other body sizes or builds: no Lean, Muscular, Large, Heavy, Petite, Stout, belly, weight, width or muscle options, presets or sliders. The larger bodies kept looking wrong; this is settled, not a "Can I try this instead?" topic.
+- **The two builds (Nick, 2026-12-14), original designs:**
+  - **Female: fit and athletic.** Slim and toned, a clearly defined waist, flat stomach, natural chest and hips, lean strong legs, slim toned arms, an upright confident posture. Fit, not skinny and not bulky. Standard height 172 cm (5'8").
+  - **Male: athletic everyman.** Lean-muscular, not bulky: moderate shoulders a bit broader than the hips, defined but not big arms and chest, flat stomach, average neck, strong legs. Reads as a capable adventurer, not a bodybuilder. Standard height 181 cm (5'11").
+  - Both keep natural adult proportions (head about 1/7.5 of height) and look like the same world as the Movement Lab 04 / Ridge 02 work. No soft, heavy, chubby or bulky variants anywhere.
+- Variety comes from classes (look sets: heads, hair, beards, default outfits), faces, hair, clothes, colors and height.
+- One exception: a single named NPC may get its own special body when the story needs it (for example Mags). Never a choice for players, never a class.
+- Code: `game/characters/settler_body.gd` (`FITS`, `clean()` snaps every shape to a fit). Check: `tests/test_one_body_rule.gd` fails if a third body or a build option appears.
+
 ## You may propose a better way (Nick, 2026-12-11)
 - If you think a different approach would work better than the one in the task file, say "Can I try this instead?" in your PR description, explain why in plain words, and go ahead and try it on your own branch. You have permission. Claude reviews it, Nick decides.
 

@@ -16,15 +16,11 @@ func test_silhouette_and_garment_overlap() -> void:
 			if pose == 0:
 				sizes[id] = m
 				print(id," torso widths (m) ",m)
+	# One body per sex (Nick): the female fit reads female next to the male fit.
 	var ref: Dictionary = sizes.default
-	assert_gte(sizes.big_belly.navel,ref.navel*1.30)
-	assert_lte(sizes.tall_lean.shoulder,ref.shoulder*.90)
-	assert_lt(sizes.tall_lean.sleeve,ref.sleeve)
-	assert_lt(sizes.tall_lean.thigh,ref.thigh)
-	var f: Dictionary = sizes.slight_feminine
-	assert_gt(f.hip,f.navel*1.16)
-	assert_gt(f.rib,f.navel*1.10)
-	assert_lt(f.shoulder,ref.shoulder*.85)
+	var f: Dictionary = sizes.female
+	assert_gt(f.hip,f.navel,"female hips wider than waist")
+	assert_lt(f.shoulder,ref.shoulder,"female shoulders narrower than male")
 
 
 func _measure(study: Study) -> Dictionary:

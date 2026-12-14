@@ -29,7 +29,7 @@ func run() -> void:
 	Engine.max_fps = 0
 	book.name_field.text = "Rowan"
 	book.name_field.release_focus()
-	var outfit: Dictionary = preload("res://characters/settler_body.gd").LINEUP.slight_feminine.duplicate()
+	var outfit: Dictionary = preload("res://characters/settler_body.gd").LINEUP.female.duplicate()
 	outfit.merge({"height":174,"hair":"hair_ponytail","face":3,"brows":5,"skin":3,"hair_color":2})
 	book.creator.begin(outfit,3)
 	for size in [Vector2i(1280,720), Vector2i(1920,1080)]:

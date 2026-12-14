@@ -1,5 +1,7 @@
 # P1 Character creator (Astra runs it; Claude sets the bar and makes the Meshy pieces)
 
+> **SUPERSEDED for bodies (Nick, 2026-12-14):** one male and one female body only, height is the only size control. The build sliders and test lineup below are retired. See AGENTS.md "LOCKED: one body per sex".
+
 Nick, 2026-12-11: "I'd like ChatGPT to run the show ... balanced with Claude's
 vision of what right looks like. Claude in charge of Meshy, Chat in charge of
 implementation." Nick's worry: everything is tuned on one default body, and the

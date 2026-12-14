@@ -184,7 +184,7 @@ static func capture(parent: Node, target_dir: String) -> bool:
 		view.add_child(study)
 		study.position.x = (i-2)*.94
 		study.rotation_degrees.y = angles[i]
-		study.actor.set_shape(Study.Body.LINEUP.default if i==0 else Study.Body.LINEUP.slight_feminine)
+		study.actor.set_shape(Study.Body.LINEUP.default if i==0 else Study.Body.LINEUP.female)
 		study.show_pose(0)
 		if i>0:
 			_bun(study)
@@ -232,7 +232,8 @@ static func catalog(parent: Node, target_dir: String) -> bool:
 	for row in 6:
 		for i in 6:
 			var study: Study = studies[i]
-			var look: Dictionary = Study.Body.LINEUP.values()[i].duplicate()
+			var look: Dictionary = Study.Body.fit_for(i%2==1).duplicate()
+			look.height = [181,172,195,158,166,188][i]
 			look.merge({"skin":[2,3,1,6,4,2][i],"face":i,"hair_color":i,"beard_color":i,
 				"hair":wear.ids("hair")[i+2],"hat":"" if row<3 else wear.ids("hat")[i+1],
 				"beard":wear.ids("beard")[[1,2,3,4,0,0][i]]})

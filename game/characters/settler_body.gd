@@ -1,23 +1,33 @@
 extends RefCounted
-## A shape is five integers. Only the height is in cm. Build and shoulders
-## use signed percentages. Belly and frame run from 0 to 100.
+## A shape is five integers. Only the height is in cm. Build, belly and
+## shoulders are fixed per fit (see FITS); frame picks the fit.
 const LIMITS := {"height":[155,195], "build":[-100,100], "belly":[0,100], "shoulders":[-100,100], "frame":[0,100]}
-const LINEUP := {
-	"default":{"height":181, "build":0, "belly":0, "shoulders":0, "frame":0},
-	"tall_lean":{"height":195, "build":-95, "belly":0, "shoulders":-43, "frame":10},
-	"short_stout":{"height":155, "build":95, "belly":48, "shoulders":55, "frame":22},
-	"big_belly":{"height":178, "build":75, "belly":100, "shoulders":10, "frame":0},
-	"broad_strong":{"height":191, "build":85, "belly":0, "shoulders":100, "frame":0},
-	"slight_feminine":{"height":160, "build":-60, "belly":0, "shoulders":-85, "frame":100},
+## ONE BODY PER SEX (Nick, 2026-12-13, locked 2026-12-14): every character
+## uses the standard male fit or the standard female fit. Height is the only
+## size control. No Lean, Muscular, Large, Petite or any other build: the
+## larger bodies looked wrong. clean() snaps build, belly, shoulders and frame
+## to the chosen fit, so old saves, network data and Random can never make a
+## third body. tests/test_one_body_rule.gd fails if one shows up again.
+const FITS := {
+	"male":{"height":181, "build":0, "belly":0, "shoulders":0, "frame":0},
+	"female":{"height":172, "build":-20, "belly":0, "shoulders":-31, "frame":100},
 }
+## The fitting-room and doorway tests walk these. Exactly the two fits.
+const LINEUP := {"default":FITS.male, "female":FITS.female}
+
+static func fit_for(female: bool) -> Dictionary:
+	return FITS.female if female else FITS.male
 
 static func clean(value: Variant) -> Dictionary:
-	var result: Dictionary = LINEUP.default.duplicate()
+	var result: Dictionary = FITS.male.duplicate()
 	if value is Dictionary:
 		for key in LIMITS:
 			var n: Variant = value.get(key)
 			if (n is int or n is float) and is_finite(float(n)):
 				result[key] = roundi(clampf(n, LIMITS[key][0], LIMITS[key][1]))
+	var height: int = result.height
+	result = fit_for(result.frame>=50).duplicate()
+	result.height = height
 	return result
 
 
