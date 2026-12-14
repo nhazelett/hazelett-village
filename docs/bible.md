@@ -107,16 +107,20 @@ Combat must be beautiful and exciting, and look different every time.
 - **Character creator ("Make your settler"):** lots of customization, in the low-poly style. Look (Nick, 2026-12-11, concept docs/concepts/character-creator.png): a dusk porch at the edge of the village with a lantern, trail signposts and mountains, a wood-and-parchment side panel, and a standing mirror that shows your back while you choose.
   - Colors for skin, hair, eyes and each piece of clothing, separately.
   - Swappable parts: heads, hairstyles, beards, hats, tops, pants, boots, cloaks, belts, accessories.
-  - Height and build sliders.
+  - Height is the only body-size slider. Choose the standard female or male fit.
   - A growing collection: new pieces added in DM drops, and some earned through play (a smith's apron for smithing).
   - Change your look anytime at a tailor or mirror in the village.
   - No detailed face sliders. The art style doesn't benefit from them.
 - **When:** right after the first family playtest, alongside M3.
-- **How it's made:** one shared base body and skeleton so every animation and outfit fits everyone. Clothes that bend come from Blender work or free packs. Rigid pieces (hats, hair, gear) come from Meshy.
+- **How it's made:** one shared skeleton and animation set. Fit each garment to the two standard bodies so the same outfit choices work for both. Clothes that bend come from Blender work or free packs. Rigid pieces (hats, hair, gear) come from Meshy.
 
-**Races (light fantasy):** human, elf, dwarf (big ol' beards) and beast-folk, all built on the one shared body with different proportions and parts. COSMETIC ONLY (Nick, 2026-12-11): no ancestry gives any gameplay perk or penalty, dwarves included. Approved playable beast-folk looks: antlered bear, ram and snow lynx (no birds). Each is a full animal head, neck ruff and parts (antlers, horns, ear tufts) on the same settler body and Head socket. The bear is the first fit study (Claude makes the Meshy head pieces, Codex tests fit); ram and lynx wait for that test. Concepts: docs/characters/beast-folk/.
+**Races (light fantasy):** human, elf, dwarf (big ol' beards) and beast-folk, all sharing the same body proportions and skeleton across ancestries. COSMETIC ONLY (Nick, 2026-12-11): no ancestry gives any gameplay perk or penalty, dwarves included. Approved playable beast-folk looks: antlered bear, ram and snow lynx (no birds). Each is a full animal head, neck ruff and parts (antlers, horns, ear tufts) on the same settler body and Head socket. The bear is the first fit study (Claude makes the Meshy head pieces, Codex tests fit); ram and lynx wait for that test. Concepts: docs/characters/beast-folk/.
 
-**Creator and ancestry (DECIDED, Nick 2026-12-12).** Male and Female each get four builds: Lean, Muscular, Large and Petite; height is its own slider. Heads keep their natural proportions on every build. Large = strong chest, substantial arms, a lower naturally hanging belly. Hair choices are shared where they fit. Everyone starts bareheaded; hats are optional, and taking one off brings back the chosen hair. Delver is the next ancestry visual study, before Elves: the concept is the reference, the four builds stay visibly distinct, and the current model's small head, oversized feet and waddling run get fixed first. Ancestry stays cosmetic. Concept sheets do not create gameplay classes. Magic stays a later discovery. Standalone character studies (rigs, Animation Studio, Settler Workshop) stay out of the playable village until signed off.
+**Creator and ancestry (DECIDED, Nick 2026-12-13).** This supersedes the December 12 build choices. Use exactly two standard fits, female and male. Keep the current female Settler from the movement lab as the female reference. Preserve natural differences in the chest, waist, hips and seat. Give the male fit a somewhat broader shoulder line and rib cage. Keep those differences in the base models. Players can adjust height while preserving each fit’s proportions. Omit other build presets and separate controls for weight, width, muscle or individual body parts.
+
+Dwarves (Delvers) follow the same rule. Give them a distinct look through head and facial features, hair, beards, skin detail and clothing. Use the same two standard fits, limb proportions and wardrobe as other settlers. Ancestry stays cosmetic.
+
+Hair choices are shared where they fit. Everyone starts bareheaded. Hats are optional, and taking one off brings back the chosen hair. Delver is the next ancestry visual study, before Elves. Use the concept as the visual reference and fix the current model's small head, oversized feet and waddling run first. Concept sheets do not create gameplay classes. Magic stays a later discovery. Standalone character studies (rigs, Animation Studio, Settler Workshop) stay out of the playable village until signed off.
 
 ## Building
 
