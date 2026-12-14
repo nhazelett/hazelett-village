@@ -336,6 +336,44 @@ func test_parry_opens_to_the_settlers_left_then_squares_up() -> void:
 		assert_gt(greatest, 0.98)
 
 
+func test_parry_takes_weight_once_and_loops_under_the_outward_path() -> void:
+	var item := SwordPlay.punch()
+	var peak := float(item.beats[0].at)
+	var finish := ComboPose.length_of(item)
+	var brace := ComboPose.sample(item, 0.0)
+	ComboPose.absorb_parry(brace, 0.0)
+	var hit := ComboPose.sample(item, 0.0)
+	ComboPose.absorb_parry(hit, 0.105)
+	assert_gt(float(hit.crouch), float(brace.crouch))
+	assert_lt(float(hit.drive), 0.0)
+	assert_gt(float(hit.l_elbow), float(brace.l_elbow))
+	assert_lt(float(hit.sway), -0.07)
+	assert_gt(float(hit.brace), 0.95)
+	var push := ComboPose.sample(item, peak)
+	ComboPose.absorb_parry(push, 0.14)
+	assert_gt(float(push.sway) - float(hit.sway), 0.18)
+	assert_gt(float(push.heel), 0.30)
+	assert_gt(float(hit.crouch) - float(push.crouch), 0.10)
+	for rate in [30, 60, 120, 144]:
+		var deepest := 0.0
+		for frame in range(ceili(finish * rate) + 1):
+			var t := minf(float(frame) / rate, finish)
+			var p := ComboPose.sample(item, t)
+			ComboPose.absorb_parry(p, 0.14)
+			if t <= peak:
+				assert_almost_eq(float(p.dip), 0.0, 0.001)
+			else:
+				assert_almost_eq(float(p.give), 0.0, 0.001)
+				deepest = maxf(deepest, float(p.dip))
+			if t == finish:
+				assert_almost_eq(float(p.brace), 0.0, 0.001)
+				assert_almost_eq(float(p.heel), 0.0, 0.001)
+				assert_almost_eq(float(p.step_up), 0.0, 0.001)
+				assert_almost_eq(float(p.lift) + float(p.dip), 0.0, 0.001)
+				assert_almost_eq(float(p.crouch), float(brace.crouch), 0.001)
+		assert_gt(deepest, 0.90)
+
+
 func test_release_during_contact_finishes_sweep_and_counter_can_replace_it() -> void:
 	var pose: ComboPose = _body().get_node("Settler").combo
 	pose.body_travel = true
@@ -349,7 +387,22 @@ func test_release_during_contact_finishes_sweep_and_counter_can_replace_it() -> 
 	pose._process_modification_with_delta(0.19)
 	assert_true(pose._lowering)
 	pose._process_modification_with_delta(0.11)
+	assert_true(pose._ready_only)
+	assert_false(pose.playing)
+	assert_false(pose.frozen)
+	assert_eq(ComboPose.ready_weight(pose._ready_age), 1.0)
+	pose._process_modification_with_delta(0.45)
 	assert_false(pose.active)
+	assert_eq(ComboPose.ready_weight(0.14), 0.0)
+	assert_eq(ComboPose.ready_weight(0.8), 1.0)
+	assert_eq(ComboPose.ready_weight(INF), 0.0)
+	pose.play(SwordPlay.punch())
+	pose._process_modification_with_delta(0.34)
+	pose._process_modification_with_delta(0.15)
+	assert_true(pose.frozen)
+	pose.play(SwordPlay.combo_for("Sword riposte"))
+	assert_eq(pose._handoff, 1.0)
+	pose.stop()
 	pose.play(SwordPlay.punch())
 	assert_true(pose.finish_sweep())
 	pose.play(SwordPlay.combo_for("Sword riposte"))

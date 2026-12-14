@@ -122,10 +122,10 @@ func _set_camera(start: Vector3, target: Vector3) -> void:
 	lens.make_current()
 	if view in ["front", "rear"]:
 		var mid := start.lerp(target + Vector3.UP * 0.98, 0.29)
-		lens.fov = 35
-		var offset := Vector3(-2.98, 0.96, -2.86) if view == "front" else Vector3(0.40, 1.10, 3.36)
+		lens.fov = 38
+		var offset := Vector3(-2.98, 0.96, -2.86) if view == "front" else Vector3(0.60, 1.03, 3.78)
 		lens.global_position = mid + offset
-		lens.look_at(mid + Vector3(-0.19, 0.0, 0.0))
+		lens.look_at(mid + Vector3(-0.13, -0.135, 0.0))
 	elif view == "hand":
 		lens.fov = 33
 		var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
@@ -160,15 +160,37 @@ func _run() -> void:
 	var wrist_left := 0.0
 	var turn := 0.0
 	var settled := 0.0
+	var contact := Vector3.ZERO
+	var give := Vector3.ZERO
+	var low := INF
+	var height := -INF
 	var rig := actor.get_node("Settler/Model/Rig/GeneralSkeleton") as Skeleton3D
 	# Skeleton3D restores the original bones after modifiers. Read the two
 	# joints while their final rendered transforms are still live.
 	var joints: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var legs: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var bones := [rig.find_bone("LeftFoot"), rig.find_bone("RightFoot"), rig.find_bone("Hips"), rig.find_bone("RightLowerLeg")]
+	var planted: Array[Vector3] = []
+	var ready := [Vector3.ZERO, Vector3.ZERO]
+	var raise_m := 0.0
+	var ready_start := 0.0
+	var step_width := 0.0
+	var hip_drop := 0.0
+	var transfer := 0.0
+	var lead_shift := 0.0
+	var landing := 0.0
 	var palm_id := rig.find_bone("LeftHand")
 	var arm_id := rig.find_bone("LeftUpperArm")
 	rig.skeleton_updated.connect(func():
 		joints[0] = rig.global_transform * rig.get_bone_global_pose(palm_id).origin
 		joints[1] = rig.global_transform * rig.get_bone_global_pose(arm_id).origin
+		var tool := rig.get_node_or_null("ToolHand/Tool") as Node3D
+		if tool and expected == "parried":
+			var grip := rig.global_transform * rig.get_bone_global_pose(rig.find_bone("RightHand")) * tool.transform
+			ready[0] = actor.to_local(grip.origin)
+			ready[1] = actor.global_basis.inverse() * grip.basis.y.normalized()
+		for i in bones.size():
+			legs[i] = actor.to_local(rig.global_transform * rig.get_bone_global_pose(bones[i]).origin)
 	)
 	var effects := actor.get_node("CombatEffects") as Node
 	NetTransport.combat.guard_event.connect(func(result: String): outcomes.append(result))
@@ -229,7 +251,32 @@ func _run() -> void:
 				outside = maxf(outside, actor.to_local(shoulder).x - relative.x)
 				wrist_left = maxf(wrist_left, -actor.to_local(hand_at).x)
 				turn = maxf(turn, -enemy._visual.rotation.y)
-				if frame in [116, 125, 130, 134, 138, 144]:
+				if frame == 116:
+					contact = relative
+					planted.assign(legs)
+					ready_start = ready[0].y
+				if not planted.is_empty():
+					step_width = maxf(step_width, legs[1].x - planted[1].x)
+					hip_drop = maxf(hip_drop, planted[2].y - legs[2].y)
+					transfer = maxf(transfer, planted[2].x - legs[2].x)
+					lead_shift = maxf(lead_shift, planted[0].distance_to(legs[0]))
+					if frame == 144:
+						landing = planted[1].distance_to(legs[1])
+					if frame in [116, 119, 123, 128, 133, 138, 144]:
+						print("LEGS ", frame, " lead=", legs[0], " rear=", legs[1], " hip=", legs[2], " knee=", legs[3])
+				if frame == 122:
+					give = relative - contact
+				if frame >= 135:
+					low = minf(low, relative.y)
+				if frame == 144:
+					height = relative.y
+					raise_m = ready[0].y - ready_start
+					print("READY ", view, " rise=", raise_m, " grip=", ready[0], " direction=", ready[1])
+					if raise_m < 0.12 or ready[1].z > -0.85:
+						push_error("Missing post-parry sword lift")
+						get_tree().quit(1)
+						return
+				if frame in [116, 118, 122, 125, 128, 130, 134, 136, 138, 140, 142, 144]:
 					print("SWEEP ", frame, " shield=", relative, " hand=", actor.to_local(hand_at), " yaw=", enemy._visual.rotation.y)
 				if frame == 144:
 					settled = absf(relative.x)
@@ -253,6 +300,14 @@ func _run() -> void:
 			return
 	if expected == "parried":
 		print("DEFLECTION ", view, " outside_shoulder=", outside, " hand_left=", wrist_left, " foe_yaw=", turn, " finish=", settled)
+		print("RECOVERY ", view, " give=", give, " rise=", height - low)
+		print("BRACE ", view, " step=", step_width, " hip_drop=", hip_drop, " transfer=", transfer, " lead_drift=", lead_shift, " return=", landing)
+		if step_width < 0.135 or hip_drop < 0.075 or transfer < 0.08 or lead_shift > 0.06 or landing > 0.07:
+			_finish(false)
+			return
+		if give.y > -0.065 or give.z < 0.045 or height - low < 0.065:
+			_finish(false)
+			return
 		if outside < 0.25 or wrist_left < 0.35 or turn < 0.30 or (view != "front" and settled > 0.18):
 			_finish(false)
 			return
