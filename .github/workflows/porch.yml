@@ -48,7 +48,7 @@ jobs:
           python3 - <<'PY'
           from PIL import Image
           import io,base64
-          for name in ["eight-builds-front-and-side","male-large","female-lean","hats0","hats1","hair-1080"]:
+          for name in ["two-fits-four-heights-front-and-side","male-standard","female-standard","hats0","hats1","hair-1080"]:
               view=Image.open("frames/"+name+".png").convert("RGB")
               view.thumbnail((1440,1320))
               buf=io.BytesIO()
