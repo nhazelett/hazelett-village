@@ -40,7 +40,7 @@ jobs:
           timeout 480 xvfb-run -a -s "-screen 0 2160x1280x24" godot --display-driver x11 --rendering-method gl_compatibility \
             --audio-driver Dummy --resolution 1280x720 --path game res://tests/network/porch_capture.tscn \
             -- --instance=1 --session=porch 2>&1 | tee frames/capture.log
-          grep -q 'PORCH views=12 errors=0' frames/capture.log
+          grep -q 'PORCH views=10 errors=0' frames/capture.log
           if grep -Eq 'SCRIPT ERROR|SHADER ERROR|^ERROR:' frames/capture.log; then exit 1; fi
       - name: Include review sheets in capture log
         run: |

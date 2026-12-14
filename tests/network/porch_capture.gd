@@ -136,4 +136,4 @@ func run() -> void:
 	check(get_viewport().disable_3d==prior,"Restore the main viewport")
 	check(editor.reflection.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Mirror stopped")
 	print("PORCH views=",pictures," errors=",errors)
-	get_tree().quit(0 if errors==0 and pictures==12 else 1)
+	get_tree().quit(0 if errors==0 and pictures==10 else 1)

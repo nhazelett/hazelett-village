@@ -34,6 +34,8 @@ static func roll(rng: RandomNumberGenerator) -> Dictionary:
 	for key in Body.LIMITS:
 		var limits: Array = Body.LIMITS[key]
 		look[key] = rng.randi_range(limits[0],limits[1])
+	# One body per sex (Nick): keep the rolled height and sex, snap the rest.
+	look.merge(Body.clean(look),true)
 	for key in OPTIONS:
 		look[key] = rng.randi_range(0,OPTIONS[key].size()-1)
 	var feminine: bool = look.frame>=50
