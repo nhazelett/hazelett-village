@@ -118,9 +118,9 @@ Combat must be beautiful and exciting, and look different every time.
 
 **Creator and ancestry (DECIDED, Nick 2026-12-13).** This supersedes the December 12 build choices. Use exactly two standard fits, female and male. Keep the current female Settler from the movement lab as the female reference. Preserve natural differences in the chest, waist, hips and seat. Give the male fit a somewhat broader shoulder line and rib cage. Keep those differences in the base models. Players can adjust height while preserving each fit’s proportions. Omit other build presets and separate controls for weight, width, muscle or individual body parts.
 
-Dwarves (Delvers) follow the same rule. Give them a distinct look through head and facial features, hair, beards, skin detail and clothing. Use the same two standard fits, limb proportions and wardrobe as other settlers. Ancestry stays cosmetic.
+Dwarves (Delvers) are SHELVED for now (Nick, 2026-12-13); humans come first. If they return, they follow the same rule: a distinct look through head and facial features, hair, beards, skin detail and clothing, on the same two standard fits, limb proportions and wardrobe as other settlers. Ancestry stays cosmetic.
 
-Hair choices are shared where they fit. Everyone starts bareheaded. Hats are optional, and taking one off brings back the chosen hair. Delver is the next ancestry visual study, before Elves. Use the concept as the visual reference and fix the current model's small head, oversized feet and waddling run first. Concept sheets do not create gameplay classes. Magic stays a later discovery. Standalone character studies (rigs, Animation Studio, Settler Workshop) stay out of the playable village until signed off.
+Hair choices are shared where they fit. Everyone starts bareheaded. Hats are optional, and taking one off brings back the chosen hair. Concept sheets do not create gameplay classes. Magic stays a later discovery. Standalone character studies (rigs, Animation Studio, Settler Workshop) stay out of the playable village until signed off.
 
 ## Building
 
