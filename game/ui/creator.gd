@@ -6,6 +6,7 @@ const Shapes = preload("res://ui/porch/builds.gd")
 const SLOT = preload("res://network/player_slots.gd")
 var look := {}
 var shade := 1
+var porch_button: Button
 var model: Study
 var camera := Camera3D.new()
 var stage := SubViewport.new()
@@ -132,6 +133,7 @@ func _ready() -> void:
 		look.height = int(value)
 		_synced("height")
 		dirty = true)
+	porch_button = _button(pages[0],"Oren - Porch Swing",_toggle_porch)
 	_choice(1,"face","Face",Look.FACES)
 	_choice(1,"brows","Brows",Look.BROWS)
 	_swatches(1,"skin","Skin tone",Look.SKIN)
@@ -282,7 +284,24 @@ func _ids(kind: String) -> Array:
 		choices.append(look.hair)
 	return choices
 
+func _toggle_porch() -> void:
+	if look.has("outfit"):
+		look.erase("outfit")
+		look.hair = "parted"
+	else:
+		look.merge(Look.Body.FITS.male,true)
+		if keep_height:
+			look.height = int(fields.height[0].value)
+		look.merge(Look.PORCH,true)
+		look.hair_color = 6
+		look.eyes = 4
+	look = Look.clean(look)
+	_refresh()
+
+
 func _sex(female: bool) -> void:
+	if female and look.has("outfit"):
+		_toggle_porch()
 	if female==(look.frame>=50):
 		_refresh()
 		return
@@ -354,6 +373,10 @@ func begin(value: Dictionary, color_index: int) -> void:
 	_layout()
 
 func _refresh() -> void:
+	var dressed := look.has("outfit")
+	porch_button.text = "Remove Oren - Porch Swing" if dressed else "Oren - Porch Swing"
+	for key in ["face","brows","hair","hat"]:
+		fields[key][0].get_parent().visible = not dressed
 	var female: bool = look.frame>=50
 	for i in 2:
 		Art.button(sex_buttons[i],false,i==int(female))
@@ -363,9 +386,9 @@ func _refresh() -> void:
 		hair.add_item(id.trim_prefix("hair_").capitalize())
 	var beard_row: Control = fields.beard[0].get_parent()
 	var colors: Control = fields.beard_color[0].get_parent()
-	beard_row.visible = not female
-	colors.visible = not female
-	pages[2].get_child(colors.get_index()-1).visible = not female
+	beard_row.visible = not female and not dressed
+	colors.visible = not female and not dressed
+	pages[2].get_child(colors.get_index()-1).visible = not female and not dressed
 	for key in fields:
 		_synced(key)
 	dirty = true

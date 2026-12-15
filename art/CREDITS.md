@@ -59,3 +59,7 @@ Downloaded from the Meshy community library, where shared models are CC0 (public
 ## Make your settler • mountain porch
 
 The dusk porch backdrop (`game/ui/porch/valley.png`) was made for Hazelett Village with OpenAI image generation on December 12, 2026. The frame, glass, fitting step and silhouette drawings are original. The existing animated settler and fitted headwear appear in both cameras.
+
+## Oren in Porch Swing
+
+The family project's Character Studio 19 human Oren (roster 3), Swept, Form 06 and Wardrobe 18 Porch Swing (#013, homespun_09) supply this reduced game mesh and facial tile. The fitted clothes, sculpt revisions, generated portrait detail, grooming and skin transfer are project work. The head studies use the [MPFB base](https://github.com/makehumancommunity/mpfb2/blob/master/src/mpfb/data/3dobjs/base.obj) and [MakeHuman young adult target](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/caucasian-male-young.target) under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Uses the existing credited settler rig and clips. No new Meshy asset or private reference archive is included.

@@ -1088,7 +1088,12 @@ func _change_card(peer: int,label: String,preferred: int,look := {}) -> void:
 	label = label.strip_edges().replace("\n"," ").replace("\r"," ").left(24)
 	if label.is_empty():
 		return
-	var shape := BodyShape.clean(_bodies[peer].look.merged(look,true))
+	# A complete conventional card replaces the studio recipe. Partial
+	# edits (name, shade or height) must retain the equipped outfit.
+	var merged: Dictionary = _bodies[peer].look.merged(look,true)
+	if look.has("hair") and not look.has("outfit"):
+		merged.erase("outfit")
+	var shape := BodyShape.clean(merged)
 	var card := {"gear":_bodies[peer].gear,"look":shape,"name":label,"shade":_choose_color(preferred,peer),"preferred":preferred}
 	_receive_card(peer,card)
 	for id: int in _links:
