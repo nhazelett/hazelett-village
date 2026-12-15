@@ -95,6 +95,20 @@ func apply(command: Dictionary) -> void:
 						var p := NetTransport.Evening.Home.point(site)+Vector3.UP*.9
 						extra["board"] = NetTransport.nearby_speaker(p+Vector3.RIGHT*.85)
 					extra["height"] = body.get_node("Settler").shape.height
+		"choose_porch":
+			var card = $Session.panels
+			card.open_card(seat)
+			card.name_field.text = "Porch %d" % seat
+			card.creator.porch_button.pressed.emit()
+			card.creator.fields.height[0].value = [155,172,181,195][seat-1]
+			card.apply_card.pressed.emit()
+		"porch_roster":
+			for player in NetTransport._bodies.values():
+				var actor = player.get_node("Settler")
+				if actor.porch and actor.porch.visible and not actor.mesh.visible and actor.porch.skin == actor.mesh.skin:
+					extra[player.stable_id] = actor.appearance
+		"leave_fourth":
+			pass
 		"shapes":
 			for player in NetTransport._bodies.values():
 				extra[player.stable_id] = player.get_node("Settler").appearance
@@ -447,6 +461,10 @@ func apply(command: Dictionary) -> void:
 	f.store_string(JSON.stringify(report))
 	f.close()
 	DirAccess.rename_absolute(name+".tmp",name)
+	if command.action=="leave_fourth" and seat==4:
+		NetTransport.leave()
+		await get_tree().create_timer(.25).timeout
+		get_tree().quit()
 	if command.action=="finish":
 		# Every peer must acknowledge its last snapshot before anyone departs.
 		while not FileAccess.file_exists(directory.path_join("close-session")):

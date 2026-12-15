@@ -146,3 +146,40 @@ func test_both_fits_clear_the_tunic_across_work_animations() -> void:
 			for frame in 41:
 				study.show_pose(pose,float(frame)/40.)
 				assert_lt(study.actor.physique.guard.worst(),.006,"female=%s pose=%d frame=%d"%[female,pose,frame])
+
+func test_porch_recipe_is_canonical_and_reversible() -> void:
+	var raw := {"outfit":"homespun_09","height":900,"head":999,"hair":"../file","body":"test","hat":"hat_straw"}
+	var clean := Look.clean(raw)
+	assert_eq(clean.height,195)
+	assert_eq(clean.body,"form_06")
+	assert_eq(clean.head,3)
+	assert_eq(clean.hair,"swept")
+	assert_eq(clean.hat,"")
+	assert_eq(Look.clean(JSON.parse_string(JSON.stringify(clean))),clean)
+	assert_false(Look.clean({"outfit":"unknown"}).has("outfit"))
+	assert_false(Look.clean({"outfit":{},"head":3}).has("head"))
+	assert_false(Look.clean({"frame":100,"outfit":"homespun_09"}).has("outfit"))
+	var panel := Panels.new()
+	add_child_autofree(panel)
+	panel.open_card(1)
+	var creator = panel.creator
+	creator.begin({},1)
+	creator.porch_button.pressed.emit()
+	creator.fields.height[0].value = 155
+	creator._process(.01)
+	var actor = creator.model.actor
+	assert_true(actor.porch.visible)
+	assert_false(actor.mesh.visible)
+	assert_eq(actor.porch.skin,actor.mesh.skin)
+	assert_eq(actor.appearance.height,155)
+	assert_almost_eq(actor.physique.size,155./181.,.0001)
+	var triangles := 0
+	for i in actor.porch.mesh.get_surface_count():
+		triangles += int(actor.porch.mesh.surface_get_array_index_len(i)/3)
+	assert_lte(triangles,50000)
+	assert_lte(actor.porch.mesh.get_surface_count(),4)
+	creator.porch_button.pressed.emit()
+	creator._process(.01)
+	assert_false(actor.porch.visible)
+	assert_true(actor.mesh.visible)
+	assert_false(actor.appearance.has("outfit"))

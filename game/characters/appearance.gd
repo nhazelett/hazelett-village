@@ -9,6 +9,10 @@ const BROWS := ["Natural","Straight","Arched","Full","Thin","Thin arched"]
 const OPTIONS := {"skin":SKIN,"face":FACES,"eyes":EYES,"brows":BROWS,"hair_color":HAIR,"beard_color":HAIR}
 const BASE := {"skin":2,"face":0,"eyes":0,"brows":0,"hair_color":1,"beard_color":1}
 
+# Only this complete studio combination has a game skin. Keep legacy
+# cards unchanged and reconstruct the recipe from a single trusted ID.
+const PORCH := {"body":"form_06","head":3,"hair":"swept","outfit":"homespun_09","beard":"","hat":"","face":0,"brows":0}
+
 static func clean(data: Variant) -> Dictionary:
 	var result := Body.clean(data)
 	for key in OPTIONS:
@@ -20,6 +24,8 @@ static func clean(data: Variant) -> Dictionary:
 		var ids := Wear.ids(kind)
 		var value: Variant = data.get(kind) if data is Dictionary else null
 		result[kind] = value if value is String and ids.has(value) else ids[0]
+	if data is Dictionary and result.frame == 0 and data.get("outfit") is String and data.outfit == PORCH.outfit:
+		result.merge(PORCH,true)
 	return result
 
 

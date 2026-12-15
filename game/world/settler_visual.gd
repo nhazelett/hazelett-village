@@ -43,6 +43,7 @@ var physique := Body.new()
 var shape := {}
 var appearance := {}
 var painted := false
+var porch: MeshInstance3D
 @onready var original_mesh: ArrayMesh = mesh.mesh
 var adapt: SkeletonModifier3D
 var swing: TwoHandSwing
@@ -91,14 +92,29 @@ func set_shape(value: Dictionary) -> void:
 	if shape == clean and style==appearance and painted==paint:
 		return
 	var rebuild: bool = shape!=clean or appearance.get("face",-1)!=style.face or appearance.get("brows",-1)!=style.brows
+	var dressed := style.has("outfit")
+	rebuild = rebuild or dressed != appearance.has("outfit")
 	appearance = style
 	painted = paint
-	if paint:
+	if dressed:
+		if not porch:
+			porch = preload("res://characters/porch.gd").new()
+			porch.bind(mesh)
+		porch.palette(style)
+		var socket := mesh.get_parent().get_node_or_null("Headwear")
+		if socket:
+			socket.free()
+	if porch:
+		porch.visible = dressed
+		mesh.visible = not dressed
+	if paint and not dressed:
 		preload("res://characters/appearance.gd").apply(mesh,appearance)
 	if not rebuild:
 		return
 	shape = clean
 	physique.fit(mesh,original_mesh,shape,style.face,style.brows)
+	if dressed:
+		physique.size = shape.height / 181.0
 	_standing_transform.basis = Basis.from_scale(Vector3.ONE * physique.size)
 	$Model.transform = _standing_transform
 	combo.base = _standing_transform
