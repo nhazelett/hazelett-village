@@ -430,6 +430,7 @@ func _process(delta: float) -> void:
 			Projects.tick(self)
 			Smith.tick(self)
 			Lesson.tick(self)
+			Glade.tick(self)
 			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
 				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
@@ -975,6 +976,7 @@ signal card_changed(peer: int)
 const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
 const Projects = preload("res://world/evening/projects.gd")
+const Glade = preload("res://world/evening/first_glade.gd")
 const Lesson = preload("res://world/evening/lesson.gd")
 var trail_samples := {}
 const Smith = preload("res://world/evening/smith.gd")

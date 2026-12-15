@@ -65,6 +65,15 @@ func _process(_delta: float) -> void:
 		"forge":town.get("smith_site",[]),"cost":town.get("forge_cost",0),"scene":game.evening_view.talk.who})
 	status.merge({"blades":town.get("blades",{}),"practice":town.get("practice",0),"track":town.get("track",0),
 		"guide":town.has("guide_at"),"rack":game.gear_rack.visible,"stone_lit":NetTransport.combat.lit.has("wood_gate")})
+	status["wall"] = is_instance_valid(game.gear_rack.barrier) and game.gear_rack.barrier.visible
+	status["cleared"] = town.has("glade_at")
+	status["guardian"] = town.get("guardian",false)
+	status["foes"] = {}
+	if seat==1:
+		for id: String in NetTransport.critters.brains:
+			var brain = NetTransport.critters.brains[id]
+			if brain.zone.begins_with("whisperwood") and brain.health>0:
+				status.foes[id] = [brain.health,brain.position.x,brain.position.z]
 	write("state",status)
 	var path := folder.path_join("command.json")
 	if not FileAccess.file_exists(path):
@@ -78,6 +87,30 @@ func _process(_delta: float) -> void:
 	busy = true
 	print("FAM command ",seat," ",cmd," ",status.phase," ",status.step)
 	match cmd.action:
+		"finish_step":
+			NetTransport.Days.shortcut(NetTransport,"finish")
+		"toggle":
+			NetTransport.Days.shortcut(NetTransport,"gates")
+		"stone":
+			NetTransport.combat._light(1,"wood_gate")
+		"close":
+			var target = NetTransport.critters.brains[cmd.id]
+			var index := 0
+			for peer: int in NetTransport._bodies:
+				var p := Vector2(target.position.x,target.position.z)+Vector2(0,1.37).rotated(index*TAU/NetTransport._bodies.size())
+				index += 1
+				jump(peer,Town.ground(p)+Vector3.UP*.95)
+			await get_tree().create_timer(.3).timeout
+		"hit":
+			var target = NetTransport.critters.views.get(cmd.id)
+			if is_instance_valid(target):
+				body.lock.set_target(target)
+				Input.action_press("gather_click")
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+				Input.action_release("gather_click")
+				await get_tree().create_timer(.78).timeout
+				body.lock.release()
 		"strike_post":
 			var at := NetTransport.Lesson.post(town)
 			jump(1,Town.ground(at+Vector2(0,1.58))+Vector3.UP*.95)
@@ -104,8 +137,8 @@ func _process(_delta: float) -> void:
 		"photo":
 			var cam := Camera3D.new()
 			add_child(cam)
-			cam.global_position = Vector3(cmd.eye[0],cmd.eye[1],cmd.eye[2])
-			cam.look_at(Vector3(cmd.aim[0],cmd.aim[1],cmd.aim[2]))
+			cam.global_position = Town.ground(Vector2(cmd.eye[0],cmd.eye[2]))+Vector3.UP*float(cmd.eye[1])
+			cam.look_at(Town.ground(Vector2(cmd.aim[0],cmd.aim[2]))+Vector3.UP*float(cmd.aim[1]))
 			cam.fov = float(cmd.get("fov",45))
 			cam.make_current()
 			await get_tree().create_timer(.45).timeout

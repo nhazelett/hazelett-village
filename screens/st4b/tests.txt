@@ -1,0 +1,12 @@
+Totals
+------
+Warnings              2
+
+Scripts              79
+Tests               431
+Passing Tests       431
+Asserts           54341
+Time              91.963s
+
+
+---- All tests passed! ----

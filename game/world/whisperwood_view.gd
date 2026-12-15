@@ -114,7 +114,8 @@ func _process(delta: float) -> void:
 	var player = NetTransport._bodies.get(NetTransport._local_peer)
 	_update_music(is_instance_valid(player) and Areas.inside(player.global_position))
 	if _inside and music.playing:
-		music.volume_db = -18.0 * NetTransport.stag.quiet
+		var age := NetTransport.evening_time()-float(NetTransport.evening.data.town.get("glade_at",-100))
+		music.volume_db = -18.0 * NetTransport.stag.quiet + 4.5*sin(PI*clampf(age/6.0,0,1))
 	if _inside and _gap > 0.0:
 		_gap -= delta
 		if _gap <= 0.0:

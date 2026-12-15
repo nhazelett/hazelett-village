@@ -28,7 +28,7 @@ const MAYOR := Vector2(1.8,-1.65)
 const RESERVED := "That spot's reserved for the village"
 
 static func fresh() -> Dictionary:
-	return {"story_gates":false,"welcomed":false,"start":0.0,"facts":{},"claims":{},"stones":["clearing"],"hearth":{"points":0,"level":1},"dog":{}}
+	return {"story_gates":true,"welcomed":false,"start":0.0,"facts":{},"claims":{},"stones":["clearing"],"hearth":{"points":0,"level":1},"dog":{}}
 
 static func _number(value: Variant) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(float(value))

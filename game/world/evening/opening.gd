@@ -9,6 +9,9 @@ static func chapter(town: Dictionary) -> int:
 static func locked(town: Dictionary) -> bool:
 	return town.get("story_gates", false) and chapter(town) < 4
 
+static func trail_locked(town: Dictionary) -> bool:
+	return locked(town) or (town.get("story_gates",false) and chapter(town)==4 and int(town.get("step",0))<3)
+
 static func setup(town: Dictionary) -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg in ["--story-gates=on", "--story-gates=off"]:
@@ -62,7 +65,16 @@ static func barrier(parent: Node3D) -> StaticBody3D:
 	var props = preload("res://world/evening/evening_props.gd")
 	var width := 2.0 * float(Areas.woods.entrance_half_width)
 	props.box_collider(wall,Vector3.UP*1.8,Vector3(width,4,1))
-	for i in 22:
-		var block = props.box(wall,Vector3(-width*.5+(i+.5)*width/22,1.1,0),Vector3(.49,2.7+.2*(i%3),.84),"354636" if i%2 else "495936")
-		block.rotation.z = .17 if i%2 else -.17
+	for i in 24:
+		var x := -width*.5+(i+.5)*width/24
+		var a := Vector3(x,0,.25*sin(i))
+		for j in 5:
+			var b := Vector3(x+.52*sin(i*2+j),.64*(j+1),.25*cos(i+j))
+			props.beam(wall,a,b,.16,"583a2b" if i%2 else "3b5034")
+			var thorn := props.cylinder(wall,b,.11,0,.58,"b29c70",5)
+			thorn.rotation.z = .9 if j%2 else -.9
+			if j>0:
+				var leaf := props.cylinder(wall,b,.27,.09,.57,"49653c" if j%2 else "2c4a30",6)
+				leaf.rotation.z = sin(i+j)*1.2
+			a = b
 	return wall

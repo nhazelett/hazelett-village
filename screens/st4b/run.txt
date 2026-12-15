@@ -1,0 +1,23 @@
+10-wall-front 4 2 0 0 0 0
+10-wall-side 4 2 0 0 0 0
+11-waystone 4 3 0 0 0 0
+12-glade 4 3 0 0 0 0
+Engage whisperwood-gate-0 35.0
+Engage whisperwood-gate-0 15.0
+Engage whisperwood-gate-0 5.0
+Engage whisperwood-gate-2 5.0
+Engage whisperwood-grove-0 140.0
+Engage whisperwood-grove-0 110.0
+Engage whisperwood-grove-0 80.0
+Engage whisperwood-grove-0 40.0
+Engage whisperwood-grove-0 40.0
+15-clear 4 3 5 0 0 0  Wren
+16-glade-front 4 3 5 0 0 0
+16-glade-side 4 3 5 0 0 0
+17-home 4 4 5 0 0 0
+18-band-front 4 4 5 0 0 0
+18-roof 4 4 5 0 0 0
+18-band-side 4 4 5 0 0 0
+19-band-night 4 4 5 0 0 0
+STORY PASS three still waiting 4
+20-morning 5 0 5 0 0 0 lesson-gift

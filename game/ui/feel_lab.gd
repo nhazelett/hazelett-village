@@ -234,6 +234,7 @@ func _build_feel() -> void:
 	_feel_page.add_child(story)
 	for pair in [["Finish mission","finish"],["Dusk","dusk"],["Morning","morning"]]:
 		_button(story,pair[0],NetTransport.Days.shortcut.bind(NetTransport,pair[1]))
+	_button(_feel_page,"Toggle story gates",NetTransport.Days.shortcut.bind(NetTransport,"gates"))
 	var jump := MenuButton.new()
 	jump.text = "Jump to chapter"
 	for day in range(1, NetTransport.Days.chapters.size()+2):

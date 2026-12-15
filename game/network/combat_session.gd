@@ -662,6 +662,9 @@ func request_stone(id: String) -> void:
 		_light(multiplayer.get_remote_sender_id(),id)
 
 func _light(peer: int,id: String) -> void:
+	var town: Dictionary = net.evening.data.town
+	if id=="wood_gate" and town.get("story_gates",false) and (net.Opening.locked(town) or (net.Opening.chapter(town)==4 and int(town.step)<2)):
+		return
 	if not net._motion.has(peer) or not net._bodies.has(peer) or is_down(peer) or lit.has(id) or not locations.has(id):
 		return
 	var p: Vector3 = locations[id]

@@ -125,10 +125,12 @@ static func shortcut(net, action: String, day := 0) -> void:
 	var story = net.evening
 	var town: Dictionary = story.data.town
 	var now: float = net.gathering.play_seconds
-	if action=="jump":
+	if action=="gates":
+		town.story_gates = not town.get("story_gates",false)
+	elif action=="jump":
 		if day < 1 or day > chapters.size()+1:
 			return
-		for key in ["ore_mined","heat","forge_cost","smiths","walks","blades","practice","guide_at","perch","track","bolt_until"]:
+		for key in ["ore_mined","heat","forge_cost","smiths","walks","blades","practice","guide_at","perch","track","bolt_until","guardian","glade_at"]:
 			town.erase(key)
 		town.chapter = day
 		town.step = 0

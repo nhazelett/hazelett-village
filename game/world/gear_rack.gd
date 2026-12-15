@@ -11,11 +11,12 @@ func set_available(open: bool) -> void:
 	position.y = Ground.height_at(position.x,position.z)
 	visible = open
 	solid.collision_layer = 1 if open else 0
-	if not open and not barrier:
+	var closed := NetTransport.Opening.trail_locked(NetTransport.evening.data.town)
+	if closed and not barrier:
 		barrier = NetTransport.Opening.barrier(get_parent())
 	if barrier:
-		barrier.visible = not open
-		barrier.collision_layer = 0 if open else 9
+		barrier.visible = closed
+		barrier.collision_layer = 9 if closed else 0
 
 func _sync(_lines: Array, _arrival: bool) -> void:
 	set_available(not NetTransport.Opening.locked(NetTransport.evening.data.town))

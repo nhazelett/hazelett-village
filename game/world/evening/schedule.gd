@@ -159,7 +159,7 @@ static func sync(town: Dictionary, now: float, welcome_length: float, sites: Dic
 		block = "dusk"
 	# The music house delivery calls Hale across the road during lunch.
 	# Route him from his current position just like a change of station.
-	var building: bool = town.get("band_frame",false) and int(town.step)==2 and block=="midday"
+	var building: bool = int(town.chapter)==2 and town.get("band_frame",false) and int(town.step)==2 and block=="midday"
 	var key := "wall" if building else block
 	if town.get("station_block","")==key and town.has("walks"):
 		return
@@ -173,6 +173,9 @@ static func sync(town: Dictionary, now: float, welcome_length: float, sites: Dic
 	if town.has("walks"):
 		for id: String in ORDER:
 			starts[id] = pose(id,town,now)
+	if block=="dusk" and int(town.chapter)==4:
+		for id in ["bramble","clem"]:
+			starts[id] = {"pos":Vector2(52.5,-8.25),"seated":false}
 	if building:
 		roster.mayor.midday = [46,10.95]
 		roster.mayor.delay = 0

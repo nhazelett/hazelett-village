@@ -29,7 +29,7 @@ print("Before FAIL as expected")
 try:
     for seat in four:
         game.launch(seat)
-    expect(day=1, peers=4, gates=False)
+    expect(day=1, peers=4, gates=True)
     send("site")
     expect([1], near="bramble", name="Juniper")
     send("help")

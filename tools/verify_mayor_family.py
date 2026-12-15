@@ -30,6 +30,8 @@ class Family:
         env = dict(self.env, HV_FAMILY_COMMANDS=str(self.commands), HV_FAMILY_START=str(self.serial))
         args = ["res://tests/network/homestead_family.tscn", "--", "--autojoin",
                 f"--instance={seat}", f"--session=family-{self.count}-{self.commands.name}"]
+        # These independent gear and area checks explicitly exercise free play.
+        args.append("--story-gates=off")
         with logfile:
             self.procs.append(subprocess.Popen(self.base + args, env=env, stdout=logfile, stderr=subprocess.STDOUT))
 

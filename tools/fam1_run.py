@@ -111,7 +111,7 @@ def run():
     with step("01-porch"):
         for seat in four:
             game.launch(seat)
-        initial = expect(day=1,peers=4,gates=False)
+        initial = expect(day=1,peers=4,gates=True)
         assert len({r["name"] for r in initial.values()})==4,initial
         assert len({json.dumps(r["look"],sort_keys=True) for r in initial.values()})==4,initial
         assert all("FAM porch" in (out/f"player-{seat}.log").read_text() for seat in four)
@@ -217,7 +217,7 @@ def run():
         expect(day=2,phase="night")
     with step("23-day-three"):
         bedtime(2)
-        expect(day=3,phase="timed",cottage=1,band=3)
+        expect(day=3,phase="morning",cottage=1,band=3)
         saved = snapshot()
         (out/"saved.json").write_text(json.dumps(saved,indent=2))
     with step("24-restart",optional=True):
