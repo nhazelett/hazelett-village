@@ -20,6 +20,7 @@ var camera := Camera3D.new()
 var listener := AudioListener3D.new()
 var _distance := LENGTH
 var _build_eye := false
+var _indoors := false
 var _shoulder_room := INF
 var _shake := 0.0 # C2/C4 camera punch, metres; fades out quickly
 var _sweep := PhysicsShapeQueryParameters3D.new()
@@ -63,6 +64,13 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 	var target := clampf(clearance - LOOK_AHEAD, 0.0, length)
 	# Both views measure the same boom. Previously a wall 2.4 m behind us
 	# could alternate between 2.4 and 1.55 m, switching views every few frames.
+	# Under a low roof the raised boom would hit the ceiling and swap to
+	# a side or front view. Stay on the player's heading through the doorway.
+	var roof := _clear_distance(Vector3.UP * 1.45) if target < 2.35 or _indoors else INF
+	if _indoors:
+		_indoors = roof < 1.4 and target < 2.35
+	else:
+		_indoors = roof < MIN_DISTANCE and target < 1.4
 	if not building:
 		_build_eye = false
 		_shoulder_room = INF
@@ -70,7 +78,7 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 		_build_eye = pitch > .30 or target < minf(2.35, length)
 	else:
 		_build_eye = pitch > .38 or target < minf(2.0, length)
-	var eye: bool = _build_eye or (not building and (Input.is_action_pressed("build_pickup") or pitch > .54) and (pitch > .38 or _distance < 2.0))
+	var eye: bool = _indoors or _build_eye or (not building and (Input.is_action_pressed("build_pickup") or pitch > .54) and (pitch > .38 or _distance < 2.0))
 	for node_name in ["Settler","Name"]:
 		var visual := body.get_node_or_null(NodePath(node_name)) as Node3D
 		if visual:
@@ -81,7 +89,7 @@ func follow(body: CharacterBody3D, delta: float) -> void:
 		camera.position = Vector3.ZERO
 		camera.rotation = Vector3(pitch,0,0)
 		RenderingServer.global_shader_parameter_set("orbit_pivot", global_position)
-		_distance = target if building else minf(clearance, length)
+		_distance = target if building or _indoors else minf(clearance, length)
 		return
 	var rate := RETRACT_RATE if target < _distance else EXTEND_RATE
 	_distance = minf(lerpf(_distance, target, 1.0 - exp(-rate * delta)), clearance)

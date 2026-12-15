@@ -141,7 +141,15 @@ func _log(actor: String, verb: String, target: String, pos: Array, sector: int, 
 	details.merge(info)
 	rows.append(Events.row(actor, verb, target, pos, details))
 
-func talk(speaker: String, actor: String, label: String, roster: Array, pos: Array, sector: int, now: float, request := "") -> void:
+# Keep the shared objective in the existing save and network snapshot.
+# Anyone at the fire can turn it in, including a guest who joined later.
+func wood_ready() -> bool:
+	return data.index == 0 and data.goal > 0 and data.amount == data.goal
+
+func board_available() -> bool:
+	return data.town.welcomed or not data.board.is_empty()
+
+func talk(speaker: String, actor: String, label: String, roster: Array, pos: Array, sector: int, now: float, request := "", registry = null) -> void:
 	var person := arrived(actor)
 	if speaker == "board":
 		if requests.has(request) and not data.board.has(request):
@@ -156,6 +164,10 @@ func talk(speaker: String, actor: String, label: String, roster: Array, pos: Arr
 	if speaker == "bramble" and data.index == -1:
 		_say(speaker,chain.arrival,{"name":label})
 		_accept(0,actor,roster,pos,sector,now)
+	elif speaker == "bramble" and wood_ready():
+		_finish(actor,roster,pos,sector,now)
+		if registry:
+			recheck(registry,actor,roster,now,pos,sector)
 	elif speaker == "bramble" and last == 0 and not data.flags.has("welcomed_second"):
 		data.flags.welcomed_second = true
 		_say(speaker,[chain.second])
@@ -241,7 +253,7 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 	var report := {}
 	match m.condition:
 		"gather":
-			if info.get("material") != m.material:
+			if wood_ready() or info.get("material") != m.material:
 				return
 			progress = mini(goal,progress+int(info.amount))
 			if data.first_wood == "":
@@ -321,29 +333,35 @@ func apply(event: Dictionary, registry, roster: Array, now: float) -> void:
 	data.last_progress = now
 	facts.merge({"amount":progress,"goal":goal})
 	_log(event.actor,"mission_progress",m.id,event.pos,info.sector,facts)
-	if progress*2 >= goal and not data.half and m.has("half"):
+	if progress < goal and progress*2 >= goal and not data.half and m.has("half"):
 		data.half = true
 		_say("bramble",[m.half])
-	if progress < goal:
+	if progress < goal or wood_ready():
 		return
+	_finish(event.actor,roster,event.pos,info.sector,now)
+	recheck(registry,event.actor,roster,now,event.pos,info.sector)
+
+func _finish(actor: String, roster: Array, pos: Array, sector: int, now: float) -> void:
+	var m := mission()
 	data.flags[m.unlock] = now
 	for id: String in roster:
-		data.people[id].completed.append(m.id)
+		arrived(id).completed.append(m.id)
 	_award(m.reward)
 	_say("bramble",m.done)
-	_log(event.actor,"mission_completed",m.id,event.pos,info.sector,{"reward":m.reward,"unlock":m.unlock})
+	_log(actor,"mission_completed",m.id,pos,sector,{"reward":m.reward,"unlock":m.unlock})
 	var next := int(data.index)+1
 	if next < chain.missions.size():
-		_accept(next,event.actor,roster,event.pos,info.sector,now)
-		recheck(registry,event.actor,roster,now,event.pos,info.sector)
+		_accept(next,actor,roster,pos,sector,now)
 	else:
 		data.index = next
 		data.new_parts.clear()
 		data.flags.clem_present = true
 		data.flags.duet_at = now + float(chain.scene.seat_seconds)
-		_log(event.actor,"scene_played",chain.scene.id,event.pos,info.sector,{"first_wood":data.first_wood,"lamplighter":data.lamplighter})
+		_log(actor,"scene_played",chain.scene.id,pos,sector,{"first_wood":data.first_wood,"lamplighter":data.lamplighter})
 
 func tick(now: float) -> void:
+	if wood_ready():
+		return
 	var m := mission()
 	if m.has("roof_hint") and data.has("roof_stalled") and not data.get("roof_reminded",false) and now-float(data.roof_stalled) >= float(m.roof_hint_seconds):
 		data.roof_reminded = true

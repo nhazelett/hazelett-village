@@ -174,14 +174,15 @@ func _physics_process(delta: float) -> void:
 	var direction := Vector2.ZERO
 	if controls_enabled:
 		direction = Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
-		if not building and not using_help and Engine.get_physics_frames() > speaker_input_until:
+		if not using_help and Engine.get_physics_frames() > speaker_input_until:
 			if not door_target.is_empty() and Input.is_action_just_pressed("gather_once"):
 				NetTransport.build("door","",position,0,door_target)
 				performed.emit("gather_once")
-			elif is_instance_valid(garden_view) and garden_view.target!="" and Input.is_action_just_pressed("gather_once"):
-				garden_view.use()
-			else:
-				_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"), not _sword_click and not sword.busy(_clock))
+			elif not building:
+				if is_instance_valid(garden_view) and garden_view.target!="" and Input.is_action_just_pressed("gather_once"):
+					garden_view.use()
+				else:
+					_gather_input(direction != Vector2.ZERO or Input.is_action_just_pressed("jump"), not _sword_click and not sword.busy(_clock))
 	var heading := Vector3(direction.x, 0.0, direction.y).rotated(Vector3.UP, orbit.yaw)
 	if controls_enabled and not building and not using_help:
 		_combat_input(direction, heading, delta)
@@ -229,6 +230,10 @@ func _physics_process(delta: float) -> void:
 	elif heading.length_squared() > 0.0001 and dodging == &"":
 		var facing := atan2(-heading.x, -heading.z)
 		rotation.y = lerp_angle(rotation.y, facing, 1.0 - exp(-float(Feel.get_value("turn_speed")) * delta))
+	if (is_on_floor() or _stepping) and velocity.y <= 0 and direction != Vector2.ZERO and dodging == &"" and not attacking:
+		_step_onto_floor(Vector3(velocity.x,0,velocity.z)*delta)
+	else:
+		_stepping = false
 	var before := position
 	move_and_slide()
 	if direction!=Vector2.ZERO and Vector2(position.x-before.x,position.z-before.z).length_squared()>.000001:
@@ -858,3 +863,30 @@ func _flash(color: Color, energy: float) -> void:
 	var fade := light.create_tween()
 	fade.tween_property(light, "light_energy", 0.0, 0.3)
 	fade.tween_callback(light.queue_free)
+
+# The normal 18 cm slab can catch the rounded foot of the capsule. Only
+# assist an actual floor edge, never a wall, prop, jump or tall foundation.
+const MAX_FLOOR_STEP := 0.26
+var _stepping := false
+var _edge_hit := KinematicCollision3D.new()
+
+func _step_onto_floor(stride: Vector3) -> void:
+	_stepping = false
+	if not test_move(global_transform,stride,_edge_hit):
+		return
+	var tile := _edge_hit.get_collider() as StaticBody3D
+	if not tile or not tile.is_in_group("cabin_floor"):
+		return
+	var rise := tile.global_position.y - (global_position.y - Movement.HALF_HEIGHT)
+	if rise <= .001 or rise > MAX_FLOOR_STEP:
+		return
+	var lift := Vector3.UP * (rise + .002)
+	if test_move(global_transform,lift):
+		return
+	var over := global_transform.translated(lift)
+	if test_move(over,stride):
+		return
+	# Follow the curve of the capsule so a glancing step doesn't pop up.
+	if test_move(over.translated(stride),-lift,_edge_hit) and _edge_hit.get_collider() == tile:
+		_stepping = true
+		global_position.y += maxf(0.0,lift.y + _edge_hit.get_travel().y)

@@ -6,6 +6,7 @@ const STORY := 2.4
 # edge and requests its reverse face, without another network field.
 const FLIP_WALL := 4
 const REACH := 11.0
+const ROAD_REACH := 3.0
 const WALLS := ["wall", "doorway", "window"]
 static var catalog: Dictionary = Ground.catalog
 
@@ -359,6 +360,8 @@ static func validate(plan: Dictionary, registry, gather, origin: Vector3, player
 	# Road marker 1 sits inside the reserved shop lot (M4.6), which blocked
 	# every lantern near it in Nick's playtest. Mission road lanterns win.
 	var mission_lamp: bool = road_lantern and plan.piece in ["lantern","hanging_lantern"]
+	if mission_lamp and Vector2(origin.x-p.x,origin.z-p.z).length() > ROAD_REACH:
+		return "Move within 3 m of the lantern"
 	if town_reason != "" and not mission_lamp:
 		return town_reason
 	var reserved: String = registry.Fixtures.build_reason(registry.fixture_positions,plan,volumes,registry.fixture_stage)

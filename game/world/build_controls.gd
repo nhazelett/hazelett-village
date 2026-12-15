@@ -323,6 +323,8 @@ func _warning(message: String) -> void:
 func _physics_process(delta: float) -> void:
 	can_place = false
 	var player := _body()
+	if player:
+		player.door_target = ""
 	if not player or not NetTransport.registry or not player.orbit or not get_parent().get_node("HUD").visible or (not palette.visible and not player.controls_enabled):
 		cursor.reset()
 		aimed = false
@@ -383,12 +385,18 @@ func _physics_process(delta: float) -> void:
 	if palette.visible:
 		return
 	player.door_target = target if anchor.get("piece") in ["door", "gate"] and Rules.point(anchor).distance_to(player.position) < 3.2 else ""
-	if not active and anchor.get("piece") == "doorway":
+	if anchor.get("piece") == "doorway":
 		for id: String in NetTransport.registry.nearby(aim):
 			var door: Dictionary = NetTransport.registry.objects[id]
 			if door.get("piece") == "door" and Rules.point(door).distance_to(Rules.point(anchor)) < 0.02 and Rules.point(door).distance_to(player.position) < 3.2:
 				player.door_target = id
 				break
+	if holding:
+		player.door_target = ""
+	if active and player.door_target != "":
+		var door: Dictionary = NetTransport.registry.objects[player.door_target]
+		aim_label.text = "E  %s %s" % ["Close" if door.open else "Open", door.piece]
+		aim_label.show()
 	if not active:
 		if Time.get_ticks_msec() < _warning_until:
 			help.show()

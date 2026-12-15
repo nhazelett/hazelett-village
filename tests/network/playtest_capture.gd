@@ -53,6 +53,7 @@ func run() -> void:
 	story.talk("bramble","local-1","Nick",roster,[at.x,at.y,at.z],1,0)
 	story.apply({"actor":"local-1","verb":"tree_felled","target":"photo-tree","pos":[at.x,at.y,at.z],
 		"details":{"sector":1,"material":"wood","amount":10}},NetTransport.registry,roster,0)
+	story.talk("bramble","local-1","Nick",roster,[at.x,at.y,at.z],1,1,"",NetTransport.registry)
 	NetTransport._publish_evening()
 	stage.queue.clear()
 	stage.bubble.hide()

@@ -166,3 +166,97 @@ func test_decorative_ground_scatter_clears_on_build_and_returns_on_reclaim() -> 
 	registry.fixture_positions = {"board":[pos.x,pos.z]}
 	forest.refresh_scatter(registry)
 	assert_true(item.hidden)
+
+func test_low_cabin_keeps_an_eye_level_view_until_the_boom_is_clear() -> void:
+	var body := CharacterBody3D.new()
+	add_child_autofree(body)
+	body.position = Vector3(0,.9,0)
+	var orbit := Orbit.new()
+	body.add_child(orbit)
+	orbit.setup(body)
+	orbit.pitch = -.1
+	var kit = preload("res://world/build_mesh.gd")
+	var ceiling := kit.body({"piece":"flat_roof","open":false},false)
+	ceiling.position.y = 2.4
+	add_child_autofree(ceiling)
+	var wall := kit.body({"piece":"wall","open":false},false)
+	wall.position.z = 1
+	add_child_autofree(wall)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for angle in [-.4,0.0,.4]:
+		orbit.yaw = angle
+		orbit.follow(body,STEP)
+		assert_true(orbit._indoors)
+		assert_eq(orbit.camera.position,Vector3.ZERO)
+		assert_almost_eq(orbit.camera.rotation.x,orbit.pitch,.001)
+	body.position.x = 8.0
+	for tick in 120:
+		orbit.follow(body,STEP)
+	assert_false(orbit._indoors)
+	assert_almost_eq(orbit.camera.position.length(),Orbit.LENGTH,.01)
+
+func test_capsule_steps_onto_low_floor_without_climbing_a_wall() -> void:
+	var kit = preload("res://world/build_mesh.gd")
+	var body = preload("res://world/player.tscn").instantiate()
+	add_child_autofree(body)
+	body.set_physics_process(false)
+	var ground := kit.body({"piece":"floor","open":false},false)
+	ground.scale = Vector3(10,1,10)
+	add_child_autofree(ground)
+	var tile := kit.body({"piece":"floor","open":false},false)
+	tile.add_to_group("cabin_floor")
+	add_child_autofree(tile)
+	var wall := kit.body({"piece":"wall","open":false},false)
+	add_child_autofree(wall)
+	for example in [[.18,0.0,false],[.18,.32,false],[.40,0.0,false],[.18,0.0,true]]:
+		tile.position.y = example[0]
+		wall.position = Vector3(0,tile.position.y,1.0 if example[2] else -6.0)
+		body.position = Vector3(-example[1],.904,2)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		for tick in 31:
+			body.velocity = Vector3(example[1]*3.8,-.3,-3.8)
+			if body.is_on_floor() or body._stepping:
+				body._step_onto_floor(Vector3(body.velocity.x,0,body.velocity.z)*STEP)
+			body.move_and_slide()
+			await get_tree().physics_frame
+		print("Cabin walk ",example," endpoint ",body.position)
+		if example[0] > .26 or example[2]:
+			assert_gt(body.position.z,1.29)
+		else:
+			assert_lt(body.position.z,.5)
+			assert_almost_eq(body.position.y,1.08,.01)
+
+func test_cabin_door_sweeps_and_reverses_without_jumping() -> void:
+	var scene = preload("res://main.tscn").instantiate()
+	add_child_autofree(scene)
+	var world := preload("res://world/world_registry.gd").new()
+	assert_true(world.load_layers())
+	var record := {"kind":"building","piece":"door","pos":[-7,.18,-7],"yaw":PI*.5,"level":0,"open":false,
+		"paid":{"wood":1,"stone":0},"builder":"nick"}
+	world.apply_event(world.event_for("nick","test-door",{"op":"add","fields":record}))
+	var objects = scene.get_node("World/Objects")
+	objects.display(world)
+	var original: Transform3D = objects.get_node("test-door").transform
+	for opened in [true,false,true]:
+		var prior: Transform3D = objects.get_node("test-door").transform
+		var old_center: Vector3 = prior * (Vector3(-.6,1.01,.6) if not opened else Vector3(0,1.01,0))
+		var event := world.event_for("nick","test-door",{"op":"change","fields":{"open":opened}})
+		event.verb = "door_opened" if opened else "door_closed"
+		world.apply_event(event)
+		objects.on_event(event)
+		var door: StaticBody3D = objects.get_node("test-door")
+		var shape := door.get_child(0) as CollisionShape3D
+		assert_almost_eq(shape.global_position,old_center,Vector3.ONE*.002)
+		await get_tree().physics_frame
+		if opened and prior == original:
+			for t in 7:
+				await get_tree().physics_frame
+			var local := original.affine_inverse() * shape.global_position
+			assert_between(local.z,.01,.59)
+			assert_almost_eq(local.distance_to(Vector3(-.6,1.01,0)),.6,.002)
+		else:
+			for t in 22:
+				await get_tree().physics_frame
+			assert_true(door.transform.is_equal_approx(original))

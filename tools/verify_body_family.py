@@ -22,7 +22,7 @@ def run(session):
     session.round("create")
     preview = session.step("fitting_room")[0]["extra"]
     print(preview, flush=True)
-    assert preview == {"height": 172, "board": "board"}
+    assert preview == {"height": 172, "board": ""}  # The board arrives with the village.
     expected = {}
     for seat in range(1, 9):
         if seat > 1:

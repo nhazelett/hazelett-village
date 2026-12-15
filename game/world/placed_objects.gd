@@ -236,6 +236,8 @@ func _place(id: String, record: Dictionary) -> void:
 	match record.kind:
 		"building":
 			node = Kit.body(record, false)
+			if record.piece == "floor":
+				node.add_to_group("cabin_floor")
 			var visual := Transform3D(Registry.Build.visual_basis(record),placement.origin)
 			_object_batch[id] = _wood_instance(id, _joinery.body_mesh(id, record.piece), visual, record.open)
 		"campfire":
@@ -421,11 +423,34 @@ func _land(event: Dictionary, record: Dictionary, placement: Transform3D, actor:
 			shake.tween_property(view, "rotation:z", 0.0, 0.11)
 
 
+# Rotate the existing collision body and its batched mesh together around
+# the left jamb. A joining player loads the committed endpoint directly.
+const HINGE := Vector3(-.6,0,0)
+const SWING_SECONDS := .30
+
+func _pose_door(fraction: float, door: Node3D, rest: Transform3D, end: float, id: String) -> void:
+	var rotation_delta := Basis(Vector3.UP,(end-fraction)*PI*.5)
+	door.transform = rest * Transform3D(rotation_delta,HINGE-rotation_delta*HINGE)
+	door.set_meta("swing",fraction)
+	var key: String = _object_batch[id]
+	_transforms[key][id] = door.transform
+	_refresh(key)
+
 func on_event(event: Dictionary) -> void:
 	var old := get_node_or_null(NodePath(event.target)) as Node3D
 	var previous := old.position if old else Vector3.ZERO
 	var old_build: bool = old is StaticBody3D and old.collision_layer == 13
+	var swing: bool = old_build and event.get("verb","") in ["door_opened","door_closed"]
+	var end := 1.0 if event.verb == "door_opened" else 0.0
+	var start := float(old.get_meta("swing",1.0-end)) if swing else end
 	_replace(event.target, event.details.object)
+	if swing and not is_equal_approx(start,end):
+		var door := get_node(NodePath(event.target)) as Node3D
+		var pose := _pose_door.bind(door,door.transform,end,event.target)
+		pose.call(start)
+		var motion := door.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		motion.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		motion.tween_method(pose,start,end,SWING_SECONDS*absf(end-start))
 	if old_build or event.details.object.get("kind")=="building":
 		footings.erase(event.target)
 		for id: String in _registry.nearby(Registry.Build.point({"pos":event.pos})):

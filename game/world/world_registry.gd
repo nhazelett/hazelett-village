@@ -339,6 +339,22 @@ func restore(layer: Dictionary) -> bool:
 		if after == null:
 			return _bad("Cannot resolve saved object '%s' on this map." % id)
 		_put(resolved, id, after)
+	# F8 06. Both the host and guests resolve the starter crate after old
+	# builds have loaded. An authored move, player structure or settlement wins.
+	const CRATE := "stockpile-01"
+	if resolved.has(CRATE) and not layer.has(CRATE) and Vector2(resolved[CRATE].pos[0],resolved[CRATE].pos[2]).is_equal_approx(Vector2(2.65,.3)):
+		var site := Vector3(8.84,Build.Ground.height_at(8.84,-.17),-.17)
+		var clear := true
+		var footprint := Rect2(site.x-.9,site.z-.9,1.8,1.8)
+		for id: String in layer:
+			var row: Dictionary = resolved.get(id,{})
+			if row.get("kind") == "building" and preload("res://world/evening/village_morning.gd").intersects(Build.bounds(row),footprint):
+				clear = false
+				break
+		if clear:
+			var crate = _resolve(resolved,CRATE,{"op":"change","fields":{"pos":[site.x,site.y,site.z]}})
+			if crate != null:
+				_put(resolved,CRATE,crate)
 	objects = resolved
 	_reindex()
 	changes = layer.duplicate(true)

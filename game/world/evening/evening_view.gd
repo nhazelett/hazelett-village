@@ -207,6 +207,8 @@ func refresh() -> void:
 	var model := NetTransport.evening
 	var s: Dictionary = model.data
 	board.position = Home.point(model.position_of("board"))
+	board.visible = model.board_available()
+	board.get_node("BoardBody").collision_layer = 5 if board.visible else 0
 	if _layout != s.get("fixture_positions",{}):
 		_layout = s.get("fixture_positions",{}).duplicate(true)
 		var objects := get_parent().get_node_or_null("Objects")
@@ -277,6 +279,8 @@ func refresh() -> void:
 			tally.text = "%d / %d" % [s.amount,s.goal]
 		if not report.get("reasons",[]).is_empty():
 			objective.text = " ".join(report.reasons)
+		if model.wood_ready():
+			objective.text = "Return to Old Bramble by the fire. Press E to talk."
 	if last_stage != int(s.index):
 		last_stage = int(s.index)
 	for marker in markers.get_children():

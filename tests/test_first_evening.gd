@@ -17,7 +17,7 @@ func before_each() -> void:
 	serial = 0
 
 func talk(request := "") -> void:
-	story.talk("bramble" if request == "" else "board","nick","Nick",family,[0,0,2],1,time,request)
+	story.talk("bramble" if request == "" else "board","nick","Nick",family,[0,0,2],1,time,request,world)
 
 func gather(material: String, amount: int, actor := "nick") -> void:
 	story.apply({"verb":"tree_felled" if material == "wood" else "rock_mined","actor":actor,
@@ -62,6 +62,9 @@ func test_catalog_scaling_acceptance_and_idle() -> void:
 		for i in n:
 			gather("wood",4,family[i])
 		assert_eq(story.data.first_wood,"nick")
+		assert_eq(story.data.index,0)
+		assert_eq(story.data.family_items,{})
+		talk()
 		assert_eq(story.rows.filter(func(r):return r.verb=="mission_completed").size(),1 if n==8 else 0)
 
 func test_whole_story_needs_only_a_bed_and_unique_markers() -> void:
@@ -69,6 +72,7 @@ func test_whole_story_needs_only_a_bed_and_unique_markers() -> void:
 	place("floor",base)
 	talk()
 	gather("wood",10)
+	talk()
 	place("wall",base+Vector3.LEFT,PI/2)
 	place("wall",base+Vector3.RIGHT,PI/2)
 	place("wall",base+Vector3.FORWARD)
@@ -118,6 +122,7 @@ func test_whole_story_needs_only_a_bed_and_unique_markers() -> void:
 func test_connected_two_tile_cabin_needs_every_exterior_edge_roof_and_fitted_door() -> void:
 	talk()
 	gather("wood",10)
+	talk()
 	var p := Vector3(12,.2,6)
 	for dx: float in [0,2]:
 		var center := p+Vector3.RIGHT*dx
@@ -235,6 +240,8 @@ func test_outside_village_only_active_road_lanterns_get_the_exception() -> void:
 	story.data.index = 3
 	assert_true(NetTransport.road_permit(plan))
 	assert_eq(Registry.Build.validate(plan,world,pile,p,[],true),"")
+	assert_eq(Registry.Build.validate(plan,world,pile,p+Vector3(3,1,0),[],true),"")
+	assert_eq(Registry.Build.validate(plan,world,pile,p+Vector3(3.1,1,0),[],true),"Move within 3 m of the lantern")
 	assert_eq(Registry.Build.validate(plan,world,pile,p,[],false),"Build in the village")
 	plan.piece = "fence"
 	assert_false(NetTransport.road_permit(plan))
@@ -257,6 +264,7 @@ func test_one_roof_checklist_restore_and_minute_hint() -> void:
 	place("roof",p+Vector3.UP*2.4)
 	talk()
 	gather("wood",10)
+	talk()
 	var r: Dictionary = story.data.feedback
 	assert_eq([r.floors,r.walls,r.perimeter,r.door,r.roof],[4,6,8,true,1])
 	assert_has(r.reasons,"3 roof tiles missing.")
@@ -339,6 +347,7 @@ func test_mixed_and_all_flat_2x2_cabins_complete_with_live_tile_counts() -> void
 		before_each()
 		talk()
 		gather("wood",10)
+		talk()
 		var p := Vector3(20,0,16)
 		for x in [0,2]:
 			for z in [0,2]:
@@ -362,6 +371,7 @@ func test_mixed_and_all_flat_2x2_cabins_complete_with_live_tile_counts() -> void
 func test_old_active_garden_save_migrates_and_rechecks_while_finished_world_keeps_rewards() -> void:
 	talk()
 	gather("wood",10)
+	talk()
 	var legacy := story.data.duplicate(true)
 	legacy.index = 2
 	legacy.goal = 5
@@ -479,3 +489,40 @@ func test_arrival_cues_leave_time_to_read_each_line() -> void:
 		var gap := float(lines[i+1][0])-float(lines[i][0])
 		var reading := Story.Morning.Framing.read_seconds(lines[i][2])
 		assert_between(gap,reading-.02,reading+.40,"Wagon line %d"%i)
+
+func test_return_to_the_fire_survives_reload_and_only_rewards_once() -> void:
+	talk()
+	assert_false(story.board_available())
+	gather("wood",10)
+	assert_true(story.wood_ready())
+	assert_true(Story.valid(story.data))
+	var snapshot: Dictionary = JSON.parse_string(JSON.stringify(story.data))
+	story = Story.new()
+	story.data = snapshot
+	gather("wood",4)
+	story.tick(3600.0)
+	assert_eq(story.speech,[])
+	assert_eq(story.rows,[])
+	assert_true(story.wood_ready())
+	family.append("guest")
+	story.talk("bramble","guest","Guest",family,[0,0,2],1,time)
+	assert_eq(int(story.data.index),1)
+	assert_true(story.speech.any(func(line): return "Nights get cold" in line.text))
+	talk()
+	assert_eq(story.rows.filter(func(row): return row.verb=="mission_completed").size(),1)
+	assert_eq(story.rows.filter(func(row): return row.verb=="mission_accepted").size(),1)
+	for who: String in family:
+		assert_eq(story.data.people[who].items[Story.chain.missions[0].reward],1)
+	story.data.town.welcomed = true
+	assert_true(story.board_available())
+
+func test_starter_crate_uses_the_path_unless_a_saved_structure_is_there() -> void:
+	assert_true(world.restore({}))
+	var site := Registry.Build.point(world.objects["stockpile-01"])
+	assert_almost_eq(site,Vector3(8.84,Registry.Build.Ground.height_at(8.84,-.17),-.17),Vector3.ONE*.001)
+	var tile := {"kind":"building","piece":"floor","pos":[8.84,.36,-.17],"level":0,"yaw":0.0,
+		"paid":{"wood":2,"stone":0},"builder":"nick","open":false}
+	assert_true(world.restore({"old-cabin":{"op":"add","fields":tile}}))
+	assert_almost_eq(float(world.objects["stockpile-01"].pos[0]),2.65,.001)
+	assert_true(world.restore({"stockpile-01":{"op":"change","fields":{"pos":[23.0,.2,5.0]}}}))
+	assert_eq(world.objects["stockpile-01"].pos,[23.0,.2,5.0])

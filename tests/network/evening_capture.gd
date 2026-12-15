@@ -84,6 +84,9 @@ func run() -> void:
 				NetTransport._publish_gather(row,now)
 		if id == "pine-002":
 			await shot("tracker",Vector3(-6.1,2.6,6.8),Vector3(-.2,.8,.6),42)
+	host.position = b + Vector3(-1.5,.95,.65)
+	await get_tree().create_timer(.5).timeout
+	NetTransport.converse("bramble")
 	var home := Vector3(-2,Build.Ground.height_at(-2,-6)+.18,-6)
 	place("floor",home)
 	place("wall",home+Vector3.LEFT,PI/2)

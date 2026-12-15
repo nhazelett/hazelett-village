@@ -1444,6 +1444,8 @@ func nearby_speaker(at: Vector3, identity := "") -> String:
 	var closest := ""
 	var distance := 2.9
 	for who: String in ["bramble","clem","board"]:
+		if who == "board" and not evening.board_available():
+			continue
 		if who == "clem" and (not evening.data.flags.has("clem_present") or evening_time() < float(evening.data.flags.duet_at)):
 			continue
 		var site := evening.position_of(who)
@@ -1536,7 +1538,7 @@ func _talk(peer: int, who: String, request: String) -> void:
 		_publish_evening()
 		return
 	evening.talk(who,body.stable_id,body.player_name,evening_roster(),[p.x,p.y,p.z],
-		registry.sector_at(p).get("number",1),gathering.play_seconds,request)
+		registry.sector_at(p).get("number",1),gathering.play_seconds,request,registry)
 	for line: Dictionary in evening.speech:
 		if line.get("addressee","")==body.player_name:
 			line.color = body.color.to_html(false)

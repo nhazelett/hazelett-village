@@ -63,6 +63,8 @@ def ordinary_mission(family):
     trees = family.step("forest_targets", wild=False, count=3)[0]["extra"]
     family.step("move", targets={who: tree["position"] for who, tree in trees.items()})
     family.step("chop", ids={who: tree["id"] for who, tree in trees.items()})
+    family.step("move", targets={"local-1": [x, z+1.1]})
+    family.step("talk", targets={"local-1": "bramble"})
     wait_for(family, lambda v: "bright_fire" in v[0]["world"]["flags"])
     catalog(family, [])
     family.stop()

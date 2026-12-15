@@ -36,6 +36,7 @@ func run() -> void:
 	NetTransport.gathering.stockpile = {"wood":120,"stone":20}
 	story.apply({"verb":"tree_felled","actor":"local-1","target":"sample-wood","pos":[0,0,2],
 		"details":{"sector":1,"material":"wood","amount":10}},NetTransport.registry,["local-1"],0)
+	story.talk("bramble","local-1","Nick",["local-1"],[0,0,2],1,1,"",NetTransport.registry)
 	NetTransport._publish_evening()
 	var base := Story.Home.point([-2,-8])+Vector3.UP*.18
 	player.position = base+Vector3(2,1,-4)
