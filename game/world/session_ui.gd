@@ -316,6 +316,8 @@ func _gathered(event: Dictionary) -> void:
 func _show_stockpile() -> void:
 	var pile := NetTransport.gathering.stockpile
 	%Stockpile.text = "Village stockpile   Wood %d   Stone %d" % [pile.wood, pile.stone]
+	if pile.get("ore",0)>0:
+		%Stockpile.text += "   Ore %d"%pile.ore
 	shown_food = int(pile.get("food",0))
 	if shown_food>0:
 		%Stockpile.text += "   Food %d"%shown_food
@@ -342,6 +344,7 @@ func _process(_delta: float) -> void:
 				_welcome(body)
 		if not $Pause.visible:
 			hint.advance(_delta)
+			hint.modulate.a = 0.0 if evening_view and evening_view.talk.active else 1.0
 		$World/Objects.set_target(body.gather_target)
 		var target: Dictionary = NetTransport.registry.objects.get(body.gather_target, {})
 		var pickup_text: String = PICKUP_HINTS.get(target.get("kind", ""), "")

@@ -10,6 +10,8 @@ static func stage(town: Dictionary, id: String) -> int:
 	if not town.welcomed:
 		return 0
 	var chapter := Opening.chapter(town)
+	if id=="band" and chapter>=3:
+		return 4 if chapter>4 or (chapter==4 and town.has("dusk_at")) else 3
 	var built := 1 if id=="band" else 0
 	if town.get("band_frame",false) and id=="band":
 		built = 2
@@ -17,7 +19,7 @@ static func stage(town: Dictionary, id: String) -> int:
 		built = 1
 	if built>0 and town.get("letter",false):
 		for i in sites[id].mornings.size():
-			if chapter>=int(sites[id].mornings[i]):
+			if id!="band" and chapter>=int(sites[id].mornings[i]):
 				built = maxi(built,i+1)
 	return built
 

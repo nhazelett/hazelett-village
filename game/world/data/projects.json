@@ -1,21 +1,76 @@
 {
-  "post": [27, -4.5],
-  "frame": [49, -6.5],
-  "hitch": [55, -4],
-  "wall": [46, 10],
-  "poles": [[-5,-5],[5,-5],[5,5],[-5,5]],
+  "post": [
+    27,
+    -4.5
+  ],
+  "frame": [
+    49,
+    -6.5
+  ],
+  "hitch": [
+    55,
+    -4
+  ],
+  "wall": [
+    46,
+    10
+  ],
+  "poles": [
+    [
+      -5,
+      -5
+    ],
+    [
+      5,
+      -5
+    ],
+    [
+      5,
+      5
+    ],
+    [
+      -5,
+      5
+    ]
+  ],
   "band": {
-    "center": [52.5, -10],
+    "center": [
+      52.5,
+      -10
+    ],
     "width": 5.6,
     "depth": 4.4,
-    "mornings": [2, 2, 3, 4],
-    "models": {"stakes":"","frame":"","walls":"","roof":""}
+    "mornings": [
+      2,
+      2,
+      3,
+      4
+    ],
+    "models": {
+      "stakes": "",
+      "frame": "",
+      "walls": "res://art/ashgrove/band_roof.glb",
+      "roof": "res://art/ashgrove/band_home.glb"
+    }
   },
   "cottage": {
-    "center": [46, 12.6],
+    "center": [
+      46,
+      12.6
+    ],
     "width": 3.5,
     "depth": 4.4,
-    "mornings": [2, 5, 6, 7],
-    "models": {"stakes":"","frame":"","walls":"","roof":""}
+    "mornings": [
+      2,
+      5,
+      6,
+      7
+    ],
+    "models": {
+      "stakes": "",
+      "frame": "",
+      "walls": "",
+      "roof": ""
+    }
   }
 }

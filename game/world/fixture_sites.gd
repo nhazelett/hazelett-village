@@ -59,6 +59,8 @@ class Clearance:
 
 static func clearance(world) -> Clearance:
 	var result := Clearance.new()
+	var forge := rect(world.town.get("smith_site",[31,13]),Vector2(4,3))
+	result.index(forge,forge)
 	if world.town.get("welcomed",false):
 		var morning = preload("res://world/evening/village_morning.gd")
 		var center: Rect2 = morning.rect(morning.catalog.center)
@@ -92,6 +94,8 @@ static func resource_blocked(world, record: Dictionary, snapshot: Clearance = nu
 	return snapshot.blocks(area) if snapshot else ground_blocked(world,p,area)
 
 static func ground_blocked(world, p: Vector3, area: Rect2) -> bool:
+	if area.intersects(rect(world.town.get("smith_site",[31,13]),Vector2(4,3))):
+		return true
 	if not world.town.is_empty() and world.town.welcomed:
 		var morning = preload("res://world/evening/village_morning.gd")
 		if area.intersects(morning.rect(morning.catalog.center)):

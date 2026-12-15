@@ -97,6 +97,8 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lot: Dictionary in Opening.lots(town):
+		if lot.id=="smith":
+			continue
 		if lot.id=="band_house" and town.get("band_frame",false):
 			continue
 		_border(Town.rect(lot.rect),false)

@@ -27,4 +27,6 @@ func test_existing_claim_skips_claim_step_and_new_days_need_data() -> void:
 	assert_eq(state.town.step,1)
 	assert_eq(Days.chapters[2].missions[1].id,"2.2")
 	state.town.chapter = 3
+	assert_eq(Days.block(state.town,0),"midday")
+	state.town.chapter = Days.chapters.size()+1
 	assert_eq(Days.block(state.town,0),"timed")

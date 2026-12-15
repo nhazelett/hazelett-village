@@ -1,0 +1,49 @@
+{
+  "id": "tobin",
+  "order": 3,
+  "givers": [
+    "tobin"
+  ],
+  "entrance": "soot",
+  "missions": [
+    {
+      "id": "3.1",
+      "giver": "Tobin",
+      "title": "Four walls and a chimney",
+      "objective": "Bring 20 stone and 20 wood to the ruined forge",
+      "reward": "The forge"
+    },
+    {
+      "id": "3.2",
+      "giver": "Tobin",
+      "title": "Something to hit",
+      "objective": "Mine 10 ore",
+      "reward": "Ore"
+    },
+    {
+      "id": "3.3",
+      "giver": "Tobin",
+      "title": "Wake the fire",
+      "objective": "Work the bellows together until the forge glows",
+      "reward": "Smithing. The trio."
+    }
+  ],
+  "last": "3.3",
+  "night": "trio",
+  "hint": "feather",
+  "appears": [
+    "forge",
+    "band_roof"
+  ],
+  "lines": {
+    "soot": {
+      "speaker": "Tobin",
+      "text": "Soot, that's my last good glove. Give it here.",
+      "draft": true
+    },
+    "trio": {
+      "speaker": "Tobin",
+      "text": "I don't play."
+    }
+  }
+}

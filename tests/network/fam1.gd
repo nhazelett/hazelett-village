@@ -61,6 +61,8 @@ func _process(_delta: float) -> void:
 		"seeds":NetTransport.seed_choices,"planted":NetTransport.gathering.farm.plots.size(),
 		"gear":body.gear,"battle":battle,"down":body.downed,"gates":town.get("story_gates",false),
 		"hint":hint,"open":body.controls_enabled,"mayor":Work.ready(town,now) if int(town.chapter)==2 and int(town.step)==2 else false})
+	status.merge({"ore":NetTransport.gathering.stockpile.get("ore",0),"heat":town.get("heat",0),
+		"forge":town.get("smith_site",[]),"cost":town.get("forge_cost",0),"scene":game.evening_view.talk.who})
 	write("state",status)
 	var path := folder.path_join("command.json")
 	if not FileAccess.file_exists(path):
@@ -71,6 +73,30 @@ func _process(_delta: float) -> void:
 	busy = true
 	print("FAM command ",seat," ",cmd," ",status.phase," ",status.step)
 	match cmd.action:
+		"jump_day":
+			NetTransport.Days.shortcut(NetTransport,"jump",int(cmd.day))
+		"next":
+			if game.evening_view.talk.active:
+				game.evening_view.talk.advance()
+		"party":
+			var index := 0
+			for peer: int in NetTransport._bodies:
+				var p := Town.point(cmd.xy)+Vector2.from_angle(index*TAU/NetTransport._bodies.size())*float(cmd.get("radius",1.55))
+				jump(peer,Town.ground(p)+Vector3.UP*.95)
+				index += 1
+			await get_tree().create_timer(.85).timeout
+		"photo":
+			var cam := Camera3D.new()
+			add_child(cam)
+			cam.global_position = Vector3(cmd.eye[0],cmd.eye[1],cmd.eye[2])
+			cam.look_at(Vector3(cmd.aim[0],cmd.aim[1],cmd.aim[2]))
+			cam.fov = float(cmd.get("fov",45))
+			cam.make_current()
+			await get_tree().create_timer(.45).timeout
+			await RenderingServer.frame_post_draw
+			assert(get_viewport().get_texture().get_image().save_jpg(folder.path_join(cmd.key+".jpg"),.89)==OK)
+			cam.queue_free()
+			body.orbit.camera.make_current()
 		"age":
 			NetTransport.gathering.play_seconds += float(cmd.seconds)
 			NetTransport._publish_evening()

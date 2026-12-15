@@ -17,10 +17,12 @@ def launch(seat):
     profile = Path(os.environ["RUNNER_TEMP"])/"story-profiles"/str(seat)
     profile.mkdir(exist_ok=True,parents=True)
     args = ["--headless"] if seat!=1 else ["--display-driver","x11","--windowed","--resolution","960x540","--rendering-method","gl_compatibility"]
+    if os.name=="nt" and seat==1:
+        args=args[2:]
     args += ["--audio-driver","Dummy","--max-fps","30","--path","game",f"res://tests/network/{scene}.tscn",
              "--","--dev",f"--instance={seat}"]
     with (proof/f"player-{seat}.log").open("a") as log:
-        children[seat] = subprocess.Popen(["godot",*args],env=dict(os.environ,XDG_DATA_HOME=str(profile)),stdout=log,stderr=subprocess.STDOUT)
+        children[seat] = subprocess.Popen([os.environ.get("GODOT","godot"),*args],env=dict(os.environ,XDG_DATA_HOME=str(profile),APPDATA=str(profile),LOCALAPPDATA=str(profile)),stdout=log,stderr=subprocess.STDOUT)
     expect([seat])
 
 def expect(seats=None, **wanted):
@@ -33,7 +35,8 @@ def expect(seats=None, **wanted):
             if children[seat].poll() is not None:
                 raise RuntimeError(f"Player {seat} exited early")
             if file.exists():
-                got[seat] = json.loads(file.read_text())
+                try:got[seat] = json.loads(file.read_text())
+                except (FileNotFoundError,PermissionError):continue
         if len(got)==len(seats) and all(all(row.get(k)==v for k,v in wanted.items()) for row in got.values()):
             return got
         time.sleep(.1)

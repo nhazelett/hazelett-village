@@ -37,6 +37,7 @@ var markers := Node3D.new()
 var bubble := preload("res://world/evening/speech_bubble.gd").new()
 var camera := Camera3D.new()
 var hud := CanvasLayer.new()
+var smith := preload("res://world/evening/smith_view.gd").new()
 var projects := preload("res://world/evening/project_view.gd").new()
 var tracker := PanelContainer.new()
 var title := Label.new()
@@ -85,6 +86,7 @@ func set_stage(world: Node3D) -> void:
 			actor.setup(id)
 	clem.hide()
 	add_child(projects)
+	add_child(smith)
 	board = Meshy.fit(Board,2.2)
 	add_child(board)
 	board.position = Home.point(NetTransport.evening.position_of("board"))
@@ -703,6 +705,7 @@ func _process(delta: float) -> void:
 				break
 	var speaker := NetTransport.nearby_speaker(body.position)
 	projects.update(body,state.town,clock,speaker)
+	smith.update(body,state.town,clock,speaker,talk)
 	if state.town.get("letter",false) and int(state.town.chapter)==2 and state.town.has("dusk_at"):
 		var age := clock-float(state.town.dusk_at)
 		if not projects.spoke and age>=60 and age<64:
@@ -723,6 +726,11 @@ func _process(delta: float) -> void:
 			title.text = "☾  Night"
 			objective.text = "E · Sleep in the shared cabin or on a floor at home." if not state.spawn.is_empty() else "E · Rest at the Hearth."
 			tally.text = "%d / %d" % [state.town.sleeping.size(),NetTransport.evening_roster().size()]
+		elif day==3 and step<=Days.last(day):
+			tracker.visible = tracker_open
+			title.text = ("☾  " if step==2 else "")+Days.chapters[day].missions[step].title
+			objective.text = smith.guide(body,state.town)
+			tally.text = smith.tally(state.town)
 		elif day == 2 and step > 0 and step <= Days.last(day):
 			var mission: Dictionary = Days.chapters[day].missions[step]
 			tracker.visible = tracker_open and not welcome_live
@@ -748,6 +756,9 @@ func _process(delta: float) -> void:
 	elif arriving:
 		prompt.text = "X  ·  Skip" if Preferences.seen(WAGON_SCENE) else ""
 	elif not board_open and speaker != "" and not body.building:
+		if speaker.begins_with("smith-"):
+			prompt.text = smith.prompt(speaker)
+			return
 		if speaker.begins_with("job-"):
 			prompt.text = projects.prompt(speaker,state.town,clock)
 			return

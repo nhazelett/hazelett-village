@@ -145,6 +145,8 @@ static func valid(data: Variant) -> bool:
 	var pile: Variant = data.get("stockpile")
 	if not pile is Dictionary or not _count(pile.get("wood")) or not _count(pile.get("stone")):
 		return false
+	if pile.has("ore") and not _count(pile.ore):
+		return false
 	if pile.has("food") and not _count(pile.food):
 		return false
 	if not data.get("sites") is Dictionary:
@@ -167,6 +169,8 @@ func restore(data: Dictionary) -> void:
 	sites = data.sites.duplicate(true)
 	stockpile = {"wood":int(data.stockpile.wood), "stone":int(data.stockpile.stone)}
 	farm.restore(data.get("farm",{}))
+	if data.stockpile.has("ore"):
+		stockpile.ore = int(data.stockpile.ore)
 	if data.stockpile.has("food"):
 		stockpile.food = int(data.stockpile.food)
 	play_seconds = data.play_seconds

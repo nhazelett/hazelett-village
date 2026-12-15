@@ -428,6 +428,7 @@ func _process(delta: float) -> void:
 			evening.tick(gathering.play_seconds)
 			Days.tick(self)
 			Projects.tick(self)
+			Smith.tick(self)
 			if (not evening.speech.is_empty() or not evening.rows.is_empty()) and gathering.play_seconds >= _evening_retry_at:
 				_publish_evening()
 			_next_regrow_check = gathering.play_seconds + 0.25
@@ -973,6 +974,7 @@ signal card_changed(peer: int)
 const BodyShape = preload("res://characters/appearance.gd")
 var _cards := {}
 const Projects = preload("res://world/evening/projects.gd")
+const Smith = preload("res://world/evening/smith.gd")
 const Days = preload("res://world/evening/story_days.gd")
 const Opening = preload("res://world/evening/opening.gd")
 const Gear = preload("res://world/gear.gd")
@@ -1438,6 +1440,9 @@ func nearby_speaker(at: Vector3, identity := "") -> String:
 		identity = _bodies[_local_peer].stable_id
 	if Days.at_bed(self,at,identity):
 		return "bed"
+	var job := Smith.near(evening.data.town,at)
+	if job!="":
+		return job
 	var task := Projects.near(evening.data.town,at,identity)
 	if not task.is_empty():
 		return task
@@ -1500,6 +1505,9 @@ func _talk(peer: int, who: String, request: String) -> void:
 	if who.is_empty() or nearby_speaker(p,body.stable_id) != who or (now < int(_talk_time.get(peer,0)) and not (who=="job-wall" and request=="cancel")):
 		return
 	_talk_time[peer] = now + 450
+	if who.begins_with("smith-"):
+		Smith.use(self,body.stable_id,p,who)
+		return
 	if who.begins_with("job-"):
 		Projects.use(self,body.stable_id,p,who,request)
 		return

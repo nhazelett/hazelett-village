@@ -128,6 +128,8 @@ static func shortcut(net, action: String, day := 0) -> void:
 	if action=="jump":
 		if day < 1 or day > chapters.size()+1:
 			return
+		for key in ["ore_mined","heat","forge_cost","smiths","walks"]:
+			town.erase(key)
 		town.chapter = day
 		town.step = 0
 		town.start = now

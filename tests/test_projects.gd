@@ -15,7 +15,7 @@ func test_earned_stages_are_tied_to_story_mornings() -> void:
 	t.merge({"band_frame":true,"cottage":true,"letter":true})
 	for i in 6:
 		t.chapter = i+2
-		assert_eq(Work.stage(t,"band"),[2,3,4,4,4,4][i])
+		assert_eq(Work.stage(t,"band"),[2,3,3,4,4,4][i])
 		assert_eq(Work.stage(t,"cottage"),[1,1,1,2,3,4][i])
 
 func test_only_the_carrier_can_drop_off_and_pins_do_not_repeat() -> void:

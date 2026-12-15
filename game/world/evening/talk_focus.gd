@@ -11,6 +11,7 @@ const NAMES := {"bramble":"Old Bramble","clem":"Clem Dooley","mayor":"Mayor Barn
 const EASE := 0.45 # seconds for the camera to settle into the two-shot
 const WAIT := 1.6 # seconds to wait for the host's first line before giving up
 
+var portrait := Vector3.INF
 var active := false
 var who := ""
 var lines := []
@@ -117,6 +118,7 @@ func advance() -> bool:
 	return false
 
 func end() -> void:
+	portrait = Vector3.INF
 	if not active:
 		return
 	active = false
@@ -194,6 +196,8 @@ func _process(delta: float) -> void:
 		return
 	_ease = minf(_ease + delta/EASE, 1.0)
 	var goal := two_shot(_body.global_position, _villager_at, _villager_head)
+	if portrait.is_finite():
+		goal = Transform3D(Basis.looking_at(Vector3(-.38,-.14,-2.14),Vector3.UP),portrait+Vector3(.38,.14,2.14))
 	var t := _ease*_ease*(3.0-2.0*_ease)
 	camera.global_transform = _from.interpolate_with(goal, t)
 	# The player turns to face whoever they are talking to.
