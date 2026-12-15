@@ -16,3 +16,8 @@ func test_gifts_belong_to_stable_players_and_rack_tracks_the_switch() -> void:
 	assert_eq(Lesson.task(t,Lesson.Town.ground(Lesson.MARKER),"A"),"lesson-prints")
 	t.guide_at = 0
 	assert_eq(Lesson.task(t,Lesson.Town.ground(Lesson.MARKER),"A"),"")
+
+func test_late_swords_do_not_intercept_baxter_at_the_hearth() -> void:
+	var t := {"chapter":5,"step":0}
+	assert_eq(Lesson.task(t,Vector3(-1.1,.9,4.3),"A"),"")
+	assert_eq(Lesson.task(t,Lesson.Town.ground(Lesson.post(t)),"A"),"lesson-gift")
