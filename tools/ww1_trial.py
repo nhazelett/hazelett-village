@@ -46,7 +46,7 @@ def route():
         if zone=='gate':
             count=len(expect()[1]['foes'])
             print('Population',count,flush=True)
-            assert count==(11 if len(party)==1 else 14)
+            assert count==(11 if len(party)==1 else 16)
         snap(key+'-b-'+zone)
         fight(zone,key+'-c-action')
     assert not expect()[1]['foes']

@@ -47,7 +47,7 @@ def verify(family):
     assert all(set(row["foes"]) == set(pack) for row in copies)
     for row in copies:
         for ident, foe in row["foes"].items():
-            assert foe["species"] == "thornling" and foe["health"] == 35
+            assert foe["species"] == "thornling" and foe["health"] == 30
             assert foe["hostile"] and foe["critter"]
             assert foe["variant"] == pack[ident]["variant"]
             assert foe["variant"].endswith(("thornling.glb", "thornling_dry.glb"))
@@ -69,7 +69,7 @@ def verify(family):
                        for copy in rows) for ident in pack for seat in (2, 3))
 
     fight = await_rosters(family, shared_fight)
-    assert any(foe["health"] < 35 for foe in fight[0]["foes"].values())
+    assert any(foe["health"] < 30 for foe in fight[0]["foes"].values())
     family.step("critter_key", actor=3)
     family.step("move", targets={f"local-{seat}": [0, 0] for seat in (1, 2, 3)})
     print(f"All {family.count} copies matched the same Thornling variants and gold/red attack phases "
@@ -84,7 +84,7 @@ def verify(family):
     mossback = next(ident for ident, foe in copies[0]["foes"].items() if foe["species"] == "mossback")
     model = copies[0]["foes"][mossback]["variant"]
     assert model.endswith(("mossback.glb", "mossback_bare.glb"))
-    assert all(row["foes"][mossback]["health"] == 140 and
+    assert all(row["foes"][mossback]["health"] == 90 and
                row["foes"][mossback]["variant"] == model for row in copies)
     family.step("move", targets={"local-1": [0, 0]})
     health = read_rosters(family)[0]["health"]

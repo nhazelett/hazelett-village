@@ -53,7 +53,7 @@ def verify(family):
         assert family.step("woods_strike", actor=seat)[seat - 1]["extra"]["pressed"], seat
 
     def both_fought(rows):
-        return any(all(ident in copy and copy[ident]["health"] < 35 for copy in rows) for ident in pack)
+        return any(all(ident in copy and copy[ident]["health"] < 30 for copy in rows) for ident in pack)
 
     engaged = wait_for(family, both_fought)
     pursued = {ident for ident in pack if ident in engaged[0] and engaged[0][ident]["target"] == 2}

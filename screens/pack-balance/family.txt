@@ -1,0 +1,123 @@
+01-soot 3 0 0 0 0 0 bramble Tobin
+01-step-front 3 0 0 0 0 0 bramble
+01-step-side 3 0 0 0 0 0 bramble
+02-ruin-front 3 0 0 0 0 0 bramble
+02-ruin-side 3 0 0 0 0 0 bramble
+gather wood 17
+gather wood 30
+gather stone 16
+gather stone 32
+02-band-front 3 0 30 32 0 0
+02-band-side 3 0 30 32 0 0
+03-smithy-front 3 1 8 10 0 0
+03-smithy-side 3 1 8 10 0 0
+04-ore 3 2 8 10 11 0
+04-outcrop-front 3 2 8 10 11 0
+04-outcrop-side 3 2 8 10 11 0
+04-bellows-front 3 2 8 10 11 0
+04-bellows-side 3 2 8 10 11 0
+05-trio 3 3 8 10 11 22  Tobin
+06-night 3 3 8 10 11 22 baxter
+06-bass-front 3 3 8 10 11 22 baxter
+06-bass-side 3 3 8 10 11 22 baxter
+07-mail 3 3 8 10 11 22 baxter
+07-mail-side 3 3 8 10 11 22 baxter
+07-fire 3 3 8 10 11 22 baxter
+STORY PASS three still waiting 3
+08-morning 4 0 8 10 11 22 lesson-gift
+| 08-morning | PASS | 84.3 | |
+01-sword 4 0 8 10 11 22 baxter Tobin
+Etched {'local-1': 'Juniper', 'local-2': 'Ash', 'local-3': 'Rowan', 'local-4': 'Fern'}
+02-post-front 4 0 8 10 11 22
+02-post-side 4 0 8 10 11 22
+03-rack 4 0 8 10 11 22
+practice 1
+practice 2
+practice 3
+04-marker-front 4 1 8 10 11 22 lesson-prints
+04-marker-side 4 1 8 10 11 22 lesson-prints
+05-pip 4 1 8 10 11 22
+06-mayor 4 1 8 10 11 22  Mayor
+07-wren 4 1 8 10 11 22  Wren
+08-prints 4 1 8 10 11 22
+Lesson -14 1
+Lesson -18 2
+Lesson -20 2
+Lesson -21 3
+Lesson -22 3
+Lesson -23 3
+Lesson -24 3
+Lesson -25 3
+09-hare 4 2 8 10 11 22
+| 09-hare | PASS | 28.1 | |
+10-wall-front 4 2 8 10 11 22
+10-wall-side 4 2 8 10 11 22
+11-waystone 4 3 8 10 11 22
+12-glade 4 3 8 10 11 22
+Engage whisperwood-gate-0 30.0
+Engage whisperwood-gate-0 10.0
+Engage whisperwood-gate-1 30.0
+Engage whisperwood-grove-0 90.0
+Engage whisperwood-grove-0 60.0
+Engage whisperwood-grove-0 30.0
+15-clear 4 3 13 10 11 22  Wren
+15-guide-front 4 3 13 10 11 22
+15-guide-side 4 3 13 10 11 22
+16-glade-front 4 3 13 10 11 22
+16-glade-side 4 3 13 10 11 22
+17-home 4 4 13 10 11 22
+18-band-front 4 4 13 10 11 22
+18-roof 4 4 13 10 11 22
+18-band-side 4 4 13 10 11 22
+19-band-night 4 4 13 10 11 22
+STORY PASS three still waiting 4
+20-morning 5 0 13 10 11 22 mayor
+| 20-morning | PASS | 31.2 | |
+21-gate 5 0 13 10 11 22
+Population 16
+22-b-gate 5 0 13 10 11 22
+Engage whisperwood-gate-0 30.0
+Engage whisperwood-gate-2 20.0
+Cleared gate 2
+23-b-hollow 5 0 13 10 11 22
+Engage whisperwood-hollow-0 30.0
+Engage whisperwood-hollow-1 30.0
+Engage whisperwood-hollow-company-0 46.0
+Cleared hollow 3
+24-b-ridge 5 0 18 10 11 22
+Engage whisperwood-ridge-0 30.0
+Engage whisperwood-ridge-company-0 30.0
+Engage whisperwood-ridge-2 26.0
+Cleared ridge 3
+25-b-grove 5 0 18 10 11 22
+Engage whisperwood-grove-company-0 30.0
+Engage whisperwood-grove-company-1 30.0
+Engage whisperwood-grove-1 46.0
+Engage whisperwood-grove-0 90.0
+Engage whisperwood-grove-0 30.0
+Cleared grove 4
+26-lights 5 0 18 10 11 22
+27-shrine-arrival 5 0 18 10 11 22
+27-shrine-front 5 0 18 10 11 22
+27-shrine-side 5 0 18 10 11 22
+29-returned 5 0 18 10 11 22
+FRAME_MS village median 31.941 p95 47.749
+FRAME_MS ridge median 31.552 p95 47.334
+PASS gate to shrine and back, occupied hold and empty reset 4
+| 29-returned | PASS | 61.0 | |
+30-restart 5.0 0.0 18 10 11 22.0 bramble
+| 30-restart | PASS | 20.7 | |
+Late arrivals [('Juniper', [1.54999995231628, 4.0]), ('Ash', [-6.77526514891724e-08, 5.55000019073486]), ('Rowan', [-1.54999995231628, 3.99999976158142]), ('Fern', [1.84835649008619e-08, 2.45000004768372]), ('Oak', [-1.72863078117371, -3.88256812095642]), ('Cedar', [-3.96771669387817, -1.52306377887726]), ('Ivy', [-3.88256812095642, 1.72863078117371]), ('Pine', [-1.52306377887726, 3.96771669387817])]
+31-eight 5.0 0.0 18 10 11 22.0
+| 31-eight | PASS | 17.2 | |
+32-left 5.0 0.0 18 10 11 22.0
+| 32-left | PASS | 1.8 | |
+33-rejoined 5.0 0.0 18 10 11 22.0
+| 33-rejoined | PASS | 15.0 | |
+FAM2 complete
+
+player_hit 18
+player_respawned 0
+critter_killed 20
+critter_hit 76
+shrine_reached 4

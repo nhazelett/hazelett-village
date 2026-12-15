@@ -146,7 +146,12 @@ func _company(count: int) -> void:
 				break
 		if not untouched:
 			continue
-		for i in mini(Areas.woods.company[zone_id].size(),2 if count>=6 else 1):
+		var extra := 1
+		if count>=6:
+			extra = 3
+		elif count>=4 and zone_id!="whisperwood-hollow":
+			extra = 2
+		for i in mini(Areas.woods.company[zone_id].size(),extra):
 			var id := company_id(zone_id,i)
 			if brains.has(id):
 				continue

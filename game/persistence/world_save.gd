@@ -165,6 +165,7 @@ func _read(path: String) -> Dictionary:
 	if not CombatWorld.valid(data.get("combat")):
 		result.error = "invalid player combat layer"
 		return result
+	CritterSave.fit_old_health(data.get("critters"))
 	if not CritterSave.valid(data.get("critters")):
 		result.error = "invalid wild critter layer"
 		return result

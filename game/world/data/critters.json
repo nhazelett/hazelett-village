@@ -105,19 +105,20 @@
   }
  },
  "attacks": {
-  "thornling_lunge": {"label": "Lunge scratch", "kind": "light", "parry": true, "windup": 0.48, "active": 0.28, "impact": 0.58, "reach": 1.4, "lunge": 1.35, "damage": 10, "recovery": 0.56},
-  "thornling_spin": {"label": "Thorn spin", "kind": "heavy", "parry": false, "windup": 0.72, "active": 0.31, "impact": 0.55, "reach": 2.05, "damage": 19, "recovery": 0.76},
-  "mossback_swipe": {"label": "Arm swipe", "kind": "light", "parry": true, "windup": 0.68, "active": 0.31, "impact": 0.58, "reach": 2.4, "damage": 18, "recovery": 0.84},
-  "mossback_slam": {"label": "Ground slam", "kind": "heavy", "parry": false, "windup": 1.03, "active": 0.34, "impact": 0.46, "radius": 3.45, "damage": 29, "recovery": 1.2}
+  "boar_rush": {"label": "Shoulder rush", "kind": "light", "parry": true, "windup": 0.76, "active": 0.36, "impact": 0.62, "reach": 1.65, "lunge": 1.7, "damage": 9, "recovery": 1.08},
+  "thornling_lunge": {"label": "Lunge scratch", "kind": "light", "parry": true, "windup": 0.48, "active": 0.28, "impact": 0.58, "reach": 1.4, "lunge": 1.35, "damage": 6, "recovery": 0.56},
+  "thornling_spin": {"label": "Thorn spin", "kind": "heavy", "parry": false, "windup": 0.72, "active": 0.31, "impact": 0.55, "reach": 2.05, "damage": 11, "recovery": 0.76},
+  "mossback_swipe": {"label": "Arm swipe", "kind": "light", "parry": true, "windup": 0.68, "active": 0.31, "impact": 0.58, "reach": 2.4, "damage": 10, "recovery": 0.84},
+  "mossback_slam": {"label": "Ground slam", "kind": "heavy", "parry": false, "windup": 1.03, "active": 0.34, "impact": 0.46, "radius": 3.45, "damage": 17, "recovery": 1.2}
  },
  "species": {
-  "thornling": {"health": 35, "temper": "aggressive", "notice": 17, "walk": 2.5, "run": 6.4, "height": 1.02, "size": [0.57, 0.62, 0.76], "color": "#514737", "animal": "thornling", "shape": "boar", "foe": true, "motion": "hop", "attacks": ["thornling_lunge", "thornling_spin"], "heavy_every": 3, "circle": true},
-  "mossback": {"health": 140, "temper": "aggressive", "notice": 16, "walk": 1.3, "run": 3.2, "height": 1.85, "size": [1.28, 1.26, 1.7], "color": "#524c3a", "animal": "mossback", "shape": "boar", "foe": true, "attacks": ["mossback_swipe", "mossback_slam"], "heavy_every": 3},
+  "thornling": {"health": 30, "temper": "aggressive", "notice": 17, "walk": 2.5, "run": 6.4, "height": 1.02, "size": [0.57, 0.62, 0.76], "color": "#514737", "animal": "thornling", "shape": "boar", "foe": true, "motion": "hop", "attacks": ["thornling_lunge", "thornling_spin"], "heavy_every": 3, "circle": true},
+  "mossback": {"health": 90, "temper": "aggressive", "notice": 16, "walk": 1.3, "run": 3.2, "height": 1.85, "size": [1.28, 1.26, 1.7], "color": "#524c3a", "animal": "mossback", "shape": "boar", "foe": true, "attacks": ["mossback_swipe", "mossback_slam"], "heavy_every": 3},
   "hare": {"health": 25, "temper": "skittish", "notice": 7, "walk": 1.2, "run": 6.8, "height": 0.44, "size": [0.31, 0.28, 0.49], "color": "#ac8665", "animal": "hare", "shape": "hare"},
   "deer": {"health": 55, "temper": "skittish", "notice": 10, "walk": 1.7, "run": 7.5, "height": 1.53, "size": [0.49, 0.56, 1.22], "color": "#aa7047", "animal": "deer", "shape": "deer"},
   "stag": {"health": 70, "temper": "skittish", "notice": 11, "walk": 1.7, "run": 7.5, "height": 2.0, "size": [0.58, 0.68, 1.4], "color": "#8c583b", "animal": "stag", "shape": "stag"},
   "boar": {"health": 80, "temper": "defensive", "notice": 10, "walk": 1.35, "run": 5.5, "height": 0.82, "size": [0.6, 0.62, 1.1], "color": "#63443d", "animal": "boar", "shape": "boar", "reach": 1.7, "damage": 16, "hit_kind": "heavy"},
-  "whisperwood_boar": {"health": 100, "temper": "aggressive", "notice": 15, "walk": 1.5, "run": 6.0, "height": 0.94, "size": [0.68, 0.71, 1.21], "color": "#4b3a39", "animal": "boar", "shape": "boar", "reach": 1.85, "damage": 22, "hit_kind": "heavy"}
+  "whisperwood_boar": {"health": 46, "temper": "aggressive", "notice": 15, "walk": 1.5, "run": 6.0, "height": 0.94, "size": [0.68, 0.71, 1.21], "color": "#4b3a39", "animal": "boar", "shape": "boar", "foe": true, "attacks": ["boar_rush"], "heavy_every": 1}
  },
  "art_ground": {
   "hare": {"idle": 0.466, "Graze": [0.466, 0.466, 0.466, 0.465, 0.465, 0.466, 0.466, 0.465, 0.465, 0.466, 0.466, 0.466, 0.466], "Die": [0.449, 0.378, 0.323, 0.322, 0.38, 0.459, 0.557, 0.584, 0.585, 0.585, 0.585, 0.584, 0.584]},

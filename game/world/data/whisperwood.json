@@ -2,7 +2,7 @@
  "threshold": [-244, 32],
  "entrance_half_width": 5,
  "path": [[-10, 72.1], [-50, 72], [-80, 72], [-105, 76], [-120, 76], [-137, 90], [-176, 102], [-185, 110], [-201, 118], [-216, 119], [-229, 114], [-241, 105], [-249, 96], [-251, 84], [-248, 70], [-244, 55], [-244, 32], [-244, 13], [-251, 1], [-262, -10], [-258, -30], [-283, -51], [-232, -56], [-214, -77]],
- "company": {"whisperwood-hollow": ["whisperwood_boar"], "whisperwood-ridge": ["thornling", "whisperwood_boar"], "whisperwood-grove": ["thornling","thornling"]},
+ "company": {"whisperwood-hollow": ["whisperwood_boar", "thornling"], "whisperwood-ridge": ["thornling", "whisperwood_boar", "thornling"], "whisperwood-grove": ["thornling", "thornling", "thornling"]},
  "path_width": 1.65,
  "forest": {
   "density": 0.89, "pine_scale": 1.58, "pine_tint": "#7e9991", "rock_tint": "#809165",

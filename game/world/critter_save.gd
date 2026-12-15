@@ -24,3 +24,14 @@ static func valid(value: Variant) -> bool:
 		if row.health < 0 or row.health > Data.rules.species[row.species].health or (row.health == 0 and row.respawn_at < 0):
 			return false
 	return true
+
+# Earlier saves used higher health caps. Keep wounds and defeated slots,
+# and leave corrupt or out-of-range rows for the normal validator.
+static func fit_old_health(value: Variant) -> void:
+	if not value is Dictionary:
+		return
+	const OLD := {"thornling":35, "whisperwood_boar":100, "mossback":140}
+	for row in value.values():
+		if row is Dictionary and row.get("species") is String and OLD.has(row.species) and _number(row.get("health")):
+			if row.health > Data.rules.species[row.species].health and row.health <= OLD[row.species]:
+				row.health = Data.rules.species[row.species].health

@@ -1,0 +1,37 @@
+21-gate 5 0 0 0 0 0
+Population 11
+22-b-gate 5 0 0 0 0 0
+Engage whisperwood-gate-0 30.0
+Engage whisperwood-gate-1 16.0
+Engage whisperwood-gate-2 2.0
+Cleared gate 3
+23-b-hollow 5 0 0 0 0 0
+Engage whisperwood-hollow-0 30.0
+Engage whisperwood-hollow-1 16.0
+Engage whisperwood-hollow-1 6.0
+Cleared hollow 2
+24-b-ridge 5 0 0 0 0 0
+Using lit gate
+Engage whisperwood-ridge-0 30.0
+Engage whisperwood-ridge-1 30.0
+Engage whisperwood-ridge-2 32.0
+Cleared ridge 3
+25-b-grove 5 0 0 0 0 0
+Engage whisperwood-grove-1 46.0
+Engage whisperwood-grove-0 76.0
+Engage whisperwood-grove-0 30.0
+Cleared grove 2
+26-lights 5 0 0 0 0 0
+27-shrine-arrival 5 0 0 0 0 0
+27-shrine-front 5 0 0 0 0 0
+27-shrine-side 5 0 0 0 0 0
+29-returned 5 0 0 0 0 0
+FRAME_MS village median 33.305 p95 34.216
+FRAME_MS ridge median 33.303 p95 34.301
+PASS gate to shrine and back, occupied hold and empty reset 1
+
+player_hit 20
+player_respawned 1
+critter_killed 11
+critter_hit 40
+shrine_reached 1

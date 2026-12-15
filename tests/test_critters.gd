@@ -73,7 +73,7 @@ func test_thornling_pursues_then_spends_a_token_to_lunge() -> void:
 	var active_at := thorn.phase_since
 	for tick in 8:
 		_tick_foe(thorn,active_at+0.033*(tick+1),people)
-	assert_eq(hits,[[2,10.0,"thorn","light"]])
+	assert_eq(hits,[[2,6.0,"thorn","light"]])
 
 
 func test_third_thornling_orbits_and_feints_without_attacking() -> void:
@@ -153,9 +153,9 @@ func test_red_mossback_slam_hits_all_in_range_except_dodge_safe_player() -> void
 	mossback.report_attack = func(_body, outcomes, _result): attack_rows.append(outcomes)
 	_tick_foe(mossback,mossback.strike_at,people,combat.apply_hit)
 	_tick_foe(mossback,mossback.phase_until,people,combat.apply_hit)
-	assert_eq(combat.get_vitals(2).health,71.0)
+	assert_eq(combat.get_vitals(2).health,83.0)
 	assert_eq(combat.get_vitals(3).health,100.0)
-	assert_eq(combat.get_vitals(4).health,71.0)
+	assert_eq(combat.get_vitals(4).health,83.0)
 	assert_eq(combat.get_vitals(5).health,100.0)
 	assert_eq(attack_rows,[{2:"hit",3:"dodged",4:"hit"}])
 	assert_eq(mossback.attack_phase,"recover")
@@ -193,14 +193,24 @@ func test_home_boar_ignores_players_until_hit_then_chases_and_attacks() -> void:
 
 func test_whisperwood_boar_charges_without_being_hit() -> void:
 	var boar := Brain.new("boar","whisperwood_boar","woods",Vector3.ZERO)
-	var people := {2:Vector3.RIGHT*3}
+	var people := {2:Vector3.RIGHT*4}
 	boar.tick(.1,1.0,people,tokens,_walk,_hit)
 	assert_eq(boar.state,"alert")
 	boar.tick(.1,1.3,people,tokens,_walk,_hit)
 	assert_eq(boar.state,"chase")
 	boar.tick(.1,1.4,people,tokens,_walk,_hit)
 	assert_gt(boar.position.x,0.0)
-	assert_eq(boar.health,100.0)
+	assert_eq(boar.health,46.0)
+	people[2] = Vector3.RIGHT
+	_tick_foe(boar,1.6,people)
+	assert_eq(boar.attack_id,"boar_rush")
+	assert_true(boar.attack.parry)
+	assert_eq(boar.attack_phase,"windup")
+	assert_true(hits.is_empty())
+	_tick_foe(boar,boar.phase_until,people)
+	assert_true(boar.parry_window(boar.phase_since+.01))
+	_tick_foe(boar,boar.strike_at,people)
+	assert_eq(hits,[[2,9.0,"boar","light"]])
 
 
 func test_third_attacker_circles_until_a_token_is_released() -> void:
@@ -378,7 +388,7 @@ func test_resident_drops_target_and_walks_back_when_player_clears_the_entrance_l
 		herd._now += 0.05
 		herd._tick_resident(foe,0.05,{})
 	assert_eq(foe.state,"idle")
-	assert_eq(foe.health,35.0)
+	assert_eq(foe.health,30.0)
 	assert_eq(foe.position,home)
 
 func test_area_events_are_edge_triggered_and_empty_woods_reset_inhabitants() -> void:
@@ -413,7 +423,7 @@ func test_area_events_are_edge_triggered_and_empty_woods_reset_inhabitants() -> 
 	assert_eq(foe.health,11.0)
 	herd._now += 0.2
 	herd._track_woods()
-	assert_eq(foe.health,35.0)
+	assert_eq(foe.health,30.0)
 	assert_eq(foe.position,foe.home)
 	var verbs := []
 	for row in FileAccess.get_file_as_string(path.path_join("events.jsonl")).split("\n",false):
@@ -442,12 +452,12 @@ func test_whisperwood_company_keeps_base_health_and_empty_reset() -> void:
 	herd._company(1)
 	assert_eq(herd.brains.size(),base)
 	herd._company(4)
-	assert_eq(herd.brains.size(),base+3)
-	herd._company(8)
 	assert_eq(herd.brains.size(),base+5)
+	herd._company(8)
+	assert_eq(herd.brains.size(),base+8)
 	var id := Herd.company_id("whisperwood-ridge",0)
 	var foe: Brain = herd.brains[id]
-	assert_eq(foe.health,35.0)
+	assert_eq(foe.health,30.0)
 	foe.health = 0
 	foe.enter("dead",0)
 	foe.respawn_at = 240
@@ -583,3 +593,39 @@ func test_light_burst_requires_a_fresh_confirmed_health_change() -> void:
 	row.sword_light = 4
 	herd.receive_states(50, {body.id: row})
 	assert_eq(emitted, [[21, "brush", 2], [21, "brush", 4]], "a lethal finisher still lands")
+
+func test_old_woods_load_with_smaller_caps_and_no_revived_foes() -> void:
+	const Save = preload("res://world/critter_save.gd")
+	var rows := {}
+	for species in ["thornling","mossback","whisperwood_boar"]:
+		rows[species] = Brain.new(species,species,"woods",Vector3.ZERO).saved()
+	rows.thornling.health = 35
+	rows.mossback.health = 140
+	rows.whisperwood_boar.health = 100
+	Save.fit_old_health(rows)
+	assert_true(Save.valid(rows))
+	assert_eq(rows.thornling.health,30.0)
+	assert_eq(rows.mossback.health,90.0)
+	assert_eq(rows.whisperwood_boar.health,46.0)
+	rows.thornling.health = 0
+	rows.thornling.respawn_at = 210
+	rows.mossback.health = 2
+	rows.whisperwood_boar.health = 101
+	Save.fit_old_health(rows)
+	assert_eq(rows.thornling.health,0)
+	assert_eq(rows.mossback.health,2)
+	assert_false(Save.valid(rows))
+
+func test_a_clean_light_chain_clears_small_foes_and_two_clear_the_guardian() -> void:
+	var rules := preload("res://world/sword_play.gd").rules()
+	for species in ["thornling","whisperwood_boar","mossback"]:
+		var foe := Brain.new("trial",species,"woods",Vector3.ZERO)
+		var blows := 0
+		for i in 8:
+			if foe.health<=0:
+				break
+			var amount: float = rules.moves[rules.lights[i%4]].damage
+			foe.hurt(amount,1,Vector3.RIGHT,false,i,tokens)
+			blows += 1
+		assert_eq(foe.health,0.0)
+		assert_eq(blows,{"thornling":3,"whisperwood_boar":4,"mossback":8}[species])
