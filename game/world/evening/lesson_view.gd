@@ -1,0 +1,147 @@
+extends Node3D
+const Lesson = preload("res://world/evening/lesson.gd")
+const Smith = preload("res://world/evening/smith_view.gd")
+const Town = Lesson.Town
+const P = Smith.P
+var wren
+var pip: Node3D
+var hare: Node3D
+var prints: Node3D
+var seen := {}
+var nameplate := Label3D.new()
+var started := false
+
+func build(t: Dictionary) -> void:
+	started = true
+	var stake := P.cylinder(self,Town.ground(Lesson.post(t))+Vector3.UP*.96,.19,.15,2,"77442a")
+	P.cylinder(stake,Vector3.UP*.42,.27,.28,.75,"9b6139",12)
+	for j in 8:
+		P.cylinder(stake,Vector3.UP*(.1+j*.09),.295,.295,.06,"c49551",12)
+	P.beam(stake,Vector3(-.72,.32,0),Vector3(.72,.32,0),.14,"734126")
+	var mark := P.cylinder(self,Town.ground(Lesson.MARKER)+Vector3.UP*1.05,.12,.09,2.25,"714229")
+	for i in 3:
+		var board := P.box(mark,Vector3(-.2,.35+i*.24,.12),Vector3(1.39,.23,.08),"36554a")
+		board.rotation.z = -.08
+		if i==1:
+			var label := Label3D.new()
+			label.text = "WHISPERWOOD"
+			board.add_child(label)
+			label.position = Vector3(.09,0,.052)
+			label.pixel_size = .0038
+			label.font_size = 32
+		P.beam(board,Vector3(-.69,0,.06),Vector3(-.49,.1,.06),.046,"f0cc8c")
+		P.beam(board,Vector3(-.69,0,.06),Vector3(-.49,-.1,.06),.046,"f0cc8c")
+	pip = Smith.Art.fit(preload("res://art/meshy/characters/pip.glb"),.43)
+	add_child(pip)
+	wren = Smith.person(self,{"height":172,"frame":100,"skin":4,"hair":"hair_braid","hair_color":1,"brows":4,"face":3},Color("305a45"))
+	hare = Smith.Art.fit(preload("res://art/meshy/animals/hare.glb"),.57)
+	add_child(hare)
+	prints = Node3D.new()
+	add_child(prints)
+	for i in range(1,16):
+		for side in [-1,1]:
+			var mark_at := Town.ground(Lesson.MARKER+Vector2(-i+.18*side,sin(i*.48)*.5+.16*side))
+			var foot := P.cylinder(prints,mark_at+Vector3.UP*.08,.15,.15,.045,"edc88a",8)
+			foot.scale.z = .57
+			foot.material_override = P.material("ffce7d",true)
+			P.cylinder(foot,Vector3(-.19,0,0),.05,.05,.045,"fff4b8")
+	add_child(nameplate)
+	nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	nameplate.font_size = 33
+	nameplate.outline_size = 8
+	nameplate.modulate = Color("ffdc97")
+
+func update(body,t: Dictionary,now: float,talk,smith,morning) -> void:
+	visible = int(t.get("chapter",0))>=4
+	if not visible:
+		return
+	if not started:
+		build(t)
+	var blade: String = t.get("blades",{}).get(body.stable_id,"")
+	if int(t.chapter)==4 and int(t.step)==0 and morning and (talk.who=="Tobin" or not seen.has("gift")):
+		morning.mayor.position = Town.ground(Vector2(-2.86,3.17))
+	var cue := ""
+	var target: Vector3 = smith.tobin.position
+	var step := int(t.step) if int(t.chapter)==4 else 5
+	var phase := Lesson.Smith.Walk.phase(t,now)
+	var roof := step>=3 or phase in ["afternoon","dusk","night"]
+	var elapsed := now-float(t.get("guide_at",now))
+	var player = body
+	for b in NetTransport._bodies.values():
+		if b.stable_id==t.get("perch",""):
+			player = b
+	var entrance: bool = step==1 and t.has("guide_at") and (elapsed<9 or not seen.has("tracks") or talk.who in ["Mayor","Wren"])
+	var row: Dictionary = Lesson.Smith.Walk.table.chapters["4"]
+	wren.position = Town.ground(Town.point(row.wren[phase]))
+	if roof:
+		wren.position = Town.ground(Vector2(52,-10))+Vector3.UP*4.18
+	wren.visible = step>=2 or (entrance and elapsed>=1.35) or (t.has("guide_at") and elapsed>=1.35)
+	pip.visible = t.has("guide_at") or step>=2
+	pip.position = wren.position+Vector3(.57,.05,0)
+	if entrance:
+		var shoulder: Vector3 = player.position+player.transform.basis*Vector3(.27,.57,0)
+		var u := clampf(elapsed/1.2,0,1)
+		pip.position = shoulder+Vector3(1,2,1)*(1-u)
+		wren.position = Town.ground(Vector2(player.position.x,player.position.z+1.9))
+		if morning:
+			morning.mayor.position = Town.ground(Vector2(player.position.x-1.4,player.position.z+.15))
+			morning.mayor.rotation.y = 0
+			if elapsed>=1.45 and not seen.has("entrance"):
+				cue = "entrance"
+				target = morning.mayor.position
+			elif seen.has("entrance") and not seen.has("tracks"):
+				cue = "tracks"
+				target = wren.position
+	if step==0 and blade!="" and not seen.has("gift"):
+		cue = "gift"
+		smith.tobin.arm(5.0)
+	if cue!="" and not talk.active and body.controls_enabled:
+		var line: Dictionary = Smith.Days.chapters[4].lines[cue]
+		seen[cue] = true
+		talk.begin(line.speaker,body,target)
+		if cue=="gift":
+			for guest in NetTransport._bodies.values():
+				var rig = guest.get_node_or_null("Settler")
+				if rig and rig.visible:
+					rig.hide()
+					talk._hidden.append(rig)
+		talk.portrait = target+Vector3.UP*1.42
+		talk.say(line)
+		talk.hint.text = "Space   Continue"
+	nameplate.visible = blade!="" and (talk.who=="Tobin" or (not talk.active and body.position.distance_to(Town.ground(Lesson.post(t)))<4))
+	nameplate.text = "Iron sword  ·  "+blade
+	nameplate.position = smith.tobin.position+Vector3.UP*1.98 if talk.who=="Tobin" else Town.ground(Lesson.post(t))+Vector3.UP*2.4
+	prints.visible = step==1 and t.has("guide_at")
+	hare.visible = prints.visible or (step==2 and body.position.distance_to(Town.ground(Lesson.HARE))<12)
+	var flee := clampf((float(t.get("bolt_until",0))-now)/5,0,1)
+	var run := sin(flee*PI)
+	hare.position = Town.ground(Lesson.HARE+Vector2(-run*10,run*3))
+	hare.position.y += absf(sin(now*12))*.27*run
+	hare.rotation.y = -1.25 if flee>.5 else 1.25
+
+static func guide(body,t: Dictionary,now: float) -> String:
+	var has_blade: bool = t.get("blades",{}).has(body.stable_id)
+	var where := Lesson.FIRE
+	var line := "E at the fire for your sword"
+	match int(t.step):
+		0:
+			if has_blade:
+				where = Lesson.post(t)
+				line = "Left click at the practice post"
+		1:
+			where = Lesson.MARKER
+			line = "E at the trail marker south of camp"
+			if t.has("guide_at"):
+				where = Lesson.HARE
+				line = "Walk the prints. Stop 4 m away."
+				if float(t.get("bolt_until",0))>now:
+					return "The hare bolted. Go back to the first print."
+		_:
+			return Smith.Days.chapters[4].missions[int(t.step)].objective
+	var d: Vector3 = Town.ground(where)-body.position
+	return line+"  ·  %d m %s"%[d.length(),["E","SE","S","SW","W","NW","N","NE"][posmod(roundi(atan2(d.z,d.x)*4/PI),8)]]
+
+static func tally(body,t: Dictionary) -> String:
+	if int(t.step)==0:
+		return "%s   ·   %d / 3 swings"%[t.get("blades",{}).get(body.stable_id,"Iron sword"),t.get("practice",0)]
+	return "%d / 3 tracks"%t.get("track",0) if int(t.step)==1 else ""

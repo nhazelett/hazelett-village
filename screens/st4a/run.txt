@@ -1,0 +1,24 @@
+01-sword 4 0 0 0 0 0 mayor Tobin
+Etched {'local-1': 'Juniper', 'local-2': 'Ash', 'local-3': 'Rowan', 'local-4': 'Fern'}
+02-post-front 4 0 0 0 0 0
+02-post-side 4 0 0 0 0 0
+03-rack 4 0 0 0 0 0
+practice 1
+practice 2
+practice 3
+04-marker-front 4 1 0 0 0 0 lesson-prints
+04-marker-side 4 1 0 0 0 0 lesson-prints
+05-pip 4 1 0 0 0 0  Mayor
+06-mayor 4 1 0 0 0 0  Mayor
+07-wren 4 1 0 0 0 0  Wren
+08-prints 4 1 0 0 0 0
+Lesson -14 1
+Lesson -18 2
+Lesson -20 2
+Lesson -21 3
+Lesson -22 3
+Lesson -23 3
+Lesson -24 3
+Lesson -25 3
+09-hare 4 2 0 0 0 0
+PASS restart

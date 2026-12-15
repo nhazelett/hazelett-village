@@ -463,7 +463,7 @@ func _input(event: InputEvent) -> void:
 			# Let the player's orbit handle mouse look even while actions are locked.
 			return
 		if own and own.controls_enabled and not own.building and not own.downed and event.is_action_pressed("gather_once"):
-			if gear_rack.visible and NetTransport.Gear.near_rack(own.position) and not own.sword.busy(own._clock) and not own._guarding and not (evening_view and evening_view.talk.active):
+			if gear_rack.visible and NetTransport.Gear.near_rack(own.position,NetTransport.evening.data.town) and not own.sword.busy(own._clock) and not own._guarding and not (evening_view and evening_view.talk.active):
 				gear_panel.open(own)
 				_update_mouse()
 				get_viewport().set_input_as_handled()

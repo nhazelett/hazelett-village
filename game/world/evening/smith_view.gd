@@ -130,6 +130,8 @@ func update(body, t: Dictionary, now: float, speaker: String, talk) -> void:
 		walk = 1
 	if block in ["dusk","night"]:
 		at = from.lerp(to,walk)
+	if int(t.chapter)==4 and int(t.step)==0:
+		at = Vector2(2.15,-1.7)
 	tobin.position = Town.ground(at)
 	soot.position = Town.ground(Town.point(roster.soot[block])+offset)
 	soot.rotation.y = -1.3+.15*sin(now)

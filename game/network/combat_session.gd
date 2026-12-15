@@ -754,6 +754,8 @@ func _strike(peer: int, move: String, beat: int, yaw: float, serial: int) -> Arr
 		_strike_serial[peer] = serial
 		if not cost.is_empty() and not spend(peer,cost):
 			return []
+		if Sword.weapon_of(move)=="sword":
+			net.Lesson.swing(net,peer,_position(peer),yaw,stats)
 	var targets := {}
 	for id: String in net.critters.brains:
 		var brain = net.critters.brains[id]

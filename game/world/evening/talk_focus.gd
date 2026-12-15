@@ -197,6 +197,13 @@ func _process(delta: float) -> void:
 	_ease = minf(_ease + delta/EASE, 1.0)
 	var goal := two_shot(_body.global_position, _villager_at, _villager_head)
 	if portrait.is_finite():
+		if who=="Tobin":
+			for guest in NetTransport._bodies.values():
+				var guest_tag = guest.get_node_or_null("Name")
+				if guest_tag and guest_tag.visible:
+					guest_tag.hide()
+					if guest_tag not in _hidden:
+						_hidden.append(guest_tag)
 		goal = Transform3D(Basis.looking_at(Vector3(-.38,-.14,-2.14),Vector3.UP),portrait+Vector3(.38,.14,2.14))
 	var t := _ease*_ease*(3.0-2.0*_ease)
 	camera.global_transform = _from.interpolate_with(goal, t)

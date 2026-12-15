@@ -7,6 +7,8 @@ var solid := StaticBody3D.new()
 var barrier: StaticBody3D
 
 func set_available(open: bool) -> void:
+	position = Gear.rack(NetTransport.evening.data.town)
+	position.y = Ground.height_at(position.x,position.z)
 	visible = open
 	solid.collision_layer = 1 if open else 0
 	if not open and not barrier:
@@ -43,6 +45,10 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var body = get_tree().get_first_node_in_group("local_player")
 	prompt.visible = body != null and body.controls_enabled
-	prompt.text = "E   ·   Weapon rack" if body and Gear.near_rack(body.position) else "Weapon rack"
+	prompt.text = "E   ·   Weapon rack" if body and Gear.near_rack(body.position,NetTransport.evening.data.town) else "Weapon rack"
+	if body and Gear.near_rack(body.position,NetTransport.evening.data.town):
+		var name_on_blade: String = NetTransport.evening.data.town.get("blades",{}).get(body.stable_id,"")
+		if name_on_blade!="":
+			prompt.text += "\nIron sword  ·  "+name_on_blade
 
 

@@ -1,0 +1,67 @@
+{
+  "id": "wren",
+  "order": 4,
+  "givers": [
+    "tobin",
+    "wren"
+  ],
+  "entrance": "gift",
+  "missions": [
+    {
+      "id": "4.1",
+      "giver": "Tobin",
+      "title": "Don't name it something stupid",
+      "objective": "Collect your sword at the fire. Take three swings at his practice post.",
+      "reward": "A named sword each. Weapon rack."
+    },
+    {
+      "id": "4.2",
+      "giver": "Wren",
+      "title": "Read the ground",
+      "objective": "Follow prints to a hare without spooking it",
+      "reward": "Tracking"
+    },
+    {
+      "id": "4.3",
+      "giver": "Wren",
+      "title": "The edge of the wood",
+      "objective": "Walk the trail to the Whisperwood gate and light the waystone",
+      "reward": "The Whisperwood"
+    },
+    {
+      "id": "4.4",
+      "giver": "Wren",
+      "title": "First steps in",
+      "objective": "Clear the first glade and walk home",
+      "reward": "The Whisperwood stays open. Band House finished."
+    }
+  ],
+  "last": "4.4",
+  "night": "band_home",
+  "hint": "hazel",
+  "appears": [
+    "rack",
+    "trail",
+    "waystone",
+    "band_home"
+  ],
+  "lines": {
+    "gift": {
+      "speaker": "Tobin",
+      "text": "Don't lose it. Don't name it something stupid."
+    },
+    "entrance": {
+      "speaker": "Mayor",
+      "text": "A guest! Behind me! Wonderful!"
+    },
+    "tracks": {
+      "speaker": "Wren",
+      "text": "Walk. If you can hear your feet, so can he.",
+      "draft": true
+    },
+    "letter": {
+      "speaker": "Hazel",
+      "text": "Got your letter. Bringing seeds, a goat, and opinions."
+    }
+  }
+}

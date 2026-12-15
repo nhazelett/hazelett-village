@@ -1,0 +1,9 @@
+------
+Scripts               2
+Tests                 5
+Passing Tests         5
+Asserts             156
+Time              0.404s
+
+
+---- All tests passed! ----

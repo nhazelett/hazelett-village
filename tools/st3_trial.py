@@ -14,7 +14,9 @@ def snap(key,eye=None,aim=None):
     if eye:send('photo',key=key,eye=eye,aim=aim)
     else:
         import shutil
-        shutil.copy(sorted(out.glob(key+'-*.jpg'))[-1],out/(key+'.jpg'))
+        time.sleep(.15)
+        files=sorted(p for p in out.glob(key+'-*.jpg') if p.stat().st_size>1000)
+        shutil.copy(files[-1],out/(key+'.jpg'))
     (out/'record').write_text('')
     h=expect()[1]
     print(key,h["day"],h["step"],h["wood"],h["stone"],h["ore"],h["heat"],h["near"],h["scene"],flush=True)

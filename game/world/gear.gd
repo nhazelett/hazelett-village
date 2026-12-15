@@ -7,8 +7,14 @@ const REACH := 2.4
 static var levels: Array = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/gear.json")).levels
 
 
-static func near_rack(at: Vector3) -> bool:
-	return at.distance_to(RACK + Vector3.UP * 0.95) <= REACH
+static func rack(town: Dictionary) -> Vector3:
+	if town.get("story_gates",false):
+		var smith = preload("res://world/evening/smith.gd")
+		return smith.Town.ground(smith.site(town)+Vector2(3.85,-1.5))
+	return RACK
+
+static func near_rack(at: Vector3, town := {}) -> bool:
+	return at.distance_to(rack(town) + Vector3.UP * 0.95) <= REACH
 
 
 static func starter() -> Dictionary:
@@ -35,8 +41,8 @@ static func normalize(pick: Dictionary) -> Dictionary:
 	return out
 
 
-static func choose(gear: Dictionary, at: Vector3, kind: String, pick: Dictionary) -> bool:
-	if not near_rack(at) or kind not in ["hammer", "sword"]:
+static func choose(gear: Dictionary, at: Vector3, kind: String, pick: Dictionary, town := {}) -> bool:
+	if not near_rack(at,town) or kind not in ["hammer", "sword"]:
 		return false
 	if kind == "sword":
 		if not valid_pick(pick):

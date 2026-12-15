@@ -21,6 +21,7 @@ def launch(seat):
         args=args[2:]
     args += ["--audio-driver","Dummy","--max-fps","30","--path","game",f"res://tests/network/{scene}.tscn",
              "--","--dev",f"--instance={seat}"]
+    if os.getenv("TRIAL_GATES"):args.append("--story-gates="+os.environ["TRIAL_GATES"])
     with (proof/f"player-{seat}.log").open("a") as log:
         children[seat] = subprocess.Popen([os.environ.get("GODOT","godot"),*args],env=dict(os.environ,XDG_DATA_HOME=str(profile),APPDATA=str(profile),LOCALAPPDATA=str(profile)),stdout=log,stderr=subprocess.STDOUT)
     if seat==1 or not os.environ.get("GROUP_JOIN"):expect([seat])
@@ -28,7 +29,7 @@ def launch(seat):
 def expect(seats=None, **wanted):
     seats = seats or list(children)
     start = time.monotonic()
-    while time.monotonic()-start < 55:
+    while time.monotonic()-start < (18 if 'scene' in wanted else 75):
         got = {}
         for seat in seats:
             file = proof/f"state-{seat}.json"
