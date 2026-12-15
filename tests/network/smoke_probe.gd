@@ -38,11 +38,18 @@ func _clip(clip: Dictionary) -> void:
 func _next_duet(band, story: Dictionary) -> void:
 	var duet: float = band.length_of("two_old_friends")
 	var cycle: float = duet + band.length_of("first_embers")
-	var dusk: float = story.town.start + NetTransport.Morning.DAY_SECONDS
+	var town: Dictionary = story.town
+	# The Mayor fixture is a story day. Time alone cannot end it. Stage
+	# the last step and let the host start dusk as it does after a turn-in.
+	var night_start: float = town.start + NetTransport.Morning.DAY_SECONDS
+	if NetTransport.Days.active(town):
+		town.step = NetTransport.Days.last(int(town.chapter)) + 1
+		NetTransport.Days.sync(story, NetTransport.gathering.play_seconds)
+		night_start = town.dusk_at + NetTransport.Days.DUSK
 	# Keep the same authored soundtrack epoch. Pick an early phrase in a
 	# nighttime rotation, leaving time for a listener to walk away and return.
 	for second in 3600:
-		var clock: float = dusk + 2.0 + second
+		var clock: float = night_start + 2.0 + second
 		var offset := fmod(clock - float(story.flags.duet_at), cycle)
 		if offset < 4.0 or offset > duet - 112.0:
 			continue
