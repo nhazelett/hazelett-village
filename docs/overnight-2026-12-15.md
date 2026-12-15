@@ -1,6 +1,14 @@
 # Hazelett Village • Tuesday morning, December 15
 
-## How Nick plays it
+## Quick combat playtest
+
+On the test PC, open **C:/workspace/HVStory15/Combat15**. On a second PC extract **Combat-Playtest-Windows.zip** first. Close any local village. Each shortcut starts from a fresh copy of a separate day-five world with full health and a sword.
+
+- **Play-Whisperwood.cmd** starts at the gate. Keep the glowing mushrooms on your left. Try taking one small group at a time before pulling the next one.
+- **Play-Old-Stump.cmd** starts just outside the fight. Walk forward, lock on with Ctrl and click to attack. Tap right mouse to parry the gold sweep. Tap Shift while locked on to dodge out of the red circle. At half health, close in while the heartwood drops. Look for the change in rhythm when it rises.
+- For a manual test on the new branch, the host can toggle **F7 → Feel → Story days → Old Stump preview** with testing unlocked. The preview gives no story credit. The normal encounter waits until chapter 8. The playable chapters still end at 4.
+
+## How Nick plays the original story build
 
 On the test PC, open **C:/workspace/HVStory15/preview15/Play-Whisperwood.cmd**. For another Windows machine, extract the complete playtest ZIP first. Always use the launcher. It puts a separate village in PrivateSave. Your usual cabin stays in its own world. Leave **New World** alone on your regular copy.
 
@@ -27,13 +35,24 @@ Allow roughly 25–40 minutes for a first playthrough including the return trip.
 | ST4a | [#168](https://github.com/nhazelett/hazelett-village/pull/168) • Named swords, shared post, Pip's arrival and tracking. Fixed an early label allocation and late pickup taking priority over Baxter. |
 | ST4b | [#169](https://github.com/nhazelett/hazelett-village/pull/169) • Gate switch, stone, first fight, dusk, Band House, sleep and day five. |
 | WW1 | [#170](https://github.com/nhazelett/hazelett-village/pull/170) • Gate, hollow, ridge, grove, lantern shrine and return. Both solo and four-player visits reached the shrine. Seven natural obstacles were regenerated onto the shoulders after the route changed. |
-| WW2 | Held. The earlier stages had not all cleared CI at the decision point. No Old Stump or preview switch. |
+| Combat | [#175](https://github.com/nhazelett/hazelett-village/pull/175) follows #172. More enemies for a group, with individual fights kept short. |
+| WW2 | [#176](https://github.com/nhazelett/hazelett-village/pull/176) follows #175. Added the Old Stump and host preview after the earlier drafts passed. |
 | FAM2 | [#171](https://github.com/nhazelett/hazelett-village/pull/171) • All eight local steps passed, including the four-player restart, newcomers 5–8, departure and rejoin. [Step table](../screens/fam2/steps.md) · [Log](../screens/fam2/run.txt) |
 | Hare view | [#172](https://github.com/nhazelett/hazelett-village/pull/172) • Wren steps aside when the lesson ends. See [before](../screens/fam2/09-hare.jpg) and [after](../screens/hare/09-hare.jpg). |
 
-All changes are drafts. No merge or version change. No Meshy or Suno credits used. Open the **Chapter rehearsals** run under Checks on each PR for the player-one reel and logs. No CI jobs were manually retried. The latest four-player route used 14 foes versus 11 solo. With 60 rendered frames per sample at a 30 fps cap on the RTX 4060 laptop, village median / p95 was 33.29 / 34.66 ms and ridge was 33.31 / 34.90 ms. That says little about uncapped performance. The [final local suite](../screens/hare/suite.txt) passed 434/434. On Windows the packaged game hosted a fresh village, saved it and shut down cleanly in a separate test profile. The new hare test [failed at all five player positions](../screens/hare/before.txt) before the fix. [All 20 lesson assertions passed](../screens/hare/after.txt) afterward. The headless renderer also printed null-material cleanup errors in creator tests. No creator code changed.
+## Combat follow-up
 
-I ran the [whole family rehearsal again](../screens/hare/family-replay.txt) on the final game code with the trail changes and Wren fix. All eight steps passed again. The host recorded 18 defeats, four shrine visits and 5 respawns. No script or engine errors appeared in the eight player logs. Travel and some clock changes were scripted both times.
+A Thornling takes three clean light hits, the forest boar four and a Mossback eight. The route has 11 enemies solo, 16 with four players and 19 with eight. Up to two enemies can attack each player at once by default. The [solo run](../screens/pack-balance/solo.txt) reached the shrine and returned with one respawn. The [four-player rehearsal](../screens/pack-balance/family.txt) logged four shrine visits, 20 defeats over two visits and zero respawns. The earlier five and nine respawn results below predate this tuning.
+
+The Stump takes 480 damage solo, plus 55% of that per additional nearby player when first hit. The [solo fight](../screens/old-stump/solo.txt) took about 29 seconds and the [four-player fight](../screens/old-stump/family.txt) about 22. Both used scripted positioning and light attacks. Neither needed a respawn. A coordinated group may find the fight short. The camera can catch the shrine or pines and limbs can overlap up close.
+
+The first group test exposed a stale preview switch on guests. After the fix [all players agreed](../screens/old-stump/visitors.txt) on the switch and a wounded boss kept its health across restart and a change from four players to eight and back. [440 tests passed](../screens/old-stump/suite.txt). Some short shutdowns warned of resources in use. [Both packaged starts](../screens/old-stump/packaged.txt) passed on a verbose rerun. No new dialogue. The practice creatures and separate motion work in #173 and #174 are outside this build.
+
+## Original morning results through #172
+
+All changes are drafts. No merge or version change. No Meshy or Suno credits used. Open the **Chapter rehearsals** run under Checks on each PR for the player-one reel and logs. No CI jobs were manually retried. The original four-player route used 14 foes versus 11 solo. With 60 rendered frames per sample at a 30 fps cap on the RTX 4060 laptop, village median / p95 was 33.29 / 34.66 ms and ridge was 33.31 / 34.90 ms. That says little about uncapped performance. The [morning suite](../screens/hare/suite.txt) passed 434/434. On Windows the packaged game hosted a fresh village, saved it and shut down cleanly in a separate test profile. The new hare test [failed at all five player positions](../screens/hare/before.txt) before the fix. [All 20 lesson assertions passed](../screens/hare/after.txt) afterward. The headless renderer also printed null-material cleanup errors in creator tests. No creator code changed.
+
+I ran the [whole family rehearsal again](../screens/hare/family-replay.txt) on the #172 game code with the trail changes and Wren fix. All eight steps passed again. The host recorded 18 defeats, four shrine visits and 5 respawns. No script or engine errors appeared in the eight player logs. Travel and some clock changes were scripted both times.
 
 ## Draft lines
 
@@ -67,11 +86,12 @@ The links show live Godot views. Soot, Pip, the hare, the rack and waystone reus
 | Glade marker | [View](../screens/st4b/16-glade-front.jpg) | [View](../screens/st4b/16-glade-side.jpg) | [View](../screens/st4b/15-clear.jpg) |
 | Finished Band House | [View](../screens/st4b/18-band-front.jpg) | [View](../screens/st4b/18-band-side.jpg) | [View](../screens/st4b/18-roof.jpg) |
 | Glowing trail mushrooms | [View](../screens/hare/11-caps-front.jpg) | [View](../screens/hare/11-caps-side.jpg) | [View](../screens/ww1/25-b-grove.jpg) |
+| Old Stump | [View](../screens/old-stump/01-front.jpg) | [View](../screens/old-stump/02-side.jpg) | [Sweep](../screens/old-stump/family-gold.jpg) · [Split](../screens/old-stump/04-split.jpg) · [Solo](../screens/old-stump/solo.jpg) |
 | Lantern shrine | [View](../screens/ww1/27-shrine-front.jpg) | [View](../screens/ww1/27-shrine-side.jpg) | [View](../screens/ww1/26-lights.jpg) |
 
 [Blade inscription](../screens/st4b/01-sword.jpg) · [Hare](../screens/hare/09-hare.jpg) · [Trail lights](../screens/ww1/25-b-grove.jpg) · [Four-player route log](../screens/ww1/run.txt) · [Solo log](../screens/ww1/solo.txt)
 
-## Remaining issues and judgment calls
+## Original rehearsal issues and judgment calls
 
 The rehearsal found Wren standing over the hare. A separate patch moves her onto the far shoulder. The camera can still catch a pine or a player in a crowded scene. All four shrine visits and 18 defeats were logged. Nine respawns in the long rehearsal warrant a human difficulty check, especially on the ridge. [Event counts](../screens/fam2/events.txt)
 
