@@ -13,7 +13,9 @@ static func task(t: Dictionary,p: Vector3,actor: String) -> String:
 	if int(t.get("chapter",0))<4:
 		return ""
 	var flat := Vector2(p.x,p.z)
-	if flat.length()<=5.8 and not t.get("blades",{}).has(actor):
+	var handover := int(t.chapter)==4 and int(t.step)==0
+	var in_reach := flat.length()<=5.8 if handover else flat.distance_to(post(t))<2.7
+	if in_reach and not t.get("blades",{}).has(actor):
 		return "lesson-gift"
 	if int(t.chapter)==4 and int(t.step)==1 and not t.has("guide_at") and flat.distance_to(MARKER)<3:
 		return "lesson-prints"
