@@ -8,6 +8,7 @@ const FoeGlow = preload("res://world/foe_glow.gdshader")
 static var P: Dictionary = Data.rules.presentation
 static var TELL: Dictionary = Data.rules.foes.tell
 
+var _oak: Array[Node3D] = []
 var critter_id: String
 var species: String
 var state := "idle"
@@ -86,7 +87,10 @@ func configure(animal: String) -> void:
 		return
 	var original := load(variant_path) as PackedScene if ResourceLoader.exists(variant_path,"PackedScene") else null
 	if original:
-		var body := Meshy.fit(original,_profile.height)
+		var body := original.instantiate() as Node3D if species=="old_stump" else Meshy.fit(original,_profile.height)
+		if species=="old_stump":
+			for part in ["Heartwood","ReachLeft","ReachRight"]:
+				_oak.append(body.find_child(part,true,false) as Node3D)
 		_visual.add_child(body)
 		_model_mount = body
 		for node in body.find_children("*","AnimationPlayer",true,false):
@@ -106,7 +110,7 @@ func configure(animal: String) -> void:
 		_glow = ShaderMaterial.new()
 		_glow.shader = FoeGlow
 		_glow.set_shader_parameter("rim_power",TELL.rim_power)
-		if species == "mossback":
+		if species in ["mossback","old_stump"]:
 			_make_slam_ring()
 	_bar = Sprite3D.new()
 	_bar.pixel_size = P.bar_pixel_size
@@ -312,7 +316,7 @@ func _process(delta: float) -> void:
 		_ground_model()
 		_draw_death()
 		return
-	var opacity := clampf((float(P.bar_seconds)-(_clock-_last_hit))/float(P.bar_fade_seconds),0,1)
+	var opacity := 0.0 if species=="old_stump" else clampf((float(P.bar_seconds)-(_clock-_last_hit))/float(P.bar_fade_seconds),0,1)
 	_bar.visible = opacity > 0
 	_bar.modulate.a = opacity
 	var running := state in ["flee","chase"]
@@ -365,6 +369,8 @@ func _process(delta: float) -> void:
 	if _glow:
 		_draw_tell()
 	_hop(moving, running, reacting)
+	if not _oak.is_empty():
+		_oak_pose(false)
 
 ## Thornlings have no skeleton (Meshy bramble ball): bounce while moving,
 ## squash on landing and when hit, spin through a red attack. All numbers in
@@ -513,9 +519,50 @@ func _draw_death() -> void:
 	elif not _animation or not _animation.has_animation(&"Die"):
 		_visual.rotation.z = deg_to_rad(P.corpse_roll_degrees)*fall
 		_visual.position.y = float(_profile.size[0])*float(P.corpse_lift)*fall
+	if not _oak.is_empty():
+		_oak_pose(true)
 	var fade_start: float = decay.fall_seconds+decay.rest_seconds
 	if age >= fade_start:
 		var alpha := clampf(1.0-(age-fade_start)/float(decay.fade_seconds),0,1)
 		for material in _materials:
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			material.albedo_color.a = alpha
+
+# Separate pivots in the oak keep the buttress roots fixed to the ground.
+func _oak_pose(dead: bool) -> void:
+	var age := _clock-_state_at
+	var phase := clampf((_clock-_phase_at)/maxf(.01,_phase_duration),0,1)
+	var pose := 0.0
+	if attack_phase=="windup":
+		pose = smoothstep(0,1,phase)
+	elif attack_phase=="active":
+		pose = 1.0-smoothstep(0,_impact,phase)*1.65
+	elif attack_phase=="recover":
+		pose = -.65*(1.0-smoothstep(0,.58,phase))
+	var fallen := smoothstep(.13,1.95,age) if dead else 0.0
+	var stunned := 0.0
+	if not dead and _stagger>1.0:
+		var left := _stagger-(_clock-_last_hit)
+		stunned = smoothstep(0,.42,left)*smoothstep(0,.32,_clock-_last_hit)
+	var breath := .025*sin(_clock*(2.5 if health<240 else 1.45))*(1.0-fallen)
+	var quake := attack_id=="stump_quake"
+	_visual.position = Vector3.ZERO
+	_visual.scale = Vector3.ONE
+	_visual.rotation = Vector3.ZERO
+	_oak[0].rotation.x = breath - pose*.13 + stunned*.235 - fallen*.91
+	_oak[0].rotation.z = fallen*.45
+	_oak[0].position.y = .38 - .33*stunned - 1.27*fallen
+	for i in 2:
+		var arm: Node3D = _oak[i+1]
+		var side := -1.0 if i==0 else 1.0
+		var lift := pose if quake or i==0 else pose*.25
+		arm.rotation.z = side*(lift*1.02+.12+breath-.48*stunned-.86*fallen)
+		arm.rotation.x = -.48*lift+stunned*.36
+		arm.rotation.y = side*(pose*.81 if not quake else -.18)
+		arm.position.y = 2.12-.39*stunned-1.56*fallen
+	if quake and attack_phase=="windup":
+		_slam_ring.visible = true
+		_draw_slam_ring(.36+.62*phase)
+
+func is_reeling() -> bool:
+	return _stagger>1 and _clock<_last_hit+_stagger

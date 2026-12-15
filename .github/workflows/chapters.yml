@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   review:
-    if: github.repository == 'nhazelett/hazelett-village' && github.head_ref == 'codex/ww1-pack-balance'
+    if: github.repository == 'nhazelett/hazelett-village' && github.head_ref == 'codex/ww2-old-stump'
+    strategy:
+      fail-fast: false
+      matrix:
+        seats: [1,4]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -33,7 +37,8 @@ jobs:
           export FRAMES="$PROOF"
           mkdir -p "$FRAMES"
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          xvfb-run -a -s "-screen 0 1280x720x24" python3 -u tools/fam2_trial.py 2>&1 | tee proof/run.log
+          if [ "${{ matrix.seats }}" = "1" ]; then export SOLO=1; fi
+          xvfb-run -a -s "-screen 0 1280x720x24" python3 -u tools/stump_trial.py 2>&1 | tee proof/run.log
           mkdir -p "$RUNNER_TEMP/reel"
           python3 - <<'PY'
           import os, pathlib
@@ -45,6 +50,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pack-balance-proof
+          name: stump-proof-${{ matrix.seats }}
           path: proof/
           retention-days: 21

@@ -1,0 +1,35 @@
+01-front 5 0 0 0 0 0
+02-side 5 0 0 0 0 0
+Oak 2.93 434.0
+Oak 5.46 388.0
+Oak 7.99 342.0
+Oak 10.41 306.0
+Oak 12.94 260.0
+Oak 15.47 214.0
+04-split 5 0 0 0 0 0
+Oak 18.62 168.0
+Oak 21.15 132.0
+Oak 23.77 86.0
+Oak 26.3 40.0
+Oak 28.83 0
+06-fallen 5 0 0 0 0 0
+PASS rooted fight, save, restart and preview replay 1
+
+player_hit 7
+player_respawned 0
+stump_preview_defeated 1
+boss_defeated 0
+["stump_preview", {"enabled": true}]
+["foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "parried", "targets": {}, "sector": 271}]
+["foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "interrupted", "targets": {}, "sector": 271}]
+["stump_preview_defeated", {"debug": true, "party": 1}]
+["stump_preview", {"enabled": false}]
+["stump_preview", {"enabled": true}]
+["stump_preview", {"enabled": false}]

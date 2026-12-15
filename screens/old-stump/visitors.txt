@@ -1,0 +1,11 @@
+All four landed at 449.811320754717
+08-guests 5.0 0.0 0 0 0 0
+PASS wounded save and reopen, 4 to 8 to 4, host disabled preview 449.811320754717
+
+player_hit 22
+player_respawned 0
+stump_preview_defeated 0
+boss_defeated 0
+["stump_preview", {"enabled": true}]
+["foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "missed", "targets": {}, "sector": 271}]
+["stump_preview", {"enabled": false}]

@@ -47,7 +47,7 @@ static func pick(candidates: Array, from: Vector3, view_yaw: float, skip: Node3D
 
 
 func locked() -> bool:
-	return alive(target)
+	return is_instance_valid(target) and alive(target)
 
 
 func toggle(tree: SceneTree, from: Vector3, view_yaw: float, now: float) -> void:

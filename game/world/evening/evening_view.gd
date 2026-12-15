@@ -44,6 +44,7 @@ var tracker := PanelContainer.new()
 var title := Label.new()
 var objective := Label.new()
 var tally := Label.new()
+var oak_bar := ProgressBar.new()
 var prompt := Label.new()
 var board_panel := PanelContainer.new()
 var board_text := Label.new()
@@ -186,6 +187,15 @@ func _make_hud() -> void:
 	objective.custom_minimum_size.x = 294
 	tally.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tally.modulate = Color("#c5d6af")
+	oak_bar.show_percentage = false
+	oak_bar.custom_minimum_size.y = 9
+	oak_bar.hide()
+	v.add_child(oak_bar)
+	for layer in ["background","fill"]:
+		var ink := StyleBoxFlat.new()
+		ink.bg_color = Color("bd653a" if layer=="fill" else "362621")
+		ink.set_corner_radius_all(4)
+		oak_bar.add_theme_stylebox_override(layer,ink)
 	var list := _box(board_panel,Vector2(25,130))
 	list.add_child(board_text)
 	board_panel.hide()
@@ -721,6 +731,7 @@ func _process(delta: float) -> void:
 			title.text = "A place to call your own"
 			objective.text = "Walk to a gold flag on the homestead ring. Press E to claim your plot."
 			tally.text = ""
+	oak_bar.hide()
 	if int(state.town.get("chapter",0))>=5 and NetTransport.Opening.Areas.inside(body.position):
 		var area = NetTransport.Opening.Areas
 		var flat := Vector2(body.position.x,body.position.z)
@@ -739,6 +750,20 @@ func _process(delta: float) -> void:
 		if nearest==4:
 			objective.text = "Keep the glowing mushrooms on your right to go home."
 		tally.text = ""
+		var oak = NetTransport.critters.views.get("whisperwood-stump")
+		if is_instance_valid(oak) and oak.position.distance_to(body.position)<15.0:
+			title.text = "The Old Stump"
+			objective.text = "Gold sweep · parry    Red ring · dodge"
+			if oak.health<=0:
+				objective.text = "The grove is quiet. Follow the mushrooms home."
+			elif oak.health<oak._profile.health:
+				oak_bar.max_value = oak._profile.health
+				oak_bar.value = oak.health
+				oak_bar.show()
+				if oak.is_reeling():
+					objective.text = "The heartwood is exposed. Strike now!"
+				elif oak.health<=oak_bar.max_value*.5:
+					objective.text = "Watch for a red ring after every sweep."
 	if Days.active(state.town):
 		var day := int(state.town.chapter)
 		var step := int(state.town.step)

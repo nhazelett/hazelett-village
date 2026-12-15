@@ -239,7 +239,7 @@ func _foe_chase(delta: float, now: float, toward: Vector3, tokens: Tokens, advan
 	var next: String = pattern.back() if (_next_attack+1)%int(profile.heavy_every) == 0 else pattern.front()
 	var spec: Dictionary = Data.rules.attacks[next]
 	var lunge := Feel.number(next,"lunge",spec.get("lunge",0.0))
-	var reach := Feel.number(next,"radius",spec.get("reach",0.0))+lunge
+	var reach := Feel.number(next,"radius",spec.get("radius",spec.get("reach",0.0)))+lunge
 	if toward.length() > reach:
 		_travel(delta,toward,profile.run,advance)
 	elif tokens.acquire(target,id):

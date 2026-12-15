@@ -75,6 +75,9 @@ func _process(_delta: float) -> void:
 			var brain = NetTransport.critters.brains[id]
 			if brain.zone.begins_with("whisperwood") and brain.health>0:
 				status.foes[id] = [brain.health,brain.position.x,brain.position.z]
+	var oak = NetTransport.critters.views.get("whisperwood-stump")
+	status["oak"] = oak.health if is_instance_valid(oak) else -1
+	status["preview"] = town.get("stump_preview",false)
 	write("state",status)
 	var path := folder.path_join("command.json")
 	if not FileAccess.file_exists(path):
@@ -102,6 +105,16 @@ func _process(_delta: float) -> void:
 				last = stamp
 			samples.sort()
 			print("FRAME_MS ",cmd.place," median ",samples[30]," p95 ",samples[56])
+		"practice_save":
+			if seat==1 and NetTransport._bodies.size()==1:
+				NetTransport._capture(body)
+				NetTransport.critters.capture()
+				assert(NetTransport._world.save("practice start"))
+				var file := FileAccess.open(folder.path_join("practice-"+str(seen)+".json"),FileAccess.WRITE)
+				file.store_string(FileAccess.get_file_as_string("user://worlds/hazelett/world.json"))
+				file.close()
+		"oak":
+			NetTransport.critters.preview_stump()
 		"recover":
 			for peer: int in NetTransport._bodies:
 				if NetTransport.combat.is_down(peer):
@@ -113,7 +126,7 @@ func _process(_delta: float) -> void:
 			var target = NetTransport.critters.brains[cmd.id]
 			var index := 0
 			for peer: int in NetTransport._bodies:
-				var p := Vector2(target.position.x,target.position.z)+Vector2(0,2.1 if target.species=="mossback" else 1.37).rotated(index*TAU/NetTransport._bodies.size())
+				var p := Vector2(target.position.x,target.position.z)+Vector2(0,1.86 if target.species=="old_stump" else (2.1 if target.species=="mossback" else 1.37)).rotated(index*TAU/NetTransport._bodies.size())
 				index += 1
 				jump(peer,Town.ground(p)+Vector3.UP*.95)
 			await get_tree().create_timer(.3).timeout
@@ -318,7 +331,7 @@ var mark := ""
 var hint := ""
 
 func frame() -> void:
-	if Time.get_ticks_msec()-last_frame<190:
+	if Time.get_ticks_msec()-last_frame<190 and not FileAccess.file_exists(folder.path_join("full-rate")):
 		return
 	last_frame = Time.get_ticks_msec()
 	var path := folder.path_join("record")

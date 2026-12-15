@@ -4,6 +4,8 @@ signal sword_contact(peer: int, target: Node3D, light: int)
 signal testing_notice(message: String, seconds: float)
 signal foe_phase_changed(id: String, attack: String, phase: String, target: int, glow: String)
 
+const Stump = preload("res://world/old_stump.gd")
+var _stump_mode := ""
 const Sword = preload("res://world/sword_play.gd")
 const Data = preload("res://world/critter_data.gd")
 const Brain = preload("res://world/critter_brain.gd")
@@ -48,6 +50,7 @@ func bind_map(players: Node3D) -> void:
 	players.get_parent().add_child(_root)
 
 func reset() -> void:
+	_stump_mode = ""
 	world = null
 	_now = 0.0
 	_send_at = 0.0
@@ -125,6 +128,58 @@ func start(save, zones: Array) -> void:
 			if extra.health<=0:
 				extra.enter("dead",_now-_decay_seconds())
 
+	sync_stump()
+
+func sync_stump() -> void:
+	var town: Dictionary = world.evening.data.town
+	var mode := Stump.mode(town,Preferences.testing_enabled())
+	if mode==_stump_mode:
+		return
+	_stump_mode = mode
+	if brains.has(Stump.ID):
+		tokens.release(brains[Stump.ID].target,Stump.ID)
+		brains.erase(Stump.ID)
+		_sent_poses.erase(Stump.ID)
+	if mode.is_empty():
+		world.critters.erase(Stump.ID)
+		return
+	var at := _ground(Vector3(Stump.SITE.x,0,Stump.SITE.y))
+	var boss := _new_brain(Stump.ID,Stump.KEY,mode,at) as Stump
+	boss.yaw = 0.0
+	var row: Dictionary = world.critters.get(Stump.ID,{})
+	if row.get("zone")!=mode or row.get("species")!=Stump.KEY:
+		return
+	boss.health = row.health
+	boss.party = clampi(int(row.get("party",0)),0,8)
+	if boss.health<=0:
+		boss.enter("dead",_now-_decay_seconds())
+
+func preview_stump() -> void:
+	if not world or net.state!=net.State.HOST or not Preferences.testing_enabled():
+		return
+	var town: Dictionary = world.evening.data.town
+	if int(town.get("chapter",0))>=8:
+		return
+	town.stump_preview = not town.get("stump_preview",false)
+	sync_stump()
+	capture()
+	world.events.append(net._bodies[SERVER].stable_id,"stump_preview",Stump.KEY,Data.coords(_player_center(SERVER)),{"enabled":town.stump_preview})
+	world.save("stump preview")
+	net._publish_evening()
+	_publish()
+	_send_testing_notice(SERVER,"Old Stump at the lantern shrine" if town.stump_preview else "Old Stump preview off")
+
+func _stump_down(body: Brain,actor: String,where: Array) -> void:
+	var preview := body.zone=="preview"
+	var town: Dictionary = world.evening.data.town
+	if not preview:
+		town.stump_felled = true
+	world.events.append(actor,"stump_preview_defeated" if preview else "boss_defeated",Stump.KEY,where,{"debug":preview,"party":body.party})
+	capture()
+	world.save("old stump")
+	if not preview:
+		net._publish_evening()
+
 static func company_id(zone: String, index: int) -> String:
 	return "%s-company-%d"%[zone,index]
 
@@ -163,7 +218,7 @@ func _company(count: int) -> void:
 					break
 
 func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain:
-	var body := Brain.new(id,species,zone,at)
+	var body: Brain = Stump.new(id,species,zone,at) if species==Stump.KEY else Brain.new(id,species,zone,at)
 	if body.profile.get("foe",false):
 		body.report_attack = _report_foe_attack
 		# Authored placement and reload can run before a combat session is bound,
@@ -342,6 +397,8 @@ func _physics_process(_delta: float) -> void:
 	if not world or net.state != net.State.HOST:
 		return
 	_now = world.gathering.play_seconds
+	if _stump_mode!="story" or int(world.evening.data.town.get("chapter",0))<8:
+		sync_stump()
 	_track_woods()
 	var ticks: Dictionary = Data.rules.ticks
 	for id: String in _spawn_waits.keys():
@@ -374,7 +431,9 @@ func _physics_process(_delta: float) -> void:
 		var delta := minf(_now-body.last_tick,interval)
 		body.last_tick = _now
 		var phase := body.attack_phase
-		if _resident(body):
+		if body is Stump:
+			body.tick(delta,_now,woods_inside,tokens,_advance,net.apply_hit)
+		elif _resident(body):
 			if body.target!=0 or body.state=="return" or Brain.nearest(body.position,woods_inside,ticks.sleep_range)!=0:
 				_tick_resident(body,delta,woods_people if body.target!=0 else woods_inside)
 		elif near == 0 and Brain.nearest(body.position,people,ticks.sleep_range) == 0:
@@ -391,7 +450,7 @@ func _physics_process(_delta: float) -> void:
 		phase_changed = phase_changed or phase != body.attack_phase
 	# C4b: foes whose strike was parried reel back now (after their tick).
 	for id: String in net.combat.take_parried():
-		stagger_critter(id,Sword.number("parry_stagger",1.4))
+		stagger_critter(id,Sword.number("parry_stagger",1.4),true)
 	if phase_changed or _now >= _send_at:
 		if _now >= _send_at:
 			_send_at = _now+float(ticks.snapshot_seconds)
@@ -405,7 +464,7 @@ func _visible(body: Brain) -> bool:
 	return body.health > 0 or _now-body.since < _decay_seconds()
 
 func _update_dead(body: Brain) -> void:
-	if _visible(body):
+	if body is Stump or _visible(body):
 		return
 	if body.zone.is_empty():
 		brains.erase(body.id)
@@ -432,6 +491,8 @@ func damage(id: String, amount: float, peer: int, kind: String, light := 0) -> b
 	var body := brains[id]
 	if body.health <= 0 or net.combat.is_down(peer) or not is_finite(amount) or amount <= 0 or kind not in ["light","heavy"]:
 		return false
+	if body is Stump:
+		body.count_party(_player_positions())
 	body.hurt(amount,peer,_player_feet(peer),kind == "heavy",_now,tokens)
 	var actor: String = net._bodies[peer].stable_id
 	var location := Data.coords(body.position)
@@ -443,6 +504,10 @@ func damage(id: String, amount: float, peer: int, kind: String, light := 0) -> b
 	if body.health <= 0:
 		var wait: Array = W.respawn_seconds if _resident(body) else Data.rules.death.respawn_seconds
 		body.respawn_at = _now+_rng.randf_range(wait[0],wait[1])
+		if body is Stump:
+			_stump_down(body,actor,location)
+			_publish()
+			return true
 		var loot_id := ""
 		var loot: Array = net.registry.critter_loot_tables.get(body.species,Data.loot.get(body.species,[]))
 		if not loot.is_empty():
@@ -460,10 +525,12 @@ func damage(id: String, amount: float, peer: int, kind: String, light := 0) -> b
 func parry_window(id: String) -> bool:
 	return world != null and brains.has(id) and brains[id].parry_window(world.gathering.play_seconds)
 
-func stagger_critter(id: String, seconds: float) -> bool:
+func stagger_critter(id: String, seconds: float, parried := false) -> bool:
 	if not world or not brains.has(id) or brains[id].health <= 0.0 or not is_finite(seconds) or seconds <= 0.0:
 		return false
 	_now = world.gathering.play_seconds
+	if brains[id] is Stump and not parried:
+		return false
 	brains[id].stagger(seconds,_now,tokens)
 	_publish()
 	return true

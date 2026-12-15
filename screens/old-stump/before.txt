@@ -1,0 +1,19 @@
+[0m[4m
+res://tests/test_old_stump.gd
+[0m- test_disabling_preview_while_locked_releases_the_view
+[31m    [Failed]:  [0mUnexpected Errors:
+    [1] <engine-2>Invalid type in function 'alive' in base 'GDScript'. The Object-derived class of argument 1 (previously freed) is not a subclass of the expected argument class.
+          at line -1
+
+Totals
+------
+Scripts               1
+Tests                 4
+Passing Tests         3
+Failing Tests         1
+Asserts           45/46
+Time              0.395s
+
+
+[31m---- 1 failing tests ----
+[0m
