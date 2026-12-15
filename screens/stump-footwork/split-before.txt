@@ -1,0 +1,19 @@
+[0m[4m
+res://tests/test_old_stump.gd
+[0m- test_half_health_interrupt_does_not_credit_a_parry
+[31m    [Failed]:  [0mARRAY(["parried"]) != ARRAY(["interrupted"]).
+    ["parried"] != ["interrupted"]  1 of 1 indexes do not match.
+          at line 138
+
+Totals
+------
+Scripts               1
+Tests                 7
+Passing Tests         6
+Failing Tests         1
+Asserts           66/67
+Time              0.413s
+
+
+[31m---- 1 failing tests ----
+[0m

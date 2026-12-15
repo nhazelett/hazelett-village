@@ -1,0 +1,17 @@
+Four views after pursuit [[-218.0, -77.7040863037109], [-218.0, -77.7040863037109], [-218.0, -77.7040863037109], [-218.0, -77.7040863037109]]
+All four landed at 449.811320754717
+Eight views back at home [[-218.0, -79.9218139648438], [-218.0, -79.9218139648438], [-218.0, -79.9218139648438], [-218.0, -79.9218139648438], [-218.0, -79.9218139648438], [-218.0, -79.9218139648438], [-218.0, -79.9218139648438], [-218.0, -79.9218139648438]]
+08-guests 5.0 0.0 0 0 0 0
+PASS wounded save and reopen, 4 to 8 to 4, host disabled preview 449.811320754717
+
+player_hit 32
+player_parried 0
+player_dodged 0
+player_downed 1
+player_respawned 0
+stump_preview_defeated 0
+boss_defeated 0
+["2026-12-15T19:24:16.337Z", "stump_preview", {"enabled": true}]
+["2026-12-15T19:24:19.216Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-4": "hit"}, "sector": 271}]
+["2026-12-15T19:24:21.150Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-2": "hit"}, "sector": 271}]
+["2026-12-15T19:25:02.510Z", "stump_preview", {"enabled": false}]

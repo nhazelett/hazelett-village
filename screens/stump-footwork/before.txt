@@ -1,0 +1,32 @@
+res://tests/test_old_stump.gd
+[0m- test_pursuit_stops_for_the_tell_and_cannot_leave_the_clearing
+[31m    [Failed]:  [0m[0.0] expected to be > than [2.0]:
+          at line 85
+[31m    [Failed]:  [0m[""] expected to equal ["stump_sweep"]:
+          at line 86
+[31m    [Failed]:  [0m[10.0] expected to be < than [0.9]:
+          at line 87
+[31m    [Failed]:  [0m[1.5707963267949] expected to equal [0.0]:
+          at line 93
+- test_gold_rewards_each_parry_and_red_stays_planted_until_impact
+[31m    [Failed]:  [0m
+          at line 118
+[31m    [Failed]:  [0m[3.5] expected to be >= than [6.4]:
+          at line 119
+[31m    [Failed]:  [0m["stump_sweep"] expected to equal ["stump_quake"]:
+          at line 121
+[31m    [Failed]:  [0m[0.0] expected to be < than [-0.6]:
+          at line 129
+
+Totals
+------
+Scripts               1
+Tests                 6
+Passing Tests         4
+Failing Tests         2
+Asserts           57/65
+Time              0.388s
+
+
+[31m---- 2 failing tests ----
+[0m

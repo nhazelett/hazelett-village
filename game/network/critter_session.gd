@@ -150,6 +150,10 @@ func sync_stump() -> void:
 	if row.get("zone")!=mode or row.get("species")!=Stump.KEY:
 		return
 	boss.health = row.health
+	var feet := _ground(Data.point(row.at))
+	if Brain.flat(feet-at).length()<=Stump.TERRITORY:
+		boss.position = feet
+		boss.yaw = row.yaw
 	boss.party = clampi(int(row.get("party",0)),0,8)
 	if boss.health<=0:
 		boss.enter("dead",_now-_decay_seconds())

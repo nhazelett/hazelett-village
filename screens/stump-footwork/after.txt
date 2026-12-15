@@ -1,0 +1,26 @@
+* test_rooted_sweep_break_and_quake
+* test_disabling_preview_while_locked_releases_the_view
+* test_pursuit_stops_for_the_tell_and_cannot_leave_the_clearing
+* test_gold_rewards_each_parry_and_red_stays_planted_until_impact
+* test_half_health_interrupt_does_not_credit_a_parry
+* test_trunk_stops_inward_travel_but_keeps_the_escape_direction
+[1m8/8 passed.
+[0m
+
+
+
+[33m==============================================
+[0m[33m= Run Summary
+[0m[33m==============================================
+[0m
+Totals
+------
+Scripts               1
+Tests                 8
+Passing Tests         8
+Asserts              70
+Time              0.406s
+
+
+[32m---- All tests passed! ----
+[0m

@@ -217,6 +217,8 @@ func _physics_process(delta: float) -> void:
 		if _dodge_left <= 0.0:
 			_dodge_ready = _clock + float(Feel.get_value(String(dodging), "cooldown"))
 			dodging = &""
+	if lock.locked() and lock.target.get("species")=="old_stump":
+		velocity = LockOn.clear_trunk(velocity,lock.target.global_position-global_position,delta)
 	if controls_enabled and is_on_floor() and Input.is_action_just_pressed("jump") and not in_combat and dodging == &"":
 		velocity.y = Movement.JUMP
 		performed.emit("jump")

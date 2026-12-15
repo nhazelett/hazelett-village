@@ -13,7 +13,8 @@ def check():
     send('party',xy=[-241,39])
     send('stone')
     if len(party)==1:send('practice_save')
-    send('party',xy=[-218,-72],radius=.15)
+    # Keep the party outside the previous camp's notice before the first swing.
+    send('party',xy=[-218,-87.5] if len(party)>1 else [-218,-72],radius=.15)
     if len(party)>1:
         send('oak',[2])
         expect(oak=-1)
@@ -57,6 +58,6 @@ def check():
     expect(oak=-1)
     for log in out.glob("player-*.log"):
         assert not any(line.startswith(("ERROR:","SCRIPT ERROR:")) for line in log.read_text(errors="replace").splitlines()), log.name
-    print('PASS rooted fight, save, restart and preview replay',len(party),flush=True)
+    print('PASS mobile fight, save, restart and preview replay',len(party),flush=True)
     g.stop()
 if __name__=='__main__':execute(check)

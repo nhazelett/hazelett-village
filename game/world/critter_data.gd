@@ -9,7 +9,7 @@ static var variants: Dictionary = JSON.parse_string(FileAccess.get_file_as_strin
 
 static func model_path(species: String, id: String) -> String:
 	if species=="old_stump":
-		return "res://art/ashgrove/old_stump.glb"
+		return "res://art/meshy/creatures/old_stump.glb"
 	var looks: Array = variants.get(species, [])
 	if looks.is_empty():
 		return "res://art/meshy/animals/%s.glb" % rules.species[species].animal

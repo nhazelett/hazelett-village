@@ -1,0 +1,22 @@
+01-front 5 0 0 0 0 0
+02-side 5 0 0 0 0 0
+DUEL defend=false down=true health=0.0 boss=34.0 closest=1.91038513183594 walk=3.1015145778656 ms=23030
+
+player_hit 9
+player_parried 0
+player_dodged 0
+player_downed 1
+player_respawned 0
+stump_preview_defeated 0
+boss_defeated 0
+["2026-12-15T19:28:04.722Z", "stump_preview", {"enabled": true}]
+["2026-12-15T19:28:08.400Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:28:10.334Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:28:12.568Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:28:14.868Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:28:16.569Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "interrupted", "targets": {}, "sector": 250}]
+["2026-12-15T19:28:21.067Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:28:23.367Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["2026-12-15T19:28:25.601Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["2026-12-15T19:28:27.901Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["2026-12-15T19:28:30.139Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]

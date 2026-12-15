@@ -123,3 +123,12 @@ func update(tree: SceneTree, from: Vector3, view_yaw: float, sprinting_away: boo
 func facing_yaw(from: Vector3) -> float:
 	var away := target.global_position - from
 	return atan2(-away.x, -away.z)
+
+
+## Limit only the inward component so a counter cannot carry the player
+## through the Stump. Preserve sidesteps, retreat and vertical motion.
+static func clear_trunk(speed: Vector3, toward: Vector3, delta: float) -> Vector3:
+	toward.y = 0.0
+	var axis := toward.normalized()
+	var allowed := maxf(0.0,toward.length()-1.82)/maxf(delta,.0001)
+	return speed-axis*maxf(0.0,speed.dot(axis)-allowed)

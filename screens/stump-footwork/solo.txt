@@ -1,0 +1,54 @@
+01-front 5 0 0 0 0 0
+02-side 5 0 0 0 0 0
+Oak 2.54 434.0
+Oak 5.17 388.0
+Oak 7.71 352.0
+Oak 10.23 328.0
+Oak 12.77 296.0
+Respawn
+Oak 19.46 250.0
+Oak 22.0 226.0
+04-split 5 0 0 0 0 0
+Oak 25.54 194.0
+Oak 28.01 174.0
+Respawn
+Oak 34.68 142.0
+Oak 37.3 96.0
+Oak 39.83 82.0
+Oak 42.38 36.0
+Oak 44.82 10.0
+Oak 47.85 10.0
+Respawn
+Oak 54.53 0
+06-fallen 5 0 0 0 0 0
+PASS mobile fight, save, restart and preview replay 1
+
+player_hit 21
+player_parried 0
+player_dodged 0
+player_downed 3
+player_respawned 3
+stump_preview_defeated 1
+boss_defeated 0
+["2026-12-15T19:25:40.031Z", "stump_preview", {"enabled": true}]
+["2026-12-15T19:25:43.714Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["2026-12-15T19:25:45.612Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["2026-12-15T19:25:47.834Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["2026-12-15T19:25:50.210Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:25:52.179Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:25:54.435Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:00.915Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:02.658Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "interrupted", "targets": {}, "sector": 250}]
+["2026-12-15T19:26:07.148Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:09.461Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:16.156Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 271}]
+["2026-12-15T19:26:18.493Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:20.722Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:23.032Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:25.326Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:28.047Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-1": "hit"}, "sector": 250}]
+["2026-12-15T19:26:35.186Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "interrupted", "targets": {}, "sector": 250}]
+["2026-12-15T19:26:35.186Z", "stump_preview_defeated", {"debug": true, "party": 1}]
+["2026-12-15T19:26:49.734Z", "stump_preview", {"enabled": false}]
+["2026-12-15T19:26:49.836Z", "stump_preview", {"enabled": true}]
+["2026-12-15T19:26:50.134Z", "stump_preview", {"enabled": false}]

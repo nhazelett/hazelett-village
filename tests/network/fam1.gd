@@ -77,6 +77,8 @@ func _process(_delta: float) -> void:
 				status.foes[id] = [brain.health,brain.position.x,brain.position.z]
 	var oak = NetTransport.critters.views.get("whisperwood-stump")
 	status["oak"] = oak.health if is_instance_valid(oak) else -1
+	if is_instance_valid(oak):
+		status["oak_at"] = [oak.position.x,oak.position.z]
 	status["preview"] = town.get("stump_preview",false)
 	write("state",status)
 	var path := folder.path_join("command.json")
@@ -122,7 +124,11 @@ func _process(_delta: float) -> void:
 			await get_tree().create_timer(4).timeout
 		"stone":
 			NetTransport.combat._light(1,"wood_gate")
+		"duel_stump":
+			await duel_stump(body,cmd.defend)
 		"close":
+			if cmd.id=="whisperwood-stump":
+				body.orbit.pitch = -.24
 			var target = NetTransport.critters.brains[cmd.id]
 			var index := 0
 			for peer: int in NetTransport._bodies:
@@ -384,3 +390,51 @@ func duel(body, species: String) -> void:
 		print("FAM swing ",mob.id," ",start," -> ",mob.health," control ",body.controls_enabled)
 	battle = {"species":species,"zone":mob.zone,"before":start,"after":mob.health,"hits":body.gear.hits.sword}
 	body.lock.release()
+
+# One approach on foot. Only normal local inputs after staging at six metres.
+# Use the client warning and its local animation clock, never the host's strike.
+func duel_stump(body, defend: bool) -> void:
+	var view = NetTransport.critters.views["whisperwood-stump"]
+	body.lock.set_target(view)
+	body.orbit.yaw = body.lock.facing_yaw(body.position)
+	var start := Time.get_ticks_msec()
+	var next := 0
+	var handled := -INF
+	var pressed := ""
+	var closest := INF
+	var furthest := 0.0
+	var origin: Vector3 = view.position
+	while is_instance_valid(view) and view.health>0 and not body.downed and Time.get_ticks_msec()-start<95000:
+		await get_tree().process_frame
+		body.orbit.pitch = -.25
+		if pressed!="":
+			Input.action_release(pressed)
+			pressed = ""
+		if not is_instance_valid(view) or view.health<=0 or body.downed:
+			break
+		furthest = maxf(furthest,origin.distance_to(view.position))
+		var gap := Vector2(body.position.x-view.position.x,body.position.z-view.position.z).length()
+		closest = minf(closest,gap)
+		var active: bool = view.attack_phase=="active"
+		var warning: bool = view.attack_phase=="windup" or active
+		var now := Time.get_ticks_msec()
+		var age: float = view._clock-view._phase_at
+		var due: float = view._impact*view._phase_duration-age if active else view._phase_duration-age+.25
+		if gap>2.05 and not (defend and warning and due<.42):
+			Input.action_press("walk_forward")
+		else:
+			Input.action_release("walk_forward")
+		if defend and warning and due<.71:
+			if active and due<=.14 and due>0 and view._phase_at>handled+.5:
+				handled = view._phase_at
+				pressed = "block" if view.telegraph_kind=="gold" else "dodge"
+				next = now+400
+		elif gap<2.36 and now>=next:
+			pressed = "gather_click"
+			next = now+380
+		if not pressed.is_empty():
+			Input.action_press(pressed)
+	for key in ["walk_forward","block","dodge","gather_click"]:
+		Input.action_release(key)
+	body.lock.release()
+	print("DUEL defend=",defend," down=",body.downed," health=",NetTransport.combat.get_vitals(1).health," boss=",view.health if is_instance_valid(view) else 0," closest=",closest," walk=",furthest," ms=",Time.get_ticks_msec()-start)

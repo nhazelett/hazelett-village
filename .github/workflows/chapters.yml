@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   review:
-    if: github.repository == 'nhazelett/hazelett-village' && github.head_ref == 'codex/ww2-old-stump'
+    if: github.repository == 'nhazelett/hazelett-village' && (github.head_ref == 'codex/ww2-old-stump' || github.head_ref == 'codex/ww2-stump-footwork')
     strategy:
       fail-fast: false
       matrix:

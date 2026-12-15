@@ -1,5 +1,15 @@
 # Hazelett Village • Tuesday morning, December 15
 
+## Afternoon test with the walking Old Stump
+
+Open **C:/workspace/HVStory15/Combat16/Play-Mobile-Stump.cmd** on the test PC, or extract **Old-Stump-Meshy-Windows.zip** on another Windows PC. Close any running village first. This version uses Nick’s Meshy stump. The older test below still has the stationary tree.
+
+Walk forward and let him close the last few metres. Tap right mouse just before a gold sweep hits. While locked on, tap Shift as the red slam lands. Stepping outside the ring works too. Every parry leaves him open for a counter. At half health he bows for about three seconds. Watch for alternating attacks after he rises. The solo health pool, co-op scaling and damage per hit are unchanged.
+
+[Front](../screens/stump-footwork/01-front.jpg) · [Side](../screens/stump-footwork/02-side.jpg) · [Gold sweep](../screens/stump-footwork/gold.jpg) · [Red slam](../screens/stump-footwork/red.jpg) · [Opening](../screens/stump-footwork/opening.jpg)
+
+[Repeated clicks](../screens/stump-footwork/pressure.txt) and [defensive play](../screens/stump-footwork/defense.txt) use scripted inputs on foot. The [group](../screens/stump-footwork/party.txt) is moved back into range for each chain. The [restart](../screens/stump-footwork/visitors.txt) checks position and wounds. The original [solo rehearsal](../screens/stump-footwork/solo.txt) pulled a Mossback into the fight, so use the isolated runs to judge the boss. Some camera angles can still catch a branch and roots can overlap a player.
+
 ## Quick combat playtest
 
 On the test PC, open **C:/workspace/HVStory15/Combat15**. On a second PC extract **Combat-Playtest-Windows.zip** first. Close any local village. Each shortcut starts from a fresh copy of a separate day-five world with full health and a sword.

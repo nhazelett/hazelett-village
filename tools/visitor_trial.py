@@ -8,6 +8,12 @@ def check():
     send('next',party)
     send('oak')
     expect(preview=True,oak=480)
+    send('party',xy=[-218,-74],radius=.5)
+    time.sleep(1.9)
+    positions=[row["oak_at"] for row in expect().values()]
+    print("Four views after pursuit",positions,flush=True)
+    assert all(-78.5<z<-75 for x,z in positions)
+    assert max(z for x,z in positions)-min(z for x,z in positions)<.35
     send('close',id='whisperwood-stump')
     send('hit',party,id='whisperwood-stump',taps=2)
     send('party',xy=[-218,-70])
@@ -20,6 +26,10 @@ def check():
     expect(day=5,oak=hp,peers=4,preview=True)
     for i in range(5,9):g.launch(i)
     expect(day=5,peers=8,oak=hp,preview=True)
+    time.sleep(1)
+    positions=[row["oak_at"] for row in expect().values()]
+    print("Eight views back at home",positions,flush=True)
+    assert all(abs(x+218)<.2 and abs(z+80)<.2 for x,z in positions)
     snap('08-guests')
     send('quit',[5,6,7,8])
     expect(peers=4,oak=hp)

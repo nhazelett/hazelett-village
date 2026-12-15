@@ -1,0 +1,20 @@
+01-front 5 0 0 0 0 0
+02-side 5 0 0 0 0 0
+DUEL defend=true down=false health=100.0 boss=0.0 closest=1.82041168212891 walk=2.26577949523926 ms=20948
+
+player_hit 0
+player_parried 4
+player_dodged 3
+player_downed 0
+player_respawned 0
+stump_preview_defeated 1
+boss_defeated 0
+["2026-12-15T19:27:20.444Z", "stump_preview", {"enabled": true}]
+["2026-12-15T19:27:24.769Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "parried", "targets": {"local-1": "parried"}, "sector": 250}]
+["2026-12-15T19:27:27.379Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "parried", "targets": {"local-1": "parried"}, "sector": 250}]
+["2026-12-15T19:27:30.353Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "dodged", "targets": {"local-1": "dodged"}, "sector": 250}]
+["2026-12-15T19:27:32.652Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "parried", "targets": {"local-1": "parried"}, "sector": 250}]
+["2026-12-15T19:27:37.853Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "dodged", "targets": {"local-1": "dodged"}, "sector": 250}]
+["2026-12-15T19:27:40.154Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "parried", "targets": {"local-1": "parried"}, "sector": 271}]
+["2026-12-15T19:27:43.053Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "dodged", "targets": {"local-1": "dodged"}, "sector": 271}]
+["2026-12-15T19:27:43.854Z", "stump_preview_defeated", {"debug": true, "party": 1}]

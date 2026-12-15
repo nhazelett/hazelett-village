@@ -1,0 +1,35 @@
+01-front 5 0 0 0 0 0
+02-side 5 0 0 0 0 0
+Oak 2.66 410.57
+Oak 5.24 341.13
+Oak 7.82 279.25
+Oak 10.31 209.81
+04-split 5 0 0 0 0 0
+Oak 13.61 140.38
+Oak 16.18 86.04
+Oak 18.86 16.6
+Oak 21.47 0
+06-fallen 5 0 0 0 0 0
+PASS mobile fight, save, restart and preview replay 4
+
+player_hit 18
+player_parried 0
+player_dodged 0
+player_downed 0
+player_respawned 0
+stump_preview_defeated 1
+boss_defeated 0
+["2026-12-15T19:29:00.683Z", "stump_preview", {"enabled": true}]
+["2026-12-15T19:29:03.376Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-3": "hit"}, "sector": 271}]
+["2026-12-15T19:29:05.309Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-3": "hit"}, "sector": 271}]
+["2026-12-15T19:29:07.543Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit", "local-3": "hit", "local-2": "hit", "local-4": "hit"}, "sector": 271}]
+["2026-12-15T19:29:09.842Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-4": "hit"}, "sector": 271}]
+["2026-12-15T19:29:11.512Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "interrupted", "targets": {}, "sector": 271}]
+["2026-12-15T19:29:16.009Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit", "local-3": "hit", "local-2": "hit", "local-4": "hit"}, "sector": 271}]
+["2026-12-15T19:29:18.276Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "hit", "targets": {"local-4": "hit"}, "sector": 271}]
+["2026-12-15T19:29:20.476Z", "foe_attack", {"attack": "stump_quake", "kind": "heavy", "result": "hit", "targets": {"local-1": "hit", "local-3": "hit", "local-2": "hit", "local-4": "hit"}, "sector": 271}]
+["2026-12-15T19:29:22.110Z", "foe_attack", {"attack": "stump_sweep", "kind": "light", "result": "interrupted", "targets": {}, "sector": 271}]
+["2026-12-15T19:29:22.110Z", "stump_preview_defeated", {"debug": true, "party": 4}]
+["2026-12-15T19:29:46.616Z", "stump_preview", {"enabled": false}]
+["2026-12-15T19:29:46.779Z", "stump_preview", {"enabled": true}]
+["2026-12-15T19:29:47.042Z", "stump_preview", {"enabled": false}]
