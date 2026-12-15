@@ -8,7 +8,7 @@ var pip: Node3D
 var hare: Node3D
 var prints: Node3D
 var seen := {}
-var nameplate := Label3D.new()
+var nameplate: Label3D
 var started := false
 
 func build(t: Dictionary) -> void:
@@ -45,6 +45,7 @@ func build(t: Dictionary) -> void:
 			foot.scale.z = .57
 			foot.material_override = P.material("ffce7d",true)
 			P.cylinder(foot,Vector3(-.19,0,0),.05,.05,.045,"fff4b8")
+	nameplate = Label3D.new()
 	add_child(nameplate)
 	nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	nameplate.font_size = 33
