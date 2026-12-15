@@ -23,7 +23,7 @@ def launch(seat):
              "--","--dev",f"--instance={seat}"]
     with (proof/f"player-{seat}.log").open("a") as log:
         children[seat] = subprocess.Popen([os.environ.get("GODOT","godot"),*args],env=dict(os.environ,XDG_DATA_HOME=str(profile),APPDATA=str(profile),LOCALAPPDATA=str(profile)),stdout=log,stderr=subprocess.STDOUT)
-    expect([seat])
+    if seat==1 or not os.environ.get("GROUP_JOIN"):expect([seat])
 
 def expect(seats=None, **wanted):
     seats = seats or list(children)
@@ -48,7 +48,13 @@ def command(action,seats=None,**values):
     seats = seats or [1]
     tmp = proof/"command.tmp"
     tmp.write_text(json.dumps(dict(values,action=action,seats=seats,serial=serial)))
-    tmp.replace(proof/"command.json")
+    for attempt in range(100):
+        try:
+            tmp.replace(proof/"command.json")
+            break
+        except PermissionError:
+            if attempt==99:raise
+            time.sleep(.015)
     if action!="quit":
         return expect(seats,ready=serial)
     for seat in seats:

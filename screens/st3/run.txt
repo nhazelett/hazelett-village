@@ -1,0 +1,23 @@
+01-soot 3 0 0 0 0 0 bramble Tobin
+02-ruin-front 3 0 0 0 0 0 bramble
+02-ruin-side 3 0 0 0 0 0 bramble
+gather wood 17
+gather wood 30
+gather stone 16
+gather stone 32
+02-band-front 3 0 30 32 0 0
+02-band-side 3 0 30 32 0 0
+03-smithy-front 3 1 8 10 0 0
+03-smithy-side 3 1 8 10 0 0
+04-ore 3 2 8 10 11 0
+04-bellows-front 3 2 8 10 11 0
+04-bellows-side 3 2 8 10 11 0
+05-trio 3 3 8 10 11 22  Tobin
+06-night 3 3 8 10 11 22 baxter
+06-bass-front 3 3 8 10 11 22 baxter
+06-bass-side 3 3 8 10 11 22 baxter
+07-mail 3 3 8 10 11 22 baxter
+07-fire 3 3 8 10 11 22 baxter
+STORY PASS three still waiting 3
+08-morning 4 0 8 10 11 22 mayor
+PASS restart

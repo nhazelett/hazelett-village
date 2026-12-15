@@ -99,7 +99,7 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	for lot: Dictionary in Opening.lots(town):
 		if lot.id=="smith":
 			continue
-		if lot.id=="band_house" and town.get("band_frame",false):
+		if lot.id=="band_house" and (town.get("band_frame",false) or Opening.chapter(town)>=3):
 			continue
 		_border(Town.rect(lot.rect),false)
 		_sign(lot)

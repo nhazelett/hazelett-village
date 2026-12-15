@@ -63,16 +63,32 @@ func _process(_delta: float) -> void:
 		"hint":hint,"open":body.controls_enabled,"mayor":Work.ready(town,now) if int(town.chapter)==2 and int(town.step)==2 else false})
 	status.merge({"ore":NetTransport.gathering.stockpile.get("ore",0),"heat":town.get("heat",0),
 		"forge":town.get("smith_site",[]),"cost":town.get("forge_cost",0),"scene":game.evening_view.talk.who})
+	status.merge({"blades":town.get("blades",{}),"practice":town.get("practice",0),"track":town.get("track",0),
+		"guide":town.has("guide_at"),"rack":game.gear_rack.visible,"stone_lit":NetTransport.combat.lit.has("wood_gate")})
 	write("state",status)
 	var path := folder.path_join("command.json")
 	if not FileAccess.file_exists(path):
 		return
-	var cmd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var raw := FileAccess.get_file_as_string(path)
+	if raw.is_empty():
+		return
+	var cmd: Dictionary = JSON.parse_string(raw)
 	if int(cmd.serial)<=seen or not cmd.seats.any(func(value): return int(value)==seat):
 		return
 	busy = true
 	print("FAM command ",seat," ",cmd," ",status.phase," ",status.step)
 	match cmd.action:
+		"strike_post":
+			var at := NetTransport.Lesson.post(town)
+			jump(1,Town.ground(at+Vector2(0,1.58))+Vector3.UP*.95)
+			body.rotation.y = 0
+			body.orbit.yaw = 0
+			await get_tree().create_timer(.42).timeout
+			Input.action_press("gather_click")
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			Input.action_release("gather_click")
+			await get_tree().create_timer(1.1).timeout
 		"jump_day":
 			NetTransport.Days.shortcut(NetTransport,"jump",int(cmd.day))
 		"next":

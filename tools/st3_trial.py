@@ -3,6 +3,7 @@ import time, os, sys
 from pathlib import Path
 import story_run as g
 g.scene="fam1"
+os.environ["GROUP_JOIN"]="1"
 out=g.proof
 send=g.command
 expect=g.expect
