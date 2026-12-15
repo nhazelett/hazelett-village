@@ -34,6 +34,8 @@ def wood():
     expect(cleared=True)
     snap('15-clear')
     send('next',party)
+    snap('15-guide-front',[-244,1.28,19.55],[-244,1,16])
+    snap('15-guide-side',[-240,1.33,16.8],[-244,1,16])
     snap('16-glade-front',[-243,3,18],[-243,1,13])
     snap('16-glade-side',[-238,3,13],[-243,1,13])
     send('party',xy=[-244,37])

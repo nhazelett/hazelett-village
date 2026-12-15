@@ -31,12 +31,14 @@ def start(day=3):
     send("jump_day",day=day)
     expect(day=day)
     time.sleep(1)
-def run():
+def third():
     start()
     snap('01-soot')
     send("next",party)
     h=expect()[1]
     x,z=h['forge']
+    snap("01-step-front",[x,1.25,z+5.7],[x,.89,z+2])
+    snap("01-step-side",[x+3.9,1.38,z+2.9],[x,.9,z+2])
     for id,eye in [('front',[x,3.7,z+9]),('side',[x+8,4,z+3])]:
         snap("02-ruin-"+id,eye,[x,1.5,z])
     for kind,material in [('pine','wood'),('boulder','stone')]:
@@ -58,6 +60,9 @@ def run():
         if expect()[1]['step']==2:break
     expect(step=2,ore=h['cost']//2)
     snap("04-ore",[x+11,3.5,z+6],[x+6,1,z+1])
+    send('party',xy=[x-3,z+4])
+    snap("04-outcrop-front",[x+6,1.37,z+5],[x+6,.54,z+1])
+    snap("04-outcrop-side",[x+10,1.6,z+1.3],[x+6,.54,z+1])
     snap('04-bellows-front',[x+1.7,1.6,z+3.1],[x+1.7,.96,z+.7])
     snap('04-bellows-side',[x+4,1.6,z+1.2],[x+1.7,.96,z+.7])
     send('party',xy=[x+1.8,z+1.45])
@@ -75,11 +80,15 @@ def run():
     snap('06-bass-front',[-1,1.7,.35],[2,1,-1.5])
     snap('06-bass-side',[3.7,1.5,1],[2,1,-1.5])
     snap('07-mail',[44,1.9,12],[44,1.5,9])
+    snap('07-mail-side',[46,1.88,9.5],[44,1.48,9])
     snap('07-fire',[x+3,2,z+6],[x+.55,1,z])
     send('party',xy=[0,0],radius=3)
     g.sleep(3)
     expect(day=4)
     snap('08-morning')
+
+def run():
+    third()
     g.stop()
     for seat in party:g.launch(seat)
     expect(day=4,peers=4,ore=h['cost']//2)

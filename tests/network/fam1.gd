@@ -68,6 +68,7 @@ func _process(_delta: float) -> void:
 	status["wall"] = is_instance_valid(game.gear_rack.barrier) and game.gear_rack.barrier.visible
 	status["cleared"] = town.has("glade_at")
 	status["guardian"] = town.get("guardian",false)
+	status["smith_level"] = NetTransport.Smith.level(town)
 	status["foes"] = {}
 	if seat==1:
 		for id: String in NetTransport.critters.brains:
@@ -166,6 +167,10 @@ func _process(_delta: float) -> void:
 				game.evening_view.talk.camera.make_current()
 			else:
 				body.orbit.camera.make_current()
+		"midday":
+			var elapsed := fposmod(NetTransport.evening_time()-float(town.start),600.0)
+			NetTransport.gathering.play_seconds += fposmod(100-elapsed,600.0)
+			NetTransport._publish_evening()
 		"age":
 			NetTransport.gathering.play_seconds += float(cmd.seconds)
 			NetTransport._publish_evening()

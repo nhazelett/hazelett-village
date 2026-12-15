@@ -1,0 +1,12 @@
+story_shortcut 3
+story_morning 2
+forge_work 34
+lesson-gift 4
+practice_swing 3
+print_found 3
+hare_found 1
+waystone_lit 1
+glade_cleared 1
+critter_killed 18
+player_respawned 9
+shrine_reached 4
