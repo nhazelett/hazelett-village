@@ -10,11 +10,18 @@ expect=g.expect
 party=g.four
 def snap(key,eye=None,aim=None):
     (out/'record').write_text(key)
-    time.sleep(.95)
+    # The software renderer may still be drawing the previous frame.
+    until=time.monotonic()+50
+    files=[]
+    while time.monotonic()<until:
+        files=sorted(p for p in out.glob(key+'-*.jpg') if p.stat().st_size>1000)
+        if len(files)>=3:break
+        time.sleep(.12)
+    if not files:raise RuntimeError("No rendered frame for "+key)
     if eye:send('photo',key=key,eye=eye,aim=aim)
     else:
         import shutil
-        shutil.copy(sorted(out.glob(key+'-*.jpg'))[-1],out/(key+'.jpg'))
+        shutil.copy(files[-2] if len(files)>1 else files[0],out/(key+'.jpg'))
     (out/'record').write_text('')
     h=expect()[1]
     print(key,h["day"],h["step"],h["wood"],h["stone"],h["ore"],h["heat"],h["near"],h["scene"],flush=True)
