@@ -29,6 +29,8 @@ var _test_hits := {}
 var _test_cycle := {}
 var _inside_woods := {}
 var _empty_since := INF
+var _last_count := 0
+var _visited := {}
 var _root: Node3D
 var _sent_revisions := {}
 var _sent_poses := {}
@@ -59,6 +61,8 @@ func reset() -> void:
 	_test_hits.clear()
 	_test_cycle.clear()
 	_inside_woods.clear()
+	_visited.clear()
+	_last_count = 0
 	_empty_since = INF
 	for id: String in views.keys():
 		_remove_view(id)
@@ -98,6 +102,60 @@ func start(save, zones: Array) -> void:
 					brain.position = brain.home
 				elif not _in_wilds(brain.position):
 					_spawn_slot(id,zone,index)
+
+	# Additional slots share the ordinary save format. Restore dead slots too,
+	# so reconnecting midway cannot repopulate a finished encounter.
+	for zone_id: String in Areas.woods.company:
+		if not _zones.has(zone_id):
+			continue
+		for i in Areas.woods.company[zone_id].size():
+			var id := company_id(zone_id,i)
+			var row: Dictionary = world.critters.get(id,{})
+			if row.is_empty() or row.species!=Areas.woods.company[zone_id][i]:
+				continue
+			var home := Data.point(row.home)
+			if not Areas.inside(home):
+				continue
+			var at := Data.point(row.at)
+			var extra := _new_brain(id,row.species,zone_id,at if Areas.inside(at) else home)
+			extra.home = home
+			extra.health = row.health
+			extra.respawn_at = row.respawn_at
+			extra.yaw = row.yaw
+			if extra.health<=0:
+				extra.enter("dead",_now-_decay_seconds())
+
+static func company_id(zone: String, index: int) -> String:
+	return "%s-company-%d"%[zone,index]
+
+func _company(count: int) -> void:
+	# Only add reinforcements to untouched camps. A late arrival cannot
+	# reactivate a camp after the family has already started a fight.
+	if count<3:
+		return
+	for zone_id: String in Areas.woods.company:
+		if not _zones.has(zone_id):
+			continue
+		var zone: Dictionary = _zones[zone_id]
+		var center := Areas.point(zone.center)
+		var untouched := true
+		for j in zone.species.size():
+			var body := brains.get("%s-%d"%[zone_id,j]) as Brain
+			if not body or body.health<float(body.profile.health) or body.target!=0:
+				untouched = false
+				break
+		if not untouched:
+			continue
+		for i in mini(Areas.woods.company[zone_id].size(),2 if count>=6 else 1):
+			var id := company_id(zone_id,i)
+			if brains.has(id):
+				continue
+			for k in 16:
+				var p := center+Vector2.from_angle(float(k)*2.4)*float(zone.radius)*.74
+				var at := _ground(Vector3(p.x,0,p.y))
+				if Areas.inside(at) and _valid_place(at) and _clear_of_critters(at,id):
+					_new_brain(id,Areas.woods.company[zone_id][i],zone_id,at)
+					break
 
 func _new_brain(id: String, species: String, zone: String, at: Vector3) -> Brain:
 	var body := Brain.new(id,species,zone,at)
@@ -200,24 +258,43 @@ func _advance_resident(at: Vector3, stride: Vector3, leash: float) -> Vector3:
 
 func _track_woods() -> void:
 	var occupied := false
+	var count := 0
 	for peer: int in net._bodies:
 		if not net._motion.has(peer):
 			continue
 		var at := _player_center(peer)
 		var inside := Areas.inside(at)
 		occupied = occupied or inside
+		if inside:
+			count += 1
+		if inside and not _visited.has(peer) and Vector2(at.x,at.z).distance_to(Areas.point(Areas.woods.path[-1]))<7:
+			_visited[peer] = true
+			world.events.append(net._bodies[peer].stable_id,"shrine_reached",Areas.WHISPERWOOD,Data.coords(at),
+				{"sector":net.registry.sector_at(at).get("number",1)})
 		if _inside_woods.has(peer) and _inside_woods[peer]!=inside:
 			var verb := "area_entered" if inside else "area_left"
 			world.events.append(net._bodies[peer].stable_id,verb,Areas.WHISPERWOOD,Data.coords(at),
 				{"sector":net.registry.sector_at(at).get("number",1)})
 		_inside_woods[peer] = inside
 	if occupied:
+		if count!=_last_count:
+			_company(count)
+		_last_count = count
 		_empty_since = INF
 	elif not is_finite(_empty_since):
+		_last_count = 0
 		_empty_since = _now
 	elif _now-_empty_since >= float(W.empty_reset_seconds):
+		_visited.clear()
 		_empty_since = _now
 		for body: Brain in brains.values():
+			if body.id.contains("-company-"):
+				tokens.release(body.target,body.id)
+				brains.erase(body.id)
+				continue
+			if body.id=="whisperwood-grove-0" and body.home.z>0 and body.health<=0:
+				_spawn_slot(body.id,_zones[body.zone],0)
+				continue
 			if _resident(body) and (body.health < float(body.profile.health) or body.target != 0 or body.state=="return"):
 				tokens.release(body.target,body.id)
 				if body.health <= 0.0:
@@ -227,6 +304,10 @@ func _track_woods() -> void:
 					body.restore_at_home(_now)
 
 func _tick_resident(body: Brain, delta: float, eligible: Dictionary) -> void:
+	# A family member falling in the glade is not a retreat past the leash.
+	# Lose the downed target without healing the whole camp on every fall.
+	if body.target!=0 and net._bodies.has(body.target) and net.combat.is_down(body.target) and Areas.inside(body.position) and Areas.inside(_player_center(body.target)):
+		body.suspend(tokens,_now)
 	if body.target!=0 and (not eligible.has(body.target) or Brain.flat(body.position-body.home).length() > float(Brain.B.leash)):
 		body.return_home(tokens,_now)
 	if body.state=="return":
@@ -323,6 +404,9 @@ func _update_dead(body: Brain) -> void:
 		return
 	if body.zone.is_empty():
 		brains.erase(body.id)
+	elif _resident(body):
+		# Reset the whole wood together only after it has been vacant.
+		return
 	elif _now >= body.respawn_at:
 		var zone: Dictionary = _zones[body.zone]
 		if not _spawn_waits.has(body.id):
@@ -495,6 +579,7 @@ func _remove_view(id: String) -> void:
 
 func clear_peer(peer: int) -> void:
 	_inside_woods.erase(peer)
+	_visited.erase(peer)
 	_test_hits.erase(peer)
 	_test_cycle.erase(peer)
 

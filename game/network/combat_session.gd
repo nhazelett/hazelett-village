@@ -23,6 +23,7 @@ var world: Saved
 var states := {}
 var revisions := {}
 const Stones = preload("res://world/waystones.gd")
+const WoodsArea = preload("res://world/world_areas.gd")
 var lit := {}
 var locations := {}
 var selected := 0
@@ -463,6 +464,10 @@ func input_tick(body, delta: float) -> bool:
 	var holding_e := live_input and Input.is_action_pressed("gather_once")
 	if not body.downed:
 		selected = 0
+		if lit.has("wood_gate") and WoodsArea.inside(body.position):
+			for i in Stones.rows.size():
+				if Stones.rows[i].id=="wood_gate":
+					selected = i+1
 	elif live_input and not lit.is_empty() and not Input.is_physical_key_pressed(KEY_R):
 		var forward := Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("walk_forward")
 		var back := Input.is_action_just_pressed("ui_down") or Input.is_action_just_pressed("walk_back")

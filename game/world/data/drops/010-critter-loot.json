@@ -2,6 +2,8 @@
  "format": 1,
  "ops": [],
  "loot": {
+  "thornling": [{"id":"kindling","kind":"material","count":1}],
+  "mossback": [{"id":"moss","kind":"material","count":2}],
   "hare": [{"id":"hide_scraps","kind":"fur","count":1}, {"id":"meat","kind":"food","count":1}],
   "deer": [{"id":"hide","kind":"fur","count":1}, {"id":"meat","kind":"food","count":2}],
   "stag": [{"id":"hide","kind":"fur","count":1}, {"id":"meat","kind":"food","count":2}],

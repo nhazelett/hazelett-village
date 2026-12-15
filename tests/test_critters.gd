@@ -427,6 +427,45 @@ func test_area_events_are_edge_triggered_and_empty_woods_reset_inhabitants() -> 
 		DirAccess.remove_absolute(path.path_join(name))
 	DirAccess.remove_absolute(path)
 
+func test_whisperwood_company_keeps_base_health_and_empty_reset() -> void:
+	var path := "user://company-%d"%Time.get_ticks_usec()
+	var game := TestNet.new()
+	game._world = Store.new(path)
+	assert_true(game._world.open_world())
+	game.gathering = game._world.gathering
+	assert_true(game.registry.load_layers())
+	var herd := Herd.new()
+	autofree(herd)
+	herd.net = game
+	herd.start(game._world,game.registry.critter_zones)
+	var base := herd.brains.size()
+	herd._company(1)
+	assert_eq(herd.brains.size(),base)
+	herd._company(4)
+	assert_eq(herd.brains.size(),base+3)
+	herd._company(8)
+	assert_eq(herd.brains.size(),base+5)
+	var id := Herd.company_id("whisperwood-ridge",0)
+	var foe: Brain = herd.brains[id]
+	assert_eq(foe.health,35.0)
+	foe.health = 0
+	foe.enter("dead",0)
+	foe.respawn_at = 240
+	herd._now = 300
+	herd._update_dead(foe)
+	assert_eq(herd.brains[id].health,0.0)
+	herd.capture()
+	herd.start(game._world,game.registry.critter_zones)
+	assert_eq(herd.brains[id].health,0.0)
+	herd._track_woods()
+	herd._now += float(Herd.W.empty_reset_seconds)+.1
+	herd._track_woods()
+	assert_eq(herd.brains.size(),base)
+	game._world.events.close()
+	for name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(name))
+	DirAccess.remove_absolute(path)
+
 func test_uphill_loot_uses_the_same_reach_for_guest_and_host() -> void:
 	var path := "user://critter-pickup-%d"%Time.get_ticks_usec()
 	var game := TestNet.new()

@@ -721,6 +721,24 @@ func _process(delta: float) -> void:
 			title.text = "A place to call your own"
 			objective.text = "Walk to a gold flag on the homestead ring. Press E to claim your plot."
 			tally.text = ""
+	if int(state.town.get("chapter",0))>=5 and NetTransport.Opening.Areas.inside(body.position):
+		var area = NetTransport.Opening.Areas
+		var flat := Vector2(body.position.x,body.position.z)
+		var names := ["First glade","The hollow","The ridge","The grove","Lantern shrine"]
+		var markers := [17,20,21,22,23]
+		var nearest := 0
+		var best := INF
+		for i in markers.size():
+			var d: float = flat.distance_to(area.point(area.woods.path[markers[i]]))
+			if d<best:
+				best = d
+				nearest = i
+		tracker.visible = tracker_open
+		title.text = names[nearest]
+		objective.text = "Keep the glowing mushrooms on your left to reach the shrine."
+		if nearest==4:
+			objective.text = "Keep the glowing mushrooms on your right to go home."
+		tally.text = ""
 	if Days.active(state.town):
 		var day := int(state.town.chapter)
 		var step := int(state.town.step)

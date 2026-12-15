@@ -91,13 +91,28 @@ func _process(_delta: float) -> void:
 			NetTransport.Days.shortcut(NetTransport,"finish")
 		"toggle":
 			NetTransport.Days.shortcut(NetTransport,"gates")
+		"measure":
+			var samples := []
+			var last := Time.get_ticks_usec()
+			for n in 60:
+				await RenderingServer.frame_post_draw
+				var stamp := Time.get_ticks_usec()
+				samples.append((stamp-last)*.001)
+				last = stamp
+			samples.sort()
+			print("FRAME_MS ",cmd.place," median ",samples[30]," p95 ",samples[56])
+		"recover":
+			for peer: int in NetTransport._bodies:
+				if NetTransport.combat.is_down(peer):
+					NetTransport.combat._start_hold(peer,"respawn",-1)
+			await get_tree().create_timer(4).timeout
 		"stone":
 			NetTransport.combat._light(1,"wood_gate")
 		"close":
 			var target = NetTransport.critters.brains[cmd.id]
 			var index := 0
 			for peer: int in NetTransport._bodies:
-				var p := Vector2(target.position.x,target.position.z)+Vector2(0,1.37).rotated(index*TAU/NetTransport._bodies.size())
+				var p := Vector2(target.position.x,target.position.z)+Vector2(0,2.1 if target.species=="mossback" else 1.37).rotated(index*TAU/NetTransport._bodies.size())
 				index += 1
 				jump(peer,Town.ground(p)+Vector3.UP*.95)
 			await get_tree().create_timer(.3).timeout
@@ -105,11 +120,13 @@ func _process(_delta: float) -> void:
 			var target = NetTransport.critters.views.get(cmd.id)
 			if is_instance_valid(target):
 				body.lock.set_target(target)
-				Input.action_press("gather_click")
-				await get_tree().physics_frame
-				await get_tree().physics_frame
-				Input.action_release("gather_click")
-				await get_tree().create_timer(.78).timeout
+				var taps := int(cmd.get("taps",1))
+				for n in taps:
+					Input.action_press("gather_click")
+					await get_tree().physics_frame
+					await get_tree().physics_frame
+					Input.action_release("gather_click")
+					await get_tree().create_timer(.38 if n+1<taps else .78).timeout
 				body.lock.release()
 		"strike_post":
 			var at := NetTransport.Lesson.post(town)

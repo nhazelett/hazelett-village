@@ -27,6 +27,7 @@ func _ready() -> void:
 	music.finished.connect(_rest)
 	if DisplayServer.get_name()!="headless":
 		_mist()
+		_trail_lights()
 
 static func _ground(p: Array) -> Vector3:
 	return Vector3(p[0],Ground.height_at(p[0],p[1]),p[1])
@@ -191,3 +192,80 @@ static func shade(target: Dictionary, at: Vector3, fog_begin: float) -> void:
 	target.light = (target.light as Color).lerp(Color(mood.sun),weight)
 	target.energy *= lerpf(1.0,float(mood.sun_scale),weight)
 	target.ambient_energy *= lerpf(1.0,float(mood.ambient_scale),weight)
+
+const Props = preload("res://world/evening/evening_props.gd")
+
+func _trail_lights() -> void:
+	var points := Areas.trail()
+	var trail := Curve2D.new()
+	for i in range(points.find(Areas.threshold),points.size()):
+		trail.add_point(points[i])
+	var caps := []
+	var stems := []
+	for i in range(1,int(trail.get_baked_length()/5.5)):
+		var distance := i*5.5
+		var tangent := (trail.sample_baked(distance+1)-trail.sample_baked(distance)).normalized()
+		var edge := trail.sample_baked(distance)+tangent.orthogonal()*1.51
+		for j in 3:
+			var p := edge+tangent*(j-1)*.32+tangent.orthogonal()*float(j%2)*.25
+			var scale_factor: float = [.62,1,.46][j]
+			var at := _ground([p.x,p.y])
+			var basis := Basis.IDENTITY.scaled(Vector3.ONE*scale_factor)
+			stems.append(Transform3D(basis,at+Vector3.UP*.16*scale_factor))
+			caps.append(Transform3D(basis,at+Vector3.UP*.39*scale_factor))
+	_scatter(stems,.055,.042,.42,"8a806a",false)
+	_scatter(caps,.24,.058,.19,"65dfc0",true)
+	_shrine(points[-1])
+
+func _scatter(transforms: Array, low: float, high: float, height: float, color: String, glow: bool) -> void:
+	var shape := CylinderMesh.new()
+	shape.bottom_radius = low
+	shape.top_radius = high
+	shape.height = height
+	shape.radial_segments = 8
+	shape.rings = 0
+	shape.material = Props.material(color,glow)
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = shape
+	batch.instance_count = transforms.size()
+	for i in transforms.size():
+		batch.set_instance_transform(i,transforms[i])
+	var patch := MultiMeshInstance3D.new()
+	patch.multimesh = batch
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(patch)
+
+func _shrine(flat: Vector2) -> void:
+	var shrine := Node3D.new()
+	shrine.position = _ground([flat.x,flat.y])
+	shrine.rotation.y = -.85
+	add_child(shrine)
+	for i in 3:
+		Props.cylinder(shrine,Vector3.UP*(.14*i),2.15-i*.32,2.06-i*.32,.23,"545e55",9)
+	for side in [-1,1]:
+		var x := 1.32*float(side)
+		Props.cylinder(shrine,Vector3(x,1.85,0),.29,.2,3.3,"564336",8)
+		for y in [.5,.72,2.85,3.3]:
+			Props.cylinder(shrine,Vector3(x,y,0),.335,.33,.15,"99704a",8)
+		Props.beam(shrine,Vector3(x,2.37,0),Vector3(x*.35,3.21,0),.15,"906741")
+		for i in 4:
+			var a := Vector3(i*.53*side,3.95-i*.17,0)
+			var b := a+Vector3(.57*side,-.17,0)
+			Props.beam(shrine,a,b,.34,"4e5d51")
+			Props.beam(shrine,a+Vector3.UP*.16,b+Vector3.UP*.16,.21,"738653")
+	Props.box(shrine,Vector3.UP*3.14,Vector3(3.9,.27,.34),"714c30")
+	for i in range(-2,3):
+		var x := i*.39
+		var y := 1.88+.27*absi(i)
+		Props.beam(shrine,Vector3(x,3.1,.18),Vector3(x,y,.18),.027,"b2894b")
+		var lamp := Props.cylinder(shrine,Vector3(x,y,.18),.16,.12,.39,"ffd779",7)
+		lamp.material_override = Props.material("ffc360",true)
+		for h in [-.22,.22]:
+			Props.cylinder(lamp,Vector3.UP*h,.2,.17,.067,"634123",7)
+	var glow := OmniLight3D.new()
+	shrine.add_child(glow)
+	glow.position = Vector3(0,2,.62)
+	glow.light_color = Color("ffb568")
+	glow.light_energy = 5
+	glow.omni_range = 7
