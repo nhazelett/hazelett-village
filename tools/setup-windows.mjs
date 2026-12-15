@@ -6,6 +6,9 @@ import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+// Scope these settings to setup and each tool shell, including child processes.
+const quiet = { DOTNET_CLI_TELEMETRY_OPTOUT:'1', DOTNET_NOLOGO:'1', VSCMD_SKIP_SENDTELEMETRY:'1' };
+Object.assign(process.env, quiet);
 const source = dirname(dirname(fileURLToPath(import.meta.url)));
 const home = join(process.env.LOCALAPPDATA, 'Hazelett Village', 'DevTools');
 const log = join(home, 'Setup.log');
@@ -65,12 +68,13 @@ async function portable(tool) {
       rmSync(stage,{recursive:true,force:true,maxRetries:3});
     }
   }
-  const version = run(executable,['--version']);
+  const version = run(executable,tool === blender ? ['--offline-mode','--factory-startup','--version'] : ['--version']);
   if (!tool.version.test(version)) throw Error('Unexpected version for ' + tool.name);
   note(tool.name + ' verified.');
 }
 function launcher(name, commands) {
   writeFileSync(join(launch,name+'.bat'),['@echo off','setlocal DisableDelayedExpansion',
+    ...Object.entries(quiet).map(([key,value])=>'set "'+key+'='+value+'"'),
     'cd /d "%~dp0.."', ...commands, ''].join('\r\n'), 'ascii');
 }
 
@@ -105,17 +109,26 @@ async function setup() {
   note('[5/5] Checking Blender. The first download is large ...');
   await portable(blender);
   mkdirSync(launch,{recursive:true});
+  writeLaunchers();
+  note('PASS - development tools installed and checked.');
+}
+
+function writeLaunchers() {
   launcher('Asset Studio',['start "" "Studio\\tools\\asset-studio\\dist\\Village-Asset-Studio.html"']);
   launcher('Godot',['start "" "'+godot.dir+'\\Godot_v4.6.1-stable_win64.exe"']);
-  launcher('Blender',['start "" "'+blender.dir+'\\blender.exe"']);
+  launcher('Blender',['start "" "'+blender.dir+'\\blender.exe" --offline-mode']);
+  mkdirSync(join(home,'bin'),{recursive:true});
+  writeFileSync(join(home,'bin','blender.cmd'), ['@echo off','setlocal DisableDelayedExpansion',
+    ...Object.keys(quiet).map(key=>'set "'+key+'=1"'),
+    '"%~dp0..\\'+blender.dir+'\\blender.exe" --offline-mode --factory-startup %*',''].join('\r\n'), 'ascii');
   launcher('Development Console',[
-    'set "PATH=%CD%\\node-v24.24.0-win-x64;%CD%\\'+blender.dir+';%PATH%"',
+    'set "PATH=%CD%\\bin;%CD%\\node-v24.24.0-win-x64;%CD%\\'+blender.dir+';%PATH%"',
+    'set "BLENDER=%CD%\\bin\\blender.cmd"',
     'set "GODOT=%CD%\\'+godot.dir+'\\'+godot.exe+'"',
     'set "PLAYWRIGHT_BROWSERS_PATH=%CD%\\Browsers"',
     'cd /d "Studio\\tools\\asset-studio"',
     'echo Run npm test here to verify Asset Studio. GODOT points to the pinned editor.',
     '"%SystemRoot%\\System32\\cmd.exe" /d /k'
   ]);
-  note('PASS - development tools installed and checked.');
 }
 setup().catch(error=>{note('ERROR: '+error.message);process.exitCode=1});

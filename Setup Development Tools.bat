@@ -1,5 +1,9 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
+set "DOTNET_CLI_TELEMETRY_OPTOUT=1"
+set "DOTNET_NOLOGO=1"
+set "VSCMD_SKIP_SENDTELEMETRY=1"
+
 title Hazelett Village - Development Tools
 set "HV_ROOT=%~dp0"
 set "HV_HOME=%LOCALAPPDATA%\Hazelett Village\DevTools"

@@ -1,6 +1,6 @@
 """Bake the settler's four lights with Blender 5.x (bpy).
 
-Run with python tools/bake_light_motion.py or blender -b -P tools/bake_light_motion.py.
+Run with blender --offline-mode --factory-startup -b -P tools/bake_light_motion.py.
 HV_MOTION_BLEND optionally saves the editable rig scene. Export control curves
 instead of bone matrices so runtime IK can fit the six bodies and F6 timings.
 """
