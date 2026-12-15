@@ -1,0 +1,33 @@
+WARNING: Found older initialize on startup setting, converting it
+   at: register_settings (godotsteam_project_settings.cpp:221)
+Godot Engine v4.6.1.stable.official.14d19694e - https://godotengine.org
+
+---  GUT  ---
+[INFO]:  using [C:/workspace/HVStory15/profile/Godot/app_userdata/Hazelett Village] for temporary output.
+Godot version:  4.6.1
+GUT version:  9.6.1
+
+
+res://tests/test_lesson.gd
+* test_gifts_belong_to_stable_players_and_rack_tracks_the_switch
+* test_late_swords_do_not_intercept_baxter_at_the_hearth
+* test_guide_gives_the_hare_room_after_the_last_track
+3/3 passed.
+
+
+
+
+==============================================
+= Run Summary
+==============================================
+
+Totals
+------
+Scripts               1
+Tests                 3
+Passing Tests         3
+Asserts              20
+Time              0.48s
+
+
+---- All tests passed! ----

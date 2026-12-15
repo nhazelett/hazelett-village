@@ -1,0 +1,79 @@
+# Hazelett Village • Tuesday morning, December 15
+
+## How Nick plays it
+
+On the test PC, open **C:/workspace/HVStory15/preview15/Play-Whisperwood.cmd**. For another Windows machine, extract the complete playtest ZIP first. Always use the launcher. It puts a separate village in PrivateSave. Your usual cabin stays in its own world. Leave **New World** alone on your regular copy.
+
+1. Pick **Local play → Play**. Finish the player card. Once you're in the world, press **F7 → Feel → Story days → Jump to chapter → 3**. Close with F7. Jump once on a fresh save. Jumping again clears lesson progress. Use Space to advance dialogue.
+2. Find the smoking ruin east of the fire. Collect wood and stone, 20 each solo or 22 each with four. Use E at the ruin. Hold E at the striped rocks for iron, then at the bellows until the forge glows. Look for the bass at the fire and the feather at the mailbox. Rest with E at night near the fire in this shortcut world. Everyone needs to sleep.
+3. At the fire, each player takes a named sword with E. Face the practice post beside the forge. The family needs three left clicks in total. Anyone who missed the handover can collect theirs at the post.
+4. Head south to the green sign. Press E and watch Pip, the Mayor and Wren. Follow the prints west without Shift and stop about four metres from the hare. Follow the dirt trail to the waystone. Use E. Fight the Thornlings, then the Mossback. Leave through the gate together to start dusk. Look up at the Band House before sleeping.
+5. Revisit after the woods have stood empty for 70 seconds. Follow the glowing mushrooms on the left through the hollow, ridge and grove to the lantern shrine. Keep them on your right coming home. Hold E beside a fallen friend or hold R to use the selected respawn point.
+
+Allow roughly 25–40 minutes for a first playthrough including the return trip. This is a planning estimate. Rehearsals move players between objectives, accelerate some clock transitions and use ordinary attack inputs. They don't measure a family's walking or reading pace.
+
+**Try these three first**
+
+- Have two people pump the bellows at once. See if the extra hands feel useful.
+- Sprint near the hare once, then try the trail slowly. Check whether it is obvious where to restart.
+- Take the ridge together. Have someone help a fallen friend up and check how the warnings read through the pines.
+
+## Morning handoff
+
+| Stage | State |
+|---|---|
+| 0 | The one-body change is in main through #166. Left #165 and the separate creator work alone. No merge-ready production branches were available for the other hair, movement or enemy studies. Kept private experiments out of this stack. |
+| ST3 | [#167](https://github.com/nhazelett/hazelett-village/pull/167) • Forge through morning four, four processes and a restart. |
+| ST4a | [#168](https://github.com/nhazelett/hazelett-village/pull/168) • Named swords, shared post, Pip's arrival and tracking. Fixed an early label allocation and late pickup taking priority over Baxter. |
+| ST4b | [#169](https://github.com/nhazelett/hazelett-village/pull/169) • Gate switch, stone, first fight, dusk, Band House, sleep and day five. |
+| WW1 | [#170](https://github.com/nhazelett/hazelett-village/pull/170) • Gate, hollow, ridge, grove, lantern shrine and return. Both solo and four-player visits reached the shrine. Seven natural obstacles were regenerated onto the shoulders after the route changed. |
+| WW2 | Held. The earlier stages had not all cleared CI at the decision point. No Old Stump or preview switch. |
+| FAM2 | [#171](https://github.com/nhazelett/hazelett-village/pull/171) • All eight local steps passed, including the four-player restart, newcomers 5–8, departure and rejoin. [Step table](../screens/fam2/steps.md) · [Log](../screens/fam2/run.txt) |
+| Hare view | [Follow-up](https://github.com/nhazelett/hazelett-village/tree/codex/fam2-fix-hare-view) • Wren steps aside when the lesson ends. See [before](../screens/fam2/09-hare.jpg) and [after](../screens/hare/09-hare.jpg). |
+
+All changes are drafts. No merge or version change. No Meshy or Suno credits used. CI records the player-one reel and logs on the stage branches. The latest four-player route used 14 foes versus 11 solo. With 60 rendered frames per sample at a 30 fps cap on the RTX 4060 laptop, village median / p95 was 33.29 / 34.66 ms and ridge was 33.31 / 34.90 ms. That says little about uncapped performance. The [final local suite](../screens/hare/suite.txt) passed 434/434. On Windows the packaged game hosted a fresh village, saved it and shut down cleanly in a separate test profile. The new hare test [failed at all five player positions](../screens/hare/before.txt) before the fix. [All 20 lesson assertions passed](../screens/hare/after.txt) afterward. The headless renderer also printed null-material cleanup errors in creator tests. No creator code changed.
+
+## Draft lines
+
+**Tobin**
+
+- “Soot, that's my last good glove. Give it here.”
+
+**Wren**
+
+- “Walk. If you can hear your feet, so can he.”
+- “Hear that? The birds came back.”
+
+## Art review
+
+The links show live Godot views. Soot, Pip, the hare, the rack and waystone reuse existing assets. Tobin and Wren use the locked settler rigs. The forge shells, bellows, bass and Band House stages were made in Blender. Other dressing uses game meshes.
+
+| Creation | Front | Side | In play |
+|---|---|---|---|
+| Tobin and Soot | [View](../screens/fam2/01-step-front.jpg) | [View](../screens/fam2/01-step-side.jpg) | [View](../screens/st3/01-soot.jpg) |
+| Ruined forge | [View](../screens/st3/02-ruin-front.jpg) | [View](../screens/st3/02-ruin-side.jpg) | [View](../screens/st3/01-soot.jpg) |
+| Restored forge | [View](../screens/st3/03-smithy-front.jpg) | [View](../screens/st3/03-smithy-side.jpg) | [View](../screens/st3/07-fire.jpg) |
+| Iron outcrop | [View](../screens/fam2/04-outcrop-front.jpg) | [View](../screens/fam2/04-outcrop-side.jpg) | [View](../screens/st3/04-ore.jpg) |
+| Bellows | [View](../screens/st3/04-bellows-front.jpg) | [View](../screens/st3/04-bellows-side.jpg) | [View](../screens/st3/03-smithy-front.jpg) |
+| Upright bass | [View](../screens/st3/06-bass-front.jpg) | [View](../screens/st3/06-bass-side.jpg) | [View](../screens/st3/06-night.jpg) |
+| Band House roof | [View](../screens/st3/02-band-front.jpg) | [View](../screens/st3/02-band-side.jpg) | [View](../screens/fam2/02-band-front.jpg) |
+| Mailbox and feather | [View](../screens/st3/07-mail.jpg) | [View](../screens/fam2/07-mail-side.jpg) | [View](../screens/fam2/07-mail.jpg) |
+| Practice post | [View](../screens/st4a/02-post-front.jpg) | [View](../screens/st4a/02-post-side.jpg) | [View](../screens/st4a/03-rack.jpg) |
+| Wren and Pip | [View](../screens/fam2/15-guide-front.jpg) | [View](../screens/fam2/15-guide-side.jpg) | [View](../screens/st4a/05-pip.jpg) |
+| Trail sign | [View](../screens/st4a/04-marker-front.jpg) | [View](../screens/st4a/04-marker-side.jpg) | [View](../screens/st4a/08-prints.jpg) |
+| Bramble wall | [View](../screens/st4b/10-wall-front.jpg) | [View](../screens/st4b/10-wall-side.jpg) | [View](../screens/fam2/10-wall-front.jpg) |
+| Glade marker | [View](../screens/st4b/16-glade-front.jpg) | [View](../screens/st4b/16-glade-side.jpg) | [View](../screens/st4b/15-clear.jpg) |
+| Finished Band House | [View](../screens/st4b/18-band-front.jpg) | [View](../screens/st4b/18-band-side.jpg) | [View](../screens/st4b/18-roof.jpg) |
+| Glowing trail mushrooms | [View](../screens/hare/11-caps-front.jpg) | [View](../screens/hare/11-caps-side.jpg) | [View](../screens/ww1/25-b-grove.jpg) |
+| Lantern shrine | [View](../screens/ww1/27-shrine-front.jpg) | [View](../screens/ww1/27-shrine-side.jpg) | [View](../screens/ww1/26-lights.jpg) |
+
+[Blade inscription](../screens/st4b/01-sword.jpg) · [Hare](../screens/hare/09-hare.jpg) · [Trail lights](../screens/ww1/25-b-grove.jpg) · [Four-player route log](../screens/ww1/run.txt) · [Solo log](../screens/ww1/solo.txt)
+
+## Remaining issues and judgment calls
+
+The rehearsal found Wren standing over the hare. A separate patch moves her onto the far shoulder. The camera can still catch a pine or a player in a crowded scene. All four shrine visits and 18 defeats were logged. Nine respawns in the long rehearsal warrant a human difficulty check, especially on the ridge. [Event counts](../screens/fam2/events.txt)
+
+- The music is the existing song. Tobin carries and sways with the bass. His fingers and the sound do not yet have a separate bass performance. The anvil uses the stone-pick sound.
+- Human acting, the owl's shoulder perch, the feather markings and the roof pose need a close look. The animals use their existing models with scripted movement. The name reads at handover, the rack and the post. There is no lettering texture on the blade.
+- The guided walk and return use simple staging. The mushroom caps can look washed out. Some trees obscure the camera and the shrine arrival. The shrine is scenery. No red-box reward was added. The route could run short of the 10–15 minute group target, especially for experienced players. The fight tests reposition players, so human timing and difficulty still need a playthrough.
+- The entry wall covers the trail opening. It isn't a fence around the entire forest. Day five uses the existing timed cycle. Story chapter five is outside this stack.

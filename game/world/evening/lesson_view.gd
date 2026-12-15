@@ -138,8 +138,14 @@ func update(body,t: Dictionary,now: float,talk,smith,morning) -> void:
 				best = dist
 				index = i
 		var mark := Town.ground(Town.point(path[mini(index+1,16)]))
-		wren.position = lead.move_toward(mark,5)
-		wren.position = Town.ground(Vector2(wren.position.x,wren.position.z)+Vector2(.9,0))
+		var ahead := lead.move_toward(mark,5)
+		var spot := Vector2(ahead.x+.9,ahead.z)
+		# Ease onto the far shoulder as we pass the animal. Keep the last
+		# track visible from the direction the family approached it.
+		var distance := absf(spot.x-Lesson.HARE.x)
+		if absf(spot.y-Lesson.HARE.y)<3.0 and distance<5.0:
+			spot.y = lerpf(Lesson.HARE.y-2.45,spot.y,smoothstep(2.2,5.0,distance))
+		wren.position = Town.ground(spot)
 		wren.rotation.y = atan2(mark.x-lead.x,mark.z-lead.z)
 		pip.position = wren.position+Vector3(.46,1.4,0)
 	if step==3:
