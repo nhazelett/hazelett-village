@@ -545,6 +545,9 @@ func _combat_input(event: InputEvent, body) -> bool:
 			evening_view.talk.end()
 		return not event.is_action_pressed("ui_cancel")
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_F10,KEY_F11]:
+		if event.shift_pressed and event.physical_keycode == KEY_F11:
+			NetTransport.critters.practice_enemy()
+			return true
 		NetTransport.critters.debug_action(event.physical_keycode==KEY_F11)
 		return true
 	if event.is_action_pressed("gather_once"):

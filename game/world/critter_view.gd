@@ -1,5 +1,6 @@
 extends Node3D
 
+const Practice = preload("res://art/whisperwood/roster.gd")
 const Data = preload("res://world/critter_data.gd")
 const Poses = preload("res://network/pose_buffer.gd")
 const Meshy = preload("res://art/meshy/meshy_model.gd")
@@ -18,6 +19,9 @@ var attack_id := ""
 var attack_phase := ""
 var telegraph_kind := ""
 var variant_path := ""
+var practice_look := ""
+var _flight_rig: Skeleton3D
+var _flight_bone := -1
 var _phase_at := 0.0
 var _phase_duration := 0.0
 var _impact := 0.0
@@ -80,6 +84,10 @@ func configure(animal: String) -> void:
 	_profile = Data.rules.species[animal]
 	_sample.delay_ms = int(Data.rules.ticks.interpolation_ms)
 	variant_path = Data.model_path(species, critter_id)
+	if animal == "thornling":
+		practice_look = Practice.identify(critter_id)
+		if not practice_look.is_empty():
+			variant_path = Practice.path(practice_look)
 	add_child(_visual)
 	add_to_group("critter")
 	if DisplayServer.get_name() == "headless":
@@ -87,6 +95,13 @@ func configure(animal: String) -> void:
 	var original := load(variant_path) as PackedScene if ResourceLoader.exists(variant_path,"PackedScene") else null
 	if original:
 		var body := Meshy.fit(original,_profile.height)
+		if practice_look == "Rattlewing":
+			# Retain the original pivot and metre scale used by the flight study.
+			var bird := body.get_child(0) as Node3D
+			bird.transform = Transform3D.IDENTITY
+			_flight_rig = bird.find_child("*Skeleton*",true,false) as Skeleton3D
+			if _flight_rig:
+				_flight_bone = _flight_rig.find_bone("Flight")
 		_visual.add_child(body)
 		_model_mount = body
 		for node in body.find_children("*","AnimationPlayer",true,false):
@@ -218,6 +233,18 @@ func update_state(stamp: int, row: Dictionary) -> void:
 ## whose hit comes early waits out the start of the wind-up (the glow builds
 ## meanwhile); one whose hit comes late plays faster. critters.json "clip_contact".
 func _play_strike(clip: String) -> void:
+	if not practice_look.is_empty() and _animation:
+		var row: Array = Practice.MOTION[practice_look]
+		clip = row[1]
+		if _animation.has_animation(clip):
+			var gesture := _animation.get_animation(clip)
+			var spec: Dictionary = Data.rules.attacks.get(attack_id,{})
+			var impact_time := float(spec.get("windup",.48)) + float(spec.get("active",.28))*float(spec.get("impact",.58))
+			var gesture_speed := gesture.length * float(row[2]) / maxf(.05,impact_time)
+			_animation.play(clip,.06,gesture_speed)
+			_animation.seek(0.0,true)
+			_once_until = _clock + minf(gesture.length/gesture_speed,impact_time+.34)
+		return
 	var contact := float(Data.rules.get("clip_contact", {}).get(_profile.animal, {}).get(clip, -1.0))
 	var attack: Dictionary = Data.rules.attacks.get(attack_id, {})
 	if contact <= 0.0 or attack.is_empty() or not _animation or not _animation.has_animation(clip):
@@ -347,6 +374,10 @@ func _process(delta: float) -> void:
 				idle_clip = &"Graze"
 			elif state == "alert" and _animation.has_animation(&"Alert"):
 				idle_clip = &"Alert"
+			if not practice_look.is_empty():
+				idle_clip = StringName(Practice.MOTION[practice_look][0]) if moving else &"Idle"
+				if _animation.get_playing_speed() != 1.0 and _animation.is_playing():
+					_animation.play(idle_clip,.08,1.0)
 			if _glow and not _animation.has_animation(idle_clip):
 				if moving and _animation.has_animation(&"Walking"):
 					idle_clip = &"Walking"
@@ -364,7 +395,8 @@ func _process(delta: float) -> void:
 			piece.rotation.x = deg_to_rad(P.graze_degrees) if state == "graze" else 0.0
 	if _glow:
 		_draw_tell()
-	_hop(moving, running, reacting)
+	if practice_look.is_empty() or practice_look in ["Russet","Splitleaf"]:
+		_hop(moving, running, reacting)
 
 ## Thornlings have no skeleton (Meshy bramble ball): bounce while moving,
 ## squash on landing and when hit, spin through a red attack. All numbers in
@@ -486,6 +518,10 @@ func _draw_tell() -> void:
 
 func _ground_model() -> void:
 	if not _model_mount or not _animation:
+		return
+	if not practice_look.is_empty():
+		if _flight_bone >= 0:
+			_model_mount.position.y = Practice.flight_offset(_flight_rig.get_bone_global_pose(_flight_bone).origin.y)
 		return
 	var calibration: Dictionary = Data.rules.art_ground.get(_profile.animal,{})
 	var correction := float(calibration.get("idle",0.0))

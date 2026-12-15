@@ -260,7 +260,7 @@ func _make_settings() -> void:
 	inputs["invulnerable"] = godmode
 	var hint := label(testing_options,"F9 · Take a test hit\nF7 · Feel lab: tune movement, dodges, camera, pick moves\nF6 · Combo Studio: time hits and pose them")
 	hint.modulate = Style.MUTED
-	var critter_hint := label(testing_options,"F10 · Hit a nearby critter\nF11 · Cycle practice creatures in the wilds")
+	var critter_hint := label(testing_options,"F10 · Hit a nearby critter\nF11 · Cycle practice creatures in the wilds\nShift+F11 · Host calls the next Whisperwood practice enemy")
 	critter_hint.modulate = Style.MUTED
 	button(settings,"Done",close_panel,true)
 

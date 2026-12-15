@@ -8,6 +8,7 @@ const Sword = preload("res://world/sword_play.gd")
 const Data = preload("res://world/critter_data.gd")
 const Brain = preload("res://world/critter_brain.gd")
 const Tokens = preload("res://world/critter_tokens.gd")
+const Practice = preload("res://art/whisperwood/roster.gd")
 const View = preload("res://world/critter_view.gd")
 const Ground = preload("res://world/ground.gd")
 const Valley = preload("res://world/valley.gd")
@@ -27,6 +28,7 @@ var _zones := {}
 var _plots: Array[Rect2] = []
 var _test_hits := {}
 var _test_cycle := {}
+var _practice_index := 0
 var _inside_woods := {}
 var _empty_since := INF
 var _root: Node3D
@@ -58,6 +60,7 @@ func reset() -> void:
 	_spawn_waits.clear()
 	_test_hits.clear()
 	_test_cycle.clear()
+	_practice_index = 0
 	_inside_woods.clear()
 	_empty_since = INF
 	for id: String in views.keys():
@@ -356,7 +359,7 @@ func damage(id: String, amount: float, peer: int, kind: String, light := 0) -> b
 		body.respawn_at = _now+_rng.randf_range(wait[0],wait[1])
 		var loot_id := ""
 		var loot: Array = net.registry.critter_loot_tables.get(body.species,Data.loot.get(body.species,[]))
-		if not loot.is_empty():
+		if not loot.is_empty() and Practice.identify(id).is_empty():
 			var candidate := "loot-"+Crypto.new().generate_random_bytes(12).hex_encode()
 			if net.change_world_object(actor,candidate,
 				{"op":"add","fields":{"kind":"critter_loot","pos":Data.coords(_loot_position(body)),"loot":loot}}):
@@ -498,6 +501,20 @@ func clear_peer(peer: int) -> void:
 	_test_hits.erase(peer)
 	_test_cycle.erase(peer)
 
+func practice_enemy() -> void:
+	if not Preferences.testing_enabled():
+		return
+	if not world:
+		receive_testing_notice("Only the host can call a practice enemy.")
+		return
+	if not net._motion.has(SERVER) or not net._bodies.has(SERVER) or net.combat.is_down(SERVER):
+		return
+	var feet := _player_feet(SERVER)
+	if not _in_wilds(feet):
+		_send_testing_notice(SERVER,"Step into the wilds beyond the homesteads first.")
+		return
+	_spawn_testing(SERVER,feet,Data.rules.testing,Practice.NAMES[_practice_index])
+
 func debug_action(spawn: bool) -> void:
 	if not Preferences.testing_enabled():
 		return
@@ -538,10 +555,13 @@ func _debug_count() -> int:
 			count += 1
 	return count
 
-func _spawn_testing(peer: int, at: Vector3, test: Dictionary) -> void:
+func _spawn_testing(peer: int, at: Vector3, test: Dictionary, look := "") -> void:
 	var index: int = _test_cycle.get(peer,0)
 	var choice: Dictionary = test.cycle[index]
 	var count := int(test.foe_group_size) if choice.species=="thornling" else 1
+	if not look.is_empty():
+		choice = {"species":"thornling","label":look+" (practice)"}
+		count = 1
 	if _debug_count()+count > int(test.extra_capacity):
 		_send_testing_notice(peer,"Finish the current practice encounters before spawning more.")
 		return
@@ -564,10 +584,15 @@ func _spawn_testing(peer: int, at: Vector3, test: Dictionary) -> void:
 			continue
 		for point in positions:
 			var id := "test-"+Crypto.new().generate_random_bytes(8).hex_encode()
+			if not look.is_empty():
+				id = "test-ww-"+look+"-"+id.trim_prefix("test-")
 			_new_brain(id,choice.species,"",point)
 			world.events.append(net._bodies[peer].stable_id,"critter_spawned",id,Data.coords(point),
 				{"species":choice.species,"testing":true,"sector":net.registry.sector_at(point).get("number",1)})
-		_test_cycle[peer] = (index+1)%test.cycle.size()
+		if look.is_empty():
+			_test_cycle[peer] = (index+1)%test.cycle.size()
+		else:
+			_practice_index = (_practice_index+1)%Practice.NAMES.size()
 		_publish()
 		_send_testing_notice(peer,"Spawned "+str(choice.label))
 		return

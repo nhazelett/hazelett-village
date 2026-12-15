@@ -331,14 +331,21 @@ func apply(command: Dictionary) -> void:
 		"critter_key":
 			if seat==command.actor:
 				var key := InputEventKey.new()
+				key.shift_pressed = command.get("practice",false)
 				key.physical_keycode = KEY_F11 if command.get("spawn",false) else KEY_F10
 				key.pressed = true
 				$Session._input(key)
+		"practice_list":
+			extra.ids = []
+			for id: String in NetTransport.critters.views:
+				if id.begins_with("test-ww-"):
+					extra.ids.append(id)
+			extra.ids.sort()
 		"critter_read":
 			var model = NetTransport.critters.views.get(command.id)
 			if model:
 				var target = NetTransport._bodies.get(model.target)
-				extra = {"species":model.species,"state":model.state,"target":target.slot if target else 0,
+				extra = {"look":model.practice_look,"species":model.species,"state":model.state,"target":target.slot if target else 0,
 					"health":model.health,"hostile":model.is_in_group("hostile"),"critter":model.is_in_group("critter"),
 					"at":[model.position.x,model.position.z],"action":model.latest_action}
 			extra.loot = {}
