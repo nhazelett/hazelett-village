@@ -168,13 +168,12 @@ if side:
     rep['side_colour_gain'] = gain.round(3).tolist()
 
 def shade(p, n):
+    """front colour, front weight, side colour, side weight"""
     fc = front_rgba(p); wf = np.clip((n[:, 2] - 0.15) / 0.5, 0, 1) ** 2 * fc[:, 3]
-    col = fc[:, :3] * wf[:, None]; wsum = wf.copy()
-    if side:
-        ws = np.clip((np.abs(n[:, 0]) - 0.15) / 0.5, 0, 1) ** 2 * (p[:, 2] > -0.12)
-        sc_ = side_rgba(np.c_[np.abs(p[:, 0]), p[:, 1:]]); ws = ws * sc_[:, 3]
-        col += sc_[:, :3] * gain * ws[:, None]; wsum += ws
-    return col, wsum
+    if not side: return fc[:, :3], wf, fc[:, :3], np.zeros(len(p))
+    ws = np.clip((np.abs(n[:, 0]) - 0.15) / 0.5, 0, 1) ** 2 * (p[:, 2] > -0.12)
+    sc_ = side_rgba(np.c_[np.abs(p[:, 0]), p[:, 1:]]); ws = ws * sc_[:, 3]
+    return fc[:, :3], wf, sc_[:, :3] * gain, ws
 
 # ---------- 6. bake a UV texture (rasterise the shared layout)
 T = a.tex
@@ -212,21 +211,29 @@ for S in np.unique(size[size >= 0].clip(1)):
         filled[px[:, 1], px[:, 0]] = True
 fy_, fx_ = np.nonzero(filled)
 pp = pos_map[fy_, fx_]; nn = nrm_map[fy_, fx_]; nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
-Csum = np.zeros((T, T, 3), np.float32); Wsum = np.zeros((T, T), np.float32)
+FC = np.zeros((T, T, 3), np.float32); SC = np.zeros((T, T, 3), np.float32); WF = np.zeros((T, T), np.float32); WS = np.zeros((T, T), np.float32)
 for c0 in range(0, len(pp), 400000):
-    cs, ws = shade(pp[c0:c0 + 400000], nn[c0:c0 + 400000])
-    Csum[fy_[c0:c0 + 400000], fx_[c0:c0 + 400000]] = cs; Wsum[fy_[c0:c0 + 400000], fx_[c0:c0 + 400000]] = ws
-# fill weak areas (crown, back, under-chin) with a smooth spread of the confident skin, not a flat colour
-q = 4; Cq = Csum[::q, ::q]; Wq = Wsum[::q, ::q]; fill = np.zeros_like(Cq); acc = np.zeros(Wq.shape, np.float32)
-for sg in (6, 16, 40, 100):
-    wb = ndimage.gaussian_filter(Wq, sg, mode='wrap') + 1e-6
-    cb = np.stack([ndimage.gaussian_filter(Cq[..., c], sg, mode='wrap') for c in range(3)], 2) / wb[..., None]
-    have = np.clip(wb / 0.05, 0, 1) * (1 - acc)
-    fill += cb * have[..., None]; acc += have
-fill += skin * (1 - acc)[..., None]
-fill = np.asarray(Image.fromarray((np.clip(fill, 0, 1) * 255).astype(np.uint8)).resize((T, T), Image.BILINEAR)).astype(np.float32) / 255
+    sl = slice(c0, c0 + 400000); f_, wf_, s_, ws_ = shade(pp[sl], nn[sl])
+    FC[fy_[sl], fx_[sl]] = f_; WF[fy_[sl], fx_[sl]] = wf_; SC[fy_[sl], fx_[sl]] = s_; WS[fy_[sl], fx_[sl]] = ws_
+def spread(C, Wt):
+    """fill low-confidence texels with a smooth spread of the confident ones (quarter res)"""
+    q = 4; Cq = (C * Wt[..., None])[::q, ::q]; Wq = Wt[::q, ::q]; out = np.zeros_like(Cq); acc = np.zeros(Wq.shape, np.float32)
+    for sg in (4, 12, 32, 90):
+        wb = ndimage.gaussian_filter(Wq, sg, mode='wrap') + 1e-6
+        cb = np.stack([ndimage.gaussian_filter(Cq[..., c], sg, mode='wrap') for c in range(3)], 2) / wb[..., None]
+        have = np.clip(wb / 0.05, 0, 1) * (1 - acc); out += cb * have[..., None]; acc += have
+    out += skin * (1 - acc)[..., None]
+    return np.asarray(Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((T, T), Image.BILINEAR)).astype(np.float32) / 255
+def blur(C, sg): return np.stack([ndimage.gaussian_filter(C[..., c], sg, mode='wrap') for c in range(3)], 2)
 k = 0.06
-tex = (Csum + fill * k) / (Wsum + k)[..., None]
+Ff = (FC * WF[..., None] + spread(FC, WF) * k) / (WF + k)[..., None]          # front photo, filled
+Sf = (SC * WS[..., None] + spread(SC, WS) * k) / (WS + k)[..., None]          # side photo, filled
+# colour: blend broadly so tones meet without a seam; detail: the better view wins (no double-image blur)
+a_lo = ndimage.gaussian_filter(WF / (WF + WS + 1e-6), 24, mode='wrap')
+t_hi = np.clip((WF - WS) / (WF + WS + 1e-6) * 4 + 0.5, 0, 1)
+lf, ls = blur(Ff, 10), blur(Sf, 10)
+tex = lf * a_lo[..., None] + ls * (1 - a_lo)[..., None] + (Ff - lf) * t_hi[..., None] + (Sf - ls) * (1 - t_hi)[..., None]
+if not side: tex = Ff
 # pad islands so mip-maps don't bleed background
 idx = ndimage.distance_transform_edt(~filled, return_distances=False, return_indices=True)
 tex = tex[idx[0], idx[1]]
