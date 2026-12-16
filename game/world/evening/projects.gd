@@ -38,7 +38,9 @@ static func near(town: Dictionary, p: Vector3, actor: String) -> String:
 				if (int(town.get("ribbons",0)) & (1<<i))==0:
 					choices["job-pin%d"%i] = sites.poles[i]
 	for id: String in choices:
-		if p.distance_to(Town.ground(Town.point(choices[id]))+Vector3.UP*.9)<2.5:
+		# The approach from behind Hale should offer his wall too.
+		var reach := 3.0 if id=="job-wall" else 2.5
+		if p.distance_to(Town.ground(Town.point(choices[id]))+Vector3.UP*.9)<reach:
 			return id
 	return ""
 

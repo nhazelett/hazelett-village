@@ -27,7 +27,7 @@ var _sweep := PhysicsShapeQueryParameters3D.new()
 
 func setup(body: CharacterBody3D) -> void:
 	top_level = true
-	yaw = body.rotation.y + 0.43
+	yaw = body.rotation.y + (0.0 if body.has_meta("road_entry") else 0.43)
 	var sphere := SphereShape3D.new()
 	sphere.radius = RADIUS
 	_sweep.shape = sphere

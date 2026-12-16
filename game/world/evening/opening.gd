@@ -6,6 +6,26 @@ const Areas = preload("res://world/world_areas.gd")
 static func chapter(town: Dictionary) -> int:
 	return int(town.get("chapter", 2 if town.get("welcomed", false) else 1))
 
+# Two staggered files along the painted old road, looking at the fire.
+# Never pull a returning player or a late arrival out of a settled village.
+static func arriving(story, returning: bool) -> bool:
+	var state: Dictionary = story.data
+	return not returning and state.index==-1 and state.spawn.is_empty() and story.sites_ready() \
+		and chapter(state.town)==1 and state.town.get("story_gates",false)
+
+static func road_start(story, slot: int) -> Vector4:
+	var path: Array = story.chain.track
+	var origin := Town.point(path[3])
+	var back := origin.direction_to(Town.point(path[4]))
+	var row := floori((slot-1)/2.0)
+	# Take the inside of the bend. Straight ahead passes the mossy stones
+	# on the left and the supply crate on the right.
+	var side := 1.65 if slot%2 else .53
+	var point := origin+back*(row*1.65)+back.orthogonal()*side
+	var at := Town.ground(point)+Vector3.UP*.93
+	var target := Town.point(story.position_of("bramble"))+back.orthogonal()*(.32 if slot%2 else 1.25)
+	return Vector4(at.x,at.y,at.z,atan2(point.x-target.x,point.y-target.y))
+
 static func locked(town: Dictionary) -> bool:
 	return town.get("story_gates", false) and chapter(town) < 4
 

@@ -8,6 +8,31 @@ const CLOTH := ["ac4139","d9a444","4d8790","77825b"]
 var _surface: SurfaceTool
 var _canvas: Node3D
 var _stamp := ""
+var free_flags: Array[Vector3] = []
+var beacon: Label3D
+
+func guide(at: Vector3, enabled: bool) -> String:
+	if not beacon:
+		beacon = _label(self,"",Vector3.ZERO,.007)
+		beacon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		beacon.fixed_size = true
+		beacon.pixel_size = .001
+		beacon.no_depth_test = true
+		beacon.outline_size = 7
+	beacon.visible = enabled and not free_flags.is_empty()
+	if not beacon.visible:
+		return ""
+	var closest := free_flags[0]
+	for candidate in free_flags:
+		if candidate.distance_squared_to(at)<closest.distance_squared_to(at):
+			closest = candidate
+	var delta := closest-at
+	var metres := Vector2(delta.x,delta.z).length()
+	var compass := ["E","SE","S","SW","W","NW","N","NE"]
+	var heading: String = compass[posmod(roundi(atan2(delta.z,delta.x)*4/PI),8)]
+	beacon.position = closest+Vector3.UP*2.25
+	beacon.text = "Gold flag  ·  %d m"%ceili(metres)
+	return "Gold flag  ·  %d m %s"%[ceili(metres),heading]
 
 func _quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,color: String) -> void:
 	var normal := (b-a).cross(c-a).normalized()
@@ -89,6 +114,7 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 	if key == _stamp:
 		return
 	_stamp = key
+	free_flags.clear()
 	if _canvas:
 		remove_child(_canvas)
 		_canvas.queue_free()
@@ -127,6 +153,7 @@ func refresh(town: Dictionary,world,show_hearth: bool) -> void:
 		if claimed.has(id) or not Town.free_plot(town,edges,world):
 			continue
 		var p := Town.ground(Town.marker(edges))
+		free_flags.append(p)
 		_stick(p,p+Vector3.UP*1.3,.10,"ac8764")
 		_quad(p+Vector3.UP*1.26,p+Vector3(.42,1.22,0),p+Vector3(.24,1.03,0),p+Vector3.UP,"deaa56")
 	var mesh := MeshInstance3D.new()

@@ -65,6 +65,7 @@ var gap_beacons := MultiMeshInstance3D.new()
 var beacon_spots := []
 var _spots := []
 var tracker_open := true
+var road_name: Label3D
 var fire: Node3D
 var _night_env: Environment
 var _sun: DirectionalLight3D
@@ -701,6 +702,26 @@ func _process(delta: float) -> void:
 			if mark.kind=="gap" and body.position.distance_to(Home.Build.point(mark))<2.7:
 				gap_message.show()
 				break
+	var first_meeting: bool = state.index==-1 and not state.town.welcomed and state.town.get("story_gates",false)
+	if first_meeting and not road_name:
+		road_name = Label3D.new()
+		road_name.text = "Old Bramble"
+		road_name.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		road_name.modulate = Color("ffe8af")
+		road_name.outline_size = 7
+		road_name.font_size = 34
+		road_name.fixed_size = true
+		road_name.pixel_size = .00105
+		road_name.no_depth_test = true
+		add_child(road_name)
+	if road_name:
+		road_name.position = bramble.position+Vector3.UP*3.6
+		road_name.visible = first_meeting and not talk.active and tracker_open and body.position.distance_to(bramble.position)>5
+	if first_meeting:
+		tracker.visible = tracker_open and not talk.active
+		title.text = "A light on the old road"
+		objective.text = "Follow the road to the fire. Press E to speak to Old Bramble."
+		tally.text = ""
 	var speaker := NetTransport.nearby_speaker(body.position)
 	projects.update(body,state.town,clock,speaker)
 	if state.town.get("letter",false) and int(state.town.chapter)==2 and state.town.has("dusk_at"):
@@ -709,12 +730,17 @@ func _process(delta: float) -> void:
 			projects.spoke = true
 			_say("mayor","And tomorrow, my friends, we build the finest little town this side of the... of the...")
 	if morning and state.town.welcomed:
+		if not talk.active and not welcome_live and body.controls_enabled:
+			var line := projects.wall_cue(body,state.town,clock)
+			if line!="":
+				_say("mayor",line)
 		var claim: Dictionary = state.town.claims.get(body.stable_id,{})
 		tracker.visible = tracker_open and morning.survey.visible and claim.is_empty()
+		var flag := morning.survey.guide(body.position,tracker.visible and not talk.active and not welcome_live and int(state.town.get("step",0))==0 and int(state.town.get("chapter",0))==2)
 		if tracker.visible:
 			title.text = "A place to call your own"
-			objective.text = "Walk to a gold flag on the homestead ring. Press E to claim your plot."
-			tally.text = ""
+			objective.text = "Choose any gold flag. Press E there to claim your homestead."
+			tally.text = flag
 	if Days.active(state.town):
 		var day := int(state.town.chapter)
 		var step := int(state.town.step)
@@ -729,6 +755,8 @@ func _process(delta: float) -> void:
 			title.text = ("☾  " if mission.id==Days.chapters[day].last else "")+mission.title
 			objective.text = mission.objective.split(" Bring")[0].trim_prefix("Bring 10 wood and 5 stone. ")
 			tally.text = projects.progress(state.town)
+			if step==2:
+				objective.text = "Meet Hale across the road at his cottage." if not projects.Work.ready(state.town,clock) else "Hold Hale’s cottage wall while he nails it."
 	if speaker != "board" and board_open:
 		board_open = false
 		board_panel.hide()

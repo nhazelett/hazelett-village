@@ -10,6 +10,23 @@ var last := ""
 var holding := false
 var confirmed := -1
 var spoke := false
+var asked := false
+var thanked := false
+
+# Draft lines for story review. Keep the request local to the work site.
+func wall_cue(body, town: Dictionary, clock: float) -> String:
+	if int(town.get("chapter",0))!=2 or town.has("dusk_at"):
+		return ""
+	var site := Town.ground(Town.point(Work.sites.wall))
+	if body.position.distance_to(site)>5.5:
+		return ""
+	if int(town.step)==2 and not asked and Work.ready(town,clock):
+		asked = true
+		return "My first cottage! Every time I reach for a nail, the wall tips. Could you hold it steady?"
+	if int(town.step)==3 and asked and not thanked and town.get("cottage",false):
+		thanked = true
+		return "It’s standing! Baxter, we’ve got a wall!"
+	return ""
 
 func structure(id: String, stage: int) -> void:
 	if stage==0:

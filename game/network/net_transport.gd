@@ -1050,8 +1050,11 @@ func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, 
 	if label.is_empty():
 		label = "Player %d" % slot
 	var pose := _world.spawn_pose(stable_id, slot, registry)
+	var on_road := Opening.arriving(evening,_world.players.has(stable_id))
+	if on_road:
+		pose = Opening.road_start(evening,slot)
 	var start := Vector3(pose.x, pose.y, pose.z)
-	start = _safe_start(start)
+	start = _safe_start(start,on_road and not _clear_of_geometry(start,1))
 	var saved: Dictionary = _world.players.get(stable_id, {})
 	preferred = preferred if Slots.contains_slot(preferred) else 0
 	var previous := Slots.color_index(saved.get("color",""))
@@ -1068,7 +1071,7 @@ func _spawn_player(id: int, stable_id: String, slot: int, display_name: String, 
 	_motion[id].yaw = pose.w
 	_spawner.spawn({"gear":_cards[id].gear, "peer": id, "slot": slot, "stable_id": stable_id, "display_name": label, "start": start,
 		"yaw":pose.w,"look":look,"preferred":preferred,"color":Slots.color_for(shade).to_html(false),
-		"world_stamp":_world.created_at,"welcome":not saved.get("welcomed",false)})
+		"road_entry":on_road,"world_stamp":_world.created_at,"welcome":not saved.get("welcomed",false)})
 
 
 func edit_card(label: String,preferred: int,look := {}) -> void:
@@ -1117,6 +1120,8 @@ func _receive_card(id: int,card: Dictionary) -> void:
 func _make_body(data: Variant) -> Node:
 	var body := PLAYER.instantiate()
 	body.configure(data)
+	if data.get("road_entry",false):
+		body.set_meta("road_entry",true)
 	return body
 
 

@@ -157,9 +157,9 @@ static func sync(town: Dictionary, now: float, welcome_length: float, sites: Dic
 	var block := phase(town,now)
 	if block=="night":
 		block = "dusk"
-	# The music house delivery calls Hale across the road during lunch.
-	# Route him from his current position just like a change of station.
-	var building: bool = town.get("band_frame",false) and int(town.step)==2 and block=="midday"
+	# Hale sets out while the family fetches the Band House post. Keep his
+	# existing route when the frame goes up, including across save/rejoin.
+	var building: bool = int(town.chapter)==2 and int(town.step) in [1,2] and block=="midday"
 	var key := "wall" if building else block
 	if town.get("station_block","")==key and town.has("walks"):
 		return
