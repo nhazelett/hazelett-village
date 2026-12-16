@@ -6,7 +6,27 @@ so hair fits, the rig and expressions carry over.
 
 Status: **prototype, not in the game.** Do not wire into `game/` without Nick's OK.
 
-## What it does
+## v0.2 (round 2): `fit2.py`
+
+- Two bases on the same topology: `bases/ridge02` (male) and `bases/mira01` (female, Mira's sculpt).
+  Export each base's skin + eyes from the studio's `mesh.dat` (parts: left eye, right eye, skin) to
+  `<name>_skin.glb` and `<name>_eyes.npz` (`lv lf rv rf`).
+- Optional **side portrait** (true profile facing image-left, made from the base's side render with
+  `render.py --yaw 90`): its outline sets real depth on the centre line (brow, nose, lips, chin) and
+  paints the sides of the head.
+- Bakes a **2K skin texture** on a fixed cylinder UV layout (same layout for every face; seam at the back),
+  with a smooth fill for the crown and back of the head.
+- Eyelid rims are matched to the portrait's eye outline; eyes are the studio eyeballs moved with
+  their sockets, with the portrait's iris painted on.
+
+```
+python3 tools/facebuilder/fit2.py --base mira01_skin.glb --eyes mira01_eyes.npz \
+  --base-lm tools/facebuilder/bases/mira01/landmarks.json --frame tools/facebuilder/bases/mira01/frame.json \
+  --front woman.png --front-lm woman_lm.json --side woman_side.png --out out/woman
+python3 tools/facebuilder/render.py out/woman.glb out/front.png --keep --frame 0,0.0,0.14 --yaw 40
+```
+
+## What it does (v0.1, `fit.py`)
 
 1. `render.py` renders the bald base head front-on (orthographic, known frame).
 2. `landmarks.py` finds 478 face points (MediaPipe Face Landmarker) on that render once,
@@ -59,9 +79,8 @@ and could be added later as a shape prior (credit required).
 
 ## Known limits (v0)
 
-- One front photo gives weak depth: nose length and brow depth come mostly from the paint, not the shape.
-  Fix: add a profile portrait and fit side landmarks too.
-- One male base: female faces keep a male jaw and crown. Fix: female base head (Mira crown) with its own `bases/` entry.
-- Paint is vertex colour. Fix: bake to the head's UV texture (2K) once the game head has UVs.
+- (fixed in v0.2: side depth, female base, UV texture, studio eyes.)
 - Lighting in the portrait gets baked in; flat light only.
-- Eyes are stand-in spheres; the studio eyes (1,223 verts each) replace them.
+- Eye corners can show a faint second lash line when the portrait's eye is wider than the lid opening.
+- Side photo colour is matched by a simple gain; a soft seam can show on the cheek in some lights.
+- Only the side of the head facing the camera is photographed; the other side is mirrored.

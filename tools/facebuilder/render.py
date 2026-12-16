@@ -12,6 +12,7 @@ ap.add_argument('--size', type=int, default=1024)
 ap.add_argument('--frame', default='')
 ap.add_argument('--yaw', type=float, default=0.0)
 ap.add_argument('--vcol', action='store_true')
+ap.add_argument('--keep', action='store_true', help='keep textured materials; vertex-colour the rest')
 ap.add_argument('--samples', type=int, default=32)
 a = ap.parse_args()
 
@@ -25,7 +26,7 @@ ob = objs[0]
 # glTF +Y up/+Z forward -> Blender Z up/-Y forward. Mesh space (x, y, z) == Blender (x, -z... ) handled by importer.
 mat = bpy.data.materials.new('clay'); mat.use_nodes = True
 bsdf = mat.node_tree.nodes['Principled BSDF']
-if a.vcol:
+if a.vcol or a.keep:
     attr = mat.node_tree.nodes.new('ShaderNodeVertexColor')
     names = [c.name for c in ob.data.color_attributes]
     attr.layer_name = names[0] if names else ''
@@ -35,7 +36,15 @@ if a.vcol:
 else:
     bsdf.inputs['Base Color'].default_value = (0.62, 0.55, 0.5, 1)
     bsdf.inputs['Roughness'].default_value = 0.7
+def has_tex(o):
+    return any(n.type == 'TEX_IMAGE' for ms in o.material_slots if ms.material and ms.material.use_nodes for n in ms.material.node_tree.nodes)
 for o in objs:
+    if a.keep and has_tex(o):
+        for ms in o.material_slots:
+            b = ms.material.node_tree.nodes.get('Principled BSDF')
+            if b: b.inputs['Subsurface Weight'].default_value = 0.08
+        for p in o.data.polygons: p.use_smooth = True
+        continue
     o.data.materials.clear(); o.data.materials.append(mat)
     for p in o.data.polygons: p.use_smooth = True
 
