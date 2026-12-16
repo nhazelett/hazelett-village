@@ -2,6 +2,10 @@ extends RefCounted
 ## Plain vitals shared by the host simulation and the owner's prediction.
 const Feel = preload("res://world/feel.gd")
 
+const REST_DELAY := 10.0
+const REST_GAIN := 3.0
+var quiet := 0.0
+var regenerating := false
 var health := maximum_health()
 var stamina := maximum_stamina()
 var refill_wait := 0.0
@@ -41,14 +45,31 @@ func tick(delta: float) -> void:
 	refill_wait = maxf(0.0,refill_wait-delta)
 	stamina = minf(maximum_stamina(),stamina+refill_delta*float(Feel.get_value("stamina","refill_per_second")))
 
+func interrupt_rest() -> void:
+	quiet = 0.0
+	regenerating = false
+
+func rest(delta: float) -> bool:
+	if is_down() or health>=maximum_health() or delta<=0.0:
+		return false
+	quiet += delta
+	if quiet + .000001 < REST_DELAY:
+		return false
+	quiet = REST_DELAY - 1.0
+	health = minf(health+REST_GAIN,maximum_health())
+	regenerating = health<maximum_health()
+	return true
+
 func hit(amount: float, safe: bool, protected: bool) -> bool:
 	if is_down() or safe or not is_finite(amount) or amount <= 0.0:
 		return false
 	var floor := float(Feel.get_value("health","testing_floor")) if protected else 0.0
+	interrupt_rest()
 	health = maxf(floor,health-amount)
 	return true
 
 func recover(at_hearth: bool) -> void:
+	interrupt_rest()
 	health = maximum_health() if at_hearth else maximum_health()*float(Feel.get_value("health","help_fraction"))
 	if at_hearth:
 		stamina = maximum_stamina()
@@ -60,6 +81,8 @@ func snapshot() -> Dictionary:
 		"respawn_at":[respawn_at.x,respawn_at.y,respawn_at.z] if respawn_at.is_finite() else []}
 
 func restore(data: Dictionary) -> void:
+	# Rejoining never awards offline healing; require fresh quiet time.
+	interrupt_rest()
 	health = clampf(float(data.get("health",maximum_health())),0.0,maximum_health())
 	stamina = clampf(float(data.get("stamina",maximum_stamina())),0.0,maximum_stamina())
 	refill_wait = float(data.get("refill_wait",0.0))

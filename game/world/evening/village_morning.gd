@@ -293,7 +293,7 @@ static func dog_at(dog: Dictionary, now: float) -> Vector2:
 	var f := clampf((now-dog.start)/maxf(.001,dog.end-dog.start),0,1)
 	return point(dog.from).lerp(point(dog.to),f)
 
-static func update_dog(town: Dictionary, now: float, players: Dictionary, landing := MAYOR+Vector2.RIGHT) -> bool:
+static func update_dog(town: Dictionary, now: float, players: Dictionary, landing := MAYOR+Vector2.RIGHT, mining := {}) -> bool:
 	if not town.welcomed or now-town.start < 5:
 		return false
 	var dog: Dictionary = town.dog
@@ -340,6 +340,24 @@ static func update_dog(town: Dictionary, now: float, players: Dictionary, landin
 	else:
 		var slot: int = floori(maxf(0,now-town.start)/40)%catalog.spots.size()
 		target = point(catalog.spots[slot])
+	# Stop beside the miner, clear of the line from hands to stone. The
+	# normal schedule takes over when the player walks away or the rock falls.
+	for id: String in mining:
+		var miner: Vector2 = players[id]
+		if target.distance_to(miner)>3.3 and who!=id:
+			continue
+		var face := miner.direction_to(mining[id])
+		if face.is_zero_approx():
+			face = Vector2.RIGHT
+		var side := face.orthogonal()*2.15
+		var behind := miner-face*.7
+		target = behind+side
+		for other: String in players:
+			if other!=id and target.distance_to(players[other])<1.6:
+				target = behind-side
+				break
+		resting = true
+		break
 	if not dog.is_empty() and bool(dog.resting)==resting and dog.get("who","")==who and point(dog.to).distance_to(target)<.42:
 		return false
 	var here := landing if dog.is_empty() else dog_at(dog,now)

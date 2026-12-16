@@ -15,6 +15,19 @@ static func _read_chapters() -> Dictionary:
 				files[int(row.order)] = row
 	return files
 
+## The lesson ships with chapter four. Builds without the lesson and free
+## play have no way to collect a blade, so leave those controls available.
+static func waiting_for_blade(town: Dictionary, actor: String) -> bool:
+	if not town.get("story_gates",false) or not chapters.has(4):
+		return false
+	var day := int(town.get("chapter",1))
+	if day<4:
+		return true
+	# Older practice worlds can start beyond the lesson with no gift ledger.
+	if day>4 and not town.has("blades"):
+		return false
+	return not town.get("blades",{}).has(actor)
+
 static func active(town: Dictionary) -> bool:
 	return chapters.has(int(town.get("chapter",0))) and int(town.chapter) <= 11
 

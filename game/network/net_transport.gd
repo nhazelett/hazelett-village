@@ -997,7 +997,7 @@ func _choose_gear(peer: int, kind: String, pick: Dictionary) -> void:
 		return
 	var body = _bodies[peer]
 	var at: Vector3 = body.position if peer == SERVER else _motion[peer].position
-	if Opening.locked(evening.data.town) or not Gear.choose(body.gear, at, kind, pick):
+	if Days.waiting_for_blade(evening.data.town,body.stable_id) or Opening.locked(evening.data.town) or not Gear.choose(body.gear, at, kind, pick):
 		return
 	body.apply_gear(body.gear)
 	_capture(body)
@@ -1436,6 +1436,17 @@ func evening_time() -> float:
 func music_clock(now: float) -> void:
 	_clock_offset = now - Time.get_ticks_msec()/1000.0
 
+# Host and prompt use the same live, reachable rock. Never prefer
+# petting Baxter to an available mining interaction.
+func _mining_rock(at: Vector3) -> Vector2:
+	if not gathering or not registry:
+		return Vector2.INF
+	var key := gathering.closest(registry.objects,at,registry.nearby(at))
+	var obj: Dictionary = registry.objects.get(key,{})
+	if obj.get("kind")=="boulder":
+		return Vector2(obj.pos[0],obj.pos[2])
+	return Vector2.INF
+
 func nearby_speaker(at: Vector3, identity := "") -> String:
 	if not evening.sites_ready():
 		return ""
@@ -1468,7 +1479,7 @@ func nearby_speaker(at: Vector3, identity := "") -> String:
 			identity = _bodies[_local_peer].stable_id
 		var town: Dictionary = evening.data.town
 		var sites := {"mayor":Morning.mayor_at(town,evening_time())}
-		if not town.dog.is_empty():
+		if not town.dog.is_empty() and not _mining_rock(at).is_finite():
 			sites["baxter"] = Morning.dog_at(town.dog,evening_time())
 		if not town.claims.has(identity):
 			var plots := Morning.plots(town)
@@ -1601,17 +1612,21 @@ func welcome_active() -> bool:
 
 func _update_dog() -> void:
 	var players := {}
+	var mining := {}
 	for id: int in _motion:
 		# A departing body stays in the scene until the end of this frame.
 		if not _bodies.has(id):
 			continue
 		var p: Vector3 = _bodies[id].position if id==SERVER else _motion[id].position
 		players[_bodies[id].stable_id] = Vector2(p.x,p.z)
+		var rock := _mining_rock(p)
+		if rock.is_finite():
+			mining[_bodies[id].stable_id] = rock
 	var park := evening.position_of("park")
 	if park.size() != 2:
 		return
 	var landing := Morning.point(park)+Vector2(.80,-1.90)
-	if Morning.update_dog(evening.data.town,gathering.play_seconds,players,landing):
+	if Morning.update_dog(evening.data.town,gathering.play_seconds,players,landing,mining):
 		for peer: int in _links:
 			baxter_moved.rpc_id(peer,evening.data.town.dog)
 

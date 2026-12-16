@@ -27,6 +27,7 @@ const PoseBuffer = preload("res://network/pose_buffer.gd")
 var _poses := PoseBuffer.new()
 var orbit: Orbit
 var controls_enabled := true
+var _awaiting_gift := false
 var building := false
 var speaker_input_until := -1
 var garden_view: Node3D
@@ -80,14 +81,21 @@ func apply_gear(record: Dictionary) -> void:
 		_show_gear()
 
 
+func _gift_pending() -> bool:
+	if NetTransport.state==NetTransport.State.IDLE or not NetTransport.evening:
+		return false
+	return NetTransport.Days.waiting_for_blade(NetTransport.evening.data.get("town",{}), stable_id)
+
+
 func _show_gear() -> void:
+	_awaiting_gift = _gift_pending()
 	sword.equip(gear.kind)
 	$Settler.set_sword(gear.pick)
-	$Settler.arm(SwordPlay.number("armed_seconds", 5.0), gear.kind)
+	$Settler.arm(0.0 if _awaiting_gift else SwordPlay.number("armed_seconds", 5.0), gear.kind)
 
 
 func testing_swap(kind: String) -> void:
-	if Preferences.testing_enabled() and not sword.busy(_clock) and not _guarding and sword.equip(kind):
+	if not _gift_pending() and Preferences.testing_enabled() and not sword.busy(_clock) and not _guarding and sword.equip(kind):
 		$Settler.arm(SwordPlay.number("armed_seconds", 5.0), sword.weapon)
 
 
@@ -151,6 +159,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Gear and the shared story snapshot can arrive in either order.
+	if _awaiting_gift != _gift_pending():
+		_show_gear()
+		_sword_click = false
+		if _awaiting_gift:
+			sword.cancel(_clock)
+			if _guarding:
+				_set_guard(false,false)
 	if not orbit:
 		# Remote bodies interpolate instead of calling move_and_slide(). Probe the
 		# floor locally so standing on a boulder also counts as grounded.
@@ -345,6 +361,8 @@ func get_up_clip(fall: String) -> StringName:
 ## connects (effects, hit-stop and shake wait for it).
 func play_gather(tool: String, target: Vector3, radius := 0.0) -> float:
 	var slot := "mine" if tool == "stone_pick" else "chop"
+	# Keep the short contact freeze and normal blend back to idle.
+	var rest := .06 if slot=="mine" else Feel.number("gather", "rest_seconds", 1.4)
 	var seconds := Feel.number("gather", slot + "_seconds", 1.0)
 	var from := Feel.number("gather", slot + "_from", 0.0)
 	var clip := Feel.clip(slot)
@@ -361,12 +379,12 @@ func play_gather(tool: String, target: Vector3, radius := 0.0) -> float:
 	if downed:
 		return 0.0
 	if clip == $Settler.TWO_HAND:
-		return $Settler.play_two_hand(tool, seconds, Feel.number("gather", "rest_seconds", 1.4))
+		return $Settler.play_two_hand(tool, seconds, rest)
 	if not $Settler.has_clip(clip):
 		return 0.0
 	var length: float = $Settler.animation.get_animation(clip).length
 	$Settler.play_action(clip, seconds, 0.06, false, from)
-	$Settler.hold_tool(tool, seconds + Feel.number("gather", "rest_seconds", 1.4))
+	$Settler.hold_tool(tool, seconds + rest)
 	var contact := Feel.number("gather", slot + "_contact", length * 0.5)
 	return clampf((contact - from) / maxf(length - from, 0.01), 0.0, 1.0) * seconds
 
@@ -493,6 +511,8 @@ func _combat_input(direction: Vector2, heading: Vector3, delta: float) -> void:
 			_block_until = -INF
 			_sword_click = false
 			return
+	if _awaiting_gift:
+		return
 	var held_guard := Input.is_action_pressed("block")
 	var counter := _guarding and Input.is_action_just_pressed("gather_click")
 	if not counter and (not _sword_click or now <= _block_until) and (held_guard or now <= _block_until) and dodging == &"" and sword.can_cancel(now):

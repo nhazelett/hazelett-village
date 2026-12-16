@@ -154,12 +154,32 @@ func local_vitals() -> Vitals:
 func _physics_process(delta: float) -> void:
 	if world:
 		_clock += delta
-		for vitals: Vitals in states.values():
+		for peer: int in states:
+			var vitals: Vitals = states[peer]
 			vitals.tick(delta)
+			if vitals.health < Vitals.maximum_health() and not vitals.is_down() and net._bodies.has(peer):
+				_recover_quietly(peer,vitals,delta)
 		for peer: int in _holds.keys():
 			_advance_hold(peer)
 	elif net.state == net.State.CLIENT:
 		local_vitals().tick(delta)
+
+# Only the host awards health. Reuse the reliable vitals snapshot once
+# per pulse; clients continue predicting stamina only.
+func _recover_quietly(peer: int, vitals: Vitals, delta: float) -> void:
+	for foe in net.critters.brains.values():
+		if foe.health>0 and foe.target==peer:
+			vitals.interrupt_rest()
+			return
+	var starting := not vitals.regenerating
+	if not vitals.rest(delta):
+		return
+	var body = net._bodies[peer]
+	if starting or not vitals.regenerating:
+		_log(body.stable_id,"health_recovered" if not vitals.regenerating else "health_recovering",
+			"rest",_position(peer),{"health":vitals.health})
+	capture(body)
+	_publish(peer)
 
 func _snapshot(peer: int) -> Dictionary:
 	var row := get_vitals(peer).snapshot()
@@ -741,6 +761,8 @@ func request_strike(move: String, beat: int, yaw: float, serial: int) -> void:
 func _strike(peer: int, move: String, beat: int, yaw: float, serial: int) -> Array:
 	if not world or not states.has(peer) or not net._bodies.has(peer) or is_down(peer) or is_staggered(peer):
 		return []
+	if net.Days.waiting_for_blade(net.evening.data.town,net._bodies[peer].stable_id):
+		return []
 	var stats := Sword.stats(move)
 	# Beats come from each player's own combos (Combo Studio saves can differ),
 	# so the host checks the move and the pace, not the exact beat list.
@@ -749,6 +771,7 @@ func _strike(peer: int, move: String, beat: int, yaw: float, serial: int) -> Arr
 	if float(_next_strike.get(peer,-INF)) > _clock:
 		return []
 	_next_strike[peer] = _clock+0.06
+	get_vitals(peer).interrupt_rest()
 	var cost := str(stats.get("stamina",""))
 	if int(_strike_serial.get(peer,-1)) != serial:
 		_strike_serial[peer] = serial
@@ -788,6 +811,9 @@ func request_guard(blocking: bool, parry: bool) -> void:
 
 func _guard(peer: int, blocking: bool, parry: bool) -> void:
 	if not world or not states.has(peer):
+		return
+	if not net._bodies.has(peer) or net.Days.waiting_for_blade(net.evening.data.town,net._bodies[peer].stable_id):
+		_guards.erase(peer)
 		return
 	var row: Dictionary = _guards.get(peer,{"block":false,"parry_until":-INF})
 	row.block = blocking
