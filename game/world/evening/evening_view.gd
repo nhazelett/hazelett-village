@@ -514,7 +514,9 @@ func _cinema(t: float) -> void:
 	# Constant travel until the final stretch, then ease the wheels and ox to rest.
 	var travel := (phase if phase<=.85 else .85+(phase-.85)*(1.0-(phase-.85)/.30))/.925
 	if not wagon_parked:
-		_stage_wagon(travel*trail.get_baked_length(),t<drive)
+		# Show the last bend at the ox's pace, keeping the shared dialogue clock.
+		var length := trail.get_baked_length()
+		_stage_wagon(length-minf(length,Wagon.APPROACH)*(1.0-travel),t<drive)
 		_stage_clem(t,drive,sitting)
 		wagon_parked = t>=sitting
 	if t >= drive:
@@ -651,7 +653,7 @@ func _process(delta: float) -> void:
 	_update_sky(state,clock,delta)
 	_nightly(state,clock)
 	# A16: after the welcome the band plays on Hearth nights, not all day.
-	var gathered := Nights.gather(state.town,clock) >= 1.0 or Days.block(state.town,clock)=="dusk"
+	var gathered := Nights.performing(state.town,clock)
 	band.update(state.flags if gathered else {},clock)
 	bramble.follow_band(band, arriving)
 	if clem.model:
@@ -831,6 +833,9 @@ func _update_sky(state: Dictionary, clock: float, delta: float) -> void:
 		var since := fposmod(clock-float(state.town.start),SkyDriver.CYCLE)
 		day_t = since if since < day_music.DAY else -1.0
 	var in_woods := me != null and Woods.Areas.inside(at)
+	# Near an empty stage, leave room for fire and valley ambience.
+	if state.town.welcomed and Vector2(at.x,at.z).length()<8.0 and not Nights.performing(state.town,clock):
+		day_t = -1.0
 	var focused: bool = talk.active or (morning != null and morning.watching)
 	var flight := NetTransport.whales.elapsed()
 	focused = focused or remembered >= 0.0 or NetTransport.stag.quiet > 0.03 or (flight >= 0.0 and flight < 81.0) or NetTransport.whales.watching

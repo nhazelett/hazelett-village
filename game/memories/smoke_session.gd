@@ -10,6 +10,7 @@ const Recorder = preload("res://memories/smoke_recorder.gd")
 const Events = preload("res://persistence/event_log.gd")
 const Moments = preload("res://memories/smoke_moments.gd")
 const Band = preload("res://world/evening/camp_band.gd")
+const Nights = preload("res://world/evening/hearth_nights.gd")
 const Morning = preload("res://world/evening/village_morning.gd")
 const SERVER := 1
 const CHUNK := 12288
@@ -155,7 +156,7 @@ func _listen(now: float) -> void:
 		return
 	var town: Dictionary = net.evening.data.town
 	var flags: Dictionary = net.evening.data.flags
-	if not town.get("welcomed", false) or not Morning.night(town, now) or not flags.get("clem_present", false):
+	if not town.get("welcomed", false) or not Morning.night(town, now) or not Nights.performing(town, now) or not flags.get("clem_present", false):
 		_listening.listening(now, -1, [])
 		return
 	var nearby := []

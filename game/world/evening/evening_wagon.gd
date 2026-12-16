@@ -16,10 +16,83 @@ var moving := false
 var cart_body := AnimatableBody3D.new()
 var ox_body := AnimatableBody3D.new()
 
+# The cart GLB is one surface. Keep every triangle and its original UVs.
+# Weld UV seams for component membership only, so the spokes, hub and rim
+# follow the axle without deforming the boards or cutting the texture.
+var wheels: Array[Node3D] = []
+const RADIUS := .423
+const APPROACH := 16.0
+
+static func _root(parent: PackedInt32Array, i: int) -> int:
+	while parent[i] != i:
+		parent[i] = parent[parent[i]]
+		i = parent[i]
+	return i
+
+func _rig_wheels() -> void:
+	var mesh_node := carriage.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+	var original := mesh_node.mesh
+	var parts := original.surface_get_arrays(0)
+	var verts: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+	var faces: PackedInt32Array = parts[Mesh.ARRAY_INDEX]
+	var bounds := original.get_aabb()
+	var scale_m := 2.4 / bounds.size.y
+	var offset := Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+	var parent := PackedInt32Array()
+	var shared := {}
+	for i in verts.size():
+		parent.append(shared.get(verts[i],i))
+		shared[verts[i]] = i
+	for i in range(0,faces.size(),3):
+		var a := _root(parent,faces[i])
+		parent[_root(parent,faces[i+1])] = a
+		parent[_root(parent,faces[i+2])] = a
+	var boxes := {}
+	for i in verts.size():
+		var component := _root(parent,i)
+		var pt := (verts[i]-offset)*scale_m
+		var box: AABB = boxes.get(component,AABB(pt,Vector3.ZERO))
+		boxes[component] = box.expand(pt)
+	var groups := {}
+	var buckets: Array[PackedInt32Array] = []
+	for i in 5:
+		buckets.append(PackedInt32Array())
+	# Measured centres in the fitted cart. Wheel faces lie outside the bed.
+	for component in boxes:
+		var box: AABB = boxes[component]
+		var center := box.get_center()
+		var axle := -.836 if center.x<0 else .65
+		if absf(center.z)>.634 and box.end.y<.87 and absf(center.x-axle)<.44:
+			groups[component] = 1 + (2 if center.x>0 else 0) + (1 if center.z>0 else 0)
+	for i in range(0,faces.size(),3):
+		var slot: int = groups.get(_root(parent,faces[i]),0)
+		for j in 3:
+			buckets[slot].append(faces[i+j])
+	if buckets.any(func(indices): return indices.is_empty()):
+		push_warning("Check cart wheel geometry")
+		return
+	for i in 5:
+		var split := ArrayMesh.new()
+		parts[Mesh.ARRAY_INDEX] = buckets[i]
+		split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,parts)
+		split.surface_set_material(0,original.surface_get_material(0))
+		if i==0:
+			mesh_node.mesh = split
+			continue
+		var pivot := Node3D.new()
+		mesh_node.add_child(pivot)
+		pivot.position = offset + Vector3(-.836 if i<=2 else .65, RADIUS, 0)/scale_m
+		var wheel := MeshInstance3D.new()
+		wheel.mesh = split
+		pivot.add_child(wheel)
+		wheel.position = -pivot.position
+		wheels.append(pivot)
+
 func _ready() -> void:
 	carriage = Model.fit(load(CART),2.4)
 	carriage.rotation.y = PI/2
 	add_child(carriage)
+	_rig_wheels()
 	ox = Model.fit(load(OX),1.91)
 	add_child(ox)
 	ox.position.z = OX_LEAD
@@ -31,15 +104,15 @@ func _ready() -> void:
 		body.sync_to_physics = false
 		body.collision_mask = 0
 	Props.box_collider(cart_body,Vector3(0,1.31,0),Vector3(2.34,1.89,1.35))
-	for axle: float in [-.80,.80]:
-		for side: float in [-.80,.80]:
+	for axle: float in [-.836,.65]:
+		for side: float in [-.66,.66]:
 			var wheel := CollisionShape3D.new()
 			var disk := CylinderShape3D.new()
-			disk.radius = .45
+			disk.radius = RADIUS
 			disk.height = .15
 			wheel.shape = disk
 			wheel.rotation.x = PI/2
-			wheel.position = Vector3(axle,.45,side)
+			wheel.position = Vector3(axle,RADIUS,side)
 			cart_body.add_child(wheel)
 	var solid := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -69,6 +142,8 @@ func _surface(local: Vector3) -> float:
 	return Ground.height_at(point.x,point.z)-global_position.y
 
 func place_on_road(distance: float, driving: bool) -> void:
+	for wheel in wheels:
+		wheel.rotation.z = fposmod(distance/RADIUS,TAU)
 	# Each body follows its own axle/hoof contacts as the trail changes grade.
 	var rear := _surface(Vector3(0,0,-.86))
 	var front := _surface(Vector3(0,0,.86))

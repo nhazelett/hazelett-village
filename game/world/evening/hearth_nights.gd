@@ -16,6 +16,18 @@ const WALK := 24.0
 const NIGHTLY := ["bramble", "clem", "mayor"]
 
 
+## Story walks may take longer than the old fixed fade. Use the same
+## performance cue for the live stems and the host's automatic memory.
+static func performing(town: Dictionary, now: float) -> bool:
+	if Schedule.enabled(town):
+		for id: String in ["bramble","clem"]:
+			var pose := Schedule.pose(id,town,now)
+			if not pose.seated or pose.walking or pose.pos.length()>6.0:
+				return false
+		return true
+	return gather(town,now)>=1.0
+
+
 ## 0 = everyone at their day spots, 1 = everyone seated at the fire.
 static func gather(town: Dictionary, now: float) -> float:
 	if not town.get("welcomed", false):
