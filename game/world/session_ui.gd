@@ -431,7 +431,7 @@ func _show_menu(message: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_node_ready():
+	if StoryDesk.active or not is_node_ready():
 		return
 	if gear_panel.visible:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("gather_once"):

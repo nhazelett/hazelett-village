@@ -14,6 +14,8 @@ Preferences="*res://ui/preferences.gd"
 NetTransport="*res://network/net_transport.gd"
 ProblemReport="*res://ui/problem_report.gd"
 
+StoryDesk="*res://ui/story/story_desk.gd"
+
 [debug]
 
 file_logging/enable_file_logging.pc=false

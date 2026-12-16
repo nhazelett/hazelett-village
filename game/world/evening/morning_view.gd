@@ -221,7 +221,7 @@ func draw(town: Dictionary,clock: float,live: bool,park: Vector3) -> void:
 				bubble.hide()
 			else:
 				var row: Array = Town.catalog.speech[next]
-				bubble.say("mayor",words,"","",str(row[2]) if row.size() > 2 else "",str(row[3]) if row.size() > 3 else "")
+				bubble.say("mayor",words,"","",str(row[2]) if row.size() > 2 else "",str(row[3]) if row.size() > 3 else "",{"id":"welcome.%d"%next,"facts":town.facts})
 		bubble.position = mayor.position+Vector3.UP*1.97
 		if watching:
 			var target := mayor.position+Vector3.UP*1.52

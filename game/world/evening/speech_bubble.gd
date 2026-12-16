@@ -6,6 +6,7 @@ var surface := SubViewport.new()
 var card := Panel.new()
 var caption := Label.new()
 var line := RichTextLabel.new()
+var last_story_args := []
 var tail := Polygon2D.new()
 
 func _ready() -> void:
@@ -42,8 +43,11 @@ func _ready() -> void:
 	texture = surface.get_texture()
 	hide()
 
-func say(who: String, words: String,addressee := "",shade := "",mood := "",gesture := "") -> void:
-	Speech.say(get_tree() if is_inside_tree() else null, who, words, mood, gesture)
+func say(who: String, words: String,addressee := "",shade := "",mood := "",gesture := "",info := {},speak := true) -> void:
+	last_story_args = [who,words,addressee,shade,mood,gesture,info,false]
+	words = StoryDesk.present(self,words,info)
+	if speak:
+		Speech.say(get_tree() if is_inside_tree() else null, who, words, mood, gesture)
 	var font := line.get_theme_font("normal_font")
 	var width := clampf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,29).x + 6,155,455)
 	var height := ceilf(font.get_multiline_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,width,29).y) + 10
@@ -70,6 +74,10 @@ func say(who: String, words: String,addressee := "",shade := "",mood := "",gestu
 	set_meta("speaker",who)
 	show()
 
+
+func story_refresh() -> void:
+	if visible and not last_story_args.is_empty():
+		say.callv(last_story_args)
 
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():

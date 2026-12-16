@@ -136,11 +136,15 @@ func end() -> void:
 	_body = null
 	who = ""
 
-func _show(entry: Dictionary) -> void:
+func story_refresh() -> void:
+	if active and not shown.is_empty():
+		_show(shown,false)
+
+func _show(entry: Dictionary, speak := true) -> void:
 	shown = entry
 	speaker.text = NAMES.get(str(entry.get("speaker",who)),str(entry.get("speaker",who)))
 	words.clear()
-	var text := str(entry.get("text",""))
+	var text: String = StoryDesk.present(self,str(entry.get("text","")))
 	var name := str(entry.get("addressee",""))
 	var shade := str(entry.get("color",""))
 	var index := text.find(name) if not name.is_empty() and Color.html_is_valid(shade) else -1
@@ -154,7 +158,8 @@ func _show(entry: Dictionary) -> void:
 		words.add_text(text)
 	card.show()
 	_refresh_hint()
-	Speech.say(get_tree() if is_inside_tree() else null, str(entry.get("speaker",who)), text, str(entry.get("mood","")), str(entry.get("gesture","")))
+	if speak:
+		Speech.say(get_tree() if is_inside_tree() else null, str(entry.get("speaker",who)), text, str(entry.get("mood","")), str(entry.get("gesture","")))
 
 func _refresh_hint() -> void:
 	hint.text = "E  ·  Next" if not lines.is_empty() else "E  ·  Goodbye"
