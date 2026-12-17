@@ -32,5 +32,15 @@ int main()
         assert(!Allocate(-1,Taken) && !Allocate(9,Taken));
         std::printf("PASS %d local slots: allocation, duplicate rejection, rejoin, palette, spawn and save coordinates\n",Count);
     }
+    Roster R;
+    const auto Full = (1u<<Capacity)-1;
+    const auto Departures=Roster::Bit(3)|Roster::Bit(8);
+    assert(!Roster::Bit(0) && !Roster::Bit(9));
+    assert(!R.Sample(Full).Returned);
+    assert(R.Sample(Full^Departures).Left==Departures);
+    assert(!R.Sample(Full^Departures).Left);
+    assert(R.Sample(Full).Returned==Departures);
+    assert(!R.Sample(Full).Returned);
+    std::puts("PASS roster initial joins, simultaneous exits, returns and duplicate suppression");
     assert(SprintCm>WalkCm && JumpCm*JumpCm/(2*GravityCm)>100);
 }

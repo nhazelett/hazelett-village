@@ -1,6 +1,10 @@
 # Hazelett Village
 
-A family co-op game for up to eight players built with **Godot 4.6.1 stable** and GDScript. Use the standard editor and matching 4.6.1 export templates. The version is pinned for the project.
+A family co-op game for up to eight players. Development has moved to **Unreal Engine 5.9**. Start with the [Unreal build and play instructions](unreal/README.md). The first playable port is a local Campfire test. The full village and online game remain available in the original build.
+
+## Original Godot game
+
+The instructions below cover the original game built with **Godot 4.6.1 stable** and GDScript. Use the standard editor and matching 4.6.1 export templates. The version is pinned for the project.
 
 From the title screen, choose **More → Cabin kit gallery** to inspect the wood pieces or see a cabin at dusk. Drag to orbit and scroll to zoom.
 
