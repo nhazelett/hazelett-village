@@ -1,4 +1,6 @@
 #include "Camp.h"
+#include "CampFamily.h"
+#include "CampTransport.h"
 #include "CampRules.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -81,6 +83,15 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
          !FParse::Param(FCommandLine::Get(),TEXT("CampOutfits")));
     if (bTitle) return; // Browsing and failed connections never open the host's save.
     Dir=FPaths::ProjectSavedDir()/TEXT("Worlds/campfire");
+    if (UGameplayStatics::HasOption(Options,TEXT("Family")))
+    {
+        if (!GetGameInstance<UCampInstance>()->Family->Hosting() || !CampTransport::IsSteamWorld(GetWorld()))
+        {
+            Error=TEXT("A Steam lobby is required.");
+            return;
+        }
+        Dir=FPaths::ProjectSavedDir()/TEXT("Worlds/family");
+    }
     FString RunID;
     if (FParse::Value(FCommandLine::Get(),TEXT("CampTest="),RunID) && RunID.IsNumeric() && RunID.Len()<=16)
         Dir=FPaths::ProjectSavedDir()/TEXT("Tests")/RunID;
@@ -134,6 +145,13 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
 {
     if (bTitle) return Super::InitNewPlayer(PC,Id,Options,Portal);
     if (!bReady) return TEXT("World unavailable");
+    if (CampTransport::IsSteamWorld(GetWorld()))
+    {
+        auto& Family=*GetGameInstance<UCampInstance>()->Family;
+        if (!PC->IsLocalController() && !FCampFamily::Compatible(UGameplayStatics::ParseOption(Options,TEXT("CampBuild"))))
+            return TEXT("Update your game.");
+        if (!Family.Authorize(CampTransport::Peer(PC))) return TEXT("Friends in this lobby only.");
+    }
     const FString Requested=UGameplayStatics::ParseOption(Options,TEXT("Slot"));
     int32 Slot=0;
     if (!Requested.IsEmpty())

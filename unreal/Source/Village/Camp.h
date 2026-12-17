@@ -17,6 +17,7 @@ public:
     virtual void Init() override;
     virtual void Shutdown() override;
     FString Nickname, Message;
+    TSharedPtr<class FCampFamily> Family;
     bool bJoining=false;
     bool bProofStarted=false;
 };
@@ -42,6 +43,11 @@ private:
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
+    TSharedPtr<class SVerticalBox> FriendsList;
+    int32 FamilyRevision=0;
+    FTimerHandle MenuTimer;
+    void RefreshFriends();
+    FReply Online(int32 Action, uint64 Id);
     void ShowPanel(bool bTitle);
     void HidePanel();
     FReply StartCamp(bool bHost);

@@ -1,4 +1,6 @@
 #include "Camp.h"
+#include "CampFamily.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "CampTransport.h"
 #include "Camera/CameraActor.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -34,6 +36,7 @@ FLinearColor Ink(const TCHAR* Hex) { return FLinearColor::FromSRGBColor(FColor::
 void UCampInstance::Init()
 {
     Super::Init();
+    Family=MakeShared<FCampFamily>(this);
     FString BindAddress;
     if (!FParse::Value(FCommandLine::Get(),TEXT("MULTIHOME="),BindAddress))
         FCommandLine::Append(TEXT(" -MULTIHOME=127.0.0.1"));
@@ -52,6 +55,7 @@ void UCampInstance::Init()
 void UCampInstance::Shutdown()
 {
     if (GEngine) GEngine->OnNetworkFailure().RemoveAll(this);
+    Family.Reset();
     Super::Shutdown();
 }
 
@@ -63,6 +67,7 @@ void ACampHUD::BeginPlay()
     const bool bTitle=Mode && Mode->bTitle;
     if (bTitle)
     {
+        Game->Family->Title();
         CampTransport::Select(false);
         if (Game->Message.IsEmpty() && !CampTransport::SteamReady())
             Game->Message=TEXT("Steam offline. Local play is available.");
@@ -75,6 +80,7 @@ void ACampHUD::BeginPlay()
     else
     {
         PlayerOwner->InputComponent->BindAction("Leave",IE_Pressed,this,&ACampHUD::TogglePause);
+        Game->Family->Playing();
         Game->bJoining=false;
         Game->Message.Reset();
         PlayerOwner->SetInputMode(FInputModeGameOnly());
@@ -130,6 +136,8 @@ void ACampHUD::HidePanel()
     Panel.Reset();
     NameField.Reset();
     StatusLine.Reset();
+    FriendsList.Reset();
+    GetWorldTimerManager().ClearTimer(MenuTimer);
 }
 void ACampHUD::ShowPanel(bool bTitle)
 {
@@ -162,7 +170,7 @@ void ACampHUD::ShowPanel(bool bTitle)
             [SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(Primary?Pine:Cream)
                 .Font(FCoreStyle::GetDefaultFontStyle("Bold",13))]];
     };
-    Text(TEXT("C A M P F I R E     /     L O C A L"),10,Gold,true);
+    Text(Game->Family->Available()?TEXT("C A M P F I R E     /     S T E A M"):TEXT("C A M P F I R E     /     L O C A L"),10,Gold,true);
     Text(bTitle?TEXT("Hazelett Village"):TEXT("Camp menu"),24,Cream,true);
     if (bTitle)
     {
@@ -171,7 +179,17 @@ void ACampHUD::ShowPanel(bool bTitle)
         [SAssignNew(NameField,SEditableTextBox).Text(FText::FromString(Game->Nickname))
             .HintText(FText::FromString(TEXT("Use saved name"))).Padding(FMargin(10,8))
             .Font(FCoreStyle::GetDefaultFontStyle("Regular",14))];
-        Button(TEXT("Host camp"),FOnClicked::CreateUObject(this,&ACampHUD::StartCamp,true),true);
+        if (Game->Family->Available())
+        {
+            Button(TEXT("Host online"),FOnClicked::CreateUObject(this,&ACampHUD::Online,1,uint64(0)),true);
+            Button(TEXT("Find friends"),FOnClicked::CreateUObject(this,&ACampHUD::Online,2,uint64(0)));
+            Stack->AddSlot().AutoHeight()
+            [SNew(SBox).MaxDesiredHeight(98)[SNew(SScrollBox)
+                +SScrollBox::Slot()[SAssignNew(FriendsList,SVerticalBox)]]];
+            FamilyRevision=Game->Family->Revision;
+            GetWorldTimerManager().SetTimer(MenuTimer,this,&ACampHUD::RefreshFriends,.2f,true);
+        }
+        Button(TEXT("Host on this PC"),FOnClicked::CreateUObject(this,&ACampHUD::StartCamp,true),!Game->Family->Available());
         Button(TEXT("Join on this PC"),FOnClicked::CreateUObject(this,&ACampHUD::StartCamp,false));
         Button(TEXT("Quit game"),FOnClicked::CreateUObject(this,&ACampHUD::Quit));
         Stack->AddSlot().AutoHeight().Padding(0,8,0,0)
@@ -182,6 +200,8 @@ void ACampHUD::ShowPanel(bool bTitle)
     {
         Text(TEXT("The world keeps running."),12,Cream);
         Text(TEXT("WASD   Walk      Shift   Run      Space   Jump"),10,Gold);
+        if (Game->Family->Hosting())
+            Button(TEXT("Invite friends"),FOnClicked::CreateUObject(this,&ACampHUD::Online,4,uint64(0)));
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
         Button(GetNetMode()==NM_Client?TEXT("Leave for main menu"):TEXT("Save & return to menu"),
             FOnClicked::CreateUObject(this,&ACampHUD::ReturnHome));
@@ -239,7 +259,7 @@ FReply ACampHUD::StartCamp(bool bHost)
         StatusLine->SetText(FText::FromString(TEXT("Use up to 16 letters, numbers, - or _.")));
         return FReply::Handled();
     }
-    if (!CampTransport::Select(false)) return FReply::Handled();
+    if (Game->Family->Busy() || !CampTransport::Select(false)) return FReply::Handled();
     Game->Nickname=Name;
     Game->bJoining=!bHost;
     Game->Message.Reset();
@@ -260,5 +280,37 @@ FReply ACampHUD::ReturnHome()
 FReply ACampHUD::Quit()
 {
     PlayerOwner->ConsoleCommand(TEXT("quit"));
+    return FReply::Handled();
+}
+void ACampHUD::RefreshFriends()
+{
+    auto Family=GetGameInstance<UCampInstance>()->Family;
+    if (!FriendsList || !StatusLine || FamilyRevision==Family->Revision) return;
+    FamilyRevision=Family->Revision;
+    StatusLine->SetText(FText::FromString(Family->Status));
+    FriendsList->ClearChildren();
+    for (const auto& Choice: Family->Choices)
+    {
+        FriendsList->AddSlot().AutoHeight().Padding(0,3)
+        [SNew(SButton).ContentPadding(FMargin(10,6))
+            .OnClicked(FOnClicked::CreateUObject(this,&ACampHUD::Online,3,Choice.Lobby))
+            [SNew(STextBlock).Text(FText::FromString(TEXT("Join  ")+Choice.Name))
+                .ColorAndOpacity(FLinearColor::White).Font(FCoreStyle::GetDefaultFontStyle("Bold",13))]];
+    }
+}
+FReply ACampHUD::Online(int32 Action,uint64 Id)
+{
+    auto* Game=GetGameInstance<UCampInstance>();
+    auto& Family=*Game->Family;
+    if (Action==4) Family.Invite();
+    else if (!Family.Available()) StatusLine->SetText(FText::FromString(TEXT("Sign into Steam and restart.")));
+    else if (!Family.Busy())
+    {
+        Game->Message.Reset();
+        if (Action==1) Family.Host();
+        if (Action==2) Family.Find();
+        if (Action==3) Family.Join(Id);
+        RefreshFriends();
+    }
     return FReply::Handled();
 }
