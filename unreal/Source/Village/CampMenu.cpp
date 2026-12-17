@@ -36,6 +36,7 @@ FLinearColor Ink(const TCHAR* Hex) { return FLinearColor::FromSRGBColor(FColor::
 void UCampInstance::Init()
 {
     Super::Init();
+    Family=MakeShared<FCampFamily>(this);
     FString BindAddress;
     if (!FParse::Value(FCommandLine::Get(),TEXT("MULTIHOME="),BindAddress))
         FCommandLine::Append(TEXT(" -MULTIHOME=127.0.0.1"));
