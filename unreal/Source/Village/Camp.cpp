@@ -122,6 +122,8 @@ void ACamper::PreviewOutfit(int32 Number)
         {
             GetMesh()->SetSkeletalMeshAsset(Model);
             GetMesh()->SetRelativeLocationAndRotation(FVector(0,0,-90),FRotator(0,-90,0));
+            // Remote proxies restore this transform during network smoothing.
+            CacheInitialMeshOffset(GetMesh()->GetRelativeLocation(),GetMesh()->GetRelativeRotation());
             GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             GetMesh()->SetMaterial(0,Pigment);
             GetMesh()->PlayAnimation(Clip,true);
