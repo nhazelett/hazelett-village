@@ -27,7 +27,7 @@ bool FTimberKit::Load()
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data),Root) || !Root ||
         !Root->TryGetObjectField(TEXT("village"),Village) || !(*Village)->TryGetNumberField(TEXT("radius"),Radius) ||
         !(Radius>0 && Radius<=74) || !(*Village)->TryGetArrayField(TEXT("lots"),Bounds) ||
-        !Root->TryGetArrayField(TEXT("pieces"),List) || List->Num()!=Timber::Count) return false;
+        !Root->TryGetArrayField(TEXT("pieces"),List) || List->Num()!=Timber::CatalogSize) return false;
     auto Center=[](const Json& Area,FVector2D& Out)
     {
         const Values* Pos=nullptr;
@@ -56,11 +56,16 @@ bool FTimberKit::Load()
     }
     const TCHAR* Names[]={TEXT("floor"),TEXT("wall"),TEXT("doorway"),TEXT("door"),TEXT("window"),
         TEXT("fence"),TEXT("stairs"),TEXT("roof"),TEXT("ridge"),TEXT("pillar"),TEXT("lantern"),TEXT("flat_roof")};
+    const Json* Tool=nullptr;
+    if (!Root->TryGetObjectField(TEXT("carving_kit"),Tool) ||
+        !Number(*Tool,TEXT("wood"),CarvingWood,1,99) || !Number(*Tool,TEXT("stone"),CarvingStone,1,99)) return false;
+    const TCHAR* Prefix[]={TEXT(""),TEXT("timber_"),TEXT("stone_")};
     for (const auto& V:*List)
     {
         const Json* Row=nullptr;
         FTimberCost C;
-        if (!V->TryGetObject(Row) || !(*Row)->TryGetStringField(TEXT("id"),C.Key) || C.Key!=Names[Prices.Num()] ||
+        const FString Expected=FString(Prefix[Prices.Num()/Timber::Count])+Names[Prices.Num()%Timber::Count];
+        if (!V->TryGetObject(Row) || !(*Row)->TryGetStringField(TEXT("id"),C.Key) || C.Key!=Expected ||
             !(*Row)->TryGetStringField(TEXT("label"),C.Label) || C.Label.Len()>40 ||
             !Number(*Row,TEXT("wood"),C.Wood,0,999) || !Number(*Row,TEXT("stone"),C.Stone,0,999)) return false;
         Prices.Add(C);
@@ -70,16 +75,28 @@ bool FTimberKit::Load()
 
 namespace Timber
 {
+bool ValidInscription(const FString& Name)
+{
+    if (Name.IsEmpty() || Name.Len()>24 || Name!=Name.TrimStartAndEnd()) return false;
+    bool HasWord=false;
+    for (TCHAR C:Name)
+    {
+        if (FChar::IsAlnum(C)) HasWord=true;
+        else if (C!=' ' && C!='-' && C!='\'' && C!='.' && C!='&') return false;
+    }
+    return HasWord;
+}
 // One replicated word per socket. Private builder IDs and receipts stay on the host.
 uint64 FPart::Pack() const
 {
-    return uint64(Id)<<32 | uint64(Kind)<<24 | uint64(X+256)<<15 | uint64(Y+256)<<6 |
-        uint64(Turn)<<2 | uint64(Level)<<1 | uint64(Open);
+    return uint64(Id)<<32 | uint64(Index())<<24 | uint64(X+256)<<15 | uint64(Y+256)<<6 |
+        uint64(Turn)<<2 | uint64(Level)<<4 | uint64(Open);
 }
 FPart FPart::Unpack(uint64 V)
 {
-    return {int32(V>>32),int32((V>>24)&255),int32((V>>15)&511)-256,int32((V>>6)&511)-256,
-        int32((V>>2)&3),int32((V>>1)&1),bool(V&1)};
+    const int32 Entry=int32((V>>24)&255);
+    return {int32(V>>32),Entry%Count,int32((V>>15)&511)-256,int32((V>>6)&511)-256,
+        int32((V>>2)&3),int32((V>>4)&3),bool(V&1),Entry/Count};
 }
 const FPart* Find(const TArray<FPart>& Pieces,int32 Id)
 {
@@ -146,11 +163,13 @@ FPlan Snap(int32 Kind,int32 Turn,FVector Aim,int32 Anchor,const TArray<FPart>& P
 {
     FPlan Out;
     auto& P=Out.Piece;
-    if (Kind<0 || Kind>=Count || Turn<0 || Turn>3 || Aim.ContainsNaN() || Aim.GetAbsMax()>9000)
+    if (Kind<0 || Kind>=CatalogSize || Turn<0 || Turn>3 || Aim.ContainsNaN() || Aim.GetAbsMax()>9000)
     {
         Out.Hint=TEXT("Choose a piece and a nearby spot");
         return Out;
     }
+    P.Tier=Kind/Count;
+    Kind%=Count;
     P.Kind=Kind;
     P.Turn=Turn;
     const FPart* A=Find(Pieces,Anchor);
@@ -235,8 +254,9 @@ FPlan Snap(int32 Kind,int32 Turn,FVector Aim,int32 Anchor,const TArray<FPart>& P
         Pos=A->At();
         P.Turn=(A->Turn+2*(Turn%2))%4;
     }
-    else Out.Hint=TEXT("Aim at the edge of a wood floor");
-    if (P.Level>1 || (Kind==Stairs && P.Level>0)) Out.Hint=TEXT("Wood supports two floors");
+    else Out.Hint=TEXT("Aim at the edge of a floor");
+    if (!P.HeightAllowed()) Out.Hint=P.Tier==Logs?TEXT("Use timber for storey three"):
+        P.Tier==Beams?TEXT("Use stone for storey four"):TEXT("Stone supports four storeys");
     P.X=FMath::RoundToInt(Pos.X/50.);
     P.Y=FMath::RoundToInt(Pos.Y/50.);
     return Out;
@@ -251,6 +271,15 @@ static bool Intersects(const FPart& A,const FPart& B)
     // Shared seams, corner posts and caps meet at their sockets.
     const bool EdgeA=A.Side() || A.Kind==Fence || A.Kind==Pillar;
     const bool EdgeB=B.Side() || B.Kind==Fence || B.Kind==Pillar;
+    // A landing sits flush in the top beam of the wall that supports it.
+    auto Supported=[](const FPart& Tile,const FPart& Base)
+    {
+        if (Tile.Kind!=Floor || Tile.Level!=Base.Level+1) return false;
+        const int DX=FMath::Abs(Tile.X-Base.X), DY=FMath::Abs(Tile.Y-Base.Y);
+        if (Base.Kind==Pillar) return DX==2 && DY==2;
+        return Base.Side() && (Base.Turn%2?(DX==0 && DY==2):(DY==0 && DX==2));
+    };
+    if (Supported(A,B) || Supported(B,A)) return false;
     if (EdgeA && EdgeB && (A.X!=B.X || A.Y!=B.Y)) return false;
     if (((A.Kind==FlatRoof && B.Kind==Floor && B.Level==A.Level+1) ||
          (B.Kind==FlatRoof && A.Kind==Floor && A.Level==B.Level+1)) && A.X==B.X && A.Y==B.Y) return true;
@@ -326,7 +355,8 @@ Json FBook::Record(const FPart& P) const
     const FReceipt& R=Paid.FindChecked(P.Id);
     Obj->SetStringField(TEXT("id"),P.Key());
     Obj->SetStringField(TEXT("kind"),TEXT("building"));
-    Obj->SetStringField(TEXT("piece"),Kit.Prices[P.Kind].Key);
+    Obj->SetStringField(TEXT("piece"),Kit.Prices[P.Index()].Key);
+    if (const FString* Name=Signs.Find(P.Id)) Obj->SetStringField(TEXT("sign"),*Name);
     Obj->SetStringField(TEXT("builder"),R.Builder);
     Obj->SetNumberField(TEXT("level"),P.Level);
     Obj->SetNumberField(TEXT("turn"),P.Turn);
@@ -351,12 +381,14 @@ void FBook::Snapshot(const Json& Root) const
         Edit->SetObjectField(TEXT("fields"),Record(P));
         Rows->SetObjectField(P.Key(),Edit);
     }
+    Root->SetBoolField(TEXT("carving_kit"),CarvingKit);
     Root->SetObjectField(TEXT("object_changes"),Rows);
     Root->SetNumberField(TEXT("next_piece_id"),Next);
 }
 bool FBook::Restore(const Json& Root)
 {
     const Json* Rows=nullptr;
+    if (Root->GetNumberField(TEXT("schema_version"))>=5 && !Root->TryGetBoolField(TEXT("carving_kit"),CarvingKit)) return false;
     if (!Root->TryGetObjectField(TEXT("object_changes"),Rows) || (*Rows)->Values.Num()>MaxPieces ||
         !Number(Root,TEXT("next_piece_id"),Next,1)) return false;
     for (auto& Pair:(*Rows)->Values)
@@ -370,7 +402,7 @@ bool FBook::Restore(const Json& Root)
         if (!Pair.Value->TryGetObject(Edit) || !(*Edit)->TryGetStringField(TEXT("op"),Op) || Op!=TEXT("add") ||
             !(*Edit)->TryGetObjectField(TEXT("fields"),Obj) || !(*Obj)->TryGetStringField(TEXT("id"),Name) || Name!=Key ||
             !(*Obj)->TryGetStringField(TEXT("piece"),Kind) || !(*Obj)->TryGetStringField(TEXT("builder"),Receipt.Builder) ||
-            Receipt.Builder.IsEmpty() || !Number(*Obj,TEXT("level"),P.Level,0,1) ||
+            Receipt.Builder.IsEmpty() || !Number(*Obj,TEXT("level"),P.Level,0,3) ||
             !Number(*Obj,TEXT("turn"),P.Turn,0,3) || !(*Obj)->TryGetBoolField(TEXT("open"),P.Open) ||
             !(*Obj)->TryGetObjectField(TEXT("paid"),Price) || !Number(*Price,TEXT("wood"),Receipt.Wood,0,999) ||
             !Number(*Price,TEXT("stone"),Receipt.Stone,0,999) ||
@@ -378,11 +410,21 @@ bool FBook::Restore(const Json& Root)
             !(*Pos)[0]->TryGetNumber(X) || !(*Pos)[1]->TryGetNumber(Y) || !(*Pos)[2]->TryGetNumber(Z) ||
             !(FMath::Abs(X)<110 && FMath::Abs(Z)<110)) return false;
         P.Id=FCString::Atoi(*Key.Mid(5));
-        P.Kind=Kit.Prices.IndexOfByPredicate([&](auto& C){return C.Key==Kind;});
+        const int Entry=Kit.Prices.IndexOfByPredicate([&](auto& C){return C.Key==Kind;});
+        if (Entry<0) return false;
+        P.Kind=Entry%Count;
+        P.Tier=Entry/Count;
+        if ((*Obj)->HasField(TEXT("sign")))
+        {
+            FString Title;
+            if (!CarvingKit || !P.Side() || Signs.Num()>=SignLimit ||
+                !(*Obj)->TryGetStringField(TEXT("sign"),Title) || !ValidInscription(Title)) return false;
+            Signs.Add(P.Id,Title);
+        }
         P.X=FMath::RoundToInt(-Z*2);
         P.Y=FMath::RoundToInt(X*2);
         if (P.Id<=0 || P.Id>=Next || P.Key()!=Key || Paid.Contains(P.Id) || P.Kind<0 ||
-            (P.Open && P.Kind!=Door) || (P.Level && P.Kind==Stairs) ||
+            (P.Open && P.Kind!=Door) || !P.HeightAllowed() ||
             !P.At().Equals(FVector(-Z*100,X*100,Y*100),.01)) return false;
         Pieces.Add(P);
         Paid.Add(P.Id,Receipt);

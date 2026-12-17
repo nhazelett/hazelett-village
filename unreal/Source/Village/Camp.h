@@ -36,6 +36,9 @@ public:
     UPROPERTY(ReplicatedUsing=Refresh) FClearing Field;
     UFUNCTION() void Refresh();
     UPROPERTY(Replicated) FTimberKit Kit;
+    UPROPERTY(Replicated) TArray<FVillageSign> Signs;
+    UPROPERTY(Replicated) bool CarvingKit=false;
+    FString Inscription(int32 Piece) const;
     UPROPERTY(ReplicatedUsing=RefreshCabins) TArray<uint64> Buildings;
     UFUNCTION() void RefreshCabins();
     TArray<Timber::FPart> Parts;
@@ -56,9 +59,14 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void TogglePause();
+    void OpenCarving(int32 Target);
+    FReply FinishCarving(bool bRemove);
+    int32 SignTarget=0;
+    FString PreviousSign;
     void DrawBuilder(const ACampState& State,const class ACamper& Local);
     void DrawGather(const ACampState& State,const class ACamper& Local);
 private:
+    friend class ACamper;
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
@@ -99,6 +107,7 @@ private:
     void UseNearby();
     void SubmitPiece();
     UFUNCTION(Server,Reliable) void ServerBuild(int32 Action,int32 Kind,int32 Turn,FVector Aim,int32 Target,uint64 Expected);
+    UFUNCTION(Server,Reliable) void ServerCarve(int32 Target,const FString& Name,const FString& Previous);
     UFUNCTION(Client,Reliable) void BuildReply(const FString& Message);
     FCampSession Session;
     void TrackPeers();
@@ -138,6 +147,7 @@ public:
     virtual void StartPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void Save(const FString& Reason);
+    void Carve(ACamper* Player,int32 Target,const FString& Name,const FString& Previous);
     void Construct(ACamper* Player,int32 Action,int32 Kind,int32 Turn,FVector Aim,int32 Target,uint64 Expected);
     void Gather(ACamper* Player,const FString& Id);
 private:

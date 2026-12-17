@@ -7,6 +7,14 @@ using namespace Timber;
 
 void ACampState::Publish(const FBook& Book)
 {
+    CarvingKit=Book.CarvingKit;
+    Signs.Reset(Book.Signs.Num());
+    for (const auto& Pair:Book.Signs)
+    {
+        auto& Sign=Signs.AddDefaulted_GetRef();
+        Sign.Piece=Pair.Key;
+        Sign.Name=Pair.Value;
+    }
     Buildings.Reset(Book.Pieces.Num());
     for (const auto& P:Book.Pieces) Buildings.Add(P.Pack());
     RefreshCabins();
@@ -61,9 +69,9 @@ void ACampMode::Construct(ACamper* Player,int32 Action,int32 Kind,int32 Turn,FVe
         if (!Plan.Allowed()) return Refuse(Plan.Hint);
         if (Plan.Piece.Pack()!=Expected || Book.Next==MAX_int32) return Refuse(TEXT("Aim again"));
         P=Plan.Piece;
-        P.Id=Book.Next++;
         const auto& Price=Book.Kit.Prices[Kind];
         if (Field.Wood<Price.Wood || Field.Stone<Price.Stone) return Refuse(TEXT("Gather more materials"));
+        P.Id=Book.Next++;
         Field.Wood-=Price.Wood;
         Field.Stone-=Price.Stone;
         Book.Paid.Add(P.Id,FReceipt{Who,Price.Wood,Price.Stone});
@@ -103,6 +111,8 @@ void ACampMode::Construct(ACamper* Player,int32 Action,int32 Kind,int32 Turn,FVe
             D->SetObjectField(TEXT("paid"),Paid);
             Field.Wood+=Price.Wood;
             Field.Stone+=Price.Stone;
+            if (const FString* Old=Book.Signs.Find(P.Id)) D->SetStringField(TEXT("removed_sign"),*Old);
+            Book.Signs.Remove(P.Id);
             Book.Paid.Remove(P.Id);
             Book.Pieces.RemoveAtSwap(Index);
             Verb=TEXT("piece_removed");
@@ -113,7 +123,7 @@ void ACampMode::Construct(ACamper* Player,int32 Action,int32 Kind,int32 Turn,FVe
     Site.Id=P.Key();
     Site.Point=P.At();
     D->SetNumberField(TEXT("sector"),Field.Numbers[FClearing::Cell(Site.Point)]);
-    D->SetStringField(TEXT("piece"),Book.Kit.Prices[P.Kind].Key);
+    D->SetStringField(TEXT("piece"),Book.Kit.Prices[P.Index()].Key);
     D->SetObjectField(TEXT("object"),Action==Remove?MakeShared<FJsonObject>():Book.Record(P));
     if (Action!=Toggle)
     {
@@ -129,4 +139,61 @@ void ACampMode::Construct(ACamper* Player,int32 Action,int32 Kind,int32 Turn,FVe
     Save(Verb);
     Player->BuildReply(Action==Remove?TEXT("Full refund"):Action==Place?TEXT("Placed"):
         P.Open?TEXT("Door opened"):TEXT("Door closed"));
+}
+
+FString ACampState::Inscription(int32 Piece) const
+{
+    for (const auto& Sign:Signs) if (Sign.Piece==Piece) return Sign.Name;
+    return FString();
+}
+void ACamper::ServerCarve_Implementation(int32 Target,const FString& Name,const FString& Previous)
+{
+    if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Carve(this,Target,Name,Previous);
+}
+void ACampMode::Carve(ACamper* Player,int32 Target,const FString& Name,const FString& Previous)
+{
+    auto* State=GetGameState<ACampState>();
+    if (!bReady || !State || !IsValid(Player) || !Player->GetController() ||
+        Slots.FindRef(Player->GetController())!=Player->Slot || Player->GetController()->GetPawn()!=Player) return;
+    const FPart* P=Find(Book.Pieces,Target);
+    if (!P || !P->Side() || FVector::Dist(P->At(),Player->GetActorLocation())>Reach)
+        return Player->BuildReply(TEXT("Aim at a nearby wall or arch"));
+    if (Previous!=Book.Signs.FindRef(Target)) return Player->BuildReply(TEXT("Sign changed. Reopen it to edit."));
+    if (Name==Previous) return;
+    if (!Name.IsEmpty() && !ValidInscription(Name)) return Player->BuildReply(TEXT("Check the sign text"));
+    if (Previous.IsEmpty() && Book.Signs.Num()>=SignLimit) return Player->BuildReply(TEXT("Sign limit reached"));
+    FGatherSite Site;
+    Site.Id=P->Key();
+    Site.Point=P->At();
+    auto& Field=Store.Layout;
+    if (!Book.CarvingKit)
+    {
+        if (Field.Wood<Book.Kit.CarvingWood || Field.Stone<Book.Kit.CarvingStone)
+            return Player->BuildReply(TEXT("Gather materials for the carving kit"));
+        Field.Wood-=Book.Kit.CarvingWood;
+        Field.Stone-=Book.Kit.CarvingStone;
+        Book.CarvingKit=true;
+        auto Cost=MakeShared<FJsonObject>();
+        Cost->SetNumberField(TEXT("wood"),Book.Kit.CarvingWood);
+        Cost->SetNumberField(TEXT("stone"),Book.Kit.CarvingStone);
+        auto Pile=MakeShared<FJsonObject>();
+        Pile->SetNumberField(TEXT("wood"),Field.Wood);
+        Pile->SetNumberField(TEXT("stone"),Field.Stone);
+        Cost->SetObjectField(TEXT("stockpile"),Pile);
+        Event(TEXT("carving_kit_crafted"),Player->Slot,TEXT(""),&Site,Cost);
+        State->Field=Field;
+        State->Refresh();
+    }
+    if (Name.IsEmpty()) Book.Signs.Remove(Target);
+    else Book.Signs.Add(Target,Name);
+    auto Data=MakeShared<FJsonObject>();
+    Data->SetStringField(TEXT("previous"),Previous);
+    Data->SetStringField(TEXT("sign"),Name);
+    Data->SetNumberField(TEXT("sector"),Field.Numbers[FClearing::Cell(P->At())]);
+    Data->SetObjectField(TEXT("object"),Book.Record(*P));
+    const FString Verb=Name.IsEmpty()?TEXT("sign_removed"):TEXT("building_named");
+    Event(Verb,Player->Slot,TEXT(""),&Site,Data);
+    State->Publish(Book);
+    Save(Verb);
+    Player->BuildReply(Name.IsEmpty()?TEXT("Sign removed"):TEXT("Sign carved"));
 }

@@ -328,3 +328,83 @@ FReply ACampHUD::Online(int32 Action,uint64 Id)
     }
     return FReply::Handled();
 }
+
+void ACampHUD::OpenCarving(int32 Target)
+{
+    auto* State=GetWorld()->GetGameState<ACampState>();
+    auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn());
+    auto* View=GetWorld()->GetGameViewport();
+    if (Panel || !View || !Pawn || !State) return;
+    const auto* Part=Timber::Find(State->Parts,Target);
+    if (!Part || !Part->Side() || FVector::Dist(Part->At(),Pawn->GetActorLocation())>Timber::Reach)
+    {
+        Pawn->Builder.Message=TEXT("Aim at a nearby wall, window or entry");
+        Pawn->Builder.Until=GetWorld()->GetTimeSeconds()+2.;
+        return;
+    }
+    SignTarget=Target;
+    PreviousSign=State->Inscription(Target);
+    Pawn->BuildClose();
+    Pawn->StopJumping();
+    Pawn->EndRun();
+    Pawn->DisableInput(PlayerOwner);
+    PlayerOwner->SetIgnoreMoveInput(true);
+    PlayerOwner->SetIgnoreLookInput(true);
+    const FString Hint=State->CarvingKit?TEXT("Shared carving kit    /    No extra materials"):
+        FString::Printf(TEXT("Craft once for everyone    /    %d wood    %d stone"),State->Kit.CarvingWood,State->Kit.CarvingStone);
+    auto Gold=Ink(TEXT("FFCB7C"));
+    auto Cream=Ink(TEXT("FFF6DB"));
+    Panel=SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+        .BorderBackgroundColor(FLinearColor(0,0,0,.48f)).HAlign(HAlign_Center).VAlign(VAlign_Center)
+        [
+            SNew(SBox).WidthOverride(460)
+            [
+                SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                .BorderBackgroundColor(Ink(TEXT("183330"))).Padding(24)
+                [
+                    SNew(SVerticalBox)
+                    +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,10)
+                    [SNew(STextBlock).Text(FText::FromString(TEXT("Carve a building sign"))).ColorAndOpacity(Gold)
+                        .Font(FCoreStyle::GetDefaultFontStyle("Bold",19))]
+                    +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,16)
+                    [SNew(STextBlock).Text(FText::FromString(Hint)).ColorAndOpacity(Cream)]
+                    +SVerticalBox::Slot().AutoHeight()
+                    [SAssignNew(NameField,SEditableTextBox).Text(FText::FromString(PreviousSign))
+                        .HintText(FText::FromString(TEXT("Building name"))).SelectAllTextWhenFocused(true)
+                        .Font(FCoreStyle::GetDefaultFontStyle("Regular",16))]
+                    +SVerticalBox::Slot().AutoHeight().Padding(0,8,0,18)
+                    [SAssignNew(StatusLine,STextBlock).Text(FText::FromString(TEXT("Up to 24 characters. The sign faces outwards."))).ColorAndOpacity(Gold)]
+                    +SVerticalBox::Slot().AutoHeight()
+                    [
+                        SNew(SHorizontalBox)
+                        +SHorizontalBox::Slot().Padding(0,0,5,0)
+                        [SNew(SButton).HAlign(HAlign_Center).ContentPadding(9)
+                            .Text(FText::FromString(State->CarvingKit?TEXT("Carve"):TEXT("Craft & carve")))
+                            .OnClicked(FOnClicked::CreateUObject(this,&ACampHUD::FinishCarving,false))]
+                        +SHorizontalBox::Slot().Padding(0,0,5,0)
+                        [SNew(SButton).HAlign(HAlign_Center).ContentPadding(9).IsEnabled(!PreviousSign.IsEmpty())
+                            .Text(FText::FromString(TEXT("Remove sign"))).OnClicked(FOnClicked::CreateUObject(this,&ACampHUD::FinishCarving,true))]
+                        +SHorizontalBox::Slot()
+                        [SNew(SButton).HAlign(HAlign_Center).ContentPadding(9)
+                            .Text(FText::FromString(TEXT("Cancel"))).OnClicked(FOnClicked::CreateUObject(this,&ACampHUD::Resume))]
+                    ]
+                ]
+            ]
+        ];
+    View->AddViewportWidgetContent(Panel.ToSharedRef(),50);
+    PlayerOwner->bShowMouseCursor=true;
+    PlayerOwner->SetInputMode(FInputModeGameAndUI().SetWidgetToFocus(NameField).SetHideCursorDuringCapture(false));
+}
+FReply ACampHUD::FinishCarving(bool bRemove)
+{
+    if (!NameField || !StatusLine) return FReply::Handled();
+    const FString Name=bRemove?FString():NameField->GetText().ToString().TrimStartAndEnd();
+    if (!bRemove && !Timber::ValidInscription(Name))
+    {
+        StatusLine->SetText(FText::FromString(TEXT("Use 1 to 24 characters including a letter or number.")));
+        return FReply::Handled();
+    }
+    if (auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn()))
+        Pawn->ServerCarve(SignTarget,Name,PreviousSign);
+    return Resume();
+}

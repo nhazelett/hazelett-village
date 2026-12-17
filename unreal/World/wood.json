@@ -98,6 +98,150 @@
       "label": "Flat roof",
       "wood": 2,
       "stone": 0
+    },
+    {
+      "id": "timber_floor",
+      "label": "Beam floor",
+      "wood": 3,
+      "stone": 0
+    },
+    {
+      "id": "timber_wall",
+      "label": "Braced wall",
+      "wood": 4,
+      "stone": 0
+    },
+    {
+      "id": "timber_doorway",
+      "label": "Timber entry",
+      "wood": 4,
+      "stone": 0
+    },
+    {
+      "id": "timber_door",
+      "label": "Panel door",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "timber_window",
+      "label": "Bay window",
+      "wood": 4,
+      "stone": 0
+    },
+    {
+      "id": "timber_fence",
+      "label": "Rail fence",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "timber_stairs",
+      "label": "Oak stairs",
+      "wood": 4,
+      "stone": 0
+    },
+    {
+      "id": "timber_roof",
+      "label": "Cedar roof",
+      "wood": 3,
+      "stone": 0
+    },
+    {
+      "id": "timber_ridge",
+      "label": "Copper ridge",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "timber_pillar",
+      "label": "Banded post",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "timber_lantern",
+      "label": "Coach light",
+      "wood": 2,
+      "stone": 1
+    },
+    {
+      "id": "timber_flat_roof",
+      "label": "Timber terrace",
+      "wood": 3,
+      "stone": 0
+    },
+    {
+      "id": "stone_floor",
+      "label": "Foundation",
+      "wood": 0,
+      "stone": 3
+    },
+    {
+      "id": "stone_wall",
+      "label": "Stone wall",
+      "wood": 0,
+      "stone": 3
+    },
+    {
+      "id": "stone_doorway",
+      "label": "Archway",
+      "wood": 0,
+      "stone": 4
+    },
+    {
+      "id": "stone_door",
+      "label": "Keep door",
+      "wood": 2,
+      "stone": 1
+    },
+    {
+      "id": "stone_window",
+      "label": "Stone window",
+      "wood": 1,
+      "stone": 3
+    },
+    {
+      "id": "stone_fence",
+      "label": "Low stone wall",
+      "wood": 0,
+      "stone": 2
+    },
+    {
+      "id": "stone_stairs",
+      "label": "Stone steps",
+      "wood": 0,
+      "stone": 4
+    },
+    {
+      "id": "stone_roof",
+      "label": "Slate roof",
+      "wood": 1,
+      "stone": 2
+    },
+    {
+      "id": "stone_ridge",
+      "label": "Slate ridge",
+      "wood": 0,
+      "stone": 2
+    },
+    {
+      "id": "stone_pillar",
+      "label": "Stone pillar",
+      "wood": 0,
+      "stone": 2
+    },
+    {
+      "id": "stone_lantern",
+      "label": "Beacon",
+      "wood": 1,
+      "stone": 2
+    },
+    {
+      "id": "stone_flat_roof",
+      "label": "Flagstone roof",
+      "wood": 0,
+      "stone": 3
     }
   ],
   "bonfire": {
@@ -106,5 +250,9 @@
       0
     ],
     "radius": 20
+  },
+  "carving_kit": {
+    "wood": 2,
+    "stone": 1
   }
 }

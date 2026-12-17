@@ -68,14 +68,14 @@ bool ACampMode::Load(const FString& Path)
     if (!FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
     double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>4)
+    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>5)
     {
         bNewerSave=true;
         return false;
     }
     const Object* Rows=nullptr;
     FString World;
-    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3 && Version!=4) ||
+    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3 && Version!=4 && Version!=5) ||
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
         !Candidate->TryGetObjectField(TEXT("players"),Rows) || (Version==1 && (*Rows)->Values.Num()>8)) return false;
     for (const auto& Pair : (*Rows)->Values)
@@ -96,11 +96,11 @@ bool ACampMode::Load(const FString& Path)
     const Object* Gathering=nullptr;
     Timber::FBook CandidateBook;
     CandidateBook.Kit=Book.Kit;
-    if (Version==4 && !CandidateBook.Restore(Candidate)) return false;
+    if (Version>=4 && !CandidateBook.Restore(Candidate)) return false;
     if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
     Book=MoveTemp(CandidateBook);
-    Candidate->SetNumberField(TEXT("schema_version"),4);
+    Candidate->SetNumberField(TEXT("schema_version"),5);
     Root=Candidate;
     Players=*Rows;
     return true;
@@ -169,7 +169,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     {
         Root=MakeShared<FJsonObject>();
         Players=MakeShared<FJsonObject>();
-        Root->SetNumberField(TEXT("schema_version"),4);
+        Root->SetNumberField(TEXT("schema_version"),5);
         Root->SetStringField(TEXT("world"),TEXT("campfire"));
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
