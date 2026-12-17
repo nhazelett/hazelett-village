@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "CampSession.h"
 #include "Gather.h"
+#include "Timber.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
@@ -34,9 +35,16 @@ public:
     ACampState();
     UPROPERTY(ReplicatedUsing=Refresh) FClearing Field;
     UFUNCTION() void Refresh();
+    UPROPERTY(Replicated) FTimberKit Kit;
+    UPROPERTY(ReplicatedUsing=RefreshCabins) TArray<uint64> Buildings;
+    UFUNCTION() void RefreshCabins();
+    TArray<Timber::FPart> Parts;
+    int32 HitPiece(const FHitResult& Hit) const;
+    void Publish(const Timber::FBook& Book);
     UFUNCTION(NetMulticast,Reliable) void Impact(int32 Index,int32 PlayerSlot,FVector Origin,bool bFinish);
 private:
     TSharedPtr<struct FClearingView> View;
+    TSharedPtr<struct FCabinArt> Cabins;
 };
 
 UCLASS()
@@ -48,6 +56,7 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void TogglePause();
+    void DrawBuilder(const ACampState& State,const class ACamper& Local);
     void DrawGather(const ACampState& State,const class ACamper& Local);
 private:
     TSharedPtr<class SWidget> Panel;
@@ -81,6 +90,16 @@ public:
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
     const FCampSession& GetSession() const { return Session; }
 private:
+    Timber::FCursor Builder;
+    void BuildTick(float Dt);
+    void BuildMenu();
+    void BuildSelect(int32 Kind);
+    void BuildClose();
+    void BuildClick();
+    void UseNearby();
+    void SubmitPiece();
+    UFUNCTION(Server,Reliable) void ServerBuild(int32 Action,int32 Kind,int32 Turn,FVector Aim,int32 Target,uint64 Expected);
+    UFUNCTION(Client,Reliable) void BuildReply(const FString& Message);
     FCampSession Session;
     void TrackPeers();
     void GatherPress();
@@ -90,6 +109,7 @@ private:
     double NextRequest=0;
 #if !UE_BUILD_SHIPPING
     void GatherProof(float Dt);
+    void BuildProof(float Dt);
     float ProofTime=0;
     int32 ProofStep=0;
     int32 FilmFrame=0;
@@ -101,6 +121,7 @@ private:
     void EndRun(); void Forward(float Value);
     void Right(float Value);
     friend class ACampHUD;
+    friend class ACampMode;
 };
 UCLASS()
 class ACampMode : public AGameModeBase
@@ -117,8 +138,12 @@ public:
     virtual void StartPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void Save(const FString& Reason);
+    void Construct(ACamper* Player,int32 Action,int32 Kind,int32 Turn,FVector Aim,int32 Target,uint64 Expected);
     void Gather(ACamper* Player,const FString& Id);
 private:
+    Timber::FBook Book;
+    TMap<FString,TPair<int32,double>> Pickups;
+    void SecureSpawn(AController* PC);
     FGatherStore Store;
     TMap<FString,double> ReadyAt;
     FTimerHandle RegrowTimer;

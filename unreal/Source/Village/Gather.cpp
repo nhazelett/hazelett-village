@@ -42,7 +42,7 @@ bool Placement(const Json& Row,FGatherSite& S)
         !(S.Tree() || S.Rock() || S.Loose() || S.Kind==TEXT("crate") || S.Kind==TEXT("campfire")) ||
         !Row->TryGetArrayField(TEXT("pos"),P) || P->Num()!=3 ||
         !(*P)[0]->TryGetNumber(X) || !(*P)[1]->TryGetNumber(Y) || !(*P)[2]->TryGetNumber(Z) ||
-        !(FMath::Abs(X)<=28.5 && FMath::Abs(Z)<=28.5 && FMath::Abs(Y)<.01)) return false;
+        !(FMath::Abs(X)<=74.5 && FMath::Abs(Z)<=74.5 && FMath::Abs(Y)<.01)) return false;
     S.Point=FVector(-Z*100,X*100,0);
     if (Row->HasField(TEXT("scale")) && !Row->TryGetNumberField(TEXT("scale"),S.Size)) return false;
     if (Row->HasField(TEXT("variant")) && !Whole(Row,TEXT("variant"),S.Variant)) return false;
@@ -75,13 +75,13 @@ bool FGatherStore::Open(const FString& Path)
     Json Base;
     const Values *Areas=nullptr,*Objects=nullptr;
     if (!Read(Path/TEXT("clearing.json"),Base) || !Base->TryGetArrayField(TEXT("objects"),Objects) ||
-        !Base->TryGetArrayField(TEXT("sectors"),Areas) || Areas->Num()!=9 ||
+        !Base->TryGetArrayField(TEXT("sectors"),Areas) || Areas->Num()!=25 ||
         !Base->TryGetNumberField(TEXT("regrow_seconds"),Regrow) ||
         !Base->TryGetNumberField(TEXT("pickup_seconds"),Pickup) ||
         !(Regrow>0 && Regrow<=86400 && Pickup>0 && Pickup<=86400)) return false;
-    Layout.Areas.SetNum(9);
+    Layout.Areas.SetNum(25);
     TArray<int32> Grid;
-    Grid.SetNumZeroed(9);
+    Grid.SetNumZeroed(25);
     for (const auto& V:*Areas)
     {
         const Json* Row=nullptr;
@@ -93,12 +93,13 @@ bool FGatherStore::Open(const FString& Path)
             !(*Row)->TryGetStringField(TEXT("name"),Name) || Name.IsEmpty() || Name.Len()>64 ||
             !(*Row)->TryGetArrayField(TEXT("cell"),Cell) || Cell->Num()!=2 ||
             !(*Cell)[0]->TryGetNumber(X) || !(*Cell)[1]->TryGetNumber(Z) ||
-            !(FMath::Abs(X)<=1 && FMath::Abs(Z)<=1) || X!=int32(X) || Z!=int32(Z)) return false;
-        const int32 I=3*(int32(Z)+1)+int32(X)+1;
+            !(FMath::Abs(X)<=2 && FMath::Abs(Z)<=2) || X!=int32(X) || Z!=int32(Z)) return false;
+        const int32 I=5*(int32(Z)+2)+int32(X)+2;
         if (Grid[I]) return false;
         Grid[I]=N;
         Layout.Areas[I]=Name;
     }
+    Layout.Numbers=Grid;
     TMap<FString,Json> Rows;
     for (const auto& V:*Objects)
     {
@@ -299,7 +300,7 @@ void ACampMode::Grow()
         const auto& S=Store.Layout.Sites[I];
         if (S.Damage<0 && Clock()>=S.Deadline)
         {
-            bool Occupied=false;
+            bool Occupied=Book.Pieces.ContainsByPredicate([&](const Timber::FPart& P){return Timber::Covers(P,S.Point);});
             if (!S.Loose())
                 for (const auto& Pair:Slots)
                     if (APawn* P=Pair.Key->GetPawn())

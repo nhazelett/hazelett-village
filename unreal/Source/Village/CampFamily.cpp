@@ -15,7 +15,7 @@ THIRD_PARTY_INCLUDES_END
 namespace
 {
 constexpr char FamilyTag[]="hazelett-village.family.campfire";
-constexpr char BuildTag[]="ue59-gather-01";
+constexpr char BuildTag[]="ue59-wood-01";
 constexpr int VirtualPort=17791;
 
 bool FriendOfHost(CSteamID Person)

@@ -202,7 +202,7 @@ void ACampHUD::ShowPanel(bool bTitle)
     else
     {
         Text(TEXT("The world keeps running."),12,Cream);
-        Text(TEXT("WASD  Walk     Shift  Run     Space  Jump     E  Gather"),10,Gold);
+        Text(TEXT("WASD  Walk     Shift  Run     E  Gather     B  Build"),10,Gold);
         if (Game->Family->Hosting())
             Button(TEXT("Invite friends"),FOnClicked::CreateUObject(this,&ACampHUD::Online,4,uint64(0)));
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
@@ -230,6 +230,7 @@ void ACampHUD::TogglePause()
     {
         if (auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn()))
         {
+            Pawn->BuildClose();
             Pawn->StopJumping();
             Pawn->EndRun();
             Pawn->DisableInput(PlayerOwner);

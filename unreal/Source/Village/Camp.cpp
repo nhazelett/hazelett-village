@@ -261,14 +261,19 @@ void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TrackPeers();
-    if (IsLocallyControlled()) GatherTick(DeltaSeconds);
+    if (IsLocallyControlled())
+    {
+        BuildTick(DeltaSeconds);
+        if (!Builder.Active) GatherTick(DeltaSeconds);
+    }
     if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && !PC->bShowMouseCursor && PC->WasInputKeyJustPressed(EKeys::V))
         Camp::Orbit(this);
     if (GetNetMode()==NM_Standalone && IsLocallyControlled() && GetMesh()->GetSkeletalMeshAsset())
         if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->WasInputKeyJustPressed(EKeys::Tab))
             PreviewOutfit(GetMesh()->GetSkeletalMeshAsset()->GetName()==TEXT("portrait07") ? 2 : 1);
 #if !UE_BUILD_SHIPPING
-    if (Session.Expected && FParse::Param(FCommandLine::Get(),TEXT("GatherProof"))) return;
+    if (Session.Expected && (FParse::Param(FCommandLine::Get(),TEXT("GatherProof")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("BuildProof")))) return;
     if (!IsLocallyControlled() || Session.Expected<2 || Session.Expected>8 || Slot==0 || Session.bChecked) return;
     uint32 Seen=0;
     ACamper* Second=nullptr;
@@ -350,8 +355,9 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Super::SetupPlayerInputComponent(Input);
     if (!FParse::Param(FCommandLine::Get(),TEXT("GatherProof")))
     {
-        Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::GatherPress);
-        Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::GatherPress);
+        Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::UseNearby);
+        Input->BindKey(EKeys::B,IE_Pressed,this,&ACamper::BuildMenu);
+        Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::BuildClick);
     }
     Input->BindAxis("Forward",this,&ACamper::Forward);
     Input->BindAxis("Right",this,&ACamper::Right);
@@ -450,7 +456,7 @@ void ACampState::BeginPlay()
         Mesh->RegisterComponent();
         return Mesh;
     };
-    Shape(Cube,{0,0,-60},{60,60,1.2},TEXT("#719450"));
+    Shape(Cube,{0,0,-60},{150,150,1.2},TEXT("#719450"));
     auto* Disc=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     Shape(Disc,{0,0,-2},{11.4,10.5,.05},TEXT("#ae8b5e"),false);
     Shape(Disc,{0,0,-1.4},{3.1,3.1,.05},TEXT("#584331"),false);
@@ -466,7 +472,7 @@ void ACampState::BeginPlay()
     for (int I=0; I<4; ++I)
     {
         FVector D=FRotator(0,I*90,0).Vector();
-        Shape(Cube,D*2990+FVector(0,0,400),I%2?FVector(60,.2,8):FVector(.2,60,8),TEXT("#14362b"))->SetHiddenInGame(true);
+        Shape(Cube,D*7490+FVector(0,0,400),I%2?FVector(150,.2,8):FVector(.2,150,8),TEXT("#14362b"))->SetHiddenInGame(true);
     }
     for (int I=0; I<110; ++I)
     {
@@ -502,5 +508,6 @@ void ACampState::BeginPlay()
     Fire->SetAttenuationRadius(830);
     Fire->RegisterComponent();
     Refresh();
+    RefreshCabins();
     UE_LOG(LogTemp,Display,TEXT("Camp clearing ready"));
 }
