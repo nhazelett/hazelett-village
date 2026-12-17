@@ -176,7 +176,7 @@ void ACampHUD::ShowPanel(bool bTitle)
         Text(TEXT("Your name"),12,Cream);
         Stack->AddSlot().AutoHeight().Padding(0,0,0,10)
         [SAssignNew(NameField,SEditableTextBox).Text(FText::FromString(Game->Nickname))
-            .HintText(FText::FromString(TEXT("Use saved name"))).Padding(FMargin(10,8))
+            .HintText(FText::FromString(TEXT("Saved or Steam name"))).Padding(FMargin(10,8))
             .Font(FCoreStyle::GetDefaultFontStyle("Regular",14))];
         if (Game->Family->Available())
         {
@@ -305,6 +305,15 @@ FReply ACampHUD::Online(int32 Action,uint64 Id)
     else if (!Family.Available()) StatusLine->SetText(FText::FromString(TEXT("Sign into Steam and restart.")));
     else if (!Family.Busy())
     {
+        const FString Name=NameField->GetText().ToString().TrimStartAndEnd();
+        bool Valid=Name.Len()<=16;
+        for (TCHAR Ch:Name) Valid &= FChar::IsAlnum(Ch) || Ch=='-' || Ch=='_';
+        if (!Valid)
+        {
+            StatusLine->SetText(FText::FromString(TEXT("Use up to 16 letters, numbers, - or _.")));
+            return FReply::Handled();
+        }
+        Game->Nickname=Name;
         Game->Message.Reset();
         if (Action==1) Family.Host();
         if (Action==2) Family.Find();

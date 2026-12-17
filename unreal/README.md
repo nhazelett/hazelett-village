@@ -2,6 +2,22 @@
 
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
+## Family Online 01 · awaiting two-PC testing
+
+This separate Windows development build adds Steam friends to the Campfire menu. Start Steam before launching Village.exe. The host chooses **Host online**, presses **Esc**, and chooses **Invite friends**. The guest can accept from the overlay while at the title or choose **Find friends** and select the host. Use the same version and separate Steam accounts that are friends. No invitation goes out automatically. For offline local sessions use Play-4-Local.cmd.
+
+The friends-only lobby uses the development App ID in DefaultEngine.ini. SteamSockets provides the online driver. Local sessions use the IP driver. The game filters friends' active lobbies by project tag, build and owner. Guests must belong to the lobby and be direct friends of its owner. The host keeps the online world in Saved/Worlds/family. Save version 2 preserves v1 local records and adds SteamID64 keys for online players. Keep these files and all logs private.
+
+### Deferred family playtest
+
+- [ ] Launch on two Windows PCs with separate Steam accounts. Verify that offline play remains available without Steam.
+- [ ] Check discovery, invite acceptance and the refusal of unrelated lobbies, strangers and incompatible builds.
+- [ ] Move both players, disconnect one guest and rejoin after changing the guest's name. Confirm saved position and color.
+- [ ] Close the host, verify guest notice, restart and confirm both positions.
+- [ ] Repeat with four and eight players. Check local save upgrade on copies. Keep online play unapproved until verified.
+
+The transport, lobby and identity work does not cover impaired-network tuning, automated updates or host migration.
+
 ## Play locally on Windows
 
 Build the VillageEditor Win64 Development target with Unreal Engine 5.9 and the components in `.vsconfig`. Set UE_59 to the engine installation folder if using a custom location. Open Village.uproject in game mode for the title screen. In a packaged Windows build, double-click Village.exe or Play-Campfire.cmd. The menu runs without Python or the editor. The separate multi-window and log scripts use Python 3.11 or newer.
@@ -21,7 +37,7 @@ Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Developme
 
 Run `python -B Tools/test_menu.py` for the rendered title screen and pause check with three headless guests. It drives the same actions as the buttons, verifies that the menu leaves the world untouched, and checks host shutdown and saved names. To run these tests on the standalone game, set CAMP_PACKAGE to the archive's Windows/Village folder for the test process.
 
-After building, run `python -B Tools/play.py 4 --test --rejoin 3 --backup` and `python -B Tools/play.py 8 --test --rejoin 8` separately. These tests create isolated local worlds under Saved/Tests. The host and guests must see the roster and agree on guest 2's movement within 5 cm. The test closes the processes, reopens the world and compares positions. The rejoin test restarts one guest on the same host and checks every other participant for exactly one departure and return. Add `--capture` to render the host and record both notices under Saved/Screenshots. The backup test uses an independent damaged save fixture. No Steam or internet sessions are exercised.
+After building, run `python -B Tools/play.py 4 --test --rejoin 3 --backup` and `python -B Tools/play.py 8 --test --rejoin 8` separately. These tests create isolated local worlds under Saved/Tests. The host and guests must see the roster and agree on guest 2's movement within 5 cm. The test closes the processes, reopens the world and compares positions. The rejoin test restarts one guest on the same host and checks every other participant for exactly one departure and return. Add `--capture` to render the host and record both notices under Saved/Screenshots. The backup test uses an independent damaged save fixture. These scripted checks exercise local IP connections only.
 
 ## Verification
 
