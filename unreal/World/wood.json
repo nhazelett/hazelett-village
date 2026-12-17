@@ -1,0 +1,110 @@
+{
+  "village": {
+    "center": [
+      0,
+      0
+    ],
+    "radius": 64,
+    "lots": [
+      {
+        "name": "Campfire green",
+        "bounds": [
+          -3,
+          -3,
+          3,
+          3
+        ]
+      },
+      {
+        "name": "Town hall",
+        "bounds": [
+          -13,
+          -13,
+          -5,
+          -7
+        ]
+      }
+    ]
+  },
+  "pieces": [
+    {
+      "id": "floor",
+      "label": "Wood floor",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "wall",
+      "label": "Wood wall",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "doorway",
+      "label": "Doorway wall",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "door",
+      "label": "Wood door",
+      "wood": 1,
+      "stone": 0
+    },
+    {
+      "id": "window",
+      "label": "Window wall",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "fence",
+      "label": "Half wall / fence",
+      "wood": 1,
+      "stone": 0
+    },
+    {
+      "id": "stairs",
+      "label": "Wood stairs",
+      "wood": 3,
+      "stone": 0
+    },
+    {
+      "id": "roof",
+      "label": "Sloped roof",
+      "wood": 2,
+      "stone": 0
+    },
+    {
+      "id": "ridge",
+      "label": "Roof ridge",
+      "wood": 1,
+      "stone": 0
+    },
+    {
+      "id": "pillar",
+      "label": "Pillar",
+      "wood": 1,
+      "stone": 0
+    },
+    {
+      "id": "lantern",
+      "label": "Post lantern",
+      "wood": 1,
+      "stone": 1
+    },
+    {
+      "id": "flat_roof",
+      "label": "Flat roof",
+      "wood": 2,
+      "stone": 0
+    }
+  ],
+  "bonfire": {
+    "center": [
+      0,
+      0
+    ],
+    "radius": 20
+  }
+}

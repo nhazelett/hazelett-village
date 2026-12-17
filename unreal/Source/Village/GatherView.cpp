@@ -375,6 +375,8 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACampState,Field);
+    DOREPLIFETIME(ACampState,Kit);
+    DOREPLIFETIME(ACampState,Buildings);
 }
 void ACampState::Refresh()
 {
@@ -445,9 +447,11 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     DrawRect(Gold,X,16,3,60);
     DrawText(F.Areas[Cell],Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
     DrawText(FString::Printf(TEXT("Wood   %d      Stone   %d"),F.Wood,F.Stone),FLinearColor::White,X+15,46,GEngine->GetSmallFont(),1.13f);
+    DrawBuilder(State,Local);
+    if (Local.Builder.Active || Local.Builder.DoorId || Local.Builder.Until>GetWorld()->GetTimeSeconds()) return;
     const int Index=F.Nearest(Local.GetActorLocation());
     const FGatherSite* S=Index>=0?&F.Sites[Index]:nullptr;
-    FString Label=TEXT("Near a tree or stone, press E to gather");
+    FString Label=TEXT("E   Gather       B   Build");
     const bool Active=!Local.Locked.IsEmpty();
     if (S)
     {

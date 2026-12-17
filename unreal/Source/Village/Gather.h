@@ -35,6 +35,7 @@ struct FClearing
     GENERATED_BODY()
     UPROPERTY() TArray<FGatherSite> Sites;
     UPROPERTY() TArray<FString> Areas;
+    UPROPERTY() TArray<int32> Numbers;
     UPROPERTY() int32 Wood=0;
     UPROPERTY() int32 Stone=0;
     int32 Find(const FString& Id) const
@@ -45,7 +46,7 @@ struct FClearing
     {
         const int32 X=FMath::FloorToInt((P.Y+1600)/3200);
         const int32 Z=FMath::FloorToInt((-P.X+1600)/3200);
-        return FMath::Abs(X)<=1 && FMath::Abs(Z)<=1 ? 3*(Z+1)+X+1 : INDEX_NONE;
+        return FMath::Abs(X)<=3 && FMath::Abs(Z)<=3 ? 7*(Z+3)+X+3 : INDEX_NONE;
     }
     int32 Nearest(FVector P) const;
 };

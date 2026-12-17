@@ -46,7 +46,7 @@ bool Pose(const Object& Row,FVector& P,double& Yaw)
     if (!(*V)[0]->TryGetNumber(X) || !(*V)[1]->TryGetNumber(Y) || !(*V)[2]->TryGetNumber(Z)) return false;
     auto Converted=CampRules::ToEngine({X,Y,Z});
     P=FVector(Converted.X,Converted.Y,Converted.Z);
-    return !P.ContainsNaN() && FMath::Abs(P.X)<2900 && FMath::Abs(P.Y)<2900 && P.Z>=88 && P.Z<450;
+    return !P.ContainsNaN() && FMath::Abs(P.X)<11000 && FMath::Abs(P.Y)<11000 && P.Z>=88 && P.Z<1250;
 }
 }
 FString ACampMode::Key(int32 Slot) const
@@ -68,14 +68,14 @@ bool ACampMode::Load(const FString& Path)
     if (!FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
     double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>3)
+    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>4)
     {
         bNewerSave=true;
         return false;
     }
     const Object* Rows=nullptr;
     FString World;
-    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3) ||
+    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3 && Version!=4) ||
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
         !Candidate->TryGetObjectField(TEXT("players"),Rows) || (Version==1 && (*Rows)->Values.Num()>8)) return false;
     for (const auto& Pair : (*Rows)->Values)
@@ -94,9 +94,13 @@ bool ACampMode::Load(const FString& Path)
             !Identifier.IsNumeric() || !Identifier.StartsWith(TEXT("76561")))) return false;
     }
     const Object* Gathering=nullptr;
-    if ((Version==3 || Candidate->HasField(TEXT("gathering"))) &&
+    Timber::FBook CandidateBook;
+    CandidateBook.Kit=Book.Kit;
+    if (Version==4 && !CandidateBook.Restore(Candidate)) return false;
+    if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
-    Candidate->SetNumberField(TEXT("schema_version"),3);
+    Book=MoveTemp(CandidateBook);
+    Candidate->SetNumberField(TEXT("schema_version"),4);
     Root=Candidate;
     Players=*Rows;
     return true;
@@ -134,7 +138,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         GetGameInstance<UCampInstance>()->Message=TEXT("Camp is busy. Try Join on this PC.");
         return;
     }
-    if (!Store.Open(FPaths::ProjectDir()/TEXT("World")))
+    if (!Book.Kit.Load() || !Store.Open(FPaths::ProjectDir()/TEXT("World")))
     {
         Error=TEXT("Invalid clearing or world drop. No saved data changed.");
         UE_LOG(LogTemp,Error,TEXT("%s"),*Error);
@@ -165,7 +169,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     {
         Root=MakeShared<FJsonObject>();
         Players=MakeShared<FJsonObject>();
-        Root->SetNumberField(TEXT("schema_version"),3);
+        Root->SetNumberField(TEXT("schema_version"),4);
         Root->SetStringField(TEXT("world"),TEXT("campfire"));
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
@@ -266,6 +270,7 @@ void ACampMode::RestartPlayer(AController* PC)
     const Object* Old=nullptr;
     if (Players->TryGetObjectField(Key(Slot),Old)) Pose(*Old,P,Yaw);
     RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
+    SecureSpawn(PC);
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
         Pawn->SetSlot(Slot);
@@ -279,7 +284,7 @@ void ACampMode::Capture(AController* PC,int32 Slot)
 {
     if (!IsValid(PC) || !IsValid(PC->GetPawn()) || !PC->GetPlayerState<APlayerState>()) return;
     const FVector P=PC->GetPawn()->GetActorLocation();
-    if (P.ContainsNaN() || P.Z<88 || P.Z>=450 || FMath::Abs(P.X)>=2900 || FMath::Abs(P.Y)>=2900) return;
+    if (P.ContainsNaN() || P.Z<88 || P.Z>=1250 || FMath::Abs(P.X)>=11000 || FMath::Abs(P.Y)>=11000) return;
     Object Row=MakeShared<FJsonObject>();
     Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
     Row->SetNumberField(TEXT("slot"),Slot);
@@ -332,6 +337,7 @@ void ACampMode::Save(const FString& Reason)
 {
     if (!bReady) return;
     for (const auto& Pair:Slots) Capture(Pair.Key,Pair.Value);
+    Book.Snapshot(Root);
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
     const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
@@ -347,7 +353,13 @@ void ACampMode::Save(const FString& Reason)
 }
 void ACampMode::StartPlay()
 {
-    if (bReady) GetGameState<ACampState>()->Field=Store.Layout;
+    if (bReady)
+    {
+        auto* State=GetGameState<ACampState>();
+        State->Field=Store.Layout;
+        State->Kit=Book.Kit;
+        State->Publish(Book);
+    }
     Super::StartPlay();
     if (!bReady) return;
     GetWorldTimerManager().SetTimer(RegrowTimer,this,&ACampMode::Grow,.5f,true);
