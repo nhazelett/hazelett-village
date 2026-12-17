@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from camp_link import CampLink
 import play
 import session_logs
 
@@ -15,6 +16,31 @@ class SessionTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.saved = Path(tmp.name)/"Saved"
         self.logs = self.saved/'Logs'
+
+    def test_impaired_link(self):
+        # No network traffic. Drive the scheduler with synthetic datagrams.
+        link = CampLink(2)
+        link.close()
+        guest = ('127.0.0.1', 24567)
+        for i in range(200):
+            now = link.start + i * .02
+            for address in (guest, link.host):
+                link.schedule(now, i, address)
+        self.assertEqual(link.seen, [200, 200])
+        self.assertEqual(link.dropped, [4, 4])
+        for queue, target in zip(link.queues, [link.host, guest]):
+            delays = [due - link.start - i * .02 for due, i, _ in queue]
+            self.assertGreaterEqual(min(delays), .05)
+            self.assertLessEqual(max(delays), .10)
+            self.assertGreater(max(delays)-min(delays), .03)
+            self.assertTrue(all(peer == target for _, _, peer in queue))
+            self.assertEqual(list(queue), sorted(queue))
+        link.schedule(link.start + 5, 200, ('127.0.0.1', 34567))
+        self.assertEqual(link.seen, [200, 200])
+
+    def test_impaired_requires_test_world(self):
+        with self.assertRaises(ValueError):
+            play.run(4, None, impaired=True)
 
     def test_requires_host(self):
         with self.assertRaises(SystemExit):

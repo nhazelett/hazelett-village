@@ -44,7 +44,8 @@ void UCampInstance::Init()
         ENetworkFailure::Type Failure, const FString& Error)
     {
         if (World && World!=GetWorld()) return;
-        if (bJoining) Message=TEXT("Could not join. Check the host and your name.");
+        if (Failure==ENetworkFailure::ConnectionTimeout) Message=TEXT("Connection timed out. Try joining again.");
+        else if (bJoining) Message=TEXT("Could not join. Check the host and your name.");
         else if (Driver && Driver->ServerConnection) Message=TEXT("Host closed the world.");
         else if (Failure==ENetworkFailure::NetDriverListenFailure) Message=TEXT("A camp is already running. Try Join.");
         else return;
@@ -181,6 +182,8 @@ void ACampHUD::ShowPanel(bool bTitle)
             .Font(FCoreStyle::GetDefaultFontStyle("Regular",14))];
         if (Game->Family->Available())
         {
+            if (Game->Family->CanRejoin())
+                Button(TEXT("Rejoin last camp"),FOnClicked::CreateUObject(this,&ACampHUD::Online,5,uint64(0)));
             Button(TEXT("Host online"),FOnClicked::CreateUObject(this,&ACampHUD::Online,1,uint64(0)),true);
             Button(TEXT("Find friends"),FOnClicked::CreateUObject(this,&ACampHUD::Online,2,uint64(0)));
             Stack->AddSlot().AutoHeight()
@@ -319,6 +322,7 @@ FReply ACampHUD::Online(int32 Action,uint64 Id)
         if (Action==1) Family.Host();
         if (Action==2) Family.Find();
         if (Action==3) Family.Join(Id);
+        if (Action==5) Family.Rejoin();
         RefreshFriends();
     }
     return FReply::Handled();

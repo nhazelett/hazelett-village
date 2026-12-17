@@ -61,7 +61,7 @@ class ACamper : public ACharacter
 {
     GENERATED_BODY()
 public:
-    ACamper();
+    ACamper(const FObjectInitializer& ObjectInitializer);
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void BeginPlay() override;
@@ -75,7 +75,6 @@ private:
     void TrackPeers();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UFUNCTION() void OnRep_Slot();
-    UFUNCTION(Server, Reliable) void ServerRun(bool bRun);
     void PreviewOutfit(int32 Number);
     void BeginRun();
     void EndRun(); void Forward(float Value);

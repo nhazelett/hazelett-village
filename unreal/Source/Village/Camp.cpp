@@ -1,4 +1,6 @@
 #include "Camp.h"
+#include "CampMovement.h"
+#include "Engine/NetDriver.h"
 #include "CampRules.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -49,7 +51,8 @@ namespace Camp
     }
 }
 
-ACamper::ACamper()
+ACamper::ACamper(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer.SetDefaultSubobjectClass<UCampMovement>(ACharacter::CharacterMovementComponentName))
 {
     GetCapsuleComponent()->InitCapsuleSize(40,90);
     GetCharacterMovement()->MaxWalkSpeed = CampRules::WalkCm;
@@ -57,6 +60,12 @@ ACamper::ACamper()
     GetCharacterMovement()->GravityScale = static_cast<float>(CampRules::GravityCm/980.);
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0,600,0);
+    // UE blends remote visual offsets toward the latest server state. Collision and saves use the authoritative capsule.
+    GetCharacterMovement()->NetworkSmoothingMode=ENetworkSmoothingMode::Exponential;
+    GetCharacterMovement()->NetworkSimulatedSmoothLocationTime=.09f;
+    GetCharacterMovement()->ListenServerNetworkSimulatedSmoothLocationTime=.08f;
+    GetCharacterMovement()->NetworkMaxSmoothUpdateDistance=175.f;
+    GetCharacterMovement()->NetworkNoSmoothUpdateDistance=300.f;
     bUseControllerRotationYaw = false;
     auto* Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Orbit"));
     Arm->SetupAttachment(RootComponent);
@@ -70,13 +79,13 @@ ACamper::ACamper()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Coat"));
-    Body->SetupAttachment(RootComponent);
+    Body->SetupAttachment(GetMesh());
     Body->SetStaticMesh(Cylinder.Object);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Body->SetRelativeLocation(FVector(0,0,-24));
     Body->SetRelativeScale3D(FVector(.72,.72,1.32));
     auto* Head = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Head"));
-    Head->SetupAttachment(RootComponent);
+    Head->SetupAttachment(GetMesh());
     Head->ComponentTags.Add(TEXT("PlaceholderHead"));
     Head->SetStaticMesh(Sphere.Object);
     Head->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -178,7 +187,10 @@ void ACamper::BeginPlay()
 #if !UE_BUILD_SHIPPING
     int32 TestId=0;
     if (FParse::Value(FCommandLine::Get(),TEXT("CampTest="),TestId) && TestId>0)
+    {
         FParse::Value(FCommandLine::Get(),TEXT("CampPeers="),Session.Expected);
+        Session.bImpaired=FParse::Param(FCommandLine::Get(),TEXT("CampImpaired"));
+    }
 #endif
 }
 void ACamper::TrackPeers()
@@ -223,6 +235,21 @@ void ACamper::TrackPeers()
         UE_LOG(LogTemp,Display,TEXT("CAMP_STATS owner=%d role=%s peers=%d slots=0x%02x fps=%.1f ping_ms=%.1f"),
             Slot,GetNetMode()==NM_Client?TEXT("guest"):(GetNetMode()==NM_Standalone?TEXT("solo"):TEXT("host")),
             Count,Present,Session.Frames/Duration,State?State->GetPingInMilliseconds():0.f);
+        if (GetNetMode()==NM_Client)
+        {
+            if (auto* Driver=GetWorld()->GetNetDriver())
+                CastChecked<UCampMovement>(GetCharacterMovement())->SampleLink(Slot,0,
+                    Driver->ServerConnection,State?State->GetPingInMilliseconds():0.f);
+        }
+        else if (HasAuthority())
+        {
+            for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
+            {
+                if (It->IsLocallyControlled() || !It->GetPlayerState()) continue;
+                CastChecked<UCampMovement>(It->GetCharacterMovement())->SampleLink(Slot,It->Slot,
+                    It->GetNetConnection(),It->GetPlayerState()->GetPingInMilliseconds());
+            }
+        }
         Session.Frames=0;
         Session.SampleStart=Now;
     }
@@ -249,13 +276,37 @@ void ACamper::Tick(float DeltaSeconds)
     if (Seen!=(1u<<Session.Expected)-1 || !Second) return;
     Session.Elapsed+=DeltaSeconds;
     const bool bReload=FParse::Param(FCommandLine::Get(),TEXT("CampReload"));
-    if (Slot==2 && !bReload && Session.Elapsed>=3.f && Session.Elapsed<3.75f)
+    const bool bExercise=Session.bImpaired && !bReload;
+    const float T=Session.Elapsed;
+    if (bExercise)
+    {
+        // Move out, sprint, turn back, then settle at the normal test destination.
+        const FVector Visual=Second->Body->GetComponentLocation();
+        if (T>=2.f)
+        {
+            Session.PeakRadius=FMath::Max(Session.PeakRadius,Visual.Size2D());
+            if (Session.Samples++) Session.MaxStep=FMath::Max(Session.MaxStep,
+                FVector::Dist2D(Visual,Session.LastVisual));
+            Session.LastVisual=Visual;
+        }
+        if (Slot==2)
+        {
+            CastChecked<UCampMovement>(GetCharacterMovement())->bSprint=
+                (T>=3.5f && T<5.f) || (T>=7.f && T<8.5f);
+            if (T>=3.f && T<5.f) AddMovementInput(FRotator(0,-69,0).Vector(),-1);
+            if (T>=7.f && T<9.75f) AddMovementInput(FRotator(0,-69,0).Vector());
+        }
+    }
+    else if (Slot==2 && !bReload && T>=3.f && T<3.75f)
         AddMovementInput(FRotator(0,-69,0).Vector());
-    if (Session.Elapsed>=7.f)
+    if (T>=(bExercise?13.f:7.f))
     {
         const double Distance=Second->GetActorLocation().Size2D();
         if (Distance<350 && Distance>63 && FMath::Abs(Second->GetActorLocation().Z-92)<8)
         {
+            if (bExercise)
+                UE_LOG(LogTemp,Display,TEXT("CAMP_ROUTE owner=%d samples=%d max_step_cm=%.2f peak_radius_cm=%.1f"),
+                    Slot,Session.Samples,Session.MaxStep,Session.PeakRadius);
             if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Save(TEXT("test"));
             UE_LOG(LogTemp,Display,TEXT("CAMP_PASS owner=%d peers=%d reload=%d second=%s"),Slot,Session.Expected,int(bReload),*Second->GetActorLocation().ToString());
             Session.bChecked=true;
@@ -289,9 +340,8 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 }
 void ACamper::Forward(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V); }
 void ACamper::Right(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V); }
-void ACamper::BeginRun() { GetCharacterMovement()->MaxWalkSpeed=CampRules::SprintCm; ServerRun(true); }
-void ACamper::EndRun() { GetCharacterMovement()->MaxWalkSpeed=CampRules::WalkCm; ServerRun(false); }
-void ACamper::ServerRun_Implementation(bool bRun) { GetCharacterMovement()->MaxWalkSpeed=bRun ? CampRules::SprintCm : CampRules::WalkCm; }
+void ACamper::BeginRun() { CastChecked<UCampMovement>(GetCharacterMovement())->bSprint=true; }
+void ACamper::EndRun() { CastChecked<UCampMovement>(GetCharacterMovement())->bSprint=false; }
 void ACampHUD::DrawHUD()
 {
     Super::DrawHUD();

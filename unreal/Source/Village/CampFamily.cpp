@@ -15,7 +15,7 @@ THIRD_PARTY_INCLUDES_END
 namespace
 {
 constexpr char FamilyTag[]="hazelett-village.family.campfire";
-constexpr char BuildTag[]="ue59-family-01";
+constexpr char BuildTag[]="ue59-family-02";
 constexpr int VirtualPort=17791;
 
 bool FriendOfHost(CSteamID Person)
@@ -45,7 +45,8 @@ struct FCampFamily::FState
     FCampFamily& UI;
     UCampInstance* Game;
     EPhase Phase=EPhase::Idle;
-    CSteamID Lobby, Owner;
+    CSteamID Lobby, Owner, LastLobby, LastOwner;
+    bool bRetry=false;
     SteamAPICall_t Call=k_uAPICallInvalid;
     TMap<uint64,uint64> Candidates;
     double Deadline=0;
@@ -80,7 +81,11 @@ struct FCampFamily::FState
     void CheckInvitation(uint64 Value)
     {
         CSteamID Requested(Value);
-        if (!Requested.IsLobby() || !SteamMatchmaking()->RequestLobbyData(Requested)) return;
+        if (!Requested.IsLobby() || !SteamMatchmaking()->RequestLobbyData(Requested))
+        {
+            Fail(TEXT("Camp unavailable. Try Find friends."));
+            return;
+        }
         Lobby=Requested;
         Phase=EPhase::CheckInvite;
         Deadline=FPlatformTime::Seconds()+7;
@@ -89,7 +94,7 @@ struct FCampFamily::FState
     void Connect()
     {
         bool WrongVersion=false;
-        if (!Matches(Lobby,Owner,WrongVersion))
+        if ((bRetry && Owner!=LastOwner) || !Matches(Lobby,Owner,WrongVersion))
         {
             Fail(WrongVersion?TEXT("Update your game."):TEXT("This camp is unavailable."));
             return;
@@ -156,6 +161,8 @@ struct FCampFamily::FState
         }
         auto* PC=Game->GetFirstLocalPlayerController();
         if (!PC) { Fail(TEXT("Could not find a player.")); return; }
+        LastLobby=Lobby;
+        LastOwner=Owner;
         Phase=EPhase::Guest;
         bAtTitle=false;
         Game->bJoining=true;
@@ -164,7 +171,12 @@ struct FCampFamily::FState
     }
     bool Tick(float)
     {
-        if (!bAtTitle || !UI.Available()) return true;
+        if (!bAtTitle) return true;
+        if (!UI.Available())
+        {
+            if (Phase!=EPhase::Idle) Fail(TEXT("Steam disconnected. Local play is still available."));
+            return true;
+        }
         double Now=FPlatformTime::Seconds();
         if (Phase==EPhase::Idle)
         {
@@ -231,6 +243,7 @@ void FCampFamily::Leave()
         SteamMatchmaking()->LeaveLobby(State->Lobby);
     }
     State->Phase=FState::EPhase::Idle;
+    State->bRetry=false;
     State->Lobby.Clear();
     State->Owner.Clear();
     State->Candidates.Reset();
@@ -245,6 +258,11 @@ void FCampFamily::Title()
 void FCampFamily::Playing()
 {
     State->bAtTitle=false;
+    if (State->Phase!=FState::EPhase::Guest)
+    {
+        State->LastLobby.Clear();
+        State->LastOwner.Clear();
+    }
     if (Hosting() && Available() && CampTransport::IsSteamWorld(State->Game->GetWorld()))
         SteamMatchmaking()->SetLobbyData(State->Lobby,"hv_ready","yes");
 }
@@ -276,6 +294,16 @@ void FCampFamily::Join(uint64 Id)
 {
     if (!Available() || Busy()) return;
     State->CheckInvitation(Id);
+}
+bool FCampFamily::CanRejoin() const
+{
+    return Available() && State->LastLobby.IsLobby() && FriendOfHost(State->LastOwner);
+}
+void FCampFamily::Rejoin()
+{
+    if (!CanRejoin() || Busy()) return;
+    State->bRetry=true;
+    State->CheckInvitation(State->LastLobby.ConvertToUint64());
 }
 void FCampFamily::Invite()
 {
