@@ -1,6 +1,7 @@
 """Verify that a returning guest keeps the host's logs together."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -8,6 +9,38 @@ from zipfile import ZipFile
 from camp_link import CampLink
 import play
 import session_logs
+
+
+class ClearingTest(unittest.TestCase):
+    def test_stable_ids_and_sectors(self):
+        data=json.loads((Path(__file__).resolve().parents[1]/'World/clearing.json').read_bytes())
+        self.assertEqual(data['format'],1)
+        self.assertEqual((data['regrow_seconds'],data['pickup_seconds']),(1200,600))
+        cells={tuple(row['cell']):row for row in data['sectors']}
+        self.assertEqual(len(cells),9)
+        self.assertEqual(len({row['number'] for row in cells.values()}),9)
+        self.assertEqual(cells[0,0]['name'],'Campfire Clearing')
+        self.assertEqual(cells[0,-1]['name'],'Pinehollow')
+        objects={item['id']:item for item in data['objects']}
+        self.assertEqual(len(objects),len(data['objects']))
+        self.assertLessEqual(len(objects),192)
+        self.assertEqual(objects['stockpile-01']['kind'],'crate')
+        self.assertEqual(objects['hearth-01']['pos'],[0,0,0])
+        for key,item in objects.items():
+            self.assertRegex(key,r'^[a-z0-9_-]{1,80}$')
+            x,y,z=item['pos']
+            self.assertEqual(y,0)
+            self.assertLessEqual(max(abs(x),abs(z)),28.5)
+            self.assertIn(((x+16)//32,(z+16)//32),cells)
+            self.assertGreater(item.get('scale',1),0)
+        # Keep the 8-player network test lane clear of replicated solids.
+        for item in objects.values():
+            if item['kind'] not in ('pine','boulder'):
+                continue
+            x,y,z=item['pos']
+            if 1.6<x<16:
+                radius=(.32 if item['kind']=='pine' else .76)*item.get('scale',1)
+                self.assertGreater(abs(z-1.523),radius+.4,item['id'])
 
 
 class SessionTest(unittest.TestCase):

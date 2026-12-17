@@ -2,7 +2,22 @@
 
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
-## Family Online 02 · awaiting two-PC testing
+## Gather 01 · Unreal M3
+
+Use the separate Windows build. Choose **Host on this PC** to walk around, or run Play-4-Local.cmd for a four-window camp. Try the pine next to the pair of boulders about nine metres northeast of the fire. Press **E** or **left click** once within 2.75 m. A second press, opening the menu, walking away or changing the nearest target cancels the action. The host supplies a stone axe or pick and validates each hit at least 650 ms apart. Loose sticks and stones take one interaction. Stumps, rock damage and shared supplies survive reopening the same host folder.
+
+### Clearing layers
+
+- The host reads World/clearing.json at startup. The nine 32 m sector cells use the layout and stable IDs in the original game, projected to the flat Campfire floor. Only placements within 28 m of each axis are included. Two additional near-camp pines use clearing-pine-east and clearing-pine-west. Each sector has a unique name, number and cell. Keep the fire at the origin.
+- Optional World/Drops/*.json files run in case-sensitive filename order with format 1 and an ops array. Each operation uses add, change or remove and a stable id. Add and change take fields as in docs/world-layers.md. Data is limited to 192 placements for this clearing. The host sends the resolved layout and live damage to all peers. Clients need no local copies of drops.
+- Unreal save schema 3 retains v1/v2 players. The gathering object holds play_seconds, stockpile and sparse sites keyed by ID. Each site has kind and damage or regrow_at. Removed sites remain dormant. Default delays are 1200 seconds for trees and boulders and 600 seconds for loose items. Regrowth waits when a player is standing on a solid resource's spot.
+- Host events follow docs/event-log.md for gather_hit, tree_felled, rock_mined, item_picked_up and resource_regrown. All impact sounds are original synthesized PCM. All models here are placeholders. The original game, its saves and the separate Family Online 02 build remain separate.
+
+### Verification
+
+On a development build set CAMP_PACKAGE to the packaged Village subdirectory. Run `python -B Tools/test_gather.py 4` and `python -B Tools/test_gather.py 8` separately. The probes use isolated schema 2 worlds, real local clients, contested final strikes, invalid requests, a restart and an accelerated clock fixture. The eight-player run also exercises four loose pickups. No Steam accounts or invitations are used.
+
+## Family online · awaiting two-PC testing
 
 This separate Windows development build adds Steam friends to the Campfire menu. Start Steam before launching Village.exe. The host chooses **Host online**, presses **Esc**, and chooses **Invite friends**. The guest can accept from the overlay while at the title or choose **Find friends** and select the host. Use the same version and separate Steam accounts that are friends. No invitation goes out automatically. For offline local sessions use Play-4-Local.cmd.
 

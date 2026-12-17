@@ -12,10 +12,24 @@
 #include "Serialization/JsonSerializer.h"
 #include "TimerManager.h"
 #include "HAL/FileManager.h"
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+#endif
 
 namespace
 {
 using Object = TSharedPtr<FJsonObject>;
+// Never unlink the current primary while the replacement is being written.
+bool ReplaceWorld(IFileManager& FS,const FString& Temp,const FString& Path)
+{
+#if PLATFORM_WINDOWS
+    const FString From=FS.ConvertToAbsolutePathForExternalAppForWrite(*Temp);
+    const FString To=FS.ConvertToAbsolutePathForExternalAppForWrite(*Path);
+    return ::MoveFileExW(*From,*To,MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)!=0;
+#else
+    return FS.Move(*Path,*Temp,true);
+#endif
+}
 FString LocalKey(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
 FString Encode(const Object& Doc)
 {
@@ -54,14 +68,14 @@ bool ACampMode::Load(const FString& Path)
     if (!FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
     double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>2)
+    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>3)
     {
         bNewerSave=true;
         return false;
     }
     const Object* Rows=nullptr;
     FString World;
-    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2) ||
+    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3) ||
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
         !Candidate->TryGetObjectField(TEXT("players"),Rows) || (Version==1 && (*Rows)->Values.Num()>8)) return false;
     for (const auto& Pair : (*Rows)->Values)
@@ -76,10 +90,13 @@ bool ACampMode::Load(const FString& Path)
             !Pose(*Row,P,Yaw)) return false;
         // Keep all slot-based records during the v1 upgrade. Online keys are SteamID64.
         const FString Identifier(Pair.Key.ToView());
-        if (Identifier!=LocalKey(Slot) && (Version!=2 || Identifier.Len()!=17 ||
+        if (Identifier!=LocalKey(Slot) && (Version<2 || Identifier.Len()!=17 ||
             !Identifier.IsNumeric() || !Identifier.StartsWith(TEXT("76561")))) return false;
     }
-    Candidate->SetNumberField(TEXT("schema_version"),2);
+    const Object* Gathering=nullptr;
+    if ((Version==3 || Candidate->HasField(TEXT("gathering"))) &&
+        (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
+    Candidate->SetNumberField(TEXT("schema_version"),3);
     Root=Candidate;
     Players=*Rows;
     return true;
@@ -117,6 +134,12 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         GetGameInstance<UCampInstance>()->Message=TEXT("Camp is busy. Try Join on this PC.");
         return;
     }
+    if (!Store.Open(FPaths::ProjectDir()/TEXT("World")))
+    {
+        Error=TEXT("Invalid clearing or world drop. No saved data changed.");
+        UE_LOG(LogTemp,Error,TEXT("%s"),*Error);
+        return;
+    }
     bPrimaryValid=Load(File);
     if (bPrimaryValid || (!bNewerSave && Load(File+TEXT(".bak"))))
     {
@@ -142,7 +165,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     {
         Root=MakeShared<FJsonObject>();
         Players=MakeShared<FJsonObject>();
-        Root->SetNumberField(TEXT("schema_version"),2);
+        Root->SetNumberField(TEXT("schema_version"),3);
         Root->SetStringField(TEXT("world"),TEXT("campfire"));
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
@@ -268,7 +291,7 @@ void ACampMode::Capture(AController* PC,int32 Slot)
     Row->SetNumberField(TEXT("yaw"),-FMath::DegreesToRadians(PC->GetPawn()->GetActorRotation().Yaw));
     Players->SetObjectField(Key(Slot),Row);
 }
-void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
+void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload)
 {
     Object Row=MakeShared<FJsonObject>(), Details=MakeShared<FJsonObject>();
     Row->SetNumberField(TEXT("v"),1);
@@ -279,7 +302,16 @@ void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
     Row->SetStringField(TEXT("target"),TEXT("hazelett"));
     Row->SetField(TEXT("pos"),MakeShared<FJsonValueNull>());
     const Object* Player=nullptr;
-    if (Slot && Players->TryGetObjectField(Key(Slot),Player))
+    if (Site && Payload)
+    {
+        Details=Payload;
+        Row->SetStringField(TEXT("target"),Site->Id);
+        const auto Q=CampRules::ToSave({Site->Point.X,Site->Point.Y,Site->Point.Z});
+        TArray<TSharedPtr<FJsonValue>> Pos;
+        for (double C:{Q.X,Q.Y,Q.Z}) Pos.Add(MakeShared<FJsonValueNumber>(C));
+        Row->SetArrayField(TEXT("pos"),Pos);
+    }
+    else if (Slot && Players->TryGetObjectField(Key(Slot),Player))
     {
         Row->SetArrayField(TEXT("pos"),(*Player)->GetArrayField(TEXT("position")));
         for (const TCHAR* K : {TEXT("slot"),TEXT("name"),TEXT("color")}) Details->SetField(K,(*Player)->Values[K]);
@@ -300,11 +332,12 @@ void ACampMode::Save(const FString& Reason)
 {
     if (!bReady) return;
     for (const auto& Pair:Slots) Capture(Pair.Key,Pair.Value);
+    Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
     const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
     auto& FS=IFileManager::Get();
     if (Data.IsEmpty() || !FFileHelper::SaveStringToFile(Data,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        || (bPrimaryValid && FS.Copy(*(Path+TEXT(".bak")),*Path)!=COPY_OK) || !FS.Move(*Path,*Temp,true))
+        || (bPrimaryValid && FS.Copy(*(Path+TEXT(".bak")),*Path)!=COPY_OK) || !ReplaceWorld(FS,Temp,Path))
     {
         UE_LOG(LogTemp,Error,TEXT("Camp save failed, check disk space and write access"));
         return;
@@ -314,8 +347,10 @@ void ACampMode::Save(const FString& Reason)
 }
 void ACampMode::StartPlay()
 {
+    if (bReady) GetGameState<ACampState>()->Field=Store.Layout;
     Super::StartPlay();
     if (!bReady) return;
+    GetWorldTimerManager().SetTimer(RegrowTimer,this,&ACampMode::Grow,.5f,true);
     GetWorldTimerManager().SetTimer(SaveTimer,this,&ACampMode::AutoSave,60.f,true);
 }
 void ACampMode::AutoSave() { Save(TEXT("timer")); }

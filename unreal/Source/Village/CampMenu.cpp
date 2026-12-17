@@ -202,7 +202,7 @@ void ACampHUD::ShowPanel(bool bTitle)
     else
     {
         Text(TEXT("The world keeps running."),12,Cream);
-        Text(TEXT("WASD   Walk      Shift   Run      Space   Jump"),10,Gold);
+        Text(TEXT("WASD  Walk     Shift  Run     Space  Jump     E  Gather"),10,Gold);
         if (Game->Family->Hosting())
             Button(TEXT("Invite friends"),FOnClicked::CreateUObject(this,&ACampHUD::Online,4,uint64(0)));
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
