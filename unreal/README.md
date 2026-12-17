@@ -1,0 +1,46 @@
+# Hazelett Village for Unreal Engine 5.9
+
+The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
+
+## Play locally on Windows
+
+Build the VillageEditor Win64 Development target with Unreal Engine 5.9 and the components in `.vsconfig`. Set UE_59 to the engine installation folder if using a custom location. This development build uses UnrealEditor in game mode. A packaged build is still pending.
+
+- Open Play-2-Local.cmd or Play-4-Local.cmd to start a loopback host and guests. Each process has its own window and log. Close guests before closing the host. Join-Local.cmd requests slot 3 on a running local host.
+- Use WASD to walk, Shift to run, Space to jump, the mouse to orbit, V to change camera distance and Esc to leave.
+- The public project uses placeholder models. A developer with the private Hillstead assets can use `-CampOutfits` in game mode or `--outfits` with Tools/play.py. In solo play Tab switches dressed models locally. Each mesh loops a preview clip independent of movement. The character creator and cloth simulation are outside this test.
+- Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Inspect logs for personal information before sharing.
+
+## Unreal network verification
+
+After building, run `python -B Tools/play.py 4 --test --rejoin --backup` and `python -B Tools/play.py 8 --test` separately. These tests create isolated local worlds under Saved/Tests. The host and guests must see the roster and agree on guest 2's movement within 5 cm. The test closes the processes, reopens the world and compares positions. The optional rejoin test restarts a guest on the same host. The backup test uses an independent damaged save fixture. No Steam or internet sessions are exercised.
+
+## Verification
+
+Run these from this folder with Python 3.11 or newer and a C++20 compiler.
+
+- `python -B Tools/test_world_bridge.py` checks the two supported world formats, player coordinates and invalid inputs.
+- `python -B Tools/test_parity.py ../game` compares slot colors and movement settings against the game.
+- Compile and run `Tests/CampRulesTest.cpp` to exercise the native slot and position helpers for four and eight players. These checks do not create network peers.
+
+## Private input files
+
+- `python -B Tools/audit.py ../game` writes an ignored inventory to `Local/asset-inventory.json`. It hashes source files and checks JSON and GLB headers. It excludes generated imports, add-ons and tests. It does not certify art approval or rights.
+- `python -B Tools/world_bridge.py <world-folder>` reads world.json and events.jsonl in memory. It checks their byte-for-byte round trip and leaves both files untouched. With the game closed, an optional `--archive <new-path.zip>` writes a new private backup outside the source folder. The archive preserves the original files, checksums, a version 19 document and a separate player pose table. The tool refuses overwrites.
+- Keep archives, local manifests, editor caches, debug traces and player data out of source control. A transferred data field still needs the corresponding gameplay code before it can be used in Unreal.
+
+## Migration tracking
+
+Preserve IDs, history, original saves, one body per sex, the eight-player cap and host ownership. Keep F8 available for reports. Use the existing design documents for decisions.
+
+| Area | Evidence required before switching |
+| --- | --- |
+| Local campfire | Independent host and guests, orbit camera, run and jump, colors and names, rejoin, host exit, recovery, session logs and four-window test |
+| Family sessions | Steam identity, invites, transport, eight players, latency, reconnect and updates |
+| Persistent world | Terrain, authored sectors and IDs, gathering and regrowth, shared storage, building, supports, gardens and farm state |
+| People and movement | Approved character assets and wardrobe, creator, animation, expression, traversal, camera and interactions |
+| Story and village | Opening, encounters, dialogue, story days, quests, NPC schedules, cutscenes, save gates and replay |
+| Combat and wildlife | Equipment and mastery, opponents, combos, health, respawn, wandering animals and effects |
+| Presentation and support | Title, preferences, controls, world lighting, ambience, sound, memories, practice tools, reports, packaging and updates |
+
+A port is ready only after the corresponding gameplay runs on the host and clients, survives save and reload, and passes the project's acceptance checks.

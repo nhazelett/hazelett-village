@@ -1,0 +1,244 @@
+#include "Camp.h"
+#include "CampRules.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/World.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonSerializer.h"
+#include "TimerManager.h"
+#include "HAL/FileManager.h"
+
+namespace
+{
+using Object = TSharedPtr<FJsonObject>;
+FString Key(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
+FString Encode(const Object& Doc)
+{
+    FString Text;
+    auto Writer = TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
+    return FJsonSerializer::Serialize(Doc.ToSharedRef(), Writer) ? Text : FString();
+}
+bool Pose(const Object& Row,FVector& P,double& Yaw)
+{
+    const TArray<TSharedPtr<FJsonValue>>* V=nullptr;
+    if (!Row.IsValid() || !Row->TryGetArrayField(TEXT("position"),V) || V->Num()!=3 ||
+        !Row->TryGetNumberField(TEXT("yaw"),Yaw) || !FMath::IsFinite(Yaw)) return false;
+    double X,Y,Z;
+    if (!(*V)[0]->TryGetNumber(X) || !(*V)[1]->TryGetNumber(Y) || !(*V)[2]->TryGetNumber(Z)) return false;
+    auto Converted=CampRules::ToEngine({X,Y,Z});
+    P=FVector(Converted.X,Converted.Y,Converted.Z);
+    return !P.ContainsNaN() && FMath::Abs(P.X)<2900 && FMath::Abs(P.Y)<2900 && P.Z>=88 && P.Z<450;
+}
+}
+ACampMode::ACampMode()
+{
+    DefaultPawnClass=ACamper::StaticClass();
+    GameStateClass=ACampState::StaticClass();
+    HUDClass=ACampHUD::StaticClass();
+}
+bool ACampMode::Load(const FString& Path)
+{
+    FString Text;
+    Object Candidate;
+    if (!FFileHelper::LoadFileToString(Text,*Path) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
+    double Version=0;
+    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>1)
+    {
+        bNewerSave=true;
+        return false;
+    }
+    const Object* Rows=nullptr;
+    FString World;
+    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || Version!=1 ||
+        !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
+        !Candidate->TryGetObjectField(TEXT("players"),Rows) || (*Rows)->Values.Num()>8) return false;
+    for (const auto& Pair : (*Rows)->Values)
+    {
+        const Object* Row=nullptr;
+        int32 Slot=0;
+        FVector P;
+        double Yaw;
+        FString Name;
+        if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
+            Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
+            !Pose(*Row,P,Yaw)) return false;
+    }
+    Root=Candidate;
+    Players=*Rows;
+    return true;
+}
+void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Error)
+{
+    Super::InitGame(Map,Options,Error);
+    if (!Error.IsEmpty()) return;
+    Dir=FPaths::ProjectSavedDir()/TEXT("Worlds/campfire");
+    FString RunID;
+    if (FParse::Value(FCommandLine::Get(),TEXT("CampTest="),RunID) && RunID.IsNumeric() && RunID.Len()<=16)
+        Dir=FPaths::ProjectSavedDir()/TEXT("Tests")/RunID;
+    auto& FS=IFileManager::Get();
+    const FString File=Dir/TEXT("world.json");
+    if (!FS.MakeDirectory(*Dir,true)) { Error=TEXT("Cannot create camp save folder"); return; }
+    bPrimaryValid=Load(File);
+    if (bPrimaryValid || (!bNewerSave && Load(File+TEXT(".bak"))))
+    {
+        if (!bPrimaryValid && FS.FileExists(*File))
+        {
+            const FString Archive=File+TEXT(".corrupt-")+FGuid::NewGuid().ToString();
+            if (FS.Copy(*Archive,*File,false)!=COPY_OK)
+            {
+                Error=TEXT("Could not preserve damaged save. No data changed.");
+                return;
+            }
+        }
+        bReady=true;
+        Event(TEXT("world_loaded"),0,bPrimaryValid ? TEXT("primary") : TEXT("backup"));
+    }
+    else if (FS.FileExists(*File) || FS.FileExists(*(File+TEXT(".bak"))))
+    {
+        Error=TEXT("Camp save unreadable. Both files preserved.");
+        UE_LOG(LogTemp, Error, TEXT("%s"),*Error);
+        return;
+    }
+    else
+    {
+        Root=MakeShared<FJsonObject>();
+        Players=MakeShared<FJsonObject>();
+        Root->SetNumberField(TEXT("schema_version"),1);
+        Root->SetStringField(TEXT("world"),TEXT("campfire"));
+        Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
+        Root->SetObjectField(TEXT("players"),Players);
+        bReady=true;
+        Event(TEXT("world_created"));
+        Save(TEXT("initial"));
+    }
+    GetWorld()->SpawnActor<APlayerStart>(FVector(0,425,93),FRotator::ZeroRotator);
+}
+FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal)
+{
+    if (!bReady) return TEXT("World unavailable");
+    const FString Requested=UGameplayStatics::ParseOption(Options,TEXT("Slot"));
+    int32 Slot=0;
+    if (!Requested.IsEmpty())
+    {
+        if (Requested.Len()!=1 || !Requested.IsNumeric()) return TEXT("Invalid local slot");
+        Slot=FCString::Atoi(*Requested);
+        if (!CampRules::ValidSlot(Slot)) return TEXT("Invalid local slot");
+    }
+    Slot=CampRules::Allocate(Slot,[this](int32 S){return Slots.FindKey(S)!=nullptr;});
+    if (!Slot) return TEXT("Local slot unavailable");
+    FString Error=Super::InitNewPlayer(PC,Id,Options,Portal);
+    if (!Error.IsEmpty()) return Error;
+    Slots.Add(PC,Slot);
+    FString Label=FString::Printf(TEXT("Player %d"),Slot);
+    const Object* Old=nullptr;
+    if (Players->TryGetObjectField(Key(Slot),Old)) (*Old)->TryGetStringField(TEXT("name"),Label);
+    ChangeName(PC,Label,false);
+    return FString();
+}
+void ACampMode::RestartPlayer(AController* PC)
+{
+    if (!Slots.Contains(PC) || PC->GetPawn()) return;
+    const int32 Slot=Slots[PC];
+    const double Angle=CampRules::SpawnAngle(Slot);
+    FVector P=FRotator(0,-Angle,0).Vector()*-CampRules::RadiusCm;
+    P.Z=93;
+    double Yaw=FMath::DegreesToRadians(Angle);
+    const Object* Old=nullptr;
+    if (Players->TryGetObjectField(Key(Slot),Old)) Pose(*Old,P,Yaw);
+    RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
+    if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
+    {
+        Pawn->SetSlot(Slot);
+        PC->SetControlRotation(FRotator(-13,Pawn->GetActorRotation().Yaw,0));
+        Capture(PC,Slot);
+        Event(TEXT("player_joined"),Slot);
+        Save(TEXT("join"));
+    }
+}
+void ACampMode::Capture(AController* PC,int32 Slot)
+{
+    if (!IsValid(PC) || !IsValid(PC->GetPawn()) || !PC->GetPlayerState<APlayerState>()) return;
+    const FVector P=PC->GetPawn()->GetActorLocation();
+    if (P.ContainsNaN() || P.Z<88 || P.Z>=450 || FMath::Abs(P.X)>=2900 || FMath::Abs(P.Y)>=2900) return;
+    Object Row=MakeShared<FJsonObject>();
+    Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
+    Row->SetNumberField(TEXT("slot"),Slot);
+    Row->SetStringField(TEXT("color"),CampRules::Colors[Slot-1]);
+    TArray<TSharedPtr<FJsonValue>> A;
+    auto Converted=CampRules::ToSave({P.X,P.Y,P.Z});
+    for (double C : {Converted.X,Converted.Y,Converted.Z}) A.Add(MakeShared<FJsonValueNumber>(C));
+    Row->SetArrayField(TEXT("position"),A);
+    Row->SetNumberField(TEXT("yaw"),-FMath::DegreesToRadians(PC->GetPawn()->GetActorRotation().Yaw));
+    Players->SetObjectField(Key(Slot),Row);
+}
+void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
+{
+    Object Row=MakeShared<FJsonObject>(), Details=MakeShared<FJsonObject>();
+    Row->SetNumberField(TEXT("v"),1);
+    Row->SetStringField(TEXT("ts"),FDateTime::UtcNow().ToIso8601());
+    Row->SetNumberField(TEXT("game_day"),0);
+    Row->SetStringField(TEXT("actor"),Slot ? Key(Slot) : FString(TEXT("world")));
+    Row->SetStringField(TEXT("verb"),Verb);
+    Row->SetStringField(TEXT("target"),TEXT("hazelett"));
+    Row->SetField(TEXT("pos"),MakeShared<FJsonValueNull>());
+    const Object* Player=nullptr;
+    if (Slot && Players->TryGetObjectField(Key(Slot),Player))
+    {
+        Row->SetArrayField(TEXT("pos"),(*Player)->GetArrayField(TEXT("position")));
+        for (const TCHAR* K : {TEXT("slot"),TEXT("name"),TEXT("color")}) Details->SetField(K,(*Player)->Values[K]);
+        Details->SetObjectField(TEXT("look"),MakeShared<FJsonObject>());
+    }
+    if (!Reason.IsEmpty())
+    {
+        Details->SetStringField(Verb==TEXT("world_loaded") ? TEXT("source") : TEXT("reason"),Reason);
+        Details->SetNumberField(TEXT("bytes"),IFileManager::Get().FileSize(*(Dir/TEXT("world.json"))));
+    }
+    Row->SetObjectField(TEXT("details"),Details);
+    if (!FFileHelper::SaveStringToFile(Encode(Row)+TEXT("\n"),*(Dir/TEXT("events.jsonl")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
+        UE_LOG(LogTemp,Error,TEXT("Camp event write failed"));
+    UE_LOG(LogTemp,Display,TEXT("Camp %s slot=%d %s"),*Verb,Slot,*Reason);
+}
+void ACampMode::Save(const FString& Reason)
+{
+    if (!bReady) return;
+    for (const auto& Pair:Slots) Capture(Pair.Key,Pair.Value);
+    Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
+    const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
+    auto& FS=IFileManager::Get();
+    if (Data.IsEmpty() || !FFileHelper::SaveStringToFile(Data,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+        || (bPrimaryValid && FS.Copy(*(Path+TEXT(".bak")),*Path)!=COPY_OK) || !FS.Move(*Path,*Temp,true))
+    {
+        UE_LOG(LogTemp,Error,TEXT("Camp save failed, check disk space and write access"));
+        return;
+    }
+    bPrimaryValid=true;
+    Event(TEXT("world_saved"),0,Reason);
+}
+void ACampMode::StartPlay()
+{
+    Super::StartPlay();
+    GetWorldTimerManager().SetTimer(SaveTimer,this,&ACampMode::AutoSave,60.f,true);
+}
+void ACampMode::AutoSave() { Save(TEXT("timer")); }
+void ACampMode::Logout(AController* PC)
+{
+    int32 Slot=0;
+    if (Slots.RemoveAndCopyValue(PC,Slot))
+    {
+        Capture(PC,Slot);
+        Event(TEXT("player_left"),Slot);
+        Save(TEXT("leave"));
+    }
+    Super::Logout(PC);
+}
+void ACampMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+    Save(TEXT("shutdown"));
+    bReady=false;
+    Super::EndPlay(Reason);
+}
