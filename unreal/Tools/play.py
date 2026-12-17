@@ -60,8 +60,13 @@ def session_folder(logs, test=None, join=None):
     return folder
 
 
-def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False):
+def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False, impaired=False):
+    if impaired and not test:
+        raise ValueError('Network simulation requires an isolated test world')
     command = launch_prefix()
+    links = {}
+    if impaired:
+        from camp_link import CampLink
     folder = session_folder(ROOT/'Saved/Logs', test, join)
     children = []
     port = 17891 if test else 17791
@@ -69,6 +74,9 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
         print('Session', folder.name, 'world', test or 'campfire', flush=True)
         for slot in ([join] if join else range(1, count + 1)):
             url = '/Engine/Maps/Entry?listen' if slot == 1 else f'127.0.0.1:{port}'
+            if impaired and slot > 1:
+                links[slot] = CampLink(slot)
+                url = links[slot].address
             suffix = f'-rejoin-{time.time_ns()}' if join else ''
             log = folder / f'instance-{slot}{suffix}.log'
             args = [*command, url + f'?Slot={slot}', '-game', '-NoLiveCoding',
@@ -80,9 +88,15 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                 args.append(f'-port={port}')
             if test:
                 args += ['-nullrhi','-unattended','-NoZenAutoLaunch','-DDC=CampTest','-DDC-ForceMemoryCache',f'-CampTest={test}',f'-CampPeers={count}']
+                if impaired:
+                    args += ['-CampImpaired', '-ExecCmds=t.MaxFPS 60']
+                    if not reload:
+                        args.append('-CampBarrier')
                 if capture and slot==1:
                     args.remove('-nullrhi')
-                    args += ['-windowed','-ResX=1100','-ResY=620','-CampNoticeProof','-ExecCmds=t.MaxFPS 30']
+                    args += ['-windowed','-ResX=1100','-ResY=620','-CampNoticeProof']
+                    if not impaired:
+                        args.append('-ExecCmds=t.MaxFPS 30')
                     if outfits:
                         args.append('-CampOutfits')
                 if reload:
@@ -97,10 +111,21 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             if slot == 1:
                 wait_for(log,proc,rf'IpNetDriver listening on port {port}\b')
         if test:
+            if impaired and not reload:
+                started = time.monotonic()
+                for slot, log, proc in children:
+                    wait_for(log,proc,rf'CAMP_READY owner={slot} peers={count}\b',90)
+                (ROOT / 'Saved/Tests' / str(test) / 'route.start').touch(exist_ok=False)
+                print(f'PASS all {count} players ready before sprint ({time.monotonic()-started:.1f}s after last launch)',flush=True)
             locations = []
             for slot,log,proc in children:
                 line = f'CAMP_PASS owner={slot} peers={count} reload={int(reload)}'
                 report = wait_for(log,proc,line)
+                if impaired and not reload:
+                    route = re.search(r'CAMP_ROUTE owner=(\d+) samples=(\d+) max_step_cm=([\d.]+) peak_radius_cm=([\d.]+)',report)
+                    if not route or int(route[1]) != slot or int(route[2])<100 or float(route[4])<1300:
+                        raise RuntimeError(f'Player {slot} did not see the sprint')
+                    print(route[0], flush=True)
                 match = re.search(line + r' second=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)',report)
                 if not match:
                     raise RuntimeError(f'Missing coordinates for {slot}')
@@ -109,6 +134,10 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                     raise RuntimeError('Peer position disagreement exceeds 5 cm')
                 locations.append(position)
                 print(line, position, flush=True)
+            if impaired and not reload:
+                check_links(children, links)
+                if count == 4:
+                    check_duplicate(children, folder, test, port)
             world = ROOT / 'Saved/Tests' / str(test)
             save = json.loads((world / 'world.json').read_bytes())
             if set(save['players']) != {f'local-{n}' for n in range(1,count+1)}:
@@ -136,6 +165,11 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                 print(f'PASS {count-1} peers noticed Player {rejoin} left',flush=True)
                 again = folder / f'instance-{rejoin}-rejoin.log'
                 args = [arg for arg in guest.args if not arg.startswith('-abslog=')]
+                if impaired:
+                    old = links[rejoin]
+                    old.close()
+                    links[rejoin] = CampLink(rejoin)
+                    args = [a.replace(old.address, links[rejoin].address) for a in args]
                 guest = subprocess.Popen([*args,'-CampReload',f'-abslog={again}'],cwd=ROOT)
                 children.append((rejoin,again,guest))
                 report = wait_for(again,guest,rf'CAMP_PASS owner={rejoin} peers={count} reload=1')
@@ -162,6 +196,45 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                 if proc.poll() is None:
                     proc.terminate()
                 proc.wait(timeout=30)
+        for link in links.values():
+            link.close()
+
+
+def check_duplicate(children, folder, test, port):
+    # Try to occupy the moving player's seat while it is still connected.
+    _, _, original = children[1]
+    log = folder / 'duplicate.log'
+    argv = [arg for arg in original.args if not arg.startswith(('-abslog=', '-CampPeers='))]
+    argv = [f'127.0.0.1:{port}?Slot=2' if arg.endswith('?Slot=2') else arg for arg in argv]
+    duplicate = subprocess.Popen([*argv, f'-abslog={log}'], cwd=ROOT)
+    try:
+        wait_for(log,duplicate,'Local slot unavailable',30)
+        events = ROOT / 'Saved/Tests' / str(test) / 'events.jsonl'
+        records = [json.loads(line) for line in events.read_bytes().splitlines()]
+        changes = [e['verb'] for e in records if e['actor']=='local-2' and e['verb'] in
+                   ('player_joined','player_left')]
+        if changes != ['player_joined'] or original.poll() is not None:
+            raise RuntimeError('Duplicate login disturbed the occupied seat')
+        print('PASS duplicate seat rejected without a second join',flush=True)
+    finally:
+        if duplicate.poll() is None:
+            duplicate.terminate()
+        duplicate.wait(timeout=30)
+
+
+def check_links(children, links):
+    for owner, log, proc in children:
+        for peer in (links if owner == 1 else [0]):
+            pattern = rf'CAMP_LINK owner={owner} peer={peer} ping_ms=([\d.]+) [^\n]*corrections=(\d+)'
+            lines = wait_for(log,proc,pattern,30)
+            samples = list(re.finditer(pattern,lines))
+            if max(float(match[1]) for match in samples) < 85:
+                raise RuntimeError(f'No delayed ping recorded on {owner} for {peer}')
+            print(samples[-1][0],flush=True)
+    for slot, link in links.items():
+        if not all(link.dropped) or not link.thread.is_alive():
+            raise RuntimeError(f'No loss evidence for {slot}')
+        print(f'LINK {slot} 50-100 ms each way sent={sum(link.seen)} dropped={sum(link.dropped)}',flush=True)
 
 
 if __name__ == '__main__':
@@ -173,7 +246,10 @@ if __name__ == '__main__':
     parser.add_argument('--rejoin', type=int, nargs='?', const=2, choices=range(2,9))
     parser.add_argument('--capture', action='store_true', help='Render the host for the reconnect test')
     parser.add_argument('--backup', action='store_true')
+    parser.add_argument('--impaired',action='store_true',help='Local test only, 100-200 ms RTT with jitter and 2% loss')
     opts = parser.parse_args()
+    if opts.impaired and not opts.test:
+        parser.error('--impaired requires --test')
     if (opts.rejoin or opts.backup) and not opts.test:
         parser.error('--rejoin and --backup require --test')
     if opts.join and opts.test:
@@ -186,8 +262,8 @@ if __name__ == '__main__':
         key = int(time.time())
         tests = ROOT / 'Saved/Tests'
         (tests / str(key)).mkdir(parents=True, exist_ok=False)
-        first = run(opts.count, key, rejoin=opts.rejoin, capture=opts.capture, outfits=opts.outfits)
-        second = run(opts.count, key, True)
+        first = run(opts.count, key, rejoin=opts.rejoin, capture=opts.capture, outfits=opts.outfits, impaired=opts.impaired)
+        second = run(opts.count, key, True, impaired=opts.impaired)
         if any(abs(a-b) > .05 for a,b in zip(first,second)):
             raise SystemExit('Reload drift exceeded 5 cm')
         print('PASS saved position and event format')

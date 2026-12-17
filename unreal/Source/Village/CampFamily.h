@@ -18,6 +18,8 @@ public:
     void Host();
     void Find();
     void Join(uint64 LobbyId);
+    bool CanRejoin() const;
+    void Rejoin();
     void Invite();
     bool Authorize(const FString& Peer) const;
     FString Persona(const FString& Peer) const;

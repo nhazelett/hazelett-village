@@ -2,7 +2,7 @@
 
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
-## Family Online 01 · awaiting two-PC testing
+## Family Online 02 · awaiting two-PC testing
 
 This separate Windows development build adds Steam friends to the Campfire menu. Start Steam before launching Village.exe. The host chooses **Host online**, presses **Esc**, and chooses **Invite friends**. The guest can accept from the overlay while at the title or choose **Find friends** and select the host. Use the same version and separate Steam accounts that are friends. No invitation goes out automatically. For offline local sessions use Play-4-Local.cmd.
 
@@ -16,7 +16,15 @@ The friends-only lobby uses the development App ID in DefaultEngine.ini. SteamSo
 - [ ] Close the host, verify guest notice, restart and confirm both positions.
 - [ ] Repeat with four and eight players. Check local save upgrade on copies. Keep online play unapproved until verified.
 
-The transport, lobby and identity work does not cover impaired-network tuning, automated updates or host migration.
+After a disconnect, choose **Rejoin last camp** while the same host and lobby are available. The host may need a moment to notice the old connection has gone. If the host restarted, use **Find friends** again. Automatic updates and host migration are outside this build.
+
+### Network stability checks
+
+Run `python -B Tools/play.py 4 --test --impaired --rejoin 2 --backup --capture` and `python -B Tools/play.py 8 --test --impaired --rejoin 8` separately. The local relay binds only to loopback. Each direction adds 50–100 ms of variable delay and drops one packet per block of 50. Real ping includes scheduling and processing time. The relay runs only in test worlds with Steam disabled.
+
+Player 2 walks, sprints out, reverses and stops near the fire. Each peer measures the largest horizontal change in the visible model's position between frames, in centimeters, and the farthest it went from the fire. Compare those measurements at similar frame rates. The harness checks the sprint, final positions within 5 cm, drop counters, latency and reload. The four-player run also challenges an occupied seat. Headless samples do not measure rendering performance.
+
+Every ten seconds CAMP_LINK reports ping, jitter, packet counts, loss and corrections. On the host, the peer number identifies a guest and corrections count movement discrepancies detected by the server. On a guest, peer 0 means the server and corrections count adjustments received. Detection and receipt counts may differ. These logs contain no Steam IDs in the CAMP_LINK lines. Treat full logs as private.
 
 ## Play locally on Windows
 
