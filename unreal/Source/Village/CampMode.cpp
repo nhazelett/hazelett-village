@@ -16,7 +16,7 @@
 namespace
 {
 using Object = TSharedPtr<FJsonObject>;
-FString Key(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
+FString LocalKey(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
 FString Encode(const Object& Doc)
 {
     FString Text;
@@ -35,6 +35,12 @@ bool Pose(const Object& Row,FVector& P,double& Yaw)
     return !P.ContainsNaN() && FMath::Abs(P.X)<2900 && FMath::Abs(P.Y)<2900 && P.Z>=88 && P.Z<450;
 }
 }
+FString ACampMode::Key(int32 Slot) const
+{
+    const FString* OnlineId=Accounts.Find(Slot);
+    return OnlineId?*OnlineId:LocalKey(Slot);
+}
+
 ACampMode::ACampMode()
 {
     DefaultPawnClass=ACamper::StaticClass();
@@ -48,16 +54,16 @@ bool ACampMode::Load(const FString& Path)
     if (!FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
     double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>1)
+    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>2)
     {
         bNewerSave=true;
         return false;
     }
     const Object* Rows=nullptr;
     FString World;
-    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || Version!=1 ||
+    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2) ||
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
-        !Candidate->TryGetObjectField(TEXT("players"),Rows) || (*Rows)->Values.Num()>8) return false;
+        !Candidate->TryGetObjectField(TEXT("players"),Rows) || (Version==1 && (*Rows)->Values.Num()>8)) return false;
     for (const auto& Pair : (*Rows)->Values)
     {
         const Object* Row=nullptr;
@@ -66,9 +72,14 @@ bool ACampMode::Load(const FString& Path)
         double Yaw;
         FString Name;
         if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
-            Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
+            Slot<1 || Slot>8 || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
             !Pose(*Row,P,Yaw)) return false;
+        // Keep all slot-based records during the v1 upgrade. Online keys are SteamID64.
+        const FString Identifier(Pair.Key.ToView());
+        if (Identifier!=LocalKey(Slot) && (Version!=2 || Identifier.Len()!=17 ||
+            !Identifier.IsNumeric() || !Identifier.StartsWith(TEXT("76561")))) return false;
     }
+    Candidate->SetNumberField(TEXT("schema_version"),2);
     Root=Candidate;
     Players=*Rows;
     return true;
@@ -131,7 +142,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     {
         Root=MakeShared<FJsonObject>();
         Players=MakeShared<FJsonObject>();
-        Root->SetNumberField(TEXT("schema_version"),1);
+        Root->SetNumberField(TEXT("schema_version"),2);
         Root->SetStringField(TEXT("world"),TEXT("campfire"));
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
@@ -145,16 +156,26 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
 {
     if (bTitle) return Super::InitNewPlayer(PC,Id,Options,Portal);
     if (!bReady) return TEXT("World unavailable");
+    FString Account;
     if (CampTransport::IsSteamWorld(GetWorld()))
     {
         auto& Family=*GetGameInstance<UCampInstance>()->Family;
         if (!PC->IsLocalController() && !FCampFamily::Compatible(UGameplayStatics::ParseOption(Options,TEXT("CampBuild"))))
             return TEXT("Update your game.");
-        if (!Family.Authorize(CampTransport::Peer(PC))) return TEXT("Friends in this lobby only.");
+        Account=CampTransport::Peer(PC);
+        if (!Family.Authorize(Account)) return TEXT("Friends in this lobby only.");
+        if (Accounts.FindKey(Account)) return TEXT("Already connected.");
     }
     const FString Requested=UGameplayStatics::ParseOption(Options,TEXT("Slot"));
     int32 Slot=0;
-    if (!Requested.IsEmpty())
+    if (!Account.IsEmpty())
+    {
+        const Object* Prior=nullptr;
+        if (Players->TryGetObjectField(Account,Prior))
+            (*Prior)->TryGetNumberField(TEXT("slot"),Slot);
+        if (Slots.FindKey(Slot)) Slot=0;
+    }
+    else if (!Requested.IsEmpty())
     {
         if (Requested.Len()!=1 || !Requested.IsNumeric()) return TEXT("Invalid local slot");
         Slot=FCString::Atoi(*Requested);
@@ -167,7 +188,7 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
         for (TCHAR Ch:Name)
             if (!FChar::IsAlnum(Ch) && Ch!='-' && Ch!='_') return TEXT("Invalid name");
         // A returning guest can reclaim a saved seat even if the join order changes.
-        if (!Slot)
+        if (!Slot && Account.IsEmpty())
             for (int32 S=2; S<=CampRules::Capacity; ++S)
             {
                 const Object* Row=nullptr;
@@ -180,12 +201,31 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
                 }
             }
     }
+    if (!Account.IsEmpty() && !Slot)
+    {
+        // Prefer colors that do not already belong to a returning guest.
+        TSet<int32> Reserved;
+        for (auto& Pair:Players->Values)
+        {
+            int32 Prior=0;
+            if (Pair.Value->AsObject()->TryGetNumberField(TEXT("slot"),Prior)) Reserved.Add(Prior);
+        }
+        Slot=CampRules::Allocate(0,[&](int32 S){return Reserved.Contains(S) || Slots.FindKey(S);});
+    }
     Slot=CampRules::Allocate(Slot,[this](int32 S){return Slots.FindKey(S)!=nullptr;});
     if (!Slot) return TEXT("Local slot unavailable");
     FString Error=Super::InitNewPlayer(PC,Id,Options,Portal);
     if (!Error.IsEmpty()) return Error;
     Slots.Add(PC,Slot);
+    if (!Account.IsEmpty()) Accounts.Add(Slot,Account);
     FString Label=FString::Printf(TEXT("Player %d"),Slot);
+    if (!Account.IsEmpty())
+    {
+        FString Persona=GetGameInstance<UCampInstance>()->Family->Persona(Account);
+        Persona.ReplaceInline(TEXT("\r"),TEXT(" "));
+        Persona.ReplaceInline(TEXT("\n"),TEXT(" "));
+        if (!Persona.IsEmpty()) Label=Persona;
+    }
     const Object* Old=nullptr;
     if (Players->TryGetObjectField(Key(Slot),Old)) (*Old)->TryGetStringField(TEXT("name"),Label);
     if (!Name.IsEmpty()) Label=Name;
@@ -286,6 +326,7 @@ void ACampMode::Logout(AController* PC)
     {
         Capture(PC,Slot);
         Event(TEXT("player_left"),Slot);
+        Accounts.Remove(Slot);
         Save(TEXT("leave"));
     }
     Super::Logout(PC);

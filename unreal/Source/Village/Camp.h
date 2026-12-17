@@ -99,6 +99,8 @@ public:
     void Save(const FString& Reason);
 private:
     TMap<AController*, int32> Slots;
+    TMap<int32,FString> Accounts;
+    FString Key(int32 Slot) const;
     TSharedPtr<FJsonObject> Root;
     TSharedPtr<FJsonObject> Players;
     FString Dir;

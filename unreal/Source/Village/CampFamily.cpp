@@ -112,6 +112,10 @@ struct FCampFamily::FState
         Report(UI.Choices.Num()?TEXT("Choose a friend's camp."):
             (WrongVersion?TEXT("Update your game."):TEXT("No friends hosting yet. Try again later.")));
     }
+    FString NameOption() const
+    {
+        return Game->Nickname.IsEmpty()?FString():TEXT("?Camper=")+Game->Nickname;
+    }
     void Created()
     {
         LobbyCreated_t Data{};
@@ -135,7 +139,7 @@ struct FCampFamily::FState
         }
         Phase=EPhase::Host;
         bAtTitle=false;
-        UGameplayStatics::OpenLevel(Game,TEXT("/Engine/Maps/Entry"),true,TEXT("listen?Family=1"));
+        UGameplayStatics::OpenLevel(Game,TEXT("/Engine/Maps/Entry"),true,TEXT("listen?Family=1")+NameOption());
     }
     void Entered()
     {
@@ -156,7 +160,7 @@ struct FCampFamily::FState
         bAtTitle=false;
         Game->bJoining=true;
         PC->ClientTravel(FString::Printf(TEXT("steam.%llu:%d?Family=1?CampBuild=%s"),
-            Owner.ConvertToUint64(),VirtualPort,UTF8_TO_TCHAR(BuildTag)),TRAVEL_Absolute);
+            Owner.ConvertToUint64(),VirtualPort,UTF8_TO_TCHAR(BuildTag))+NameOption(),TRAVEL_Absolute);
     }
     bool Tick(float)
     {
