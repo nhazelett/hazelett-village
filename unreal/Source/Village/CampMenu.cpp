@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "CampTransport.h"
 #include "Camera/CameraActor.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/InputComponent.h"
@@ -62,6 +63,9 @@ void ACampHUD::BeginPlay()
     const bool bTitle=Mode && Mode->bTitle;
     if (bTitle)
     {
+        CampTransport::Select(false);
+        if (Game->Message.IsEmpty() && !CampTransport::SteamReady())
+            Game->Message=TEXT("Steam offline. Local play is available.");
         auto* Camera=GetWorld()->SpawnActor<ACameraActor>(FVector(-386,125,132),FRotator(-10,-31,0));
         PlayerOwner->bAutoManageActiveCameraTarget=false;
         PlayerOwner->SetViewTarget(Camera);
@@ -235,6 +239,7 @@ FReply ACampHUD::StartCamp(bool bHost)
         StatusLine->SetText(FText::FromString(TEXT("Use up to 16 letters, numbers, - or _.")));
         return FReply::Handled();
     }
+    if (!CampTransport::Select(false)) return FReply::Handled();
     Game->Nickname=Name;
     Game->bJoining=!bHost;
     Game->Message.Reset();
