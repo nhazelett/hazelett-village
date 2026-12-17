@@ -90,6 +90,8 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                 args += ['-nullrhi','-unattended','-NoZenAutoLaunch','-DDC=CampTest','-DDC-ForceMemoryCache',f'-CampTest={test}',f'-CampPeers={count}']
                 if impaired:
                     args += ['-CampImpaired', '-ExecCmds=t.MaxFPS 60']
+                    if not reload:
+                        args.append('-CampBarrier')
                 if capture and slot==1:
                     args.remove('-nullrhi')
                     args += ['-windowed','-ResX=1100','-ResY=620','-CampNoticeProof']
@@ -109,6 +111,12 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             if slot == 1:
                 wait_for(log,proc,rf'IpNetDriver listening on port {port}\b')
         if test:
+            if impaired and not reload:
+                started = time.monotonic()
+                for slot, log, proc in children:
+                    wait_for(log,proc,rf'CAMP_READY owner={slot} peers={count}\b',90)
+                (ROOT / 'Saved/Tests' / str(test) / 'route.start').touch(exist_ok=False)
+                print(f'PASS all {count} players ready before sprint ({time.monotonic()-started:.1f}s after last launch)',flush=True)
             locations = []
             for slot,log,proc in children:
                 line = f'CAMP_PASS owner={slot} peers={count} reload={int(reload)}'

@@ -20,6 +20,7 @@ struct FCampSession
     int32 Expected = 0;
     float Elapsed = 0;
     bool bImpaired=false;
+    FString StartSignal;
     FVector LastVisual=FVector::ZeroVector;
     double MaxStep=0, PeakRadius=0;
     int32 Samples=0;

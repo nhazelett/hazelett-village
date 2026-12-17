@@ -1,5 +1,7 @@
 #include "Camp.h"
 #include "CampMovement.h"
+#include "HAL/FileManager.h"
+#include "Misc/Paths.h"
 #include "Engine/NetDriver.h"
 #include "CampRules.h"
 #include "Animation/AnimSequence.h"
@@ -274,6 +276,19 @@ void ACamper::Tick(float DeltaSeconds)
         if (It->Slot==2) Second=*It;
     }
     if (Seen!=(1u<<Session.Expected)-1 || !Second) return;
+    // The last pawn can replicate well before that guest has begun play.
+    // Only the isolated latency test waits for the local launcher's start signal.
+    if (Session.bImpaired && Session.Elapsed==0 && FParse::Param(FCommandLine::Get(),TEXT("CampBarrier")))
+    {
+        if (Session.StartSignal.IsEmpty())
+        {
+            int32 TestId=0;
+            if (!FParse::Value(FCommandLine::Get(),TEXT("CampTest="),TestId) || TestId<=0) return;
+            Session.StartSignal=FPaths::ProjectSavedDir()/TEXT("Tests")/FString::FromInt(TestId)/TEXT("route.start");
+            UE_LOG(LogTemp,Display,TEXT("CAMP_READY owner=%d peers=%d"),Slot,Session.Expected);
+        }
+        if (!IFileManager::Get().FileExists(*Session.StartSignal)) return;
+    }
     Session.Elapsed+=DeltaSeconds;
     const bool bReload=FParse::Param(FCommandLine::Get(),TEXT("CampReload"));
     const bool bExercise=Session.bImpaired && !bReload;
