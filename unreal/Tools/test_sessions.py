@@ -16,9 +16,10 @@ class ClearingTest(unittest.TestCase):
         data=json.loads((Path(__file__).resolve().parents[1]/'World/wood.json').read_bytes())
         village=data['village']
         self.assertEqual((village['center'],village['radius']),([0,0],64))
+        self.assertEqual(data['bonfire'],dict(center=[0,0],radius=20))
         self.assertEqual([row['bounds'] for row in village['lots']],[[-3,-3,3,3],[-13,-13,-5,-7]])
-        keys='floor wall doorway door window fence stairs roof ridge pillar lantern'.split()
-        prices=[2,2,2,1,2,1,3,2,1,1,1]
+        keys='floor wall doorway door window fence stairs roof ridge pillar lantern flat_roof'.split()
+        prices=[2,2,2,1,2,1,3,2,1,1,1,2]
         self.assertEqual([(row['id'],row['wood'],row['stone']) for row in data['pieces']],
                          [(key,wood,int(key=='lantern')) for key,wood in zip(keys,prices)])
 
@@ -27,8 +28,8 @@ class ClearingTest(unittest.TestCase):
         self.assertEqual(data['format'],1)
         self.assertEqual((data['regrow_seconds'],data['pickup_seconds']),(1200,600))
         cells={tuple(row['cell']):row for row in data['sectors']}
-        self.assertEqual(set(cells),{(x,z) for x in range(-2,3) for z in range(-2,3)})
-        self.assertEqual(len({row['number'] for row in cells.values()}),25)
+        self.assertEqual(set(cells),{(x,z) for x in range(-3,4) for z in range(-3,4)})
+        self.assertEqual(len({row['number'] for row in cells.values()}),49)
         self.assertEqual(cells[0,0]['name'],'Campfire Clearing')
         self.assertEqual(cells[0,-1]['name'],'Pinehollow')
         objects={item['id']:item for item in data['objects']}
@@ -40,7 +41,7 @@ class ClearingTest(unittest.TestCase):
             self.assertRegex(key,r'^[a-z0-9_-]{1,80}$')
             x,y,z=item['pos']
             self.assertEqual(y,0)
-            self.assertLessEqual(max(abs(x),abs(z)),74.5)
+            self.assertLessEqual(max(abs(x),abs(z)),109.5)
             self.assertIn(((x+16)//32,(z+16)//32),cells)
             self.assertGreater(item.get('scale',1),0)
         # Keep the 8-player network test lane clear of replicated solids.

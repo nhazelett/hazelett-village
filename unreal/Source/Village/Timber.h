@@ -22,14 +22,17 @@ struct FTimberKit
 {
     GENERATED_BODY()
     UPROPERTY() TArray<FTimberCost> Prices;
+    UPROPERTY() FVector2D VillageCenter=FVector2D::ZeroVector;
+    UPROPERTY() FVector2D BonfireCenter=FVector2D::ZeroVector;
     UPROPERTY() float Radius=0;
+    UPROPERTY() float BonfireRadius=0;
     UPROPERTY() TArray<FVector4> Lots;
     bool Load();
 };
 
 namespace Timber
 {
-enum EKind : int32 {Floor,Wall,Frame,Door,Window,Fence,Stairs,Roof,Ridge,Pillar,Lantern,Count};
+enum EKind : int32 {Floor,Wall,Frame,Door,Window,Fence,Stairs,Roof,Ridge,Pillar,Lantern,FlatRoof,Count};
 enum EAction : int32 {Place,BeginPickup,Remove,Toggle};
 constexpr int32 MaxPieces=2048;
 constexpr double Reach=1100.;
@@ -40,7 +43,7 @@ struct FPart
     bool Open=false;
     bool Side() const {return Kind==Wall || Kind==Frame || Kind==Window;}
     double Base() const {return 18.+Story*Level;}
-    FVector At() const {return FVector(X*50.,Y*50.,Base()+(Kind==Roof?Story:Kind==Ridge?Story+100:0));}
+    FVector At() const {return FVector(X*50.,Y*50.,Base()+((Kind==Roof || Kind==FlatRoof)?Story:Kind==Ridge?Story+100:0));}
     FRotator Rotation() const {return FRotator(0,90.*Turn,0);}
     FVector Normal() const {return Rotation().Vector();}
     FString Key() const {return FString::Printf(TEXT("wood-%08d"),Id);}
@@ -88,6 +91,7 @@ struct FCursor
 };
 const FPart* Find(const TArray<FPart>& Pieces,int32 Id);
 FPlan Snap(int32 Kind,int32 Turn,FVector Aim,int32 Anchor,const TArray<FPart>& Pieces);
+FString Boundary(const FTimberKit& Kit,const FPart& Part);
 FPlan Check(const ACampState& State,const ACamper& Actor,int32 Kind,int32 Turn,FVector Aim,int32 Anchor);
 bool Blocks(const FPart& P,FVector Pawn);
 bool Covers(const FPart& P,FVector Site);

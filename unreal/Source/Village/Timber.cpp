@@ -28,7 +28,22 @@ bool FTimberKit::Load()
         !Root->TryGetObjectField(TEXT("village"),Village) || !(*Village)->TryGetNumberField(TEXT("radius"),Radius) ||
         !(Radius>0 && Radius<=74) || !(*Village)->TryGetArrayField(TEXT("lots"),Bounds) ||
         !Root->TryGetArrayField(TEXT("pieces"),List) || List->Num()!=Timber::Count) return false;
+    auto Center=[](const Json& Area,FVector2D& Out)
+    {
+        const Values* Pos=nullptr;
+        double X,Z;
+        if (!Area->TryGetArrayField(TEXT("center"),Pos) || Pos->Num()!=2 ||
+            !(*Pos)[0]->TryGetNumber(X) || !(*Pos)[1]->TryGetNumber(Z) ||
+            !(FMath::Abs(X)<110 && FMath::Abs(Z)<110)) return false;
+        Out=FVector2D(-Z*100,X*100);
+        return true;
+    };
+    const Json* Fire=nullptr;
+    if (!Center(*Village,VillageCenter) || !Root->TryGetObjectField(TEXT("bonfire"),Fire) ||
+        !Center(*Fire,BonfireCenter) || !(*Fire)->TryGetNumberField(TEXT("radius"),BonfireRadius) ||
+        !(BonfireRadius>0 && BonfireRadius<110)) return false;
     Radius*=100;
+    BonfireRadius*=100;
     for (const auto& V:*Bounds)
     {
         const Json* Lot=nullptr;
@@ -40,7 +55,7 @@ bool FTimberKit::Load()
         Lots.Add(FVector4(-Q[3]*100,Q[0]*100,-Q[1]*100,Q[2]*100));
     }
     const TCHAR* Names[]={TEXT("floor"),TEXT("wall"),TEXT("doorway"),TEXT("door"),TEXT("window"),
-        TEXT("fence"),TEXT("stairs"),TEXT("roof"),TEXT("ridge"),TEXT("pillar"),TEXT("lantern")};
+        TEXT("fence"),TEXT("stairs"),TEXT("roof"),TEXT("ridge"),TEXT("pillar"),TEXT("lantern"),TEXT("flat_roof")};
     for (const auto& V:*List)
     {
         const Json* Row=nullptr;
@@ -98,6 +113,7 @@ TArray<FBoxPart> Boxes(const FPart& P)
     case Pillar: Box({0,0,120},{23,23,240}); break;
     case Stairs: Box({0,0,110},{466.48,187,17},30.96376); break;
     case Roof: Box({0,0,50},{223.607,202,11},26.56505); break;
+    case FlatRoof: Box({0,0,8},{200,200,16}); break;
     case Ridge: Box({0,0,6},{24,205,16}); break;
     case Lantern: Box({0,0,80},{30,30,160}); break;
     }
@@ -162,6 +178,13 @@ FPlan Snap(int32 Kind,int32 Turn,FVector Aim,int32 Anchor,const TArray<FPart>& P
         else if (A->Kind==Stairs) {++P.Level; Pos=A->At()+A->Normal()*300;}
         else if (A->Side()) Pos=A->At()+A->Normal()*(FVector::DotProduct(D,A->Normal())>0?100:-100);
         else Out.Hint=TEXT("Aim at ground, a floor edge or a wall top");
+    }
+    else if (Kind==FlatRoof)
+    {
+        if (A && A->Side()) Pos=A->At()-A->Normal()*100;
+        else if (A && A->Kind==FlatRoof) Pos=A->At()+FRotator(0,Side*90.,0).Vector()*200;
+        else if (A && A->Kind==Pillar) Pos=A->At()+N*100+FVector(-N.Y,N.X,0)*100;
+        else Out.Hint=TEXT("Aim at a wall, pillar or flat roof edge");
     }
     else if (Kind==Ridge)
     {
@@ -229,6 +252,8 @@ static bool Intersects(const FPart& A,const FPart& B)
     const bool EdgeA=A.Side() || A.Kind==Fence || A.Kind==Pillar;
     const bool EdgeB=B.Side() || B.Kind==Fence || B.Kind==Pillar;
     if (EdgeA && EdgeB && (A.X!=B.X || A.Y!=B.Y)) return false;
+    if (((A.Kind==FlatRoof && B.Kind==Floor && B.Level==A.Level+1) ||
+         (B.Kind==FlatRoof && A.Kind==Floor && A.Level==B.Level+1)) && A.X==B.X && A.Y==B.Y) return true;
     if (A.Kind==Ridge || B.Kind==Ridge)
         if (A.Kind==Roof || B.Kind==Roof || (A.Kind==Ridge && B.Kind==Ridge)) return false;
     if ((A.Kind==Roof && B.Kind==Roof) || (A.Kind==Roof && EdgeB && A.Level==B.Level) ||
@@ -240,6 +265,27 @@ static bool Intersects(const FPart& A,const FPart& B)
         if (D.X>5 && D.Y>5 && D.Z>5) return true;
     }
     return false;
+}
+// Reserve the full horizontal footprint on both storeys, including projecting trim.
+FString Boundary(const FTimberKit& Kit,const FPart& Part)
+{
+    for (const auto& Box:Boxes(Part))
+    {
+        const FBox Bounds=Box.Bounds().ExpandBy(16.);
+        auto Touches=[&](FVector2D Center,double Radius)
+        {
+            const FVector P(Center,0);
+            return FVector::DistSquared2D(P,Bounds.GetClosestPointTo(P))<=Radius*Radius;
+        };
+        if (Bounds.Min.X < -10980 || Bounds.Min.Y < -10980 || Bounds.Max.X>10980 || Bounds.Max.Y>10980)
+            return TEXT("Beyond the map edge");
+        if (Touches(Kit.BonfireCenter,Kit.BonfireRadius)) return TEXT("Reserved for bonfire upgrades");
+        if (Touches(Kit.VillageCenter,Kit.Radius)) return TEXT("Reserved for the village");
+        for (const auto& Lot:Kit.Lots)
+            if (Bounds.Max.X>Lot.X && Bounds.Min.X<Lot.Z && Bounds.Max.Y>Lot.Y && Bounds.Min.Y<Lot.W)
+                return TEXT("Reserved for the town");
+    }
+    return FString();
 }
 FPlan Check(const ACampState& State,const ACamper& Actor,int32 Kind,int32 Turn,FVector Aim,int32 Anchor)
 {
@@ -254,15 +300,8 @@ FPlan Check(const ACampState& State,const ACamper& Actor,int32 Kind,int32 Turn,F
     if (const FPart* Target=Find(State.Parts,Anchor))
         if (!Boxes(*Target).ContainsByPredicate([&](const FBoxPart& B){return B.Bounds().ExpandBy(12).IsInsideOrOn(Aim);}))
             return Reject(TEXT("Aim at the piece"));
-    for (const auto& B:Boxes(P))
-    {
-        FBox Bounds=B.Bounds();
-        for (double X:{Bounds.Min.X,Bounds.Max.X}) for (double Y:{Bounds.Min.Y,Bounds.Max.Y})
-            if (X*X+Y*Y>FMath::Square(State.Kit.Radius)) return Reject(TEXT("Build in the village"));
-        for (const auto& Lot:State.Kit.Lots)
-            if (Bounds.Max.X>Lot.X && Bounds.Min.X<Lot.Z && Bounds.Max.Y>Lot.Y && Bounds.Min.Y<Lot.W)
-                return Reject(TEXT("Reserved for the town"));
-    }
+    Out.Hint=Boundary(State.Kit,P);
+    if (!Out.Allowed()) return Out;
     for (const auto& S:State.Field.Sites)
     {
         if (S.Damage<0 || S.Loose() || !(S.Tree() || S.Rock())) continue;
@@ -337,7 +376,7 @@ bool FBook::Restore(const Json& Root)
             !Number(*Price,TEXT("stone"),Receipt.Stone,0,999) ||
             !(*Obj)->TryGetArrayField(TEXT("pos"),Pos) || Pos->Num()!=3 ||
             !(*Pos)[0]->TryGetNumber(X) || !(*Pos)[1]->TryGetNumber(Y) || !(*Pos)[2]->TryGetNumber(Z) ||
-            !(FMath::Abs(X)<=74 && FMath::Abs(Z)<=74)) return false;
+            !(FMath::Abs(X)<110 && FMath::Abs(Z)<110)) return false;
         P.Id=FCString::Atoi(*Key.Mid(5));
         P.Kind=Kit.Prices.IndexOfByPredicate([&](auto& C){return C.Key==Kind;});
         P.X=FMath::RoundToInt(-Z*2);

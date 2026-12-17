@@ -13,7 +13,7 @@ SEATS=[(1070,200),(1110,58),(870,80),(860,260),(850,405),(1010,390),(860,-80),(1
 def seed(count,budget):
     folder=ROOT/'Saved/Tests'/str(int(time.time()))
     folder.mkdir(parents=True,exist_ok=False)
-    players={f'local-{i}':dict(slot=i,name=f'Camper{i}',position=[y/100,.93,-x/100],yaw=0)
+    players={f'local-{i}':dict(slot=i,name=f'Camper{i}',position=[y/100,.93,-(x+7000)/100],yaw=0)
              for i,(x,y) in enumerate(SEATS[:count],1)}
     data=dict(schema_version=3,world='campfire',players=players,
               gathering=dict(play_seconds=0,sites={},stockpile=dict(wood=80,stone=4)))
@@ -83,9 +83,9 @@ def run(folder,count,reload=False,budget=0,frames=None):
             data=wait_for(log,proc,'WOOD_SYNC',30)
             summary=re.search('WOOD_SYNC.*',data)[0]
             print(summary)
-            assert 'WOOD_FAIL' not in data and 'count=24 wood=37 stone=3 open=1' in summary
+            assert 'WOOD_FAIL' not in data and 'count=26 wood=33 stone=3 open=1' in summary
             if i==1:
-                assert float(summary.split('x=')[-1])>1300,'host did not walk through door'
+                assert float(summary.split('x=')[-1])>8300,'host did not walk through door'
                 if not reload:
                     assert 'WOOD_RULES pass=1' in data
     finally:
@@ -106,20 +106,23 @@ def check(count,budget,frames):
     run(folder,count)
     doc=json.loads((folder/'world.json').read_bytes())
     pieces=doc['object_changes']
-    assert doc['schema_version']==4 and len(pieces)==24 and doc['next_piece_id']==26
+    assert doc['schema_version']==4 and len(pieces)==26 and doc['next_piece_id']==28
+    roof=pieces['wood-00000026']['fields']
+    assert roof['piece']=='flat_roof' and roof['turn']==3 and roof['pos']==[-2,2.58,-84]
+    assert roof['paid']==dict(wood=2,stone=0)
     assert pieces['wood-00000006']['fields']['open']
-    assert doc['gathering']['stockpile']==dict(wood=37,stone=3)
+    assert doc['gathering']['stockpile']==dict(wood=33,stone=3)
     events=[json.loads(x) for x in (folder/'events.jsonl').read_bytes().splitlines()]
     placed=[e for e in events if e['verb']=='piece_placed']
     removed=[e for e in events if e['verb']=='piece_removed']
-    assert len(placed)==25 and len(removed)==1 and removed[0]['target']==placed[-1]['target']
-    assert len({e['details']['piece'] for e in placed})==11
+    assert len(placed)==27 and len(removed)==1 and removed[0]['target']==placed[-1]['target']
+    assert len({e['details']['piece'] for e in placed})==12
     assert len([e for e in placed if e['pos']==placed[0]['pos'] and e['details']['piece']=='floor'])==1
     assert removed[0]['details']['paid']==placed[-1]['details']['object']['paid']
     assert removed[0]['details']['stockpile']==placed[-2]['details']['stockpile']
     assert all(e['details']['object']['builder']==e['actor'] and e['details']['sector']>0 for e in placed)
     assert [e['actor'] for e in events if e['verb']=='door_opened']==['local-2']
-    print('PASS contested floor, eleven types, exact refund and guest door')
+    print('PASS contested floor, twelve types, exact refund and guest door')
     run(folder,count,reload=True)
     restored=json.loads((folder/'world.json').read_bytes())
     assert restored['object_changes']==pieces and restored['gathering']['stockpile']==doc['gathering']['stockpile']

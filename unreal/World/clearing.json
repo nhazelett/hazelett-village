@@ -27,7 +27,31 @@
     {"number":22,"name":"Robin's Rest","cell":[-1,2]},
     {"number":23,"name":"Oakneedle Vale","cell":[0,2]},
     {"number":24,"name":"Warmstone Ridge","cell":[1,2]},
-    {"number":25,"name":"Fernwick","cell":[2,2]}
+    {"number":25,"name":"Fernwick","cell":[2,2]},
+    {"number":26,"name":"Wren Meadow","cell":[-3,-3]},
+    {"number":27,"name":"Fern Rise","cell":[-2,-3]},
+    {"number":28,"name":"Poppy Field","cell":[-1,-3]},
+    {"number":29,"name":"Hearthview","cell":[0,-3]},
+    {"number":30,"name":"Foxglove Meadow","cell":[1,-3]},
+    {"number":31,"name":"Elm Hill","cell":[2,-3]},
+    {"number":32,"name":"Westmere","cell":[3,-3]},
+    {"number":33,"name":"Birdsong","cell":[-3,-2]},
+    {"number":34,"name":"High Grass","cell":[3,-2]},
+    {"number":35,"name":"Oak Ridge","cell":[-3,-1]},
+    {"number":36,"name":"Honeycomb Field","cell":[3,-1]},
+    {"number":37,"name":"Orchard Hill","cell":[-3,0]},
+    {"number":38,"name":"Windward Vale","cell":[3,0]},
+    {"number":39,"name":"Songbird Hill","cell":[-3,1]},
+    {"number":40,"name":"Eastmere","cell":[3,1]},
+    {"number":41,"name":"Bluebell Field","cell":[-3,2]},
+    {"number":42,"name":"Hare Hollow","cell":[3,2]},
+    {"number":43,"name":"Chestnut Ridge","cell":[-3,3]},
+    {"number":44,"name":"Firefly Rise","cell":[-2,3]},
+    {"number":45,"name":"Cedar Lea","cell":[-1,3]},
+    {"number":46,"name":"Ash Meadow","cell":[0,3]},
+    {"number":47,"name":"Bellflower Hill","cell":[1,3]},
+    {"number":48,"name":"Honey Vale","cell":[2,3]},
+    {"number":49,"name":"Wagtail Rise","cell":[3,3]}
   ],
   "objects": [
     {"id":"hearth-01","kind":"campfire","pos":[0,0,0]},
@@ -213,6 +237,14 @@
     {"id":"woodland-pine-34","kind":"pine","pos":[-48.1125,0,-40.4913],"yaw":0.0825,"scale":1.127,"variant":0},
     {"id":"woodland-pine-35","kind":"pine","pos":[-54.4738,0,-39.9027],"yaw":-0.1181,"scale":0.912,"variant":0},
     {"id":"woodland-pine-36","kind":"pine","pos":[-56.486,0,-45.7409],"yaw":-2.0651,"scale":1.104,"variant":2},
-    {"id":"woodland-pine-37","kind":"pine","pos":[-36.0408,0,-60.868],"yaw":0.2014,"scale":0.919,"variant":1}
+    {"id":"woodland-pine-37","kind":"pine","pos":[-36.0408,0,-60.868],"yaw":0.2014,"scale":0.919,"variant":1},
+    {"id":"hearthview-pine-1","kind":"pine","pos":[-7,0,-96],"variant":0,"scale":1.12},
+    {"id":"hearthview-pine-2","kind":"pine","pos":[-4,0,-99],"variant":1,"scale":0.86},
+    {"id":"hearthview-pine-3","kind":"pine","pos":[6,0,-95],"variant":2,"scale":1.25},
+    {"id":"hearthview-pine-4","kind":"pine","pos":[10,0,-94],"variant":0,"scale":0.97},
+    {"id":"hearthview-pine-5","kind":"pine","pos":[1,0,-104],"variant":1,"scale":1.3},
+    {"id":"hearthview-pine-6","kind":"pine","pos":[-14,0,-91],"variant":2,"scale":1.16},
+    {"id":"hearthview-pine-7","kind":"pine","pos":[17,0,-99],"variant":0,"scale":0.92},
+    {"id":"hearthview-pine-8","kind":"pine","pos":[14,0,-104],"variant":1,"scale":1.1}
   ]
 }

@@ -130,6 +130,17 @@ struct FCabinArt
                 Draw(N%2?Honey:Oak,{-200+(N+.5)*400/14,0,(N+1)*240./14-6},{29,192,12});
             for (double Y:{-82.,82.}) Draw(Bark,{0,Y,101},{467,14,18},FRotator(30.964,0,0));
             break;
+        case FlatRoof:
+            Draw(Bark,{0,0,4},{200,200,8});
+            for (int N=0;N<8;++N)
+                Draw(N%3?Shingle:Tile,{0,-87.5+25*N,11},{198,24,7});
+            for (double S:{-96.,96.})
+            {
+                Draw(Oak,{S,0,8},{8,200,16});
+                Draw(Honey,{0,S,8},{184,8,16});
+                for (double T:{-84.,84.}) Draw(Iron,{S,T,16},{6,8,2});
+            }
+            break;
         case Roof:
             Draw(Bark,{0,0,46},{231,214,10},FRotator(26.565,0,0));
             for (int N=0;N<7;++N) for (int K=0;K<5;++K)

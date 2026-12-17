@@ -456,7 +456,7 @@ void ACampState::BeginPlay()
         Mesh->RegisterComponent();
         return Mesh;
     };
-    Shape(Cube,{0,0,-60},{150,150,1.2},TEXT("#719450"));
+    Shape(Cube,{0,0,-60},{220,220,1.2},TEXT("#719450"));
     auto* Disc=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     Shape(Disc,{0,0,-2},{11.4,10.5,.05},TEXT("#ae8b5e"),false);
     Shape(Disc,{0,0,-1.4},{3.1,3.1,.05},TEXT("#584331"),false);
@@ -472,7 +472,7 @@ void ACampState::BeginPlay()
     for (int I=0; I<4; ++I)
     {
         FVector D=FRotator(0,I*90,0).Vector();
-        Shape(Cube,D*7490+FVector(0,0,400),I%2?FVector(150,.2,8):FVector(.2,150,8),TEXT("#14362b"))->SetHiddenInGame(true);
+        Shape(Cube,D*10990+FVector(0,0,400),I%2?FVector(220,.2,8):FVector(.2,220,8),TEXT("#14362b"))->SetHiddenInGame(true);
     }
     for (int I=0; I<110; ++I)
     {
@@ -481,6 +481,31 @@ void ACampState::BeginPlay()
         const double H=R.FRandRange(.25,.9);
         Shape(Ball,P-FVector(0,0,6),{H*2,H*1.6,H},I%2?TEXT("#50753a"):TEXT("#637c39"),false);
         if (I%3==0) Shape(Ball,P+FVector(18,14,H*39),{.14,.14,.14},TEXT("#ffc95c"),false);
+    }
+    // The outer meadows are buildable now. Continue the view past their
+    // collision edge without introducing new sockets, obstacles or save data.
+    Shape(Cube,{0,0,-163},{580,580,3},TEXT("#668545"),false)->SetCastShadow(false);
+    FRandomStream Hills(67313);
+    for (int Side=0;Side<4;++Side)
+    {
+        const FVector D=FRotator(0,Side*90.,0).Vector();
+        const FVector T(-D.Y,D.X,0);
+        for (int I=-5;I<=5;++I)
+        {
+            const FVector Far=D*Hills.FRandRange(18300,21000)+T*(I*3850.);
+            Shape(Ball,Far-FVector(0,0,700),{119,119,Hills.FRandRange(62,98)},
+                I%2?TEXT("#698f89"):TEXT("#5c7d79"),false)->SetCastShadow(false);
+            const FVector Near=D*Hills.FRandRange(14700,15600)+T*(I*2800.+600.);
+            Shape(Ball,Near-FVector(0,0,450),{72,72,Hills.FRandRange(25,43)},
+                I%2?TEXT("#658451"):TEXT("#6e924e"),false)->SetCastShadow(false);
+        }
+        for (int I=-14;I<=14;++I)
+        {
+            const double H=Hills.FRandRange(5,14);
+            const FVector Tree=D*Hills.FRandRange(11400,12600)+T*(I*825.+Hills.FRandRange(-225,225));
+            Shape(Cone,Tree+FVector(0,0,H*45),{H*.58,H*.58,H},
+                I%3?TEXT("#295c43"):TEXT("#3a6747"),false)->SetCastShadow(false);
+        }
     }
     auto* Sky=NewObject<USkyAtmosphereComponent>(this);
     Sky->RegisterComponent();

@@ -46,7 +46,7 @@ struct FClearing
     {
         const int32 X=FMath::FloorToInt((P.Y+1600)/3200);
         const int32 Z=FMath::FloorToInt((-P.X+1600)/3200);
-        return FMath::Abs(X)<=2 && FMath::Abs(Z)<=2 ? 5*(Z+2)+X+2 : INDEX_NONE;
+        return FMath::Abs(X)<=3 && FMath::Abs(Z)<=3 ? 7*(Z+3)+X+3 : INDEX_NONE;
     }
     int32 Nearest(FVector P) const;
 };

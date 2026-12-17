@@ -2,12 +2,18 @@
 
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
-## Cabin 01 · Unreal M4.1
+## Cabin 02 · Open building and flat roofs
 
-Launch Play-Campfire.cmd and choose **Host on this PC**. Gather wood before opening the kit with **B**. Click a piece or press **1–9**, **0** or **L**. Aim at the ground for a floor and its edge for a wall. Aim at a doorway post to fit a door. Use **R** to rotate, left click to place, the wheel to cycle and right click to reopen the kit. **B** exits. **E** uses a nearby door. Hold **X** while aiming at a piece in build mode to reclaim its original cost for the village.
+**Owner decision, December 17, 2026.** Skip property claims. All players can build together anywhere on open land outside the designated village and bonfire reserves. There are no plot assignments, ownership gates or claim markers. This supersedes the old village-only rule and the proposed claim step for the Unreal port.
 
-- World/wood.json holds the eleven prices, 64 m village radius and reserved green and town hall lots. The host supplies this table, validates socket, reach, height, clearance, overlap and supplies, and assigns permanent piece IDs. Grid spacing is 2 m and storey height is 2.4 m. Wood supports two storeys. The prototype caps the village at 2,048 pieces.
-- Save schema 4 accepts earlier Campfire saves and adds object_changes and next_piece_id. Each placed piece records its builder and original payment. Removal erases the row and refunds the receipt. Door use persists open state. Host events include piece_placed, piece_removed, door_opened and door_closed. The village has no private claims yet.
+The village spans a 64 m radius around the origin. A separate 20 m bonfire radius protects future hearth upgrades even if the village moves or shrinks. World/wood.json supplies each center in saved X,Z metres. The host checks the complete horizontal footprint of every new piece on both storeys with a 16 cm trim allowance. The map is now 220 m across. Existing buildings in old saves are retained, can be used or reclaimed, and grant no exemption for new construction.
+
+Build mode displays the distance to open land inside a reserve. Walk outward until the entire preview clears the gold line. **F** selects a 2 m square flat roof for two wood. Aim at a wall, pillar or another flat roof edge and press **R** to rotate the boards. Slopes and ridge caps remain available.
+
+Launch Play-Campfire.cmd and choose **Host on this PC**. Gather wood before opening the kit with **B**. Click a piece or press **1–9**, **0**, **L** or **F**. Aim at the ground for a floor and its edge for a wall. Aim at a doorway post to fit a door. Use **R** to rotate, left click to place, the wheel to cycle and right click to reopen the kit. **B** exits. **E** uses a nearby door. Hold **X** while aiming at a piece in build mode to reclaim its original cost for the village.
+
+- World/wood.json holds twelve prices, both protected circles and reserved green and town hall lots. The host supplies this table, validates socket, reach, height, clearance, overlap and supplies, and assigns permanent piece IDs. Grid spacing is 2 m and storey height is 2.4 m. Wood supports two storeys. The prototype caps the village at 2,048 pieces.
+- Save schema 4 accepts earlier Campfire saves and adds object_changes and next_piece_id. Each placed piece records its builder and original payment. Removal erases the row and refunds the receipt. Door use persists open state. Host events include piece_placed, piece_removed, door_opened and door_closed. Builder IDs are receipts only.
 - Run Tools/test_cabin.py with 4 or 8 for isolated local placement contention, all pieces, an upper landing, pickup, guest door, collision and full restart. The test upgrades a seeded version 3 world. Use 4 --budget 500 or 4 --budget 2000 for a single rendered host looking over static synthetic rows. This measures steady frame time after loading, excluding streaming, multiplayer traffic and live edits. --frames accepts an empty scratch frames directory for a scripted build.
 - Temporary art uses engine shapes. Lanterns stay lit. Reclaiming a support leaves attached pieces in place. No structural collapse or automatic removal of neighbors.
 
@@ -17,7 +23,7 @@ Use the separate Windows build. Choose **Host on this PC** to walk around, or ru
 
 ### Clearing layers
 
-- The host reads World/clearing.json at startup. The original nine 32 m sector cells retain their stable IDs on the flat Campfire floor. Cabin 01 extends the grid to 25 sectors on 150 m of ground. Two additional near-camp pines use clearing-pine-east and clearing-pine-west. Each sector has a unique name, number and cell. Keep the fire at the origin.
+- The host reads World/clearing.json at startup. The original nine 32 m sector cells retain their stable IDs on the flat Campfire floor. Cabin 02 extends the grid to 49 sectors on 220 m of ground. Two additional near-camp pines use clearing-pine-east and clearing-pine-west. Each sector has a unique name, number and cell. Keep the fire at the origin.
 - Optional World/Drops/*.json files run in case-sensitive filename order with format 1 and an ops array. Each operation uses add, change or remove and a stable id. Add and change take fields as in docs/world-layers.md. Data is limited to 192 placements for this clearing. The host sends the resolved layout and live damage to all peers. Clients need no local copies of drops.
 - Unreal save schema 3 retains v1/v2 players. The gathering object holds play_seconds, stockpile and sparse sites keyed by ID. Each site has kind and damage or regrow_at. Removed sites remain dormant. Default delays are 1200 seconds for trees and boulders and 600 seconds for loose items. Solid resource regrowth waits for players and buildings to clear the spot.
 - Host events follow docs/event-log.md for gather_hit, tree_felled, rock_mined, item_picked_up and resource_regrown. All impact sounds are original synthesized PCM. All models here are placeholders. The original game, its saves and the separate Family Online 02 build remain separate.

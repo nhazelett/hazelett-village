@@ -92,6 +92,19 @@
       "label": "Post lantern",
       "wood": 1,
       "stone": 1
+    },
+    {
+      "id": "flat_roof",
+      "label": "Flat roof",
+      "wood": 2,
+      "stone": 0
     }
-  ]
+  ],
+  "bonfire": {
+    "center": [
+      0,
+      0
+    ],
+    "radius": 20
+  }
 }

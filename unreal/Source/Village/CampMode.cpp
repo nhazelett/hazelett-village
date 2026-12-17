@@ -46,7 +46,7 @@ bool Pose(const Object& Row,FVector& P,double& Yaw)
     if (!(*V)[0]->TryGetNumber(X) || !(*V)[1]->TryGetNumber(Y) || !(*V)[2]->TryGetNumber(Z)) return false;
     auto Converted=CampRules::ToEngine({X,Y,Z});
     P=FVector(Converted.X,Converted.Y,Converted.Z);
-    return !P.ContainsNaN() && FMath::Abs(P.X)<7500 && FMath::Abs(P.Y)<7500 && P.Z>=88 && P.Z<1250;
+    return !P.ContainsNaN() && FMath::Abs(P.X)<11000 && FMath::Abs(P.Y)<11000 && P.Z>=88 && P.Z<1250;
 }
 }
 FString ACampMode::Key(int32 Slot) const
@@ -284,7 +284,7 @@ void ACampMode::Capture(AController* PC,int32 Slot)
 {
     if (!IsValid(PC) || !IsValid(PC->GetPawn()) || !PC->GetPlayerState<APlayerState>()) return;
     const FVector P=PC->GetPawn()->GetActorLocation();
-    if (P.ContainsNaN() || P.Z<88 || P.Z>=1250 || FMath::Abs(P.X)>=7500 || FMath::Abs(P.Y)>=7500) return;
+    if (P.ContainsNaN() || P.Z<88 || P.Z>=1250 || FMath::Abs(P.X)>=11000 || FMath::Abs(P.Y)>=11000) return;
     Object Row=MakeShared<FJsonObject>();
     Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
     Row->SetNumberField(TEXT("slot"),Slot);

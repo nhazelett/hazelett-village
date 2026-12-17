@@ -23,7 +23,7 @@ void ACamper::BuildProof(float Dt)
     {
         int Peers=0;
         for (TActorIterator<ACamper> It(GetWorld());It;++It) if (It->Slot) ++Peers;
-        if (Peers!=Session.Expected || (Reload && State->Parts.Num()!=24) || (Budget && State->Parts.Num()!=Budget)) return;
+        if (Peers!=Session.Expected || (Reload && State->Parts.Num()!=26) || (Budget && State->Parts.Num()!=Budget)) return;
         UE_LOG(LogTemp,Display,TEXT("WOOD_READY slot=%d parts=%d"),Slot,State->Parts.Num());
         ProofStep=1;
     }
@@ -71,6 +71,7 @@ void ACamper::BuildProof(float Dt)
         }
     }
     struct FStep {int Kind,Anchor;double X,Y,Z;int Turn=0;};
+    constexpr double Offset=7000;
     const FStep Steps[]={
         {Floor,0,1400,200,0},{Floor,1,1490,200,18},{Floor,1,1400,288,18},{Floor,2,1600,288,18},
         {Frame,1,1310,200,18},{Door,5,1300,118,118},{Window,3,1310,400,18},
@@ -79,7 +80,12 @@ void ACamper::BuildProof(float Dt)
         {Roof,10,1400,100,248},{Roof,11,1600,100,248},{Roof,14,1400,290,350},{Roof,15,1600,290,350},
         {Ridge,14,1400,290,350},{Ridge,15,1600,290,350},{Lantern,0,1200,350,0},
         {Pillar,3,1400,490,18},{Fence,0,1110,-200,0},
-        {Floor,0,1400,-200,0},{Stairs,23,1490,-200,18},{Floor,24,1880,-200,243}
+        {Floor,0,1400,-200,0},{Stairs,23,1490,-200,18},{Wall,23,1400,-290,18},{FlatRoof,25,1400,-300,238,3},{Floor,24,1880,-200,243}
+    };
+    const FStep Terrace[]={
+        {FlatRoof,5,1300,200,245},{FlatRoof,14,1490,200,272},
+        {FlatRoof,14,1400,290,272,1},{FlatRoof,16,1490,400,272,1},
+        {Lantern,0,1200,350,0},{Pillar,3,1400,490,18}
     };
     const float Begin=Film?1.8f:.6f;
     const float Period=Film?.45f:.11f;
@@ -88,23 +94,23 @@ void ACamper::BuildProof(float Dt)
     {
         // Every peer requests the very same socket, including any peer whose
         // preview already received another player's winning placement.
-        const auto Race=Snap(Floor,0,FVector(1400,200,0),0,State->Parts);
-        ServerBuild(Place,Floor,0,FVector(1400,200,0),0,Race.Piece.Pack());
+        const auto Race=Snap(Floor,0,FVector(Offset+1400,200,0),0,State->Parts);
+        ServerBuild(Place,Floor,0,FVector(Offset+1400,200,0),0,Race.Piece.Pack());
         ProofStep=3;
     }
     if (!Reload && Slot==1)
     {
-        const int Limit=Film?21:25;
+        const int Limit=Film?19:27;
         const float Start=Film?0.f:.55f;
         const int N=Film?ProofStep-3:ProofStep-2;
         if (N>=0 && N<Limit && Time>=Start+N*Period && ProofStep>=3)
         {
-            const auto& Step=Steps[N];
+            const auto& Step=Film && N>=13?Terrace[N-13]:Steps[N];
             if (Film && Builder.Menu) BuildSelect(Floor);
             Builder.Active=true;
             Builder.Kind=Step.Kind;
             Builder.Turn=Step.Turn;
-            Builder.Aim=FVector(Step.X,Step.Y,Step.Z);
+            Builder.Aim=FVector(Offset+Step.X,Step.Y,Step.Z);
             Builder.Target=Step.Anchor;
             Builder.Plan=Check(*State,*this,Step.Kind,Step.Turn,Builder.Aim,Step.Anchor);
             if (Time>=Start+(N+.67f)*Period)
@@ -115,30 +121,52 @@ void ACamper::BuildProof(float Dt)
                 ++ProofStep;
             }
         }
-        if (!Film && ProofStep==27)
+        if (!Film && ProofStep==29)
         {
             BuildClose();
             FHitResult FloorHit;
-            const bool Hit=GetWorld()->LineTraceSingleByChannel(FloorHit,FVector(1400,200,145),
-                FVector(1400,200,-40),ECC_Visibility) && State->HitPiece(FloorHit)==1;
-            const bool Checks=Hit &&
-                Check(*State,*this,Floor,0,FVector(1000,-800,0),0).Hint==TEXT("Reserved for the town") &&
-                !Snap(Stairs,0,FVector(1880,-200,260),25,State->Parts).Allowed() &&
-                Check(*State,*this,Floor,0,FVector(0,0,0),0).Hint==TEXT("Reserved for the town") &&
-                !Check(*State,*this,Floor,0,FVector(1400,400,0),0).Hint.IsEmpty() &&
-                !Check(*State,*this,Floor,0,FVector(7400,0,0),0).Allowed() &&
-                !Check(*State,*this,Door,0,FVector(1300,200,0),0).Allowed() &&
-                !Check(*State,*this,Floor,0,FVector(1400,200,0),0).Allowed();
+            const bool Hit=GetWorld()->LineTraceSingleByChannel(FloorHit,FVector(Offset+1400,200,145),
+                FVector(Offset+1400,200,-40),ECC_Visibility) && State->HitPiece(FloorHit)==1;
+            const auto& Kit=State->Kit;
+            const auto TestSite=[&](int Kind,double X,double Y)
+            {
+                FPart Part;
+                Part.Kind=Kind;
+                Part.X=FMath::RoundToInt(X/50.);
+                Part.Y=FMath::RoundToInt(Y/50.);
+                return Boundary(Kit,Part);
+            };
+            bool Snaps=true;
+            for (int Turn=0;Turn<4;++Turn)
+            {
+                auto RoofPlan=Snap(FlatRoof,Turn,FVector(8400,-300,238),25,State->Parts);
+                Snaps&=RoofPlan.Allowed() && RoofPlan.Piece.Turn==Turn &&
+                    RoofPlan.Piece.At().Equals(FVector(8400,-200,258));
+            }
+            const bool Checks=Hit && Snaps &&
+                TestSite(Floor,0,0)==TEXT("Reserved for bonfire upgrades") &&
+                TestSite(Floor,2000,0)==TEXT("Reserved for bonfire upgrades") &&
+                TestSite(Floor,4000,0)==TEXT("Reserved for the village") &&
+                TestSite(FlatRoof,6500,0)==TEXT("Reserved for the village") &&
+                TestSite(FlatRoof,-6500,0)==TEXT("Reserved for the village") &&
+                TestSite(Floor,6600,0).IsEmpty() && TestSite(Floor,0,-10800).IsEmpty() &&
+                TestSite(Floor,3000,5800)==TEXT("Reserved for the village") &&
+                TestSite(Floor,11000,0)==TEXT("Beyond the map edge") &&
+                !Snap(Stairs,0,FVector(8880,-200,260),27,State->Parts).Allowed() &&
+                !Check(*State,*this,Floor,0,FVector(8400,400,0),0).Allowed() &&
+                !Check(*State,*this,Floor,0,FVector(10800,0,0),0).Allowed() &&
+                !Check(*State,*this,Door,0,FVector(8300,200,0),0).Allowed() &&
+                !Check(*State,*this,Floor,0,FVector(8400,200,0),0).Allowed();
             UE_LOG(LogTemp,Display,TEXT("WOOD_RULES pass=%d"),int(Checks));
-            ServerBuild(BeginPickup,0,0,FVector::ZeroVector,25,0);
+            ServerBuild(BeginPickup,0,0,FVector::ZeroVector,27,0);
             ++ProofStep;
         }
-        if (!Film && ProofStep==28 && Time>4.4f)
+        if (!Film && ProofStep==30 && Time>4.55f)
         {
-            ServerBuild(Remove,0,0,FVector::ZeroVector,25,0);
+            ServerBuild(Remove,0,0,FVector::ZeroVector,27,0);
             ++ProofStep;
         }
-        if (Film && ProofStep==24 && Time>9.6f)
+        if (Film && ProofStep==22 && Time>8.65f)
         {
             BuildClose();
             if (auto* DoorPart=Find(State->Parts,6)) ServerBuild(Toggle,0,0,FVector::ZeroVector,6,DoorPart->Pack());
