@@ -7,6 +7,7 @@
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "Widgets/Input/SEditableTextBox.h"
 
 using namespace Timber;
 void ACamper::BuildProof(float Dt)
@@ -16,6 +17,7 @@ void ACamper::BuildProof(float Dt)
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State || State->Field.Sites.IsEmpty()) return;
     const bool Reload=FParse::Param(FCommandLine::Get(),TEXT("CabinReload"));
+    const bool Advanced=FParse::Param(FCommandLine::Get(),TEXT("WorkshopProof"));
     const bool Film=FParse::Param(FCommandLine::Get(),TEXT("CabinFilm"));
     int Budget=0;
     FParse::Value(FCommandLine::Get(),TEXT("CabinBudget="),Budget);
@@ -23,7 +25,7 @@ void ACamper::BuildProof(float Dt)
     {
         int Peers=0;
         for (TActorIterator<ACamper> It(GetWorld());It;++It) if (It->Slot) ++Peers;
-        if (Peers!=Session.Expected || (Reload && State->Parts.Num()!=26) || (Budget && State->Parts.Num()!=Budget)) return;
+        if (Peers!=Session.Expected || (Reload && State->Parts.Num()!=(Advanced?38:26)) || (Budget && State->Parts.Num()!=Budget)) return;
         UE_LOG(LogTemp,Display,TEXT("WOOD_READY slot=%d parts=%d"),Slot,State->Parts.Num());
         ProofStep=1;
     }
@@ -57,11 +59,11 @@ void ACamper::BuildProof(float Dt)
     if (Film)
     {
         auto* Arm=FindComponentByClass<USpringArmComponent>();
-        Arm->TargetArmLength=815;
-        Arm->TargetOffset=FVector(370,95,108);
+        Arm->TargetArmLength=Advanced?1050:815;
+        Arm->TargetOffset=FVector(370,95,Advanced?232:108);
         Arm->bDoCollisionTest=false;
-        GetController()->SetControlRotation(FRotator(-17,-33+ProofTime*2.8,0));
-        if (ProofStep==2 && ProofTime>.18f) {BuildMenu();ProofStep=3;}
+        GetController()->SetControlRotation(FRotator(Advanced?-13:-17,-33+ProofTime*2.8,0));
+        if (ProofStep==2 && ProofTime>.18f) {BuildMenu();if (Advanced) Builder.Kind=Masonry*Count;ProofStep=3;}
         FString Dir;
         if (FParse::Value(FCommandLine::Get(),TEXT("CabinFrames="),Dir) &&
             ProofTime>.35f && FilmFrame<336 && !FScreenshotRequest::IsScreenshotRequested())
@@ -72,6 +74,119 @@ void ACamper::BuildProof(float Dt)
     }
     struct FStep {int Kind,Anchor;double X,Y,Z;int Turn=0;};
     constexpr double Offset=7000;
+    if (Advanced)
+    {
+        constexpr int S=Masonry*Count, T=Beams*Count;
+        const FStep Lodge[]={
+            {S+Floor,0,1400,200,0},{S+Floor,1,1490,200,18},{S+Floor,1,1400,288,18},{S+Floor,2,1600,288,18},
+            {S+Frame,1,1310,200,18},{T+Door,5,1300,118,118},{S+Window,3,1310,400,18},
+            {S+Wall,2,1690,200,18},{S+Wall,4,1690,400,18},
+            {S+Window,1,1400,110,18},{S+Wall,2,1600,110,18},{S+Window,3,1400,490,18},{S+Wall,4,1600,490,18},
+            {T+Floor,5,1300,200,248},{T+Floor,14,1490,200,258},{T+Floor,14,1400,288,258},{T+Floor,15,1600,288,258},
+            {T+Window,14,1310,200,258},{T+Wall,16,1310,400,258},{T+Wall,15,1690,200,258},{T+Window,17,1690,400,258},
+            {T+Window,14,1400,110,258},{T+Wall,15,1600,110,258},{T+Window,16,1400,490,258},{T+Wall,17,1600,490,258},
+            {Roof,22,1400,100,488},{Roof,23,1600,100,488},{Roof,26,1400,290,590},{Roof,27,1600,290,590},
+            {Ridge,26,1400,290,590},{Ridge,27,1600,290,590},{T+Lantern,0,1200,450,0},{S+Fence,0,1110,-200,0},
+            {S+Floor,0,1400,-200,0},{S+Wall,34,1400,-290,18},{T+Wall,35,1400,-300,220},
+            {T+Window,36,1400,-300,454},{S+Wall,37,1400,-300,710},{S+Pillar,34,1490,-200,18}
+        };
+        const float Time=ProofTime-(Film?1.85f:.6f);
+        const float Period=Film?.255f:.10f;
+        if (!Reload && !Film && ProofStep==2 && Time>=0)
+        {
+            const FVector Point(8400,200,0);
+            auto Plan=Snap(S+Floor,0,Point,0,State->Parts);
+            ServerBuild(Place,S+Floor,0,Point,0,Plan.Piece.Pack());
+            ProofStep=3;
+        }
+        if (!Reload && Slot==1)
+        {
+            const int N=ProofStep-(Film?3:2);
+            const float Start=Film?0.f:.5f;
+            if (ProofStep>=3 && N>=0 && N<(Film?32:39) && Time>=Start+N*Period)
+            {
+                const auto& Step=Lodge[N];
+                if (Film && Builder.Menu) BuildSelect(S+Floor);
+                Builder.Active=true;
+                Builder.Kind=Step.Kind;
+                Builder.Turn=Step.Turn;
+                Builder.Aim=FVector(Offset+Step.X,Step.Y,Step.Z);
+                Builder.Target=Step.Anchor;
+                Builder.Plan=Check(*State,*this,Step.Kind,Step.Turn,Builder.Aim,Step.Anchor);
+                if (Time>=Start+(N+.65f)*Period)
+                {
+                    if (!Builder.Plan.Allowed()) UE_LOG(LogTemp,Error,TEXT("WOOD_FAIL step=%d %s"),N+1,*Builder.Plan.Hint);
+                    SubmitPiece();
+                    ++ProofStep;
+                }
+            }
+            if (Film && ProofStep==35 && Time>8.35f)
+            {
+                BuildClose();
+                auto* HUD=CastChecked<ACampHUD>(CastChecked<APlayerController>(GetController())->GetHUD());
+                HUD->OpenCarving(5);
+                if (HUD->NameField) HUD->NameField->SetText(FText::FromString(TEXT("Baxter's Rest")));
+                ++ProofStep;
+            }
+            if (Film && ProofStep==36 && Time>9.85f)
+            {
+                auto* HUD=CastChecked<ACampHUD>(CastChecked<APlayerController>(GetController())->GetHUD());
+                HUD->FinishCarving(false);
+                if (!State->CarvingKit || State->Inscription(5)!=TEXT("Baxter's Rest"))
+                    UE_LOG(LogTemp,Error,TEXT("WOOD_FAIL carve"));
+                ++ProofStep;
+            }
+            if (!Film && ProofStep==41)
+            {
+                BuildClose();
+                const auto& Parts=State->Parts;
+                bool Good=Parts.Num()==39 && !Snap(Wall,0,{},36,Parts).Allowed() &&
+                    !Snap(T+Wall,0,{},37,Parts).Allowed() && !Snap(S+Wall,0,{},38,Parts).Allowed() &&
+                    !Check(*State,*this,T+Floor,0,FVector(8400,200,0),0).Allowed() &&
+                    !ValidInscription(TEXT("bad\nname")) && !ValidInscription(FString::ChrN(25,'A'));
+                for (int K=0;K<CatalogSize;++K)
+                {
+                    FPart Part;
+                    Part.Id=766;
+                    Part.Kind=K%Count;
+                    Part.Tier=K/Count;
+                    Part.Level=Part.Tier+1;
+                    Part.Turn=3;
+                    const FPart Copy=FPart::Unpack(Part.Pack());
+                    Good&=Copy.Index()==K && Copy.Id==Part.Id && Copy.Level==Part.Level && Copy.Turn==3;
+                }
+                UE_LOG(LogTemp,Display,TEXT("WOOD_RULES pass=%d"),int(Good));
+                ServerBuild(BeginPickup,0,0,FVector::ZeroVector,39,0);
+                ++ProofStep;
+            }
+            if (!Film && ProofStep==42 && Time>5.5f)
+            {
+                ServerBuild(Remove,0,0,FVector::ZeroVector,39,0);
+                ++ProofStep;
+            }
+        }
+        if (!Reload && !Film && Slot==2 && Time>5.9f && ProofStep==3)
+        {
+            ServerCarve(5,TEXT("First light"),TEXT(""));
+            ServerCarve(5,TEXT("Stale"),TEXT(""));
+            ServerCarve(5,TEXT("Baxter's Rest"),TEXT("First light"));
+            if (auto* DoorPart=Find(State->Parts,6)) ServerBuild(Toggle,0,0,FVector::ZeroVector,6,DoorPart->Pack());
+            ++ProofStep;
+        }
+        if (!Reload && !Film && Slot==1 && Time>=6.4f && Time<7.18f) AddMovementInput(FVector(1,0,0),1);
+        if (!Film && !Session.bChecked && Time>(Reload?.95f:7.9f))
+        {
+            const auto* Entry=Find(State->Parts,6);
+            const auto* Third=Find(State->Parts,37);
+            const auto* Fourth=Find(State->Parts,38);
+            const bool Good=State->CarvingKit && State->Inscription(5)==TEXT("Baxter's Rest") &&
+                Third && Third->Tier==Beams && Third->Level==2 && Fourth && Fourth->Tier==Masonry && Fourth->Level==3;
+            UE_LOG(LogTemp,Display,TEXT("WOOD_SYNC owner=%d count=%d wood=%d stone=%d open=%d workshop=%d x=%.1f"),
+                Slot,State->Parts.Num(),State->Field.Wood,State->Field.Stone,int(Entry && Entry->Open),int(Good),GetActorLocation().X);
+            Session.bChecked=true;
+        }
+        return;
+    }
     const FStep Steps[]={
         {Floor,0,1400,200,0},{Floor,1,1490,200,18},{Floor,1,1400,288,18},{Floor,2,1600,288,18},
         {Frame,1,1310,200,18},{Door,5,1300,118,118},{Window,3,1310,400,18},

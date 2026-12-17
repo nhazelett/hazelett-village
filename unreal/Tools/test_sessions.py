@@ -20,8 +20,15 @@ class ClearingTest(unittest.TestCase):
         self.assertEqual([row['bounds'] for row in village['lots']],[[-3,-3,3,3],[-13,-13,-5,-7]])
         keys='floor wall doorway door window fence stairs roof ridge pillar lantern flat_roof'.split()
         prices=[2,2,2,1,2,1,3,2,1,1,1,2]
-        self.assertEqual([(row['id'],row['wood'],row['stone']) for row in data['pieces']],
+        self.assertEqual([(row['id'],row['wood'],row['stone']) for row in data['pieces'][:12]],
                          [(key,wood,int(key=='lantern')) for key,wood in zip(keys,prices)])
+
+        self.assertEqual(data['carving_kit'],dict(wood=2,stone=1))
+        self.assertEqual([row['id'] for row in data['pieces']],
+                         [prefix+key for prefix in ('','timber_','stone_') for key in keys])
+        for row in data['pieces']:
+            self.assertTrue(row['label'])
+            self.assertGreater(row['wood']+row['stone'],0)
 
     def test_stable_ids_and_sectors(self):
         data=json.loads((Path(__file__).resolve().parents[1]/'World/clearing.json').read_bytes())

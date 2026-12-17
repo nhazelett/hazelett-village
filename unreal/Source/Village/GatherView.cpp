@@ -376,6 +376,8 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACampState,Field);
     DOREPLIFETIME(ACampState,Kit);
+    DOREPLIFETIME(ACampState,Signs);
+    DOREPLIFETIME(ACampState,CarvingKit);
     DOREPLIFETIME(ACampState,Buildings);
 }
 void ACampState::Refresh()

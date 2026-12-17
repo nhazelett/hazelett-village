@@ -2,18 +2,26 @@
 
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
-## Cabin 02 · Open building and flat roofs
+## Workshop 01 · Advanced building (M4.3)
+
+Open **B** and click Wood, Timber or Stone. **M** changes the material without leaving placement. Each tab shares the same twelve sockets and shortcuts. A stone foundation accepts timber walls, wooden panels and either roof style. Storey limits apply to the piece being placed, including the destination of stairs. Wood reaches two, timber three and stone four. All recipes use existing shared wood and stone. Reclaiming any piece returns its actual recorded cost. This build adds no claims or boundary stones.
+
+**N** in placement mode opens the sign editor on a wall, window or entry. Give it a name of 1–24 characters. The first successful engraving crafts the shared kit for two wood and one stone. Later edits and removal are free. Any camper can change a sign. Signs face outward, attach to a specific piece, and disappear when it is reclaimed. The prototype renders plaques at their wall positions within 15 m. A world can have up to 128 signs. The server rejects stale changes and invalid text and logs carving_kit_crafted, building_named and sign_removed. A reclaim records removed_sign when applicable.
+
+Version 5 reads earlier Campfire saves. It retains each stable ID and records the kit flag, sign text when present and the precise material recipe. Newer saves require the updated build. Keep a backup before migrating any existing world. The local network test in Tools/test_cabin.py accepts **4 --workshop** or **8 --workshop** for the mixed inn, a tower height check, contested foundation, guest sign editing, refund, door and restart. The scripted capture uses an isolated, pre-stocked village.
+
+### Open building and flat roofs
 
 **Owner decision, December 17, 2026.** Skip property claims. All players can build together anywhere on open land outside the designated village and bonfire reserves. There are no plot assignments, ownership gates or claim markers. This supersedes the old village-only rule and the proposed claim step for the Unreal port.
 
-The village spans a 64 m radius around the origin. A separate 20 m bonfire radius protects future hearth upgrades even if the village moves or shrinks. World/wood.json supplies each center in saved X,Z metres. The host checks the complete horizontal footprint of every new piece on both storeys with a 16 cm trim allowance. The map is now 220 m across. Existing buildings in old saves are retained, can be used or reclaimed, and grant no exemption for new construction.
+The village spans a 64 m radius around the origin. A separate 20 m bonfire radius protects future hearth upgrades even if the village moves or shrinks. World/wood.json supplies each center in saved X,Z metres. The host checks the complete horizontal footprint of every new piece on every storey with a 16 cm trim allowance. The map is now 220 m across. Existing buildings in old saves are retained, can be used or reclaimed, and grant no exemption for new construction.
 
-Build mode displays the distance to open land inside a reserve. Walk outward until the entire preview clears the gold line. **F** selects a 2 m square flat roof for two wood. Aim at a wall, pillar or another flat roof edge and press **R** to rotate the boards. Slopes and ridge caps remain available.
+Build mode displays the distance to open land inside a reserve. Walk outward until the entire preview clears the gold line. **F** selects a 2 m square flat roof (two wood in the Wood tab). Aim at a wall, pillar or another flat roof edge and press **R** to rotate the boards. Slopes and ridge caps remain available.
 
 Launch Play-Campfire.cmd and choose **Host on this PC**. Gather wood before opening the kit with **B**. Click a piece or press **1–9**, **0**, **L** or **F**. Aim at the ground for a floor and its edge for a wall. Aim at a doorway post to fit a door. Use **R** to rotate, left click to place, the wheel to cycle and right click to reopen the kit. **B** exits. **E** uses a nearby door. Hold **X** while aiming at a piece in build mode to reclaim its original cost for the village.
 
-- World/wood.json holds twelve prices, both protected circles and reserved green and town hall lots. The host supplies this table, validates socket, reach, height, clearance, overlap and supplies, and assigns permanent piece IDs. Grid spacing is 2 m and storey height is 2.4 m. Wood supports two storeys. The prototype caps the village at 2,048 pieces.
-- Save schema 4 accepts earlier Campfire saves and adds object_changes and next_piece_id. Each placed piece records its builder and original payment. Removal erases the row and refunds the receipt. Door use persists open state. Host events include piece_placed, piece_removed, door_opened and door_closed. Builder IDs are receipts only.
+- World/wood.json holds 36 prices, the kit recipe,, both protected circles and reserved green and town hall lots. The host supplies this table, validates socket, reach, height, clearance, overlap and supplies, and assigns permanent piece IDs. Grid spacing is 2 m and storey height is 2.4 m. Wood supports two storeys. The prototype caps the village at 2,048 pieces.
+- Save schema 5 keeps object_changes and next_piece_id. Each placed piece records its builder and original payment. Removal erases the row and refunds the receipt. Door use persists open state. Host events include piece_placed, piece_removed, door_opened and door_closed. Builder IDs are receipts only.
 - Run Tools/test_cabin.py with 4 or 8 for isolated local placement contention, all pieces, an upper landing, pickup, guest door, collision and full restart. The test upgrades a seeded version 3 world. Use 4 --budget 500 or 4 --budget 2000 for a single rendered host looking over static synthetic rows. This measures steady frame time after loading, excluding streaming, multiplayer traffic and live edits. --frames accepts an empty scratch frames directory for a scripted build.
 - Temporary art uses engine shapes. Lanterns stay lit. Reclaiming a support leaves attached pieces in place. No structural collapse or automatic removal of neighbors.
 

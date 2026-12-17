@@ -18,12 +18,22 @@ struct FTimberCost
 };
 
 USTRUCT()
+struct FVillageSign
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 Piece=0;
+    UPROPERTY() FString Name;
+};
+
+USTRUCT()
 struct FTimberKit
 {
     GENERATED_BODY()
     UPROPERTY() TArray<FTimberCost> Prices;
     UPROPERTY() FVector2D VillageCenter=FVector2D::ZeroVector;
     UPROPERTY() FVector2D BonfireCenter=FVector2D::ZeroVector;
+    UPROPERTY() int32 CarvingWood=0;
+    UPROPERTY() int32 CarvingStone=0;
     UPROPERTY() float Radius=0;
     UPROPERTY() float BonfireRadius=0;
     UPROPERTY() TArray<FVector4> Lots;
@@ -33,6 +43,10 @@ struct FTimberKit
 namespace Timber
 {
 enum EKind : int32 {Floor,Wall,Frame,Door,Window,Fence,Stairs,Roof,Ridge,Pillar,Lantern,FlatRoof,Count};
+enum ETier : int32 {Logs,Beams,Masonry,TierCount};
+constexpr int32 CatalogSize=Count*TierCount;
+constexpr int32 SignLimit=128;
+bool ValidInscription(const FString& Name);
 enum EAction : int32 {Place,BeginPickup,Remove,Toggle};
 constexpr int32 MaxPieces=2048;
 constexpr double Reach=1100.;
@@ -41,6 +55,9 @@ struct FPart
 {
     int32 Id=0, Kind=Floor, X=0,Y=0, Turn=0, Level=0;
     bool Open=false;
+    int32 Tier=Logs;
+    int32 Index() const {return Kind+Tier*Count;}
+    bool HeightAllowed() const {return Level+(Kind==Stairs?1:0)<2+Tier;}
     bool Side() const {return Kind==Wall || Kind==Frame || Kind==Window;}
     double Base() const {return 18.+Story*Level;}
     FVector At() const {return FVector(X*50.,Y*50.,Base()+((Kind==Roof || Kind==FlatRoof)?Story:Kind==Ridge?Story+100:0));}
@@ -75,6 +92,8 @@ struct FBook
     FTimberKit Kit;
     TArray<FPart> Pieces;
     TMap<int32,FReceipt> Paid;
+    TMap<int32,FString> Signs;
+    bool CarvingKit=false;
     int32 Next=1;
     bool Restore(const TSharedPtr<FJsonObject>& Root);
     void Snapshot(const TSharedPtr<FJsonObject>& Root) const;
