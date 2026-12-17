@@ -261,12 +261,14 @@ void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TrackPeers();
+    if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && !PC->bShowMouseCursor && PC->WasInputKeyJustPressed(EKeys::V))
         Camp::Orbit(this);
     if (GetNetMode()==NM_Standalone && IsLocallyControlled() && GetMesh()->GetSkeletalMeshAsset())
         if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->WasInputKeyJustPressed(EKeys::Tab))
             PreviewOutfit(GetMesh()->GetSkeletalMeshAsset()->GetName()==TEXT("portrait07") ? 2 : 1);
 #if !UE_BUILD_SHIPPING
+    if (Session.Expected && FParse::Param(FCommandLine::Get(),TEXT("GatherProof"))) return;
     if (!IsLocallyControlled() || Session.Expected<2 || Session.Expected>8 || Slot==0 || Session.bChecked) return;
     uint32 Seen=0;
     ACamper* Second=nullptr;
@@ -295,7 +297,9 @@ void ACamper::Tick(float DeltaSeconds)
     const float T=Session.Elapsed;
     if (bExercise)
     {
-        // Move out, sprint, turn back, then settle at the normal test destination.
+        // The original radial path now runs into stone-07. Keep the same timed
+        // sprint and distance checks on the unobstructed lane east of the fire.
+        const FVector ReturnDirection(0,-1,0);
         const FVector Visual=Second->Body->GetComponentLocation();
         if (T>=2.f)
         {
@@ -308,8 +312,8 @@ void ACamper::Tick(float DeltaSeconds)
         {
             CastChecked<UCampMovement>(GetCharacterMovement())->bSprint=
                 (T>=3.5f && T<5.f) || (T>=7.f && T<8.5f);
-            if (T>=3.f && T<5.f) AddMovementInput(FRotator(0,-69,0).Vector(),-1);
-            if (T>=7.f && T<9.75f) AddMovementInput(FRotator(0,-69,0).Vector());
+            if (T>=3.f && T<5.f) AddMovementInput(ReturnDirection,-1);
+            if (T>=7.f && T<9.75f) AddMovementInput(ReturnDirection);
         }
     }
     else if (Slot==2 && !bReload && T>=3.f && T<3.75f)
@@ -344,6 +348,11 @@ void ACamper::Tick(float DeltaSeconds)
 void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    if (!FParse::Param(FCommandLine::Get(),TEXT("GatherProof")))
+    {
+        Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::GatherPress);
+        Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::GatherPress);
+    }
     Input->BindAxis("Forward",this,&ACamper::Forward);
     Input->BindAxis("Right",this,&ACamper::Right);
     Input->BindAxis("Turn",this,&APawn::AddControllerYawInput);
@@ -385,6 +394,7 @@ void ACampHUD::DrawHUD()
     }
     if (const ACamper* Local=Cast<ACamper>(PlayerOwner->GetPawn()))
     {
+        if (auto* GS=GetWorld()->GetGameState<ACampState>()) DrawGather(*GS,*Local);
         const auto& Notices=Local->GetSession().Notices;
         float Y=78.f;
         for (const auto& Notice: Notices)
@@ -445,18 +455,8 @@ void ACampState::BeginPlay()
     Shape(Disc,{0,0,-2},{11.4,10.5,.05},TEXT("#ae8b5e"),false);
     Shape(Disc,{0,0,-1.4},{3.1,3.1,.05},TEXT("#584331"),false);
     FRandomStream R(7432);
-    for (int32 I=0; I<60; ++I)
-    {
-        const double A=I*2*PI/60;
-        const FVector Dir(FMath::Cos(A),FMath::Sin(A),0);
-        FVector P=Dir*R.FRandRange(2540,2880);
-        const double H=R.FRandRange(4.0,8.3);
-        Shape(Cube,P+FVector(0,0,105),{.72,.72,2.1},TEXT("#623f30"));
-        Shape(Cone,P+FVector(0,0,110+H*50),{3.8,3.8,H},I%2?TEXT("#204d43"):TEXT("#306555"),false);
-        Shape(Cone,P+FVector(0,0,155+H*73),{2.8,2.8,H*.83},TEXT("#3d7651"),false);
-        if (I%5==0) Shape(Ball,Dir*R.FRandRange(1300,2140),{2.9,2.1,2.5},TEXT("#847c78"));
-        if (I%5==1) Shape(Ball,Dir*91,{.42,.42,.42},TEXT("#796b5c"));
-    }
+    for (int I=0; I<12; ++I)
+        Shape(Ball,FRotator(0,I*30,0).Vector()*91,{.42,.42,.42},TEXT("#796b5c"));
     for (int I=0; I<4; ++I)
     {
         FVector P=FRotator(0,I*90,0).Vector()*31;
@@ -501,5 +501,6 @@ void ACampState::BeginPlay()
     Fire->SetIntensity(3850);
     Fire->SetAttenuationRadius(830);
     Fire->RegisterComponent();
+    Refresh();
     UE_LOG(LogTemp,Display,TEXT("Camp clearing ready"));
 }

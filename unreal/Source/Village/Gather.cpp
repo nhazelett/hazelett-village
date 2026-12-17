@@ -1,0 +1,310 @@
+#include "Gather.h"
+#include "Camp.h"
+#include "CampRules.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonSerializer.h"
+#include "TimerManager.h"
+
+namespace
+{
+using Json=TSharedPtr<FJsonObject>;
+using Values=TArray<TSharedPtr<FJsonValue>>;
+bool Read(const FString& File,Json& Out)
+{
+    FString Text;
+    double Version=0;
+    return FFileHelper::LoadFileToString(Text,*File) &&
+        FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Out) && Out &&
+        Out->TryGetNumberField(TEXT("format"),Version) && Version==1;
+}
+bool GoodId(const FString& Id)
+{
+    if (Id.IsEmpty() || Id.Len()>80) return false;
+    for (TCHAR C:Id)
+        if (!((C>='a' && C<='z') || (C>='0' && C<='9') || C=='-' || C=='_')) return false;
+    return true;
+}
+bool Whole(const Json& Row,const TCHAR* Key,int32& N)
+{
+    double D=0;
+    if (!Row->TryGetNumberField(Key,D) || D<0 || D>MAX_int32 || FMath::FloorToDouble(D)!=D) return false;
+    N=int32(D);
+    return true;
+}
+bool Placement(const Json& Row,FGatherSite& S)
+{
+    const Values* P=nullptr;
+    double X,Y,Z;
+    if (!Row->TryGetStringField(TEXT("kind"),S.Kind) ||
+        !(S.Tree() || S.Rock() || S.Loose() || S.Kind==TEXT("crate") || S.Kind==TEXT("campfire")) ||
+        !Row->TryGetArrayField(TEXT("pos"),P) || P->Num()!=3 ||
+        !(*P)[0]->TryGetNumber(X) || !(*P)[1]->TryGetNumber(Y) || !(*P)[2]->TryGetNumber(Z) ||
+        !(FMath::Abs(X)<=28.5 && FMath::Abs(Z)<=28.5 && FMath::Abs(Y)<.01)) return false;
+    S.Point=FVector(-Z*100,X*100,0);
+    if (Row->HasField(TEXT("scale")) && !Row->TryGetNumberField(TEXT("scale"),S.Size)) return false;
+    if (Row->HasField(TEXT("variant")) && !Whole(Row,TEXT("variant"),S.Variant)) return false;
+    if (Row->HasField(TEXT("yaw")) && !Row->TryGetNumberField(TEXT("yaw"),S.Yaw)) return false;
+    return S.Size>0 && S.Size<=4 && S.Variant<=2 && FMath::IsFinite(S.Yaw);
+}
+Values Position(FVector P)
+{
+    Values V;
+    const auto Q=CampRules::ToSave({P.X,P.Y,P.Z});
+    for (double N:{Q.X,Q.Y,Q.Z}) V.Add(MakeShared<FJsonValueNumber>(N));
+    return V;
+}
+}
+int32 FClearing::Nearest(FVector P) const
+{
+    int32 Result=INDEX_NONE;
+    double Best=DBL_MAX;
+    for (int32 I=0;I<Sites.Num();++I)
+    {
+        const auto& S=Sites[I];
+        const double D=FVector::DistSquared(S.Point,P);
+        if (D<Best && S.InReach(P)) { Best=D; Result=I; }
+    }
+    return Result;
+}
+
+bool FGatherStore::Open(const FString& Path)
+{
+    Json Base;
+    const Values *Areas=nullptr,*Objects=nullptr;
+    if (!Read(Path/TEXT("clearing.json"),Base) || !Base->TryGetArrayField(TEXT("objects"),Objects) ||
+        !Base->TryGetArrayField(TEXT("sectors"),Areas) || Areas->Num()!=9 ||
+        !Base->TryGetNumberField(TEXT("regrow_seconds"),Regrow) ||
+        !Base->TryGetNumberField(TEXT("pickup_seconds"),Pickup) ||
+        !(Regrow>0 && Regrow<=86400 && Pickup>0 && Pickup<=86400)) return false;
+    Layout.Areas.SetNum(9);
+    TArray<int32> Grid;
+    Grid.SetNumZeroed(9);
+    for (const auto& V:*Areas)
+    {
+        const Json* Row=nullptr;
+        const Values* Cell=nullptr;
+        int32 N=0;
+        double X,Z;
+        FString Name;
+        if (!V->TryGetObject(Row) || !Whole(*Row,TEXT("number"),N) || N<1 || Grid.Contains(N) ||
+            !(*Row)->TryGetStringField(TEXT("name"),Name) || Name.IsEmpty() || Name.Len()>64 ||
+            !(*Row)->TryGetArrayField(TEXT("cell"),Cell) || Cell->Num()!=2 ||
+            !(*Cell)[0]->TryGetNumber(X) || !(*Cell)[1]->TryGetNumber(Z) ||
+            !(FMath::Abs(X)<=1 && FMath::Abs(Z)<=1) || X!=int32(X) || Z!=int32(Z)) return false;
+        const int32 I=3*(int32(Z)+1)+int32(X)+1;
+        if (Grid[I]) return false;
+        Grid[I]=N;
+        Layout.Areas[I]=Name;
+    }
+    TMap<FString,Json> Rows;
+    for (const auto& V:*Objects)
+    {
+        const Json* Row=nullptr;
+        FString Id;
+        FGatherSite Check;
+        if (!V->TryGetObject(Row) || !(*Row)->TryGetStringField(TEXT("id"),Id) ||
+            !GoodId(Id) || Rows.Contains(Id) || !Placement(*Row,Check)) return false;
+        Rows.Add(Id,*Row);
+    }
+    TArray<FString> Files;
+    const FString Drops=Path/TEXT("Drops");
+    IFileManager::Get().FindFiles(Files,*(Drops/TEXT("*.json")),true,false);
+    Files.Sort([](const FString& A,const FString& B){return A.Compare(B,ESearchCase::CaseSensitive)<0;});
+    for (const FString& File:Files)
+    {
+        Json Drop;
+        const Values* Ops=nullptr;
+        if (!Read(Drops/File,Drop) || !Drop->TryGetArrayField(TEXT("ops"),Ops)) return false;
+        for (const auto& V:*Ops)
+        {
+            const Json *Op=nullptr,*Fields=nullptr;
+            FString Id,Action;
+            if (!V->TryGetObject(Op) || !(*Op)->TryGetStringField(TEXT("op"),Action) ||
+                !(*Op)->TryGetStringField(TEXT("id"),Id) || !GoodId(Id)) return false;
+            if (Action==TEXT("remove"))
+            {
+                if (!Rows.Remove(Id)) return false;
+                continue;
+            }
+            if (Action==TEXT("add") && !Rows.Contains(Id)) Rows.Add(Id,MakeShared<FJsonObject>());
+            else if (Action!=TEXT("change") || !Rows.Contains(Id)) return false;
+            if (!(*Op)->TryGetObjectField(TEXT("fields"),Fields)) return false;
+            for (auto& Item:(*Fields)->Values)
+            {
+                FString Key(Item.Key.ToView());
+                if (Key!="kind" && Key!="scale" && Key!="yaw" && Key!="variant" && Key!="pos") return false;
+                Rows[Id]->SetField(Key,Item.Value);
+            }
+            FGatherSite Check;
+            if (!Placement(Rows[Id],Check)) return false;
+        }
+    }
+    if (Rows.Num()>192) return false;
+    int32 Fires=0,Crates=0;
+    for (const auto& Pair:Rows)
+    {
+        auto& S=Layout.Sites.AddDefaulted_GetRef();
+        if (!Placement(Pair.Value,S)) return false;
+        S.Id=Pair.Key;
+        S.Sector=Grid[FClearing::Cell(S.Point)];
+        if (S.Kind==TEXT("campfire"))
+        {
+            if (!S.Point.IsNearlyZero()) return false;
+            ++Fires;
+        }
+        if (S.Kind==TEXT("crate")) ++Crates;
+    }
+    return Fires==1 && Crates>0;
+}
+
+bool FGatherStore::Restore(const Json& Doc)
+{
+    const Json *Pile=nullptr,*Sites=nullptr;
+    double T;
+    FClearing Next=Layout;
+    TMap<FString,Json> Retired;
+    if (!Doc || !Doc->TryGetNumberField(TEXT("play_seconds"),T) || !(T>=0 && T<1.e12) ||
+        !Doc->TryGetObjectField(TEXT("stockpile"),Pile) || !Whole(*Pile,TEXT("wood"),Next.Wood) ||
+        !Whole(*Pile,TEXT("stone"),Next.Stone) || !Doc->TryGetObjectField(TEXT("sites"),Sites)) return false;
+    for (const auto& Pair:(*Sites)->Values)
+    {
+        FString Id(Pair.Key.ToView()),Kind;
+        const Json* Row=nullptr;
+        if (!GoodId(Id) || !Pair.Value->TryGetObject(Row) || (*Row)->Values.Num()!=2 ||
+            !(*Row)->TryGetStringField(TEXT("kind"),Kind)) return false;
+        FGatherSite Saved;
+        Saved.Kind=Kind;
+        if (!Saved.Tree() && !Saved.Rock() && !Saved.Loose()) return false;
+        if ((*Row)->TryGetNumberField(TEXT("regrow_at"),Saved.Deadline))
+        {
+            if (!(Saved.Deadline>=0 && Saved.Deadline<1.e12)) return false;
+            Saved.Damage=-1;
+        }
+        else if (Saved.Loose() || !Whole(*Row,TEXT("damage"),Saved.Damage) ||
+                Saved.Damage<1 || Saved.Damage>4) return false;
+        int32 I=Next.Find(Id);
+        if (I==INDEX_NONE)
+        {
+            Retired.Add(Id,*Row);
+            continue;
+        }
+        if (Next.Sites[I].Kind!=Kind) return false;
+        Next.Sites[I].Damage=Saved.Damage;
+        Next.Sites[I].Deadline=Saved.Deadline;
+    }
+    Dormant=MoveTemp(Retired);
+    Layout=MoveTemp(Next);
+    ClockBase=T;
+    return true;
+}
+
+Json FGatherStore::Record(const FGatherSite& S)
+{
+    Json R=MakeShared<FJsonObject>();
+    if (S.Damage)
+    {
+        R->SetStringField(TEXT("kind"),S.Kind);
+        if (S.Damage<0) R->SetNumberField(TEXT("regrow_at"),S.Deadline);
+        else R->SetNumberField(TEXT("damage"),S.Damage);
+    }
+    return R;
+}
+Json FGatherStore::Snapshot(double Now) const
+{
+    Json Doc=MakeShared<FJsonObject>(),Pile=MakeShared<FJsonObject>(),Sites=MakeShared<FJsonObject>();
+    Doc->SetNumberField(TEXT("play_seconds"),Now);
+    Pile->SetNumberField(TEXT("wood"),Layout.Wood);
+    Pile->SetNumberField(TEXT("stone"),Layout.Stone);
+    Doc->SetObjectField(TEXT("stockpile"),Pile);
+    for (const auto& Item:Dormant) Sites->SetObjectField(Item.Key,Item.Value);
+    for (auto& S:Layout.Sites) if (S.Damage) Sites->SetObjectField(S.Id,Record(S));
+    Doc->SetObjectField(TEXT("sites"),Sites);
+    return Doc;
+}
+
+double ACampMode::Clock() const { return Store.ClockBase+GetWorld()->GetTimeSeconds(); }
+
+void ACampMode::Gather(ACamper* Player,const FString& Id)
+{
+    if (!bReady || !IsValid(Player) || Id.Len()>80 || !Player->GetController() ||
+        Slots.FindRef(Player->GetController())!=Player->Slot || Player->GetController()->GetPawn()!=Player) return;
+    const int32 Index=Store.Layout.Find(Id);
+    if (Index==INDEX_NONE) return;
+    const auto& S=Store.Layout.Sites[Index];
+    const FString ActorId=Key(Player->Slot);
+    if (!S.InReach(Player->GetActorLocation()) || Clock()<ReadyAt.FindRef(ActorId)) return;
+    if ((S.Wood()?Store.Layout.Wood:Store.Layout.Stone)>MAX_int32-S.Strength()) return;
+    ReadyAt.Add(ActorId,Clock()+(S.Loose()?.15:.65));
+    Change(Index,Player);
+}
+
+void ACampMode::Change(int32 Index,ACamper* Player)
+{
+    FGatherSite& S=Store.Layout.Sites[Index];
+    const int32 Slot=Player?Player->Slot:0;
+    Json D=MakeShared<FJsonObject>();
+    const double Now=Clock();
+    D->SetNumberField(TEXT("sector"),S.Sector);
+    D->SetNumberField(TEXT("play_seconds"),Now);
+    FString Verb;
+    if (Player)
+    {
+        D->SetArrayField(TEXT("actor_pos"),Position(Player->GetActorLocation()));
+        if (!S.Loose())
+        {
+            D->SetStringField(TEXT("tool"),S.Tree()?TEXT("stone_axe"):TEXT("stone_pick"));
+            D->SetNumberField(TEXT("strength"),S.Strength());
+        }
+        const int32 ToolDamage=1;
+        S.Damage+=ToolDamage;
+        Verb=TEXT("gather_hit");
+        if (S.Damage>=S.Strength())
+        {
+            S.Damage=-1;
+            S.Deadline=Now+(S.Loose()?Store.Pickup:Store.Regrow);
+            Verb=S.Loose()?TEXT("item_picked_up"):(S.Tree()?TEXT("tree_felled"):TEXT("rock_mined"));
+            int32& Total=S.Wood()?Store.Layout.Wood:Store.Layout.Stone;
+            Total+=S.Strength();
+            D->SetStringField(TEXT("material"),S.Wood()?TEXT("wood"):TEXT("stone"));
+            D->SetNumberField(TEXT("amount"),S.Strength());
+            D->SetNumberField(TEXT("total"),Total);
+        }
+    }
+    else
+    {
+        Verb=TEXT("resource_regrown");
+        S.Damage=0;
+        S.Deadline=0;
+        D->SetStringField(TEXT("kind"),S.Kind);
+    }
+    D->SetObjectField(TEXT("site"),Store.Record(S));
+    Event(Verb,Slot,TEXT(""),&S,D);
+    if (auto* State=GetGameState<ACampState>())
+    {
+        State->Field=Store.Layout;
+        State->Refresh();
+        State->ForceNetUpdate();
+        if (Player) State->Impact(Index,Slot,Player->GetActorLocation(),S.Damage<0);
+    }
+    Save(Verb);
+}
+void ACampMode::Grow()
+{
+    if (!bReady) return;
+    for (int32 I=0;I<Store.Layout.Sites.Num();++I)
+    {
+        const auto& S=Store.Layout.Sites[I];
+        if (S.Damage<0 && Clock()>=S.Deadline)
+        {
+            bool Occupied=false;
+            if (!S.Loose())
+                for (const auto& Pair:Slots)
+                    if (APawn* P=Pair.Key->GetPawn())
+                        Occupied|=FVector::Dist2D(P->GetActorLocation(),S.Point)<(S.Tree()?40:95)*S.Size+50;
+            if (!Occupied) Change(I,nullptr);
+        }
+    }
+}

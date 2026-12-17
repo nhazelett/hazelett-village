@@ -6,6 +6,7 @@ public class Village : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Json", "Slate", "SlateCore", "OnlineSubsystem", "OnlineSubsystemUtils" });
+        RuntimeDependencies.Add("$(ProjectDir)/World/clearing.json", StagedFileType.NonUFS);
         AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
     }
 }

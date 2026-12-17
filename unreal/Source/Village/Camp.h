@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "CampSession.h"
+#include "Gather.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
@@ -28,6 +29,14 @@ class ACampState : public AGameStateBase
     GENERATED_BODY()
 public:
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    ACampState();
+    UPROPERTY(ReplicatedUsing=Refresh) FClearing Field;
+    UFUNCTION() void Refresh();
+    UFUNCTION(NetMulticast,Reliable) void Impact(int32 Index,int32 PlayerSlot,FVector Origin,bool bFinish);
+private:
+    TSharedPtr<struct FClearingView> View;
 };
 
 UCLASS()
@@ -39,6 +48,7 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void TogglePause();
+    void DrawGather(const ACampState& State,const class ACamper& Local);
 private:
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
@@ -73,6 +83,17 @@ public:
 private:
     FCampSession Session;
     void TrackPeers();
+    void GatherPress();
+    void GatherTick(float Dt);
+    UFUNCTION(Server,Reliable) void ServerGather(const FString& Id);
+    FString Locked;
+    double NextRequest=0;
+#if !UE_BUILD_SHIPPING
+    void GatherProof(float Dt);
+    float ProofTime=0;
+    int32 ProofStep=0;
+    int32 FilmFrame=0;
+#endif
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UFUNCTION() void OnRep_Slot();
     void PreviewOutfit(int32 Number);
@@ -96,7 +117,14 @@ public:
     virtual void StartPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void Save(const FString& Reason);
+    void Gather(ACamper* Player,const FString& Id);
 private:
+    FGatherStore Store;
+    TMap<FString,double> ReadyAt;
+    FTimerHandle RegrowTimer;
+    void Grow();
+    void Change(int32 Index,ACamper* Player);
+    double Clock() const;
     TMap<AController*, int32> Slots;
     TMap<int32,FString> Accounts;
     FString Key(int32 Slot) const;
@@ -106,7 +134,7 @@ private:
     FTimerHandle SaveTimer;
     void AutoSave();
     void Capture(AController* PC, int32 Slot);
-    void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""));
+    void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""),const FGatherSite* Site=nullptr,TSharedPtr<FJsonObject> Payload=nullptr);
     bool Load(const FString& Path);
     TUniquePtr<FArchive> WorldLock;
     bool bReady = false;
