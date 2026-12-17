@@ -1,6 +1,6 @@
 #pragma once
-
 #include "CoreMinimal.h"
+#include "CampSession.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
@@ -37,10 +37,10 @@ public:
     virtual void UnPossessed() override;
     void SetSlot(int32 InSlot);
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
+    const FCampSession& GetSession() const { return Session; }
 private:
-    int32 Expected = 0;
-    float Elapsed = 0;
-    bool bChecked = false;
+    FCampSession Session;
+    void TrackPeers();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UFUNCTION() void OnRep_Slot();
     UFUNCTION(Server, Reliable) void ServerRun(bool bRun);

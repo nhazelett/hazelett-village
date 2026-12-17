@@ -2,10 +2,21 @@
 
 Family co-op survival and village-building game for up to 8 players. Not for sale.
 
+## Unreal migration · December 17, 2026
+
+Nick chose **Unreal Engine 5.9 and C++** for the full port. New gameplay work belongs in [unreal/](unreal/README.md). The active milestone is **Campfire**, the first local co-op slice. Use [M1](docs/milestones/M1.md) for its player-facing acceptance checks. Older Godot-specific implementation instructions describe the reference game.
+
+Keep Godot 4.6.1, its tests, original assets and existing saves intact while the port is underway. Verify the port in Unreal. Use isolated test worlds. Only mark a system as migrated after it runs with real peers and survives save and reload.
+
 ## Roles
 - **Nick** directs and playtests. He is not a coder and never reads GitHub. Anything he needs goes to him in chat, in plain language.
 - **Fable (Claude)** owns design, scope and milestone specs (`docs/`). Spec changes go through Fable.
 - **Codex** implements. One milestone at a time, as small pull requests against `main`.
+
+## Reviews and merging · December 17, 2026
+
+- Nick authorizes Codex to push substantial changes to GitHub as small milestone PRs against `main` and merge after tests and CI pass. Include the test results, relevant sanitized logs and outstanding limitations. Keep private saves, credentials, local paths and unapproved assets out of commits.
+- Nick brings Claude in for review when needed. Routine PRs can proceed without Claude. If Nick requests a review, address it before merging. Nick settles design disagreements.
 
 ## Rules
 1. Work only on the current milestone (see `docs/milestones/`). Nothing from later milestones, even "while we're here".
@@ -28,12 +39,7 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 - Code: `game/characters/settler_body.gd` (`FITS`, `clean()` snaps every shape to a fit). Check: `tests/test_one_body_rule.gd` fails if a third body or a build option appears.
 
 ## You may propose a better way (Nick, 2026-12-11)
-- If you think a different approach would work better than the one in the task file, say "Can I try this instead?" in your PR description, explain why in plain words, and go ahead and try it on your own branch. You have permission. Claude reviews it, Nick decides.
-
-## Reviews: one QA pass, and you may disagree (Nick, 2026-12-11)
-- Claude reviews each of your PRs ONCE (a `docs/tasks/<id>-review-1.md` file on your branch). There is no second round on minor fixes.
-- For each point, either fix it or NON-CONCUR: write "Non-concur:" and your reason in the PR description. Both are fine. Nick settles real disagreements.
-- After that pass, the PR merges once CI is green. Small leftovers become a new queue row, not another review loop.
+- If you think a different approach would work better than the one in the task file, say "Can I try this instead?" in your PR description, explain why in plain words, and go ahead and try it on your own branch. You have permission. Nick decides and can request a Claude review.
 
 ## Docs
 - `docs/bible.md`: the game bible, the source of truth for WHAT the game is. Read the sections your task touches before you start. Don't change a decided rule, character or system on your own; DO look for efficiencies and pitch them as "Can I try this instead?". Claude keeps it in sync with Nick's master copy.
@@ -41,15 +47,15 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 - `docs/milestones/M1.md`: current milestone spec and Nick's 5-minute acceptance test.
 
 ## Development tools
-- Use Godot 4.6.1 and GDScript for the game. Use Blender for model work and [Three.js Asset Studio](tools/asset-studio/README.md) to inspect GLBs, skeletons, animations and lighting. Playwright checks the browser preview. Verify final appearance, performance and gameplay in Godot.
+- Use Unreal Engine 5.9 and C++ for the port. The original game uses Godot 4.6.1 and GDScript. Use Blender for model work and [Three.js Asset Studio](tools/asset-studio/README.md) to inspect GLBs, skeletons, animations and lighting. Playwright checks the browser preview. Verify final appearance, performance and gameplay in Unreal.
 - Check the current machine or workspace before relying on a tool. On Windows, look in `%LOCALAPPDATA%\Hazelett Village\DevTools\Launch` or Start → **Hazelett Dev Tools**. The project installer is `Setup Development Tools.bat`. Check for existing tools before reinstalling.
 - **Development Console** exposes Node.js, npm, Blender and `%GODOT%`. It starts in a managed preview copy. Edit the actual checkout and test its `tools/asset-studio` directory using the linked README. Use `npm test` there for preview changes. A Windows installation does not carry over to cloud sessions.
 
 ## Task queue
-- When Nick says "do the next task", follow `docs/queue.md`: take the top Codex row under "Up next" (or finish the one already "In progress"), read its file in `docs/tasks/`, and open one PR.
+- Use the current Unreal milestone for port work. For tasks Nick assigns from the design queue, follow `docs/queue.md`: take the top Codex row under "Up next" (or finish the one already "In progress"), read its file in `docs/tasks/`, and open one PR.
 
 ## Versions
-- Never change `config/version` in `game/project.godot` or the version in `README.md` in a PR. Claude stamps the version when it merges (`python3 tools/set_version.py X.Y.Z`). This stops two PRs claiming the same number.
+- Never change `config/version` in `game/project.godot` or the version in `README.md` in a PR. For a Godot release Claude stamps the version separately (`python3 tools/set_version.py X.Y.Z`). This stops two PRs claiming the same number.
 
 ## Problem reports
 - F8 in game saves a report to `user://reports/<time>/` (screenshot, note, log tail, info.json). Keep F8 free for it. See `docs/tasks/process.md`.

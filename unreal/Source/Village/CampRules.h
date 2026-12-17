@@ -20,6 +20,22 @@ namespace CampRules
     constexpr double SpawnAngle(int Slot) { return 24. + (Slot-1)*360./Capacity; }
     constexpr bool ValidSlot(int Slot) { return Slot >= 1 && Slot <= Capacity; }
 
+    // The first sample establishes presence. A return requires a previous departure.
+    struct Roster
+    {
+        unsigned Present = 0;
+        unsigned History = 0;
+        static constexpr unsigned Bit(int Slot) { return ValidSlot(Slot) ? 1u << (Slot-1) : 0u; }
+        struct Changes { unsigned Left, Returned; };
+        Changes Sample(unsigned Now)
+        {
+            const Changes Result{Present & ~Now, (Now & ~Present) & History};
+            Present = Now;
+            History |= Now;
+            return Result;
+        }
+    };
+
     template <class Occupied>
     int Allocate(int Requested, Occupied Taken)
     {

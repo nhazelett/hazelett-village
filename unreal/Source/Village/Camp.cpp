@@ -178,39 +178,87 @@ void ACamper::BeginPlay()
 #if !UE_BUILD_SHIPPING
     int32 TestId=0;
     if (FParse::Value(FCommandLine::Get(),TEXT("CampTest="),TestId) && TestId>0)
-        FParse::Value(FCommandLine::Get(),TEXT("CampPeers="),Expected);
+        FParse::Value(FCommandLine::Get(),TEXT("CampPeers="),Session.Expected);
 #endif
 }
+void ACamper::TrackPeers()
+{
+    if (!IsLocallyControlled() || !CampRules::ValidSlot(Slot)) return;
+    const double Now=FPlatformTime::Seconds();
+    if (Session.SampleStart==0) Session.SampleStart=Now;
+    ++Session.Frames;
+    if (Now<Session.NextScan) return;
+    Session.NextScan=Now+.1;
+    Session.Notices.RemoveAll([Now](const FCampSession::FNotice& Item){return Item.Until<=Now;});
+    unsigned Present=0;
+    int32 Count=0;
+    for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
+    {
+        const unsigned Bit=CampRules::Roster::Bit(It->Slot);
+        if (Bit && !(Present & Bit)) ++Count;
+        Present|=Bit;
+    }
+    const auto Delta=Session.Roster.Sample(Present);
+    if (Delta.Left || Delta.Returned)
+    {
+        for (int32 Id=1; Id<=CampRules::Capacity; ++Id)
+        {
+            const unsigned Bit=CampRules::Roster::Bit(Id);
+            if (Id==Slot || !((Delta.Left|Delta.Returned)&Bit)) continue;
+            const bool bBack=(Delta.Returned&Bit)!=0;
+            Session.Notices.RemoveAll([Id](const FCampSession::FNotice& Item){return Item.Slot==Id;});
+            Session.Notices.Add(FCampSession::FNotice{Id,bBack,Now+5.0});
+            UE_LOG(LogTemp,Display,TEXT("CAMP_NOTICE owner=%d slot=%d state=%s peers=%d"),
+                Slot,Id,bBack?TEXT("returned"):TEXT("left"),Count);
+#if !UE_BUILD_SHIPPING
+            if (Session.Expected && FParse::Param(FCommandLine::Get(),TEXT("CampNoticeProof")))
+                FScreenshotRequest::RequestScreenshot(bBack?TEXT("CampReturn"):TEXT("CampLeft"),true,true);
+#endif
+        }
+    }
+    const double Duration=Now-Session.SampleStart;
+    if (Duration>=10.)
+    {
+        const APlayerState* State=GetPlayerState();
+        UE_LOG(LogTemp,Display,TEXT("CAMP_STATS owner=%d role=%s peers=%d slots=0x%02x fps=%.1f ping_ms=%.1f"),
+            Slot,GetNetMode()==NM_Client?TEXT("guest"):(GetNetMode()==NM_Standalone?TEXT("solo"):TEXT("host")),
+            Count,Present,Session.Frames/Duration,State?State->GetPingInMilliseconds():0.f);
+        Session.Frames=0;
+        Session.SampleStart=Now;
+    }
+}
+
 void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TrackPeers();
     if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && PC->WasInputKeyJustPressed(EKeys::V))
         Camp::Orbit(this);
     if (GetNetMode()==NM_Standalone && IsLocallyControlled() && GetMesh()->GetSkeletalMeshAsset())
         if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->WasInputKeyJustPressed(EKeys::Tab))
             PreviewOutfit(GetMesh()->GetSkeletalMeshAsset()->GetName()==TEXT("portrait07") ? 2 : 1);
 #if !UE_BUILD_SHIPPING
-    if (!IsLocallyControlled() || Expected<2 || Expected>8 || Slot==0 || bChecked) return;
+    if (!IsLocallyControlled() || Session.Expected<2 || Session.Expected>8 || Slot==0 || Session.bChecked) return;
     uint32 Seen=0;
     ACamper* Second=nullptr;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {
-        if (It->Slot>=1 && It->Slot<=Expected) Seen|=1u<<(It->Slot-1);
+        if (It->Slot>=1 && It->Slot<=Session.Expected) Seen|=1u<<(It->Slot-1);
         if (It->Slot==2) Second=*It;
     }
-    if (Seen!=(1u<<Expected)-1 || !Second) return;
-    Elapsed+=DeltaSeconds;
+    if (Seen!=(1u<<Session.Expected)-1 || !Second) return;
+    Session.Elapsed+=DeltaSeconds;
     const bool bReload=FParse::Param(FCommandLine::Get(),TEXT("CampReload"));
-    if (Slot==2 && !bReload && Elapsed>=3.f && Elapsed<3.75f)
+    if (Slot==2 && !bReload && Session.Elapsed>=3.f && Session.Elapsed<3.75f)
         AddMovementInput(FRotator(0,-69,0).Vector());
-    if (Elapsed>=7.f)
+    if (Session.Elapsed>=7.f)
     {
         const double Distance=Second->GetActorLocation().Size2D();
         if (Distance<350 && Distance>63 && FMath::Abs(Second->GetActorLocation().Z-92)<8)
         {
             if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Save(TEXT("test"));
-            UE_LOG(LogTemp,Display,TEXT("CAMP_PASS owner=%d peers=%d reload=%d second=%s"),Slot,Expected,int(bReload),*Second->GetActorLocation().ToString());
-            bChecked=true;
+            UE_LOG(LogTemp,Display,TEXT("CAMP_PASS owner=%d peers=%d reload=%d second=%s"),Slot,Session.Expected,int(bReload),*Second->GetActorLocation().ToString());
+            Session.bChecked=true;
             if (FParse::Param(FCommandLine::Get(),TEXT("CampTimed")))
             {
                 FTimerHandle Complete;
@@ -219,10 +267,10 @@ void ACamper::Tick(float DeltaSeconds)
                 }), HasAuthority() ? 12.f : 8.f, false);
             }
         }
-        else if (Elapsed>15.f)
+        else if (Session.Elapsed>15.f)
         {
             UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL second=%s"),*Second->GetActorLocation().ToString());
-            bChecked=true;
+            Session.bChecked=true;
         }
     }
 #endif
@@ -276,6 +324,22 @@ void ACampHUD::DrawHUD()
         DrawText(TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
         DrawText(TEXT("V  View    |    Tab  Outfit    |    Esc  Exit"),FLinearColor::White,28,45);
         return;
+    }
+    if (const ACamper* Local=Cast<ACamper>(PlayerOwner->GetPawn()))
+    {
+        const auto& Notices=Local->GetSession().Notices;
+        float Y=78.f;
+        for (const auto& Notice: Notices)
+        {
+            const float Alpha=FMath::Clamp(float((Notice.Until-FPlatformTime::Seconds())*2.),0.f,1.f);
+            FLinearColor Color=FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Notice.Slot-1]));
+            Color.A=Alpha;
+            DrawRect(FLinearColor(.02f,.035f,.04f,.92f*Alpha),16,Y,232,30);
+            DrawRect(Color,16,Y,4,30);
+            DrawText(FString::Printf(TEXT("Player %d %s"),Notice.Slot,
+                Notice.bReturned ? TEXT("returned") : TEXT("left")),FLinearColor(1,1,1,Alpha),28,Y+7);
+            Y+=34.f;
+        }
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,232,54);
     DrawText(TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);

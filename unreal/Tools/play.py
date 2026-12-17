@@ -36,27 +36,46 @@ def wait_for(path, process, pattern, timeout=180):
     raise RuntimeError(f'Expected {pattern} in {path}')
 
 
-def run(count, test, reload=False, join=None, outfits=False, rejoin=False):
-    exe = editor()
-    folder = ROOT / 'Saved/Logs' / str(time.time_ns())
+def session_folder(logs, test=None, join=None):
+    if join is not None:
+        # A manual rejoin belongs with the host, even if a newer test ran.
+        for folder in sorted(logs.glob('[0-9]*'), key=lambda p: int(p.name) if p.name.isdecimal() else -1, reverse=True):
+            tag = folder / 'world.txt'
+            if (folder.name.isdecimal() and (folder/'instance-1.log').is_file()
+                    and tag.is_file() and tag.read_bytes()==b'campfire'):
+                return folder
+        raise SystemExit('Start Play-2-Local or Play-4-Local before joining a camp.')
+    folder = logs / str(time.time_ns())
     folder.mkdir(parents=True)
     (folder/'world.txt').write_text(str(test or 'campfire'), encoding='ascii')
+    return folder
+
+
+def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False):
+    exe = editor()
+    folder = session_folder(ROOT/'Saved/Logs', test, join)
     children = []
     port = 17891 if test else 17791
     try:
         print('Session', folder.name, 'world', test or 'campfire', flush=True)
         for slot in ([join] if join else range(1, count + 1)):
             url = '/Engine/Maps/Entry?listen' if slot == 1 else f'127.0.0.1:{port}'
-            log = folder / f'instance-{slot}.log'
+            suffix = f'-rejoin-{time.time_ns()}' if join else ''
+            log = folder / f'instance-{slot}{suffix}.log'
             args = [str(exe), str(PROJECT), url + f'?Slot={slot}', '-game', '-NoLiveCoding',
                     '-NoSplash', '-NoSteam', '-NoSound', '-MULTIHOME=127.0.0.1',
                     '-FORCELOGFLUSH', f'-abslog={log}']
-            if outfits:
+            if outfits and not test:
                 args.append('-CampOutfits')
             if slot == 1:
                 args.append(f'-port={port}')
             if test:
                 args += ['-nullrhi','-unattended','-NoZenAutoLaunch','-DDC=CampTest','-DDC-ForceMemoryCache',f'-CampTest={test}',f'-CampPeers={count}']
+                if capture and slot==1:
+                    args.remove('-nullrhi')
+                    args += ['-windowed','-ResX=1100','-ResY=620','-CampNoticeProof','-ExecCmds=t.MaxFPS 30']
+                    if outfits:
+                        args.append('-CampOutfits')
                 if reload:
                     args.append('-CampReload')
             else:
@@ -94,20 +113,39 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=False):
             if any(abs(a-b)>5 for a,b in zip((-100*z,100*x,100*y),locations[0])):
                 raise RuntimeError('Saved pose does not match the host')
             if rejoin and not reload:
-                _, _, guest = children[1]
+                survivors = [row for row in children if row[0] != rejoin]
+                for owner,log,proc in children:
+                    wait_for(log,proc,rf'CAMP_STATS owner={owner} role=\w+ peers=\d+ slots=0x[0-9a-f]+ fps=\d+\.\d ping_ms=\d+\.\d',30)
+                print(f'PASS performance samples in all {count} logs',flush=True)
+                _, _, guest = children[rejoin-1]
                 guest.terminate()
                 guest.wait(timeout=30)
                 _, host_log, host = children[0]
-                wait_for(host_log,host,'Camp player_left slot=2')
-                again = folder / 'instance-2-rejoin.log'
+                wait_for(host_log,host,f'Camp player_left slot={rejoin}')
+                for owner,log,proc in survivors:
+                    wait_for(log,proc,f'CAMP_NOTICE owner={owner} slot={rejoin} state=left peers={count-1}',30)
+                print(f'PASS {count-1} peers noticed Player {rejoin} left',flush=True)
+                again = folder / f'instance-{rejoin}-rejoin.log'
                 args = [arg for arg in guest.args if not arg.startswith('-abslog=')]
                 guest = subprocess.Popen([*args,'-CampReload',f'-abslog={again}'],cwd=ROOT)
-                children.append((2,again,guest))
-                report = wait_for(again,guest,rf'CAMP_PASS owner=2 peers={count} reload=1')
+                children.append((rejoin,again,guest))
+                report = wait_for(again,guest,rf'CAMP_PASS owner={rejoin} peers={count} reload=1')
                 pos = re.search(r'CAMP_PASS .*?second=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)',report)
                 if not pos or any(abs(float(a)-b)>5 for a,b in zip(pos.groups(),locations[0])):
-                    raise RuntimeError('Rejoining guest lost its position')
-                print('PASS guest reconnected to the same host', pos.groups(),flush=True)
+                    raise RuntimeError('Rejoining client disagrees with the host about Player 2')
+                for owner,log,proc in survivors:
+                    notes = wait_for(log,proc,f'CAMP_NOTICE owner={owner} slot={rejoin} state=returned peers={count}',30)
+                    changes = re.findall(rf'CAMP_NOTICE owner={owner} slot={rejoin} state=(\w+)',notes)
+                    if changes != ['left','returned']:
+                        raise RuntimeError(f'Unexpected roster changes on {owner}: {changes}')
+                print(f'PASS {count-1} peers noticed Player {rejoin} returned once',flush=True)
+                history = [json.loads(line) for line in (world/'events.jsonl').read_bytes().splitlines()]
+                moves = [e for e in history if e['actor']==f'local-{rejoin}' and e['verb'] in ('player_joined','player_left')]
+                if [e['verb'] for e in moves]!=['player_joined','player_left','player_joined']:
+                    raise RuntimeError('Unexpected join/leave history')
+                if any(abs(a-b)>.05 for a,b in zip(moves[1]['pos'],moves[2]['pos'])):
+                    raise RuntimeError('Reconnect moved the departing player')
+                print(f'PASS Player {rejoin} reconnected at the saved position', flush=True)
             return [x,y,z]
     finally:
         if test:
@@ -123,16 +161,23 @@ if __name__ == '__main__':
     parser.add_argument('--test', action='store_true')
     parser.add_argument('--join', type=int, choices=range(2,9))
     parser.add_argument('--outfits', action='store_true')
-    parser.add_argument('--rejoin', action='store_true')
+    parser.add_argument('--rejoin', type=int, nargs='?', const=2, choices=range(2,9))
+    parser.add_argument('--capture', action='store_true', help='Render the host for the reconnect test')
     parser.add_argument('--backup', action='store_true')
     opts = parser.parse_args()
     if (opts.rejoin or opts.backup) and not opts.test:
         parser.error('--rejoin and --backup require --test')
+    if opts.join and opts.test:
+        parser.error('--join is only for a running play session')
+    if opts.rejoin and opts.rejoin > opts.count:
+        parser.error('The rejoining player must be in the session')
+    if opts.capture and not opts.rejoin:
+        parser.error('--capture requires --rejoin')
     if opts.test:
         key = int(time.time())
         tests = ROOT / 'Saved/Tests'
         (tests / str(key)).mkdir(parents=True, exist_ok=False)
-        first = run(opts.count, key, rejoin=opts.rejoin)
+        first = run(opts.count, key, rejoin=opts.rejoin, capture=opts.capture, outfits=opts.outfits)
         second = run(opts.count, key, True)
         if any(abs(a-b) > .05 for a,b in zip(first,second)):
             raise SystemExit('Reload drift exceeded 5 cm')

@@ -13,7 +13,7 @@ def collect():
                 and any(p.glob('instance-*.log'))]
     if not sessions:
         raise SystemExit('No local Campfire session recorded yet.')
-    session = max(sessions, key=lambda p: int(p.name))
+    session = max(sessions, key=lambda p: max(log.stat().st_mtime_ns for log in p.glob('instance-*.log')))
     files = list(session.glob('instance-*.log'))
     tag = session / 'world.txt'
     world = tag.read_text(encoding='ascii') if tag.exists() else ''
