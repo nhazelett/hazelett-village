@@ -75,6 +75,11 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
 {
     Super::InitGame(Map,Options,Error);
     if (!Error.IsEmpty()) return;
+    bTitle=!UGameplayStatics::HasOption(Options,TEXT("listen")) &&
+        !UGameplayStatics::HasOption(Options,TEXT("Slot")) &&
+        (UGameplayStatics::HasOption(Options,TEXT("Menu")) ||
+         !FParse::Param(FCommandLine::Get(),TEXT("CampOutfits")));
+    if (bTitle) return; // Browsing and failed connections never open the host's save.
     Dir=FPaths::ProjectSavedDir()/TEXT("Worlds/campfire");
     FString RunID;
     if (FParse::Value(FCommandLine::Get(),TEXT("CampTest="),RunID) && RunID.IsNumeric() && RunID.Len()<=16)
@@ -82,6 +87,14 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     auto& FS=IFileManager::Get();
     const FString File=Dir/TEXT("world.json");
     if (!FS.MakeDirectory(*Dir,true)) { Error=TEXT("Cannot create camp save folder"); return; }
+    // Hold an exclusive handle through shutdown, including the last save.
+    WorldLock.Reset(FS.CreateFileWriter(*(Dir/TEXT("host.lock")),FILEWRITE_Silent));
+    if (!WorldLock)
+    {
+        bTitle=true;
+        GetGameInstance<UCampInstance>()->Message=TEXT("Camp is busy. Try Join on this PC.");
+        return;
+    }
     bPrimaryValid=Load(File);
     if (bPrimaryValid || (!bNewerSave && Load(File+TEXT(".bak"))))
     {
@@ -119,6 +132,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
 }
 FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal)
 {
+    if (bTitle) return Super::InitNewPlayer(PC,Id,Options,Portal);
     if (!bReady) return TEXT("World unavailable");
     const FString Requested=UGameplayStatics::ParseOption(Options,TEXT("Slot"));
     int32 Slot=0;
@@ -128,6 +142,26 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
         Slot=FCString::Atoi(*Requested);
         if (!CampRules::ValidSlot(Slot)) return TEXT("Invalid local slot");
     }
+    const FString Name=UGameplayStatics::ParseOption(Options,TEXT("Camper"));
+    if (!Name.IsEmpty())
+    {
+        if (Name.Len()>16) return TEXT("Name too long");
+        for (TCHAR Ch:Name)
+            if (!FChar::IsAlnum(Ch) && Ch!='-' && Ch!='_') return TEXT("Invalid name");
+        // A returning guest can reclaim a saved seat even if the join order changes.
+        if (!Slot)
+            for (int32 S=2; S<=CampRules::Capacity; ++S)
+            {
+                const Object* Row=nullptr;
+                FString Prior;
+                if (Players->TryGetObjectField(Key(S),Row) && (*Row)->TryGetStringField(TEXT("name"),Prior)
+                    && Prior.Equals(Name,ESearchCase::IgnoreCase))
+                {
+                    Slot=S;
+                    break;
+                }
+            }
+    }
     Slot=CampRules::Allocate(Slot,[this](int32 S){return Slots.FindKey(S)!=nullptr;});
     if (!Slot) return TEXT("Local slot unavailable");
     FString Error=Super::InitNewPlayer(PC,Id,Options,Portal);
@@ -136,6 +170,7 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
     FString Label=FString::Printf(TEXT("Player %d"),Slot);
     const Object* Old=nullptr;
     if (Players->TryGetObjectField(Key(Slot),Old)) (*Old)->TryGetStringField(TEXT("name"),Label);
+    if (!Name.IsEmpty()) Label=Name;
     ChangeName(PC,Label,false);
     return FString();
 }
@@ -222,6 +257,7 @@ void ACampMode::Save(const FString& Reason)
 void ACampMode::StartPlay()
 {
     Super::StartPlay();
+    if (!bReady) return;
     GetWorldTimerManager().SetTimer(SaveTimer,this,&ACampMode::AutoSave,60.f,true);
 }
 void ACampMode::AutoSave() { Save(TEXT("timer")); }
@@ -240,5 +276,6 @@ void ACampMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     Save(TEXT("shutdown"));
     bReady=false;
+    WorldLock.Reset();
     Super::EndPlay(Reason);
 }

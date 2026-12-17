@@ -7,7 +7,8 @@ import re
 import subprocess
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get('CAMP_PACKAGE', Path(__file__).resolve().parents[1]))
+BINARY = ROOT / 'Binaries/Win64/Village.exe'
 PROJECT = ROOT / 'Village.uproject'
 
 
@@ -19,6 +20,14 @@ def editor():
         if exe.is_file():
             return exe
     raise SystemExit('Set UE_59 to your Unreal Engine 5.9 installation folder.')
+
+
+def launch_prefix():
+    if not PROJECT.exists() or 'CAMP_PACKAGE' in os.environ:
+        if not BINARY.is_file():
+            raise SystemExit('Missing Binaries/Win64/Village.exe')
+        return [str(BINARY)]
+    return [str(editor()), str(PROJECT)]
 
 
 def wait_for(path, process, pattern, timeout=180):
@@ -52,7 +61,7 @@ def session_folder(logs, test=None, join=None):
 
 
 def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False):
-    exe = editor()
+    command = launch_prefix()
     folder = session_folder(ROOT/'Saved/Logs', test, join)
     children = []
     port = 17891 if test else 17791
@@ -62,7 +71,7 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             url = '/Engine/Maps/Entry?listen' if slot == 1 else f'127.0.0.1:{port}'
             suffix = f'-rejoin-{time.time_ns()}' if join else ''
             log = folder / f'instance-{slot}{suffix}.log'
-            args = [str(exe), str(PROJECT), url + f'?Slot={slot}', '-game', '-NoLiveCoding',
+            args = [*command, url + f'?Slot={slot}', '-game', '-NoLiveCoding',
                     '-NoSplash', '-NoSteam', '-NoSound', '-MULTIHOME=127.0.0.1',
                     '-FORCELOGFLUSH', f'-abslog={log}']
             if outfits and not test:
