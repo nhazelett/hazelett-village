@@ -6,7 +6,20 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/HUD.h"
 #include "Dom/JsonObject.h"
+#include "Engine/GameInstance.h"
 #include "Camp.generated.h"
+
+UCLASS()
+class UCampInstance : public UGameInstance
+{
+    GENERATED_BODY()
+public:
+    virtual void Init() override;
+    virtual void Shutdown() override;
+    FString Nickname, Message;
+    bool bJoining=false;
+    bool bProofStarted=false;
+};
 
 UCLASS()
 class ACampState : public AGameStateBase
@@ -22,6 +35,19 @@ class ACampHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    void TogglePause();
+private:
+    TSharedPtr<class SWidget> Panel;
+    TSharedPtr<class SEditableTextBox> NameField;
+    TSharedPtr<class STextBlock> StatusLine;
+    void ShowPanel(bool bTitle);
+    void HidePanel();
+    FReply StartCamp(bool bHost);
+    FReply ReturnHome();
+    FReply Resume();
+    FReply Quit();
 };
 
 UCLASS()
@@ -48,7 +74,7 @@ private:
     void BeginRun();
     void EndRun(); void Forward(float Value);
     void Right(float Value);
-    void Leave();
+    friend class ACampHUD;
 };
 UCLASS()
 class ACampMode : public AGameModeBase
@@ -56,6 +82,7 @@ class ACampMode : public AGameModeBase
     GENERATED_BODY()
 public:
     ACampMode();
+    bool bTitle=false;
     virtual void InitGame(const FString& Map, const FString& Options, FString& Error) override;
     virtual FString InitNewPlayer(APlayerController* PC, const FUniqueNetIdRepl& Id,
         const FString& Options, const FString& Portal) override;
@@ -74,6 +101,7 @@ private:
     void Capture(AController* PC, int32 Slot);
     void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""));
     bool Load(const FString& Path);
+    TUniquePtr<FArchive> WorldLock;
     bool bReady = false;
     bool bNewerSave = false;
     bool bPrimaryValid = false;

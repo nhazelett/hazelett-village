@@ -232,7 +232,7 @@ void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TrackPeers();
-    if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && PC->WasInputKeyJustPressed(EKeys::V))
+    if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && !PC->bShowMouseCursor && PC->WasInputKeyJustPressed(EKeys::V))
         Camp::Orbit(this);
     if (GetNetMode()==NM_Standalone && IsLocallyControlled() && GetMesh()->GetSkeletalMeshAsset())
         if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->WasInputKeyJustPressed(EKeys::Tab))
@@ -286,23 +286,16 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("Run",IE_Released,this,&ACamper::EndRun);
     Input->BindAction("Jump",IE_Pressed,this,&ACharacter::Jump);
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
-    Input->BindAction("Leave",IE_Pressed,this,&ACamper::Leave);
 }
 void ACamper::Forward(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V); }
 void ACamper::Right(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V); }
 void ACamper::BeginRun() { GetCharacterMovement()->MaxWalkSpeed=CampRules::SprintCm; ServerRun(true); }
 void ACamper::EndRun() { GetCharacterMovement()->MaxWalkSpeed=CampRules::WalkCm; ServerRun(false); }
 void ACamper::ServerRun_Implementation(bool bRun) { GetCharacterMovement()->MaxWalkSpeed=bRun ? CampRules::SprintCm : CampRules::WalkCm; }
-void ACamper::Leave()
-{
-    if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Save(TEXT("quit"));
-    if (auto* PC=Cast<APlayerController>(GetController())) PC->ConsoleCommand(TEXT("quit"));
-}
-
 void ACampHUD::DrawHUD()
 {
     Super::DrawHUD();
-    if (!Canvas || !PlayerOwner) return;
+    if (!Canvas || !PlayerOwner || Panel || !PlayerOwner->GetPawn()) return;
     int Count=0;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {
@@ -343,7 +336,7 @@ void ACampHUD::DrawHUD()
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,232,54);
     DrawText(TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
-    DrawText(FString::Printf(TEXT("%s    %d / 8   |   V view   |   Esc exit"),
+    DrawText(FString::Printf(TEXT("%s    %d / 8   |   V view   |   Esc menu"),
         GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count),FLinearColor::White,28,45);
 }
 
