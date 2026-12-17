@@ -2,6 +2,19 @@
 
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
+## Play locally on Windows
+
+Build the VillageEditor Win64 Development target with Unreal Engine 5.9 and the components in `.vsconfig`. Set UE_59 to the engine installation folder if using a custom location. This development build uses UnrealEditor in game mode. A packaged build is still pending.
+
+- Open Play-2-Local.cmd or Play-4-Local.cmd to start a loopback host and guests. Each process has its own window and log. Close guests before closing the host. Join-Local.cmd requests slot 3 on a running local host.
+- Use WASD to walk, Shift to run, Space to jump, the mouse to orbit, V to change camera distance and Esc to leave.
+- The public project uses placeholder models. A developer with the private Hillstead assets can use `-CampOutfits` in game mode or `--outfits` with Tools/play.py. In solo play Tab switches dressed models locally. Each mesh loops a preview clip independent of movement. The character creator and cloth simulation are outside this test.
+- Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Inspect logs for personal information before sharing.
+
+## Unreal network verification
+
+After building, run `python -B Tools/play.py 4 --test --rejoin --backup` and `python -B Tools/play.py 8 --test` separately. These tests create isolated local worlds under Saved/Tests. The host and guests must see the roster and agree on guest 2's movement within 5 cm. The test closes the processes, reopens the world and compares positions. The optional rejoin test restarts a guest on the same host. The backup test uses an independent damaged save fixture. No Steam or internet sessions are exercised.
+
 ## Verification
 
 Run these from this folder with Python 3.11 or newer and a C++20 compiler.
