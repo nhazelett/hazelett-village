@@ -38,7 +38,9 @@ With CAMP_PACKAGE set to the absolute Windows/Village folder of a private Develo
 
 For standalone `-FitReview` tests, choose `-FitLight=1` for neutral, 2 for dusk or 3 for warm light, with `-FitView=1` through 5 for full length through boots. Inspection keeps full detail. In a separate run use `-FitBudget=1` or `-FitBudget=8` with a fixed resolution. Each of 18 scenes samples 120 frames after warm-up, then saves a screenshot. Compare FIT_BUDGET timings, whole-frame draw calls and primitives at the same resolution and settings. Scenes 0–8 use daylight and 9–17 use dusk. Each group of three repeats Wagon, Riverstone and mixed sets at 3.10, 4.35 and 11.75 m in turn. The extra seven figures are stationary previews. Use the network test to verify real connections.
 
-The private standalone review can try a locally installed alternative upper garment with `-FitStudy=1` through 9. It cannot add a network choice. Keep study assets outside the family build and source control.
+In a private standalone Development build, add `-FitStudy=1` through 9 to the isolated `-FitReview` command above. Add `-FitManual` to move, jump and change clothes with the normal controls instead of running the automatic camera. Omit fixed time stepping for manual play. Always supply a fresh numeric `-CampTest` ID. Restart with the same ID to check persistence.
+
+A study can supply a local top for a two-piece outfit or a complete Riverstone model with its removable handkerchief. Both handkerchief settings reuse one study per character. Wagon Arrival and missing studies use their regular models. Only the existing outfit IDs reach the save and event log. Network games and Shipping builds never select studies. Keep study assets outside the family build and source control.
 
 The host's wardrobe choices and save format are unchanged. In the local wardrobe, L toggles a camera light on the two garment layers. Moving the lens scales its output. Leaving the view restores the original light channels. The network driver also checks that each rendering seat can inspect and leave without a remote light.
 
