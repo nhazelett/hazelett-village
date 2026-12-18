@@ -138,7 +138,8 @@ void ACamper::BeginPlay()
     if (ACampMode::TestWorld(TestId))
     {
         FParse::Value(FCommandLine::Get(),TEXT("CampPeers="),Session.Expected);
-        if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview")))
+        if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview"))
+            && !FParse::Param(FCommandLine::Get(),TEXT("FitManual")))
             ReviewFrame=0;
     }
 #endif

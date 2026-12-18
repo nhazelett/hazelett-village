@@ -12,6 +12,19 @@ int main()
     {
         const Look Id=static_cast<Look>(Index);
         assert(Valid(Id)==(Id>=1 && Id<=22));
+        assert(StudyCode(Id,0)==0 && StudyCode(Id,10)==0 && StudyCode(Id,-1)==0);
+        for (int Trial=1; Trial<=9; ++Trial)
+        {
+            const int Code=StudyCode(Id,Trial);
+            if (!Valid(Id) || PairNumber(Id)==1) assert(Code==0);
+            else
+            {
+                assert(Code/100==PairNumber(Id) && Code%10==Trial);
+                assert(Code/10%10==int(!IsPortrait(Id)));
+                assert(Code==StudyCode(Pocket(Id),Trial));
+                assert(Code!=StudyCode(Character(Id),Trial));
+            }
+        }
         if (!Valid(Id)) continue;
         assert(Character(Character(Id))==Id);
         assert(Pocket(Pocket(Id))==Id);

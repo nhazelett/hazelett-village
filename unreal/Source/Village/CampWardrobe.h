@@ -47,6 +47,15 @@ namespace CampWardrobe
         const int Index=(Id-FirstFitting)/2;
         return Index<6 ? Index+2 : Index+3;
     }
+    // Development review only. A local study is never a replicated or saved ID.
+    // Keep the default linen look available as a reference during a fitting.
+    constexpr int StudyCode(Look Id, int Trial)
+    {
+        const int Number=PairNumber(Id);
+        if (Number<2 || Trial<1 || Trial>9) return 0;
+        return 100*Number + (IsPortrait(Id) ? 0 : 10) + Trial;
+    }
+
     // The host commits at most one change per interval. A quick succession
     // of keys replaces the pending choice, including a return to the same set.
     struct Selection

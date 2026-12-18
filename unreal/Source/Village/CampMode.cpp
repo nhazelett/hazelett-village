@@ -109,7 +109,9 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     if (TestWorld(RunID))
         Dir=FPaths::ProjectSavedDir()/TEXT("Tests")/RunID;
     else if (FCString::Strifind(FCommandLine::Get(),TEXT("CampTest=")) ||
-             FParse::Param(FCommandLine::Get(),TEXT("FitReview")))
+             FParse::Param(FCommandLine::Get(),TEXT("FitReview")) ||
+             FParse::Param(FCommandLine::Get(),TEXT("FitManual")) ||
+             FCString::Strifind(FCommandLine::Get(),TEXT("FitStudy=")))
     {
         Error=TEXT("An isolated test world needs a 1-16 digit ID");
         return;

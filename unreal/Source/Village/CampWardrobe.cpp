@@ -128,16 +128,17 @@ void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
 #if !UE_BUILD_SHIPPING
     // Private trials can add animated folds to a verified body rig.
     // The public choice list stays unchanged.
-    int32 Trial=0;
-    FString WorldId;
-    if (Separate && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview"))
-        && FParse::Value(FCommandLine::Get(),TEXT("FitStudy="),Trial) && Trial>=1 && Trial<=9
+    FString Trial,WorldId;
+    if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview"))
+        && FParse::Value(FCommandLine::Get(),TEXT("FitStudy="),Trial) && Trial.Len()==1
         && ACampMode::TestWorld(WorldId))
     {
-        const FString Part=FString::Printf(TEXT("Trial%02d%d%d"),CampWardrobe::PairNumber(Choice),
-            int(!CampWardrobe::IsPortrait(Choice)),Trial);
-        const FString Candidate=TEXT("/Game/Atelier/")+Part+TEXT("/")+Part;
-        if (FPackageName::DoesPackageExist(Candidate)) SurfacePath=Candidate;
+        if (const int32 Code=CampWardrobe::StudyCode(Choice,Trial[0]-'0'))
+        {
+            const FString Part=FString::Printf(TEXT("Trial%04d"),Code);
+            const FString Candidate=TEXT("/Game/Atelier/")+Part+TEXT("/")+Part;
+            if (FPackageName::DoesPackageExist(Candidate)) SurfacePath=Candidate;
+        }
     }
 #endif
     FString AnimationPath=Path+TEXT("_Anim");
