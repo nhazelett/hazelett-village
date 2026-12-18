@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "CampJournal.h"
 #include "CampRules.h"
 #include "CampWardrobe.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -91,7 +92,7 @@ void ACamper::OnRep_Slot()
     {
         Camp::Tint(Body, CampRules::Colors[Slot-1]);
         OnRep_Look();
-        UE_LOG(LogTemp, Display, TEXT("Camp avatar slot=%d %s"), Slot, *GetActorLocation().ToString());
+        CAMP_LOG(Display, TEXT("Camp avatar slot=%d %s"), Slot, *GetActorLocation().ToString());
     }
 }
 
@@ -158,7 +159,7 @@ void ACamper::TrackPeers()
             const bool bBack=(Delta.Returned&Bit)!=0;
             Session.Notices.RemoveAll([Id](const FCampSession::FNotice& Item){return Item.Slot==Id;});
             Session.Notices.Add(FCampSession::FNotice{Id,bBack,Now+5.0});
-            UE_LOG(LogTemp,Display,TEXT("CAMP_NOTICE owner=%d slot=%d state=%s peers=%d"),
+            CAMP_LOG(Display,TEXT("CAMP_NOTICE owner=%d slot=%d state=%s peers=%d"),
                 Slot,Id,bBack?TEXT("returned"):TEXT("left"),Count);
 #if !UE_BUILD_SHIPPING
             if (Session.Expected && FParse::Param(FCommandLine::Get(),TEXT("CampNoticeProof")))
@@ -170,7 +171,7 @@ void ACamper::TrackPeers()
     if (Duration>=10.)
     {
         const APlayerState* State=GetPlayerState();
-        UE_LOG(LogTemp,Display,TEXT("CAMP_STATS owner=%d role=%s peers=%d slots=0x%02x fps=%.1f ping_ms=%.1f"),
+        CAMP_LOG(Display,TEXT("CAMP_STATS owner=%d role=%s peers=%d slots=0x%02x fps=%.1f ping_ms=%.1f"),
             Slot,GetNetMode()==NM_Client?TEXT("guest"):(GetNetMode()==NM_Standalone?TEXT("solo"):TEXT("host")),
             Count,Present,Session.Frames/Duration,State?State->GetPingInMilliseconds():0.f);
         Session.Frames=0;
@@ -217,14 +218,14 @@ void ACamper::Tick(float DeltaSeconds)
         if (Distance<350 && Distance>63 && FMath::Abs(Second->GetActorLocation().Z-92)<8)
         {
             if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Save(TEXT("test"));
-            UE_LOG(LogTemp,Display,TEXT("CAMP_PASS owner=%d peers=%d reload=%d second=%s"),Slot,Session.Expected,int(bReload),*Second->GetActorLocation().ToString());
+            CAMP_LOG(Display,TEXT("CAMP_PASS owner=%d peers=%d reload=%d second=%s"),Slot,Session.Expected,int(bReload),*Second->GetActorLocation().ToString());
             if (FParse::Param(FCommandLine::Get(),TEXT("WardrobeProof")))
             {
                 FString Looks;
                 for (int32 Id=1; Id<=Session.Expected; ++Id)
                     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
                         if (It->Slot==Id) Looks.AppendInt(It->LookId);
-                UE_LOG(LogTemp,Display,TEXT("WARDROBE_SYNC owner=%d ids=%s"),Slot,*Looks);
+                CAMP_LOG(Display,TEXT("WARDROBE_SYNC owner=%d ids=%s"),Slot,*Looks);
             }
             Session.bChecked=true;
             if (FParse::Param(FCommandLine::Get(),TEXT("CampTimed")))
@@ -237,7 +238,7 @@ void ACamper::Tick(float DeltaSeconds)
         }
         else if (Session.Elapsed>15.f)
         {
-            UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL second=%s"),*Second->GetActorLocation().ToString());
+            CAMP_LOG(Error,TEXT("CAMP_FAIL second=%s"),*Second->GetActorLocation().ToString());
             Session.bChecked=true;
         }
     }
@@ -412,5 +413,5 @@ void ACampState::BeginPlay()
     Fire->SetIntensity(3850);
     Fire->SetAttenuationRadius(830);
     Fire->RegisterComponent();
-    UE_LOG(LogTemp,Display,TEXT("Camp clearing ready"));
+    CAMP_LOG(Display,TEXT("Camp clearing ready"));
 }

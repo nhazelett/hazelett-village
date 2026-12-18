@@ -19,6 +19,7 @@ public:
     FString Nickname, Message;
     bool bJoining=false;
     bool bProofStarted=false;
+    bool bUsedLocalSeat=false;
 };
 
 UCLASS()
@@ -45,6 +46,7 @@ private:
     void ShowPanel(bool bTitle);
     void HidePanel();
     FReply StartCamp(bool bHost);
+    FReply OpenLocal(bool bHost,int32 Seat);
     FReply ReturnHome();
     FReply Resume();
     FReply Quit();

@@ -1,5 +1,6 @@
 #include "CampWardrobe.h"
 #include "Camp.h"
+#include "CampJournal.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "CampAnimation.h"
@@ -26,7 +27,7 @@ FString ModelPath(Look Id)
 void ACamper::OnRep_Look()
 {
     if (!CampRules::ValidSlot(Slot) || !CampWardrobe::Valid(LookId)) return;
-    UE_LOG(LogTemp,Display,TEXT("CAMP_LOOK slot=%d look=%d"),Slot,int32(LookId));
+    CAMP_LOG(Display,TEXT("CAMP_LOOK slot=%d look=%d"),Slot,int32(LookId));
     if (!FApp::CanEverRender() || FParse::Param(FCommandLine::Get(),TEXT("CampBlocks"))) return;
 
     // A public checkout contains only the color-coded stand-ins. Never accept
@@ -65,7 +66,7 @@ void ACamper::OnRep_Look()
                     if (PocketSection!=INDEX_NONE && !CampWardrobe::Kerchief(LookId))
                         Visual->ShowMaterialSection(PocketSection,PocketSection,false,Level);
                 }
-                UE_LOG(LogTemp,Display,TEXT("CAMP_DRESSED slot=%d look=%d model=%s pocket=%d show=%d"),
+                CAMP_LOG(Display,TEXT("CAMP_DRESSED slot=%d look=%d model=%s pocket=%d show=%d"),
                     Slot,int32(LookId),*Model->GetName(),PocketSection,int32(CampWardrobe::Kerchief(LookId)));
             }
         }

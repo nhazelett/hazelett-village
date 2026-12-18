@@ -9,6 +9,7 @@ import time
 
 ROOT = Path(os.environ.get('CAMP_PACKAGE', Path(__file__).resolve().parents[1]))
 BINARY = ROOT / 'Binaries/Win64/Village.exe'
+SHIPPING = ROOT / 'Binaries/Win64/Village-Win64-Shipping.exe'
 PROJECT = ROOT / 'Village.uproject'
 
 
@@ -24,6 +25,8 @@ def editor():
 
 def launch_prefix():
     if not PROJECT.exists() or 'CAMP_PACKAGE' in os.environ:
+        if SHIPPING.is_file() and not BINARY.is_file():
+            return [str(SHIPPING)]
         if not BINARY.is_file():
             raise SystemExit('Missing Binaries/Win64/Village.exe')
         return [str(BINARY)]
@@ -79,6 +82,9 @@ def check_wardrobe(save, events, count, backup=False):
 
 def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False):
     command = launch_prefix()
+    shipping = Path(command[0]) == SHIPPING
+    if shipping and test:
+        raise SystemExit('Use a Development build for scripted movement and clothing tests.')
     folder = session_folder(ROOT/'Saved/Logs', test, join)
     children = []
     port = 17891 if test else 17791
@@ -91,7 +97,12 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             args = [*command, url + f'?Slot={slot}', '-game', '-NoLiveCoding',
                     '-NoSplash', '-NoSteam', '-NoSound', '-MULTIHOME=127.0.0.1',
                     '-FORCELOGFLUSH', f'-abslog={log}']
-            if outfits and not test:
+            if shipping:
+                args = [*command, '-NoSteam', '-NoMessaging', '-NoSplash', '-MULTIHOME=127.0.0.1',
+                        f'-UserDir={ROOT}', f'-CampSession={folder.name}', f'-CampSeat={slot}']
+                if suffix:
+                    args.append(f'-CampReturn={suffix.split("-")[-1]}')
+            if outfits and not test and not shipping:
                 args.append('-CampOutfits')
             if slot == 1:
                 args.append(f'-port={port}')
@@ -114,7 +125,8 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             proc = subprocess.Popen(args, cwd=ROOT)
             children.append((slot,log,proc))
             if slot == 1:
-                wait_for(log,proc,rf'IpNetDriver listening on port {port}\b')
+                ready = 'CAMP_PLAY ready' if shipping else rf'IpNetDriver listening on port {port}\b'
+                wait_for(log, proc, ready)
         if test:
             locations = []
             for slot,log,proc in children:

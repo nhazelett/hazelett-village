@@ -1,4 +1,6 @@
 #include "Camp.h"
+#include "CampJournal.h"
+#include "CampRules.h"
 #include "Camera/CameraActor.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/InputComponent.h"
@@ -45,7 +47,7 @@ void UCampInstance::Init()
         else if (Failure==ENetworkFailure::NetDriverListenFailure) Message=TEXT("A camp is already running. Try Join.");
         else return;
         bJoining=false;
-        UE_LOG(LogTemp,Display,TEXT("CAMP_NETWORK %s"),*Message);
+        CAMP_LOG(Display,TEXT("CAMP_NETWORK %s"),*Message);
     });
 }
 void UCampInstance::Shutdown()
@@ -66,7 +68,18 @@ void ACampHUD::BeginPlay()
         PlayerOwner->bAutoManageActiveCameraTarget=false;
         PlayerOwner->SetViewTarget(Camera);
         ShowPanel(true);
-        UE_LOG(LogTemp,Display,TEXT("CAMP_MENU ready %s"),*Game->Message);
+        CAMP_LOG(Display,TEXT("CAMP_MENU ready %s"),*Game->Message);
+        // Shipping starts at the default map. Request a numbered seat once
+        // through the same local travel path as the menu, never on return.
+        int32 Seat=0;
+        if (!Game->bUsedLocalSeat && FParse::Value(FCommandLine::Get(),TEXT("CampSeat="),Seat)
+            && CampRules::ValidSlot(Seat))
+        {
+            Game->bUsedLocalSeat=true;
+            GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this,[this,Seat](){
+                OpenLocal(Seat==1,Seat);
+            }));
+        }
     }
     else
     {
@@ -75,7 +88,7 @@ void ACampHUD::BeginPlay()
         Game->Message.Reset();
         PlayerOwner->SetInputMode(FInputModeGameOnly());
         PlayerOwner->bShowMouseCursor=false;
-        UE_LOG(LogTemp,Display,TEXT("CAMP_PLAY ready"));
+        CAMP_LOG(Display,TEXT("CAMP_PLAY ready"));
     }
 #if !UE_BUILD_SHIPPING
     // Drive the same actions in isolated test sessions, including real map travel.
@@ -210,7 +223,7 @@ void ACampHUD::TogglePause()
         PlayerOwner->SetIgnoreMoveInput(true);
         PlayerOwner->SetIgnoreLookInput(true);
         ShowPanel(false);
-        UE_LOG(LogTemp,Display,TEXT("CAMP_PAUSE open"));
+        CAMP_LOG(Display,TEXT("CAMP_PAUSE open"));
     }
 }
 FReply ACampHUD::Resume()
@@ -221,13 +234,18 @@ FReply ACampHUD::Resume()
     PlayerOwner->SetIgnoreLookInput(false);
     PlayerOwner->SetInputMode(FInputModeGameOnly());
     PlayerOwner->bShowMouseCursor=false;
-    UE_LOG(LogTemp,Display,TEXT("CAMP_PAUSE resume"));
+    CAMP_LOG(Display,TEXT("CAMP_PAUSE resume"));
     return FReply::Handled();
 }
 FReply ACampHUD::StartCamp(bool bHost)
 {
+    return OpenLocal(bHost,0);
+}
+
+FReply ACampHUD::OpenLocal(bool bHost,int32 Seat)
+{
     auto* Game=GetGameInstance<UCampInstance>();
-    const FString Name=NameField->GetText().ToString().TrimStartAndEnd();
+    const FString Name=Seat ? FString() : NameField->GetText().ToString().TrimStartAndEnd();
     bool Valid=Name.Len()<=16;
     for (TCHAR Ch:Name) Valid &= FChar::IsAlnum(Ch) || Ch=='-' || Ch=='_';
     if (!Valid)
@@ -238,7 +256,8 @@ FReply ACampHUD::StartCamp(bool bHost)
     Game->Nickname=Name;
     Game->bJoining=!bHost;
     Game->Message.Reset();
-    const FString Option=Name.IsEmpty()?FString():TEXT("?Camper=")+Name;
+    const FString Option=Seat>1 ? FString::Printf(TEXT("?Slot=%d"),Seat)
+        : Name.IsEmpty() ? FString() : TEXT("?Camper=")+Name;
     StatusLine->SetText(FText::FromString(bHost?TEXT("Opening camp..."):TEXT("Looking for a host...")));
     if (bHost)
         UGameplayStatics::OpenLevel(this,TEXT("/Engine/Maps/Entry"),true,TEXT("listen?Slot=1")+Option);
