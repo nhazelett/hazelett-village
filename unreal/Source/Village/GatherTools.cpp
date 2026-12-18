@@ -5,7 +5,7 @@
 #include "Engine/World.h"
 #include "Engine/SkeletalMesh.h"
 
-void ACamper::Swing_Implementation(FVector Target,bool Tree,float Scale,double Start)
+void ACamper::Swing_Implementation(FVector Target,bool Tree,float Scale,float Height,double Start)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State) return;
@@ -17,15 +17,42 @@ void ACamper::Swing_Implementation(FVector Target,bool Tree,float Scale,double S
     bAxe=Tree;
     if (!CampScenery::Visible(*this)) return;
     const int32 BodyId=CampWardrobe::IsPortrait(LookId)?0:1;
-    const int32 Size=Tree?(Scale<.93?0:Scale>1.18?2:1):(Scale<.85?0:Scale>1.28?2:1);
-    const int32 Id=BodyId*6+(Tree?0:3)+Size;
-    if (!ToolPoses[Id])
+    // Each calibrated take is a bank of 42-frame swings spaced 2 cm
+    // apart in height. The server picks the same target for every view.
+    const int Bank=BodyId*2+int(!Tree);
+    const int Count=Tree?25:49;
+    const int First=Tree?56:60;
+    constexpr int Frames=42;
+    constexpr double Rate=60.;
+    if (StrokeBank!=Bank)
     {
-        auto Pose=MakeShared<FCampTake>();
-        if (Pose->Read(FString::Printf(TEXT("Stroke%02d"),Id)) && FMath::Abs(Pose->Length()-.68333)<.01)
-            ToolPoses[Id]=Pose;
+        auto Poses=MakeShared<FCampTake>();
+        const FString Name=FString(Tree?TEXT("Chop"):TEXT("Mine"))+FString::FromInt(BodyId);
+        if (Poses->Read(Name) && FMath::Abs((Count*Frames-1)/Rate - Poses->Length())<.0001)
+        {
+            WorkPose=MoveTemp(Poses);
+            StrokeBank=Bank;
+        }
+        else StrokeBank=INDEX_NONE;
     }
-    WorkPose=ToolPoses[Id];
+    StrokeOffset=0;
+    if (StrokeBank!=INDEX_NONE)
+    {
+        const int Clip=FMath::Clamp(FMath::RoundToInt((Height-First)*.5f),0,Count-1);
+        StrokeOffset=Clip*Frames/Rate;
+    }
+    else
+    {
+        const int32 Size=Tree?(Scale<.93?0:Scale>1.18?2:1):(Scale<.85?0:Scale>1.28?2:1);
+        const int32 Id=BodyId*6+(Tree?0:3)+Size;
+        if (!ToolPoses[Id])
+        {
+            auto Pose=MakeShared<FCampTake>();
+            if (Pose->Read(FString::Printf(TEXT("Stroke%02d"),Id)) && FMath::Abs(Pose->Length()-.68333)<.01)
+                ToolPoses[Id]=Pose;
+        }
+        WorkPose=ToolPoses[Id];
+    }
     const TCHAR* Prop=Tree?TEXT("felling_axe"):TEXT("iron_pick");
     if (!Implement)
     {
@@ -64,7 +91,7 @@ void ACamper::AnimateTool(float Dt)
         if (Elapsed<.34) CampScenery::Play(*this,TEXT("swing_1"),GetActorLocation(),.42f,bAxe?.91f:1.04f);
     }
     if (!Implement || !WorkPose) return;
-    StrokeTime=FMath::Min(Elapsed,WorkPose->Length());
+    StrokeTime=FMath::Min(Elapsed,41./60.);
     StrokeAlpha=FMath::SmoothStep(0.,.148,Now-StrokeBegan)*(1.-FMath::SmoothStep(.733,.94,Elapsed));
     auto* Model=GetMesh()->GetSkeletalMeshAsset();
     if (Model && Model->FindMorphTarget(TEXT("CraftGrip")))

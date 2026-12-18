@@ -79,6 +79,22 @@ def play(path,count,phase,frames=None):
             peaks=[max(float(row[n]) for row in rows) for n in (1,2)]
             assert max(peaks)<1 and min(float(row[3]) for row in rows)>.98,peaks
             print('PASS closed grips throughout',len(rows),'samples, max palm offset (cm)',peaks)
+            # Sample the rendered tool, including its actual hand fit. At 30 Hz
+            # the previous evaluated mesh is visible to the next tick's probe.
+            impacts = re.findall(r'GATHER_CONTACT .*?axe=(\d) bank=(-?\d+) at=0\.400 '
+                                 r'target=[.\d]+ range_cm=([.\d-]+) forward_cm=([.\d-]+) '
+                                 r'up_cm=([.\d-]+) lateral_cm=([.\d-]+)', text)
+            assert len(impacts)==8,impacts
+            for tool in ('0','1'):
+                samples=[row for row in impacts if row[0]==tool]
+                assert len(samples)==4,samples
+                for _,bank,stance,forward,height,side in samples:
+                    assert int(bank)>=0 and abs(float(stance))<2.5,samples
+                    if tool=='1':  # edge bites into the near rim, helve to the side
+                        assert 1<float(forward)<8 and abs(float(height))<2 and abs(float(side))<7,samples
+                    else:  # the point enters the top of the stone
+                        assert abs(float(forward))<3 and -4<float(height)<0 and abs(float(side))<2,samples
+            print('PASS eight contacts on the trunk cut and boulder surface')
             print(f'PASS 300 frames and {seconds:.3f} seconds of game audio')
             return
         total = 4 if count==4 else 6

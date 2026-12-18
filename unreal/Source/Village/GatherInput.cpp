@@ -53,15 +53,21 @@ void ACamper::GatherTick(float Dt)
     {
         const FVector Offset=Site.Point-GetActorLocation();
         const double Range=Offset.Size2D();
-        const double Ideal=Site.Tree()?115.+26.*Site.Size:118.+61.*Site.Size;
+        const double Ideal=Site.Contact(I,GetActorLocation()).Stance;
         const double Gap=Range-Ideal;
         // Step to the working side of the target, without teleporting through
         // another camper or locking the player in a blocked approach.
         ApproachTime+=Dt;
-        if (FMath::Abs(Gap)>10. && ApproachTime<.74)
+        if (FMath::Abs(Gap)>1.35 && ApproachTime<1.1)
         {
-            const float Drive=FMath::Clamp(float(Gap*.019),-.46f,.64f);
+            const float Limit=FMath::Max(1.f,GetCharacterMovement()->MaxWalkSpeed);
+            const float Drive=FMath::Clamp(float(Gap*10.)/Limit,-.65f,.84f);
             AddMovementInput(Offset.GetSafeNormal2D(),Drive);
+            return;
+        }
+        if (FMath::Abs(Gap)>12.)
+        {
+            Locked.Reset();
             return;
         }
     }
