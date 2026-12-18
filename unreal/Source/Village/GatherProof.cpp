@@ -59,6 +59,19 @@ void ACamper::GatherProof(float Dt)
                 const auto Point=Implement->GetRelativeTransform().InverseTransformPosition(Transforms[Index].TransformPosition(Local));
                 return FMath::Sqrt(Point.Y*Point.Y+Point.Z*Point.Z);
             };
+            if (StrokeTime>=.29 && StrokeTime<=.46)
+            {
+                const int SiteIndex=bAxe?Tree:Rock;
+                const auto& Site=F.Sites[SiteIndex];
+                const auto Patch=Site.Contact(SiteIndex,GetActorLocation());
+                const auto Approach=(Site.Point-GetActorLocation()).GetSafeNormal2D();
+                const FVector Face=Site.Point+FVector(0,0,Patch.Height)-Approach*Patch.Radius;
+                const FVector Edge=bAxe?FVector(94.4,0,18.7):FVector(88.08,0,-33.87);
+                const FVector Error=Implement->GetComponentTransform().TransformPosition(Edge)-Face;
+                UE_LOG(LogTemp,Display,TEXT("GATHER_CONTACT look=%d axe=%d bank=%d at=%.3f target=%.2f range_cm=%.2f forward_cm=%.2f up_cm=%.2f lateral_cm=%.2f"),
+                    LookId,int(bAxe),StrokeBank,StrokeTime,Patch.Height,FVector::Dist2D(Site.Point,GetActorLocation())-Patch.Stance,
+                    FVector::DotProduct(Approach,Error),Error.Z,FVector::CrossProduct(Approach,Error).Z);
+            }
             UE_LOG(LogTemp,Display,TEXT("GATHER_GRIP look=%d axe=%d at=%.3f left_cm=%.3f right_cm=%.3f flex=%.2f"),
                 LookId,int(bAxe),StrokeTime,Offset(TEXT("HandL"),1),Offset(TEXT("HandR"),-1),GetMesh()->GetMorphTarget(TEXT("CraftGrip")));
         }

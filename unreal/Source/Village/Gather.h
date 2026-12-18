@@ -5,6 +5,13 @@
 #include "CampRules.h"
 #include "Gather.generated.h"
 
+struct FWorkContact
+{
+    double Radius;
+    double Height;
+    double Stance;
+};
+
 USTRUCT()
 struct FGatherSite
 {
@@ -26,6 +33,10 @@ struct FGatherSite
     bool Loose() const { return Kind==TEXT("fallen_stick") || Kind==TEXT("loose_stone"); }
     bool Wood() const { return Tree() || Kind==TEXT("fallen_stick"); }
     int32 Strength() const { return Tree()?CampRules::PineStrength(Size):(Rock()?4:1); }
+    // The largest source boulders would put their top above the camper's
+    // head. Keep both the stone and its blocking volume within working height.
+    float DisplayScale() const { return Rock() && Size>1.f ? 1.f+.32f*(Size-1.f) : Size; }
+    FWorkContact Contact(int32 Index,const FVector& Worker) const;
     bool InReach(FVector P) const
     {
         return (Tree() || Rock() || Loose()) && CampRules::InReach(Damage,FVector::DistSquared(P,Point));

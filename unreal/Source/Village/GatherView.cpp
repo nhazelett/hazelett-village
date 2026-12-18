@@ -55,7 +55,7 @@ const TCHAR* StoneType(int32 I)
 
 void SetupSite(ACampState& State,const FGatherSite& S,int32 I,FTimber& Art)
 {
-    const float K=S.Size;
+    const float K=S.DisplayScale();
     const auto At=S.Point;
     const auto R=FRotator(0,-FMath::RadiansToDegrees(S.Yaw),0);
     if (S.Kind==TEXT("crate"))
@@ -171,7 +171,6 @@ struct FClearingView
             if (Live && !Art.bFalling)
             {
                 auto Scale=Art.Rest.GetScale3D();
-                if (S.Rock()) Scale*=1.-.016*S.Damage;
                 Art.Body->SetWorldTransform(FTransform(Art.Rest.GetRotation(),Art.Rest.GetTranslation(),Scale));
             }
         }
@@ -200,8 +199,8 @@ struct FClearingView
         const auto& S=State.Field.Sites[Index];
         auto& A=Sites[Index];
         const FVector D=(S.Point-Origin).GetSafeNormal2D();
-        const FVector Hit=S.Point+FVector(0,0,S.Loose()?14.:S.Tree()?73.*S.Size:83.*S.Size)
-            -D*(S.Loose()?0.:S.Tree()?27.:58.)*S.Size;
+        const auto Contact=S.Loose()?FWorkContact{0.,14.,0.}:S.Contact(Index,Origin);
+        const FVector Hit=S.Point+FVector(0,0,Contact.Height)-D*Contact.Radius;
         const auto Key=FString::Printf(TEXT("%s_%d"),S.Wood()?TEXT("chop"):TEXT("strike"),Dice.RandRange(1,4));
         Play(State,Key,Hit,S.Loose()?.16f:.72f,S.Loose()?1.52f:Dice.FRandRange(.95,1.04));
         if (S.Loose()) return;
@@ -250,8 +249,8 @@ struct FClearingView
                 if (T>-.08 && T<.95)
                 {
                     const FVector Gap=To-Line*FMath::Max(0.,T);
-                    const double Radius=(S.Tree()?35.:S.Rock()?67.:61.)*S.Size+(A.bObstructing ? 24.:13.);
-                    const double Height=S.Tree() ? (S.Damage<0 ? 73. : 780.)*S.Size : S.Rock() ? 117.*S.Size : 140.;
+                    const double Radius=(S.Tree()?35.:S.Rock()?67.:61.)*S.DisplayScale()+(A.bObstructing ? 24.:13.);
+                    const double Height=S.Tree() ? (S.Damage<0 ? 73. : 780.)*S.Size : S.Rock() ? 117.*S.DisplayScale() : 140.;
                     Cover=Gap.SizeSquared2D()<Radius*Radius && -Gap.Z<Height+24.;
                 }
             }
@@ -264,7 +263,6 @@ struct FClearingView
             double Angle=FMath::Exp(-T*11)*FMath::Sin(29*T)*.054;
             const FVector Pivot=S.Point+FVector(0,0,S.Tree()?73*S.Size:0);
             auto Scale=A.Rest.GetScale3D();
-            if (S.Rock()) Scale*=1.-.016*FMath::Max(S.Damage,0);
             if (A.bFalling)
             {
                 // The butt stays at the hinge. Gravity takes over after the

@@ -193,7 +193,7 @@ struct FCampPose final : FAnimInstanceProxy
         {
             World=Owner->GetMesh()->GetComponentTransform();
             Work=Owner->WorkPose;
-            StrokeTime=Owner->StrokeTime;
+            StrokeTime=Owner->StrokeTime+Owner->StrokeOffset;
             StrokeWeight=Owner->StrokeAlpha;
             const float Phase = FMath::Fmod(Owner->GetGameTimeSinceCreation()+.13f*(Owner->GetUniqueID()%23),3.57f);
             Blink = 1.f-FMath::SmoothStep(.013f,.091f,FMath::Abs(Phase-2.95f));
