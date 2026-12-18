@@ -5,12 +5,18 @@ import shutil
 import sys
 
 
-def opening_lines(source):
-    """Export an editable copy from the actual timed captions."""
-    pattern = r'\{([\d.]+),[\d.]+,ESpeaker::(\w+),TEXT\("(.*?)"\)\}'
+def opening_cues(source):
+    """Read both ends of each cue from the in-game dialogue table."""
+    pattern = r'\{([\d.]+),([\d.]+),ESpeaker::(\w+),TEXT\("(.*?)"\)\}'
     lines = re.findall(pattern, source.read_text(encoding='utf-8-sig'))
     if len(lines)!=41:
         raise ValueError('Check the opening lines before packaging')
+    return [(float(start), float(end), speaker, text) for start, end, speaker, text in lines]
+
+
+def opening_lines(source):
+    """Export an editable copy from the actual timed captions."""
+    lines = opening_cues(source)
     rows = [
         '# HAZELETT VILLAGE     Homecoming',
         '#',
@@ -23,12 +29,12 @@ def opening_lines(source):
     ]
     headings = {1:'Arrival and the duet', 15:'Morning at the wagon',
                 18:'The mayor meets the family', 31:'A place of your own'}
-    for index, (start, speaker, text) in enumerate(lines,1):
+    for index, (start, _, speaker, text) in enumerate(lines,1):
         if index in headings:
             rows.extend(['', '# '+headings[index]])
         if not text or len(text)>112 or '|' in text or '\\' in text:
             raise ValueError(f'Check opening line {index}')
-        minutes,seconds = divmod(int(float(start)),60)
+        minutes,seconds = divmod(int(start),60)
         name = {'Barnaby':'Mayor Hale','Music':'Musicians'}.get(speaker,speaker)
         rows.append(f'{index:02d}  {minutes}:{seconds:02d}  {name:11s} | {text}')
     return '\n'.join(rows)+'\n'

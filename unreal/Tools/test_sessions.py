@@ -17,6 +17,23 @@ class SessionTest(unittest.TestCase):
         self.saved = Path(tmp.name)/"Saved"
         self.logs = self.saved/'Logs'
 
+    def test_opening_pace(self):
+        source = Path(__file__).resolve().parents[1]/'Source/Village/CampDialogue.cpp'
+        cues = prepare_package.opening_cues(source)
+        # Exercise the longer edits without publishing the host's script.
+        lengths = {7: 61, 11: 62, 22: 70, 28: 52, 29: 45, 33: 63, 39: 52, 41: 48}
+        previous = 0.
+        for number, (start, end, _, text) in enumerate(cues, 1):
+            with self.subTest(line=number):
+                self.assertGreaterEqual(start, previous)
+                self.assertGreater(end, start)
+                self.assertLessEqual(max(len(text), lengths.get(number, 0)), 17*(end-start))
+            previous = end
+        self.assertEqual(cues[16][:3], (60.79, 62.06, 'Baxter'))
+        self.assertEqual(cues[32][2], 'Barnaby')
+        self.assertGreaterEqual(cues[32][1]-cues[32][0], 4.)
+        self.assertLessEqual(previous, 126.8)  # The fade back to camp begins here.
+
     def test_family_launcher(self):
         folder = self.saved.parent/'Windows'
         project = folder/'Village'
@@ -32,7 +49,7 @@ class SessionTest(unittest.TestCase):
         pause, = (line for line in lines if line.startswith('29 '))
         self.assertEqual(pause.split('|')[-1].strip(), '[pause]')
         self.assertIn('Mayor Hale', pause)
-        self.assertIn('1:35', pause)
+        self.assertIn('1:32', pause)
         script.write_text('My draft', encoding='utf-8')
         prepare_package.prepare(folder)
         self.assertEqual(script.read_text(encoding='utf-8'), 'My draft')
