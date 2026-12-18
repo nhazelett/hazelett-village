@@ -134,6 +134,7 @@ void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
         DrawRect(Ink,16,72,232,23);
         DrawText(FString::Printf(TEXT("%d exploring Whisperwood"),Count-Together),Gold,28,76);
     }
+    if (Local.Blade.Down() || Local.Blade.Helping) return;
     if (Local.AtMarker())
     {
         const float CX=W*.5f,CY=H-51*Scale;

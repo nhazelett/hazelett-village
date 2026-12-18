@@ -17,7 +17,8 @@ void ACamper::Interact()
 {
     const auto* PC=Cast<APlayerController>(GetController());
     if (!PC || PC->bShowMouseCursor || FitView || Crossing() || InOpening()) return;
-    if (AtMarker())
+    if (bInWood && FindFriend()) { BladeInput(BladeRules::Help); return; }
+    if (AtMarker() && !Blade.Down())
     {
         Locked.Reset();
         ServerTrail(bInWood);
@@ -30,10 +31,12 @@ void ACamper::ServerTrail_Implementation(bool FromWood)
     // An owner can ask to use the marker they see. No destination coordinates,
     // player identity or permission to cross are supplied by the client.
     const FVector P=GetActorLocation();
-    if (!Slot || !GetController() || GetController()->GetPawn()!=this ||
+    if (!Slot || !GetController() || GetController()->GetPawn()!=this || Blade.Down() ||
+        Blade.Attacking() || Blade.Action==BladeRules::Dodge ||
         !TrailRules::MayTravel({P.X,P.Y,P.Z},bInWood,FromWood,Crossing(),InOpening(),
             GetCharacterMovement()->IsMovingOnGround())) return;
     bCrossing=true;
+    LeaveFight();
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->DisableMovement();
     ClientTrailStart(!bInWood);
@@ -70,6 +73,7 @@ void ACamper::CrossTrail()
                 { Free=false; break; }
         if (!Free || !TeleportTo(Point,Facing)) continue;
         bInWood=Dest;
+        if (!Dest) Blade=FBladeState();
         GetController()->SetControlRotation(FRotator(-9,Facing.Yaw,0));
         ForceNetUpdate();
         Host->RecordAction(this,Dest?TEXT("area_entered"):TEXT("area_left"));

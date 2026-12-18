@@ -5,6 +5,7 @@
 #include "../Source/Village/CampOpeningRules.h"
 #include "../Source/Village/CampSpeech.h"
 #include "../Source/Village/TrailRules.h"
+#include "../Source/Village/BladeRules.h"
 #include <cassert>
 #include <initializer_list>
 #include <cstdio>
@@ -12,6 +13,44 @@
 
 int main()
 {
+    {
+        using namespace BladeRules;
+        assert(Vitals(0,0,true) && !Vitals(0,0,false) && !Vitals(1.5,1,true));
+        assert(!Vitals(101,52,true) && !Vitals(17,-1,true) && !Vitals(90,101,true));
+        int Chain=Ready;
+        for (int I=Light1; I<=Light4; ++I)
+        {
+            Chain=Select(Chain,.01,false,false,0);
+            assert(Chain==I);
+        }
+        assert(Select(Chain,.01,false,false,0)==Light1);
+        assert(Select(Light2,.25,false,false,0)==Thrust && Select(Light2,.91,false,false,0)==Light1);
+        assert(Select(Light1,.02,true,false,0)==Heavy && Select(0,1,true,true,0)==Leap);
+        assert(Select(0,1,false,true,0)==Dash && Select(0,1,false,true,Riposte)==Riposte);
+        assert(Select(0,1,true,false,ReturnCut)==ReturnCut);
+        assert(Moves[Leap].Third>0 && Moves[Riposte].Second>0);
+        for (int I=Light1;I<=ReturnCut;++I)
+        {
+            const auto& Cut=Moves[I];
+            assert(Swing(I) && Cut.Damage>0 && Cut.First>0 && Cut.First<Cut.Duration);
+            assert(Cut.Duration>Cut.Second && Cut.Duration>Cut.Third && Cut.Contact(3)<0);
+            assert(Within(Cut,Cut.Range,Cut.Arc*.5) && !Within(Cut,Cut.Range+1,0));
+            assert(!Within(Cut,0,-Cut.Arc*.5-1));
+        }
+        assert(Resolve(false,false,true,true,true,100)==Miss);
+        assert(Resolve(true,false,false,true,true,0)==Deflected);
+        assert(Resolve(true,false,false,false,true,BlockCost)==Blocked);
+        assert(Resolve(true,false,false,false,true,BlockCost-1)==Hit);
+        assert(Resolve(true,true,false,true,true,100)==Hit);
+        assert(Resolve(true,true,true,true,true,100)==Evaded);
+        assert(OnBeat(Lunge.Contact(),.511+Parry,Parry));
+        assert(!OnBeat(Lunge.Contact(),.43+Parry,Parry));
+        assert(!OnBeat(Lunge.Contact(),.66+Parry,Parry));
+        assert(OnBeat(Spin.Contact(),.78+RollSafe,RollSafe));
+        assert(Lunge.Contact()>.6 && Lunge.Contact()<.66 && Spin.Contact()>.88 && Spin.Contact()<.91);
+        assert(Spin.Damage>Lunge.Damage && RollSafe<Moves[Dodge].Duration);
+        std::puts("PASS sword chains, reach, stamina, gold parry, red spin, dodge and saved vitals");
+    }
     {
         using namespace TrailRules;
         for (bool Wood:{false,true})

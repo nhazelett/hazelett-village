@@ -9,6 +9,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimSequence.h"
 #include "AnimationRuntime.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -24,6 +25,7 @@ struct FCampPose final : FAnimInstanceProxy
     double StrokeTime=0;
     float StrokeWeight=0;
     FTransform Handle=FTransform::Identity;
+    FBladePose Battle;
 
     void SeatHandle(const FCompactPose& Pose)
     {
@@ -192,6 +194,16 @@ struct FCampPose final : FAnimInstanceProxy
         if (const auto* Owner = Cast<ACamper>(Instance->GetOwningActor()))
         {
             World=Owner->GetMesh()->GetComponentTransform();
+            Battle.Equipped=Owner->bInWood;
+            if (const auto* Stage=Owner->GetWorld()->GetGameState<ACampState>(); Battle.Equipped && Stage)
+            {
+                const double Now=Stage->StageTime();
+                Battle.Move=Owner->Blade.Action;
+                Battle.Down=Owner->Blade.Down();
+                Battle.Time=float(FMath::Max(0.,Now-Owner->Blade.Start));
+                Battle.Recoil=float(1.-FMath::SmoothStep(.02,.25,Now-Owner->Blade.Hurt));
+                Battle.Aid=Owner->Blade.Helping!=0;
+            }
             Work=Owner->WorkPose;
             StrokeTime=Owner->StrokeTime+Owner->StrokeOffset;
             StrokeWeight=Owner->StrokeAlpha;
@@ -225,6 +237,7 @@ struct FCampPose final : FAnimInstanceProxy
             Grounded && Transition>0,Grounded && Moving);
         CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f || StrokeWeight>0.f);
         SeatHandle(Output.Pose);
+        if (Battle.Equipped) Battle.Apply(Output.Pose,PortraitRig);
         // The four eyelid bones are children of Head. Each bind offset is
         // one full closure vector, weighted by the original eyelid shape.
         // No morph buffers need to follow a player through a mesh swap.
@@ -252,6 +265,9 @@ void UCampAnimation::NativePostEvaluateAnimation()
     // The world can already be on the next tick when the worker finishes.
     // Always move the implement with the pose that actually reached the mesh.
     const auto& Proxy=GetProxyOnGameThread<FCampPose>();
+    if (Proxy.Battle.Equipped)
+        if (auto* Camper=Cast<ACamper>(GetOwningActor()))
+            Camper->WeaponFrame(Proxy.Battle);
     if (Proxy.Footfall!=LastStep)
     {
         LastStep=Proxy.Footfall;

@@ -73,7 +73,10 @@ class Trail:
         if seat == 1:
             wait_for(log, proc, f'listening on port {PORT}', 120)
         if seat <= self.render or self.count > 4:
-            self.wait(seat, lambda s: s.ground, 100)
+            self.wait(seat, self.ready, 100)
+
+    def ready(self, sample):
+        return sample.ground
 
     def start(self, extras=()):
         for i in range(1, self.count+1):

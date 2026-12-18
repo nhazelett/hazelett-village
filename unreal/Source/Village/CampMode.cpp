@@ -97,8 +97,10 @@ bool ACampMode::Load(const FString& Path)
         FString Name;
         if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
-            !Pose(*Row,P,Yaw,Wood)) return false;
+            !Pose(*Row,P,Yaw,Wood) || !FBladeState().Restore(*Row,Wood)) return false;
     }
+    TArray<FThorn> TrialPack;
+    if (!FThornScene().Restore(Candidate,TrialPack,0.)) return false;
     const Object* OpeningData=nullptr;
     FCampOpening Trial;
     if (Candidate->HasField(TEXT("opening")) &&
@@ -304,12 +306,14 @@ void ACampMode::RestartPlayer(AController* PC)
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
         Pawn->bInWood=Wood;
+        if (Old) Pawn->Blade.Restore(*Old,Wood);
         Pawn->SetSlot(Slot,ReadLook(Old,Slot));
         // The world-start notification travels on the game-state channel.
         // A seated guest needs that initial snapshot even in an idle camp.
         if (auto* State=GetGameState<ACampState>())
         {
             if (Wood && State->Opening.Active()) State->Opening.Left|=FCampOpening::Bit(Slot);
+            Pawn->Blade.Waiting=Wood && !Pawn->Blade.Down() && FThorn::InGlade(P);
             State->ForceNetUpdate();
         }
         PC->SetControlRotation(FRotator(-9,Pawn->GetActorRotation().Yaw,0));
@@ -338,6 +342,7 @@ void ACampMode::Capture(AController* PC,int32 Slot)
     Row->SetArrayField(TEXT("position"),A);
     Row->SetNumberField(TEXT("yaw"),-FMath::DegreesToRadians(PC->GetPawn()->GetActorRotation().Yaw));
     Row->SetObjectField(TEXT("look"),WriteLook(Pawn->LookId));
+    Row->SetObjectField(TEXT("vitals"),Pawn->Blade.Snapshot());
     Players->SetObjectField(Key(Slot),Row);
 }
 void ACampMode::RecordAction(ACamper* Pawn,const FString& Verb)
@@ -349,13 +354,47 @@ void ACampMode::RecordAction(ACamper* Pawn,const FString& Verb)
     Event(Verb,Slot);
 }
 
-void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload)
+void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,FVector At,
+    int32 Amount,const FString& Detail,const FString& Source)
+{
+    if (!bReady || (Player && Slots.FindRef(Player->GetController())!=Player->Slot)) return;
+    const bool Wood=At.X>TrailRules::Offset*.5;
+    FGatherSite Site;
+    Site.Id=Target;
+    Site.Point=At-FVector(Wood?TrailRules::Offset:0.,0,0);
+    Object Data=MakeShared<FJsonObject>();
+    Data->SetStringField(TEXT("area"),Wood?TEXT("whisperwood"):TEXT("village"));
+    if (Player)
+    {
+        Data->SetNumberField(TEXT("health"),Player->Blade.Life);
+        Data->SetNumberField(TEXT("stamina"),Player->Blade.Energy);
+    }
+    if (Amount) Data->SetNumberField(TEXT("amount"),Amount);
+    if (Verb==TEXT("foe_attack"))
+    {
+        const bool Spin=Amount==BladeRules::Spin.Damage;
+        Data->SetStringField(TEXT("attack"),Spin?TEXT("thornling_spin"):TEXT("thornling_lunge"));
+        Data->SetStringField(TEXT("kind"),Spin?TEXT("heavy"):TEXT("light"));
+        Data->SetStringField(TEXT("result"),Detail);
+        Data->SetNumberField(TEXT("damage"),Detail==TEXT("hit")?Amount:0);
+    }
+    else if (Verb==TEXT("area_left"))
+    {
+        Data->SetStringField(TEXT("via"),Detail);
+        Data->SetStringField(TEXT("from"),TEXT("whisperwood"));
+        Data->SetStringField(TEXT("to"),TEXT("village"));
+    }
+    else if (!Detail.IsEmpty()) Data->SetStringField(TEXT("action"),Detail);
+    Event(Verb,Player?Player->Slot:0,TEXT(""),&Site,Data,Source);
+}
+
+void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload,const FString& Source)
 {
     Object Row=MakeShared<FJsonObject>(), Details=MakeShared<FJsonObject>();
     Row->SetNumberField(TEXT("v"),1);
     Row->SetStringField(TEXT("ts"),FDateTime::UtcNow().ToIso8601());
     Row->SetNumberField(TEXT("game_day"),0);
-    Row->SetStringField(TEXT("actor"),Slot ? Key(Slot) : FString(TEXT("world")));
+    Row->SetStringField(TEXT("actor"),Source.IsEmpty() ? (Slot ? Key(Slot) : FString(TEXT("world"))) : Source);
     Row->SetStringField(TEXT("verb"),Verb);
     Row->SetStringField(TEXT("target"),TEXT("hazelett"));
     Row->SetField(TEXT("pos"),MakeShared<FJsonValueNull>());
@@ -405,6 +444,8 @@ void ACampMode::Save(const FString& Reason)
     {
         Root->SetNumberField(TEXT("duet_seconds"),State->MusicTime());
         Root->SetObjectField(TEXT("baxter"),State->Dog.Snapshot(State->StageTime()));
+        if (State->Pack.Num()==BladeRules::PackSize)
+            Root->SetObjectField(TEXT("whisperwood"),State->Thorns.Snapshot(State->Pack,State->StageTime()));
         if (State->Opening.Run) Root->SetObjectField(TEXT("opening"),State->Opening.Snapshot(State->StageTime()));
     }
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
@@ -425,6 +466,7 @@ void ACampMode::StartPlay()
     if (auto* State=GetGameState<ACampState>())
     {
         State->Field=Store.Layout;
+        if (bReady) State->Thorns.Restore(Root,State->Pack,State->StageTime());
         if (bReady) StartOpening(*State);
         const Object* DogData=nullptr;
         if (bReady && Root->TryGetObjectField(TEXT("baxter"),DogData))

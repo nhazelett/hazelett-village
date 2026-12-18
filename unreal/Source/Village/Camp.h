@@ -12,6 +12,7 @@
 #include "Gather.h"
 #include "CampDog.h"
 #include "CampOpening.h"
+#include "Thorns.h"
 #include "Camp.generated.h"
 
 UCLASS()
@@ -68,6 +69,11 @@ public:
     void ForestLight(bool Wood);
     bool bWoodView=false;
     TSharedPtr<struct FWhisperView> Trail;
+    UPROPERTY(Replicated) TArray<FThorn> Pack;
+    FThornScene Thorns;
+    TSharedPtr<struct FThornView> Glade;
+    void ShowThorns(float Dt);
+    UFUNCTION(NetMulticast,Reliable) void Clash(FVector Point,uint8 Kind,int32 Slot,int32 Damage);
 };
 
 UCLASS()
@@ -86,6 +92,7 @@ private:
     void DrawOpening(double Seconds);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
+    void DrawCombat(const ACampState& State,const class ACamper& Local);
     void DrawGather(const ACampState& State,const class ACamper& Local);
     void DrawWardrobe(const class ACamper& Local);
     void ShowPanel(bool bTitle);
@@ -133,6 +140,15 @@ public:
     UPROPERTY(ReplicatedUsing=OnRep_Look) uint8 LookId = 0;
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
     UPROPERTY(Replicated) bool bInWood=false;
+    UPROPERTY(Replicated) FBladeState Blade;
+    FBladeClock BladeClock;
+    void BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt);
+    void LeaveFight();
+    void WeaponFrame(const FBladePose& Pose);
+    void Fell(ACampMode& Host,double Now);
+    void Recover(ACampMode& Host,ACamper* Helper);
+    bool Spend(double Now,float Cost);
+    ACamper* FindFriend(int32 Seat=0) const;
     bool AtMarker() const;
     bool Crossing() const { return bCrossing || TrailTime>=0.; }
     const FCampSession& GetSession() const { return Session; }
@@ -162,8 +178,31 @@ private:
     bool bCrossing=false, bBoundForWood=false, bArrived=false;
     float TrailTime=-1;
     FTimerHandle TrailTimer;
+    void AttackPress();
+    void AttackRelease();
+    void RaiseShield();
+    void LowerShield();
+    void ReleaseHelp();
+    void ReleaseRise();
+    void CancelBladeInput();
+    void BladeInput(uint8 Button);
+    void AimAtTarget(float Dt);
+    float MoveHeading() const;
+    float BattleFraming=0;
+    void AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Held,bool Sprint);
+    void BattleStep(float Yaw,double Length,double Duration);
+    void DressBlade();
+    UFUNCTION(Server,Reliable) void ServerBlade(uint8 Button,float Yaw);
+    double ShiftAt=-1;
+    bool bBladeGrip=false,bWasDown=false;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> BladeMesh;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ShieldMesh;
 #if !UE_BUILD_SHIPPING
     void TrailProof(float Dt);
+    void BattleProof(const FString& Op);
+    void TrailReview(ACampState& State,APlayerController& PC,const FString& Directory);
+    TSharedPtr<struct FTrailReview> ReviewTrail;
+    uint8 ProofReaction=0;
     int32 TrailCommand=0;
     int32 TrailCards=0;
     float TrailSample=0;
@@ -262,6 +301,8 @@ public:
     void RecordLook(ACamper* Pawn);
     void Pet(ACamper* Pawn);
     void RecordAction(ACamper* Pawn,const FString& Verb);
+    void BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,
+        FVector At,int32 Amount=0,const FString& Detail=TEXT(""),const FString& Source=TEXT(""));
     void OpeningAction(ACamper* Pawn,int32 Run,bool Replay);
     void AdvanceOpening(ACampState& State);
 private:
@@ -280,7 +321,7 @@ private:
     FTimerHandle SaveTimer;
     void AutoSave();
     void Capture(AController* PC, int32 Slot);
-    void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""),const FGatherSite* Site=nullptr,TSharedPtr<FJsonObject> Payload=nullptr);
+    void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""),const FGatherSite* Site=nullptr,TSharedPtr<FJsonObject> Payload=nullptr,const FString& Source=TEXT(""));
     bool Load(const FString& Path);
     TUniquePtr<FArchive> WorldLock;
     bool bReady = false;

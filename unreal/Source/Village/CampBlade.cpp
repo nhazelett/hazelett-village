@@ -1,0 +1,456 @@
+#include "Camp.h"
+#include "TrailRules.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/RootMotionSource.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "TimerManager.h"
+
+namespace
+{
+using namespace BladeRules;
+FString FriendId(int Seat) { return FString::Printf(TEXT("local-%d"),Seat); }
+
+int GetTarget(const ACampState& State,const ACamper& Camper,bool Cycle,double Radius,bool Assist=false)
+{
+    const FVector P=Camper.GetActorLocation();
+    const int Current=int(Camper.Blade.Focus)-1;
+    int Choice=0;
+    double Best=Radius;
+    for (int I=0;I<State.Pack.Num();++I)
+    {
+        const auto& T=State.Pack[I];
+        const FVector Diff=T.Point-P;
+        const double D=Diff.Size2D();
+        if (!T.Life || D>Radius || !FThorn::Clear(*State.GetWorld(),P,T.Point)) continue;
+        if (I==Current && !Cycle) return I+1;
+        if (Assist && FMath::Abs(FMath::UnwindDegrees(Diff.Rotation().Yaw-Camper.BladeClock.Aim))>47.) continue;
+        if (Cycle && I!=Current) return I+1;
+        if (D<Best) { Best=D; Choice=I+1; }
+    }
+    return Choice;
+}
+}
+
+void ACamper::AttackPress()
+{
+    if (bInWood) BladeInput(BladeRules::Press);
+    else GatherPress();
+}
+void ACamper::AttackRelease() { if (bInWood) BladeInput(BladeRules::Release); }
+void ACamper::RaiseShield() { if (bInWood) BladeInput(BladeRules::Raise); }
+void ACamper::LowerShield() { if (bInWood) BladeInput(BladeRules::Lower); }
+void ACamper::ReleaseHelp() { if (bInWood) BladeInput(BladeRules::StopHelp); }
+void ACamper::ReleaseRise() { if (bInWood) BladeInput(BladeRules::CancelUp); }
+
+void ACamper::CancelBladeInput()
+{
+    ShiftAt=-1;
+    if (bInWood) BladeInput(BladeRules::Cancel);
+}
+
+void ACamper::BladeInput(uint8 Button)
+{
+    const auto* PC=Cast<APlayerController>(GetController());
+    if (!bInWood || !PC || PC->bShowMouseCursor || Crossing() || FitView || InOpening()) return;
+    const FVector Direction=GetLastMovementInputVector();
+    const float Heading=Button==BladeRules::Roll && !Direction.IsNearlyZero() ?
+        Direction.Rotation().Yaw : MoveHeading();
+    ServerBlade(Button,Heading);
+}
+
+float ACamper::MoveHeading() const
+{
+    if (bInWood && Blade.Focus)
+        if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->Pack.IsValidIndex(Blade.Focus-1))
+            return float((State->Pack[Blade.Focus-1].Point-GetActorLocation()).Rotation().Yaw);
+    return float(GetControlRotation().Yaw);
+}
+
+void ACamper::AimAtTarget(float Dt)
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State || !PC || PC->bShowMouseCursor || FitView) return;
+    double Near=2200.;
+    if (bInWood && !Crossing())
+        for (const auto& T:State->Pack)
+            if (T.Life) Near=FMath::Min(Near,FVector::Dist2D(T.Point,GetActorLocation()));
+    const float Frame=float(1.-FMath::SmoothStep(500.,1150.,Near));
+    BattleFraming=FMath::FInterpTo(BattleFraming,Frame,Dt,5.f);
+    if (BattleFraming<.001f) BattleFraming=0;
+    if (auto* Arm=FindComponentByClass<USpringArmComponent>())
+    {
+        Arm->TargetArmLength=435+95*BattleFraming;
+        Arm->SocketOffset.Y=82*BattleFraming;
+        Arm->TargetOffset.Z=68-36*BattleFraming;
+    }
+    if (!bInWood || Crossing() || Blade.Down()) return;
+    if (Blade.Attacking() || Blade.Action==BladeRules::Dodge || Blade.Focus)
+        SetActorRotation(FRotator(0,Blade.Facing,0));
+    if (PC->WasInputKeyJustPressed(EKeys::Tab)) BladeInput(BladeRules::Next);
+    if (State->Pack.IsValidIndex(int(Blade.Focus)-1))
+    {
+        const FVector Delta=State->Pack[Blade.Focus-1].Point-GetActorLocation();
+        FRotator Aim=PC->GetControlRotation();
+        // Keep both silhouettes clear. Movement still aims at the foe, not
+        // the offset camera. Bias the view more as the attacker crowds in.
+        const double Close=1.-FMath::SmoothStep(88.,345.,Delta.Size2D());
+        const FRotator Desired(-12.-BattleFraming*13.,Delta.Rotation().Yaw-BattleFraming*(28.+24.*Close),0);
+        PC->SetControlRotation(FMath::RInterpTo(Aim,Desired,Dt,6.5f));
+    }
+}
+
+void ACamper::BattleStep(float Yaw,double Length,double Duration)
+{
+    if (Length<=.5 || Duration<=0.) return;
+    auto Motion=MakeShared<FRootMotionSource_ConstantForce>();
+    Motion->InstanceName=TEXT("ForestStep");
+    Motion->Priority=900;
+    Motion->Duration=float(Duration);
+    Motion->AccumulateMode=ERootMotionAccumulateMode::Override;
+    Motion->Force=FRotator(0,Yaw,0).Vector()*(Length/Duration);
+    Motion->Settings.SetFlag(ERootMotionSourceSettingsFlags::IgnoreZAccumulate);
+    Motion->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::SetVelocity;
+    Motion->FinishVelocityParams.SetVelocity=FVector::ZeroVector;
+    GetCharacterMovement()->ApplyRootMotionSource(Motion);
+}
+
+bool ACamper::Spend(double Now,float Cost)
+{
+    if (Blade.Energy<Cost)
+    {
+        Blade.Denied=Now;
+        ForceNetUpdate();
+        return false;
+    }
+    Blade.Energy-=Cost;
+    BladeClock.Regen=Now+BladeRules::RefillDelay;
+    return true;
+}
+
+void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Held,bool Sprint)
+{
+    using namespace BladeRules;
+    auto& C=BladeClock;
+    if (Now<C.Ready)
+    {
+        const bool CounterReady=Blade.Response && Now<=Blade.CounterUntil;
+        if (!C.Queued && (C.Ready-Now<=Buffer || CounterReady))
+        {
+            C.Queued=true;
+            C.QueuedUntil=Now+(CounterReady?Counter:Buffer)+.045;
+            C.QueuedHeavy=Held;
+            C.QueuedSprint=Sprint;
+        }
+        return;
+    }
+    if (!GetCharacterMovement()->IsMovingOnGround()) return;
+    const auto Action=Select(C.Previous,Now-C.ChainEnd,Held,Sprint,Now<=Blade.CounterUntil?Blade.Response:0);
+    const auto& Cut=Moves[Action];
+    if (!Spend(Now,Cut.Cost)) return;
+    Blade.Action=Action;
+    Blade.Start=Now;
+    Blade.Response=0;
+    Blade.CounterUntil=-1;
+    Blade.Facing=C.Aim;
+    C.Ready=Now+Cut.Duration;
+    C.ChainEnd=C.Ready;
+    C.Previous=Action;
+    C.Beat=0;
+    C.Queued=false;
+    C.ParryUntil=-1;
+    double Distance=Cut.Step;
+    const FVector P=GetActorLocation();
+    const int Index=GetTarget(State,*this,false,Blade.Focus?1950.:Cut.Range+Cut.Step,true)-1;
+    FString Target=TEXT("whisperwood");
+    if (State.Pack.IsValidIndex(Index))
+    {
+        const auto& T=State.Pack[Index];
+        const FVector To=T.Point-P;
+        Blade.Facing=To.Rotation().Yaw;
+        Target=T.Id(Index);
+        Distance=FMath::Clamp(To.Size2D()-114.,0.,Distance);
+    }
+    SetActorRotation(FRotator(0,Blade.Facing,0));
+    BattleStep(Blade.Facing,Distance,Cut.First);
+    Host.BattleEvent(TEXT("sword_attack"),this,Target,P,Cut.Cost,FString(UTF8_TO_TCHAR(Cut.Id)));
+    ForceNetUpdate();
+}
+
+void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
+{
+    using namespace BladeRules;
+    auto* Host=GetWorld()->GetAuthGameMode<ACampMode>();
+    auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!Host || !State || !GetController() || GetController()->GetPawn()!=this || !Slot ||
+        !bInWood || Crossing() || InOpening() || !FMath::IsFinite(Yaw) ||
+        Button<Press || Button>Cancel) return;
+    const double Now=State->StageTime();
+    const FVector P=GetActorLocation();
+    auto& C=BladeClock;
+    if (Button==Cancel || (Button==StopHelp && !Blade.Down()) || (Button==CancelUp && Blade.Down()))
+    {
+        if (Button==Cancel)
+        {
+            C.Pressed=-1;
+            C.HoldingGuard=false;
+            C.Queued=false;
+            if (Blade.Action==Guard) Blade.Action=Ready;
+        }
+        if (Blade.Helping)
+        {
+            Host->BattleEvent(TEXT("help_cancelled"),this,FriendId(Blade.Helping),P);
+            Blade.Helping=0;
+            ForceNetUpdate();
+        }
+        return;
+    }
+    if (Blade.Down())
+    {
+        if (Button==GetUp && !Blade.Helping)
+        {
+            Blade.Helping=uint8(Slot);
+            Blade.HelpAt=Now;
+            Host->BattleEvent(TEXT("respawn_started"),this,FriendId(Slot),P);
+            ForceNetUpdate();
+        }
+        return;
+    }
+    if (Button==Lower)
+    {
+        if (!C.HoldingGuard) return;
+        C.HoldingGuard=false;
+        if (Blade.Action==Guard && Now>C.ParryUntil) Blade.Action=Ready;
+        Host->BattleEvent(TEXT("guard_lowered"),this,FriendId(Slot),P);
+        ForceNetUpdate();
+        return;
+    }
+    if (Blade.Helping) return;
+    if (Button==Focus || Button==Next || Button==Press || Button==Raise || Button==Roll || Button==Help)
+        Blade.Waiting=false;
+    C.Aim=FMath::UnwindDegrees(Yaw);
+    if (Button==Focus || Button==Next)
+    {
+        const int New=Button==Focus && Blade.Focus?0:GetTarget(*State,*this,Button==Next && Blade.Focus,1900.);
+        if (New==Blade.Focus) return;
+        Blade.Focus=uint8(New);
+        Host->BattleEvent(New?TEXT("target_locked"):TEXT("target_released"),this,
+            New?State->Pack[New-1].Id(New-1):FString(TEXT("whisperwood")),P);
+        ForceNetUpdate();
+        return;
+    }
+    if (Button==Press && C.Pressed<0)
+    {
+        C.Pressed=Now;
+        C.FromSprint=GetVelocity().Size2D()>CampRules::WalkCm+70 && GetCharacterMovement()->MaxWalkSpeed>CampRules::WalkCm;
+        C.Charged=false;
+        return;
+    }
+    if (Button==Release && C.Pressed>=0)
+    {
+        if (!C.Charged) AdvanceBlade(*State,*Host,Now,Now-C.Pressed>=Hold,C.FromSprint);
+        C.Pressed=-1;
+        return;
+    }
+    if (Now<C.Ready || !GetCharacterMovement()->IsMovingOnGround()) return;
+    if (Button==Raise && !C.HoldingGuard)
+    {
+        C.HoldingGuard=true;
+        Blade.Action=Guard;
+        Blade.Facing=C.Aim;
+        Blade.Start=Now;
+        if (Now>=C.NextParry)
+        {
+            C.ParryUntil=Now+Parry;
+            C.NextParry=Now+.45;
+        }
+        Host->BattleEvent(TEXT("guard_raised"),this,FriendId(Slot),P);
+    }
+    else if (Button==Roll && Now>=C.NextRoll && Spend(Now,Moves[Dodge].Cost))
+    {
+        const auto& MoveData=Moves[Dodge];
+        Blade.Action=Dodge;
+        Blade.Facing=C.Aim;
+        Blade.Start=Now;
+        C.Ready=Now+MoveData.Duration;
+        C.NextRoll=Now+RollCooldown;
+        C.RollOrigin=P;
+        C.ParryUntil=-1;
+        C.Previous=Ready;
+        C.Queued=false;
+        SetActorRotation(FRotator(0,C.Aim,0));
+        BattleStep(C.Aim,MoveData.Step,.48);
+        Host->BattleEvent(TEXT("player_dodged"),this,FriendId(Slot),P,MoveData.Cost,TEXT("roll"));
+    }
+    else if (Button==Help)
+    {
+        auto* Other=FindFriend();
+        if (!Other) return;
+        C.Pressed=-1;
+        C.HoldingGuard=false;
+        Blade.Action=Ready;
+        Blade.Helping=uint8(Other->Slot);
+        Blade.HelpAt=Now;
+        Host->BattleEvent(TEXT("help_started"),this,FriendId(Other->Slot),P);
+    }
+    ForceNetUpdate();
+}
+
+void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
+{
+    using namespace BladeRules;
+    if (!bInWood || Crossing()) return;
+    auto& C=BladeClock;
+    if (Blade.Down())
+    {
+        if (GetCharacterMovement()->MovementMode!=MOVE_None) GetCharacterMovement()->DisableMovement();
+        if (Blade.Helping==Slot && Now-Blade.HelpAt>=RespawnTime) Recover(Host,nullptr);
+        return;
+    }
+    // A group of eight clients may take much longer than a lunge
+    // to assemble. A passive rejoin cannot damage, help, or draw aggro.
+    if (Blade.Waiting && (!GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero() ||
+                          GetVelocity().Size2D()>10 || GetVelocity().Z>100))
+    {
+        Blade.Waiting=false;
+        ForceNetUpdate();
+    }
+    if (Blade.Energy<Strength && Now>C.Regen)
+        Blade.Energy=FMath::Min(float(Strength),Blade.Energy+Dt*float(Refill));
+    if (Blade.Helping)
+    {
+        auto* Other=FindFriend(Blade.Helping);
+        if (!Other || GetVelocity().Size2D()>110.)
+        {
+            Host.BattleEvent(TEXT("help_cancelled"),this,FriendId(Blade.Helping),GetActorLocation());
+            Blade.Helping=0;
+        }
+        else
+        {
+            SetActorRotation(FRotator(0,(Other->GetActorLocation()-GetActorLocation()).Rotation().Yaw,0));
+            if (Now-Blade.HelpAt>=HelpTime)
+            {
+                Blade.Helping=0;
+                Other->Recover(Host,this);
+            }
+        }
+        return;
+    }
+    if (Blade.Response && Now>Blade.CounterUntil) Blade.Response=0;
+    if (Blade.Focus && (!State.Pack.IsValidIndex(Blade.Focus-1) || !State.Pack[Blade.Focus-1].Life ||
+        FVector::DistSquared2D(GetActorLocation(),State.Pack[Blade.Focus-1].Point)>FMath::Square(2130.)))
+        Blade.Focus=uint8(GetTarget(State,*this,false,1400.));
+    if (Blade.Attacking())
+    {
+        const auto& Cut=Moves[Blade.Action];
+        for (double Beat=Cut.Contact(C.Beat);Beat>=0 && Now-Blade.Start>=Beat;Beat=Cut.Contact(++C.Beat))
+            State.Thorns.Swing(State,Host,*this,Now);
+    }
+    if (Now>=C.Ready)
+    {
+        Blade.Action=C.HoldingGuard || Now<=C.ParryUntil?Guard:Ready;
+        if (C.Queued)
+        {
+            C.Queued=false;
+            if (Now<=C.QueuedUntil) AdvanceBlade(State,Host,Now,C.QueuedHeavy,C.QueuedSprint);
+        }
+    }
+    if (C.Pressed>=0 && !C.Charged && Now-C.Pressed>=Hold)
+    {
+        C.Charged=true;
+        AdvanceBlade(State,Host,Now,true,C.FromSprint);
+    }
+    if (!Blade.Attacking() && Blade.Action!=Dodge)
+    {
+        if (Blade.Focus) Blade.Facing=(State.Pack[Blade.Focus-1].Point-GetActorLocation()).Rotation().Yaw;
+        else if (Blade.Action==Guard) Blade.Facing=GetControlRotation().Yaw;
+    }
+    if (Blade.Focus || Blade.Action!=Ready) SetActorRotation(FRotator(0,Blade.Facing,0));
+}
+
+void ACamper::LeaveFight()
+{
+    BladeClock=FBladeClock();
+    Blade.Waiting=false;
+    Blade.Action=BladeRules::Ready;
+    Blade.Response=Blade.Helping=Blade.Focus=0;
+    Blade.CounterUntil=-1;
+    ShiftAt=-1;
+    GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestStep"));
+    ForceNetUpdate();
+}
+
+void ACamper::Fell(ACampMode& Host,double Now)
+{
+    LeaveFight();
+    Blade.Hurt=Now;
+    StopJumping();
+    GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->DisableMovement();
+    Host.BattleEvent(TEXT("player_downed"),this,FriendId(Slot),GetActorLocation());
+}
+
+ACamper* ACamper::FindFriend(int32 Seat) const
+{
+    if (!bInWood || Blade.Down() || Crossing()) return nullptr;
+    ACamper* Choice=nullptr;
+    double Best=BladeRules::HelpReach;
+    for (TActorIterator<ACamper> It(GetWorld());It;++It)
+    {
+        if (!It->Slot || !It->bInWood || !It->Blade.Down() || (Seat && Seat!=It->Slot)) continue;
+        const double D=FVector::Dist2D(GetActorLocation(),It->GetActorLocation());
+        if (D<=Best && FThorn::Clear(*GetWorld(),It->GetActorLocation(),GetActorLocation()))
+        {
+            Choice=*It;
+            Best=D;
+        }
+    }
+    return Choice;
+}
+
+void ACamper::Recover(ACampMode& Host,ACamper* Helper)
+{
+    if (!Blade.Down() || !bInWood || !GetController()) return;
+    auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State) return;
+    if (Helper)
+    {
+        Blade.Life=BladeRules::HelpHealth;
+        Blade.Helping=0;
+        BladeClock.Invulnerable=State->StageTime()+2.5;
+        GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        State->Clash(GetActorLocation(),BladeRules::Mend,Slot,0);
+        Host.BattleEvent(TEXT("player_helped_up"),Helper,FriendId(Slot),GetActorLocation(),Blade.Life);
+    }
+    else
+    {
+        double Yaw=0.;
+        bool Free=false;
+        for (int N=0;N<16 && !Free;++N)
+        {
+            Yaw=-CampRules::SpawnAngle(Slot)-N*22.5;
+            FVector P=FRotator(0,Yaw,0).Vector()*-CampRules::RadiusCm;
+            P.Z=93;
+            Free=TeleportTo(P,FRotator(0,Yaw,0));
+        }
+        if (!Free) { Blade.Helping=0; return; }
+        bCrossing=true;
+        ClientTrailStart(false);
+        bInWood=false;
+        Blade=FBladeState();
+        GetController()->SetControlRotation(FRotator(-9,Yaw,0));
+        ClientTrailEnd(false,GetActorLocation(),float(Yaw));
+        GetWorldTimerManager().SetTimer(TrailTimer,FTimerDelegate::CreateWeakLambda(this,[this](){
+            bCrossing=false;
+            GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+            ForceNetUpdate();
+        }),TrailRules::Crossing,false);
+        Host.BattleEvent(TEXT("area_left"),this,TEXT("whisperwood"),GetActorLocation(),0,TEXT("respawn"));
+        Host.BattleEvent(TEXT("player_respawned"),this,FriendId(Slot),GetActorLocation(),Blade.Life);
+    }
+    ForceNetUpdate();
+    Host.Save(Helper?TEXT("help"):TEXT("respawn"));
+}

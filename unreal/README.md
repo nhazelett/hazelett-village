@@ -29,6 +29,21 @@ For the private score, run `python -B Tools/prepare_whisperwood.py <game/audio/m
 
 With CAMP_PACKAGE set to the Development package's Village folder, run `python -B Tools/test_trail.py 4` and repeat with 8. Add `--render 2 --script <prior-script>` for two rendered views, isolated captions, screenshots and a mixer recording. Use one run at a time on loopback port 17902.
 
+## First Thornling clearing
+
+The sword and shield come out in the woods. Follow the lanterns from the gate. The two Thornlings leave the approach safe. The host runs the encounter even if every attacker is a guest.
+
+- Tap the left mouse button to chain up to four cuts. Pause after the second for a thrust. Hold for a heavy strike. While running, tap for a dash cut or hold for a spinning leap.
+- Hold the right mouse button to block gold. Tap just before contact to parry. Tap Shift to roll through red. Hold Shift to run. After a parry or a well-timed dodge, click to counter.
+- Left Ctrl locks on or releases a target. Tab switches. E at the lantern returns you to the village. In the village the existing wardrobe, movement and gathering controls apply.
+- While down, hold R for 1.5 seconds to return to the campfire. A friend within 2.5 m can hold E for two seconds to help you up with half health. Items are kept.
+
+The v3 save has optional, versioned `vitals` per player and `whisperwood` for the first pair. Forest coordinates in those encounter rows are local centimetres. A restart keeps health, stamina, position, attack pattern and time left until regrowth. Held buttons, target locks and pending strikes expire. A standing player who rejoins in the clearing is safe until they move or act. Defeated Thornlings can return after 190 seconds of play when the clearing is unoccupied.
+
+To rebuild the private art, run `python -B Tools/prepare_thorns.py <game/art/meshy> <project/Local/Whisperwood>` with Blender's Python module and `python -B Tools/score_thorns.py <project/Local/Whisperwood>` with NumPy. The originals are listed in [art credits](../art/CREDITS.md). Run `Tools/import_thorns.py` in Unreal before cooking. Source-only builds use simple shapes.
+
+In the Development package, run `python -B Tools/test_thorns.py 4` for blocking, recovery and persistence and `python -B Tools/test_counters.py 4` for a guest parry, dodge and shared fight. Use 8 for a full camp or add `--render 2` for two rendered views. Each run uses a fresh test world.
+
 ## Standalone Windows build
 
 Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers -CookDir=<project>/Content/Firelight` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
