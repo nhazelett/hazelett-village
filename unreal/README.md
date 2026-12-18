@@ -19,6 +19,12 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 
 Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
 
+### Family build
+
+For a local play package use Win64 Shipping in a separate archive. Run the same preparation tool and start with `Play-Campfire.cmd`, `Play-2-Local.cmd` or `Play-4-Local.cmd`. These launchers keep the family build's data inside the package. Use one Windows build for all participants. The helpers still need Python 3.
+
+Shipping enters through the title map. The local launcher supplies a one-time numbered seat, uses the menu's loopback travel path and writes a small per-window journal under the numbered session. Returning to the menu does not rejoin automatically. The family build omits development tracing and scripted test inputs. Keep Development for the proof commands below. Only local sessions were checked.
+
 ## Wardrobe verification
 
 Run `python -B Tools/play.py 4 --test --outfits --rejoin 3 --backup` and `python -B Tools/play.py 8 --test --outfits --rejoin 8`. This exercises owner requests, rejection of an invalid choice, replication on every peer, history, reconnect and reload. The backup fixture also checks the restored choices. These checks work without the private assets.

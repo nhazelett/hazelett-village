@@ -7,6 +7,7 @@ from zipfile import ZipFile
 
 import play
 import session_logs
+import prepare_package
 
 
 class SessionTest(unittest.TestCase):
@@ -15,6 +16,49 @@ class SessionTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.saved = Path(tmp.name)/"Saved"
         self.logs = self.saved/'Logs'
+
+    def test_family_launcher(self):
+        folder = self.saved.parent/'Windows'
+        project = folder/'Village'
+        binary = project/'Binaries/Win64/Village-Win64-Shipping.exe'
+        binary.parent.mkdir(parents=True)
+        binary.touch()
+        (folder/'Village.exe').touch()
+        prepare_package.prepare(folder)
+        menu = (folder/'Play-Campfire.cmd').read_text()
+        self.assertIn('-UserDir="%~dp0Village"', menu)
+        self.assertIn('-MULTIHOME=127.0.0.1', menu)
+        with patch.object(play, 'ROOT', project), patch.object(play, 'SHIPPING', binary), \
+                patch.object(play, 'PROJECT', project/'Village.uproject'), \
+                patch.object(play, 'BINARY', binary.with_name('Village.exe')), \
+                patch.object(play.subprocess, 'Popen') as launch, patch.object(play, 'wait_for') as wait:
+            play.run(4, None)
+            self.assertEqual(launch.call_count, 4)
+            self.assertEqual(wait.call_args.args[2], 'CAMP_PLAY ready')
+            session = None
+            for seat, call in enumerate(launch.call_args_list, 1):
+                args = call.args[0]
+                self.assertEqual(Path(args[0]), binary)
+                self.assertIn(f'-CampSeat={seat}', args)
+                self.assertIn(f'-UserDir={project}', args)
+                self.assertIn('-MULTIHOME=127.0.0.1', args)
+                self.assertFalse(any('?Slot=' in x for x in args))
+                number = next(x.split('=',1)[1] for x in args if x.startswith('-CampSession='))
+                self.assertTrue(number.isdecimal())
+                if session is None:
+                    session = number
+                self.assertEqual(number, session)
+            (project/'Saved/Logs'/session/'instance-1.log').touch()
+            play.run(4, None, join=3)
+            args = launch.call_args.args[0]
+            self.assertIn('-CampSeat=3', args)
+            self.assertIn(f'-CampSession={session}', args)
+            self.assertTrue(any(x.startswith('-CampReturn=') for x in args))
+            with self.assertRaises(SystemExit):
+                play.run(4, 7)
+        binary.with_name('Village.exe').touch()
+        with self.assertRaises(SystemExit):
+            prepare_package.prepare(folder)
 
     def test_wardrobe_evidence(self):
         outfits = [

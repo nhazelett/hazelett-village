@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "CampJournal.h"
 #include "CampWardrobe.h"
 #include "CampRules.h"
 #include "GameFramework/PlayerController.h"
@@ -11,10 +12,24 @@
 #include "Serialization/JsonSerializer.h"
 #include "TimerManager.h"
 #include "HAL/FileManager.h"
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+#endif
 
 namespace
 {
 using Object = TSharedPtr<FJsonObject>;
+// Never unlink the current primary while the replacement is being written.
+bool ReplaceWorld(IFileManager& FS,const FString& Temp,const FString& Path)
+{
+#if PLATFORM_WINDOWS
+    const FString From=FS.ConvertToAbsolutePathForExternalAppForWrite(*Temp);
+    const FString To=FS.ConvertToAbsolutePathForExternalAppForWrite(*Path);
+    return ::MoveFileExW(*From,*To,MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)!=0;
+#else
+    return FS.Move(*Path,*Temp,true);
+#endif
+}
 FString Key(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
 FString Encode(const Object& Doc)
 {
@@ -128,7 +143,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     else if (FS.FileExists(*File) || FS.FileExists(*(File+TEXT(".bak"))))
     {
         Error=TEXT("Camp save unreadable. Both files preserved.");
-        UE_LOG(LogTemp, Error, TEXT("%s"),*Error);
+        CAMP_LOG(Error, TEXT("%s"),*Error);
         return;
     }
     else
@@ -295,8 +310,8 @@ void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
     Row->SetObjectField(TEXT("details"),Details);
     if (!FFileHelper::SaveStringToFile(Encode(Row)+TEXT("\n"),*(Dir/TEXT("events.jsonl")),
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
-        UE_LOG(LogTemp,Error,TEXT("Camp event write failed"));
-    UE_LOG(LogTemp,Display,TEXT("Camp %s slot=%d %s"),*Verb,Slot,*Reason);
+        CAMP_LOG(Error,TEXT("Camp event write failed"));
+    CAMP_LOG(Display,TEXT("Camp %s slot=%d %s"),*Verb,Slot,*Reason);
 }
 void ACampMode::Save(const FString& Reason)
 {
@@ -306,9 +321,9 @@ void ACampMode::Save(const FString& Reason)
     const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
     auto& FS=IFileManager::Get();
     if (Data.IsEmpty() || !FFileHelper::SaveStringToFile(Data,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        || (bPrimaryValid && FS.Copy(*(Path+TEXT(".bak")),*Path)!=COPY_OK) || !FS.Move(*Path,*Temp,true))
+        || (bPrimaryValid && FS.Copy(*(Path+TEXT(".bak")),*Path)!=COPY_OK) || !ReplaceWorld(FS,Temp,Path))
     {
-        UE_LOG(LogTemp,Error,TEXT("Camp save failed, check disk space and write access"));
+        CAMP_LOG(Error,TEXT("Camp save failed, check disk space and write access"));
         return;
     }
     bPrimaryValid=true;
