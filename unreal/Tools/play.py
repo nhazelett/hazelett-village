@@ -113,7 +113,7 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             suffix = f'-rejoin-{time.time_ns()}' if join else ''
             log = folder / f'instance-{slot}{suffix}.log'
             args = [*command, url + f'?Slot={slot}', '-game', '-NoLiveCoding',
-                    '-NoSplash', '-NoSteam', '-NoSound', '-MULTIHOME=127.0.0.1',
+                    '-NoSplash', '-NoSteam', '-MULTIHOME=127.0.0.1',
                     '-FORCELOGFLUSH', f'-abslog={log}']
             if shipping:
                 args = [*command, '-NoSteam', '-NoMessaging', '-NoSplash', '-MULTIHOME=127.0.0.1',
@@ -131,7 +131,7 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                         args.append('-PairProof')
                         if pairs == 'b':
                             args.append('-SwapFits')
-                args += ['-nullrhi','-unattended','-NoZenAutoLaunch','-DDC=CampTest','-DDC-ForceMemoryCache',f'-CampTest={test}',f'-CampPeers={count}']
+                args += ['-NoSound','-nullrhi','-unattended','-NoZenAutoLaunch','-DDC=CampTest','-DDC-ForceMemoryCache',f'-CampTest={test}',f'-CampPeers={count}']
                 if capture and slot==1:
                     args.remove('-nullrhi')
                     args += ['-windowed','-ResX=1100','-ResY=620','-CampNoticeProof','-ExecCmds=t.MaxFPS 30']

@@ -6,6 +6,18 @@
 namespace CampRules
 {
     constexpr int Capacity = 8;
+    // The mono stems share a 44.1 kHz sample clock. Start with the first
+    // full-strength fiddle entrance, including its short pickup.
+    constexpr double SongLength = 7488776./44100.;
+    constexpr double FirstPhrase = 19.94;
+    inline double SavedPhrase(double Seconds)
+    {
+        return Seconds>=0 && Seconds<SongLength ? Seconds : FirstPhrase;
+    }
+    inline double Phrase(double ServerSeconds,double Epoch)
+    {
+        return std::fmod(std::fmax(0.,ServerSeconds-Epoch),SongLength);
+    }
     constexpr double RadiusCm = 425.;
     constexpr double WalkCm = 380.;
     constexpr double SprintCm = 660.;

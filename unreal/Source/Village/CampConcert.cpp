@@ -1,0 +1,209 @@
+#include "CampConcert.h"
+#include "Camp.h"
+#include "CampJournal.h"
+#include "CampRules.h"
+#include "Components/AudioComponent.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundWave.h"
+#include "UObject/Package.h"
+#if !UE_BUILD_SHIPPING
+#include "AudioMixerBlueprintLibrary.h"
+#include "UnrealClient.h"
+#endif
+
+bool FCampTake::Read(const FString& Name)
+{
+    const FString Path=FPaths::ProjectContentDir()/TEXT("Firelight/Tracks")/(Name+TEXT(".hvp"));
+    TArray<uint8> Data;
+    if (!FFileHelper::LoadFileToArray(Data,*Path) || Data.Num()<16 || FMemory::Memcmp(Data.GetData(),"HVP1",4)) return false;
+    int32 Count;
+    FMemory::Memcpy(&Frames,Data.GetData()+4,4);
+    FMemory::Memcpy(&Count,Data.GetData()+8,4);
+    FMemory::Memcpy(&Rate,Data.GetData()+12,4);
+    if (Count<1 || Count>128 || Frames<2 || Frames>36000 || Rate<1 || Rate>120 ||
+        Data.Num()!=16+Count*(32+28*Frames)) return false;
+    int32 Offset=16;
+    Joints.Reset(Count);
+    for (int32 I=0; I<Count; ++I,Offset+=32)
+    {
+        if (!Data[Offset] || Data[Offset+31]) return false;
+        Joints.Add(FName(reinterpret_cast<const ANSICHAR*>(Data.GetData()+Offset)));
+    }
+    Samples.Reset(Count*Frames);
+    for (;Offset<Data.Num();Offset+=28)
+    {
+        float V[7];
+        FMemory::Memcpy(V,Data.GetData()+Offset,28);
+        const FQuat4f Q(V[0],V[1],V[2],V[3]);
+        const FVector3f D(V[4],V[5],V[6]);
+        if (Q.ContainsNaN() || !Q.IsNormalized() || D.ContainsNaN() || D.GetAbsMax()>1000.f) return false;
+        Samples.Emplace(Q,D);
+    }
+    return true;
+}
+
+void FCampTake::Apply(UPoseableMeshComponent& Model, double Seconds) const
+{
+    const float Frame=FMath::Clamp(float(Seconds*Rate),0.f,float(Frames-1));
+    const int32 First=FMath::Min(FMath::FloorToInt(Frame),Frames-2);
+    const auto& Rig=Model.GetSkinnedAsset()->GetRefSkeleton();
+    const auto& Bind=Rig.GetRefBonePose();
+    // All exported performance joints are direct children of one fixed root.
+    const auto RootInverse=Bind[0].Inverse();
+    for (int32 I=0; I<Joints.Num(); ++I)
+    {
+        const int32 Bone=Rig.FindBoneIndex(Joints[I]);
+        if (Bone<=0 || !Model.BoneSpaceTransforms.IsValidIndex(Bone)) continue;
+        FTransform3f Motion;
+        Motion.Blend(Samples[First*Joints.Num()+I],Samples[(First+1)*Joints.Num()+I],Frame-First);
+        Model.BoneSpaceTransforms[Bone]=Bind[Bone]*Bind[0]*FTransform(Motion)*RootInverse;
+    }
+    Model.MarkRefreshTransformDirty();
+}
+
+void FCampPerformer::Locate(FVector At, float Facing)
+{
+    Body->SetWorldLocationAndRotation(At,FRotator(0,Facing-90,0));
+}
+
+bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float Facing,const TCHAR* Part)
+{
+    const FString Path=TEXT("/Game/Firelight/")+Name+TEXT("/")+Name;
+    if (!Take.Read(Name)) return false;
+    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Name));
+    auto* Mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
+    if (!Mesh || !Mesh->GetSkeleton() || !Mat) return false;
+    Body=NewObject<UPoseableMeshComponent>(&Owner);
+    Body->SetSkinnedAssetAndUpdate(Mesh);
+    Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Body->SetBoundsScale(2.f);
+    for (int32 I=0; I<Mesh->GetMaterials().Num(); ++I) Body->SetMaterial(I,Mat);
+    Locate(At,Facing);
+    Body->RegisterComponent();
+    Take.Apply(*Body,0);
+    if (Part && Owner.GetWorld()->AllowAudioPlayback())
+    {
+        const FString Asset=FString::Printf(TEXT("/Game/Firelight/%s.%s"),Part,Part);
+        if (auto* Wave=LoadObject<USoundWave>(nullptr,*Asset))
+        {
+            Voice=NewObject<UAudioComponent>(&Owner);
+            Voice->bAutoActivate=false;
+            Voice->SetSound(Wave);
+            Voice->SetWorldLocation(At+FVector(0,0,99));
+            Voice->bOverrideAttenuation=true;
+            auto& Settings=Voice->AttenuationOverrides;
+            Settings.bSpatialize=true;
+            Settings.bAttenuate=true;
+            Settings.AttenuationShapeExtents=FVector(580,0,0);
+            Settings.FalloffDistance=3600;
+            Settings.NonSpatializedRadiusStart=225;
+            Settings.NonSpatializedRadiusEnd=90;
+            Voice->RegisterComponent();
+        }
+    }
+    CAMP_LOG(Display,TEXT("FIRELIGHT cast=%s joints=%d length=%.3f voice=%d"),*Name,
+        Mesh->GetRefSkeleton().GetNum(),Take.Length(),int32(Voice!=nullptr));
+    return true;
+}
+
+void FCampConcert::Begin(ACampState& Owner)
+{
+    if (!FApp::CanEverRender() || Owner.GetNetMode()==NM_DedicatedServer) return;
+    if (!Players[0].Make(Owner,TEXT("Clem"),FVector(264,-100,0),164,TEXT("fiddle")) ||
+        !Players[1].Make(Owner,TEXT("Bramble"),FVector(264,48,0),194,TEXT("banjo")))
+    {
+        for (auto& Player:Players)
+            if (Player.Body) Player.Body->SetVisibility(false);
+        return;
+    }
+    auto* Wood=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    for (const auto& Player:Players)
+    {
+        const auto T=Player.Body->GetComponentTransform();
+        auto Plank=[&](FVector P,FVector S,const TCHAR* Hex)
+        {
+            auto* M=NewObject<UStaticMeshComponent>(&Owner);
+            M->SetStaticMesh(Wood);
+            M->SetWorldTransform(FTransform(T.GetRotation(),T.TransformPosition(P),S));
+            M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            M->CreateDynamicMaterialInstance(0,Finish)->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Hex)));
+            M->RegisterComponent();
+        };
+        for (int32 Sign:{-1,1})
+        {
+            Plank({0,Sign*10.5,42},{1.36,.202,.085},TEXT("935330"));
+            Plank({Sign*48.,0,20},{.092,.335,.4},TEXT("683623"));
+        }
+        Plank({0,0,18},{1.09,.078,.115},TEXT("714028"));
+    }
+    bReady=true;
+}
+
+void FCampConcert::Update(ACampState& Owner,float Dt)
+{
+    if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
+    Elapsed+=Dt;
+    const double Sample=Owner.MusicTime();
+    const double Now=FPlatformTime::Seconds();
+    const double Drift=Started<0 ? 0. : FMath::UnwindDegrees((Sample-SoundAt-Now+Started)*360./CampRules::SongLength);
+    // Seek the pair together on a late join or a clock correction. Continuous
+    // playback and the animation both wrap at the original PCM sample count.
+    const bool Seek=Started<0 || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
+    for (auto& Player:Players)
+    {
+        Player.Take.Apply(*Player.Body,Sample);
+        if (Seek && Player.Voice) Player.Voice->Play(float(Sample));
+    }
+    if (Seek)
+    {
+        Started=Now;
+        SoundAt=Sample;
+    }
+    LastSample=Sample;
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("DuetPeers")) && Elapsed>=Review+1)
+    {
+        ++Review;
+        CAMP_LOG(Display,TEXT("DUET_SYNC epoch=%.4f sample=%.4f timestamp=%.4f"),
+            Owner.DuetEpoch,Sample,FPlatformTime::Seconds());
+    }
+    Inspect(Owner);
+#endif
+}
+
+#if !UE_BUILD_SHIPPING
+void FCampConcert::Inspect(ACampState& Owner)
+{
+    FString Id;
+    if (!FParse::Param(FCommandLine::Get(),TEXT("DuetProof")) || !ACampMode::TestWorld(Id)) return;
+    if (Review==0)
+    {
+        if (Owner.GetWorld()->AllowAudioPlayback()) UAudioMixerBlueprintLibrary::StartRecordingOutput(&Owner,10.f);
+        ++Review;
+    }
+    if (Review<=4 && Elapsed>=Review*1.5f)
+    {
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Duet-%s-%d"),*Id,Review),true,false);
+        CAMP_LOG(Display,TEXT("DUET proof frame=%d song=%.3f fiddle=%d banjo=%d"),Review,LastSample,
+            int32(Players[0].Voice && Players[0].Voice->IsPlaying()),int32(Players[1].Voice && Players[1].Voice->IsPlaying()));
+        ++Review;
+    }
+    if (Review==5 && Elapsed>7)
+    {
+        if (Owner.GetWorld()->AllowAudioPlayback())
+            UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(&Owner,EAudioRecordingExportType::WavFile,
+                TEXT("Duet"),FPaths::ProjectSavedDir()/TEXT("Tests")/Id);
+        ++Review;
+    }
+    if (Elapsed>9) FPlatformMisc::RequestExit(false);
+}
+#endif
