@@ -1,4 +1,5 @@
 #include "CampAnimation.h"
+#include "CampFitting.h"
 #include "CampWardrobe.h"
 #include "CampRules.h"
 #include "Animation/AnimationPoseData.h"
@@ -103,6 +104,7 @@ struct FCampPose final : FAnimInstanceProxy
             Sequence->GetAnimationPose(From,FAnimExtractContext(LastFrame/60.0));
             FAnimationRuntime::BlendTwoPosesTogetherInPlace(Current,From,Blend*Blend*(3-2*Blend));
         }
+        CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f);
         // The four eyelid bones are children of Head. Each bind offset is
         // one full closure vector, weighted by the original eyelid shape.
         // No morph buffers need to follow a player through a mesh swap.

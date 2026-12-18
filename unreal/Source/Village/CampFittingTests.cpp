@@ -66,6 +66,27 @@ void ACamper::ExerciseWardrobe()
         return;
     }
     if (Now-RelayTime<.54) return;
+    if (FApp::CanEverRender() && FParse::Param(FCommandLine::Get(),TEXT("FitRelayLens")))
+    {
+        if (RelayStep==0 || RelayStep==12) InspectFit();
+        const bool Expect=RelayStep<12;
+        if (!FitLight || FitLight->IsVisible()!=Expect || (FitView!=0)!=Expect)
+        {
+            UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL wardrobe light owner=%d step=%d"),Slot,RelayStep);
+            Session.bChecked=true;
+            return;
+        }
+        for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
+        {
+            if (*It!=this && It->FitLight && It->FitLight->IsVisible())
+            {
+                UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL remote fitting light"));
+                Session.bChecked=true;
+                return;
+            }
+        }
+        if (RelayStep==12) UE_LOG(LogTemp,Display,TEXT("FIT_LENS owner=%d restored"),Slot);
+    }
     RelayTime=Now;
     RelayExpected=uint8(1+(2*Slot+RelayStep)%CampWardrobe::LastFitting);
     ++RelayStep;

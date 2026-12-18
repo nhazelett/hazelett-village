@@ -102,6 +102,11 @@ void ACamper::OnRep_Slot()
 
 void ACamper::UnPossessed()
 {
+    if (FitView)
+    {
+        FitView=0;
+        FrameFit();
+    }
     if (HasAuthority() && Slot)
         if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Save(TEXT("unpossess"));
     Super::UnPossessed();
