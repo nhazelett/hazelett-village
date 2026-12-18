@@ -1,5 +1,6 @@
 #include "../Source/Village/CampWardrobe.h"
 #include "../Source/Village/CampRules.h"
+#include "../Source/Village/CampStride.h"
 #include <cassert>
 #include <initializer_list>
 #include <cstdio>
@@ -132,5 +133,20 @@ int main()
     assert(!Due(0,1210.,1200.,false) && !Due(-1,1199.,1200.,false));
     assert(!Due(-1,1200.,1200.,true) && Due(-1,1200.,1200.,false));
     std::puts("PASS harvest strength, strike timing, reach and occupied regrowth");
+    for (bool PortraitRig : {false,true})
+    {
+        for (int Angle=-40; Angle<=100; ++Angle)
+        {
+            const auto Planted=CampStride::Profile(Angle,15.,PortraitRig);
+            assert(Planted.Drop==0 && Planted.Relax==0);
+            const auto Flex=CampStride::Profile(Angle,48.,PortraitRig);
+            assert(Flex.Front>=0 && Flex.Front<13 && Flex.Drop>=0 && Flex.Drop<10);
+            if (Angle<=0) assert(Flex.Front==0 && Flex.Drop==0);
+            if (Angle==36) assert(Planted.Front>4 && Planted.Front<=5);
+            if (Angle==85) assert(Angle-Flex.Relax>55 && Angle-Flex.Relax<61);
+        }
+    }
+    assert(Ground(CampStride::StrollCm)==Gait::Walk);
+    std::puts("PASS two thigh profiles, heel contact, free knee travel and walking pace");
     assert(SprintCm>WalkCm && JumpCm*JumpCm/(2*GravityCm)>100);
 }

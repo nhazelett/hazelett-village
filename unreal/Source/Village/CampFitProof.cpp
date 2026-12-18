@@ -7,10 +7,66 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "UnrealClient.h"
+#include "HAL/FileManager.h"
+#include "Engine/World.h"
 #include "Misc/FileHelper.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
 #include "Serialization/BufferArchive.h"
 #include "Engine/SkeletalMesh.h"
+#include "AudioMixerBlueprintLibrary.h"
+
+// Observe the same guest from every process, then repeat on a fresh load.
+void ACamper::ReviewPace(ACamper* Runner,float Dt)
+{
+    FString Id;
+    if (!ACampMode::TestWorld(Id)) return;
+    if (!ProofStep)
+    {
+        ProofStep=1;
+        UE_LOG(LogTemp,Display,TEXT("STRIDE_READY slot=%d"),Slot);
+    }
+    if (ProofStep==1)
+    {
+        const FString Start=FPaths::ProjectSavedDir()/TEXT("Tests")/Id/TEXT("stride.start");
+        if (!IFileManager::Get().FileExists(*Start)) return;
+        ProofStep=2;
+    }
+    Session.Elapsed+=Dt;
+    const bool Reload=FParse::Param(FCommandLine::Get(),TEXT("CampReload"));
+    if (!Reload && Runner==this)
+    {
+        if (ProofStep==2) { BeginWalk(); ++ProofStep; }
+        if (ProofStep==3 && Session.Elapsed>=1.25f) { EndWalk(); ++ProofStep; }
+        if (ProofStep==4 && Session.Elapsed>=2.45f) { BeginRun(); ++ProofStep; }
+        if (ProofStep==5 && Session.Elapsed>=3.08f) { Jump(); ++ProofStep; }
+        if (ProofStep==6 && Session.Elapsed>=3.24f) { StopJumping(); ++ProofStep; }
+        if (Session.Elapsed<3.85f) AddMovementInput(FVector::ForwardVector);
+        else if (ProofStep==7) { EndRun(); ++ProofStep; }
+    }
+    const auto Velocity=Runner->GetVelocity();
+    const auto Speed=Velocity.Size2D();
+    const auto Position=Runner->GetActorLocation();
+    if (!Reload && GaitStage<4)
+    {
+        const double Rates[]={156.,380.,660.};
+        const bool Correct=GaitStage<3 ? FMath::Abs(Speed-Rates[GaitStage])<5. : Velocity.Z>100 && Position.Z>120.;
+        GaitHeld=Correct ? GaitHeld+Dt : 0;
+        if (GaitHeld>.085f)
+        {
+            UE_LOG(LogTemp,Display,TEXT("STRIDE_STAGE slot=%d stage=%d speed=%.1f height=%.1f"),Slot,GaitStage,Speed,Position.Z);
+            ++GaitStage;
+            GaitHeld=0;
+        }
+    }
+    if (Session.Elapsed>(Reload ? .85f : 5.5f) && Speed<2. && (Reload || GaitStage==4) &&
+        FMath::Abs(Position.Z-92.)<4. && FMath::Abs(Runner->GetCharacterMovement()->MaxWalkSpeed-380.)<.01)
+    {
+        if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Save(TEXT("stride_test"));
+        UE_LOG(LogTemp,Display,TEXT("STRIDE_DONE slot=%d xyz=%.2f %.2f %.2f"),Slot,Position.X,Position.Y,Position.Z);
+        Session.bChecked=true;
+    }
+}
 
 namespace
 {
@@ -74,6 +130,43 @@ float LidClosure(const USkeletalMeshComponent* Mesh)
 
 // Opt-in standalone test, always paired with an isolated -CampTest world.
 // Exercise the same pawn, RPC, materials, gait blends and camera as local play.
+// Pair the component transform with the evaluated pose from the same frame.
+// The movement tick precedes parallel animation evaluation.
+void ACamper::TraceMotion()
+{
+    if (MotionStep<0) return;
+    const int32 Step=MotionStep;
+    MotionStep=-1;
+    FString Run;
+    if (!ACampMode::TestWorld(Run)) return;
+    if (FParse::Param(FCommandLine::Get(),TEXT("FitClearance")) &&
+        !TraceLayers(Run,Step,LookId,*GetMesh(),Legwear->IsVisible() ? Legwear.Get() : nullptr))
+    {
+        UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL layer trace step=%d"),Step);
+        ReviewFrame=-1;
+        return;
+    }
+    if (FParse::Param(FCommandLine::Get(),TEXT("FitTrace")))
+    {
+        TArray<FMatrix44f> RefToLocal;
+        auto* Legs=Legwear->IsVisible() ? Legwear.Get() : GetMesh();
+        Legs->GetCurrentRefToLocalMatrices(RefToLocal,0);
+        FString Record;
+        for (const TCHAR* Joint : {TEXT("FootL"),TEXT("ToeL"),TEXT("FootR"),TEXT("ToeR")})
+        {
+            const int32 Index=Legs->GetBoneIndex(Joint);
+            if (!RefToLocal.IsValidIndex(Index)) continue;
+            const FMatrix44f M=RefToLocal[Index]*FMatrix44f(Legs->GetComponentTransform().ToMatrixWithScale());
+            for (int32 Row=0; Row<4; ++Row)
+                for (int32 Column=0; Column<3; ++Column)
+                    Record+=FString::Printf(TEXT(" %.6f"),M.M[Row][Column]);
+        }
+        const FVector Velocity=GetVelocity();
+        const float Blink=LidClosure(GetMesh());
+        UE_LOG(LogTemp,Display,TEXT("FIT_TRACE %d %.3f %.3f %.4f%s"),Step,Velocity.Size2D(),Velocity.Z,Blink,*Record);
+    }
+}
+
 void ACamper::ReviewFit()
 {
     auto* PC=Cast<APlayerController>(GetController());
@@ -162,9 +255,16 @@ void ACamper::ReviewFit()
         {
             SetActorLocationAndRotation(FVector(-1050,345,92.15),FRotator::ZeroRotator,
                 false,nullptr,ETeleportType::TeleportPhysics);
-            GetCharacterMovement()->MaxWalkSpeed=156;
+            BeginWalk();
+            if (FParse::Param(FCommandLine::Get(),TEXT("FitClearance")) ||
+                FParse::Param(FCommandLine::Get(),TEXT("FitTrace")))
+                TraceHandle=FCoreDelegates::OnEndFrame.AddUObject(this,&ACamper::TraceMotion);
         }
-        if (Step==76) EndRun();
+        FString Frames;
+        const bool bRecording=Film && FParse::Value(FCommandLine::Get(),TEXT("StrideDir="),Frames) && !Frames.IsEmpty();
+        if (bRecording && Step==0 && GetWorld()->AllowAudioPlayback())
+            UAudioMixerBlueprintLibrary::StartRecordingOutput(this,8.f);
+        if (Step==76) EndWalk();
         if (Step==121) BeginRun();
         if (Step==141) Jump();
         if (Step==147) StopJumping();
@@ -172,40 +272,24 @@ void ACamper::ReviewFit()
         if (Step==174) EndRun();
         if (Step==218)
         {
+            FCoreDelegates::OnEndFrame.Remove(TraceHandle);
+            TraceHandle.Reset();
+            if (bRecording && GetWorld()->AllowAudioPlayback())
+                UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(this,EAudioRecordingExportType::WavFile,
+                    TEXT("Stride"),FPaths::ProjectSavedDir()/TEXT("Tests")/Run);
             UE_LOG(LogTemp,Display,TEXT("FIT_REVIEW complete"));
             ReviewFrame=-1;
             return;
         }
         const float Phase=FMath::Clamp((Step-8.f)/199.f,0.f,1.f);
-        const float Yaw=137.f-101.f*Phase*Phase*(3-2*Phase);
+        const float Arc=Phase*Phase*(3-2*Phase);
+        const float Yaw=bRecording ? 212.f+95.f*Arc : 137.f-101.f*Arc;
+        if (bRecording) Arm->TargetArmLength=346.f+29.f*FMath::Sin(Phase*UE_PI);
         PC->SetControlRotation(FRotator(-4,Yaw,0));
-        if (FParse::Param(FCommandLine::Get(),TEXT("FitClearance")) &&
-            !TraceLayers(Run,Step,LookId,*GetMesh(),Legwear->IsVisible() ? Legwear.Get() : nullptr))
-        {
-            UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL layer trace step=%d"),Step);
-            ReviewFrame=-1;
-            return;
-        }
-        if (FParse::Param(FCommandLine::Get(),TEXT("FitTrace")))
-        {
-            TArray<FMatrix44f> RefToLocal;
-            auto* Legs=Legwear->IsVisible() ? Legwear.Get() : GetMesh();
-            Legs->GetCurrentRefToLocalMatrices(RefToLocal,0);
-            FString Record;
-            for (const TCHAR* Joint : {TEXT("FootL"),TEXT("ToeL"),TEXT("FootR"),TEXT("ToeR")})
-            {
-                const int32 Index=Legs->GetBoneIndex(Joint);
-                if (!RefToLocal.IsValidIndex(Index)) continue;
-                const FMatrix44f M=RefToLocal[Index]*FMatrix44f(Legs->GetComponentTransform().ToMatrixWithScale());
-                for (int32 Row=0; Row<4; ++Row)
-                    for (int32 Column=0; Column<3; ++Column)
-                        Record+=FString::Printf(TEXT(" %.6f"),M.M[Row][Column]);
-            }
-            const FVector Velocity=GetVelocity();
-            const float Blink=LidClosure(GetMesh());
-            UE_LOG(LogTemp,Display,TEXT("FIT_TRACE %d %.3f %.3f %.4f%s"),Step,Velocity.Size2D(),Velocity.Z,Blink,*Record);
-        }
-        if (Film || Step%9==5 || (Step>=160 && Step<=169) || Step==78)
+        if (TraceHandle.IsValid()) MotionStep=Step;
+        if (bRecording)
+            FScreenshotRequest::RequestScreenshot(Frames/FString::Printf(TEXT("%06d.png"),Step),false,false);
+        else if (Film || Step%9==5 || (Step>=160 && Step<=169) || Step==78)
         {
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Fit_%s_%06d"),*Run,Step),false,false);
         }

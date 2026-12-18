@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 
 namespace
 {
@@ -22,6 +23,15 @@ struct FTimber
     FVector Away=FVector::ForwardVector;
     float Age=10;
     bool bFalling=false;
+    bool bObstructing=false;
+
+    void SightLine(bool Blocked)
+    {
+        if (bObstructing==Blocked) return;
+        bObstructing=Blocked;
+        for (auto* Part:{Body,Roots,Cap})
+            if (Part) Part->SetHiddenInGame(Blocked,true);
+    }
 };
 
 struct FChip
@@ -103,7 +113,7 @@ void SetupSite(ACampState& State,const FGatherSite& S,int32 I,FTimber& Art)
             Shape(State,TEXT("Sphere"),At+FVector(0,0,7),{.32,.26,.28},TEXT("8f8981"),R);
     }
     if (S.Kind==TEXT("crate") && Model(TEXT("firewood_stack")))
-        Piece(State,TEXT("firewood_stack"),FTransform(R,At));
+        Art.Body=Piece(State,TEXT("firewood_stack"),FTransform(R,At));
     if (Art.Body) Art.Rest=Art.Body->GetComponentTransform();
 }
 }
@@ -209,11 +219,44 @@ struct FClearingView
 
     void Tick(float Dt)
     {
+        // Only the local view should give way to the orbit camera. Leave
+        // visibility, collision, the state of a cut and falling trees alone.
+        const auto* PC=State.GetWorld()->GetFirstPlayerController();
+        const auto* Pawn=PC && PC->IsLocalController() ? Cast<ACamper>(PC->GetPawn()) : nullptr;
+        const bool Orbit=Pawn && PC->PlayerCameraManager && PC->GetViewTarget()==Pawn;
+        const FVector Eye=Orbit ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+        const FVector Line=Orbit ? Pawn->GetActorLocation()-Eye : FVector::ZeroVector;
+        const double Length=Line.SizeSquared2D();
+        for (auto* Lamp : State.Lanterns)
+        {
+            if (!Lamp) continue;
+            const FVector To=Lamp->GetComponentLocation()-Eye;
+            const double T=Length>1. ? (To.X*Line.X+To.Y*Line.Y)/Length : -1.;
+            const FVector Gap=To-Line*FMath::Max(0.,T);
+            const double Clearance=Lamp->bHiddenInGame ? 78. : 58.;
+            const bool Hide=T>-.13 && T<.94 && Gap.SizeSquared2D()<Clearance*Clearance && -Gap.Z<286.;
+            if (Hide!=bool(Lamp->bHiddenInGame)) Lamp->SetHiddenInGame(Hide);
+        }
         for (int I=0;I<Sites.Num();++I)
         {
             auto& A=Sites[I];
-            if (!A.Body || A.Age>=3.4) continue;
+            if (!A.Body) continue;
             const auto& S=State.Field.Sites[I];
+            bool Cover=false;
+            if (Length>1600 && !A.bFalling && (S.Tree() || S.Rock() || S.Kind==TEXT("crate")))
+            {
+                const FVector To=S.Point-Eye;
+                const double T=(To.X*Line.X+To.Y*Line.Y)/Length;
+                if (T>-.08 && T<.95)
+                {
+                    const FVector Gap=To-Line*FMath::Max(0.,T);
+                    const double Radius=(S.Tree()?35.:S.Rock()?67.:61.)*S.Size+(A.bObstructing ? 24.:13.);
+                    const double Height=S.Tree() ? (S.Damage<0 ? 73. : 780.)*S.Size : S.Rock() ? 117.*S.Size : 140.;
+                    Cover=Gap.SizeSquared2D()<Radius*Radius && -Gap.Z<Height+24.;
+                }
+            }
+            A.SightLine(Cover);
+            if (A.Age>=3.4) continue;
             const double Before=A.Age;
             A.Age+=Dt;
             const double T=A.Age;

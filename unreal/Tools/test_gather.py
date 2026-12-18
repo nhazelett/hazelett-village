@@ -104,10 +104,19 @@ def play(path,count,phase,frames=None):
             proc.wait(timeout=25)
 
 
-def check(count,frames):
+def check(count,frames,model=None):
     if frames:
         assert frames.is_dir() and not any(frames.iterdir())
-        play(seed(1),1,'harvest',frames.resolve())
+        path=seed(1)
+        if model:
+            data=json.loads((path/'world.json').read_bytes())
+            data['players']['local-1']['look']=dict(model=model,outfit='homespun_01')
+            (path/'world.json').write_text(json.dumps(data))
+        play(path,1,'harvest',frames.resolve())
+        if model:
+            expected=1 if model=='portrait_07' else 2
+            log=(path/'harvest-1.log').read_text(errors='replace')
+            assert set(re.findall(r'GATHER_GRIP look=(\d+)',log))=={str(expected)}
         return
     path=seed(count)
     play(path,count,'partial')
@@ -171,5 +180,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('count',type=int,choices=[4,8])
     parser.add_argument('--frames',type=Path)
+    parser.add_argument('--model',choices=['portrait_07','village_09'])
     opts=parser.parse_args()
-    check(opts.count,opts.frames)
+    if opts.model and not opts.frames:
+        parser.error('--model needs --frames')
+    check(opts.count,opts.frames,opts.model)

@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "CampStride.h"
 #include "CampJournal.h"
 #include "CampRules.h"
 #include "CampWardrobe.h"
@@ -215,6 +216,11 @@ void ACamper::Tick(float DeltaSeconds)
         if (It->Slot==2) Second=*It;
     }
     if (Seen!=(1u<<Session.Expected)-1 || !Second) return;
+    if (FParse::Param(FCommandLine::Get(),TEXT("StrideProof")))
+    {
+        ReviewPace(Second,DeltaSeconds);
+        return;
+    }
     Session.Elapsed+=DeltaSeconds;
     if (FParse::Param(FCommandLine::Get(),TEXT("FitRelay")))
     {
@@ -285,6 +291,8 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAxis("Right",this,&ACamper::Right);
     Input->BindAxis("Turn",this,&APawn::AddControllerYawInput);
     Input->BindAxis("Look",this,&APawn::AddControllerPitchInput);
+    Input->BindKey(EKeys::LeftControl,IE_Pressed,this,&ACamper::BeginWalk);
+    Input->BindKey(EKeys::LeftControl,IE_Released,this,&ACamper::EndWalk);
     Input->BindAction("Run",IE_Pressed,this,&ACamper::BeginRun);
     Input->BindAction("Run",IE_Released,this,&ACamper::EndRun);
     Input->BindAction("Jump",IE_Pressed,this,&ACharacter::Jump);
@@ -292,9 +300,37 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 }
 void ACamper::Forward(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V); }
 void ACamper::Right(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V); }
-void ACamper::BeginRun() { GetCharacterMovement()->MaxWalkSpeed=CampRules::SprintCm; ServerRun(true); }
-void ACamper::EndRun() { GetCharacterMovement()->MaxWalkSpeed=CampRules::WalkCm; ServerRun(false); }
-void ACamper::ServerRun_Implementation(bool bRun) { GetCharacterMovement()->MaxWalkSpeed=bRun ? CampRules::SprintCm : CampRules::WalkCm; }
+void ACamper::BeginWalk() { bWalking=true; ChoosePace(); }
+void ACamper::EndWalk() { bWalking=false; ChoosePace(); }
+void ACamper::BeginRun() { bRunning=true; ChoosePace(); }
+void ACamper::EndRun() { bRunning=false; ChoosePace(); }
+
+namespace
+{
+float PaceLimit(uint8 Pace)
+{
+    return float(Pace==1 ? CampStride::StrollCm : Pace==2 ? CampRules::SprintCm : CampRules::WalkCm);
+}
+}
+void ACamper::ChoosePace()
+{
+    const uint8 Pace=bRunning ? 2 : bWalking ? 1 : 0;
+    if (!HasAuthority()) GetCharacterMovement()->MaxWalkSpeed=PaceLimit(Pace);
+    ServerPace(Pace);
+}
+void ACamper::ServerPace_Implementation(uint8 Pace)
+{
+    if (Pace>2 || GetCharacterMovement()->MaxWalkSpeed==PaceLimit(Pace)) return;
+    GetCharacterMovement()->MaxWalkSpeed=PaceLimit(Pace);
+    if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>())
+        Mode->RecordAction(this,Pace==1 ? TEXT("pace_walk") : Pace==2 ? TEXT("pace_run") : TEXT("pace_jog"));
+}
+void ACamper::OnJumped_Implementation()
+{
+    Super::OnJumped_Implementation();
+    if (HasAuthority())
+        if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->RecordAction(this,TEXT("player_jumped"));
+}
 void ACampHUD::DrawHUD()
 {
     Super::DrawHUD();

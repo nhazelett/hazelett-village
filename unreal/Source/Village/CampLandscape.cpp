@@ -110,10 +110,10 @@ void Grove(AActor& Owner)
     }
 }
 
-void Post(AActor& Owner,FVector P,float Yaw)
+void Post(ACampState& Owner,FVector P,float Yaw)
 {
     if (!Model(TEXT("lantern_post"))) return;
-    Piece(Owner,TEXT("lantern_post"),FTransform(FRotator(0,Yaw,0),P));
+    Owner.Lanterns.Add(Piece(Owner,TEXT("lantern_post"),FTransform(FRotator(0,Yaw,0),P)));
     Light(Owner,P+North(Yaw)*37+FVector(0,0,216),FLinearColor(1,.49f,.13f),960,386);
 }
 }

@@ -132,6 +132,22 @@ UAudioComponent* Loop(AActor& Owner,const FString& Name,FVector P,float Gain,flo
     return Voice;
 }
 
+void Step(AActor& Owner,FVector P,float Speed,int32 Number,bool Landing)
+{
+    if (!Owner.GetWorld()->AllowAudioPlayback()) return;
+    const double Trail=FMath::Abs(P.X-50*FMath::Sin(P.Y*.0038));
+    const bool Packed=(P.Y>=100. && Trail<166.) || FVector2D(P.X*.98,P.Y*1.10).Size()<520.;
+    const FString SoundName=FString(Packed ? TEXT("earth_") : TEXT("grass_"))+FString::FromInt(1+(Number%4));
+    const float Weight=Landing ? .64f : FMath::GetMappedRangeValueClamped(FVector2f(130,660),FVector2f(.22f,.41f),Speed);
+    if (auto* Voice=At(Owner,SoundName,P,Weight,365,1030))
+    {
+        Voice->bAutoDestroy=true;
+        const float Pitch[]={.985f,1.061f,.94f,1.027f};
+        Voice->SetPitchMultiplier(Pitch[Number%4]*(Landing ? .84f : 1.f));
+        Voice->Play();
+    }
+}
+
 void Play(AActor& Owner,const FString& Name,FVector P,float Gain,float Speed)
 {
     if (auto* Voice=At(Owner,Name,P,Gain,590,2900))

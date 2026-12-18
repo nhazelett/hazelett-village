@@ -287,6 +287,9 @@ void ACampMode::RestartPlayer(AController* PC)
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
         Pawn->SetSlot(Slot,ReadLook(Old,Slot));
+        // The world-start notification travels on the game-state channel.
+        // A seated guest needs that initial snapshot even in an idle camp.
+        if (auto* State=GetGameState<ACampState>()) State->ForceNetUpdate();
         PC->SetControlRotation(FRotator(-9,Pawn->GetActorRotation().Yaw,0));
         Capture(PC,Slot);
         Event(TEXT("player_joined"),Slot);
@@ -312,6 +315,15 @@ void ACampMode::Capture(AController* PC,int32 Slot)
         Row->SetObjectField(TEXT("look"),WriteLook(Pawn->LookId));
     Players->SetObjectField(Key(Slot),Row);
 }
+void ACampMode::RecordAction(ACamper* Pawn,const FString& Verb)
+{
+    AController* PC=Pawn ? Pawn->GetController() : nullptr;
+    const int32 Slot=Slots.FindRef(PC);
+    if (!PC || !Slot || !Players || PC->GetPawn()!=Pawn) return;
+    Capture(PC,Slot);
+    Event(Verb,Slot);
+}
+
 void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload)
 {
     Object Row=MakeShared<FJsonObject>(), Details=MakeShared<FJsonObject>();

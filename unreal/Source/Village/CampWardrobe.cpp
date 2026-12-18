@@ -128,6 +128,18 @@ void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
     // Grip shapes are optional, using the existing skeleton and material.
     const FString Working=Path.Replace(TEXT("/Game/Settlers/"),TEXT("/Game/Firelight/Hands/"));
     if (FPackageName::DoesPackageExist(Working)) SurfacePath=Working;
+    FString Bottom=Separate ? PairPath(Choice) : FString();
+    const auto Stride=[](const FString& Part)
+    {
+        return Part.Replace(TEXT("/Game/Settlers/"),TEXT("/Game/Firelight/Stride/"));
+    };
+    const FString Fitted=Stride(Path);
+    if (FPackageName::DoesPackageExist(Fitted) && FPackageName::DoesPackageExist(Fitted+TEXT("_Anim"))
+        && (!Separate || FPackageName::DoesPackageExist(Stride(Bottom))))
+    {
+        SurfacePath=Fitted;
+        if (Separate) Bottom=Stride(Bottom);
+    }
 #if !UE_BUILD_SHIPPING
     // Private trials can add animated folds to a verified body rig.
     // The public choice list stays unchanged.
@@ -140,15 +152,17 @@ void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
         {
             const FString Part=FString::Printf(TEXT("Trial%04d"),Code);
             const FString Candidate=TEXT("/Game/Atelier/")+Part+TEXT("/")+Part;
-            if (FPackageName::DoesPackageExist(Candidate)) SurfacePath=Candidate;
+            if (FPackageName::DoesPackageExist(Candidate))
+            {
+                SurfacePath=Candidate;
+                if (Separate) Bottom=PairPath(Choice);
+            }
         }
     }
 #endif
     FString AnimationPath=Path+TEXT("_Anim");
-#if !UE_BUILD_SHIPPING
     if (SurfacePath!=Path && FPackageName::DoesPackageExist(SurfacePath+TEXT("_Anim")))
         AnimationPath=SurfacePath+TEXT("_Anim");
-#endif
     FString FinishPath=TEXT("/Game/Settlers/M_Weave");
 #if !UE_BUILD_SHIPPING
     if (SurfacePath.StartsWith(TEXT("/Game/Atelier/")) && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
@@ -169,7 +183,7 @@ void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
     Item->Material=TSoftObjectPtr<UMaterialInterface>(Add(FinishPath));
     if (Separate)
     {
-        Item->Lower=TSoftObjectPtr<USkeletalMesh>(Add(PairPath(Choice)));
+        Item->Lower=TSoftObjectPtr<USkeletalMesh>(Add(Bottom));
         Item->Finish=TSoftObjectPtr<UMaterialInterface>(Add(TEXT("/Game/Settlers/M_Threads")));
     }
     Item->Stream=UAssetManager::GetStreamableManager().RequestAsyncLoad(

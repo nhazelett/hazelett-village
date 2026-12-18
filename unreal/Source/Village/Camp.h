@@ -48,6 +48,7 @@ public:
     UFUNCTION() void Refresh();
     UFUNCTION(NetMulticast,Reliable) void Impact(int32 Index,int32 PlayerSlot,FVector Origin,bool bFinish);
     void TickClearing(float Dt);
+    TArray<UStaticMeshComponent*> Lanterns;
     void Plant();
     void Weather(float Dt);
     TSharedPtr<struct FClearingView> Clearing;
@@ -89,6 +90,7 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void UnPossessed() override;
+    virtual void OnJumped_Implementation() override;
     UFUNCTION(NetMulticast,Reliable) void Swing(FVector Target,bool Tree,float Scale,double Start);
     void AnimateTool(float Dt);
     void ToolFrame(const FCampTake& Pose,FTransform Handle,float Weight);
@@ -130,7 +132,11 @@ private:
 #endif
     uint32 AvailablePairs=0;
     UFUNCTION() void OnRep_Slot();
-    UFUNCTION(Server, Reliable) void ServerRun(bool bRun);
+    UFUNCTION(Server, Reliable) void ServerPace(uint8 Pace);
+    bool bWalking=false, bRunning=false;
+    void ChoosePace();
+    void BeginWalk();
+    void EndWalk();
     UFUNCTION() void OnRep_Look();
     UFUNCTION(Server,Reliable) void ServerWear(uint8 Requested);
     void WardrobeInput(APlayerController* PC);
@@ -165,6 +171,12 @@ private:
     void ReviewLighting(int32 Set);
     void ExerciseWardrobe();
     void ReviewFit();
+    FDelegateHandle TraceHandle;
+    int32 MotionStep=-1;
+    void TraceMotion();
+    int32 GaitStage=0;
+    float GaitHeld=0;
+    void ReviewPace(ACamper* Runner,float Dt);
     bool bSentWardrobeTest=false;
 #endif
     void BeginRun();
@@ -190,6 +202,7 @@ public:
     void Save(const FString& Reason);
     void Gather(ACamper* Player,const FString& Id);
     void RecordLook(ACamper* Pawn);
+    void RecordAction(ACamper* Pawn,const FString& Verb);
 private:
     FGatherStore Store;
     TMap<int32,double> ReadyAt;
