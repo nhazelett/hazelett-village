@@ -29,6 +29,8 @@ For the private score, run `python -B Tools/prepare_whisperwood.py <game/audio/m
 
 With CAMP_PACKAGE set to the Development package's Village folder, run `python -B Tools/test_trail.py 4` and repeat with 8. Add `--render 2 --script <prior-script>` for two rendered views, isolated captions, screenshots and a mixer recording. Use one run at a time on loopback port 17902.
 
+Run `python -B Tools/test_trail_party.py` to leave during a crossing, send travelers in opposite directions, then take all eight players through the same marker together. Each restart checks the individual areas, landing positions and event counts.
+
 ## First Thornling clearing
 
 The sword and shield come out in the woods. Follow the lanterns from the gate. The two Thornlings leave the approach safe. The host runs the encounter even if every attacker is a guest.

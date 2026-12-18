@@ -447,7 +447,7 @@ void ACamper::Recover(ACampMode& Host,ACamper* Helper)
             bCrossing=false;
             GetCharacterMovement()->SetMovementMode(MOVE_Walking);
             ForceNetUpdate();
-        }),TrailRules::Crossing,false);
+        }),float(TrailRules::Crossing),false);
         Host.BattleEvent(TEXT("area_left"),this,TEXT("whisperwood"),GetActorLocation(),0,TEXT("respawn"));
         Host.BattleEvent(TEXT("player_respawned"),this,FriendId(Slot),GetActorLocation(),Blade.Life);
     }

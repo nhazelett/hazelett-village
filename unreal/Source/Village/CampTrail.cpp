@@ -40,7 +40,7 @@ void ACamper::ServerTrail_Implementation(bool FromWood)
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->DisableMovement();
     ClientTrailStart(!bInWood);
-    GetWorldTimerManager().SetTimer(TrailTimer,this,&ACamper::CrossTrail,TrailRules::Cover,false);
+    GetWorldTimerManager().SetTimer(TrailTimer,this,&ACamper::CrossTrail,float(TrailRules::Cover),false);
 }
 
 void ACamper::ClientTrailStart_Implementation(bool ToWood)
@@ -85,7 +85,7 @@ void ACamper::CrossTrail()
         bCrossing=false;
         GetCharacterMovement()->SetMovementMode(MOVE_Walking);
         ForceNetUpdate();
-    }),TrailRules::Crossing-TrailRules::Cover,false);
+    }),float(TrailRules::Crossing-TrailRules::Cover),false);
 }
 
 void ACamper::ClientTrailEnd_Implementation(bool Wood,FVector Spot,float Yaw)
