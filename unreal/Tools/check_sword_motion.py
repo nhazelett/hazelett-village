@@ -82,6 +82,34 @@ def check_pose(trace):
     assert head>17 and core>16 and shield>7.5 and floor>=2.9, (head,core,shield,floor)
     print(f'PASS {len(trace)} poses, blade clearances in cm against head {head:.1f}, '
           f'torso axis {core:.1f}, shield plane {shield:.1f}, floor {floor:.1f}')
+    check_roll(trace)
+
+
+def check_roll(trace):
+    roll=[f for f in trace if f.action==12]
+    if not roll:
+        return
+    blade=rim=toes=math.inf
+    for f in roll:
+        a=f.points
+        base,point,boss,normal=a[18:22]
+        toes=min(toes,a[13][2],a[17][2])
+        for j in (10,11,12,14,15,16):
+            for n in range(23):
+                near=lerp(a[j],a[j+1],n/22)
+                blade=min(blade,segment(near,base,point))
+                v=subtract(near,boss)
+                depth=dot(v,normal)
+                radius=math.sqrt(max(0.,dot(v,v)-depth**2))
+                rim=min(rim,math.hypot(max(0.,radius-28.),depth))
+    assert blade>13 and rim>11 and toes>1., (blade,rim,toes)
+    support=[f for f in roll if .185<=f.age<=.275]
+    assert support
+    bank=max(f.points[7][2]-f.points[4][2] for f in support)
+    clearance=min(f.points[3][2]-min(f.points[j][2] for j in (4,5)) for f in support)
+    assert bank>22 and clearance>8, (bank,clearance)
+    print(f'PASS roll on right arm, head above support by {clearance:.1f} cm, '
+          f'blade and rim clear of leg axes by {blade:.1f} and {rim:.1f} cm')
 
 
 def check_grips(text,trace,stances=False):

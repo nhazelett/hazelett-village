@@ -230,8 +230,11 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     const auto Waist=Carry(Pelvis,Hip,Center);
     const auto Breast=Carry(Bend(1.),Hip,Center);
     const auto Neck=Rig.Bind(TEXT("Neck"));
-    const auto Look=TurnAxis(Y,Tilt*.53)*TurnAxis(X,-Bow*.45)*TurnAxis(Z,Line.Spine.Y*.46);
-    const auto Head=Carry(Look,Neck,Breast.TransformPosition(Neck));
+    auto Look=TurnAxis(Y,Tilt*.53)*TurnAxis(X,-Bow*.45)*TurnAxis(Z,Line.Spine.Y*.46);
+    // Fold the chin toward the sternum and away from the bracing shoulder.
+    const auto Collar=Neck-3.5*Flow.Tuck*Z;
+    if (Flow.Tuck>0.) Look=FQuat::Slerp(Look,Bend(1.)*TurnAxis(Y,14.)*TurnAxis(X,-47.),Flow.Tuck);
+    const auto Head=Carry(Look,Collar,Breast.TransformPosition(Collar));
 
     Rig.Seat(TEXT("Hips"),Waist,Weight);
     Rig.Seat(TEXT("Spine"),Carry(Bend(.45),Hip,Center),Weight);
@@ -250,7 +253,8 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         const auto StartLeg=Waist.TransformPosition(Thigh);
         // Stagger the legs in guard. The front knee comes over the lead
         // boot, the rear knee opens a little to support the turn at the hip.
-        const double Out=Side*FMath::Lerp(.36+.014*Line.Load.Z,Id?.076:.38,Flow.Resting);
+        const double Out=Side*FMath::Lerp(FMath::Lerp(.36+.014*Line.Load.Z,Id?.076:.38,Flow.Resting),
+            .12,Flow.Tuck);
         const auto Knee=Chain(Thigh,Shin,Ankle,StartLeg,Leg.Target,FVector(Out,1,.12));
         Rig.Seat(Leg.High,Knee.Proximal,Weight);
         Rig.Seat(Leg.Rise,Knee.Proximal,Weight);
@@ -265,6 +269,9 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         Rig.Seat(Leg.Toe,Sole,Weight);
     }
 
+    const double Lean=Move==Dodge?56.*Flow.Bank:0.;
+    const auto Forward=Flow.Orientation(*this);
+    const auto Facing=TurnAxis(Y,-Lean)*Forward;
     for (int Side:{-1,1})
     {
         const bool Right=Side<0;
@@ -287,8 +294,14 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         const auto BindGrip=FRotationMatrix::MakeFromZX(Shaft,Palm-Wrist).ToQuat();
         const auto Aim=TurnAxis(Z,-Line.Edge.X)*TurnAxis(X,Line.Edge.Y);
         const auto Quillon=TurnAxis(Y,Line.Edge.Z).RotateVector(X);
-        const auto Tool=Right ? Aim*FRotationMatrix::MakeFromZX(Y,Quillon).ToQuat() :
+        auto Tool=Right ? Aim*FRotationMatrix::MakeFromZX(Y,Quillon).ToQuat() :
             TurnAxis(Z,-Line.Face)*TurnAxis(X,5.);
+        // Keep the edge outside the roll. Solve the arm to this orientation.
+        if (Right && Move==Dodge)
+        {
+            const double Pull=FMath::SmoothStep(.184,.245,double(Time))*(1.-FMath::SmoothStep(.279,.351,double(Time)));
+            Tool=Facing.Inverse()*TurnAxis(Z,55.*Pull)*Forward*Tool;
+        }
         const auto Axis=Tool.RotateVector(Z);
         const auto Grasp=HoldTool(From,Target,Pole,Axis,BindGrip,(Arm-Elbow).Size(),
             (Elbow-Wrist).Size(),(Palm-Wrist).Size(),Flow,Right?0:1);
@@ -306,12 +319,33 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         else Shield=Carry(Tool,SwordGrip::Bar(),Grip);
     }
 
-    const auto Facing=Flow.Orientation(*this);
     const FVector Pivot=Move==Dodge?FVector(0,9,92):Hip;
-    // Clear the crown of the taller rig as the back rolls over the floor.
-    const double RollUp=FMath::Square(FMath::Sin(FMath::DegreesToRadians(.5*Flow.Turn)));
-    const double Shoulder=FMath::SmoothStep(.125,.212,double(Time))*(1.-FMath::SmoothStep(.216,.305,double(Time)));
-    const double Height=Down?22.-Hip.Z:Flow.Height-(37.-(Portrait?11.:19.)*RollUp-13.*Shoulder)*Flow.Tuck;
+    double Height=Down?22.-Hip.Z:Flow.Height;
+    if (Flow.Tuck>0. && !Down && !Aid)
+    {
+        // The supporting point moves from the leg to the outside of the
+        // arm and back. Measure it on this rig, including the shorter legs.
+        const auto Under=[&](FName Name,double Radius)
+        {
+            return Pivot.Z+Facing.RotateVector(Rig.At(Name)-Pivot).Z-Radius;
+        };
+        double Contact=Under(TEXT("UpperArmR"),12.);
+        Contact=FMath::Min(Contact,Under(TEXT("ForeArmR"),9.));
+        Contact=FMath::Min(Contact,Under(TEXT("HandR"),7.));
+        Contact=FMath::Min(Contact,Under(TEXT("Head"),24.));
+        Contact=FMath::Min(Contact,Under(TEXT("Chest"),18.));
+        Contact=FMath::Min(Contact,Under(TEXT("Hips"),17.));
+        for (const auto& Leg:Legs)
+        {
+            Contact=FMath::Min(Contact,Under(Leg.Low,11.));
+            Contact=FMath::Min(Contact,Under(Leg.Ankle,9.));
+            Contact=FMath::Min(Contact,Under(Leg.Toe,4.5));
+        }
+        const auto Rim=Facing.RotateVector(Shield.GetLocation()-Pivot);
+        const auto Normal=Facing.RotateVector(Shield.GetUnitAxis(EAxis::Y));
+        Contact=FMath::Min(Contact,Pivot.Z+Rim.Z-28.*Normal.Size2D()-5.);
+        Height=FMath::SmoothStep(0.,.12,Flow.Tuck)*(1.5-Contact);
+    }
     const auto Body=Carry(Facing,Pivot,Pivot+FVector(0,0,Height));
     Pose[Rig.Root]=Pose[Rig.Root]*Body;
     Sword=Sword*Body;

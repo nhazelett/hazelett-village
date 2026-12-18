@@ -1,4 +1,4 @@
-"""Run the same sword inputs in a private Unreal Development game at 60 Hz."""
+"""Review the sword inputs in a private Unreal Development game."""
 from pathlib import Path
 import argparse
 import json
@@ -16,6 +16,13 @@ MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
 
 
 def film(args):
+    rate=args.roll_rate or 60
+    if args.roll_rate:
+        # Sample the tuck at other frame intervals. Stop before the
+        # frame-keyed attacks. The offline mixer always records at 60 Hz.
+        if args.shot not in (9,11) or not args.render or args.frames or args.stop:
+            raise ValueError('Use shot 9 or 11 with --render --roll-rate, without --frames or --stop')
+        args.stop=399 if args.shot==9 else 470
     command = launch_prefix()
     if Path(command[0]) == SHIPPING:
         raise ValueError('Use a Development build')
@@ -46,7 +53,7 @@ def film(args):
     log = group.path/'sword.log'
     options = ['-game','-NoLiveCoding','-NoSteam','-NoSplash','-NoMessaging','-unattended',
                '-MULTIHOME=127.0.0.1','-port=17923',f'-CampTest={group.path.name}', '-FORCELOGFLUSH',
-               f'-abslog={log}', '-TrailPeers', '-UseFixedTimeStep', '-FPS=60', f'-SwordStudy={args.shot}']
+               f'-abslog={log}', '-TrailPeers', '-UseFixedTimeStep', f'-FPS={rate}', f'-SwordStudy={args.shot}']
     if args.stop:
         options.append(f'-SwordStop={args.stop}')
     if args.render:
@@ -70,7 +77,7 @@ def film(args):
     assert result, 'No complete rehearsal'
     count, look_id, hp, first, second = map(int,result.groups())
     assert look_id == args.body + 2*args.overalls
-    print(f'PASS shot {args.shot}, {count} frames at 60 Hz, look {look_id}, HP {hp}, Thornlings {first}/{second}')
+    print(f'PASS shot {args.shot}, {count} frames at {rate} Hz, look {look_id}, HP {hp}, Thornlings {first}/{second}')
     rows = group.events()
     actions = [e['details']['action'] for e in rows if e['verb']=='sword_attack']
     print('Actions', *actions)
@@ -80,6 +87,11 @@ def film(args):
         assert all(all(math.isfinite(float(v)) for v in s) for s in traces)
         print('PASS body, feet, grip and blade sampled on every frame')
         samples=poses(text)
+        if args.roll_rate:
+            coverage=.37 if args.shot==9 else .54
+            assert any(f.action==12 and f.age>coverage for f in samples)
+            check_pose(samples)
+            check_grips(text,samples)
         if not args.stop:
             check_pose(samples)
             check_grips(text,samples,9<=args.shot<=10)
@@ -137,6 +149,8 @@ if __name__=='__main__':
     parser.add_argument('--render',action='store_true')
     parser.add_argument('--frames',type=Path)
     parser.add_argument('--hud',action='store_true')
+    parser.add_argument('--roll-rate',type=int,choices=[24,30,40,50,60,75,90,120,144],
+                        help='Sample the tuck in shot 9 or the complete moving roll in shot 11')
     parser.add_argument('--bare',action='store_true',help='Check body and blade paths without trails or impressions')
     parser.add_argument('--width',type=int,choices=(640,960,1280,1600,1920),default=1280)
     parser.add_argument('--stop',type=int,choices=range(1,956),metavar='FRAME')

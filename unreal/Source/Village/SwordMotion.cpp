@@ -336,13 +336,14 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         // sweep the tip from behind to the outside as the boots come down.
         Current=Mix(ReadyLine,{{-43,21,112},{-128.+69.*Ease(.194,.395,T),-7,27},
             {-15,0,57},{0,10,21},{-7,7,18},{37,23,108},89},Tuck);
+        Bank=Window(.095,.205,.237,.344,T);
+        Current.Hilt+=FVector(19,-14,-2)*Bank;
+        Current.Hilt.Z-=20.*Window(.226,.276,.318,.368,T);
+        Current.Guard.X+=12.*Tuck;
+        Current.Guard+=FVector(0,19,-8)*Window(.261,.309,.347,.414,T);
         Turn=-360.*Ease(.045,.519,T);
-        // Lower the hips as the back takes over from the shoulder. Follow
-        // the changing support radius rather than orbiting above the ground.
-        Height=-5.5*Window(.081,.132,.15,.204,T)-37.*Window(.225,.318,.318,.385,T)-
-            6.5*Window(.316,.35,.383,.42,T);
-        Lift.X=53.*Tuck;
-        Lift.Y=48.*Tuck;
+        Lift.X=31.*Tuck;
+        Lift.Y=26.*Tuck;
         break;
     default: break;
     }
@@ -479,8 +480,11 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
     }
     else if (Action==Dodge)
     {
-        Goal.Y-=Tuck*22.;
-        Pitch=28.*Tuck;
+        // Fold the shins underneath the thighs with a small stagger.
+        // Pulling the heels back past the hips splays the knees sideways.
+        Goal.X-=Side*Tuck*5.;
+        Goal.Y+=Tuck*8.;
+        Pitch=23.*Tuck;
     }
     else if ((Action==Leap || Action==Heavy) && InAir>0.)
     {
