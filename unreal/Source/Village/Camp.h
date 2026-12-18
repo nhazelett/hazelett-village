@@ -85,6 +85,15 @@ private:
     void FrameFit();
 #if !UE_BUILD_SHIPPING
     int32 ReviewFrame=-1;
+    int32 RelayStep=0;
+    uint8 RelayExpected=0;
+    double RelayTime=0;
+    double ReviewTime=0;
+    int64 ReviewDraws=0, ReviewPrimitives=0;
+    TArray<float> ReviewTimes;
+    void ReviewBudget(int32 Step,int32 Count,const FString& Run);
+    void ReviewLighting(int32 Set);
+    void ExerciseWardrobe();
     void ReviewFit();
     bool bSentWardrobeTest=false;
 #endif

@@ -47,14 +47,36 @@ void ACamper::ReviewFit()
     {
         if (auto* Hud=PC->GetHUD()) Hud->bShowHUD=false;
         InspectFit();
+        int32 Light=0;
+        FParse::Value(FCommandLine::Get(),TEXT("FitLight="),Light);
+        ReviewLighting(Light);
+        int32 View=1;
+        if (FParse::Value(FCommandLine::Get(),TEXT("FitView="),View) && View>=1 && View<=5)
+        {
+            FitView=View;
+            FrameFit();
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("FitOverlay")))
             if (auto* Hud=PC->GetHUD()) Hud->bShowHUD=true;
+    }
+    int32 Crowd=0;
+    if (FParse::Value(FCommandLine::Get(),TEXT("FitBudget="),Crowd) && (Crowd==1 || Crowd==8))
+    {
+        ReviewBudget(Step,Crowd,Run);
+        return;
     }
     int32 Turn=0;
     FParse::Value(FCommandLine::Get(),TEXT("FitTurn="),Turn);
     if (CampWardrobe::Valid(Turn))
     {
         if (Step==0 && LookId!=Turn) ServerWear(uint8(Turn));
+        if (Step==12 && (LookId!=Turn || !GetMesh()->IsVisible() || GetMesh()->GetPredictedLODLevel()!=0 ||
+            (Legwear->IsVisible() && Legwear->GetPredictedLODLevel()!=0)))
+        {
+            UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL inspection detail"));
+            ReviewFrame=-1;
+            return;
+        }
         const int32 K=Step-14;
         if (K>=240)
         {
