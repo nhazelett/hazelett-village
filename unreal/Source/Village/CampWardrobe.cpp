@@ -56,9 +56,29 @@ void ACamper::OnRep_Look()
     const bool Separate=CampWardrobe::Fitting(LookId);
     if (Installed(LookId))
     {
-        auto* Model = LoadObject<USkeletalMesh>(nullptr,*Path);
+        FString SurfacePath=Path;
+#if !UE_BUILD_SHIPPING
+        // Private art trials are opt-in and isolated. The approved upper rig
+        // supplies the motion, skeleton and the entire public choice list.
+        int32 Trial=0;
+        FString WorldId;
+        if (Separate && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview"))
+            && FParse::Value(FCommandLine::Get(),TEXT("FitStudy="),Trial) && Trial>=1 && Trial<=9
+            && ACampMode::TestWorld(WorldId))
+        {
+            const FString Part=FString::Printf(TEXT("Trial%02d%d%d"),CampWardrobe::PairNumber(LookId),
+                int(!CampWardrobe::IsPortrait(LookId)),Trial);
+            const FString Candidate=TEXT("/Game/Atelier/")+Part+TEXT("/")+Part;
+            if (FPackageName::DoesPackageExist(Candidate)) SurfacePath=Candidate;
+        }
+#endif
+        auto* Model = LoadObject<USkeletalMesh>(nullptr,*SurfacePath);
         auto* Motion = LoadObject<UAnimSequence>(nullptr,*(Path+TEXT("_Anim")));
         auto* Material = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave"));
+#if !UE_BUILD_SHIPPING
+        if (SurfacePath!=Path && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
+            Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Atelier/M_Atelier"));
+#endif
         auto* Lower=Separate ? LoadObject<USkeletalMesh>(nullptr,*PairPath(LookId)) : nullptr;
         auto* Finish=Separate ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Threads")) : nullptr;
         if (Model && Motion && Material && Model->GetSkeleton()==Motion->GetSkeleton()
@@ -196,6 +216,10 @@ void ACamper::FrameFit()
     auto* Arm=FindComponentByClass<USpringArmComponent>();
     auto* Camera=FindComponentByClass<UCameraComponent>();
     if (!Arm || !Camera) return;
+    // The inspection lens can frame just the boot or collar. Do not let
+    // the camera distance simplify the detail the player is examining.
+    GetMesh()->SetForcedLOD(FitView ? 1 : 0);
+    Legwear->SetForcedLOD(FitView ? 1 : 0);
     if (!FitView)
     {
         Arm->TargetArmLength=435;
@@ -248,13 +272,13 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
         return;
     }
 
-    const float Scale=FMath::Clamp(Canvas->SizeY/510.f,.76f,1.48f);
-    const float Width=FMath::Min(Canvas->SizeX*.287f,218*Scale);
+    const float Scale=FMath::Clamp(Canvas->SizeY/470.f,.80f,1.48f);
+    const float Width=FMath::Min(Canvas->SizeX*.292f,223*Scale);
     const float X=Canvas->SizeX-Width-14;
     const float Top=14;
     const float Row=23*Scale;
     const float Height=Row*13+15;
-    const int32 Shown=FMath::Clamp(int32((Canvas->SizeY-94)/Row)-3,1,SetCount);
+    const int32 Shown=FMath::Clamp(int32((Canvas->SizeY-86)/Row)-3,1,SetCount);
     const int32 Start=FMath::Clamp(Current-Shown/2,1,SetCount-Shown+1);
     DrawRect(Dark,X,Top,Width,FMath::Min(Height,Row*(Shown+3)+15));
     DrawRect(Accent,X,Top,Width,3);
@@ -268,7 +292,7 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
         const float Line=Y+(N-Start)*Row;
         if (Chosen)
         {
-            DrawRect(FLinearColor(.12f,.219f,.18f),X+5,Line,Width-10,Row);
+            DrawRect(FLinearColor(.036f,.105f,.09f),X+5,Line,Width-10,Row);
             DrawRect(Gold,X+5,Line,3,Row);
         }
         const bool Present=(Local.AvailablePairs&(1u<<N))!=0;
@@ -280,7 +304,7 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
         (Kerchief(Id) ? TEXT("H   Hide handkerchief") : TEXT("H   Show handkerchief")) : TEXT("Rolled linen and canvas");
     Label(Detail,X+12,Y+Shown*Row+5*Scale,Width-24,Gold,Scale);
     static const TCHAR* Views[]={TEXT(""),TEXT("Full view"),TEXT("Collar"),TEXT("Waist"),TEXT("Knees"),TEXT("Boots")};
-    const FString Controls=FString(Views[Local.FitView])+TEXT("    /    Wheel Zoom    Mouse Orbit    Tab Next    V Back");
+    const FString Controls=FString(Views[Local.FitView])+TEXT("    /    Wheel Details    Mouse Orbit    Tab Next    V Back");
     float W,H;
     GetTextSize(Controls,W,H,Font,Scale);
     W=FMath::Min(W+24,Canvas->SizeX-32.f);

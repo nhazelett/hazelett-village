@@ -204,6 +204,11 @@ void ACamper::Tick(float DeltaSeconds)
     }
     if (Seen!=(1u<<Session.Expected)-1 || !Second) return;
     Session.Elapsed+=DeltaSeconds;
+    if (FParse::Param(FCommandLine::Get(),TEXT("FitRelay")))
+    {
+        ExerciseWardrobe();
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("WardrobeProof")) && !bSentWardrobeTest &&
         Session.Elapsed>=1 && !FParse::Param(FCommandLine::Get(),TEXT("CampReload")))
     {
