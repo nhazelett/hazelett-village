@@ -1,4 +1,5 @@
 #include "CampAnimation.h"
+#include "Camp.h"
 #include "CampFitting.h"
 #include "CampWardrobe.h"
 #include "CampRules.h"
@@ -17,6 +18,57 @@ struct FCampPose final : FAnimInstanceProxy
 {
     explicit FCampPose(UAnimInstance* Instance) : FAnimInstanceProxy(Instance) {}
 
+    TSharedPtr<const FCampTake> Work;
+    double StrokeTime=0;
+    float StrokeWeight=0;
+    FTransform Handle=FTransform::Identity;
+
+    void SeatHandle(const FCompactPose& Pose)
+    {
+        if (!Work || StrokeWeight<=0.f) return;
+        Handle=Work->At(Work->Find(TEXT("Instrument")),StrokeTime);
+        if (StrokeWeight<.55f) return;
+        const auto& Bones=Pose.GetBoneContainer();
+        const FCompactPoseBoneIndex Root(0);
+        const auto Hand=[&](FName Name,double Side,FVector& Centre)
+        {
+            const int32 Index=Bones.GetPoseBoneIndexForBoneName(Name);
+            if (Index<=0) return false;
+            const auto Joint=Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
+            if (!Joint.IsValid()) return false;
+            const auto Ref=Bones.GetRefPoseTransform(Joint)*Bones.GetRefPoseTransform(Root);
+            const auto Closed=CampFitting::ClosedPalm(PortraitRig,Side);
+            Centre=(Pose[Joint]*Pose[Root]).TransformPosition(Ref.InverseTransformPosition(Closed));
+            return true;
+        };
+        FVector Left,Right;
+        if (!Hand(TEXT("HandL"),1,Left) || !Hand(TEXT("HandR"),-1,Right)) return;
+        // During the pickup crossfade, use the evaluated knuckles to seat the
+        // shaft. Preserve the authored roll so the cutting edge stays square.
+        const FVector Shaft=(Right-Left).GetSafeNormal();
+        const FVector Forward=Handle.GetUnitAxis(EAxis::X);
+        if (FVector::DotProduct(Forward,Shaft)<.48) return;
+        Handle.SetRotation(FQuat::FindBetweenNormals(Forward,Shaft)*Handle.GetRotation());
+        Handle.SetTranslation(Left-Shaft*10.6);
+    }
+
+    void Labor(FCompactPose& Pose) const
+    {
+        if (!Work || StrokeWeight<=0.f) return;
+        const auto& Bones=Pose.GetBoneContainer();
+        const FCompactPoseBoneIndex Root(0);
+        const auto Base=Bones.GetRefPoseTransform(Root);
+        const auto Inverse=Base.Inverse();
+        for (int32 I=0;I<Work->Count();++I)
+        {
+            const int32 MeshIndex=Bones.GetPoseBoneIndexForBoneName(Work->NameOf(I));
+            if (MeshIndex<=0) continue;
+            const auto Bone=Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+            if (!Bone.IsValid() || Bones.GetParentBoneIndex(Bone)!=Root) continue;
+            const auto Key=Bones.GetRefPoseTransform(Bone)*Base*Work->At(I,StrokeTime)*Inverse;
+            Pose[Bone].BlendWith(Key,StrokeWeight);
+        }
+    }
     UAnimSequence* Sequence = nullptr;
     Gait State = Gait::Rest;
     float Frame = 0;
@@ -79,8 +131,11 @@ struct FCampPose final : FAnimInstanceProxy
         const auto* Anim = CastChecked<UCampAnimation>(Instance);
         Sequence = Anim->Motion;
         PortraitRig = Anim->bPortraitRig;
-        if (const auto* Owner = Cast<ACharacter>(Instance->GetOwningActor()))
+        if (const auto* Owner = Cast<ACamper>(Instance->GetOwningActor()))
         {
+            Work=Owner->WorkPose;
+            StrokeTime=Owner->StrokeTime;
+            StrokeWeight=Owner->StrokeAlpha;
             const float Phase = FMath::Fmod(Owner->GetGameTimeSinceCreation()+.13f*(Owner->GetUniqueID()%23),3.57f);
             Blink = 1.f-FMath::SmoothStep(.013f,.091f,FMath::Abs(Phase-2.95f));
             const FVector Velocity = Owner->GetVelocity();
@@ -104,7 +159,9 @@ struct FCampPose final : FAnimInstanceProxy
             Sequence->GetAnimationPose(From,FAnimExtractContext(LastFrame/60.0));
             FAnimationRuntime::BlendTwoPosesTogetherInPlace(Current,From,Blend*Blend*(3-2*Blend));
         }
-        CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f);
+        Labor(Output.Pose);
+        CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f || StrokeWeight>0.f);
+        SeatHandle(Output.Pose);
         // The four eyelid bones are children of Head. Each bind offset is
         // one full closure vector, weighted by the original eyelid shape.
         // No morph buffers need to follow a player through a mesh swap.
@@ -124,6 +181,17 @@ struct FCampPose final : FAnimInstanceProxy
         return true;
     }
 };
+}
+
+void UCampAnimation::NativePostEvaluateAnimation()
+{
+    Super::NativePostEvaluateAnimation();
+    // The world can already be on the next tick when the worker finishes.
+    // Always move the implement with the pose that actually reached the mesh.
+    const auto& Proxy=GetProxyOnGameThread<FCampPose>();
+    if (Proxy.Work && Proxy.StrokeWeight>0)
+        if (auto* Camper=Cast<ACamper>(GetOwningActor()))
+            Camper->ToolFrame(*Proxy.Work,Proxy.Handle,Proxy.StrokeWeight);
 }
 
 FAnimInstanceProxy* UCampAnimation::CreateAnimInstanceProxy()

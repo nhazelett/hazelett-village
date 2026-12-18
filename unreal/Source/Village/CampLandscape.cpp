@@ -1,0 +1,238 @@
+#include "Camp.h"
+#include "CampScenery.h"
+#include "Components/AudioComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+
+namespace
+{
+using namespace CampScenery;
+using FGroup=UInstancedStaticMeshComponent;
+
+FVector North(double Degrees)
+{
+    return FRotator(0,Degrees,0).Vector();
+}
+
+FGroup* PlantBed(AActor& Owner,const TCHAR* Kind,int32 Distance=0,bool bShadow=false)
+{
+    if (!Model(Kind)) return nullptr;
+    auto* M=NewObject<FGroup>(&Owner);
+    M->SetCollisionProfileName(TEXT("NoCollision"));
+    M->SetGenerateOverlapEvents(false);
+    M->SetCanEverAffectNavigation(false);
+    M->SetCastShadow(bShadow);
+    Dress(*M,Kind);
+    if (Distance) M->SetCullDistances(Distance-500,Distance);
+    M->RegisterComponent();
+    return M;
+}
+
+void Put(FGroup* M,FVector P,double A,FVector Scale)
+{
+    if (M) M->AddInstance(FTransform(FRotator(0,A,0),P,Scale));
+}
+
+UPointLightComponent* Light(AActor& Owner,FVector P,FLinearColor Tint,float Intensity,float Distance)
+{
+    auto* L=NewObject<UPointLightComponent>(&Owner);
+    L->SetMobility(EComponentMobility::Movable);
+    L->SetWorldLocation(P);
+    L->SetLightColor(Tint);
+    L->SetIntensity(Intensity);
+    L->SetAttenuationRadius(Distance);
+    L->SetCastShadows(false);
+    L->RegisterComponent();
+    return L;
+}
+
+void Grove(AActor& Owner)
+{
+    FRandomStream Seed(7432);
+    auto R=[&](double A,double B){ return Seed.FRandRange(A,B); };
+    FGroup* Grass=PlantBed(Owner,TEXT("Grass"),2900);
+    FGroup* Back=PlantBed(Owner,TEXT("Bents"),4660);
+    FGroup* Sorrel=PlantBed(Owner,TEXT("Sorrel"),2000);
+    FGroup* Daisy=PlantBed(Owner,TEXT("Daisies"),2240);
+    FGroup* Violet=PlantBed(Owner,TEXT("Violets"),2240);
+    FGroup* Loose=PlantBed(Owner,TEXT("Shingle"),2020);
+    FGroup* Leaf=PlantBed(Owner,TEXT("LeafLitter"),2410);
+    FGroup* Shrub=PlantBed(Owner,TEXT("bush_wild"),2850,true);
+    // The bend and two cart tracks follow the dirt shader, in centimetres.
+    for (int32 X=-34;X<=34;++X)
+        for (int32 Y=-34;Y<=34;++Y)
+        {
+            const FVector P(X*92+R(-29,29),Y*92+R(-29,29),0);
+            const double Track=FMath::Abs(P.X-50*FMath::Sin(P.Y*.0038));
+            const double Road=FMath::Max(Track-166.,100.-P.Y);
+            const double Edge=FMath::Min(FVector2D(P.X*.98,P.Y*1.10).Size()-520.,Road);
+            if (Edge<16+R(-34,41))
+            {
+                if (R(0,1)<.22) Put(Loose,P,R(0,360),FVector(R(.61,1.29)));
+                if (Edge>-90 && R(0,1)<.14) Put(Leaf,P,R(0,360),FVector(R(.65,1.15)));
+                continue;
+            }
+            const double Patch=FMath::Cos(P.X*.011+P.Y*.014)+FMath::Sin(P.X*.023-P.Y*.003);
+            const double H=R(.68,1.19)+.154*Patch;
+            Put(Grass,P,R(0,360),{R(1.03,1.44),R(.98,1.27),H*.91});
+            if (Back && Edge>97.) Put(Back,P,R(0,360),{1.46,1.27,.746*H});
+            if (Patch>.45 && R(0,1)<.50) Put(Sorrel,P,R(0,360),FVector(R(.85,1.36)));
+            if (R(0,1)<.145) Put(Patch<.3?Daisy:Violet,P,R(0,360),FVector(R(.68,1.42)));
+            if (Edge>125 && R(0,1)<.026) Put(Shrub,P,R(0,360),FVector(R(.73,1.35)));
+            if (R(0,1)<.054) Put(Leaf,P,R(0,360),FVector(R(.78,1.25)));
+        }
+
+    FGroup* Oak=PlantBed(Owner,TEXT("oak"),0,true);
+    FGroup* Bluff=PlantBed(Owner,TEXT("rock_stack"));
+    FGroup* Fir=PlantBed(Owner,TEXT("forest_spruce"));
+    for (int32 I=0;I<91;++I)
+    {
+        const double A=I*360./91+R(-1.7,1.7);
+        const FVector Axis=North(A);
+        const double Boundary=3000/FMath::Max(FMath::Abs(Axis.X),FMath::Abs(Axis.Y));
+        const FVector At=Axis*(Boundary+R(8,490));
+        if (At.Y>0 && FMath::Abs(At.X)<240) continue;
+        const double K=R(.82,1.68);
+        if (I%7==0) Put(Oak,At,A,FVector(K*.67));
+        else if (Fir) Put(Fir,At-FVector(0,0,35),A,FVector(K*.84));
+        else Shape(Owner,TEXT("Cone"),At+FVector(0,0,380),{3.5,3.5,8},TEXT("235344"));
+        Put(Bluff,Axis*(Boundary+R(75,252))-FVector(0,0,45),A,{R(1.6,3.1),R(1.2,2.1),R(1.2,2.6)});
+    }
+    if (Model(TEXT("Skyline")))
+    {
+        auto* Hills=Piece(Owner,TEXT("Skyline"),FTransform::Identity);
+        Hills->SetCastShadow(false);
+    }
+}
+
+void Post(AActor& Owner,FVector P,float Yaw)
+{
+    if (!Model(TEXT("lantern_post"))) return;
+    Piece(Owner,TEXT("lantern_post"),FTransform(FRotator(0,Yaw,0),P));
+    Light(Owner,P+North(Yaw)*37+FVector(0,0,216),FLinearColor(1,.49f,.13f),960,386);
+}
+}
+
+struct FCampLandscape
+{
+    TArray<UStaticMeshComponent*> Sparks;
+    UPointLightComponent* Fire=nullptr;
+    float Time=0;
+};
+
+void ACampState::Plant()
+{
+    using namespace CampScenery;
+    auto* Floor=Block(*this,TEXT("GlenFloor"),TEXT("Cube"),{0,0,-60},{104,104,1.2});
+    Floor->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+    for (int I=0;I<4;++I)
+        Block(*this,FName(*FString::Printf(TEXT("GlenEdge_%d"),I)),TEXT("Cube"),North(I*90)*2990+FVector(0,0,400),
+            I%2?FVector(60,.2,8):FVector(.2,60,8));
+    Block(*this,TEXT("HearthStones"),TEXT("Cylinder"),{0,0,39},{1.81,1.81,.78});
+    Block(*this,TEXT("MusicianSeatA"),TEXT("Cylinder"),{264,-100,66},{1.04,1.04,1.32});
+    Block(*this,TEXT("MusicianSeatB"),TEXT("Cylinder"),{264,48,66},{1.04,1.04,1.32});
+    Block(*this,TEXT("LampA"),TEXT("Cylinder"),{324,-265,125},{.418,.418,2.5});
+    Block(*this,TEXT("LampB"),TEXT("Cylinder"),{297,196,125},{.418,.418,2.5});
+    Block(*this,TEXT("LampC"),TEXT("Cylinder"),{-246,677,125},{.418,.418,2.5});
+    Block(*this,TEXT("LampD"),TEXT("Cylinder"),{265,1440,125},{.418,.418,2.5});
+    if (!Visible(*this)) return;
+    Landscape=MakeShared<FCampLandscape>();
+    if (auto* Glen=Shader(TEXT("M_Glen")))
+    {
+        Floor->SetMaterial(0,Glen);
+        Floor->SetHiddenInGame(false);
+    }
+    else Shape(*this,TEXT("Cube"),{0,0,-60},{104,104,1.2},TEXT("719450"));
+    if (auto* Sky=Shader(TEXT("M_LastLight")))
+    {
+        auto* Dome=Shape(*this,TEXT("Sphere"),FVector::ZeroVector,FVector(620),TEXT("90b7dc"),FRotator::ZeroRotator,false);
+        Dome->SetMaterial(0,Sky);
+    }
+    Grove(*this);
+    Post(*this,{324,-265,0},139);
+    Post(*this,{297,196,0},210);
+    Post(*this,{-246,677,0},14);
+    Post(*this,{265,1440,0},174);
+    if (Model(TEXT("hearth_pit_2_ring")))
+        Piece(*this,TEXT("hearth_pit_2_ring"),FTransform::Identity);
+    else
+        for (int I=0;I<16;++I)
+            Shape(*this,TEXT("Sphere"),North(I*22.5)*91,{.42,.42,.5},TEXT("796b5c"));
+    auto* Flame=Shader(TEXT("M_Ember"));
+    FRandomStream R(647);
+    for (int I=0;I<17;++I)
+    {
+        const double H=R.FRandRange(28,56)+(I<5?22:0);
+        const double W=R.FRandRange(.138,.29);
+        const auto Axis=North(I*137.);
+        const auto P=Axis*(I<5?11:32)+FVector(0,0,21+H*.5);
+        auto* Tongue=Shape(*this,TEXT("Cone"),P,{W,W,H*.01},I%2?TEXT("ff771b"):TEXT("ffba2d"),
+            FRotator(R.FRandRange(-12,16),I*137,0),false);
+        if (Flame) Tongue->SetMaterial(0,Flame);
+    }
+    for (int I=0;I<14;++I)
+    {
+        auto* Spark=Shape(*this,TEXT("Sphere"),{0,0,66},FVector(.014),TEXT("ff9c45"),FRotator::ZeroRotator,false);
+        if (Flame) Spark->SetMaterial(0,Flame);
+        Spark->SetBoundsScale(15);
+        Landscape->Sparks.Add(Spark);
+    }
+
+    auto* Sun=NewObject<UDirectionalLightComponent>(this);
+    Sun->SetMobility(EComponentMobility::Movable);
+    Sun->SetWorldRotation(FRotator(-27,-146,0));
+    Sun->SetLightColor(FLinearColor(1,.797f,.548f));
+    Sun->SetIntensity(3.69f);
+    Sun->SetForwardShadingPriority(2);
+    Sun->RegisterComponent();
+    auto* Fill=NewObject<UDirectionalLightComponent>(this);
+    Fill->SetMobility(EComponentMobility::Movable);
+    Fill->SetWorldRotation(FRotator(-42,21,0));
+    Fill->SetCastShadows(false);
+    Fill->SetLightColor(FLinearColor(.79f,.887f,1));
+    Fill->SetIntensity(2.1f);
+    Fill->SetAtmosphereSunLight(false);
+    Fill->RegisterComponent();
+
+    auto* SkyLight=NewObject<USkyLightComponent>(this);
+    SkyLight->SetMobility(EComponentMobility::Movable);
+    SkyLight->SkyDistanceThreshold=15400;
+    SkyLight->SetLowerHemisphereColor(FLinearColor(.21f,.16f,.095f));
+    SkyLight->SetCastShadows(false);
+    SkyLight->SetIntensity(.59f);
+    SkyLight->RegisterComponent();
+    auto* Mist=NewObject<UExponentialHeightFogComponent>(this);
+    Mist->SetMobility(EComponentMobility::Movable);
+    Mist->SetFogInscatteringColor(FLinearColor(.49f,.518f,.536f));
+    Mist->SetFogDensity(.12f);
+    Mist->SetFogHeightFalloff(.109f);
+    Mist->SetStartDistance(786.f);
+    Mist->SetFogCutoffDistance(17450.f);
+    Mist->SetFogMaxOpacity(.587f);
+    Mist->RegisterComponent();
+    Landscape->Fire=Light(*this,{0,0,123},FLinearColor(1,.32f,.063f),3500,765);
+    Loop(*this,TEXT("hearth"),{0,0,49},.315f,170,1310);
+    Loop(*this,TEXT("leaves"),{790,-1860,675},.093f,3620,6400);
+}
+
+void ACampState::Weather(float Dt)
+{
+    if (!Landscape) return;
+    auto& L=*Landscape;
+    L.Time+=Dt;
+    const double T=L.Time;
+    L.Fire->SetIntensity(3410+262*FMath::Sin(7.74*T)+133*FMath::Sin(12.42*T)+167*FMath::Cos(T*4.23));
+    for (int32 I=0;I<L.Sparks.Num();++I)
+    {
+        const double Phase=FMath::Frac(T*(.36+.055*(I%6))+.174*I);
+        const FVector D=North(I*137.8+Phase*71.);
+        const FVector P=D*(18+16*FMath::Sin(11*Phase+I))+FVector(32*Phase,0,42+146*Phase);
+        const double Radius=.012*FMath::Sin(PI*Phase)+.001;
+        L.Sparks[I]->SetWorldTransform(FTransform(FQuat::Identity,P,FVector(Radius,Radius,Radius*1.8)));
+    }
+}

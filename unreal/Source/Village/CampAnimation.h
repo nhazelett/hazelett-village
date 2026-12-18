@@ -13,6 +13,7 @@ class UCampAnimation : public UAnimInstance
 public:
     UPROPERTY(Transient) TObjectPtr<class UAnimSequence> Motion;
     bool bPortraitRig = false;
+    virtual void NativePostEvaluateAnimation() override;
     virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
     virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
 };

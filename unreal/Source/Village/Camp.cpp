@@ -195,6 +195,8 @@ void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TickWardrobe();
+    if (IsLocallyControlled()) GatherTick(DeltaSeconds);
+    AnimateTool(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
     if (ReviewFrame>=0) ReviewFit();
 #endif
@@ -204,6 +206,7 @@ void ACamper::Tick(float DeltaSeconds)
     WardrobeInput(Cast<APlayerController>(GetController()));
 #if !UE_BUILD_SHIPPING
     if (!IsLocallyControlled() || Session.Expected<2 || Session.Expected>8 || Slot==0 || Session.bChecked) return;
+    if (FParse::Param(FCommandLine::Get(),TEXT("GatherProof"))) return;
     uint32 Seen=0;
     ACamper* Second=nullptr;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
@@ -276,6 +279,8 @@ void ACamper::Tick(float DeltaSeconds)
 void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::GatherPress);
+    Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::GatherPress);
     Input->BindAxis("Forward",this,&ACamper::Forward);
     Input->BindAxis("Right",this,&ACamper::Right);
     Input->BindAxis("Turn",this,&APawn::AddControllerYawInput);
@@ -314,6 +319,7 @@ void ACampHUD::DrawHUD()
     }
     if (const ACamper* Local=Cast<ACamper>(PlayerOwner->GetPawn()))
     {
+        if (auto* GS=GetWorld()->GetGameState<ACampState>(); GS && !Local->FitView) DrawGather(*GS,*Local);
         if (Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
         {
             DrawWardrobe(*Local);
@@ -350,6 +356,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACampState,DuetEpoch);
+    DOREPLIFETIME(ACampState,Harvest);
 }
 
 void ACampState::OnRep_ReplicatedWorldTimeSecondsDouble()
@@ -377,6 +384,8 @@ void ACampState::Tick(float Dt)
 {
     Super::Tick(Dt);
     Concert.Update(*this,Dt);
+    TickClearing(Dt);
+    Weather(Dt);
 }
 
 void ACampState::BeginPlay()
@@ -395,85 +404,9 @@ void ACampState::BeginPlay()
 #endif
     // GameState derives from AInfo, which is hidden in game by default.
     SetActorHiddenInGame(false);
-    auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
-    auto* Cone=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cone.Cone"));
-    auto* Ball=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    int32 ShapeId=0;
-    auto Shape=[this,&ShapeId](UStaticMesh* Asset,FVector P,FVector S,const TCHAR* Color,bool Solid=true)
-    {
-        const FName Label(*FString::Printf(TEXT("ClearingPart_%03d"),ShapeId++));
-        auto* Mesh=NewObject<UStaticMeshComponent>(this,Label);
-        Mesh->SetNetAddressable();
-        Mesh->SetMobility(EComponentMobility::Static);
-        Mesh->SetStaticMesh(Asset);
-        Mesh->SetWorldLocation(P);
-        Mesh->SetWorldScale3D(S);
-        Mesh->SetCollisionProfileName(Solid ? TEXT("BlockAll") : TEXT("NoCollision"));
-        Camp::Tint(Mesh,Color);
-        Mesh->RegisterComponent();
-        return Mesh;
-    };
-    Shape(Cube,{0,0,-60},{60,60,1.2},TEXT("#719450"));
-    auto* Disc=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-    Shape(Disc,{0,0,-2},{11.4,10.5,.05},TEXT("#ae8b5e"),false);
-    Shape(Disc,{0,0,-1.4},{3.1,3.1,.05},TEXT("#584331"),false);
-    FRandomStream R(7432);
-    for (int32 I=0; I<60; ++I)
-    {
-        const double A=I*2*PI/60;
-        const FVector Dir(FMath::Cos(A),FMath::Sin(A),0);
-        FVector P=Dir*R.FRandRange(2540,2880);
-        const double H=R.FRandRange(4.0,8.3);
-        Shape(Cube,P+FVector(0,0,105),{.72,.72,2.1},TEXT("#623f30"));
-        Shape(Cone,P+FVector(0,0,110+H*50),{3.8,3.8,H},I%2?TEXT("#204d43"):TEXT("#306555"),false);
-        Shape(Cone,P+FVector(0,0,155+H*73),{2.8,2.8,H*.83},TEXT("#3d7651"),false);
-        if (I%5==0) Shape(Ball,Dir*R.FRandRange(1300,2140),{2.9,2.1,2.5},TEXT("#847c78"));
-        if (I%5==1) Shape(Ball,Dir*91,{.42,.42,.42},TEXT("#796b5c"));
-    }
-    for (int I=0; I<4; ++I)
-    {
-        FVector P=FRotator(0,I*90,0).Vector()*31;
-        Shape(Cone,P+FVector(0,0,44),{.54,.57,.94},TEXT("#ff5514"),false);
-    }
-    Shape(Cone,{0,0,69},{.67,.67,1.4},TEXT("#ffbc33"),false);
-    for (int I=0; I<4; ++I)
-    {
-        FVector D=FRotator(0,I*90,0).Vector();
-        Shape(Cube,D*2990+FVector(0,0,400),I%2?FVector(60,.2,8):FVector(.2,60,8),TEXT("#14362b"))->SetHiddenInGame(true);
-    }
-    for (int I=0; I<110; ++I)
-    {
-        const FVector D=FRotator(0,R.FRandRange(0,360),0).Vector();
-        FVector P=D*R.FRandRange(650,2600);
-        const double H=R.FRandRange(.25,.9);
-        Shape(Ball,P-FVector(0,0,6),{H*2,H*1.6,H},I%2?TEXT("#50753a"):TEXT("#637c39"),false);
-        if (I%3==0) Shape(Ball,P+FVector(18,14,H*39),{.14,.14,.14},TEXT("#ffc95c"),false);
-    }
-    auto* Sky=NewObject<USkyAtmosphereComponent>(this);
-    Sky->RegisterComponent();
-    auto* Sun=NewObject<UDirectionalLightComponent>(this);
-    Sun->SetMobility(EComponentMobility::Movable);
-    Sun->SetWorldRotation(FRotator(-29,-42,0));
-    Sun->SetLightColor(FLinearColor(1,.80f,.57f));
-    Sun->SetIntensity(4.1f);
-    Sun->SetAtmosphereSunLight(true);
-    Sun->SetForwardShadingPriority(2);
-    Sun->RegisterComponent();
-    auto* Fill=NewObject<UDirectionalLightComponent>(this);
-    Fill->SetMobility(EComponentMobility::Movable);
-    Fill->SetWorldRotation(FRotator(-33,126,0));
-    Fill->SetCastShadows(false);
-    Fill->SetLightColor(FLinearColor(.84f,.91f,1));
-    Fill->SetIntensity(2.25f);
-    Fill->SetAtmosphereSunLight(false);
-    Fill->RegisterComponent();
-    auto* Fire=NewObject<UPointLightComponent>(this);
-    Fire->SetMobility(EComponentMobility::Movable);
-    Fire->SetWorldLocation(FVector(0,0,145));
-    Fire->SetLightColor(FLinearColor(1,.28f,.045f));
-    Fire->SetIntensity(3850);
-    Fire->SetAttenuationRadius(830);
-    Fire->RegisterComponent();
+    Plant();
+    if (HasAuthority()) Refresh();
+    else ReceiveHarvest();
     Concert.Begin(*this);
     CAMP_LOG(Display,TEXT("Camp clearing ready"));
 }

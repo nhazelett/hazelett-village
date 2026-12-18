@@ -10,6 +10,10 @@ def prepare(folder):
     if not (folder/'Village.exe').is_file() or development == shipping:
         raise SystemExit('Select the archived Windows folder containing Village.exe')
     tools = Path(__file__).resolve().parent
+    world = village/'World'
+    world.mkdir(exist_ok=True)
+    if not (world/'clearing.json').exists():
+        shutil.copyfile(tools.parent/'World/clearing.json', world/'clearing.json')
     (village/'Tools').mkdir(exist_ok=True)
     for name in ('play.py', 'session_logs.py'):
         shutil.copyfile(tools/name, village/'Tools'/name)

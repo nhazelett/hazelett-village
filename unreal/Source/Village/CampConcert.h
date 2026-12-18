@@ -12,6 +12,10 @@ struct FCampTake
     bool Read(const FString& Name);
     double Length() const { return Rate ? double(Frames-1)/Rate : 0.; }
     void Apply(UPoseableMeshComponent& Model, double Seconds) const;
+    FTransform At(int32 Joint, double Seconds) const;
+    int32 Find(FName Name) const { return Joints.IndexOfByKey(Name); }
+    int32 Count() const { return Joints.Num(); }
+    FName NameOf(int32 Index) const { return Joints[Index]; }
 private:
     TArray<FName> Joints;
     TArray<FTransform3f> Samples;

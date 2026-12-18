@@ -126,5 +126,11 @@ int main()
     assert(std::abs(Phrase(5.+SongLength*3,2.)-3.)<1e-8);
     assert(Phrase(2.,3.)==0.);
     std::puts("PASS duet entry, save bounds, wrap and preroll");
+    assert(PineStrength(.5f)==3 && PineStrength(1.f)==4 && PineStrength(1.5f)==5);
+    assert(StrikeSeconds<SwingCooldown && SwingCooldown<SwingInterval);
+    assert(InReach(1,275.*275.) && !InReach(0,276.*276.) && !InReach(-1,0.));
+    assert(!Due(0,1210.,1200.,false) && !Due(-1,1199.,1200.,false));
+    assert(!Due(-1,1200.,1200.,true) && Due(-1,1200.,1200.,false));
+    std::puts("PASS harvest strength, strike timing, reach and occupied regrowth");
     assert(SprintCm>WalkCm && JumpCm*JumpCm/(2*GravityCm)>100);
 }

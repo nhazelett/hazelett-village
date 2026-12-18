@@ -125,6 +125,9 @@ void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
     const FString Path=ModelPath(Choice);
     const bool Separate=CampWardrobe::Fitting(Choice);
     FString SurfacePath=Path;
+    // Grip shapes are optional, using the existing skeleton and material.
+    const FString Working=Path.Replace(TEXT("/Game/Settlers/"),TEXT("/Game/Firelight/Hands/"));
+    if (FPackageName::DoesPackageExist(Working)) SurfacePath=Working;
 #if !UE_BUILD_SHIPPING
     // Private trials can add animated folds to a verified body rig.
     // The public choice list stays unchanged.
@@ -148,12 +151,12 @@ void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
 #endif
     FString FinishPath=TEXT("/Game/Settlers/M_Weave");
 #if !UE_BUILD_SHIPPING
-    if (SurfacePath!=Path && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
+    if (SurfacePath.StartsWith(TEXT("/Game/Atelier/")) && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
         FinishPath=TEXT("/Game/Atelier/M_Atelier");
 #endif
     auto Item=MakeShared<FCampOutfit>();
     Item->Id=Choice;
-    Item->Study=SurfacePath!=Path;
+    Item->Study=SurfacePath.StartsWith(TEXT("/Game/Atelier/"));
     TArray<FSoftObjectPath> Targets;
     const auto Add=[&Targets](const FString& Package)
     {

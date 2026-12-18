@@ -65,7 +65,7 @@ void ACampHUD::BeginPlay()
     const bool bTitle=Mode && Mode->bTitle;
     if (bTitle)
     {
-        auto* Camera=GetWorld()->SpawnActor<ACameraActor>(FVector(-152,-111,127),FRotator(-6,5.1,0));
+        auto* Camera=GetWorld()->SpawnActor<ACameraActor>(FVector(-154,-120,131),FRotator(-6.5,6,0));
         Camera->GetCameraComponent()->SetFieldOfView(60);
         PlayerOwner->bAutoManageActiveCameraTarget=false;
         PlayerOwner->SetViewTarget(Camera);
