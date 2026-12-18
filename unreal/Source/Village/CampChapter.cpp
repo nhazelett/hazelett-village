@@ -59,7 +59,7 @@ bool FCampChapter::Begin(ACampState& State)
         !Walking.Read(TEXT("OxWalk")) || Stage.Length()<FCampOpening::Length ||
         Clem.Length()<FCampOpening::Length || Bramble.Length()<FCampOpening::Length) return false;
     for (const auto* Name:{TEXT("Cart"),TEXT("Harness"),TEXT("Ox"),TEXT("Intervals"),TEXT("Clem"),
-        TEXT("Hale"),TEXT("Turnip"),TEXT("Book"),TEXT("Ribbon"),TEXT("Expression"),TEXT("Speech")})
+        TEXT("Hale"),TEXT("Book"),TEXT("Ribbon"),TEXT("Expression"),TEXT("Speech")})
         if (Stage.Find(Name)<0) return false;
     if (!Cart.Make(State,TEXT("Wagon"),FVector::ZeroVector,0) ||
         !Mayor.Make(State,TEXT("Barnaby"),FVector::ZeroVector,0) ||
@@ -81,7 +81,9 @@ bool FCampChapter::Begin(ACampState& State)
         DayHarness=Add(TEXT("TiedBack"));
     }
     Bunting=Add(TEXT("Bunting"));
-    Turnip=Add(TEXT("TurnipPen"));
+    // The original take still supplies the writing hand's movement.
+    if (Stage.Find(TEXT("Turnip"))>=0 && Model(TEXT("LedgerPen")))
+        Pen=Add(TEXT("LedgerPen"));
     Book=Add(TEXT("TownBook"));
     Add(TEXT("home_townsfolk_log"),{-945,-248,-3},25,1.31);
     Add(TEXT("Picket"),{-632,-592,-1},177,.77);
@@ -185,11 +187,11 @@ void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
     Ribbon.AddToTranslation(FVector(0,0,Step));
     Bunting->SetWorldTransform(Ribbon);
     const bool Writing=T>=92.17 && T<98.1;
-    Turnip->SetVisibility(Writing);
+    if (Pen) Pen->SetVisibility(Writing);
     Book->SetVisibility(Writing);
     if (Writing)
     {
-        Turnip->SetWorldTransform(Pose(TEXT("Turnip")));
+        if (Pen) Pen->SetWorldTransform(Pose(TEXT("Turnip")));
         Book->SetWorldTransform(Pose(TEXT("Book")));
     }
     const bool DogHere=T>=51.;

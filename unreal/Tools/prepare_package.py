@@ -18,6 +18,7 @@ def opening_lines(source):
         '# Leave each line on one row. Times and speakers are a guide for your edits.',
         '# Save, then press R as host when you are back at camp to see the new version.',
         '# Each caption has room for 112 characters. Short lines are easiest to read.',
+        '# Type [pause] to leave a shot silent, as on line 29. Replace it when ready.',
         '# A missing or empty row makes the game use the original script.',
     ]
     headings = {1:'Arrival and the duet', 15:'Morning at the wagon',

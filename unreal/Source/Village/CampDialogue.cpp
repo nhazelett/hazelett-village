@@ -55,7 +55,7 @@ const FLine Lines[]={
     {83.48,87.74,ESpeaker::Barnaby,TEXT("A garden, which, in my experience, is how every good town starts.")},
     {87.74,89.32,ESpeaker::Barnaby,TEXT("Lanterns on the road,")},
     {89.32,92.05,ESpeaker::Barnaby,TEXT("which is how I got here without driving into a pond.")},
-    {95.,97.77,ESpeaker::Barnaby,TEXT("Hang on, this pen is a turnip.")},
+    {95.,97.77,ESpeaker::Barnaby,TEXT("[pause]")},
     {98.1,99.76,ESpeaker::Barnaby,TEXT("Here's what I believe.")},
     {99.76,101.38,ESpeaker::Barnaby,TEXT("A town isn't buildings.")},
     {101.38,103.3,ESpeaker::Barnaby,TEXT("It's people who decide to stay.")},
@@ -115,8 +115,9 @@ namespace
 {
 const TCHAR* LineText(const FCampOpening& Script,int I)
 {
-    return Script.Words.Num()==int32(UE_ARRAY_COUNT(Lines)) && !Script.Words[I].IsEmpty()
+    const TCHAR* Text=Script.Words.Num()==int32(UE_ARRAY_COUNT(Lines)) && !Script.Words[I].IsEmpty()
         ? *Script.Words[I] : Lines[I].Words;
+    return FCString::Stricmp(Text,TEXT("[pause]"))==0 ? TEXT("") : Text;
 }
 void PoseMouth(FCampPerformer& Player,CampSpeech::Shape Cue,float Smile)
 {
@@ -226,6 +227,8 @@ void ACampHUD::DrawOpening(double Seconds)
     {
         const auto& L=Lines[I];
         if (Seconds<L.In || Seconds>=L.Out) continue;
+        const FString Text=LineText(Script,I);
+        if (Text.IsEmpty()) break;
         const int32 Start=FMath::FloorToInt(Ht*.7f);
         const int32 Bottom=FMath::CeilToInt(Ht*.954f);
         for (int32 Y=Start;Y<Bottom;++Y)
@@ -241,7 +244,6 @@ void ACampHUD::DrawOpening(double Seconds)
             const float X=W*.5f+(Label*.5f+34.f*Unit)*Side;
             DrawRect(FLinearColor(.87f,.46f,.15f,.83f),X-21*Unit,Ht*.844f,42*Unit,1.1f*Unit);
         }
-        const FString Text=LineText(Script,I);
         const FLinearColor Paper(1,.956f,.852f);
         if (Text.Len()>72)
         {

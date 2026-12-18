@@ -54,7 +54,7 @@ private:
     TArray<UStaticMeshComponent*> Set;
     TArray<UPointLightComponent*> Lights;
     UPointLightComponent *Key=nullptr,*Glow=nullptr;
-    UStaticMeshComponent *Harness=nullptr,*Bunting=nullptr,*Turnip=nullptr,*Book=nullptr;
+    UStaticMeshComponent *Harness=nullptr,*Bunting=nullptr,*Pen=nullptr,*Book=nullptr;
     UStaticMeshComponent *OpenCart=nullptr,*DayHarness=nullptr;
     UAudioComponent* Road=nullptr;
     void Frame(APlayerController& PC,double At);
