@@ -1,3 +1,4 @@
+#include "CampDog.h"
 #include "Camp.h"
 #include "CampJournal.h"
 #include "CampScenery.h"
