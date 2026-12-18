@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "CampScenery.h"
+#include "TrailRules.h"
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -124,6 +125,7 @@ struct FCampLandscape
     TArray<UStaticMeshComponent*> Sparks;
     UPointLightComponent* Fire=nullptr;
     UMaterialInstanceDynamic* Dome=nullptr;
+    UStaticMeshComponent* SkyShell=nullptr;
     UDirectionalLightComponent *Sun=nullptr,*Fill=nullptr;
     USkyLightComponent* Ambient=nullptr;
     UExponentialHeightFogComponent* Mist=nullptr;
@@ -162,6 +164,7 @@ void ACampState::Plant()
     {
         auto* Dome=Shape(*this,TEXT("Sphere"),FVector::ZeroVector,FVector(620),TEXT("90b7dc"),FRotator::ZeroRotator,false);
         Landscape->Dome=Dome->CreateDynamicMaterialInstance(0,Sky);
+        Landscape->SkyShell=Dome;
     }
     Grove(*this);
     Post(*this,{324,-265,0},139);
@@ -247,6 +250,30 @@ void ACampState::SetNight(float Amount)
     L.Fill->SetIntensity(FMath::Lerp(2.1f,.657f,Amount));
     L.Ambient->SetIntensity(FMath::Lerp(.59f,.157f,Amount));
     L.Mist->SetFogInscatteringColor(Tint({.49f,.518f,.536f},{.049f,.071f,.15f}));
+}
+
+void ACampState::ForestLight(bool Wood)
+{
+    if (!Landscape) return;
+    auto& L=*Landscape;
+    if (L.SkyShell) L.SkyShell->SetWorldLocation(Wood?FVector(TrailRules::Offset,0,0):FVector::ZeroVector);
+    L.Mist->SetFogDensity(Wood?.47f:.12f);
+    L.Mist->SetFogHeightFalloff(Wood?.28f:.109f);
+    L.Mist->SetStartDistance(Wood?420.f:786.f);
+    L.Mist->SetFogMaxOpacity(Wood?.97f:.587f);
+    if (!Wood)
+    {
+        L.Night=-1;
+        SetNight(0);
+        return;
+    }
+    if (L.Dome) L.Dome->SetScalarParameterValue(TEXT("Night"),.67f);
+    L.Sun->SetIntensity(2.61f);
+    L.Sun->SetLightColor({.78f,.91f,1.f});
+    L.Fill->SetIntensity(.84f);
+    L.Fill->SetLightColor({.58f,.82f,1.f});
+    L.Ambient->SetIntensity(.36f);
+    L.Mist->SetFogInscatteringColor({.145f,.257f,.295f});
 }
 
 void ACampState::Weather(float Dt)

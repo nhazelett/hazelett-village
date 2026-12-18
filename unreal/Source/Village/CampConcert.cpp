@@ -205,7 +205,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
     Elapsed+=Dt;
     const double Sample=Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
-    const bool Silent=Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn);
+    const bool Silent=Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));
     if (Silent)
     {
         if (Started>=0)

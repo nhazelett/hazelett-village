@@ -19,6 +19,16 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 - Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
 - Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
 
+## Wren's trail
+
+Follow the dirt road away from the campfire to the lantern and feather sign. Press E near the post. A short travel screen covers the crossing for that player. In Whisperwood, the arrow and distance in the upper right lead back to the village gate. Use E there to return. The party can split in either direction, including the host. A village replay leaves explorers alone. Closing the host still ends the session.
+
+Camp and the 120 m forest have distinct boundaries and collision, with one Unreal world and one listen server. The shared clock keeps running. Each local view controls its own light, fog and music. An optional `area` in each v3 player row is `village` (the default for old saves) or `whisperwood`. The saved position uses metres relative to that area's centre. A completed crossing records one v1 `area_entered` or `area_left` event targeting `whisperwood`, then saves. Joining does not create a crossing.
+
+For the private score, run `python -B Tools/prepare_whisperwood.py <game/audio/music> <project/Local/Whisperwood>` once. Run `Tools/import_whisperwood.py` in that Unreal project with the Python commandlet, then cook Firelight with Settlers. It uses the four approved recordings in the [music credits](../game/audio/music/README.md) and generates the two local forest materials. Keep the private pack out of source control. For a new Windows folder, pass `--homecoming <prior-script>` to the packaging tool to carry forward an edited script. A script in the destination always wins.
+
+With CAMP_PACKAGE set to the Development package's Village folder, run `python -B Tools/test_trail.py 4` and repeat with 8. Add `--render 2 --script <prior-script>` for two rendered views, isolated captions, screenshots and a mixer recording. Use one run at a time on loopback port 17902.
+
 ## Standalone Windows build
 
 Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers -CookDir=<project>/Content/Firelight` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.

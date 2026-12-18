@@ -1,0 +1,108 @@
+#include "Camp.h"
+#include "CampJournal.h"
+#include "TrailRules.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "TimerManager.h"
+
+bool ACamper::AtMarker() const
+{
+    const auto P=GetActorLocation();
+    return TrailRules::Near({P.X,P.Y,P.Z},bInWood);
+}
+
+void ACamper::Interact()
+{
+    const auto* PC=Cast<APlayerController>(GetController());
+    if (!PC || PC->bShowMouseCursor || FitView || Crossing() || InOpening()) return;
+    if (AtMarker())
+    {
+        Locked.Reset();
+        ServerTrail(bInWood);
+    }
+    else if (!bInWood) GatherPress();
+}
+
+void ACamper::ServerTrail_Implementation(bool FromWood)
+{
+    // An owner can ask to use the marker they see. No destination coordinates,
+    // player identity or permission to cross are supplied by the client.
+    const FVector P=GetActorLocation();
+    if (!Slot || !GetController() || GetController()->GetPawn()!=this ||
+        !TrailRules::MayTravel({P.X,P.Y,P.Z},bInWood,FromWood,Crossing(),InOpening(),
+            GetCharacterMovement()->IsMovingOnGround())) return;
+    bCrossing=true;
+    GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->DisableMovement();
+    ClientTrailStart(!bInWood);
+    GetWorldTimerManager().SetTimer(TrailTimer,this,&ACamper::CrossTrail,TrailRules::Cover,false);
+}
+
+void ACamper::ClientTrailStart_Implementation(bool ToWood)
+{
+    TrailTime=0;
+    bBoundForWood=ToWood;
+    bArrived=false;
+    Locked.Reset();
+    StopJumping();
+    GetCharacterMovement()->StopMovementImmediately();
+    CAMP_LOG(Display,TEXT("TRAIL_CARD owner=%d to=%d"),Slot,int(ToWood));
+#if !UE_BUILD_SHIPPING
+    ++TrailCards;
+#endif
+}
+
+void ACamper::CrossTrail()
+{
+    auto* Host=GetWorld()->GetAuthGameMode<ACampMode>();
+    if (!Host || !GetController() || GetController()->GetPawn()!=this) return;
+    const bool Dest=!bInWood;
+    const FRotator Facing(0,Dest?0.:-90.,0);
+    for (int N=0;N<15;++N)
+    {
+        auto Landing=TrailRules::Landing(Dest,N);
+        const FVector Point(Landing.X,Landing.Y,Landing.Z);
+        bool Free=true;
+        for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
+            if (*It!=this && FVector::DistSquared2D(It->GetActorLocation(),Point)<FMath::Square(92.))
+                { Free=false; break; }
+        if (!Free || !TeleportTo(Point,Facing)) continue;
+        bInWood=Dest;
+        GetController()->SetControlRotation(FRotator(-9,Facing.Yaw,0));
+        ForceNetUpdate();
+        Host->RecordAction(this,Dest?TEXT("area_entered"):TEXT("area_left"));
+        Host->Save(TEXT("trail"));
+        break;
+    }
+    ClientTrailEnd(bInWood,GetActorLocation(),float(GetActorRotation().Yaw));
+    GetWorldTimerManager().SetTimer(TrailTimer,FTimerDelegate::CreateWeakLambda(this,[this](){
+        bCrossing=false;
+        GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        ForceNetUpdate();
+    }),TrailRules::Crossing-TrailRules::Cover,false);
+}
+
+void ACamper::ClientTrailEnd_Implementation(bool Wood,FVector Spot,float Yaw)
+{
+    // Autonomous proxies predict normal walking. Put the owner on the same
+    // landing during the cover, even when there is no pending walking input.
+    if (!HasAuthority()) SetActorLocationAndRotation(Spot,FRotator(0,Yaw,0),false,nullptr,ETeleportType::TeleportPhysics);
+    if (GetController()) GetController()->SetControlRotation(FRotator(-9,Yaw,0));
+    bBoundForWood=Wood;
+    bArrived=true;
+}
+
+void ACamper::TrailTick(float Dt)
+{
+    if (TrailTime<0) return;
+    TrailTime+=Dt;
+    if (!bArrived || bBoundForWood!=bInWood)
+        TrailTime=FMath::Min(TrailTime,float(TrailRules::Crossing-TrailRules::Reveal));
+    if (TrailTime>=TrailRules::Crossing)
+    {
+        TrailTime=-1;
+        CAMP_LOG(Display,TEXT("TRAIL_READY owner=%d wood=%d"),Slot,int(bInWood));
+    }
+}

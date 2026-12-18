@@ -10,6 +10,7 @@ __pycache__/
 *.lnk
 /Build/Windows/
 /Local/
+/Homecoming.txt
 
 /Content/Grove/
 /Content/Settlers/

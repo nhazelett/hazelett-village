@@ -63,6 +63,11 @@ public:
     void Weather(float Dt);
     TSharedPtr<struct FClearingView> Clearing;
     TSharedPtr<struct FCampLandscape> Landscape;
+    void PlantTrail();
+    void UpdateTrail(float Dt);
+    void ForestLight(bool Wood);
+    bool bWoodView=false;
+    TSharedPtr<struct FWhisperView> Trail;
 };
 
 UCLASS()
@@ -79,6 +84,8 @@ private:
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
     void DrawOpening(double Seconds);
+    void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
+    void DrawCrossing(const class ACamper& Local);
     void DrawGather(const ACampState& State,const class ACamper& Local);
     void DrawWardrobe(const class ACamper& Local);
     void ShowPanel(bool bTitle);
@@ -125,6 +132,9 @@ public:
     void SetSlot(int32 InSlot, uint8 InitialLook);
     UPROPERTY(ReplicatedUsing=OnRep_Look) uint8 LookId = 0;
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
+    UPROPERTY(Replicated) bool bInWood=false;
+    bool AtMarker() const;
+    bool Crossing() const { return bCrossing || TrailTime>=0.; }
     const FCampSession& GetSession() const { return Session; }
 private:
     FCampSession Session;
@@ -143,6 +153,22 @@ private:
     bool SawCostume=false;
 #endif
     void GatherPress();
+    void Interact();
+    UFUNCTION(Server,Reliable) void ServerTrail(bool FromWood);
+    UFUNCTION(Client,Reliable) void ClientTrailStart(bool ToWood);
+    UFUNCTION(Client,Reliable) void ClientTrailEnd(bool Wood,FVector Spot,float Yaw);
+    void CrossTrail();
+    void TrailTick(float Dt);
+    bool bCrossing=false, bBoundForWood=false, bArrived=false;
+    float TrailTime=-1;
+    FTimerHandle TrailTimer;
+#if !UE_BUILD_SHIPPING
+    void TrailProof(float Dt);
+    int32 TrailCommand=0;
+    int32 TrailCards=0;
+    float TrailSample=0;
+    bool bWalkToGate=false;
+#endif
     void GatherTick(float Dt);
     UFUNCTION(Server,Reliable) void ServerPet();
     UFUNCTION(Server,Reliable) void ServerRequestClearing();
@@ -214,6 +240,7 @@ private:
     void Right(float Value);
     friend class ACampHUD;
     friend class ACampState;
+    friend class ACampMode;
 };
 UCLASS()
 class ACampMode : public AGameModeBase

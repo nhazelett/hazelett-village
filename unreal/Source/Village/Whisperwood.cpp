@@ -1,0 +1,304 @@
+#include "Camp.h"
+#include "CampJournal.h"
+#include "CampScenery.h"
+#include "TrailRules.h"
+#include "Components/AudioComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInterface.h"
+#include "Sound/SoundWave.h"
+
+namespace
+{
+using namespace CampScenery;
+using FBed=UInstancedStaticMeshComponent;
+
+FVector Forest(double X,double Y,double Z=0) { return {TrailRules::Offset+X,Y,Z}; }
+
+FBed* Bed(AActor& State,const TCHAR* Name,int Range,bool Shadow=false)
+{
+    if (!Model(Name)) return nullptr;
+    auto* M=NewObject<FBed>(&State);
+    M->SetCollisionProfileName(TEXT("NoCollision"));
+    M->SetGenerateOverlapEvents(false);
+    M->SetCanEverAffectNavigation(false);
+    M->SetCastShadow(Shadow);
+    Dress(*M,Name);
+    M->SetCullDistances(Range-500,Range);
+    M->RegisterComponent();
+    return M;
+}
+
+void Put(FBed* M,FVector P,double Yaw,double K,double Height=1.)
+{
+    if (M) M->AddInstance(FTransform(FRotator(0,Yaw,0),P,FVector(K,K,Height*K)));
+}
+
+void Lamp(ACampState& State,FVector P,double Yaw)
+{
+    const FVector D=FRotator(0,Yaw,0).Vector();
+    if (Model(TEXT("lantern_post")))
+        Piece(State,TEXT("lantern_post"),FTransform(FRotator(0,Yaw,0),P));
+    else
+    {
+        Shape(State,TEXT("Cylinder"),P+FVector(0,0,120),{.2,.2,2.4},TEXT("724730"));
+        Shape(State,TEXT("Cube"),P+FVector(0,0,235)+D*21,{.67,.12,.1},TEXT("56341d"),FRotator(0,Yaw,0));
+        Shape(State,TEXT("Cube"),P+FVector(0,0,211)+D*37,{.21,.21,.36},TEXT("ffd478"));
+    }
+    auto* Glow=NewObject<UPointLightComponent>(&State);
+    Glow->SetMobility(EComponentMobility::Movable);
+    Glow->SetWorldLocation(P+D*37+FVector(0,0,212));
+    Glow->SetLightColor({1,.43f,.13f});
+    Glow->SetIntensity(2160);
+    Glow->SetAttenuationRadius(490);
+    Glow->SetCastShadows(false);
+    Glow->RegisterComponent();
+}
+
+void Gate(ACampState& State,bool Wood)
+{
+    const auto G=TrailRules::Gate(Wood);
+    const FVector Point(G.X,G.Y,0);
+    const FRotator Face(0,Wood?0.:-90.,0);
+    const FVector Normal=Face.Vector();
+    const FVector Right=Face.RotateVector(FVector(0,1,0));
+    auto At=[&](double X,double Y,double Z){return Point+X*Normal+Y*Right+FVector(0,0,Z);};
+    Block(State,Wood?TEXT("HomePost"):TEXT("WrenPost"),TEXT("Cylinder"),At(0,0,102),{.31,.31,2.04});
+    Block(State,Wood?TEXT("HomeLamp"):TEXT("TrailLamp"),TEXT("Cylinder"),At(-12,246,118),{.35,.35,2.36});
+    for (int I=0;I<2;++I)
+    {
+        const FVector P=At(-82,I?395.:-142.,0);
+        auto* Stone=Block(State,FName(*FString::Printf(TEXT("GateStone_%d_%d"),int(Wood),I)),
+            TEXT("Cylinder"),P+FVector(0,0,159),{1.4,1.4,3.18});
+        Stone->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+        if (!Visible(State)) continue;
+        const FRotator Lean(0,Face.Yaw,I?11.:-12.);
+        if (Model(TEXT("rock_crag")))
+            Piece(State,TEXT("rock_crag"),FTransform(Lean,P-FVector(0,0,28),FVector(1.01,1.1,I?2.38:2.09)));
+        else Shape(State,TEXT("Cube"),P+FVector(0,0,145),{1.18,1.24,3.8},TEXT("655d54"),Lean);
+    }
+    if (!Visible(State)) return;
+    Lamp(State,At(-12,246,0),Face.Yaw-32);
+    // Teal paint and a gold feather on both signposts.
+    auto Plank=[&](double X,double Y,double Z,FVector Size,const TCHAR* Hex,double Tilt=0.)
+    {
+        return Shape(State,TEXT("Cube"),At(X,Y,Z),Size,Hex,FRotator(0,Face.Yaw,Tilt));
+    };
+    Plank(0,0,105,{.19,.2,2.1},TEXT("634029"));
+    Plank(0,0,205,{.26,.28,.09},TEXT("ac7747"));
+    Plank(11,0,153,{.1,2.33,.671},TEXT("69422a"));
+    Plank(16.5,0,153,{.025,2.23,.56},TEXT("174743"));
+    for (int S:{-1,1})
+    {
+        Plank(18,0,153+S*25,{.009,2.17,.014},TEXT("d4a358"));
+        for (int Z:{-1,1})
+            Shape(State,TEXT("Sphere"),At(18,S*104,153+Z*19),FVector(.039),TEXT("b08443"));
+    }
+    Plank(18,-85,154,{.02,.019,.34},TEXT("ffdb85"),-31);
+    for (int I=0;I<4;++I)
+    {
+        Plank(18,-92+I*3,147+I*5,{.021,.023,.108},TEXT("ffcc77"),-7);
+        Plank(18,-83+I*3,142+I*5,{.021,.023,.108},TEXT("ffdf86"),-62);
+    }
+    auto* Letters=NewObject<UTextRenderComponent>(&State);
+    Letters->SetWorldLocationAndRotation(At(19,15,154),Face);
+    Letters->SetHorizontalAlignment(EHorizTextAligment::EHTA_Center);
+    Letters->SetVerticalAlignment(EVerticalTextAligment::EVRTA_TextCenter);
+    Letters->SetWorldSize(Wood?21.f:24.f);
+    Letters->SetTextRenderColor(FColor(255,229,163));
+    Letters->SetText(FText::FromString(Wood?TEXT("Hazelett Village"):TEXT("Whisperwood")));
+    Letters->SetCastShadow(false);
+    Letters->RegisterComponent();
+}
+
+double Margin(double X,double Y)
+{
+    const double Path=FMath::Abs(Y-TrailRules::Path(X));
+    const double First=FVector2D(X+3110,Y+400).Size()-592;
+    const double Second=FVector2D(X-370,Y-960).Size()-564;
+    return FMath::Min3(Path-157.,First,Second);
+}
+
+void Pines(ACampState& State)
+{
+    const bool Show=Visible(State);
+    FRandomStream R(712634);
+    FBed* Trees[3]={};
+    FBed *Bluff=nullptr,*Rock=nullptr,*Shrub=nullptr;
+    if (Show)
+    {
+        Trees[0]=Bed(State,TEXT("forest_spruce"),8300,true);
+        Trees[1]=Bed(State,TEXT("forest_fir"),7940,true);
+        Trees[2]=Bed(State,TEXT("forest_young_fir"),6450,true);
+        Bluff=Bed(State,TEXT("rock_stack"),7700,true);
+        Rock=Bed(State,TEXT("rock_slate"),5700,true);
+        Shrub=Bed(State,TEXT("bush_wild"),4100,true);
+    }
+    // Consume the exact same random stream on servers with no art or audio.
+    int Number=0;
+    for (int I=-13; I<=13; ++I)
+        for (int J=-13; J<=13; ++J)
+        {
+            const double X=I*519.+R.FRandRange(-164,164);
+            const double Y=J*519.+R.FRandRange(-164,164);
+            const bool Rim=FMath::Max(FMath::Abs(X),FMath::Abs(Y))>5900.;
+            if (!Rim && (Margin(X,Y)<141. || (X<-4830 && FMath::Abs(Y)<595.) || R.FRand()<.24f)) continue;
+            const int Kind=R.RandRange(0,6)%3;
+            const double K=R.FRandRange(.98,1.91)+(Rim?.48:0.);
+            const double A=R.FRandRange(0,360);
+            const FVector P=Forest(X,Y,0);
+            const bool Stone=R.FRand()<.135;
+            if (!Rim)
+            {
+                const double Width=Stone?1.46:K*.48;
+                auto* Trunk=Block(State,FName(*FString::Printf(TEXT("OldGrove_%d"),++Number)),
+                    TEXT("Cylinder"),P+FVector(0,0,Stone?64.:270.),{Width,Width,Stone?1.28:5.4});
+                Trunk->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+            }
+            if (!Show) continue;
+            if (Stone || Rim) Put(Bluff,P-FVector(0,0,24),A,Rim?K*1.5:1.3);
+            if (Stone && !Rim) continue;
+            if (Trees[Kind]) Put(Trees[Kind],P-FVector(0,0,13),A,K,1.22);
+            else
+            {
+                Shape(State,TEXT("Cylinder"),P+FVector(0,0,226),{K*.48,K*.48,4.6},TEXT("574436"));
+                Shape(State,TEXT("Cone"),P+FVector(0,0,496),{3.1*K,3.1*K,8.8},TEXT("184537"));
+            }
+            if (Number%3==0) Put(Shrub,P+FVector(63,-48,0),A,K*.79);
+            if (Number%5==0) Put(Rock,P+FVector(-64,38,-7),A,.58);
+        }
+}
+
+void ForestFloor(ACampState& State)
+{
+    FRandomStream R(40819);
+    auto* Grass=Bed(State,TEXT("Grass"),2420);
+    auto* Fern=Bed(State,TEXT("Sorrel"),2350);
+    auto* Back=Bed(State,TEXT("Bents"),3300);
+    auto* Leaf=Bed(State,TEXT("LeafLitter"),2220);
+    auto* Violet=Bed(State,TEXT("Violets"),2150);
+    auto* Stones=Bed(State,TEXT("Shingle"),2100);
+    for (int I=-52;I<=52;++I)
+        for (int J=-52;J<=52;++J)
+        {
+            const double X=I*118.+R.FRandRange(-43,43);
+            const double Y=J*118.+R.FRandRange(-43,43);
+            const double Edge=Margin(X,Y)+R.FRandRange(-38,38);
+            const FVector P=Forest(X,Y);
+            const double A=R.FRandRange(0,360);
+            const double K=R.FRandRange(.67,1.52);
+            if (Edge<0.)
+            {
+                if (R.FRand()<.2) Put(Stones,P,A,K*.84);
+                if (R.FRand()<.25) Put(Leaf,P,A,K);
+                continue;
+            }
+            Put(Grass,P,A,K*1.29,.85);
+            if (R.FRand()<.49) Put(Back,P,A,K*1.34,.68);
+            if (R.FRand()<.27) Put(Fern,P,A,K*1.52);
+            if (R.FRand()<.083) Put(Violet,P,A,K*1.37);
+            if (R.FRand()<.11) Put(Leaf,P,A,K*1.26);
+        }
+    if (auto* Mist=Shader(TEXT("M_WhisperMist")))
+        for (int32 I=-5;I<=5;++I)
+            for (int32 J=-4;J<=4;++J)
+            {
+                auto* Wisp=Shape(State,TEXT("Plane"),Forest(I*1190+R.FRandRange(-456,456),J*1450+R.FRandRange(-320,320),87),
+                    {26,3.7,1},TEXT("83999d"),FRotator(0,R.FRandRange(-62,62)+79,89),false);
+                Wisp->SetMaterial(0,Mist);
+                Wisp->SetCullDistance(4700);
+            }
+    for (double X:{-4080.,-2170.,-110.,1720.,3500.,4920.})
+    {
+        const double Side=X<-2800 || X>2100 ? 1.:-1.;
+        Lamp(State,Forest(X,TrailRules::Path(X)+216.*Side),-90*Side);
+    }
+}
+}
+
+struct FWhisperView
+{
+    UAudioComponent* Music=nullptr;
+    UAudioComponent* Breeze=nullptr;
+    int Last=-1;
+    TArray<int> Bag;
+    double Next=0;
+
+    void Score(ACampState& State,float Dt)
+    {
+        if (!Music || Music->IsPlaying()) return;
+        Next-=Dt;
+        if (Next>0) return;
+        if (Bag.IsEmpty())
+        {
+            Bag={0,1,2,3};
+            for (int I=3;I>0;--I) Bag.Swap(I,FMath::RandRange(0,I));
+            if (Bag.Last()==Last) Bag.Swap(0,3);
+        }
+        Last=Bag.Pop();
+        const FString Name=FString::Printf(TEXT("Whisper%c"),'A'+Last);
+        Next=FMath::RandRange(6.f,16.f);
+        if (auto* Wave=CampScenery::Sound(Name))
+        {
+            Music->SetSound(Wave);
+            Music->SetVolumeMultiplier(.64f);
+            Music->Play();
+            CAMP_LOG(Display,TEXT("TRAIL_MUSIC track=%s duration=%.2f"),*Name,Wave->Duration);
+        }
+    }
+};
+
+void ACampState::PlantTrail()
+{
+    using namespace CampScenery;
+    const auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>();
+    if (Mode && Mode->bTitle) return;
+    Gate(*this,false);
+    Gate(*this,true);
+    auto* Floor=Block(*this,TEXT("WhisperFloor"),TEXT("Cube"),Forest(0,0,-60),{149,149,1.2});
+    Floor->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+    for (int I=0;I<4;++I)
+        Block(*this,FName(*FString::Printf(TEXT("WhisperEdge_%d"),I)),TEXT("Cube"),
+            Forest(0,0,400)+FRotator(0,I*90,0).Vector()*6000,I%2?FVector(121,.22,8):FVector(.22,121,8));
+    Pines(*this);
+    if (!Visible(*this)) return;
+    Trail=MakeShared<FWhisperView>();
+    if (auto* Surface=Shader(TEXT("M_WhisperFloor")))
+    {
+        Floor->SetHiddenInGame(false);
+        Floor->SetMaterial(0,Surface);
+    }
+    else Shape(*this,TEXT("Cube"),Forest(0,0,-60),{149,149,1.2},TEXT("3c5b43"));
+    ForestFloor(*this);
+    if (GetWorld()->AllowAudioPlayback())
+    {
+        Trail->Music=NewObject<UAudioComponent>(this);
+        Trail->Music->bAutoActivate=false;
+        Trail->Music->bAllowSpatialization=false;
+        Trail->Music->RegisterComponent();
+        Trail->Breeze=Loop(*this,TEXT("leaves"),Forest(420,1800,792),.26f,9200,13000);
+    }
+}
+
+void ACampState::UpdateTrail(float Dt)
+{
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    auto* Local=PC && PC->IsLocalController()?Cast<ACamper>(PC->GetPawn()):nullptr;
+    const bool Wood=Local && Local->bInWood;
+    if (Wood!=bWoodView)
+    {
+        bWoodView=Wood;
+        ForestLight(Wood);
+        if (Trail && Trail->Music)
+        {
+            if (Wood) Trail->Next=0;
+            else Trail->Music->FadeOut(2.f,0.f);
+        }
+        CAMP_LOG(Display,TEXT("TRAIL_VIEW owner=%d wood=%d"),Local?Local->Slot:0,int(Wood));
+    }
+    if (Wood && Trail) Trail->Score(*this,Dt);
+}

@@ -4,6 +4,7 @@
 #include "../Source/Village/CampDogRules.h"
 #include "../Source/Village/CampOpeningRules.h"
 #include "../Source/Village/CampSpeech.h"
+#include "../Source/Village/TrailRules.h"
 #include <cassert>
 #include <initializer_list>
 #include <cstdio>
@@ -11,6 +12,37 @@
 
 int main()
 {
+    {
+        using namespace TrailRules;
+        for (bool Wood:{false,true})
+        {
+            const auto G=Gate(Wood);
+            const Point P={G.X+80,G.Y,93.};
+            assert(MayTravel(P,Wood,Wood,false,false,true));
+            assert(!MayTravel(P,Wood,!Wood,false,false,true));
+            assert(!MayTravel(P,Wood,Wood,true,false,true));
+            assert(!MayTravel(P,Wood,Wood,false,true,true));
+            assert(!MayTravel(P,Wood,Wood,false,false,false));
+            assert(!Near({0,0,93},Wood));
+            assert(!Safe({0,0,0},Wood) && !Safe({6000,0,93},Wood));
+            for (int I=0;I<15;++I)
+            {
+                const auto Q=Landing(Wood,I);
+                assert(!Near(Q,Wood));
+                const auto Pose=Local(Q,Wood);
+                assert(Safe(Pose,Wood));
+                const auto R=World(CampRules::ToEngine(CampRules::ToSave(Pose)),Wood);
+                assert(std::abs(R.X-Q.X)<.0001 && std::abs(R.Y-Q.Y)<.0001);
+                for (int J=0;J<I;++J)
+                {
+                    const auto A=Landing(Wood,J);
+                    assert(std::hypot(Q.X-A.X,Q.Y-A.Y)>92.);
+                }
+            }
+        }
+        assert(!Safe(Local(Landing(true,0),false),false));
+        puts("PASS trail ownership guards, 15 distinct landings, area-local save round trip");
+    }
     {
         using CampSpeech::At;
         assert(At("o",.5).Round>.7f && At("ee",.5).Wide>.7f);

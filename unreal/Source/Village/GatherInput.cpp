@@ -9,7 +9,7 @@ void ACamper::GatherPress()
 {
     auto* PC=Cast<APlayerController>(GetController());
     auto* GS=GetWorld()->GetGameState<ACampState>();
-    if (InOpening() || !Locked.IsEmpty() || !PC || FitView || PC->bShowMouseCursor || !GS)
+    if (InOpening() || Crossing() || bInWood || !Locked.IsEmpty() || !PC || FitView || PC->bShowMouseCursor || !GS)
     {
         Locked.Reset();
         return;
@@ -80,7 +80,7 @@ void ACamper::GatherTick(float Dt)
 }
 void ACamper::ServerGather_Implementation(const FString& Id)
 {
-    if (InOpening()) return;
+    if (InOpening() || Crossing() || bInWood) return;
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->Gather(this,Id);
 }
 void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
@@ -95,6 +95,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     DrawRect(Gold,X,16,3,60);
     DrawText(F.Areas[Cell],Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
     DrawText(FString::Printf(TEXT("Wood   %d      Stone   %d"),F.Wood,F.Stone),FLinearColor::White,X+15,46,GEngine->GetSmallFont(),1.13f);
+    if (Local.AtMarker()) return;
     if (State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation()))
     {
         const FString Pet=Local.GetVelocity().Size2D()>20. ? TEXT("Stop to pet Baxter") : TEXT("E   Pet Baxter");

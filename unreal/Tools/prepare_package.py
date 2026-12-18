@@ -1,8 +1,8 @@
 """Add the same one-click local helpers to an archived Windows build."""
+import argparse
 from pathlib import Path
 import re
 import shutil
-import sys
 
 
 def opening_cues(source):
@@ -40,7 +40,7 @@ def opening_lines(source):
     return '\n'.join(rows)+'\n'
 
 
-def prepare(folder):
+def prepare(folder, homecoming=None):
     village = folder / 'Village'
     development = (village/'Binaries/Win64/Village.exe').is_file()
     shipping = (village/'Binaries/Win64/Village-Win64-Shipping.exe').is_file()
@@ -48,7 +48,12 @@ def prepare(folder):
         raise SystemExit('Select the archived Windows folder containing Village.exe')
     tools = Path(__file__).resolve().parent
     script = village/'Homecoming.txt'
-    if not script.exists():
+    if not script.exists() and homecoming is not None:
+        # Keep the exact bytes, including encoding, punctuation and line endings.
+        draft = Path(homecoming).read_bytes()
+        with script.open('xb') as out:
+            out.write(draft)
+    elif not script.exists():
         text = opening_lines(tools.parent/'Source/Village/CampDialogue.cpp')
         with script.open('x', encoding='utf-8-sig', newline='\r\n') as out:
             out.write(text)
@@ -69,4 +74,8 @@ def prepare(folder):
     print('Prepared menu and local multiplayer launchers')
 
 if __name__=='__main__':
-    prepare(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument('folder', type=Path)
+    parser.add_argument('--homecoming', type=Path, help='Use a prior local draft for a new package')
+    args = parser.parse_args()
+    prepare(args.folder, args.homecoming)
