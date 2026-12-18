@@ -1,0 +1,91 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "BladeRules.h"
+#include "Thorns.generated.h"
+
+class ACamper;
+class ACampState;
+class ACampMode;
+class FJsonObject;
+
+USTRUCT()
+struct FBladeState
+{
+    GENERATED_BODY()
+    UPROPERTY() uint8 Life=BladeRules::Health;
+    UPROPERTY() float Energy=BladeRules::Strength;
+    UPROPERTY() uint8 Action=0;
+    UPROPERTY() uint8 Focus=0;
+    UPROPERTY() uint8 Helping=0;
+    UPROPERTY() uint8 Response=0;
+    UPROPERTY() bool Waiting=false;
+    UPROPERTY() double Start=-10;
+    UPROPERTY() double HelpAt=0;
+    UPROPERTY() double CounterUntil=-1;
+    UPROPERTY() double Hurt=-10;
+    UPROPERTY() double Denied=-10;
+    UPROPERTY() float Facing=0;
+    bool Attacking() const { return BladeRules::Swing(Action); }
+    bool Down() const { return Life==0; }
+    TSharedPtr<FJsonObject> Snapshot() const;
+    bool Restore(const TSharedPtr<FJsonObject>& Row,bool Wood);
+};
+
+// Input latches and scheduling are never accepted in network state or saves.
+struct FBladeClock
+{
+    double Pressed=-1,NextRoll=0,NextParry=0,ParryUntil=-1,Ready=0,Regen=0;
+    double ChainEnd=-10,QueuedUntil=-1,Invulnerable=0;
+    int32 Previous=0,Beat=0;
+    bool HoldingGuard=false,Charged=false,Queued=false,FromSprint=false,QueuedSprint=false,QueuedHeavy=false;
+    float Aim=0;
+    FVector RollOrigin=FVector::ZeroVector;
+};
+
+USTRUCT()
+struct FThorn
+{
+    GENERATED_BODY()
+    UPROPERTY() FVector Point=FVector::ZeroVector;
+    UPROPERTY() float Yaw=180;
+    UPROPERTY() uint8 Life=BladeRules::ThornHealth;
+    UPROPERTY() uint8 Phase=BladeRules::Nest;
+    UPROPERTY() uint8 Target=0;
+    UPROPERTY() uint8 Pattern=0;
+    UPROPERTY() double At=0;
+    UPROPERTY() double Hurt=-10;
+    UPROPERTY() bool Spin=false;
+    const BladeRules::Strike& Strike() const { return Spin?BladeRules::Spin:BladeRules::Lunge; }
+    FString Id(int Index) const;
+    static FVector Home(int Index);
+    static bool InGlade(FVector P);
+    static bool Clear(const UWorld& World,FVector A,FVector B);
+    void PhaseAt(uint8 New,double Now) { Phase=New; At=Now; }
+};
+
+struct FThornClock
+{
+    FVector From=FVector::ZeroVector,Goal=FVector::ZeroVector;
+    double Next=0;
+    bool Contact=false;
+};
+
+struct FThornScene
+{
+    FThornClock Steps[BladeRules::PackSize];
+    double Absent=-1;
+    bool bReset=false;
+    void Update(ACampState& State,ACampMode& Host,double Now,float Dt);
+    void Swing(ACampState& State,ACampMode& Host,ACamper& Player,double Now);
+    TSharedPtr<FJsonObject> Snapshot(const TArray<FThorn>& Pack,double Now) const;
+    bool Restore(const TSharedPtr<FJsonObject>& Root,TArray<FThorn>& Pack,double Now);
+};
+
+struct FBladePose
+{
+    bool Equipped=false,Down=false,Aid=false;
+    int Move=0;
+    float Time=0,Recoil=0;
+    FTransform Sword=FTransform::Identity,Shield=FTransform::Identity;
+    void Apply(struct FCompactPose& Pose,bool Portrait);
+};

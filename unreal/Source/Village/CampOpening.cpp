@@ -127,7 +127,7 @@ bool ACamper::InOpening() const
 
 void ACamper::JumpPress()
 {
-    if (!InOpening() && !Crossing()) Jump();
+    if (!InOpening() && !Crossing() && !Blade.Down() && Blade.Action!=BladeRules::Dodge) Jump();
 }
 
 void ACamper::SkipOpening()
@@ -137,6 +137,7 @@ void ACamper::SkipOpening()
 
 void ACamper::ReplayOpening()
 {
+    if (bInWood) { if (Blade.Down()) BladeInput(BladeRules::GetUp); return; }
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (State && HasAuthority() && !FitView && !bInWood && !Crossing() && State->Opening.Finished)
         ServerOpening(State->Opening.Run,true);

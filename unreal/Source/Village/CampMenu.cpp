@@ -213,10 +213,19 @@ void ACampHUD::ShowPanel(bool bTitle)
         const auto* Local=Cast<ACamper>(PlayerOwner->GetPawn());
         const bool Watching=Local && Local->InOpening();
         if (Watching) Text(TEXT("X   Skip the opening for yourself"),10,Gold);
+        else if (Local && Local->bInWood)
+        {
+            Text(TEXT("Left click   Cut    Hold   Heavy strike"),10,Gold);
+            Text(TEXT("Right click   Parry gold    Hold   Block"),10,Gold);
+            Text(TEXT("Tap Shift   Dodge red    Hold   Run"),10,Gold);
+            Text(TEXT("Ctrl   Lock on or off      Tab   Switch"),10,Gold);
+            Text(TEXT("Hold E   Help a friend    Hold R   Get up"),10,Cream);
+            Text(TEXT("E   Return at the lantern by the stone gate"),10,Cream);
+        }
         else
         {
             Text(TEXT("WASD   Move      Ctrl   Walk      Shift   Run"),10,Gold);
-            Text(Local && Local->bInWood ? TEXT("E   Return at the lantern by the stone gate") : TEXT("Space   Jump      E or click   Gather or pet"),10,Gold);
+            Text(TEXT("Space   Jump      E or click   Gather or pet"),10,Gold);
             if (Local && !Local->bInWood) Text(TEXT("Whisperwood   Follow the wagon road to Wren's sign"),10,Cream);
         }
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
@@ -248,6 +257,7 @@ void ACampHUD::TogglePause()
         if (auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn()))
         {
             Pawn->StopJumping();
+            Pawn->CancelBladeInput();
             Pawn->EndRun();
             Pawn->DisableInput(PlayerOwner);
         }

@@ -1,0 +1,74 @@
+"""Practice cuts and running attacks in an already cleared, isolated glade."""
+import json
+import time
+
+from test_thorns import Battle
+
+
+def check():
+    g = Battle(4, story=False)
+    g.seed([(-84,1699,90), (-3530,-321,0), (479,530,0), (647,145,90)])
+    world = json.loads(g.save.read_bytes())
+    world['players']['local-2']['area'] = 'whisperwood'
+    world['whisperwood'] = dict(v=1)
+    for i in (1, 2):
+        world['whisperwood'][f'thornling_0{i}'] = dict(x_cm=-3110, y_cm=-360, health=0,
+                                                     pattern=0, regrow_seconds=175.)
+    g.save.write_text(json.dumps(world))
+    try:
+        g.start()
+        g.agree(2, True)
+        g.consensus(0,0,0)
+        act = lambda cmd, action: g.blade(2,lambda s:s.action==action,seconds=4,op=cmd)
+        for a in range(1, 5):
+            act('tap',a)
+            time.sleep(.12)
+        g.blade(2,lambda s:s.action==0)
+        act('tap',1)
+        time.sleep(.15)
+        act('tap',2)
+        g.blade(2,lambda s:s.action==0)
+        time.sleep(.27)
+        act('tap',5)
+        g.blade(2,lambda s:s.action==0)
+        print('PASS all four guest cuts and delayed thrust, no hits on defeated targets',flush=True)
+        start = g.blade(2,op='run')
+        g.do(2,'walk 1.05 0')
+        g.blade(2,lambda s:s.x>start.x+110)
+        act('tap',7)
+        g.blade(2,lambda s:s.action==0)
+        g.do(2,'walk 1.27 180')
+        time.sleep(.43)
+        act('press',8)
+        g.do(2,'release')
+        g.do(2,'slow')
+        g.blade(2,lambda s:s.action==0 and s.stamina==100)
+        attacks = g.actors('sword_attack')
+        assert [r['details']['action'] for r in attacks]==[
+            'light_1','light_2','light_3','light_4','light_1','light_2','pause_thrust','dash_cut','spinning_leap']
+        assert all(e['actor']=='local-2' for e in attacks)
+        assert not g.actors('sword_hit') and not g.actors('foe_attack')
+        print('PASS running tap and hold selected dash cut and spinning leap',flush=True)
+        g.do(2,'look -9 0')
+        for i in range(5):
+            action=act('roll',12)
+            assert action.stamina>=100-18*(i+1),action
+            # Turn during each roll. Waiting until the next one gives
+            # stamina time to refill and tests a different input sequence.
+            g.do(2,'look -9 '+str(180*((i+1)%2)))
+            rested=g.blade(2,lambda s:s.action==0)
+        assert 10<=rested.stamina<18, rested
+        g.do(2,'roll')
+        time.sleep(.13)
+        refused=g.blade(2,op='sample')
+        assert refused.stamina>=rested.stamina and refused.action==0,refused
+        assert len(g.actors('player_dodged'))==5
+        g.blade(2,lambda s:s.stamina==100)
+        print('PASS six roll requests, five paid rolls, stamina rejection and refill',flush=True)
+    finally:
+        g.stop()
+    g.check_logs()
+
+
+if __name__=='__main__':
+    check()

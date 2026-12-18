@@ -3,6 +3,8 @@
 #include "TrailRules.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Components/AudioComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -20,6 +22,27 @@ void ACamper::TrailProof(float Dt)
     auto* PC=Cast<APlayerController>(GetController());
     if (!State || !PC || !ACampMode::TestWorld(Id)) return;
     const auto Dir=FPaths::ProjectSavedDir()/TEXT("Tests")/Id;
+    if (HasAuthority() && Slot==1 && FParse::Param(FCommandLine::Get(),TEXT("TrailReview")))
+    {
+        TrailReview(*State,*PC,Dir);
+        return;
+    }
+    if (ProofReaction)
+    {
+        // React from the guest's own replicated warning and stage clock.
+        // This never sets a hit, a result or an invulnerability window.
+        for (const auto& T:State->Pack)
+        {
+            if (T.Target!=Slot || (T.Phase!=BladeRules::Tell && T.Phase!=BladeRules::Attack) ||
+                (ProofReaction==1 && T.Spin) || (ProofReaction==2 && !T.Spin)) continue;
+            const double Left=T.At+T.Strike().Contact()-State->StageTime();
+            if (Left<=0 || Left>(T.Spin?.24:.146)) continue;
+            if (ProofReaction==1) RaiseShield();
+            else { BeginRun(); EndRun(); }
+            ProofReaction=0;
+            break;
+        }
+    }
     if (bWalkToGate)
     {
         auto G=TrailRules::Gate(bInWood);
@@ -45,6 +68,7 @@ void ACamper::TrailProof(float Dt)
         {
             TrailCommand=FCString::Atoi(*Words[0]);
             const FString& Op=Words[1];
+            if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers"))) BattleProof(Op);
             if (Op==TEXT("use")) Interact();
             if (Op==TEXT("approach"))
             {
@@ -76,11 +100,13 @@ void ACamper::TrailProof(float Dt)
         }
     }
     uint32 Present=0,Forest=0;
+    uint32 Down=0;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {
         const auto Bit=CampRules::Roster::Bit(It->Slot);
         Present|=Bit;
         if (It->bInWood) Forest|=Bit;
+        if (It->Blade.Down()) Down|=Bit;
     }
     const FVector P=GetActorLocation();
     const auto& Players=State->Concert.Players;
@@ -89,5 +115,46 @@ void ACamper::TrailProof(float Dt)
         Slot,TrailCommand,Present,Forest,int(State->bWoodView),int(Crossing()),TrailCards,P.X,P.Y,P.Z,
         int(AtMarker()),int(InOpening()),int(Band),int(State->Opening.Run),int(GetCharacterMovement()->IsMovingOnGround()),
         State->Opening.Words.Num(),State->MusicTime());
+    if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers")) && State->Pack.Num()==BladeRules::PackSize)
+    {
+        const double Now=State->StageTime();
+        const auto& A=State->Pack[0];
+        const auto& B=State->Pack[1];
+        for (TActorIterator<ACamper> It(GetWorld());It;++It)
+        {
+            auto* Sword=It->BladeMesh.Get();
+            auto* Shield=It->ShieldMesh.Get();
+            if (!It->bInWood || !Sword || !Shield || !Sword->IsVisible() ||
+                !It->GetMesh()->IsVisible() || !It->GetMesh()->GetSkeletalMeshAsset()) continue;
+            if (Sword->GetAttachParent()!=It->GetMesh() || Shield->GetAttachParent()!=It->GetMesh())
+                UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL weapon parent owner=%d slot=%d"),Slot,It->Slot);
+        }
+        UE_LOG(LogTemp,Display,TEXT("BLADE_SAMPLE %d %d %.3f %u %d %.1f %d %d %d %d %.1f %.1f %.1f %d %d %d %d %.3f %.1f %.1f %d %d %d %d %.3f %.1f %.1f"),
+            Slot,TrailCommand,Now,Down,int(Blade.Life),Blade.Energy,int(Blade.Action),int(Blade.Focus),int(Blade.Response),
+            int(Blade.Helping),P.X-TrailRules::Offset,P.Y,GetActorRotation().Yaw,
+            int(A.Life),int(A.Phase),int(A.Target),int(A.Spin),Now-A.At,A.Point.X-TrailRules::Offset,A.Point.Y,
+            int(B.Life),int(B.Phase),int(B.Target),int(B.Spin),Now-B.At,B.Point.X-TrailRules::Offset,B.Point.Y);
+    }
+}
+
+void ACamper::BattleProof(const FString& Op)
+{
+    if (Op==TEXT("parrygold")) ProofReaction=1;
+    if (Op==TEXT("dodgered")) ProofReaction=2;
+    if (Op==TEXT("tap")) { AttackPress(); AttackRelease(); }
+    if (Op==TEXT("press")) AttackPress();
+    if (Op==TEXT("release")) AttackRelease();
+    if (Op==TEXT("guard")) RaiseShield();
+    if (Op==TEXT("lower")) LowerShield();
+    if (Op==TEXT("roll")) { BeginRun(); EndRun(); }
+    if (Op==TEXT("run")) BeginRun();
+    if (Op==TEXT("slow")) EndRun();
+    if (Op==TEXT("focus")) BeginWalk();
+    if (Op==TEXT("next")) BladeInput(BladeRules::Next);
+    if (Op==TEXT("stophelp")) ReleaseHelp();
+    if (Op==TEXT("rise")) ReplayOpening();
+    if (Op==TEXT("cancelrise")) ReleaseRise();
+    if (Op==TEXT("invalid")) ServerBlade(BladeRules::Press,0);
+    if (Op==TEXT("invalidend")) ServerBlade(BladeRules::Release,0);
 }
 #endif

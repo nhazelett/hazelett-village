@@ -1,0 +1,78 @@
+"""Reactive sword proof using only cues seen by a remote player."""
+import argparse
+import json
+import time
+from test_thorns import Battle
+
+
+def check(count, render):
+    group = Battle(count, render, story=False)
+    group.seed([(-84,1699,90), (-4585,-115,0), (-4504,132,0), (570,620,90),
+                (-587,317,0), (-532,-330,0), (700,365,0), (-70,-735,0)])
+    world = json.loads(group.save.read_bytes())
+    for n in (2, 3):
+        world['players'][f'local-{n}']['area'] = 'whisperwood'
+    group.save.write_text(json.dumps(world))
+    blade = group.blade
+    try:
+        group.start()
+        group.agree(6, True)
+        group.consensus(0)
+        before = blade(2, lambda s: s.lock == 1, op='focus')
+        started = blade(2, lambda s: s.action==12 and s.stamina==82, op='roll')
+        landed = blade(2, lambda s: s.action==0)
+        travel = landed.x-before.x
+        assert started.health==100 and 300 < travel < 418, (before, landed)
+        print(f'PASS guest roll moved {travel:.0f} cm, cost 18 stamina',flush=True)
+        receipt = blade(2, lambda s:s.response==9, op='parrygold')
+        assert receipt.health==100 and receipt.phase==5, receipt
+        group.do(2, 'lower')
+        blade(2, lambda s:s.action==9, op='tap')
+        group.shot(2)
+        blade(2, lambda s:s.a==0)
+        group.consensus(0, 0, 35)
+        assert len(group.actors('sword_parried'))==1
+        print('PASS guest parry staggered gold and two riposte contacts defeated only the first Thornling',flush=True)
+        blade(2, lambda s:s.response==10, op='dodgered')
+        blade(2, lambda s:s.action==10, op='tap')
+        assert group.actors('perfect_dodge')
+        group.shot(2)
+        wounded = blade(2, lambda s: s.b==19)
+        group.consensus(0, 0, 19)
+        print('PASS guest dodged the red spin and landed a counter on the surviving Thornling',flush=True)
+        data = group.checkpoint()
+        assert data['whisperwood']['thornling_02']['health']==19
+        group.stop()
+        saved = json.loads(group.save.read_bytes())['players']['local-2']['vitals']['health']
+        assert 0<saved<=wounded.health
+        group.start()
+        group.agree(6,True)
+        group.consensus(0,0,19)
+        rejoined = blade(2)
+        assert rejoined.health==saved, (rejoined, saved)
+        assert not rejoined.lock and not rejoined.response and not rejoined.action, rejoined
+        print('PASS reload kept a wounded foe, a defeated foe and guest health while the party reconnected',flush=True)
+        blade(3, lambda s:s.lock==2, op='focus')
+        group.do(3, 'walk 1.33 -23')
+        blade(3,lambda s: s.x>-4200)
+        for n in range(14):
+            if not blade(3, op='tap').b:
+                break
+            time.sleep(.15)
+        group.consensus(0,0,0)
+        defeated = group.actors('thornling_defeated')
+        assert [r['actor'] for r in defeated]==['local-2','local-3']
+        assert [r['target'] for r in defeated]==['thornling_01','thornling_02']
+        assert all(r['details']['area']=='whisperwood' for r in group.actors('sword_hit'))
+        print(f'PASS two guests shared the encounter across a restart while host stayed at camp, {count} peers agreed',flush=True)
+    finally:
+        group.stop()
+    group.check_logs()
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('count',type=int,choices=(4,8))
+    p.add_argument('--render',type=int,default=0)
+    args=p.parse_args()
+    check(args.count,args.render)

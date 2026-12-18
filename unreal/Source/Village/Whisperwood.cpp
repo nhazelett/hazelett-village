@@ -152,6 +152,9 @@ void Pines(ACampState& State)
             const double A=R.FRandRange(0,360);
             const FVector P=Forest(X,Y,0);
             const bool Stone=R.FRand()<.135;
+            // Keep the over-the-shoulder combat view clear of low branches on
+            // the approach. Consume every random draw so other trunks stay put.
+            if (X>-5320 && X<-3500 && FMath::Abs(Y-TrailRules::Path(X))<563. && !Stone) continue;
             if (!Rim)
             {
                 const double Width=Stone?1.46:K*.48;

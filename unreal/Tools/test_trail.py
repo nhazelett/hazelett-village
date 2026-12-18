@@ -73,7 +73,10 @@ class Trail:
         if seat == 1:
             wait_for(log, proc, f'listening on port {PORT}', 120)
         if seat <= self.render or self.count > 4:
-            self.wait(seat, lambda s: s.ground, 100)
+            self.wait(seat, self.ready, 100)
+
+    def ready(self, sample):
+        return sample.ground
 
     def start(self, extras=()):
         for i in range(1, self.count+1):
@@ -108,7 +111,17 @@ class Trail:
         path = self.signal(seat)
         tmp = path.with_suffix('.new')
         tmp.write_text(f'{self.sequence} {op}', encoding='ascii')
-        tmp.replace(path)
+        # Windows can briefly deny a rename while the game reads the last
+        # instruction. Retain the same sequence number until the atomic swap.
+        deadline = time.monotonic()+1
+        while True:
+            try:
+                tmp.replace(path)
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.01)
         return self.sequence
 
     def wait(self, seat, predicate=lambda s: True, timeout=40):

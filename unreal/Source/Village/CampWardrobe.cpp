@@ -373,7 +373,7 @@ void ACamper::WardrobeInput(APlayerController* PC)
 
 void ACamper::ServerWear_Implementation(uint8 Requested)
 {
-    if (InOpening()) return;
+    if (InOpening() || bInWood || Crossing()) return;
     if (!CampWardrobe::Valid(Requested) || !CampRules::ValidSlot(Slot)) return;
     if (!GetController() || GetController()->GetPawn()!=this) return;
     WearQueue.Offer(Requested);

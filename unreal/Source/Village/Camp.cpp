@@ -86,6 +86,7 @@ void ACamper::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
     DOREPLIFETIME(ACamper, Slot);
     DOREPLIFETIME(ACamper, LookId);
     DOREPLIFETIME(ACamper, bInWood);
+    DOREPLIFETIME(ACamper, Blade);
 }
 void ACamper::SetSlot(int32 InSlot, uint8 InitialLook)
 {
@@ -202,9 +203,11 @@ void ACamper::Tick(float DeltaSeconds)
     TickWardrobe();
     const bool Audience=IsLocallyControlled() && InOpening();
     if (IsLocallyControlled()) TrailTick(DeltaSeconds);
+    if ((bInWood || BattleFraming>0) && IsLocallyControlled()) AimAtTarget(DeltaSeconds);
     if (Audience || Crossing() || bInWood) Locked.Reset();
     else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
+    DressBlade();
     VisitBaxter(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
     if (ReviewFrame>=0) ReviewFit();
@@ -222,7 +225,7 @@ void ACamper::Tick(float DeltaSeconds)
         return;
     }
 #endif
-    if (Audience || Crossing()) return;
+    if (Audience || Crossing() || bInWood) return;
     if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && !PC->bShowMouseCursor && PC->WasInputKeyJustPressed(EKeys::V))
         InspectFit();
     WardrobeInput(Cast<APlayerController>(GetController()));
@@ -312,7 +315,12 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::Interact);
-    Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::GatherPress);
+    Input->BindKey(EKeys::E,IE_Released,this,&ACamper::ReleaseHelp);
+    Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::AttackPress);
+    Input->BindKey(EKeys::LeftMouseButton,IE_Released,this,&ACamper::AttackRelease);
+    Input->BindKey(EKeys::RightMouseButton,IE_Pressed,this,&ACamper::RaiseShield);
+    Input->BindKey(EKeys::RightMouseButton,IE_Released,this,&ACamper::LowerShield);
+    Input->BindKey(EKeys::R,IE_Released,this,&ACamper::ReleaseRise);
     Input->BindAxis("Forward",this,&ACamper::Forward);
     Input->BindAxis("Right",this,&ACamper::Right);
     Input->BindAxis("Turn",this,&APawn::AddControllerYawInput);
@@ -326,12 +334,31 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("Jump",IE_Pressed,this,&ACamper::JumpPress);
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
 }
-void ACamper::Forward(float V) { if (!Crossing()) AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V); }
-void ACamper::Right(float V) { if (!Crossing()) AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V); }
-void ACamper::BeginWalk() { if (InOpening()) return; bWalking=true; ChoosePace(); }
+void ACamper::Forward(float V) { if (!Crossing() && !Blade.Down()) AddMovementInput(FRotator(0,MoveHeading(),0).Vector(),V); }
+void ACamper::Right(float V) { if (!Crossing() && !Blade.Down()) AddMovementInput(FRotator(0,MoveHeading()+90,0).Vector(),V); }
+void ACamper::BeginWalk()
+{
+    if (InOpening()) return;
+    if (bInWood) { BladeInput(BladeRules::Focus); return; }
+    bWalking=true;
+    ChoosePace();
+}
 void ACamper::EndWalk() { bWalking=false; ChoosePace(); }
-void ACamper::BeginRun() { if (InOpening()) return; bRunning=true; ChoosePace(); }
-void ACamper::EndRun() { bRunning=false; ChoosePace(); }
+void ACamper::BeginRun()
+{
+    if (InOpening() || Crossing() || Blade.Down()) return;
+    if (bInWood) ShiftAt=GetWorld()->GetTimeSeconds();
+    bRunning=true;
+    ChoosePace();
+}
+void ACamper::EndRun()
+{
+    bRunning=false;
+    ChoosePace();
+    if (bInWood && ShiftAt>=0 && GetWorld()->GetTimeSeconds()-ShiftAt<.24)
+        BladeInput(BladeRules::Roll);
+    ShiftAt=-1;
+}
 
 namespace
 {
@@ -396,7 +423,8 @@ void ACampHUD::DrawHUD()
     {
         if (Stage && !Local->FitView && !Local->bInWood) DrawGather(*Stage,*Local);
         if (!Local->FitView) DrawTrail(*Local,Together,Count);
-        if (Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
+        if (Local->bInWood && Stage) DrawCombat(*Stage,*Local);
+        if (!Local->bInWood && Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
         {
             DrawWardrobe(*Local);
         }
@@ -416,8 +444,9 @@ void ACampHUD::DrawHUD()
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,232,54);
     DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
-    DrawText(FString::Printf(TEXT("%s    %d / 8   |   V view   |   Esc menu"),
-        GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count),FLinearColor::White,28,45);
+    DrawText(FString::Printf(TEXT("%s   %d / 8   |   %s   |   Esc menu"),
+        GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count,
+        Viewer->bInWood?TEXT("Ctrl lock"):TEXT("V view")),FLinearColor::White,28,45);
 }
 
 // The same deterministic collision geometry is built on the host and each peer.
@@ -435,6 +464,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
     DOREPLIFETIME(ACampState,Opening);
     DOREPLIFETIME(ACampState,Harvest);
     DOREPLIFETIME(ACampState,Dog);
+    DOREPLIFETIME(ACampState,Pack);
 }
 
 void ACampState::OnRep_ReplicatedWorldTimeSecondsDouble()
@@ -464,6 +494,9 @@ void ACampState::Tick(float Dt)
     TickClearing(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->AdvanceOpening(*this);
     UpdateTrail(Dt);
+    if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)
+        Thorns.Update(*this,*Host,StageTime(),Dt);
+    if (bWoodView || Glade) ShowThorns(Dt);
     if (!ShowOpening(Dt))
     {
         Concert.Update(*this,Dt);
