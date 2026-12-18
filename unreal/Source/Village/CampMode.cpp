@@ -216,6 +216,17 @@ uint8 ReadLook(const Object* Row,int32 Slot)
         (Model!=TEXT("portrait_07") && Model!=TEXT("village_09")) ||
         (Outfit!=TEXT("homespun_01") && Outfit!=TEXT("homespun_04")))
         return CampWardrobe::Default(Slot);
+    FString Bottom,Boots;
+    if (Outfit==TEXT("homespun_01") && (*Look)->TryGetStringField(TEXT("bottom"),Bottom)
+        && (*Look)->TryGetStringField(TEXT("boots"),Boots) && Bottom==Boots)
+    {
+        const auto Body=Model==TEXT("portrait_07") ? CampWardrobe::Portrait : CampWardrobe::Village;
+        for (int32 N=1; N<=CampWardrobe::SetCount; ++N)
+        {
+            const uint8 Id=CampWardrobe::ForPair(Body,N);
+            if (CampWardrobe::Fitting(Id) && Bottom==CampWardrobe::Collection[N].Code) return Id;
+        }
+    }
     bool Cloth=true;
     (*Look)->TryGetBoolField(TEXT("handkerchief"),Cloth);
     return CampWardrobe::FromParts(Model==TEXT("portrait_07"),Outfit==TEXT("homespun_04"),Cloth);
@@ -227,6 +238,12 @@ Object WriteLook(uint8 Id)
     Look->SetStringField(TEXT("model"),CampWardrobe::IsPortrait(Id) ? TEXT("portrait_07") : TEXT("village_09"));
     Look->SetStringField(TEXT("outfit"),CampWardrobe::Overalls(Id) ? TEXT("homespun_04") : TEXT("homespun_01"));
     Look->SetBoolField(TEXT("handkerchief"),CampWardrobe::Kerchief(Id));
+    if (CampWardrobe::Fitting(Id))
+    {
+        const auto* Code=CampWardrobe::Collection[CampWardrobe::PairNumber(Id)].Code;
+        Look->SetStringField(TEXT("bottom"),Code);
+        Look->SetStringField(TEXT("boots"),Code);
+    }
     return Look;
 }
 }

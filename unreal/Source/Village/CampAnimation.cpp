@@ -103,9 +103,22 @@ struct FCampPose final : FAnimInstanceProxy
             Sequence->GetAnimationPose(From,FAnimExtractContext(LastFrame/60.0));
             FAnimationRuntime::BlendTwoPosesTogetherInPlace(Current,From,Blend*Blend*(3-2*Blend));
         }
-        // The source motion only drives the skeleton. A baked face curve
-        // must not hold the eyelids closed over the live blink.
-        Output.Curve.Set(TEXT("Blink"),Blink);
+        // The four eyelid bones are children of Head. Each bind offset is
+        // one full closure vector, weighted by the original eyelid shape.
+        // No morph buffers need to follow a player through a mesh swap.
+        static const FName Lids[]={TEXT("LidLowering"),TEXT("LidLifting"),TEXT("LidForward"),TEXT("LidRecess")};
+        const FBoneContainer& Bones=Output.Pose.GetBoneContainer();
+        bool HasLids=false;
+        for (const FName& Name:Lids)
+        {
+            const int32 MeshIndex=Bones.GetPoseBoneIndexForBoneName(Name);
+            if (MeshIndex==INDEX_NONE) continue;
+            const auto Index=Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+            if (!Index.IsValid()) continue;
+            HasLids=true;
+            Output.Pose[Index].SetTranslation(Bones.GetRefPoseTransform(Index).GetTranslation()*(1.f+Blink));
+        }
+        if (!HasLids) Output.Curve.Set(TEXT("Blink"),Blink); // Earlier local packs.
         return true;
     }
 };

@@ -7,6 +7,8 @@
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -18,9 +20,25 @@ namespace
 using namespace CampWardrobe;
 FString ModelPath(Look Id)
 {
-    const FString Name = FString(Overalls(Id) ? TEXT("river") : TEXT("wagon"))
+    const FString Name = FString(Fitting(Id) ? TEXT("travel") : Overalls(Id) ? TEXT("river") : TEXT("wagon"))
         + (IsPortrait(Id) ? TEXT("0") : TEXT("1"));
     return TEXT("/Game/Settlers/") + Name + TEXT("/") + Name;
+}
+
+FString PairPath(Look Id)
+{
+    const FString Name=FString::Printf(TEXT("kit%02d%d"),PairNumber(Id),int(!IsPortrait(Id)));
+    return TEXT("/Game/Settlers/") + Name + TEXT("/") + Name;
+}
+
+bool Installed(Look Id)
+{
+    if (!Valid(Id)) return false;
+    const FString Path=ModelPath(Id);
+    return FPackageName::DoesPackageExist(Path) && FPackageName::DoesPackageExist(Path+TEXT("_Anim"))
+        && FPackageName::DoesPackageExist(TEXT("/Game/Settlers/M_Weave"))
+        && (!Fitting(Id) || (FPackageName::DoesPackageExist(PairPath(Id))
+            && FPackageName::DoesPackageExist(TEXT("/Game/Settlers/M_Threads"))));
 }
 }
 
@@ -35,17 +53,22 @@ void ACamper::OnRep_Look()
     const FString Path = ModelPath(LookId);
     auto* Visual = GetMesh();
     bool Dressed = false;
-    if (FPackageName::DoesPackageExist(Path) && FPackageName::DoesPackageExist(Path+TEXT("_Anim"))
-        && FPackageName::DoesPackageExist(TEXT("/Game/Settlers/M_Weave")))
+    const bool Separate=CampWardrobe::Fitting(LookId);
+    if (Installed(LookId))
     {
         auto* Model = LoadObject<USkeletalMesh>(nullptr,*Path);
         auto* Motion = LoadObject<UAnimSequence>(nullptr,*(Path+TEXT("_Anim")));
         auto* Material = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave"));
+        auto* Lower=Separate ? LoadObject<USkeletalMesh>(nullptr,*PairPath(LookId)) : nullptr;
+        auto* Finish=Separate ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Threads")) : nullptr;
         if (Model && Motion && Material && Model->GetSkeleton()==Motion->GetSkeleton()
+            && (!Separate || (Lower && Finish && Model->GetSkeleton()==Lower->GetSkeleton()))
             && Motion->GetPlayLength() >= 442.f/60.f-.001f)
         {
-            if (Model != Visual->GetSkeletalMeshAsset())
+            const bool Changed=Model!=Visual->GetSkeletalMeshAsset();
+            if (Changed)
             {
+                if (Legwear->GetSkeletalMeshAsset()) Legwear->SetLeaderPoseComponent(nullptr);
                 Visual->SetSkeletalMeshAsset(Model);
                 Visual->SetRelativeLocationAndRotation(FVector(0,0,-92),FRotator(0,-90,0));
                 CacheInitialMeshOffset(Visual->GetRelativeLocation(),Visual->GetRelativeRotation());
@@ -58,6 +81,24 @@ void ACamper::OnRep_Look()
             {
                 Instance->Motion=Motion;
                 Instance->bPortraitRig=CampWardrobe::IsPortrait(LookId);
+                if (Separate)
+                {
+                    Legwear->SetSkeletalMeshAsset(Lower);
+                    for (int32 Index=0; Index<Lower->GetMaterials().Num(); ++Index)
+                        Legwear->SetMaterial(Index,Finish);
+                    // The cuffs and articulated knees follow the same evaluated pose
+                    // as the shirt and hands, including during a change of stride.
+                    Legwear->SetLeaderPoseComponent(Visual,true);
+                }
+                if (Changed)
+                {
+                    // Networking may deliver an outfit after this frame's animation tick.
+                    // Evaluate the replacement before displaying either layer.
+                    Visual->TickAnimation(0.f,false);
+                    Visual->RefreshBoneTransforms();
+                    Visual->UpdateBounds();
+                    if (Separate) Legwear->UpdateBounds();
+                }
                 Dressed=true;
                 const int32 PocketSection=Visual->GetMaterialIndex(TEXT("Handkerchief"));
                 for (int32 Level=0; Level<Model->GetLODNum(); ++Level)
@@ -66,11 +107,18 @@ void ACamper::OnRep_Look()
                     if (PocketSection!=INDEX_NONE && !CampWardrobe::Kerchief(LookId))
                         Visual->ShowMaterialSection(PocketSection,PocketSection,false,Level);
                 }
-                CAMP_LOG(Display,TEXT("CAMP_DRESSED slot=%d look=%d model=%s pocket=%d show=%d"),
-                    Slot,int32(LookId),*Model->GetName(),PocketSection,int32(CampWardrobe::Kerchief(LookId)));
+                CAMP_LOG(Display,TEXT("CAMP_DRESSED slot=%d look=%d model=%s pocket=%d show=%d kit=%s"),
+                    Slot,int32(LookId),*Model->GetName(),PocketSection,int32(CampWardrobe::Kerchief(LookId)),
+                    Lower ? *Lower->GetName() : TEXT("whole"));
             }
         }
     }
+    if ((!Dressed || !Separate) && Legwear->GetSkeletalMeshAsset())
+    {
+        Legwear->SetLeaderPoseComponent(nullptr);
+        Legwear->SetSkeletalMeshAsset(nullptr);
+    }
+    Legwear->SetVisibility(Dressed && Separate);
     if (FitView && IsLocallyControlled()) FrameFit();
     Visual->SetVisibility(Dressed);
     Body->SetVisibility(!Dressed);
@@ -80,8 +128,9 @@ void ACamper::OnRep_Look()
 
 void ACamper::WardrobeInput(APlayerController* PC)
 {
-    if (!PC || !PC->IsLocalController() || PC->bShowMouseCursor || !CampWardrobe::Valid(LookId)
-        || !GetMesh()->IsVisible() || !GetMesh()->GetSkeletalMeshAsset()) return;
+    using namespace CampWardrobe;
+    if (!PC || !PC->IsLocalController() || PC->bShowMouseCursor || !Valid(LookId)
+        || !FApp::CanEverRender() || FParse::Param(FCommandLine::Get(),TEXT("CampBlocks"))) return;
     if (FitView)
     {
         const int32 Wheel = int32(PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))
@@ -92,10 +141,31 @@ void ACamper::WardrobeInput(APlayerController* PC)
             FrameFit();
         }
     }
-    if (PC->WasInputKeyJustPressed(EKeys::Tab)) ServerWear(CampWardrobe::Outfit(LookId));
-    else if (PC->WasInputKeyJustPressed(EKeys::P)) ServerWear(CampWardrobe::Character(LookId));
-    else if (PC->WasInputKeyJustPressed(EKeys::H) && CampWardrobe::Overalls(LookId))
-        ServerWear(CampWardrobe::Pocket(LookId));
+    const bool Tab=PC->WasInputKeyJustPressed(EKeys::Tab);
+    const bool Back=FitView && PC->WasInputKeyJustPressed(EKeys::Left);
+    const bool ForwardKey=FitView && PC->WasInputKeyJustPressed(EKeys::Right);
+    Look Request=LookId;
+    if (Tab || Back || ForwardKey)
+    {
+        const bool Reverse=Back || (Tab && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift)));
+        for (int32 N=0; N<SetCount; ++N)
+        {
+            Request=NextPair(Request,Reverse);
+            if (Installed(Request)) break;
+        }
+        if (PairNumber(Request)==PairNumber(LookId)) return;
+    }
+    else if (PC->WasInputKeyJustPressed(EKeys::P)) Request=CampWardrobe::Character(LookId);
+    else if (PC->WasInputKeyJustPressed(EKeys::H)) Request=Pocket(LookId);
+    else if (FitView)
+    {
+        static const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
+            EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Zero};
+        for (int32 N=0; N<SetCount; ++N)
+            if (N+1!=PairNumber(LookId) && PC->WasInputKeyJustPressed(Keys[N]))
+                Request=ForPair(LookId,N+1);
+    }
+    if (Request!=LookId && Installed(Request)) ServerWear(Request);
 }
 
 void ACamper::ServerWear_Implementation(uint8 Requested)
@@ -134,6 +204,9 @@ void ACamper::FrameFit()
         return;
     }
     // Use a long lens for close views. Heights are measured from the soles.
+    AvailablePairs=0;
+    for (int32 N=1; N<=CampWardrobe::SetCount; ++N)
+        if (Installed(CampWardrobe::ForPair(LookId,N))) AvailablePairs|=1u<<N;
     const bool Female=CampWardrobe::IsPortrait(LookId);
     const float Heights[]={0,91,134,99,56,22};
     const float Fields[]={0,221,111,76,92,82};
@@ -144,4 +217,73 @@ void ACamper::FrameFit()
     Arm->TargetOffset.Z=Heights[FitView]*(Female ? .95f : 1.f)-92;
     const float FrameWidth=FMath::Max(Fields[FitView]*FMath::Max(Ratio,16.f/9.f),FitView==5 ? 76.f : 110.f);
     Camera->SetFieldOfView(FMath::RadiansToDegrees(2.f*FMath::Atan(FrameWidth/(2*Arm->TargetArmLength))));
+}
+
+void ACampHUD::DrawWardrobe(const ACamper& Local)
+{
+    using namespace CampWardrobe;
+    const Look Id=Local.LookId;
+    const int32 Current=PairNumber(Id);
+    const FLinearColor Paper(1,.89f,.68f), Gold(1,.64f,.24f);
+    const FLinearColor Dark(.012f,.024f,.027f,.93f);
+    const auto Accent=FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Local.Slot-1]));
+    auto* Font=GEngine->GetSmallFont();
+    const auto Label=[this,Font](const FString& Text,float X,float Y,float Width,FLinearColor Ink,float Scale=1.f)
+    {
+        float W,H;
+        GetTextSize(Text,W,H,Font,Scale);
+        DrawText(Text,Ink,X,Y,Font,W>Width ? Scale*Width/W : Scale);
+    };
+    if (!Local.FitView)
+    {
+        const FString Hint=FString(Collection[Current].Name)+
+            (Overalls(Id) ? TEXT("    /    V Wardrobe    Tab Outfit    H Pocket") : TEXT("    /    V Wardrobe    Tab Outfit"));
+        float W,H;
+        GetTextSize(Hint,W,H,Font);
+        const float Y=Canvas->SizeY-42;
+        W=FMath::Min(W+28,Canvas->SizeX-32.f);
+        DrawRect(Dark,16,Y,W,27);
+        DrawRect(Accent,16,Y,4,27);
+        Label(Hint,29,Y+6,W-19,Paper);
+        return;
+    }
+
+    const float Scale=FMath::Clamp(Canvas->SizeY/510.f,.76f,1.48f);
+    const float Width=FMath::Min(Canvas->SizeX*.287f,218*Scale);
+    const float X=Canvas->SizeX-Width-14;
+    const float Top=14;
+    const float Row=23*Scale;
+    const float Height=Row*13+15;
+    const int32 Shown=FMath::Clamp(int32((Canvas->SizeY-94)/Row)-3,1,SetCount);
+    const int32 Start=FMath::Clamp(Current-Shown/2,1,SetCount-Shown+1);
+    DrawRect(Dark,X,Top,Width,FMath::Min(Height,Row*(Shown+3)+15));
+    DrawRect(Accent,X,Top,Width,3);
+    Label(TEXT("WARDROBE"),X+12,Top+9,Width-24,Gold,Scale*1.06f);
+    Label(IsPortrait(Id) ? TEXT("Portrait 07   /   P to switch") : TEXT("Village 09   /   P to switch"),
+        X+12,Top+Row+9,Width-24,Paper,Scale);
+    const float Y=Top+2*Row+9;
+    for (int32 N=Start; N<Start+Shown; ++N)
+    {
+        const bool Chosen=N==Current;
+        const float Line=Y+(N-Start)*Row;
+        if (Chosen)
+        {
+            DrawRect(FLinearColor(.12f,.219f,.18f),X+5,Line,Width-10,Row);
+            DrawRect(Gold,X+5,Line,3,Row);
+        }
+        const bool Present=(Local.AvailablePairs&(1u<<N))!=0;
+        const FLinearColor Ink=Present ? (Chosen ? Gold : Paper) : FLinearColor(.37f,.44f,.44f);
+        Label(FString::FromInt(N%10),X+13,Line+4*Scale,16*Scale,Ink,Scale);
+        Label(Collection[N].Name,X+13+20*Scale,Line+4*Scale,Width-23-20*Scale,Ink,Scale);
+    }
+    const TCHAR* Detail=Fitting(Id) ? TEXT("Linen shirt + fitted pair") : Overalls(Id) ?
+        (Kerchief(Id) ? TEXT("H   Hide handkerchief") : TEXT("H   Show handkerchief")) : TEXT("Rolled linen and canvas");
+    Label(Detail,X+12,Y+Shown*Row+5*Scale,Width-24,Gold,Scale);
+    static const TCHAR* Views[]={TEXT(""),TEXT("Full view"),TEXT("Collar"),TEXT("Waist"),TEXT("Knees"),TEXT("Boots")};
+    const FString Controls=FString(Views[Local.FitView])+TEXT("    /    Wheel Zoom    Mouse Orbit    Tab Next    V Back");
+    float W,H;
+    GetTextSize(Controls,W,H,Font,Scale);
+    W=FMath::Min(W+24,Canvas->SizeX-32.f);
+    DrawRect(Dark,16,Canvas->SizeY-37*Scale,W,27*Scale);
+    Label(Controls,28,Canvas->SizeY-31*Scale,W-18,Paper,Scale);
 }

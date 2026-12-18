@@ -58,6 +58,10 @@ ACamper::ACamper()
 
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    Legwear = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Legwear"));
+    Legwear->SetupAttachment(GetMesh());
+    Legwear->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Legwear->SetVisibility(false);
     Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Coat"));
     Body->SetupAttachment(RootComponent);
     Body->SetStaticMesh(Cylinder.Object);
@@ -207,7 +211,14 @@ void ACamper::Tick(float DeltaSeconds)
         static constexpr uint8 Choices[] = {4,3,5,6,2,1,6,5};
         bSentWardrobeTest=true;
         ServerWear(255);
-        ServerWear(Choices[Slot-1]);
+        if (FParse::Param(FCommandLine::Get(),TEXT("PairProof")))
+        {
+            static constexpr int32 Sets[]={2,3,4,5,6,7,9,10};
+            auto TestBody=CampWardrobe::Default(Slot);
+            if (FParse::Param(FCommandLine::Get(),TEXT("SwapFits"))) TestBody=CampWardrobe::Character(TestBody);
+            ServerWear(CampWardrobe::ForPair(TestBody,Sets[Slot-1]));
+        }
+        else ServerWear(Choices[Slot-1]);
     }
     const bool bReload=FParse::Param(FCommandLine::Get(),TEXT("CampReload"));
     if (Slot==2 && !bReload && Session.Elapsed>=3.f && Session.Elapsed<3.75f)
@@ -224,7 +235,11 @@ void ACamper::Tick(float DeltaSeconds)
                 FString Looks;
                 for (int32 Id=1; Id<=Session.Expected; ++Id)
                     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
-                        if (It->Slot==Id) Looks.AppendInt(It->LookId);
+                        if (It->Slot==Id)
+                        {
+                            if (Id>1 && FParse::Param(FCommandLine::Get(),TEXT("PairProof"))) Looks+=TEXT(",");
+                            Looks.AppendInt(It->LookId);
+                        }
                 CAMP_LOG(Display,TEXT("WARDROBE_SYNC owner=%d ids=%s"),Slot,*Looks);
             }
             Session.bChecked=true;
@@ -287,15 +302,7 @@ void ACampHUD::DrawHUD()
     {
         if (Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
         {
-            const bool River=CampWardrobe::Overalls(Local->LookId);
-            FString Prompt = River ? TEXT("Riverstone   |   Tab Outfit    P Character    H Pocket")
-                : TEXT("Wagon Arrival   |   Tab Outfit    P Character");
-            if (Local->FitView) Prompt+=TEXT("    Wheel Details");
-            float W,H;
-            GetTextSize(Prompt,W,H,GEngine->GetSmallFont());
-            DrawRect(FLinearColor(.02f,.035f,.04f,.84f),16,Canvas->SizeY-42,W+26,27);
-            DrawRect(FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Local->Slot-1])),16,Canvas->SizeY-42,4,27);
-            DrawText(Prompt,FLinearColor(1,.88f,.66f),29,Canvas->SizeY-36);
+            DrawWardrobe(*Local);
         }
         const auto& Notices=Local->GetSession().Notices;
         float Y=78.f;
