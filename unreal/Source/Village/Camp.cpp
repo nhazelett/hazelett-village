@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "CampStride.h"
+#include "CampScenery.h"
 #include "CampJournal.h"
 #include "CampRules.h"
 #include "CampWardrobe.h"
@@ -198,6 +199,7 @@ void ACamper::Tick(float DeltaSeconds)
     TickWardrobe();
     if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
+    VisitBaxter(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
     if (ReviewFrame>=0) ReviewFit();
 #endif
@@ -208,6 +210,11 @@ void ACamper::Tick(float DeltaSeconds)
 #if !UE_BUILD_SHIPPING
     if (!IsLocallyControlled() || Session.Expected<2 || Session.Expected>8 || Slot==0 || Session.bChecked) return;
     if (FParse::Param(FCommandLine::Get(),TEXT("GatherProof"))) return;
+    if (FParse::Param(FCommandLine::Get(),TEXT("DogPeers")))
+    {
+        DogProof(DeltaSeconds);
+        return;
+    }
     uint32 Seen=0;
     ACamper* Second=nullptr;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
@@ -393,6 +400,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACampState,DuetEpoch);
     DOREPLIFETIME(ACampState,Harvest);
+    DOREPLIFETIME(ACampState,Dog);
 }
 
 void ACampState::OnRep_ReplicatedWorldTimeSecondsDouble()
@@ -422,6 +430,7 @@ void ACampState::Tick(float Dt)
     Concert.Update(*this,Dt);
     TickClearing(Dt);
     Weather(Dt);
+    if (Baxter) Baxter->Update(*this,Dt);
 }
 
 void ACampState::BeginPlay()
@@ -444,5 +453,10 @@ void ACampState::BeginPlay()
     if (HasAuthority()) Refresh();
     else ReceiveHarvest();
     Concert.Begin(*this);
+    if (CampScenery::Visible(*this))
+    {
+        Baxter=MakeShared<FCampDogView>();
+        if (!Baxter->Make(*this)) Baxter.Reset();
+    }
     CAMP_LOG(Display,TEXT("Camp clearing ready"));
 }

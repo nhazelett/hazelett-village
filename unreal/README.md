@@ -63,6 +63,14 @@ Hold left Ctrl to walk, release it to jog or hold Shift to run. The host control
 
 The private Firelight/Stride set supplies knee and upper leg weights for the separate trousers. Older packs can still use Settlers. The layers ease into each gait at the same foot phase, with a short correction to the planted shoe during speed changes. Footfalls use the local surface. In a fixed 30 Hz review, `-FitTrace` and `-FitClearance` sample the final pose and world transform together. For an audio and video traversal test add `-FitFilm -StrideDir=<empty-frames-folder> -UseFixedTimeStep -FPS=30 -DeterministicAudio` to the isolated motion test. This produces 218 frames and Stride.wav. Check tool grips with `python -B Tools/test_gather.py 4 --frames <empty-frames-folder> --model portrait_07` and repeat with village_09 and a fresh folder.
 
+## Baxter at the fire
+
+Stop within reach and press E to pet Baxter. He can sit for a scratch or stand and wag. The first accepted request pauses his circuit for 6.6 seconds. Further requests wait until the greeting is over. The camper can move away. The host records a version 1 dog_petted event and saves the route offset and any active greeting in the optional baxter block of a version 3 camp. Older camps start at his first stop.
+
+Run `python -B Tools/test_baxter.py 4` and `python -B Tools/test_baxter.py 8 --sitting` in a Development package. Swap the options to exercise both poses at each count. The tests send an out-of-reach request, a valid guest request and a competing request, then reload in fresh processes. The same host clock drives his gait, paw contacts and turns on each client. The shared state checks work without private art. The rendered version needs the private model, materials, sounds and pose tracks.
+
+Use an isolated numeric `-CampTest` and a standalone `?Slot=1` entry with `-UseFixedTimeStep -FPS=30 -PawReview` to inspect the stride and landing. Add `-PawVisit` for a greeting, `-PawStand` for the standing pose or `-PawVillage` for the second camper. Write a full sequence to an empty folder with `-PawDir=<folder> -DeterministicAudio`. Paws.wav goes in the test world.
+
 ## Unreal network verification
 
 Run `python -B Tools/test_menu.py` for the rendered title screen and pause check with three headless guests. It drives the same actions as the buttons, verifies that the menu leaves the world untouched, and checks host shutdown and saved names. To run these tests on the standalone game, set CAMP_PACKAGE to the archive's Windows/Village folder for the test process.

@@ -10,6 +10,7 @@
 #include "CampWardrobe.h"
 #include "CampConcert.h"
 #include "Gather.h"
+#include "CampDog.h"
 #include "Camp.generated.h"
 
 UCLASS()
@@ -41,6 +42,8 @@ public:
     bool bHasTime=false;
     UPROPERTY(Replicated) double DuetEpoch=0;
     FCampConcert Concert;
+    UPROPERTY(Replicated) FCampDog Dog;
+    TSharedPtr<FCampDogView> Baxter;
     FClearing Field;
     UPROPERTY(ReplicatedUsing=ReceiveHarvest) FHarvestState Harvest;
     UFUNCTION() void ReceiveHarvest();
@@ -105,6 +108,10 @@ public:
     bool bAxe=false;
     TSharedPtr<FCampTake> WorkPose;
     TSharedPtr<FCampTake> ToolPoses[12];
+    TSharedPtr<FCampTake> Greetings[4];
+    void VisitBaxter(float Dt);
+    double AcceptedPet=-1;
+    bool bRubbing=false;
     void SetSlot(int32 InSlot, uint8 InitialLook);
     UPROPERTY(ReplicatedUsing=OnRep_Look) uint8 LookId = 0;
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
@@ -116,6 +123,7 @@ private:
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Legwear;
     void GatherPress();
     void GatherTick(float Dt);
+    UFUNCTION(Server,Reliable) void ServerPet();
     UFUNCTION(Server,Reliable) void ServerRequestClearing();
     UFUNCTION(Client,Reliable) void ClientClearing(const FClearing& Map);
     bool bRequestedClearing=false;
@@ -125,6 +133,7 @@ private:
     double NextRequest=0;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Implement;
 #if !UE_BUILD_SHIPPING
+    void DogProof(float Dt);
     void GatherProof(float Dt);
     float ProofTime=0;
     int32 ProofStep=0;
@@ -202,6 +211,7 @@ public:
     void Save(const FString& Reason);
     void Gather(ACamper* Player,const FString& Id);
     void RecordLook(ACamper* Pawn);
+    void Pet(ACamper* Pawn);
     void RecordAction(ACamper* Pawn,const FString& Verb);
 private:
     FGatherStore Store;

@@ -1,6 +1,7 @@
 #include "../Source/Village/CampWardrobe.h"
 #include "../Source/Village/CampRules.h"
 #include "../Source/Village/CampStride.h"
+#include "../Source/Village/CampDogRules.h"
 #include <cassert>
 #include <initializer_list>
 #include <cstdio>
@@ -8,6 +9,27 @@
 
 int main()
 {
+    {
+        using namespace CampDog;
+        auto Old=Route(0.);
+        assert(Old.Action==Wag && InReach(Old,Old.X,Old.Y+166.,92.));
+        assert(!InReach(Old,Old.X,Old.Y+166.1,92.));
+        assert(!InReach(Old,Old.X,Old.Y,170.));
+        assert(Pet(Old,3.,-172.,true).Action==Scratch);
+        assert(std::abs(Angle(179.,-179.,.5)-180.)<.00001);
+        bool Seen[Count]={};
+        for (double T=.01; T<2.*Period(); T+=.01)
+        {
+            const auto New=Route(T);
+            Seen[New.Action]=true;
+            assert(std::hypot(Old.X-New.X,Old.Y-New.Y)<=.0101*Speed);
+            assert(std::hypot(New.X,New.Y)>150.);
+            assert(std::abs(std::remainder(New.Facing-Old.Facing,360.))<6.);
+            Old=New;
+        }
+        assert(Seen[Walk] && Seen[Idle] && Seen[Wag] && Seen[Nose] && Seen[Sit]);
+        std::puts("PASS Baxter route, turns, reach, pet and loop continuity");
+    }
     using namespace CampWardrobe;
     for (int Index=0; Index<=255; ++Index)
     {

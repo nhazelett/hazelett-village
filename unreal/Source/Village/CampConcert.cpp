@@ -7,6 +7,7 @@
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -90,8 +91,19 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
     const FString Path=TEXT("/Game/Firelight/")+Name+TEXT("/")+Name;
     if (!Take.Read(Name)) return false;
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Name));
-    auto* Mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
+    const bool Painted=Name==TEXT("Baxter") || Name==TEXT("Ox") || Name==TEXT("Wagon");
+    auto* Mat=Painted ? CampScenery::Shader(Name==TEXT("Baxter")?TEXT("M_Friend"):TEXT("M_Pelt")) :
+        LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
     if (!Mesh || !Mesh->GetSkeleton() || !Mat) return false;
+    if (Painted)
+    {
+        const FString Texture=TEXT("/Game/Firelight/Land/T_")+Name+TEXT(".T_")+Name;
+        auto* Paint=LoadObject<UTexture2D>(nullptr,*Texture);
+        if (!Paint) return false;
+        auto* Coat=UMaterialInstanceDynamic::Create(Mat,&Owner);
+        Coat->SetTextureParameterValue(TEXT("Albedo"),Paint);
+        Mat=Coat;
+    }
     Body=NewObject<UPoseableMeshComponent>(&Owner);
     Body->SetSkinnedAssetAndUpdate(Mesh);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
