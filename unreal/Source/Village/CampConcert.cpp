@@ -46,7 +46,7 @@ bool FCampTake::Read(const FString& Name)
         FMemory::Memcpy(V,Data.GetData()+Offset,28);
         const FQuat4f Q(V[0],V[1],V[2],V[3]);
         const FVector3f D(V[4],V[5],V[6]);
-        if (Q.ContainsNaN() || !Q.IsNormalized() || D.ContainsNaN() || D.GetAbsMax()>1000.f) return false;
+        if (Q.ContainsNaN() || !Q.IsNormalized() || D.ContainsNaN() || D.GetAbsMax()>(Name==TEXT("Stage") ? 3500.f : 1000.f)) return false;
         Samples.Emplace(Q,D);
     }
     return true;
@@ -91,8 +91,9 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
     const FString Path=TEXT("/Game/Firelight/")+Name+TEXT("/")+Name;
     if (!Take.Read(Name)) return false;
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Name));
-    const bool Painted=Name==TEXT("Baxter") || Name==TEXT("Ox") || Name==TEXT("Wagon");
-    auto* Mat=Painted ? CampScenery::Shader(Name==TEXT("Baxter")?TEXT("M_Friend"):TEXT("M_Pelt")) :
+    const bool Painted=Name==TEXT("Baxter") || Name==TEXT("Ox") || Name==TEXT("Wagon") || Name==TEXT("Barnaby");
+    auto* Mat=Painted ? CampScenery::Shader(Name==TEXT("Baxter")?TEXT("M_Friend"):
+        Name==TEXT("Barnaby")?TEXT("M_Welcome"):TEXT("M_Pelt")) :
         LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
     if (!Mesh || !Mesh->GetSkeleton() || !Mat) return false;
     if (Painted)
@@ -176,11 +177,32 @@ void FCampConcert::Begin(ACampState& Owner)
     bReady=true;
 }
 
-void FCampConcert::Update(ACampState& Owner,float Dt)
+void FCampConcert::ReturnToFire()
+{
+    if (!bReady) return;
+    Players[0].Locate(FVector(264,-100,0),164);
+    Players[1].Locate(FVector(264,48,0),194);
+    for (auto& Player:Players)
+    {
+        Player.Body->SetVisibility(true);
+        if (Player.Voice) Player.Voice->SetVolumeMultiplier(1.f);
+    }
+    Started=-1;
+}
+
+void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
 {
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
     Elapsed+=Dt;
-    const double Sample=Owner.MusicTime();
+    const double Sample=Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
+    const bool Silent=Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn);
+    if (Silent)
+    {
+        if (Started>=0)
+            for (auto& Player:Players) if (Player.Voice) Player.Voice->Stop();
+        Started=-1;
+        return;
+    }
     const bool Offline=FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio"))
         || FParse::Param(FCommandLine::Get(),TEXT("NonRealtimeAudio"));
     const double Now=Offline ? Owner.GetWorld()->GetTimeSeconds() : FPlatformTime::Seconds();
@@ -190,7 +212,14 @@ void FCampConcert::Update(ACampState& Owner,float Dt)
     const bool Seek=Started<0 || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
     for (auto& Player:Players)
     {
-        Player.Take.Apply(*Player.Body,Sample);
+        if (Scene<0) Player.Take.Apply(*Player.Body,Sample);
+        if (Scene>=0 && Player.Voice)
+        {
+            const double Gain=(.831+.071*FMath::SmoothStep(34.5,36.1,Scene))*
+                FMath::SmoothStep(CampOpening::DuetAt,CampOpening::DuetAt+.14,Scene)*
+                (1.-FMath::SmoothStep(46.,CampOpening::Dawn,Scene));
+            Player.Voice->SetVolumeMultiplier(Gain);
+        }
         if (Seek && Player.Voice) Player.Voice->Play(float(Sample));
     }
     if (Seek)
@@ -214,6 +243,24 @@ void FCampConcert::Update(ACampState& Owner,float Dt)
 void FCampConcert::Inspect(ACampState& Owner)
 {
     FString Id;
+    FString Directory;
+    if (FParse::Param(FCommandLine::Get(),TEXT("MusicReview")) &&
+        FParse::Value(FCommandLine::Get(),TEXT("MusicDir="),Directory) && ACampMode::TestWorld(Id))
+    {
+        const int32 Frame=Review++;
+        if (Frame==0 && Owner.GetWorld()->AllowAudioPlayback())
+            UAudioMixerBlueprintLibrary::StartRecordingOutput(&Owner,15.f);
+        if (Frame>=0 && Frame<390)
+            FScreenshotRequest::RequestScreenshot(Directory/FString::Printf(TEXT("%06d.png"),Frame),true,false);
+        if (Frame==390)
+        {
+            if (Owner.GetWorld()->AllowAudioPlayback())
+                UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(&Owner,EAudioRecordingExportType::WavFile,
+                    TEXT("Music"),FPaths::ProjectSavedDir()/TEXT("Tests")/Id);
+            UE_LOG(LogTemp,Display,TEXT("MUSIC_REVIEW complete"));
+        }
+        return;
+    }
     if (!FParse::Param(FCommandLine::Get(),TEXT("DuetProof")) || !ACampMode::TestWorld(Id)) return;
     if (Review==0)
     {

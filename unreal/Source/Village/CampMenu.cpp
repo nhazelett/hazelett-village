@@ -117,6 +117,23 @@ void ACampHUD::BeginPlay()
             Later(5.f,[this](){ TogglePause(); });
             Later(6.f,[](){ FScreenshotRequest::RequestScreenshot(TEXT("CampPause"),true,true); });
             Later(7.f,[this](){ Resume(); });
+            if (FParse::Param(FCommandLine::Get(),TEXT("MenuOpening")))
+            {
+                Later(8.f,[this](){
+                    TogglePause();
+                    StoryControl(false);
+                });
+                Later(9.f,[this](){
+                    APlayerController* PC=PlayerOwner;
+                    if (!PC->GetPawn() || PC->GetViewTarget()!=PC->GetPawn() || PC->IsMoveInputIgnored() ||
+                        PC->IsLookInputIgnored() || !PC->GetPawn()->InputEnabled())
+                    {
+                        CAMP_LOG(Error,TEXT("CAMP_FAIL camera or movement did not return"));
+                        return;
+                    }
+                    CAMP_LOG(Display,TEXT("OPENING input restored"));
+                });
+            }
             FTimerHandle Check;
             GetWorldTimerManager().SetTimer(Check,FTimerDelegate::CreateWeakLambda(this,[this](){
                 if (GetWorld()->GetGameState()->PlayerArray.Num()==4)
@@ -192,8 +209,19 @@ void ACampHUD::ShowPanel(bool bTitle)
     else
     {
         Text(TEXT("The world keeps running."),12,Cream);
-        Text(TEXT("WASD   Walk      Shift   Run      Space   Jump"),10,Gold);
+        const auto* State=GetWorld()->GetGameState<ACampState>();
+        const auto* Local=Cast<ACamper>(PlayerOwner->GetPawn());
+        const bool Watching=Local && Local->InOpening();
+        if (Watching) Text(TEXT("X   Skip the opening for yourself"),10,Gold);
+        else
+        {
+            Text(TEXT("WASD   Move      Ctrl   Walk      Shift   Run"),10,Gold);
+            Text(TEXT("Space   Jump      E or click   Gather or pet"),10,Gold);
+        }
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
+        if (Watching) Button(TEXT("Skip for me"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,false));
+        else if (State && State->Opening.Finished && Local && !Local->FitView && GetNetMode()!=NM_Client)
+            Button(TEXT("Replay opening for everyone"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,true));
         Button(GetNetMode()==NM_Client?TEXT("Leave for main menu"):TEXT("Save & return to menu"),
             FOnClicked::CreateUObject(this,&ACampHUD::ReturnHome));
         if (GetNetMode()!=NM_Client) Text(TEXT("Leaving closes camp for everyone."),11,Cream);
@@ -237,6 +265,16 @@ FReply ACampHUD::Resume()
     PlayerOwner->SetInputMode(FInputModeGameOnly());
     PlayerOwner->bShowMouseCursor=false;
     CAMP_LOG(Display,TEXT("CAMP_PAUSE resume"));
+    return FReply::Handled();
+}
+FReply ACampHUD::StoryControl(bool Replay)
+{
+    Resume();
+    if (auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn()))
+    {
+        if (Replay) Pawn->ReplayOpening();
+        else Pawn->SkipOpening();
+    }
     return FReply::Handled();
 }
 FReply ACampHUD::StartCamp(bool bHost)

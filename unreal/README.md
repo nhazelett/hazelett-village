@@ -37,6 +37,16 @@ Cook the private Firelight and Settlers folders together. Keep both outside sour
 
 Set CAMP_PACKAGE to the local Windows/Village directory of a private Development build and run `python -B Tools/test_duet.py` for four rendered seats, late arrival and restart. For a title capture provide a fresh numeric `-CampTest` value, `-DuetProof` and a working audio device. This records the game mixer into the isolated test directory. Inspect the recording independently of the playback flags.
 
+## Homecoming
+
+Host a camp with the private opening pack installed to see the 129-second wagon ride, the fireside duet and Mayor Hale's welcome with Baxter. Dialogue is captioned. The music, hooves, wagon, snoring and barks play in the game. The story ends in the playable clearing. The mayor's invitation is part of the scene.
+
+Press X or choose **Skip for me** in the Esc menu to leave the scene individually. Other players keep watching. The last skip or the end of the performance completes the opening. In camp the host can press R or choose **Replay opening for everyone** in the Esc menu. A late guest joins at the host's current shot. Time continues while a menu is open.
+
+The optional version 1 `opening` block in a v3 world holds the take number (`run`), a bit for each seat that left (`left`) and the elapsed `seconds`. A completed take stays at 129. A world without this block starts at the beginning when the pack is first available. The host records `opening_started`, `opening_resumed`, `opening_skipped`, `opening_finished` and `opening_replayed` in the version 1 event log. An unavailable pack leaves existing bookmarks intact.
+
+Use `python -B Tools/test_opening.py 4 --render` and `python -B Tools/test_opening.py 8` in a Development package. The tests use isolated worlds and local port 17899. They check clock agreement, late arrival, one private skip, a wardrobe change during the scene, save recovery, completion, host replay, all seats skipping and a damaged bookmark. Run `python -B Tools/test_menu.py --opening` to check the title, Esc menu, restored controls and return home. A source-only build can run the clock and save checks without `--render`.
+
 ## Wardrobe verification
 
 Run `python -B Tools/play.py 4 --test --outfits --rejoin 3 --backup` and `python -B Tools/play.py 8 --test --outfits --rejoin 8`. This exercises owner requests, rejection of an invalid choice, replication on every peer, history, reconnect and reload. The backup fixture also checks the restored choices. These checks work without the private assets. Repeat with `--pairs a` and `--pairs b` in place of `--outfits` to exercise both bodies across all eight additional sets with eight players.

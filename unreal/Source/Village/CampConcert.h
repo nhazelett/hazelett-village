@@ -35,7 +35,8 @@ struct FCampConcert
 {
     FCampPerformer Players[2];
     void Begin(ACampState& Owner);
-    void Update(ACampState& Owner, float Dt);
+    void Update(ACampState& Owner, float Dt,double Scene=-1);
+    void ReturnToFire();
 private:
     double LastSample=-1, Started=-1, SoundAt=0;
     float Elapsed=0;

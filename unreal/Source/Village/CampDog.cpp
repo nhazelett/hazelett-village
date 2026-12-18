@@ -131,6 +131,7 @@ void ACamper::VisitBaxter(float Dt)
 
 void ACamper::ServerPet_Implementation()
 {
+    if (InOpening()) return;
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Pet(this);
 }
 

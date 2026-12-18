@@ -8,6 +8,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace
 {
@@ -122,6 +123,13 @@ struct FCampLandscape
 {
     TArray<UStaticMeshComponent*> Sparks;
     UPointLightComponent* Fire=nullptr;
+    UMaterialInstanceDynamic* Dome=nullptr;
+    UDirectionalLightComponent *Sun=nullptr,*Fill=nullptr;
+    USkyLightComponent* Ambient=nullptr;
+    UExponentialHeightFogComponent* Mist=nullptr;
+    float Night=0;
+    bool Quiet=false;
+    UAudioComponent *Crackle=nullptr,*Leaves=nullptr;
     float Time=0;
 };
 
@@ -148,10 +156,12 @@ void ACampState::Plant()
         Floor->SetHiddenInGame(false);
     }
     else Shape(*this,TEXT("Cube"),{0,0,-60},{104,104,1.2},TEXT("719450"));
-    if (auto* Sky=Shader(TEXT("M_LastLight")))
+    auto* Sky=Shader(TEXT("M_ChapterSky"));
+    if (!Sky) Sky=Shader(TEXT("M_LastLight"));
+    if (Sky)
     {
         auto* Dome=Shape(*this,TEXT("Sphere"),FVector::ZeroVector,FVector(620),TEXT("90b7dc"),FRotator::ZeroRotator,false);
-        Dome->SetMaterial(0,Sky);
+        Landscape->Dome=Dome->CreateDynamicMaterialInstance(0,Sky);
     }
     Grove(*this);
     Post(*this,{324,-265,0},139);
@@ -215,20 +225,51 @@ void ACampState::Plant()
     Mist->SetFogCutoffDistance(17450.f);
     Mist->SetFogMaxOpacity(.587f);
     Mist->RegisterComponent();
+    Landscape->Sun=Sun;
+    Landscape->Fill=Fill;
+    Landscape->Ambient=SkyLight;
+    Landscape->Mist=Mist;
     Landscape->Fire=Light(*this,{0,0,123},FLinearColor(1,.32f,.063f),3500,765);
-    Loop(*this,TEXT("hearth"),{0,0,49},.315f,170,1310);
-    Loop(*this,TEXT("leaves"),{790,-1860,675},.093f,3620,6400);
+    Landscape->Crackle=Loop(*this,TEXT("hearth"),{0,0,49},.315f,170,1310);
+    Landscape->Leaves=Loop(*this,TEXT("leaves"),{790,-1860,675},.093f,3620,6400);
+}
+
+void ACampState::SetNight(float Amount)
+{
+    if (!Landscape || Landscape->Night==Amount) return;
+    auto& L=*Landscape;
+    L.Night=Amount;
+    if (L.Dome) L.Dome->SetScalarParameterValue(TEXT("Night"),Amount);
+    auto Tint=[Amount](FLinearColor A,FLinearColor B) { return FMath::Lerp(A,B,Amount); };
+    L.Sun->SetLightColor(Tint({1,.797f,.548f},{.328f,.468f,1}));
+    L.Sun->SetIntensity(FMath::Lerp(3.69f,1.74f,Amount));
+    L.Fill->SetLightColor(Tint({.79f,.887f,1},{.431f,.543f,1}));
+    L.Fill->SetIntensity(FMath::Lerp(2.1f,.657f,Amount));
+    L.Ambient->SetIntensity(FMath::Lerp(.59f,.157f,Amount));
+    L.Mist->SetFogInscatteringColor(Tint({.49f,.518f,.536f},{.049f,.071f,.15f}));
 }
 
 void ACampState::Weather(float Dt)
 {
     if (!Landscape) return;
     auto& L=*Landscape;
+    const bool Quiet=Chapter && Chapter->Watching;
+    if (L.Quiet!=Quiet)
+    {
+        L.Quiet=Quiet;
+        if (L.Crackle) L.Crackle->SetVolumeMultiplier(Quiet?.132f:.315f);
+        if (L.Leaves) L.Leaves->SetVolumeMultiplier(Quiet?.064f:.093f);
+    }
     L.Time+=Dt;
     const double T=L.Time;
     L.Fire->SetIntensity(3410+262*FMath::Sin(7.74*T)+133*FMath::Sin(12.42*T)+167*FMath::Cos(T*4.23));
+    // A close lens in the column of hot air turns a single spark into a large
+    // orange disc. Keep embers in the wide shots and out of the portraits.
+    const bool ShowSparks=!Quiet || !Chapter->CloseToFire;
     for (int32 I=0;I<L.Sparks.Num();++I)
     {
+        L.Sparks[I]->SetVisibility(ShowSparks);
+        if (!ShowSparks) continue;
         const double Phase=FMath::Frac(T*(.36+.055*(I%6))+.174*I);
         const FVector D=North(I*137.8+Phase*71.);
         const FVector P=D*(18+16*FMath::Sin(11*Phase+I))+FVector(32*Phase,0,42+146*Phase);

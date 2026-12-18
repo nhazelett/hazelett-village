@@ -1,10 +1,11 @@
 """Exercise the menu, pause controls, name replication, and shutdown in a private world."""
+import argparse
 import json
 import subprocess
 import time
 from play import ROOT, launch_prefix, wait_for
 
-def check():
+def check(opening=False):
     key = int(time.time())
     path = ROOT / 'Saved/Tests' / str(key)
     path.mkdir(parents=True)
@@ -18,6 +19,8 @@ def check():
                     '-DDC=CampTest', '-DDC-ForceMemoryCache', f'-CampTest={key}',
                     f'-MenuProof={number}', '-windowed', '-ResX=1100', '-ResY=620',
                     '-ExecCmds=t.MaxFPS 30']
+            if opening:
+                args.extend(['-MenuOpening', '-RenderOffscreen'])
             if number > 1:
                 args.append('-nullrhi')
             proc = subprocess.Popen(args, cwd=ROOT)
@@ -31,6 +34,9 @@ def check():
         for file, child in children:
             wait_for(file,child,'CAMP_PLAY ready',120)
         wait_for(log,host,'CAMP_PAUSE resume')
+        if opening:
+            wait_for(log,host,'OPENING input restored')
+            print('PASS title, opening, menu skip, restored camera and controls',flush=True)
         wait_for(log,host,'Camp player_joined slot=4',30)
         print('PASS host, three guests and resume',flush=True)
         for file, child in children[1:]:
@@ -46,4 +52,6 @@ def check():
             child.wait(timeout=30)
 
 if __name__=='__main__':
-    check()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--opening', action='store_true')
+    check(parser.parse_args().opening)

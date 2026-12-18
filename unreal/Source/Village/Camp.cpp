@@ -197,13 +197,23 @@ void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TickWardrobe();
-    if (IsLocallyControlled()) GatherTick(DeltaSeconds);
+    const bool Audience=IsLocallyControlled() && InOpening();
+    if (Audience) Locked.Reset();
+    else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
     VisitBaxter(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
     if (ReviewFrame>=0) ReviewFit();
 #endif
     TrackPeers();
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("IntroPeers")))
+    {
+        if (IsLocallyControlled() && Slot) OpeningProof(DeltaSeconds);
+        return;
+    }
+#endif
+    if (Audience) return;
     if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && !PC->bShowMouseCursor && PC->WasInputKeyJustPressed(EKeys::V))
         InspectFit();
     WardrobeInput(Cast<APlayerController>(GetController()));
@@ -302,14 +312,16 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::LeftControl,IE_Released,this,&ACamper::EndWalk);
     Input->BindAction("Run",IE_Pressed,this,&ACamper::BeginRun);
     Input->BindAction("Run",IE_Released,this,&ACamper::EndRun);
-    Input->BindAction("Jump",IE_Pressed,this,&ACharacter::Jump);
+    Input->BindKey(EKeys::X,IE_Pressed,this,&ACamper::SkipOpening);
+    Input->BindKey(EKeys::R,IE_Pressed,this,&ACamper::ReplayOpening);
+    Input->BindAction("Jump",IE_Pressed,this,&ACamper::JumpPress);
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
 }
 void ACamper::Forward(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V); }
 void ACamper::Right(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V); }
-void ACamper::BeginWalk() { bWalking=true; ChoosePace(); }
+void ACamper::BeginWalk() { if (InOpening()) return; bWalking=true; ChoosePace(); }
 void ACamper::EndWalk() { bWalking=false; ChoosePace(); }
-void ACamper::BeginRun() { bRunning=true; ChoosePace(); }
+void ACamper::BeginRun() { if (InOpening()) return; bRunning=true; ChoosePace(); }
 void ACamper::EndRun() { bRunning=false; ChoosePace(); }
 
 namespace
@@ -342,6 +354,12 @@ void ACampHUD::DrawHUD()
 {
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner || Panel || !PlayerOwner->GetPawn()) return;
+    const auto* Stage=GetWorld()->GetGameState<ACampState>();
+    if (Stage && Stage->Chapter && Stage->Chapter->Watching)
+    {
+        DrawOpening(Stage->Chapter->Time);
+        return;
+    }
     int Count=0;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {
@@ -399,6 +417,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACampState,DuetEpoch);
+    DOREPLIFETIME(ACampState,Opening);
     DOREPLIFETIME(ACampState,Harvest);
     DOREPLIFETIME(ACampState,Dog);
 }
@@ -427,10 +446,14 @@ double ACampState::MusicTime() const
 void ACampState::Tick(float Dt)
 {
     Super::Tick(Dt);
-    Concert.Update(*this,Dt);
     TickClearing(Dt);
+    if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->AdvanceOpening(*this);
+    if (!ShowOpening(Dt))
+    {
+        Concert.Update(*this,Dt);
+        if (Baxter) Baxter->Update(*this,Dt);
+    }
     Weather(Dt);
-    if (Baxter) Baxter->Update(*this,Dt);
 }
 
 void ACampState::BeginPlay()

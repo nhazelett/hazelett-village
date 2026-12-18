@@ -2,6 +2,7 @@
 #include "../Source/Village/CampRules.h"
 #include "../Source/Village/CampStride.h"
 #include "../Source/Village/CampDogRules.h"
+#include "../Source/Village/CampOpeningRules.h"
 #include <cassert>
 #include <initializer_list>
 #include <cstdio>
@@ -9,6 +10,35 @@
 
 int main()
 {
+    {
+        using namespace CampOpening;
+        assert(!Watching(1,0,false,0));
+        assert(!Seat(0) && !Seat(9));
+        uint8_t Gone=0;
+        for (int I=1;I<=8;++I)
+        {
+            assert(Watching(I,1,false,Gone));
+            assert(Accept(1,1,false,I,Gone,false,I==1));
+            Gone|=Seat(I);
+            assert(!Watching(I,1,false,Gone));
+            assert(!Accept(1,1,false,I,Gone,false,I==1));
+            assert(!Accept(2,1,false,I,0,false,false));
+        }
+        assert(Gone==255 && Accept(1,1,true,1,Gone,true,true));
+        assert(!Accept(1,1,true,2,Gone,true,false));
+        assert(!Accept(1,1,false,1,0,true,true));
+        assert(!Accept(1,1,true,1,0,false,true));
+        assert(!Accept(1,2,true,1,0,true,true));
+        assert(Time(-2.,1.,false)==0 && Time(0.,0.,true)==Duration);
+        assert(Time(39.,10.,false)==DuetAt && Time(99.,49.,false)==Dawn);
+        assert(Time(1.,-128.,false)==Duration && Time(130.,0.,false)==Duration);
+        assert(Bookmark(1,1,0,0) && Bookmark(1,2,255,Duration));
+        assert(!Bookmark(0,1,0,3) && !Bookmark(1,0,0,3) && !Bookmark(1,2.5,0,3));
+        assert(!Bookmark(1,1,-1,0) && !Bookmark(1,1,256,1) && !Bookmark(1,1,.5,2));
+        assert(!Bookmark(1,1,1,-.1) && !Bookmark(1,1,1,Duration+.1));
+        assert(!Bookmark(1,1,1,std::numeric_limits<double>::quiet_NaN()));
+        std::puts("PASS opening cues, eight private skips, save bounds, stale requests and host replay");
+    }
     {
         using namespace CampDog;
         auto Old=Route(0.);
