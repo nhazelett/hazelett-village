@@ -9,6 +9,7 @@
 #include "Engine/GameInstance.h"
 #include "CampWardrobe.h"
 #include "CampConcert.h"
+#include "Gather.h"
 #include "Camp.generated.h"
 
 UCLASS()
@@ -40,6 +41,17 @@ public:
     bool bHasTime=false;
     UPROPERTY(Replicated) double DuetEpoch=0;
     FCampConcert Concert;
+    FClearing Field;
+    UPROPERTY(ReplicatedUsing=ReceiveHarvest) FHarvestState Harvest;
+    UFUNCTION() void ReceiveHarvest();
+    bool bNeedLayout=false;
+    UFUNCTION() void Refresh();
+    UFUNCTION(NetMulticast,Reliable) void Impact(int32 Index,int32 PlayerSlot,FVector Origin,bool bFinish);
+    void TickClearing(float Dt);
+    void Plant();
+    void Weather(float Dt);
+    TSharedPtr<struct FClearingView> Clearing;
+    TSharedPtr<struct FCampLandscape> Landscape;
 };
 
 UCLASS()
@@ -55,6 +67,7 @@ private:
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
+    void DrawGather(const ACampState& State,const class ACamper& Local);
     void DrawWardrobe(const class ACamper& Local);
     void ShowPanel(bool bTitle);
     void HidePanel();
@@ -76,6 +89,20 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void UnPossessed() override;
+    UFUNCTION(NetMulticast,Reliable) void Swing(FVector Target,bool Tree,float Scale,double Start);
+    void AnimateTool(float Dt);
+    void ToolFrame(const FCampTake& Pose,FTransform Handle,float Weight);
+    double StrokeAt=-100;
+    float StrokeAlpha=0;
+    double StrokeTime=0;
+    bool bWhistle=false;
+    double StrokeBegan=-100;
+    bool bGripClosed=false;
+    float ApproachTime=0;
+    float WorkYaw=0;
+    bool bAxe=false;
+    TSharedPtr<FCampTake> WorkPose;
+    TSharedPtr<FCampTake> ToolPoses[12];
     void SetSlot(int32 InSlot, uint8 InitialLook);
     UPROPERTY(ReplicatedUsing=OnRep_Look) uint8 LookId = 0;
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
@@ -85,6 +112,22 @@ private:
     void TrackPeers();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Legwear;
+    void GatherPress();
+    void GatherTick(float Dt);
+    UFUNCTION(Server,Reliable) void ServerRequestClearing();
+    UFUNCTION(Client,Reliable) void ClientClearing(const FClearing& Map);
+    bool bRequestedClearing=false;
+    bool bServedClearing=false;
+    UFUNCTION(Server,Reliable) void ServerGather(const FString& Id);
+    FString Locked;
+    double NextRequest=0;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Implement;
+#if !UE_BUILD_SHIPPING
+    void GatherProof(float Dt);
+    float ProofTime=0;
+    int32 ProofStep=0;
+    int32 FilmFrame=0;
+#endif
     uint32 AvailablePairs=0;
     UFUNCTION() void OnRep_Slot();
     UFUNCTION(Server, Reliable) void ServerRun(bool bRun);
@@ -145,8 +188,15 @@ public:
     virtual void StartPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void Save(const FString& Reason);
+    void Gather(ACamper* Player,const FString& Id);
     void RecordLook(ACamper* Pawn);
 private:
+    FGatherStore Store;
+    TMap<int32,double> ReadyAt;
+    FTimerHandle RegrowTimer;
+    void Grow();
+    void Change(int32 Index,ACamper* Player);
+    double Clock() const;
     TMap<AController*, int32> Slots;
     TSharedPtr<FJsonObject> Root;
     TSharedPtr<FJsonObject> Players;
@@ -154,7 +204,7 @@ private:
     FTimerHandle SaveTimer;
     void AutoSave();
     void Capture(AController* PC, int32 Slot);
-    void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""));
+    void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""),const FGatherSite* Site=nullptr,TSharedPtr<FJsonObject> Payload=nullptr);
     bool Load(const FString& Path);
     TUniquePtr<FArchive> WorldLock;
     bool bReady = false;

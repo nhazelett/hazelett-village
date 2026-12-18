@@ -70,14 +70,14 @@ bool ACampMode::Load(const FString& Path)
     if (!FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
     double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>1)
+    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>3)
     {
         bNewerSave=true;
         return false;
     }
     const Object* Rows=nullptr;
     FString World;
-    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || Version!=1 ||
+    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3) ||
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
         !Candidate->TryGetObjectField(TEXT("players"),Rows) || (*Rows)->Values.Num()>8) return false;
     for (const auto& Pair : (*Rows)->Values)
@@ -91,6 +91,10 @@ bool ACampMode::Load(const FString& Path)
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
             !Pose(*Row,P,Yaw)) return false;
     }
+    const Object* Gathering=nullptr;
+    if ((Version==3 || Candidate->HasField(TEXT("gathering"))) &&
+        (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
+    Candidate->SetNumberField(TEXT("schema_version"),3);
     Root=Candidate;
     Players=*Rows;
     return true;
@@ -103,6 +107,12 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         !UGameplayStatics::HasOption(Options,TEXT("Slot")) &&
         (UGameplayStatics::HasOption(Options,TEXT("Menu")) ||
          !FParse::Param(FCommandLine::Get(),TEXT("CampOutfits")));
+    if (!Store.Open(FPaths::ProjectDir()/TEXT("World")))
+    {
+        Error=TEXT("Invalid clearing or world drop. No saved data changed.");
+        CAMP_LOG(Error,TEXT("%s"),*Error);
+        return;
+    }
     if (bTitle) return; // Browsing and failed connections never open the host's save.
     Dir=FPaths::ProjectSavedDir()/TEXT("Worlds/campfire");
     FString RunID;
@@ -152,7 +162,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     {
         Root=MakeShared<FJsonObject>();
         Players=MakeShared<FJsonObject>();
-        Root->SetNumberField(TEXT("schema_version"),1);
+        Root->SetNumberField(TEXT("schema_version"),3);
         Root->SetStringField(TEXT("world"),TEXT("campfire"));
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
@@ -277,7 +287,7 @@ void ACampMode::RestartPlayer(AController* PC)
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
         Pawn->SetSlot(Slot,ReadLook(Old,Slot));
-        PC->SetControlRotation(FRotator(-13,Pawn->GetActorRotation().Yaw,0));
+        PC->SetControlRotation(FRotator(-9,Pawn->GetActorRotation().Yaw,0));
         Capture(PC,Slot);
         Event(TEXT("player_joined"),Slot);
         Save(TEXT("join"));
@@ -302,7 +312,7 @@ void ACampMode::Capture(AController* PC,int32 Slot)
         Row->SetObjectField(TEXT("look"),WriteLook(Pawn->LookId));
     Players->SetObjectField(Key(Slot),Row);
 }
-void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
+void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload)
 {
     Object Row=MakeShared<FJsonObject>(), Details=MakeShared<FJsonObject>();
     Row->SetNumberField(TEXT("v"),1);
@@ -313,7 +323,16 @@ void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
     Row->SetStringField(TEXT("target"),TEXT("hazelett"));
     Row->SetField(TEXT("pos"),MakeShared<FJsonValueNull>());
     const Object* Player=nullptr;
-    if (Slot && Players->TryGetObjectField(Key(Slot),Player))
+    if (Site && Payload)
+    {
+        Details=Payload;
+        Row->SetStringField(TEXT("target"),Site->Id);
+        const auto Q=CampRules::ToSave({Site->Point.X,Site->Point.Y,Site->Point.Z});
+        TArray<TSharedPtr<FJsonValue>> Pos;
+        for (double C:{Q.X,Q.Y,Q.Z}) Pos.Add(MakeShared<FJsonValueNumber>(C));
+        Row->SetArrayField(TEXT("pos"),Pos);
+    }
+    else if (Slot && Players->TryGetObjectField(Key(Slot),Player))
     {
         Row->SetArrayField(TEXT("pos"),(*Player)->GetArrayField(TEXT("position")));
         for (const TCHAR* K : {TEXT("slot"),TEXT("name"),TEXT("color")}) Details->SetField(K,(*Player)->Values[K]);
@@ -338,6 +357,7 @@ void ACampMode::Save(const FString& Reason)
     for (const auto& Pair:Slots) Capture(Pair.Key,Pair.Value);
     if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->HasBegunPlay())
         Root->SetNumberField(TEXT("duet_seconds"),State->MusicTime());
+    Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
     const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
     auto& FS=IFileManager::Get();
@@ -354,6 +374,7 @@ void ACampMode::StartPlay()
 {
     if (auto* State=GetGameState<ACampState>())
     {
+        State->Field=Store.Layout;
         double At=CampRules::FirstPhrase;
         if (bReady) Root->TryGetNumberField(TEXT("duet_seconds"),At);
         State->DuetEpoch=State->GetServerWorldTimeSeconds()-CampRules::SavedPhrase(At);
@@ -361,6 +382,7 @@ void ACampMode::StartPlay()
     }
     Super::StartPlay();
     if (!bReady) return;
+    GetWorldTimerManager().SetTimer(RegrowTimer,this,&ACampMode::Grow,.5f,true);
     GetWorldTimerManager().SetTimer(SaveTimer,this,&ACampMode::AutoSave,60.f,true);
 }
 void ACampMode::AutoSave() { Save(TEXT("timer")); }

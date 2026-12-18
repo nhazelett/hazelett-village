@@ -18,6 +18,23 @@ namespace CampRules
     {
         return std::fmod(std::fmax(0.,ServerSeconds-Epoch),SongLength);
     }
+    constexpr float StrikeSeconds=.36f;
+    constexpr double SwingInterval=.68;
+    constexpr double SwingCooldown=.65;
+    constexpr double ReachCm=275.;
+    constexpr int PineStrength(float Scale)
+    {
+        const int Hits=static_cast<int>(Scale*3.5f+.5f);
+        return Hits<3 ? 3 : Hits>5 ? 5 : Hits;
+    }
+    constexpr bool InReach(int Damage,double DistanceSquared)
+    {
+        return Damage>=0 && DistanceSquared<=ReachCm*ReachCm;
+    }
+    constexpr bool Due(int Damage,double Now,double Deadline,bool Occupied)
+    {
+        return Damage<0 && Now>=Deadline && !Occupied;
+    }
     constexpr double RadiusCm = 425.;
     constexpr double WalkCm = 380.;
     constexpr double SprintCm = 660.;

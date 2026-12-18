@@ -1,0 +1,118 @@
+#include "Camp.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+
+void ACamper::GatherPress()
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    auto* GS=GetWorld()->GetGameState<ACampState>();
+    if (!Locked.IsEmpty() || !PC || FitView || PC->bShowMouseCursor || !GS)
+    {
+        Locked.Reset();
+        return;
+    }
+    const int I=GS->Field.Nearest(GetActorLocation());
+    if (I!=INDEX_NONE)
+    {
+        Locked=GS->Field.Sites[I].Id;
+        NextRequest=0;
+        ApproachTime=0;
+    }
+}
+void ACamper::GatherTick(float Dt)
+{
+    auto* GS=GetWorld()->GetGameState<ACampState>();
+    if (GS && GS->bNeedLayout && !bRequestedClearing && Slot && GetController())
+    {
+        bRequestedClearing=true;
+        ServerRequestClearing();
+    }
+#if !UE_BUILD_SHIPPING
+    if (Session.Expected>0 && FParse::Param(FCommandLine::Get(),TEXT("GatherProof"))) GatherProof(Dt);
+#endif
+    auto* PC=Cast<APlayerController>(GetController());
+    if (Locked.IsEmpty()) return;
+    const int I=GS?GS->Field.Find(Locked):INDEX_NONE;
+    if (!PC || FitView || PC->bShowMouseCursor || I==INDEX_NONE || !GS->Field.Sites[I].InReach(GetActorLocation()) ||
+        PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::A) ||
+        PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::D) || GetCharacterMovement()->IsFalling())
+    {
+        Locked.Reset();
+        return;
+    }
+    const FGatherSite& Site=GS->Field.Sites[I];
+    if (!Site.Loose() && NextRequest==0)
+    {
+        const FVector Offset=Site.Point-GetActorLocation();
+        const double Range=Offset.Size2D();
+        const double Ideal=Site.Tree()?115.+26.*Site.Size:118.+61.*Site.Size;
+        const double Gap=Range-Ideal;
+        // Step to the working side of the target, without teleporting through
+        // another camper or locking the player in a blocked approach.
+        ApproachTime+=Dt;
+        if (FMath::Abs(Gap)>10. && ApproachTime<.74)
+        {
+            const float Drive=FMath::Clamp(float(Gap*.019),-.46f,.64f);
+            AddMovementInput(Offset.GetSafeNormal2D(),Drive);
+            return;
+        }
+    }
+    const double Now=GetWorld()->GetTimeSeconds();
+    if (Now>=NextRequest)
+    {
+        NextRequest=Now+CampRules::SwingInterval;
+        ServerGather(Locked);
+    }
+}
+void ACamper::ServerGather_Implementation(const FString& Id)
+{
+    if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->Gather(this,Id);
+}
+void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
+{
+    const auto& F=State.Field;
+    const int Cell=FClearing::Cell(Local.GetActorLocation());
+    if (!F.Areas.IsValidIndex(Cell)) return;
+    const float W=Canvas->SizeX,H=Canvas->SizeY;
+    const FLinearColor Ink(.012f,.032f,.027f,.91f),Gold=FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("ffd48a")));
+    const float X=W-230;
+    DrawRect(Ink,X,16,214,60);
+    DrawRect(Gold,X,16,3,60);
+    DrawText(F.Areas[Cell],Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
+    DrawText(FString::Printf(TEXT("Wood   %d      Stone   %d"),F.Wood,F.Stone),FLinearColor::White,X+15,46,GEngine->GetSmallFont(),1.13f);
+    const int Index=Local.Locked.IsEmpty()?F.Nearest(Local.GetActorLocation()):F.Find(Local.Locked);
+    const FGatherSite* S=Index>=0?&F.Sites[Index]:nullptr;
+    if (!S || S->Damage<0) return;
+    FString Label;
+    const bool Active=!Local.Locked.IsEmpty();
+    if (S)
+    {
+        FVector2D Pin;
+        if (PlayerOwner->ProjectWorldLocationToScreen(S->Point+FVector(0,0,S->Loose()?38.:S->Tree()?112.:156.*S->Size),Pin))
+        {
+            for (int J=0;J<4;++J)
+            {
+                const FVector2D Offsets[]={{0,-7},{7,0},{0,7},{-7,0}};
+                const auto A=Pin+Offsets[J],B=Pin+Offsets[(J+1)%4];
+                DrawLine(A.X,A.Y,B.X,B.Y,Ink,4.f);
+                DrawLine(A.X,A.Y,B.X,B.Y,Gold,2.f);
+            }
+        }
+        const TCHAR* Action=S->Tree()?TEXT("Chop pine"):S->Rock()?TEXT("Mine boulder"):
+            S->Wood()?TEXT("Pick up stick"):TEXT("Pick up stone");
+        Label=Active?TEXT("E   Stop gathering"):FString::Printf(TEXT("E   /   Left click     %s"),Action);
+    }
+    float Width,Height;
+    GetTextSize(Label,Width,Height,GEngine->GetSmallFont(),1.12f);
+    DrawRect(Ink,(W-Width)/2-18,H-66,Width+36,39);
+    DrawText(Label,S?Gold:FLinearColor::White,(W-Width)/2,H-56,GEngine->GetSmallFont(),1.12f);
+    if (S && !S->Loose())
+    {
+        const float Step=(Width+36)/S->Strength();
+        for (int J=0;J<S->Strength();++J)
+            DrawRect(J<S->Damage?Gold:FLinearColor(.19f,.27f,.25f),(W-Width)/2-18+J*Step,H-30,Step-2,4);
+    }
+}

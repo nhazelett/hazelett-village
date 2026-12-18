@@ -1,4 +1,5 @@
 #include "CampConcert.h"
+#include "CampScenery.h"
 #include "Camp.h"
 #include "CampJournal.h"
 #include "CampRules.h"
@@ -48,6 +49,16 @@ bool FCampTake::Read(const FString& Name)
         Samples.Emplace(Q,D);
     }
     return true;
+}
+
+FTransform FCampTake::At(int32 Joint,double Seconds) const
+{
+    if (!Joints.IsValidIndex(Joint) || Frames<2) return FTransform::Identity;
+    const float Frame=FMath::Clamp(float(Seconds*Rate),0.f,float(Frames-1));
+    const int32 First=FMath::Min(FMath::FloorToInt(Frame),Frames-2);
+    FTransform3f Value;
+    Value.Blend(Samples[First*Joints.Num()+Joint],Samples[(First+1)*Joints.Num()+Joint],Frame-First);
+    return FTransform(Value);
 }
 
 void FCampTake::Apply(UPoseableMeshComponent& Model, double Seconds) const
@@ -129,6 +140,11 @@ void FCampConcert::Begin(ACampState& Owner)
     for (const auto& Player:Players)
     {
         const auto T=Player.Body->GetComponentTransform();
+        if (CampScenery::Model(TEXT("log_bench")))
+        {
+            CampScenery::Piece(Owner,TEXT("log_bench"),T);
+            continue;
+        }
         auto Plank=[&](FVector P,FVector S,const TCHAR* Hex)
         {
             auto* M=NewObject<UStaticMeshComponent>(&Owner);
@@ -153,7 +169,9 @@ void FCampConcert::Update(ACampState& Owner,float Dt)
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
     Elapsed+=Dt;
     const double Sample=Owner.MusicTime();
-    const double Now=FPlatformTime::Seconds();
+    const bool Offline=FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio"))
+        || FParse::Param(FCommandLine::Get(),TEXT("NonRealtimeAudio"));
+    const double Now=Offline ? Owner.GetWorld()->GetTimeSeconds() : FPlatformTime::Seconds();
     const double Drift=Started<0 ? 0. : FMath::UnwindDegrees((Sample-SoundAt-Now+Started)*360./CampRules::SongLength);
     // Seek the pair together on a late join or a clock correction. Continuous
     // playback and the animation both wrap at the original PCM sample count.

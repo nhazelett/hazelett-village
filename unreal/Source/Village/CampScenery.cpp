@@ -1,0 +1,144 @@
+#include "CampScenery.h"
+#include "Components/AudioComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
+#include "Sound/SoundWave.h"
+
+namespace CampScenery
+{
+template<class T>
+T* Find(const FString& Name)
+{
+    const FString Path=TEXT("/Game/Firelight/Land/")+Name;
+    if (!FPackageName::DoesPackageExist(Path)) return nullptr;
+    return LoadObject<T>(nullptr,*(Path+TEXT(".")+Name));
+}
+
+bool Visible(const AActor& Owner)
+{
+    return FApp::CanEverRender() && Owner.GetNetMode()!=NM_DedicatedServer;
+}
+UStaticMesh* Model(const FString& Name) { return Find<UStaticMesh>(Name); }
+UMaterialInterface* Shader(const FString& Name) { return Find<UMaterialInterface>(Name); }
+USoundWave* Sound(const FString& Name) { return Find<USoundWave>(Name); }
+
+static UStaticMesh* Primitive(const TCHAR* Type)
+{
+    return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"),Type,Type));
+}
+
+static void Paint(UStaticMeshComponent& Mesh,const TCHAR* Color)
+{
+    auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    if (auto* Ink=Mesh.CreateDynamicMaterialInstance(0,Base))
+        Ink->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Color)));
+}
+
+bool Dress(UStaticMeshComponent& Part,const FString& Name)
+{
+    UStaticMesh* Asset=Model(Name);
+    if (!Asset) return false;
+    Part.SetStaticMesh(Asset);
+    if (auto* Albedo=Find<UTexture2D>(TEXT("T_")+Name))
+    {
+        const bool Stone=Name.StartsWith(TEXT("rock_")) || Name==TEXT("boulder");
+        const bool Tree=Name.StartsWith(TEXT("Roots")) || Name.StartsWith(TEXT("Crown"));
+        auto* Parent=Shader(Stone?TEXT("M_Stone"):Tree?TEXT("M_Woodcut"):TEXT("M_Bark"));
+        if (Parent)
+        {
+            auto* Bark=UMaterialInstanceDynamic::Create(Parent,&Part);
+            Bark->SetTextureParameterValue(TEXT("Albedo"),Albedo);
+            Part.SetMaterial(0,Bark);
+        }
+    }
+    else
+    {
+        const bool Sprig=Name==TEXT("Grass") || Name==TEXT("Bents") || Name==TEXT("Sorrel");
+        if (auto* Material=Shader(Sprig?TEXT("M_Sprigs"):TEXT("M_Field"))) Part.SetMaterial(0,Material);
+    }
+    return true;
+}
+
+UStaticMeshComponent* Piece(AActor& Owner,const FString& Name,const FTransform& Pose,
+    const TCHAR* Fallback,const TCHAR* Color)
+{
+    auto* M=NewObject<UStaticMeshComponent>(&Owner);
+    M->SetCollisionProfileName(TEXT("NoCollision"));
+    M->SetGenerateOverlapEvents(false);
+    M->SetWorldTransform(Pose);
+    if (Name.IsEmpty() || !Dress(*M,Name))
+    {
+        M->SetStaticMesh(Primitive(Fallback));
+        Paint(*M,Color);
+    }
+    M->RegisterComponent();
+    return M;
+}
+
+UStaticMeshComponent* Shape(AActor& Owner,const TCHAR* Type,FVector P,FVector Scale,
+    const TCHAR* Color,FRotator Angle,bool Shadow)
+{
+    auto* M=Piece(Owner,FString(),FTransform(Angle,P,Scale),Type,Color);
+    if (!Shadow) M->SetCastShadow(false);
+    return M;
+}
+
+UStaticMeshComponent* Block(AActor& Owner,FName Name,const TCHAR* Type,FVector P,FVector Scale)
+{
+    auto* M=NewObject<UStaticMeshComponent>(&Owner,Name);
+    M->SetNetAddressable();
+    M->SetStaticMesh(Primitive(Type));
+    M->SetWorldLocation(P);
+    M->SetWorldScale3D(Scale);
+    M->SetCollisionProfileName(TEXT("BlockAll"));
+    M->SetGenerateOverlapEvents(false);
+    M->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
+    M->SetHiddenInGame(true);
+    M->RegisterComponent();
+    return M;
+}
+
+static UAudioComponent* At(AActor& Owner,const FString& Name,FVector P,float Gain,float Inner,float Outer)
+{
+    if (!Owner.GetWorld()->AllowAudioPlayback()) return nullptr;
+    auto* Wave=Sound(Name);
+    if (!Wave) return nullptr;
+    auto* Voice=NewObject<UAudioComponent>(&Owner);
+    Voice->bAutoActivate=false;
+    Voice->SetSound(Wave);
+    Voice->SetWorldLocation(P);
+    Voice->SetVolumeMultiplier(Gain);
+    Voice->bOverrideAttenuation=true;
+    auto& Att=Voice->AttenuationOverrides;
+    Att.bSpatialize=true;
+    Att.bAttenuate=true;
+    Att.AttenuationShapeExtents=FVector(Inner,0,0);
+    Att.FalloffDistance=Outer-Inner;
+    Att.NonSpatializedRadiusStart=230;
+    Att.NonSpatializedRadiusEnd=85;
+    Voice->RegisterComponent();
+    return Voice;
+}
+
+UAudioComponent* Loop(AActor& Owner,const FString& Name,FVector P,float Gain,float Inner,float Outer)
+{
+    auto* Voice=At(Owner,Name,P,Gain,Inner,Outer);
+    if (Voice) Voice->Play();
+    return Voice;
+}
+
+void Play(AActor& Owner,const FString& Name,FVector P,float Gain,float Speed)
+{
+    if (auto* Voice=At(Owner,Name,P,Gain,590,2900))
+    {
+        Voice->bAutoDestroy=true;
+        Voice->SetPitchMultiplier(Speed);
+        Voice->Play();
+    }
+}
+}

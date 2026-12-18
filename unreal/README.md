@@ -10,6 +10,7 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 
 - Open Play-2-Local.cmd or Play-4-Local.cmd to start a loopback host and guests. Each process has its own window and log. Close guests before closing the host. Join-Local.cmd requests slot 3 on a running local host and adds a separate guest log to that session. Each remaining player sees a five-second notice when a peer leaves or returns.
 - Use WASD to walk, Shift to run, Space to jump, the mouse to orbit, V to inspect clothing and Esc for the menu.
+- At a nearby pine, boulder or loose resource, press E or left click to gather. Movement, jumping or another press cancels the next swing. Wood and stone go to the shared camp pile. A stump or broken boulder recovers after 20 minutes of active world time, loose resources after 10 minutes. The host waits for players to move clear before replacing a site.
 - With the private character pack, press Tab or Shift+Tab to cycle through the installed looks. P switches characters. H removes or returns the folded red handkerchief on Riverstone.
 - V opens and closes the wardrobe. Use the left and right arrows or press a number from 1 to 9, with 0 for the tenth look. Move the mouse to orbit and scroll to see the full figure, collar, waist, knees and boots. Press L to turn the wardrobe light off or on.
 - For family play, launch the packaged game. The editor can take several seconds to build a character the first time it encounters an uncooked mesh. The wardrobe reads nearby choices ahead of time and keeps the current outfit on screen while a new one loads. Quick taps select the last requested outfit. The host saves each change it accepts.
@@ -20,7 +21,7 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 
 ## Standalone Windows build
 
-Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
+Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers -CookDir=<project>/Content/Firelight` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
 
 ### Family build
 
@@ -61,6 +62,8 @@ Use `-FitClearance` with `-FitMotion=ID` and an unused test ID to export the 218
 Run `python -B Tools/test_menu.py` for the rendered title screen and pause check with three headless guests. It drives the same actions as the buttons, verifies that the menu leaves the world untouched, and checks host shutdown and saved names. To run these tests on the standalone game, set CAMP_PACKAGE to the archive's Windows/Village folder for the test process.
 
 After building, run `python -B Tools/play.py 4 --test --rejoin 3 --backup` and `python -B Tools/play.py 8 --test --rejoin 8` separately. These tests create isolated local worlds under Saved/Tests. The host and guests must see the roster and agree on guest 2's movement within 5 cm. The test closes the processes, reopens the world and compares positions. The rejoin test restarts one guest on the same host and checks every other participant for exactly one departure and return. Add `--capture` to render the host and record both notices under Saved/Screenshots. The backup test uses an independent damaged save fixture. No Steam or internet sessions are exercised.
+
+The host keeps damage, fall direction, gathering time, regrowth deadlines and stockpile counts in version 3 of the local camp save. Older camps begin with intact sites. The host sends its clearing layout when a guest has a different copy of World/clearing.json. To test partial hits, contested final blows, range, reload and regrowth use `python -B Tools/test_gather.py 4` and repeat with 8. These tests advance an isolated saved clock between runs. Use the private Firelight art pack for the rendered clearing, implements, music, sound effects and player grip poses.
 
 ## Verification
 
