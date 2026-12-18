@@ -111,7 +111,17 @@ class Trail:
         path = self.signal(seat)
         tmp = path.with_suffix('.new')
         tmp.write_text(f'{self.sequence} {op}', encoding='ascii')
-        tmp.replace(path)
+        # Windows can briefly deny a rename while the game reads the last
+        # instruction. Retain the same sequence number until the atomic swap.
+        deadline = time.monotonic()+1
+        while True:
+            try:
+                tmp.replace(path)
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.01)
         return self.sequence
 
     def wait(self, seat, predicate=lambda s: True, timeout=40):

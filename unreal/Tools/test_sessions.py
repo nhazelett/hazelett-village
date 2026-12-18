@@ -8,6 +8,7 @@ from zipfile import ZipFile
 import play
 import session_logs
 import prepare_package
+import test_trail
 
 
 class SessionTest(unittest.TestCase):
@@ -16,6 +17,25 @@ class SessionTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.saved = Path(tmp.name)/"Saved"
         self.logs = self.saved/'Logs'
+
+    def test_trail_reader_busy(self):
+        with patch.object(test_trail, 'ROOT', self.saved.parent):
+            group = test_trail.Trail(4)
+        group.send(2, 'sample')
+        original = Path.replace
+        attempts = []
+
+        def reader_busy(src, dest):
+            attempts.append(src.read_text())
+            self.assertEqual(dest.read_text(), '1 sample')
+            if len(attempts)<3:
+                raise PermissionError('reader still open')
+            return original(src, dest)
+
+        with patch.object(Path, 'replace', reader_busy):
+            self.assertEqual(group.send(2, 'guard'), 2)
+        self.assertEqual(attempts, ['2 guard']*3)
+        self.assertEqual(group.signal(2).read_text(), '2 guard')
 
     def test_opening_pace(self):
         source = Path(__file__).resolve().parents[1]/'Source/Village/CampDialogue.cpp'
