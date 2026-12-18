@@ -1,7 +1,38 @@
 """Add the same one-click local helpers to an archived Windows build."""
 from pathlib import Path
+import re
 import shutil
 import sys
+
+
+def opening_lines(source):
+    """Export an editable copy from the actual timed captions."""
+    pattern = r'\{([\d.]+),[\d.]+,ESpeaker::(\w+),TEXT\("(.*?)"\)\}'
+    lines = re.findall(pattern, source.read_text(encoding='utf-8-sig'))
+    if len(lines)!=41:
+        raise ValueError('Check the opening lines before packaging')
+    rows = [
+        '# HAZELETT VILLAGE     Homecoming',
+        '#',
+        '# Replace the words after the | on any numbered line. Keep the 41 numbers in order.',
+        '# Leave each line on one row. Times and speakers are a guide for your edits.',
+        '# Save, then press R as host when you are back at camp to see the new version.',
+        '# Each caption has room for 112 characters. Short lines are easiest to read.',
+        '# Type [pause] to leave a shot silent, as on line 29. Replace it when ready.',
+        '# A missing or empty row makes the game use the original script.',
+    ]
+    headings = {1:'Arrival and the duet', 15:'Morning at the wagon',
+                18:'The mayor meets the family', 31:'A place of your own'}
+    for index, (start, speaker, text) in enumerate(lines,1):
+        if index in headings:
+            rows.extend(['', '# '+headings[index]])
+        if not text or len(text)>112 or '|' in text or '\\' in text:
+            raise ValueError(f'Check opening line {index}')
+        minutes,seconds = divmod(int(float(start)),60)
+        name = {'Barnaby':'Mayor Hale','Music':'Musicians'}.get(speaker,speaker)
+        rows.append(f'{index:02d}  {minutes}:{seconds:02d}  {name:11s} | {text}')
+    return '\n'.join(rows)+'\n'
+
 
 def prepare(folder):
     village = folder / 'Village'
@@ -10,6 +41,11 @@ def prepare(folder):
     if not (folder/'Village.exe').is_file() or development == shipping:
         raise SystemExit('Select the archived Windows folder containing Village.exe')
     tools = Path(__file__).resolve().parent
+    script = village/'Homecoming.txt'
+    if not script.exists():
+        text = opening_lines(tools.parent/'Source/Village/CampDialogue.cpp')
+        with script.open('x', encoding='utf-8-sig', newline='\r\n') as out:
+            out.write(text)
     world = village/'World'
     world.mkdir(exist_ok=True)
     if not (world/'clearing.json').exists():

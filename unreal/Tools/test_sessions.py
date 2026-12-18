@@ -25,6 +25,17 @@ class SessionTest(unittest.TestCase):
         binary.touch()
         (folder/'Village.exe').touch()
         prepare_package.prepare(folder)
+        script = project/'Homecoming.txt'
+        lines = script.read_text(encoding='utf-8-sig').splitlines()
+        labels = [line[:2] for line in lines if line and not line.startswith('#')]
+        self.assertEqual(labels, [f'{i:02d}' for i in range(1,42)])
+        pause, = (line for line in lines if line.startswith('29 '))
+        self.assertEqual(pause.split('|')[-1].strip(), '[pause]')
+        self.assertIn('Mayor Hale', pause)
+        self.assertIn('1:35', pause)
+        script.write_text('My draft', encoding='utf-8')
+        prepare_package.prepare(folder)
+        self.assertEqual(script.read_text(encoding='utf-8'), 'My draft')
         menu = (folder/'Play-Campfire.cmd').read_text()
         self.assertIn('-UserDir="%~dp0Village"', menu)
         self.assertIn('-MULTIHOME=127.0.0.1', menu)

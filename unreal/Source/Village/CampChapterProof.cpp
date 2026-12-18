@@ -88,6 +88,8 @@ void ACamper::OpeningProof(float Dt)
     if (!IntroStep)
     {
         IntroStep=1;
+        UE_LOG(LogTemp,Display,TEXT("INTRO_WORDS seat=%d lines=%d invalid=%d first=%d"),
+            Slot,O.Words.Num(),O.BadLine,O.Words.Num()?O.Words[0].Len():0);
         UE_LOG(LogTemp,Display,TEXT("INTRO_READY slot=%d take=%d t=%.3f mask=%d done=%d"),
             Slot,O.Run,O.At(GS->StageTime()),int(O.Left),O.Finished?1:0);
     }
@@ -142,6 +144,8 @@ void ACamper::OpeningProof(float Dt)
     if (IntroStep==6 && O.Run==2 && InOpening())
     {
         IntroStep=7;
+        UE_LOG(LogTemp,Display,TEXT("INTRO_REWRITE seat=%d lines=%d first=%d"),
+            Slot,O.Words.Num(),O.Words.Num()?O.Words[0].Len():0);
         UE_LOG(LogTemp,Display,TEXT("INTRO_AGAIN slot=%d"),Slot);
     }
     if (IntroStep==7 && Signal(TEXT("all")))

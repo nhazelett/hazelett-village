@@ -13,6 +13,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundWave.h"
 #include "UObject/Package.h"
@@ -88,13 +89,22 @@ void FCampPerformer::Locate(FVector At, float Facing)
 
 bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float Facing,const TCHAR* Part)
 {
-    const FString Path=TEXT("/Game/Firelight/")+Name+TEXT("/")+Name;
+    FString Model=Name;
+    if (Name==TEXT("Clem") || Name==TEXT("Bramble"))
+    {
+        const auto Speaker=Name+TEXT("Speech");
+        if (FPackageName::DoesPackageExist(TEXT("/Game/Firelight/")+Speaker+TEXT("/")+Speaker))
+            Model=Speaker;
+    }
+    const FString Path=TEXT("/Game/Firelight/")+Model+TEXT("/")+Model;
     if (!Take.Read(Name)) return false;
-    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Name));
+    auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
     const bool Painted=Name==TEXT("Baxter") || Name==TEXT("Ox") || Name==TEXT("Wagon") || Name==TEXT("Barnaby");
     auto* Mat=Painted ? CampScenery::Shader(Name==TEXT("Baxter")?TEXT("M_Friend"):
         Name==TEXT("Barnaby")?TEXT("M_Welcome"):TEXT("M_Pelt")) :
         LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
+    if (Name==TEXT("Barnaby"))
+        if (auto* Speaking=CampScenery::Shader(TEXT("M_Speaker"))) Mat=Speaking;
     if (!Mesh || !Mesh->GetSkeleton() || !Mat) return false;
     if (Painted)
     {

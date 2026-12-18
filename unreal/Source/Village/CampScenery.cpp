@@ -59,7 +59,7 @@ bool Dress(UStaticMeshComponent& Part,const FString& Name)
     else
     {
         const bool Sprig=Name==TEXT("Grass") || Name==TEXT("Bents") || Name==TEXT("Sorrel");
-        const bool Journey=Name==TEXT("Harness") || Name==TEXT("Bunting") || Name==TEXT("TurnipPen") ||
+        const bool Journey=Name==TEXT("TiedBack") || Name==TEXT("Harness") || Name==TEXT("Bunting") || Name==TEXT("LedgerPen") ||
             Name==TEXT("TownBook") || Name==TEXT("Picket") || Name==TEXT("VegRows") ||
             Name==TEXT("BasketTop") || Name==TEXT("BackRail");
         if (auto* Material=Shader(Sprig?TEXT("M_Sprigs"):Journey?TEXT("M_Journey"):TEXT("M_Field"))) Part.SetMaterial(0,Material);

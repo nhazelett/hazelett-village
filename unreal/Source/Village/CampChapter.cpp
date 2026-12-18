@@ -55,11 +55,11 @@ bool FCampChapter::Begin(ACampState& State)
 {
     using namespace CampScenery;
     if (!State.Concert.Players[0].Body || !State.Concert.Players[1].Body || !State.Baxter ||
-        !Stage.Read(TEXT("Stage")) || !Clem.Read(TEXT("ClemIntro")) || !Bramble.Read(TEXT("BrambleIntro")) ||
+        !Stage.Read(TEXT("Stage")) || (!Clem.Read(TEXT("ClemEntrance")) && !Clem.Read(TEXT("ClemIntro"))) || !Bramble.Read(TEXT("BrambleIntro")) ||
         !Walking.Read(TEXT("OxWalk")) || Stage.Length()<FCampOpening::Length ||
         Clem.Length()<FCampOpening::Length || Bramble.Length()<FCampOpening::Length) return false;
     for (const auto* Name:{TEXT("Cart"),TEXT("Harness"),TEXT("Ox"),TEXT("Intervals"),TEXT("Clem"),
-        TEXT("Hale"),TEXT("Turnip"),TEXT("Book"),TEXT("Ribbon"),TEXT("Expression"),TEXT("Speech")})
+        TEXT("Hale"),TEXT("Book"),TEXT("Ribbon"),TEXT("Expression"),TEXT("Speech")})
         if (Stage.Find(Name)<0) return false;
     if (!Cart.Make(State,TEXT("Wagon"),FVector::ZeroVector,0) ||
         !Mayor.Make(State,TEXT("Barnaby"),FVector::ZeroVector,0) ||
@@ -75,8 +75,15 @@ bool FCampChapter::Begin(ACampState& State)
         return M;
     };
     Harness=Add(TEXT("Harness"));
+    if (Model(TEXT("OpenWagon")) && Model(TEXT("TiedBack")))
+    {
+        OpenCart=Add(TEXT("OpenWagon"));
+        DayHarness=Add(TEXT("TiedBack"));
+    }
     Bunting=Add(TEXT("Bunting"));
-    Turnip=Add(TEXT("TurnipPen"));
+    // The original take still supplies the writing hand's movement.
+    if (Stage.Find(TEXT("Turnip"))>=0 && Model(TEXT("LedgerPen")))
+        Pen=Add(TEXT("LedgerPen"));
     Book=Add(TEXT("TownBook"));
     Add(TEXT("home_townsfolk_log"),{-945,-248,-3},25,1.31);
     Add(TEXT("Picket"),{-632,-592,-1},177,.77);
@@ -134,6 +141,18 @@ void FCampChapter::Props(bool Visible)
 void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
 {
     auto Pose=[&](const TCHAR* Role){ return Stage.At(Stage.Find(Role),T); };
+    // The morning wagon has a lowered step and the pennants tied above
+    // the doorway. Switch sets behind the overnight fade, including on seek.
+    const bool Parked=OpenCart && DayHarness && T>=50.91;
+    if (OpenCart && DayHarness)
+    {
+        OpenCart->SetVisibility(Parked);
+        DayHarness->SetVisibility(Parked);
+        OpenCart->SetWorldTransform(Pose(TEXT("Cart")));
+        DayHarness->SetWorldTransform(Pose(TEXT("Harness")));
+        Cart.Body->SetVisibility(!Parked);
+        Harness->SetVisibility(!Parked);
+    }
     Cart.Body->SetWorldTransform(Pose(TEXT("Cart")));
     Cart.Take.Apply(*Cart.Body,T);
     Harness->SetWorldTransform(Pose(TEXT("Harness")));
@@ -145,24 +164,34 @@ void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
     else Ox.Take.Apply(*Ox.Body,FMath::Fmod(T-9.,Ox.Take.Length()));
     auto& Players=State.Concert.Players;
     State.Concert.Update(State,Dt,T);
-    Players[0].Body->SetWorldTransform(Pose(TEXT("Clem")));
+    // Clear the front lantern and the harness before landing on the road.
+    auto Entrance=Pose(TEXT("Clem"));
+    const double Hop=Progress(T,9.74,10.24)*(1.-Progress(T,10.42,10.83));
+    Entrance.AddToTranslation(FVector(0,-41.*Hop,16.*Hop));
+    Players[0].Body->SetWorldTransform(Entrance);
     Clem.Apply(*Players[0].Body,T);
     Bramble.Apply(*Players[1].Body,T);
-    Mayor.Body->SetWorldTransform(Pose(TEXT("Hale")));
+    const double Step=Parked ? 29.*Progress(T,54.08,54.5)*(1.-Progress(T,55.25,55.94)) : 0.;
+    auto Rise=Pose(TEXT("Hale"));
+    Rise.AddToTranslation(FVector(0,0,Step));
+    Mayor.Body->SetWorldTransform(Rise);
     Mayor.Take.Apply(*Mayor.Body,T);
+    const float Speaking=Dialogue(State,T);
     if (auto* Eyes=Cast<UMaterialInstanceDynamic>(Mayor.Body->GetMaterial(0)))
     {
         const auto Face=Pose(TEXT("Expression")).GetLocation()*.01;
         Eyes->SetVectorParameterValue(TEXT("Expression"),FLinearColor(Face.X,Face.Y,Face.Z));
-        Eyes->SetScalarParameterValue(TEXT("Speaking"),Pose(TEXT("Speech")).GetLocation().X*.01);
+        Eyes->SetScalarParameterValue(TEXT("Speaking"),Speaking<0 ? Pose(TEXT("Speech")).GetLocation().X*.01 : Speaking);
     }
-    Bunting->SetWorldTransform(Pose(TEXT("Ribbon")));
+    auto Ribbon=Pose(TEXT("Ribbon"));
+    Ribbon.AddToTranslation(FVector(0,0,Step));
+    Bunting->SetWorldTransform(Ribbon);
     const bool Writing=T>=92.17 && T<98.1;
-    Turnip->SetVisibility(Writing);
+    if (Pen) Pen->SetVisibility(Writing);
     Book->SetVisibility(Writing);
     if (Writing)
     {
-        Turnip->SetWorldTransform(Pose(TEXT("Turnip")));
+        if (Pen) Pen->SetWorldTransform(Pose(TEXT("Turnip")));
         Book->SetWorldTransform(Pose(TEXT("Book")));
     }
     const bool DogHere=T>=51.;
@@ -173,7 +202,7 @@ void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
     const FVector C=Players[0].Body->GetComponentLocation();
     const FVector H=Mayor.Body->GetComponentLocation();
     Glow->SetWorldLocation(Cart.Body->GetComponentLocation()+FVector(151,-27,200));
-    Glow->SetIntensity(2160.*Dark+410.);
+    Glow->SetIntensity(2570.*Dark);
     Key->SetWorldLocation((T<49 ? C : H)+FVector(46,-151,226));
     Key->SetIntensity(T<29. ? 2920. : (T<50. ? 1302. : 268.));
 }
@@ -223,6 +252,7 @@ void FCampChapter::End(ACampState& State,APlayerController& PC)
     Shot=INDEX_NONE;
     Props(false);
     State.SetNight(0);
+    Dialogue(State,-1.);
     State.Concert.ReturnToFire();
     for (auto A:Hidden) if (A.IsValid()) PC.HiddenActors.Remove(A.Get());
     Hidden.Reset();

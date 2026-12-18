@@ -46,6 +46,7 @@ void ACampMode::StartOpening(ACampState& State)
 #endif
     if (!bAllowOpening) return;
     auto& Opening=State.Opening;
+    Opening.ReadLines();
     const TSharedPtr<FJsonObject>* Data=nullptr;
     if (Root->TryGetObjectField(TEXT("opening"),Data))
     {
@@ -58,6 +59,7 @@ void ACampMode::StartOpening(ACampState& State)
         Opening.Epoch=State.StageTime()+.5;
         Event(TEXT("opening_started"));
     }
+    CAMP_LOG(Display,TEXT("OPENING captions rows=%d invalid=%d"),Opening.Words.Num(),Opening.BadLine);
     CAMP_LOG(Display,TEXT("OPENING start run=%d at=%.4f left=%u finished=%d"),
         Opening.Run,Opening.At(State.StageTime()),Opening.Left,int(Opening.Finished));
 }
@@ -93,6 +95,7 @@ void ACampMode::OpeningAction(ACamper* Pawn,int32 Run,bool Replay)
     if (Replay)
     {
         Opening=FCampOpening();
+        Opening.ReadLines();
         Opening.Run=Run+1;
         Opening.Epoch=State->StageTime()+.5;
         Event(TEXT("opening_replayed"),Pawn->Slot);
