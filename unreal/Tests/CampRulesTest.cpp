@@ -3,6 +3,7 @@
 #include "../Source/Village/CampStride.h"
 #include "../Source/Village/CampDogRules.h"
 #include "../Source/Village/CampOpeningRules.h"
+#include "../Source/Village/CampSpeech.h"
 #include <cassert>
 #include <initializer_list>
 #include <cstdio>
@@ -10,6 +11,19 @@
 
 int main()
 {
+    {
+        using CampSpeech::At;
+        assert(At("o",.5).Round>.7f && At("ee",.5).Wide>.7f);
+        assert(At("m",.5).Press>.7f && At("L",.5).Tongue>.5f);
+        assert(At("",.5).Jaw==0 && At("!?...",.5).Jaw==0);
+        assert(At("A",.5).Jaw>.8f && At("A",0).Jaw==0 && At("A",1).Jaw==0);
+        assert(At(L"ooo",.4).Round>.7f);
+        for (int I=0;I<=400;++I)
+        {
+            const auto S=At(L"Old Bramble! There's my friend.",I/400.);
+            for (auto F : {S.Jaw,S.Round,S.Wide,S.Press,S.Tongue}) assert(F>=0 && F<=1);
+        }
+    }
     {
         using namespace CampOpening;
         assert(!Watching(1,0,false,0));

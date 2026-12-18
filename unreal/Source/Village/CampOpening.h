@@ -23,6 +23,9 @@ struct FCampOpening
     UPROPERTY() int32 Run=0;
     UPROPERTY() uint8 Left=0;
     UPROPERTY() bool Finished=false;
+    UPROPERTY() TArray<FString> Words;
+    int32 BadLine=0; // Only the host sees a local file error.
+    void ReadLines();
 
     static uint8 Bit(int32 Slot) { return CampOpening::Seat(Slot); }
     bool Active() const { return Run>0 && !Finished; }
@@ -52,10 +55,12 @@ private:
     TArray<UPointLightComponent*> Lights;
     UPointLightComponent *Key=nullptr,*Glow=nullptr;
     UStaticMeshComponent *Harness=nullptr,*Bunting=nullptr,*Turnip=nullptr,*Book=nullptr;
+    UStaticMeshComponent *OpenCart=nullptr,*DayHarness=nullptr;
     UAudioComponent* Road=nullptr;
     void Frame(APlayerController& PC,double At);
     void Sound(ACampState& State,double At);
     void Props(bool Visible);
+    float Dialogue(ACampState& State,double At);
     void Actors(ACampState& State,double At,float Dt,bool Cut);
 #if !UE_BUILD_SHIPPING
 public:

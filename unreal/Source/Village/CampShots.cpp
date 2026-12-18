@@ -26,7 +26,7 @@ const FAngle Views[]={
     {14.61,{314,445,239},{-759,-213,166},50,{-113,3,33},{78,41,-29}},
     {17.23,{91,263,129},{261,48,118},39,{-13,-13,5}},
     {19.47,{152,431,124},{163,691,137},38,{43,22,11}},
-    {22.15,{324,-123,129},{-3,0,104},53,{-24,107,-43},{0,0,5},TEXT("Clem")},
+    {22.15,{324,-123,129},{-3,0,104},53,{-18,270,-31},{0,0,5},TEXT("Clem")},
     {25.68,{-36,-418,113},{188,12,101},54,{19,33,24},{30,-59,-17}},
     {28.94,{21,-139,116},{258,-26,91},61,{20,23,-3},{0,0,0}},
     {30.02,{61,803,199},{-21,874,144},43,{-14,11,-5},{-1,1,3}},
@@ -83,9 +83,18 @@ void FCampChapter::Frame(APlayerController& PC,double At)
         Offset=Stage.At(Stage.Find(V.FollowRole),At).GetLocation();
         Offset.Z=0;
     }
-    const FVector Origin=Offset+V.Eye+V.EyeTravel*Blend;
+    FVector Origin=Offset+V.Eye+V.EyeTravel*Blend;
     CloseToFire=Origin.Size2D()<151.;
     FVector Look=Offset+V.Target+V.Follow*Blend;
+    if (V.Start==9.95)
+        Look.Z+=18.*(1.-FMath::SmoothStep(10.37,10.84,At));
+    if (V.Start==53.37)
+    {
+        // Keep the mayor's face in the shot as he climbs onto the step.
+        const double Lift=29.*FMath::SmoothStep(54.08,54.5,At);
+        Origin.Z+=Lift;
+        Look.Z+=Lift*1.21;
+    }
     if (V.Start==59.24)
     {
         // Lead the leap, then follow his feet to the road.

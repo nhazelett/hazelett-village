@@ -80,12 +80,29 @@ def check(count, render):
     path.mkdir(parents=True, exist_ok=False)
     print('Isolated world', path.name, flush=True)
     save = path/'world.json'
+    script = path/'Homecoming.txt'
+
+    def change(first):
+        rows = [f'{i:02d} | {first if i == 1 else "Other words."}' for i in range(1,42)]
+        script.write_text('# Test dialogue\n'+'\n'.join(rows), encoding='utf-8-sig')
+
+    def lines(peers, first, tag='WORDS'):
+        for slot, proc, log in peers:
+            label = f'INTRO_{tag} seat={slot} lines=41'
+            if tag=='WORDS':
+                label += ' invalid=0'
+            wait_for(log, proc, f'{label} first={len(first)}', 30)
+
+    first = 'The wagon wheels.'
+    second = 'Over here!'
+    change(first)
 
     def events():
         return [json.loads(line) for line in (path/'events.jsonl').read_bytes().splitlines()]
 
     with session(path, count, 1, render) as children:
         expect(children, 'READY')
+        lines(children, first)
         if render:
             for slot, proc, log in children:
                 wait_for(log, proc, 'OPENING ready duration=129.0 sound=1', 30)
@@ -107,6 +124,7 @@ def check(count, render):
     assert last['seconds'] >= mark['seconds'] and last['left'] == 2 and last['run'] == 1, last
     with session(path, count, 2, render) as children:
         expect(children, 'SKIP')
+        lines(children, first)
         expect(children, 'COSTUME')
         print(f'PASS {count} observers saw only the player who skipped change clothes, including after reload', flush=True)
         host = children[0][2].read_text(errors='replace')
@@ -118,8 +136,11 @@ def check(count, render):
         time.sleep(.38)
         assert json.loads(save.read_bytes())['opening']['seconds'] == 129
         assert not any(r['verb'] == 'opening_replayed' for r in events())
+        change(second)
         (path/'again').touch()
         expect(children, 'AGAIN')
+        lines(children, second, 'REWRITE')
+        print(f'PASS {count} seats used host wording after join, reload and a live rewrite on replay', flush=True)
         (path/'all').touch()
         expect(children, 'LAST')
         time.sleep(.31)
@@ -127,7 +148,11 @@ def check(count, render):
         assert full == {'v': 1, 'run': 2, 'left': (1 << count)-1, 'seconds': 129}, full
         print(f'PASS {count} restored the bookmark and skip, returned to camp and replayed from host', flush=True)
 
+    script.write_text('01 | Only the first line.\n', encoding='utf-8')
     with session(path, count, 3, render) as children:
+        proc,log = children[0][1:]
+        wait_for(log, proc, 'INTRO_WORDS seat=1 lines=0 invalid=2 first=0', 30)
+        print('PASS incomplete working copy fell back to the full original', flush=True)
         for slot, proc, log in children:
             wait_for(log, proc, f'INTRO_READY slot={slot} take=2 t=129.000 mask={(1<<count)-1} done=1', 45)
         assert [r['actor'] for r in events() if r['verb']=='player_card_changed'] == ['local-2']

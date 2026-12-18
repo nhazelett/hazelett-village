@@ -43,6 +43,10 @@ Host a camp with the private opening pack installed to see the 129-second wagon 
 
 Press X or choose **Skip for me** in the Esc menu to leave the scene individually. Other players keep watching. The last skip or the end of the performance completes the opening. In camp the host can press R or choose **Replay opening for everyone** in the Esc menu. A late guest joins at the host's current shot. Time continues while a menu is open.
 
+The Windows packager leaves a working copy in `Village/Homecoming.txt`. Change the text after the vertical bar and keep the 41 numbered rows in order. Each row accepts 1–112 characters. The host reads the file on entry and whenever they replay the opening. It supplies the wording to all seats, including late arrivals. The original speaker and shot times stay fixed. A missing or incomplete file uses the original dialogue. Running the packaging helper again preserves an existing draft.
+
+The musicians use optional speaking meshes with six facial shapes. The mayor uses his existing jaw and moustache joints. Captions drive approximate mouth shapes and pauses. There is no recorded voice track.
+
 The optional version 1 `opening` block in a v3 world holds the take number (`run`), a bit for each seat that left (`left`) and the elapsed `seconds`. A completed take stays at 129. A world without this block starts at the beginning when the pack is first available. The host records `opening_started`, `opening_resumed`, `opening_skipped`, `opening_finished` and `opening_replayed` in the version 1 event log. An unavailable pack leaves existing bookmarks intact.
 
 Use `python -B Tools/test_opening.py 4 --render` and `python -B Tools/test_opening.py 8` in a Development package. The tests use isolated worlds and local port 17899. They check clock agreement, late arrival, one private skip, a wardrobe change during the scene, save recovery, completion, host replay, all seats skipping and a damaged bookmark. Run `python -B Tools/test_menu.py --opening` to check the title, Esc menu, restored controls and return home. A source-only build can run the clock and save checks without `--render`.
