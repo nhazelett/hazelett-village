@@ -102,6 +102,8 @@ void ACamper::OnRep_Slot()
 
 void ACamper::UnPossessed()
 {
+    WearQueue.Target=LastInputLook=0;
+    OutfitCache.Reset();
     if (FitView)
     {
         FitView=0;
@@ -191,6 +193,7 @@ void ACamper::TrackPeers()
 void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TickWardrobe();
 #if !UE_BUILD_SHIPPING
     if (ReviewFrame>=0) ReviewFit();
 #endif

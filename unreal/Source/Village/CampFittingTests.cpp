@@ -49,7 +49,7 @@ void ACamper::ExerciseWardrobe()
 {
     const double Now=FPlatformTime::Seconds();
     if (RelayStep==0 && Session.Elapsed<1.f) return;
-    if (RelayStep>0 && LookId!=RelayExpected)
+    if (RelayStep>0 && (LookId!=RelayExpected || (FApp::CanEverRender() && PendingOutfit)))
     {
         if (Now-RelayTime>8.)
         {
@@ -109,6 +109,27 @@ void ACamper::ReviewBudget(int32 Step,int32 Count,const FString& Run)
         ReviewFrame=-1;
         return;
     }
+    if (K==1)
+    {
+        const int32 Group=Scene%3;
+        static constexpr int32 Pairs[]={2,3,4,5,6,7,9,10};
+        int32 Dressed=0;
+        for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
+        {
+            if (It->Slot<1 || It->Slot>Count) continue;
+            if (It->PendingOutfit) { --ReviewFrame; return; }
+            const uint8 Choice=CampWardrobe::ForPair(CampWardrobe::Default(It->Slot),
+                Group==0 ? 1 : Group==1 ? 8 : Pairs[It->Slot-1]);
+            if (It->LookId==Choice && It->Wearing==Choice && It->GetMesh()->IsVisible() &&
+                It->Legwear->IsVisible()==(Group==2)) ++Dressed;
+        }
+        if (Dressed!=Count)
+        {
+            UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL incomplete inspection group %d of %d"),Dressed,Count);
+            ReviewFrame=-1;
+            return;
+        }
+    }
     if (K==0)
     {
         const FVector Origin(0,580,92.15);
@@ -136,7 +157,6 @@ void ACamper::ReviewBudget(int32 Step,int32 Count,const FString& Run)
         }
         const int32 Group=Scene%3;
         static constexpr int32 Pairs[]={2,3,4,5,6,7,9,10};
-        int32 Dressed=0;
         for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
         {
             if (It->Slot<1 || It->Slot>Count) continue;
@@ -147,13 +167,6 @@ void ACamper::ReviewBudget(int32 Step,int32 Count,const FString& Run)
                 if (*It==this) ServerWear(Choice);
                 else It->SetSlot(It->Slot,Choice);
             }
-            if (It->LookId==Choice && It->GetMesh()->IsVisible() && It->Legwear->IsVisible()==(Group==2)) ++Dressed;
-        }
-        if (Dressed!=Count)
-        {
-            UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL incomplete inspection group %d of %d"),Dressed,Count);
-            ReviewFrame=-1;
-            return;
         }
         auto* Arm=FindComponentByClass<USpringArmComponent>();
         auto* Camera=FindComponentByClass<UCameraComponent>();

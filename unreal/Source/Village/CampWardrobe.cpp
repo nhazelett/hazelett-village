@@ -15,6 +15,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 
 namespace
 {
@@ -63,53 +65,167 @@ bool Installed(Look Id)
 }
 }
 
+// The stream handle owns the assets while the outfit is waiting or cached.
+// Pending work is polled on the game thread, so old requests cannot call into
+// a destroyed camper or replace a newer choice after fast browsing.
+struct FCampOutfit
+{
+    uint8 Id=0;
+    bool Study=false;
+    TSoftObjectPtr<USkeletalMesh> Model, Lower;
+    TSoftObjectPtr<UAnimSequence> Motion;
+    TSoftObjectPtr<UMaterialInterface> Material, Finish;
+    TSharedPtr<FStreamableHandle> Stream;
+
+    bool Waiting() const
+    {
+        if (Stream && !Stream->HasLoadCompleted() && !Stream->WasCanceled()) return true;
+#if WITH_EDITOR
+        // In an uncooked game the object can exist before mesh compilation
+        // ends. Accessing its skeleton during that interval blocks the frame.
+        if ((Model.IsValid() && Model->IsCompiling()) || (Lower.IsValid() && Lower->IsCompiling())) return true;
+#endif
+        return false;
+    }
+};
+
 void ACamper::OnRep_Look()
 {
     if (!CampRules::ValidSlot(Slot) || !CampWardrobe::Valid(LookId)) return;
     CAMP_LOG(Display,TEXT("CAMP_LOOK slot=%d look=%d"),Slot,int32(LookId));
     if (!FApp::CanEverRender() || FParse::Param(FCommandLine::Get(),TEXT("CampBlocks"))) return;
 
-    // A public checkout contains only the color-coded stand-ins. Never accept
-    // an asset reference from the network or a world file.
-    const FString Path = ModelPath(LookId);
-    auto* Visual = GetMesh();
-    bool Dressed = false;
-    const bool Separate=CampWardrobe::Fitting(LookId);
-    if (Installed(LookId))
+    if (PendingOutfit && PendingOutfit->Id==LookId) return;
+    PendingOutfit.Reset();
+    if (Wearing==LookId) return;
+    PendingSince=FPlatformTime::Seconds();
+    RequestOutfit(LookId,false);
+    if (!PendingOutfit) ApplyOutfit(nullptr);
+    else if (!PendingOutfit->Waiting()) ApplyOutfit(PendingOutfit.Get());
+}
+
+void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
+{
+    // The local whitelist is the only source of asset names. One adjacent
+    // look can be read ahead even when the next input arrives during IO.
+    const int32 Existing=OutfitCache.IndexOfByPredicate([Choice](const auto& Item){ return Item->Id==Choice; });
+    if (Existing!=INDEX_NONE)
     {
-        FString SurfacePath=Path;
-#if !UE_BUILD_SHIPPING
-        // Private trials can add animated folds to a verified body rig.
-        // The public choice list stays unchanged.
-        int32 Trial=0;
-        FString WorldId;
-        if (Separate && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview"))
-            && FParse::Value(FCommandLine::Get(),TEXT("FitStudy="),Trial) && Trial>=1 && Trial<=9
-            && ACampMode::TestWorld(WorldId))
+        if (!bWarm)
         {
-            const FString Part=FString::Printf(TEXT("Trial%02d%d%d"),CampWardrobe::PairNumber(LookId),
-                int(!CampWardrobe::IsPortrait(LookId)),Trial);
-            const FString Candidate=TEXT("/Game/Atelier/")+Part+TEXT("/")+Part;
-            if (FPackageName::DoesPackageExist(Candidate)) SurfacePath=Candidate;
+            PendingOutfit=OutfitCache[Existing];
+            OutfitCache.RemoveAt(Existing);
+            OutfitCache.Add(PendingOutfit);
+            if (PendingOutfit->Stream && !PendingOutfit->Stream->HasLoadCompleted())
+                PendingOutfit->Stream->SetPriority(FStreamableManager::AsyncLoadHighPriority);
         }
-#endif
-        auto* Model = LoadObject<USkeletalMesh>(nullptr,*SurfacePath);
-        FString AnimationPath=Path+TEXT("_Anim");
+        return;
+    }
+    if (!Installed(Choice)) return;
+    const FString Path=ModelPath(Choice);
+    const bool Separate=CampWardrobe::Fitting(Choice);
+    FString SurfacePath=Path;
 #if !UE_BUILD_SHIPPING
-        if (SurfacePath!=Path && FPackageName::DoesPackageExist(SurfacePath+TEXT("_Anim")))
-            AnimationPath=SurfacePath+TEXT("_Anim");
+    // Private trials can add animated folds to a verified body rig.
+    // The public choice list stays unchanged.
+    int32 Trial=0;
+    FString WorldId;
+    if (Separate && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview"))
+        && FParse::Value(FCommandLine::Get(),TEXT("FitStudy="),Trial) && Trial>=1 && Trial<=9
+        && ACampMode::TestWorld(WorldId))
+    {
+        const FString Part=FString::Printf(TEXT("Trial%02d%d%d"),CampWardrobe::PairNumber(Choice),
+            int(!CampWardrobe::IsPortrait(Choice)),Trial);
+        const FString Candidate=TEXT("/Game/Atelier/")+Part+TEXT("/")+Part;
+        if (FPackageName::DoesPackageExist(Candidate)) SurfacePath=Candidate;
+    }
 #endif
-        auto* Motion = LoadObject<UAnimSequence>(nullptr,*AnimationPath);
-        auto* Material = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave"));
+    FString AnimationPath=Path+TEXT("_Anim");
 #if !UE_BUILD_SHIPPING
-        if (SurfacePath!=Path && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
-            Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Atelier/M_Atelier"));
+    if (SurfacePath!=Path && FPackageName::DoesPackageExist(SurfacePath+TEXT("_Anim")))
+        AnimationPath=SurfacePath+TEXT("_Anim");
 #endif
-        auto* Lower=Separate ? LoadObject<USkeletalMesh>(nullptr,*PairPath(LookId)) : nullptr;
-        auto* Finish=Separate ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Threads")) : nullptr;
+    FString FinishPath=TEXT("/Game/Settlers/M_Weave");
+#if !UE_BUILD_SHIPPING
+    if (SurfacePath!=Path && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
+        FinishPath=TEXT("/Game/Atelier/M_Atelier");
+#endif
+    auto Item=MakeShared<FCampOutfit>();
+    Item->Id=Choice;
+    Item->Study=SurfacePath!=Path;
+    TArray<FSoftObjectPath> Targets;
+    const auto Add=[&Targets](const FString& Package)
+    {
+        FSoftObjectPath Object(Package+TEXT(".")+FPackageName::GetShortName(Package));
+        Targets.Add(Object);
+        return Object;
+    };
+    Item->Model=TSoftObjectPtr<USkeletalMesh>(Add(SurfacePath));
+    Item->Motion=TSoftObjectPtr<UAnimSequence>(Add(AnimationPath));
+    Item->Material=TSoftObjectPtr<UMaterialInterface>(Add(FinishPath));
+    if (Separate)
+    {
+        Item->Lower=TSoftObjectPtr<USkeletalMesh>(Add(PairPath(Choice)));
+        Item->Finish=TSoftObjectPtr<UMaterialInterface>(Add(TEXT("/Game/Settlers/M_Threads")));
+    }
+    Item->Stream=UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        MoveTemp(Targets),FStreamableDelegate(),bWarm ? FStreamableManager::DefaultAsyncLoadPriority
+        : FStreamableManager::AsyncLoadHighPriority);
+    if (!Item->Stream) return;
+    if (!bWarm) PendingOutfit=Item;
+    OutfitCache.Add(Item);
+    const int32 Limit=IsLocallyControlled() ? 5 : 1;
+    while (OutfitCache.Num()>Limit) OutfitCache.RemoveAt(0);
+}
+
+void ACamper::WarmWardrobe()
+{
+    if (!Wearing || Wearing!=LookId || !IsLocallyControlled()) return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if (Now<NextWarm) return;
+    NextWarm=Now+.35;
+#if WITH_EDITOR
+    if (!FitView) return;
+#endif
+    for (const auto& Item:OutfitCache) if (Item->Waiting()) return;
+    using namespace CampWardrobe;
+    const Look Nearby[]={NextPair(LookId,false),NextPair(LookId,true),Character(LookId)};
+    for (Look Id:Nearby)
+    {
+        if (OutfitCache.ContainsByPredicate([Id](const auto& Item){return Item->Id==Id;})) continue;
+        if (!Installed(Id)) continue;
+        RequestOutfit(Id,true);
+        return;
+    }
+    NextWarm=Now+3.;
+}
+
+void ACamper::TickWardrobe()
+{
+    if (HasAuthority() && WearQueue.Target) CommitWardrobe();
+    if (PendingOutfit)
+    {
+        if (PendingOutfit->Id!=LookId) PendingOutfit.Reset();
+        else if (!PendingOutfit->Waiting()) ApplyOutfit(PendingOutfit.Get());
+    }
+    else WarmWardrobe();
+}
+
+void ACamper::ApplyOutfit(const FCampOutfit* Outfit)
+{
+    auto* Visual=GetMesh();
+    bool Dressed=false;
+    const bool Separate=CampWardrobe::Fitting(LookId);
+    if (Outfit && Outfit->Id==LookId)
+    {
+        auto* Model=Outfit->Model.Get();
+        auto* Motion=Outfit->Motion.Get();
+        auto* Material=Outfit->Material.Get();
+        auto* Lower=Outfit->Lower.Get();
+        auto* Finish=Outfit->Finish.Get();
         bool Matched=Lower && Model && Model->GetSkeleton()==Lower->GetSkeleton();
 #if !UE_BUILD_SHIPPING
-        if (SurfacePath!=Path && Model && Lower && !Matched)
+        if (Outfit->Study && Model && Lower && !Matched)
         {
             Matched=FollowsStudy(*Model,*Lower);
             CAMP_LOG(Display,TEXT("FIT_STUDY model=%s compatible=%d"),*Model->GetName(),int32(Matched));
@@ -172,6 +288,9 @@ void ACamper::OnRep_Look()
         Legwear->SetLeaderPoseComponent(nullptr);
         Legwear->SetSkeletalMeshAsset(nullptr);
     }
+    Wearing=Dressed ? LookId : 0;
+    PendingOutfit.Reset();
+    NextWarm=GetWorld()->GetTimeSeconds()+.09;
     Legwear->SetVisibility(Dressed && Separate);
     if (FitView && IsLocallyControlled()) FrameFit();
     Visual->SetVisibility(Dressed);
@@ -203,7 +322,9 @@ void ACamper::WardrobeInput(APlayerController* PC)
     const bool Tab=PC->WasInputKeyJustPressed(EKeys::Tab);
     const bool Back=FitView && PC->WasInputKeyJustPressed(EKeys::Left);
     const bool ForwardKey=FitView && PC->WasInputKeyJustPressed(EKeys::Right);
-    Look Request=LookId;
+    const double Now=GetWorld()->GetTimeSeconds();
+    const Look Origin=LastInputLook && Now<InputExpires ? LastInputLook : LookId;
+    Look Request=Origin;
     if (Tab || Back || ForwardKey)
     {
         const bool Reverse=Back || (Tab && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift)));
@@ -212,29 +333,44 @@ void ACamper::WardrobeInput(APlayerController* PC)
             Request=NextPair(Request,Reverse);
             if (Installed(Request)) break;
         }
-        if (PairNumber(Request)==PairNumber(LookId)) return;
+        if (PairNumber(Request)==PairNumber(Origin)) return;
     }
-    else if (PC->WasInputKeyJustPressed(EKeys::P)) Request=CampWardrobe::Character(LookId);
-    else if (PC->WasInputKeyJustPressed(EKeys::H)) Request=Pocket(LookId);
+    else if (PC->WasInputKeyJustPressed(EKeys::P)) Request=CampWardrobe::Character(Origin);
+    else if (PC->WasInputKeyJustPressed(EKeys::H)) Request=Pocket(Origin);
     else if (FitView)
     {
         static const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
             EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine,EKeys::Zero};
         for (int32 N=0; N<SetCount; ++N)
-            if (N+1!=PairNumber(LookId) && PC->WasInputKeyJustPressed(Keys[N]))
-                Request=ForPair(LookId,N+1);
+            if (N+1!=PairNumber(Origin) && PC->WasInputKeyJustPressed(Keys[N]))
+                Request=ForPair(Origin,N+1);
     }
-    if (Request!=LookId && Installed(Request)) ServerWear(Request);
+    if (Request!=Origin && Installed(Request))
+    {
+        LastInputLook=Request;
+        InputExpires=Now+.68;
+        ServerWear(Request);
+    }
 }
 
 void ACamper::ServerWear_Implementation(uint8 Requested)
 {
-    if (!CampWardrobe::Valid(Requested) || Requested==LookId || !CampRules::ValidSlot(Slot)) return;
+    if (!CampWardrobe::Valid(Requested) || !CampRules::ValidSlot(Slot)) return;
+    if (!GetController() || GetController()->GetPawn()!=this) return;
+    WearQueue.Offer(Requested);
+    CommitWardrobe();
+}
+
+void ACamper::CommitWardrobe()
+{
     auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>();
-    if (!Mode || !GetController() || GetController()->GetPawn()!=this) return;
-    const double Now=GetWorld()->GetTimeSeconds();
-    if (Now < NextWardrobeChange) return;
-    NextWardrobeChange=Now+.22;
+    if (!Mode || !GetController() || GetController()->GetPawn()!=this)
+    {
+        WearQueue.Target=0;
+        return;
+    }
+    const uint8 Requested=WearQueue.Take(LookId,GetWorld()->GetTimeSeconds());
+    if (!Requested) return;
     LookId=Requested;
     OnRep_Look();
     ForceNetUpdate();
@@ -318,6 +454,7 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
     using namespace CampWardrobe;
     const Look Id=Local.LookId;
     const int32 Current=PairNumber(Id);
+    const bool Waiting=Local.PendingOutfit.IsValid() && FPlatformTime::Seconds()-Local.PendingSince>.12;
     const FLinearColor Paper(1,.89f,.68f), Gold(1,.64f,.24f);
     const FLinearColor Dark(.012f,.024f,.027f,.93f);
     const auto Accent=FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Local.Slot-1]));
@@ -330,7 +467,7 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
     };
     if (!Local.FitView)
     {
-        const FString Hint=FString(Collection[Current].Name)+
+        const FString Hint=FString(Waiting ? TEXT("Changing clothes...") : Collection[Current].Name)+
             (Overalls(Id) ? TEXT("    /    V Wardrobe    Tab Outfit    H Pocket") : TEXT("    /    V Wardrobe    Tab Outfit"));
         float W,H;
         GetTextSize(Hint,W,H,Font);
@@ -352,7 +489,7 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
     const int32 Start=FMath::Clamp(Current-Shown/2,1,SetCount-Shown+1);
     DrawRect(Dark,X,Top,Width,FMath::Min(Height,Row*(Shown+3)+15));
     DrawRect(Accent,X,Top,Width,3);
-    Label(TEXT("WARDROBE"),X+12,Top+9,Width-24,Gold,Scale*1.06f);
+    Label(Waiting ? TEXT("CHANGING...") : TEXT("WARDROBE"),X+12,Top+9,Width-24,Gold,Scale*1.06f);
     Label(IsPortrait(Id) ? TEXT("Portrait 07   /   P to switch") : TEXT("Village 09   /   P to switch"),
         X+12,Top+Row+9,Width-24,Paper,Scale);
     const float Y=Top+2*Row+9;
