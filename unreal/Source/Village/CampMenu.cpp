@@ -2,6 +2,7 @@
 #include "CampJournal.h"
 #include "CampRules.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/InputComponent.h"
 #include "GameFramework/GameStateBase.h"
@@ -64,7 +65,8 @@ void ACampHUD::BeginPlay()
     const bool bTitle=Mode && Mode->bTitle;
     if (bTitle)
     {
-        auto* Camera=GetWorld()->SpawnActor<ACameraActor>(FVector(-386,125,132),FRotator(-10,-31,0));
+        auto* Camera=GetWorld()->SpawnActor<ACameraActor>(FVector(-152,-111,127),FRotator(-6,5.1,0));
+        Camera->GetCameraComponent()->SetFieldOfView(60);
         PlayerOwner->bAutoManageActiveCameraTarget=false;
         PlayerOwner->SetViewTarget(Camera);
         ShowPanel(true);

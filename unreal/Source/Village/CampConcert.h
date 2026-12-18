@@ -1,0 +1,43 @@
+#pragma once
+#include "CoreMinimal.h"
+
+class ACampState;
+class UAudioComponent;
+class UPoseableMeshComponent;
+
+// Pose deltas are in component space, from the immutable bind pose.
+// Every joint has an independent track, including the instrument and bow.
+struct FCampTake
+{
+    bool Read(const FString& Name);
+    double Length() const { return Rate ? double(Frames-1)/Rate : 0.; }
+    void Apply(UPoseableMeshComponent& Model, double Seconds) const;
+private:
+    TArray<FName> Joints;
+    TArray<FTransform3f> Samples;
+    int32 Frames=0, Rate=0;
+};
+
+struct FCampPerformer
+{
+    UPoseableMeshComponent* Body=nullptr;
+    UAudioComponent* Voice=nullptr;
+    FCampTake Take;
+    bool Make(ACampState& Owner, const FString& Name, FVector At, float Facing, const TCHAR* Part=nullptr);
+    void Locate(FVector At, float Facing);
+};
+
+struct FCampConcert
+{
+    FCampPerformer Players[2];
+    void Begin(ACampState& Owner);
+    void Update(ACampState& Owner, float Dt);
+private:
+    double LastSample=-1, Started=-1, SoundAt=0;
+    float Elapsed=0;
+    bool bReady=false;
+#if !UE_BUILD_SHIPPING
+    int32 Review=0;
+    void Inspect(ACampState& Owner);
+#endif
+};

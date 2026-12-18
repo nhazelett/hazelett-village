@@ -28,6 +28,14 @@ For a local play package use Win64 Shipping in a separate archive. Run the same 
 
 Shipping enters through the title map. The local launcher supplies a one-time numbered seat, uses the menu's loopback travel path and writes a small per-window journal under the numbered session. Returning to the menu does not rejoin automatically. The family build omits development tracing and scripted test inputs. Keep Development for the proof commands below. Only local sessions were checked.
 
+## Two Old Friends
+
+The optional local performance pack opens with Clem playing fiddle and Old Bramble playing banjo. Listen on the title screen or walk up to the fire. The title has a separate preview clock and never opens a saved world. The host saves `duet_seconds` in the existing world document. Older worlds open on the first full duet phrase. A single replicated start time also drives a guest who joins during a song. Each instrument plays from its own seat. Only the focused game normally produces sound when several windows share one PC.
+
+Cook the private Firelight and Settlers folders together. Keep both outside source control. The pack uses the two licensed stems and musical score credited in the original project. A clean public checkout retains the block clearing. An HVP1 track contains a little-endian frame count, joint count and integer sample rate, then one 32-byte nul-terminated ASCII field per joint. Each frame contains one component-space bind delta per joint, with a quaternion (XYZW) and translation (XYZ in cm), all float32. The character rigs use independent joints parented to a fixed root. The clip includes the instrument, hands and expressions.
+
+Set CAMP_PACKAGE to the local Windows/Village directory of a private Development build and run `python -B Tools/test_duet.py` for four rendered seats, late arrival and restart. For a title capture provide a fresh numeric `-CampTest` value, `-DuetProof` and a working audio device. This records the game mixer into the isolated test directory. Inspect the recording independently of the playback flags.
+
 ## Wardrobe verification
 
 Run `python -B Tools/play.py 4 --test --outfits --rejoin 3 --backup` and `python -B Tools/play.py 8 --test --outfits --rejoin 8`. This exercises owner requests, rejection of an invalid choice, replication on every peer, history, reconnect and reload. The backup fixture also checks the restored choices. These checks work without the private assets. Repeat with `--pairs a` and `--pairs b` in place of `--outfits` to exercise both bodies across all eight additional sets with eight players.

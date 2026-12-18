@@ -339,6 +339,46 @@ void ACampHUD::DrawHUD()
 }
 
 // The same deterministic collision geometry is built on the host and each peer.
+ACampState::ACampState()
+{
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.bStartWithTickEnabled=true;
+    ServerWorldTimeSecondsUpdateFrequency=.5f;
+}
+
+void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ACampState,DuetEpoch);
+}
+
+void ACampState::OnRep_ReplicatedWorldTimeSecondsDouble()
+{
+    Super::OnRep_ReplicatedWorldTimeSecondsDouble();
+    // A long asset load during join should not bias the entire performance.
+    // Keep game time untouched. Smooth small corrections on the stage only.
+    const double Delta=ReplicatedWorldTimeSecondsDouble-GetWorld()->GetTimeSeconds();
+    PerformanceDelta=(!bHasTime || FMath::Abs(PerformanceDelta-Delta)>.09)
+        ? Delta : FMath::Lerp(PerformanceDelta,Delta,.34);
+    bHasTime=true;
+}
+
+double ACampState::StageTime() const
+{
+    return bHasTime ? GetWorld()->GetTimeSeconds()+PerformanceDelta : GetServerWorldTimeSeconds();
+}
+
+double ACampState::MusicTime() const
+{
+    return CampRules::Phrase(StageTime(),DuetEpoch);
+}
+
+void ACampState::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    Concert.Update(*this,Dt);
+}
+
 void ACampState::BeginPlay()
 {
     Super::BeginPlay();
@@ -434,5 +474,6 @@ void ACampState::BeginPlay()
     Fire->SetIntensity(3850);
     Fire->SetAttenuationRadius(830);
     Fire->RegisterComponent();
+    Concert.Begin(*this);
     CAMP_LOG(Display,TEXT("Camp clearing ready"));
 }

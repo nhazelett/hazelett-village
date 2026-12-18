@@ -120,5 +120,11 @@ int main()
     assert(R.Sample(Full).Returned==Departures);
     assert(!R.Sample(Full).Returned);
     std::puts("PASS roster initial joins, simultaneous exits, returns and duplicate suppression");
+    assert(SavedPhrase(-1)==FirstPhrase && SavedPhrase(SongLength)==FirstPhrase);
+    assert(SavedPhrase(0)==0 && SavedPhrase(41.5)==41.5);
+    assert(std::abs(Phrase(17.,17.-FirstPhrase)-FirstPhrase)<1e-8);
+    assert(std::abs(Phrase(5.+SongLength*3,2.)-3.)<1e-8);
+    assert(Phrase(2.,3.)==0.);
+    std::puts("PASS duet entry, save bounds, wrap and preroll");
     assert(SprintCm>WalkCm && JumpCm*JumpCm/(2*GravityCm)>100);
 }

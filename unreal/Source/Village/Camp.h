@@ -8,6 +8,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
 #include "CampWardrobe.h"
+#include "CampConcert.h"
 #include "Camp.generated.h"
 
 UCLASS()
@@ -28,7 +29,17 @@ class ACampState : public AGameStateBase
 {
     GENERATED_BODY()
 public:
+    ACampState();
     virtual void BeginPlay() override;
+    virtual void Tick(float Dt) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void OnRep_ReplicatedWorldTimeSecondsDouble() override;
+    double StageTime() const;
+    double MusicTime() const;
+    double PerformanceDelta=0.;
+    bool bHasTime=false;
+    UPROPERTY(Replicated) double DuetEpoch=0;
+    FCampConcert Concert;
 };
 
 UCLASS()

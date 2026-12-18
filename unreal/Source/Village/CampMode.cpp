@@ -336,6 +336,8 @@ void ACampMode::Save(const FString& Reason)
 {
     if (!bReady) return;
     for (const auto& Pair:Slots) Capture(Pair.Key,Pair.Value);
+    if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->HasBegunPlay())
+        Root->SetNumberField(TEXT("duet_seconds"),State->MusicTime());
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
     const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
     auto& FS=IFileManager::Get();
@@ -350,6 +352,13 @@ void ACampMode::Save(const FString& Reason)
 }
 void ACampMode::StartPlay()
 {
+    if (auto* State=GetGameState<ACampState>())
+    {
+        double At=CampRules::FirstPhrase;
+        if (bReady) Root->TryGetNumberField(TEXT("duet_seconds"),At);
+        State->DuetEpoch=State->GetServerWorldTimeSeconds()-CampRules::SavedPhrase(At);
+        CAMP_LOG(Display,TEXT("DUET start=%.4f"),State->MusicTime());
+    }
     Super::StartPlay();
     if (!bReady) return;
     GetWorldTimerManager().SetTimer(SaveTimer,this,&ACampMode::AutoSave,60.f,true);
