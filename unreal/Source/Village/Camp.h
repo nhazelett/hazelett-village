@@ -103,12 +103,13 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void UnPossessed() override;
     virtual void OnJumped_Implementation() override;
-    UFUNCTION(NetMulticast,Reliable) void Swing(FVector Target,bool Tree,float Scale,double Start);
+    UFUNCTION(NetMulticast,Reliable) void Swing(FVector Target,bool Tree,float Scale,float Height,double Start);
     void AnimateTool(float Dt);
     void ToolFrame(const FCampTake& Pose,FTransform Handle,float Weight);
     double StrokeAt=-100;
     float StrokeAlpha=0;
-    double StrokeTime=0;
+    double StrokeTime=0, StrokeOffset=0;
+    int32 StrokeBank=INDEX_NONE;
     bool bWhistle=false;
     double StrokeBegan=-100;
     bool bGripClosed=false;

@@ -331,7 +331,8 @@ void ACampMode::Gather(ACamper* Player,const FString& Id)
     if (S.Loose()) { Change(Index,Player); return; }
     // Reserve the swing, then check reach, ownership and the live site again
     // when the blade arrives. Two campers can work on the same trunk.
-    Player->Swing(S.Point,S.Tree(),S.Size,GetWorld()->GetTimeSeconds());
+    const auto Contact=S.Contact(Index,Player->GetActorLocation());
+    Player->Swing(S.Point,S.Tree(),S.Size,float(Contact.Height),GetWorld()->GetTimeSeconds());
     FTimerHandle Timer;
     TWeakObjectPtr<ACamper> Worker(Player);
     GetWorldTimerManager().SetTimer(Timer,FTimerDelegate::CreateWeakLambda(this,[this,Index,Worker,ActorId]()
