@@ -60,6 +60,22 @@ class SessionTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             prepare_package.prepare(folder)
 
+    def test_matched_fittings(self):
+        for mode, choices in [('a',(7,10,11,14,15,18,19,22)), ('b',(8,9,12,13,16,17,20,21))]:
+            self.assertEqual(play.wardrobe_choices(8, mode),choices)
+            players, events = {}, []
+            for slot, choice in enumerate(choices,1):
+                code=play.FITTINGS[slot-1]
+                look=dict(outfit='homespun_01', model='portrait_07' if choice%2 else 'village_09',
+                          handkerchief=False, bottom=code, boots=code)
+                key=f'local-{slot}'
+                players[key]=dict(look=look)
+                events.append(dict(verb='player_card_changed', actor=key, details=dict(look=look.copy())))
+            play.check_wardrobe(dict(players=players),events,8,pairs=mode)
+            players['local-3']['look']['boots']='region_17'
+            with self.assertRaises(RuntimeError):
+                play.check_wardrobe(dict(players=players),events,8,pairs=mode)
+
     def test_wardrobe_evidence(self):
         outfits = [
             dict(model='village_09', outfit='homespun_04', handkerchief=True),

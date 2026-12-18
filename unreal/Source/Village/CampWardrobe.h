@@ -14,18 +14,61 @@ namespace CampWardrobe
     constexpr Look PlainPortrait = 5;
     constexpr Look PlainVillage = 6;
 
-    constexpr bool Valid(int Id) { return Id >= Portrait && Id <= PlainVillage; }
+    constexpr int FirstFitting=7;
+    constexpr int LastFitting=22;
+    constexpr int SetCount=10;
+    constexpr bool Valid(int Id) { return Id >= Portrait && Id <= LastFitting; }
+    constexpr bool Fitting(Look Id) { return Id>=FirstFitting && Valid(Id); }
     constexpr bool IsPortrait(Look Id) { return (Id & 1) != 0; }
-    constexpr bool Overalls(Look Id) { return Id >= RiverPortrait && Valid(Id); }
+    constexpr bool Overalls(Look Id) { return Id >= RiverPortrait && Id <= PlainVillage; }
     constexpr bool Kerchief(Look Id) { return Id == RiverPortrait || Id == RiverVillage; }
     constexpr Look Default(int Slot) { return Slot % 2 ? Portrait : Village; }
     constexpr Look Character(Look Id) { return IsPortrait(Id) ? Id + 1 : Id - 1; }
-    constexpr Look Outfit(Look Id) { return Overalls(Id) ? Default(Id) : Id + 2; }
     constexpr Look Pocket(Look Id) { return !Overalls(Id) ? Id : (Kerchief(Id) ? Id + 2 : Id - 2); }
     constexpr Look FromParts(bool Female, bool River, bool Scarf)
     {
         return (Female ? Portrait : Village) + (River ? (Scarf ? 2 : 4) : 0);
     }
+
+    // Keep the original six wire IDs, including the two kerchief options.
+    // The other eight pairs use the linen shirt and matching boot + trouser set.
+    constexpr Look ForPair(Look Body, int Number)
+    {
+        if (!Valid(Body) || Number<1 || Number>SetCount) return 0;
+        if (Number==1 || Number==8) return FromParts(IsPortrait(Body),Number==8,true);
+        const int Index=Number<8 ? Number-2 : Number-3;
+        return static_cast<Look>(FirstFitting + 2*Index + int(!IsPortrait(Body)));
+    }
+    constexpr int PairNumber(Look Id)
+    {
+        if (!Valid(Id)) return 0;
+        if (Overalls(Id)) return 8;
+        if (!Fitting(Id)) return 1;
+        const int Index=(Id-FirstFitting)/2;
+        return Index<6 ? Index+2 : Index+3;
+    }
+    constexpr Look NextPair(Look Id, bool Reverse)
+    {
+        return ForPair(Id,1+(PairNumber(Id)-1+(Reverse ? SetCount-1 : 1))%SetCount);
+    }
+    struct CollectionEntry
+    {
+        const wchar_t* Code;
+        const wchar_t* Name;
+    };
+    constexpr CollectionEntry Collection[SetCount+1]={
+        {L"",L""},
+        {L"homespun_01",L"Wagon Arrival"},
+        {L"region_17",L"Windmesa Rider"},
+        {L"leather_12",L"Longcoat Drifter"},
+        {L"armor_12",L"Hearthstone Plate"},
+        {L"beast_08",L"Moth Night-Wing"},
+        {L"homespun_02",L"Hearthside Knit"},
+        {L"homespun_03",L"Meadow Gingham"},
+        {L"homespun_04",L"Riverstone Overalls"},
+        {L"homespun_05",L"Plum Pinafore"},
+        {L"homespun_06",L"Woodpile Flannel"}
+    };
 
     enum class Gait { Rest, Walk, Jog, Sprint, Jump, RunningJump };
     struct Segment

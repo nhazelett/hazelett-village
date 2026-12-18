@@ -11,15 +11,37 @@ int main()
     for (int Index=0; Index<=255; ++Index)
     {
         const Look Id=static_cast<Look>(Index);
-        assert(Valid(Id)==(Id>=1 && Id<=6));
+        assert(Valid(Id)==(Id>=1 && Id<=22));
         if (!Valid(Id)) continue;
         assert(Character(Character(Id))==Id);
         assert(Pocket(Pocket(Id))==Id);
-        assert(Overalls(Outfit(Id))!=Overalls(Id));
-        assert(IsPortrait(Outfit(Id))==IsPortrait(Id));
-        assert(FromParts(IsPortrait(Id),Overalls(Id),Kerchief(Id))==Id);
+        assert(ForPair(Id,0)==0 && ForPair(Id,11)==0);
+        const int N=PairNumber(Id);
+        assert(N>=1 && N<=10 && N==PairNumber(Character(Id)));
+        assert(Overalls(Id)==(N==8));
+        assert(Fitting(Id)==(N!=1 && N!=8));
+        assert(IsPortrait(NextPair(Id,false))==IsPortrait(Id));
+        assert(PairNumber(NextPair(NextPair(Id,false),true))==N);
+        if (!Fitting(Id)) assert(FromParts(IsPortrait(Id),Overalls(Id),Kerchief(Id))==Id);
+        if (!Overalls(Id) || Kerchief(Id)) assert(ForPair(Id,N)==Id);
+        else assert(ForPair(Id,N)==Pocket(Id));
         assert(Overalls(Id) || !Kerchief(Id));
     }
+    for (Look Body : {Portrait,Village})
+    {
+        Look Id=Body;
+        for (int N=1; N<=SetCount; ++N)
+        {
+            assert(ForPair(Body,N)==Id && PairNumber(Id)==N);
+            assert(ForPair(Character(Body),N)==Character(Id));
+            assert(*Collection[N].Code && *Collection[N].Name);
+            for (int Other=1; Other<N; ++Other)
+                assert(std::wcscmp(Collection[N].Code,Collection[Other].Code)!=0);
+            Id=NextPair(Id,false);
+        }
+        assert(Id==Body);
+    }
+    std::puts("PASS ten pairs on both bodies, stable IDs, pocket and wraparound");
     assert(Ground(0)==Gait::Rest && Ground(156)==Gait::Walk);
     assert(Ground(380)==Gait::Jog && Ground(660)==Gait::Sprint);
     for (auto State : {Gait::Walk,Gait::Jog,Gait::Sprint})

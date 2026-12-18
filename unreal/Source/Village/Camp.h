@@ -43,6 +43,7 @@ private:
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
+    void DrawWardrobe(const class ACamper& Local);
     void ShowPanel(bool bTitle);
     void HidePanel();
     FReply StartCamp(bool bHost);
@@ -71,6 +72,8 @@ private:
     FCampSession Session;
     void TrackPeers();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> Legwear;
+    uint32 AvailablePairs=0;
     UFUNCTION() void OnRep_Slot();
     UFUNCTION(Server, Reliable) void ServerRun(bool bRun);
     UFUNCTION() void OnRep_Look();
