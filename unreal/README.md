@@ -10,12 +10,20 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 
 - Open Play-2-Local.cmd or Play-4-Local.cmd to start a loopback host and guests. Each process has its own window and log. Close guests before closing the host. Join-Local.cmd requests slot 3 on a running local host and adds a separate guest log to that session. Each remaining player sees a five-second notice when a peer leaves or returns.
 - Use WASD to walk, Shift to run, Space to jump, the mouse to orbit, V to change camera distance and Esc for the menu.
-- The public project uses placeholder models. A developer with the private Hillstead assets can use `-CampOutfits` in game mode or `--outfits` with Tools/play.py. In solo play Tab switches dressed models locally. Each mesh loops a preview clip independent of movement. The character creator and cloth simulation are outside this test.
+- With the private character pack, press Tab to change outfits, P to switch characters and H to remove or return the folded red handkerchief on Riverstone. V opens and closes inspection. Move the mouse to orbit and scroll to cycle through the full figure, shirt, waist, legs and boots.
+- The host validates each change and saves it to that player's seat. Older local players start in Wagon Arrival. The two character models, two outfits and the optional pocket cloth use stable names in the save. Each accepted edit adds one version 1 `player_card_changed` entry to the host's event history.
+- Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
 - Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
 
 ## Standalone Windows build
 
-Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. The private Grove preview is excluded. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
+Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
+
+## Wardrobe verification
+
+Run `python -B Tools/play.py 4 --test --outfits --rejoin 3 --backup` and `python -B Tools/play.py 8 --test --outfits --rejoin 8`. This exercises owner requests, rejection of an invalid choice, replication on every peer, history, reconnect and reload. The backup fixture also checks the restored choices. These checks work without the private assets.
+
+A private development build can also run `/Engine/Maps/Entry?Slot=1 -game -NoSteam -CampTest=<unique digits> -FitReview -UseFixedTimeStep -fps=30`. Use a fresh test ID of at most 16 digits. The review records full and detail views in the normal Unreal screenshot directory. Add `-FitMotion=1` through `-FitMotion=6` for a traversal test, and optionally `-FitTrace` for the applied foot transforms and blink values. These tests use an isolated standalone world. Review the output before sharing. The game derives the current animation from movement on each machine. No procedural cloth simulation is required.
 
 ## Unreal network verification
 

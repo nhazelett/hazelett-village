@@ -60,6 +60,23 @@ def session_folder(logs, test=None, join=None):
     return folder
 
 
+def check_wardrobe(save, events, count, backup=False):
+    changes = [e for e in events if e['verb']=='player_card_changed']
+    if len(changes)!=(0 if backup else count):
+        raise RuntimeError('Expected one accepted change per player and none on backup recovery')
+    for slot,choice in enumerate((4,3,5,6,2,1,6,5)[:count],1):
+        key = f'local-{slot}'
+        expected = dict(model='portrait_07' if choice%2 else 'village_09',
+                        outfit='homespun_04' if choice>2 else 'homespun_01',
+                        handkerchief=choice in (3,4))
+        if save['players'][key].get('look')!=expected:
+            raise RuntimeError(f'Saved wardrobe mismatch for {key}')
+        if not backup and [e['details'].get('look') for e in changes if e['actor']==key]!=[expected]:
+            raise RuntimeError(f'Wrong wardrobe history for {key}')
+    detail = 'no edits on backup recovery' if backup else 'exactly one versioned change per player'
+    print(f'PASS {count} saved looks and {detail}', flush=True)
+
+
 def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False):
     command = launch_prefix()
     folder = session_folder(ROOT/'Saved/Logs', test, join)
@@ -79,6 +96,8 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             if slot == 1:
                 args.append(f'-port={port}')
             if test:
+                if outfits:
+                    args.append('-WardrobeProof')
                 args += ['-nullrhi','-unattended','-NoZenAutoLaunch','-DDC=CampTest','-DDC-ForceMemoryCache',f'-CampTest={test}',f'-CampPeers={count}']
                 if capture and slot==1:
                     args.remove('-nullrhi')
@@ -101,6 +120,8 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             for slot,log,proc in children:
                 line = f'CAMP_PASS owner={slot} peers={count} reload={int(reload)}'
                 report = wait_for(log,proc,line)
+                if outfits:
+                    wait_for(log,proc,f'WARDROBE_SYNC owner={slot} ids={"43562165"[:count]}')
                 match = re.search(line + r' second=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)',report)
                 if not match:
                     raise RuntimeError(f'Missing coordinates for {slot}')
@@ -116,6 +137,8 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             events = [json.loads(line) for line in (world / 'events.jsonl').read_bytes().splitlines()]
             if any(e['v'] != 1 or not {'ts','game_day','actor','verb','target','pos','details'} <= e.keys() for e in events):
                 raise RuntimeError('Event schema mismatch')
+            if outfits:
+                check_wardrobe(save,events,count,backup=any(e['verb']=='world_loaded' and e['details'].get('source')=='backup' for e in events))
             if reload and not any(e['verb']=='world_loaded' for e in events):
                 raise RuntimeError('World did not reload')
             x,y,z = save['players']['local-2']['position']
@@ -139,6 +162,9 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                 guest = subprocess.Popen([*args,'-CampReload',f'-abslog={again}'],cwd=ROOT)
                 children.append((rejoin,again,guest))
                 report = wait_for(again,guest,rf'CAMP_PASS owner={rejoin} peers={count} reload=1')
+                if outfits:
+                    wait_for(again,guest,f'WARDROBE_SYNC owner={rejoin} ids={"43562165"[:count]}')
+                    print('PASS returning player sees the entire wardrobe',flush=True)
                 pos = re.search(r'CAMP_PASS .*?second=X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)',report)
                 if not pos or any(abs(float(a)-b)>5 for a,b in zip(pos.groups(),locations[0])):
                     raise RuntimeError('Rejoining client disagrees with the host about Player 2')
@@ -187,7 +213,7 @@ if __name__ == '__main__':
         tests = ROOT / 'Saved/Tests'
         (tests / str(key)).mkdir(parents=True, exist_ok=False)
         first = run(opts.count, key, rejoin=opts.rejoin, capture=opts.capture, outfits=opts.outfits)
-        second = run(opts.count, key, True)
+        second = run(opts.count, key, True, outfits=opts.outfits)
         if any(abs(a-b) > .05 for a,b in zip(first,second)):
             raise SystemExit('Reload drift exceeded 5 cm')
         print('PASS saved position and event format')
@@ -197,7 +223,7 @@ if __name__ == '__main__':
             probe.mkdir(exist_ok=False)
             (probe/'world.json.bak').write_bytes((tests/str(key)/'world.json').read_bytes())
             (probe/'world.json').write_bytes(b'{"truncated":')
-            restored = run(opts.count, recovery_id, True)
+            restored = run(opts.count, recovery_id, True, outfits=opts.outfits)
             events = [json.loads(s) for s in (probe/'events.jsonl').read_bytes().splitlines()]
             if not any(e['verb']=='world_loaded' and e['details'].get('source')=='backup' for e in events):
                 raise RuntimeError('Backup was not loaded')

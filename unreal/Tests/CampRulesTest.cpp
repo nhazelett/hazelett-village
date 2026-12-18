@@ -1,3 +1,4 @@
+#include "../Source/Village/CampWardrobe.h"
 #include "../Source/Village/CampRules.h"
 #include <cassert>
 #include <initializer_list>
@@ -6,6 +7,32 @@
 
 int main()
 {
+    using namespace CampWardrobe;
+    for (int Index=0; Index<=255; ++Index)
+    {
+        const Look Id=static_cast<Look>(Index);
+        assert(Valid(Id)==(Id>=1 && Id<=6));
+        if (!Valid(Id)) continue;
+        assert(Character(Character(Id))==Id);
+        assert(Pocket(Pocket(Id))==Id);
+        assert(Overalls(Outfit(Id))!=Overalls(Id));
+        assert(IsPortrait(Outfit(Id))==IsPortrait(Id));
+        assert(FromParts(IsPortrait(Id),Overalls(Id),Kerchief(Id))==Id);
+        assert(Overalls(Id) || !Kerchief(Id));
+    }
+    assert(Ground(0)==Gait::Rest && Ground(156)==Gait::Walk);
+    assert(Ground(380)==Gait::Jog && Ground(660)==Gait::Sprint);
+    for (auto State : {Gait::Walk,Gait::Jog,Gait::Sprint})
+    {
+        const auto A=Clip(State,true), B=Clip(State,false);
+        assert(A.First==B.First && A.Frames==B.Frames);
+        assert(A.Speed>0 && A.Speed<B.Speed);
+        assert(MidStance(State)>=0 && MidStance(State)<A.Frames);
+        assert(HeelStrike(State)>=0 && HeelStrike(State)<A.Frames);
+    }
+    for (auto State : {Gait::Rest,Gait::Walk,Gait::Jog,Gait::Sprint,Gait::Jump,Gait::RunningJump})
+        assert(Clip(State).First+Clip(State).Frames<=442);
+    std::puts("PASS appearance whitelist, reversible changes, saved IDs and motion ranges");
     using namespace CampRules;
     for (int Count : {4,8})
     {

@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "CampWardrobe.h"
 #include "CampRules.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -33,6 +34,14 @@ bool Pose(const Object& Row,FVector& P,double& Yaw)
     return !P.ContainsNaN() && FMath::Abs(P.X)<2900 && FMath::Abs(P.Y)<2900 && P.Z>=88 && P.Z<450;
 }
 }
+bool ACampMode::TestWorld(FString& Id)
+{
+    if (!FParse::Value(FCommandLine::Get(),TEXT("CampTest="),Id) || Id.IsEmpty() || Id.Len()>16)
+        return false;
+    for (TCHAR Ch : Id) if (Ch<'0' || Ch>'9') return false;
+    return true;
+}
+
 ACampMode::ACampMode()
 {
     DefaultPawnClass=ACamper::StaticClass();
@@ -82,8 +91,14 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     if (bTitle) return; // Browsing and failed connections never open the host's save.
     Dir=FPaths::ProjectSavedDir()/TEXT("Worlds/campfire");
     FString RunID;
-    if (FParse::Value(FCommandLine::Get(),TEXT("CampTest="),RunID) && RunID.IsNumeric() && RunID.Len()<=16)
+    if (TestWorld(RunID))
         Dir=FPaths::ProjectSavedDir()/TEXT("Tests")/RunID;
+    else if (FCString::Strifind(FCommandLine::Get(),TEXT("CampTest=")) ||
+             FParse::Param(FCommandLine::Get(),TEXT("FitReview")))
+    {
+        Error=TEXT("An isolated test world needs a 1-16 digit ID");
+        return;
+    }
     auto& FS=IFileManager::Get();
     const FString File=Dir/TEXT("world.json");
     if (!FS.MakeDirectory(*Dir,true)) { Error=TEXT("Cannot create camp save folder"); return; }
@@ -174,6 +189,46 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
     ChangeName(PC,Label,false);
     return FString();
 }
+namespace
+{
+uint8 ReadLook(const Object* Row,int32 Slot)
+{
+    const Object* Look=nullptr;
+    FString Model,Outfit;
+    if (!Row || !(*Row)->TryGetObjectField(TEXT("look"),Look) ||
+        !(*Look)->TryGetStringField(TEXT("model"),Model) ||
+        !(*Look)->TryGetStringField(TEXT("outfit"),Outfit) ||
+        (Model!=TEXT("portrait_07") && Model!=TEXT("village_09")) ||
+        (Outfit!=TEXT("homespun_01") && Outfit!=TEXT("homespun_04")))
+        return CampWardrobe::Default(Slot);
+    bool Cloth=true;
+    (*Look)->TryGetBoolField(TEXT("handkerchief"),Cloth);
+    return CampWardrobe::FromParts(Model==TEXT("portrait_07"),Outfit==TEXT("homespun_04"),Cloth);
+}
+
+Object WriteLook(uint8 Id)
+{
+    Object Look=MakeShared<FJsonObject>();
+    Look->SetStringField(TEXT("model"),CampWardrobe::IsPortrait(Id) ? TEXT("portrait_07") : TEXT("village_09"));
+    Look->SetStringField(TEXT("outfit"),CampWardrobe::Overalls(Id) ? TEXT("homespun_04") : TEXT("homespun_01"));
+    Look->SetBoolField(TEXT("handkerchief"),CampWardrobe::Kerchief(Id));
+    return Look;
+}
+}
+
+void ACampMode::RecordLook(ACamper* Pawn)
+{
+    if (!bReady || !IsValid(Pawn) || Slots.FindRef(Pawn->GetController())!=Pawn->Slot) return;
+    Capture(Pawn->GetController(),Pawn->Slot);
+    // A pose can be temporarily outside the save bounds at a clearing edge.
+    // Preserve the last safe position and still persist the accepted clothing.
+    const Object* Row=nullptr;
+    if (Players->TryGetObjectField(Key(Pawn->Slot),Row))
+        (*Row)->SetObjectField(TEXT("look"),WriteLook(Pawn->LookId));
+    Event(TEXT("player_card_changed"),Pawn->Slot);
+    Save(TEXT("wardrobe"));
+}
+
 void ACampMode::RestartPlayer(AController* PC)
 {
     if (!Slots.Contains(PC) || PC->GetPawn()) return;
@@ -187,7 +242,7 @@ void ACampMode::RestartPlayer(AController* PC)
     RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
-        Pawn->SetSlot(Slot);
+        Pawn->SetSlot(Slot,ReadLook(Old,Slot));
         PC->SetControlRotation(FRotator(-13,Pawn->GetActorRotation().Yaw,0));
         Capture(PC,Slot);
         Event(TEXT("player_joined"),Slot);
@@ -199,7 +254,8 @@ void ACampMode::Capture(AController* PC,int32 Slot)
     if (!IsValid(PC) || !IsValid(PC->GetPawn()) || !PC->GetPlayerState<APlayerState>()) return;
     const FVector P=PC->GetPawn()->GetActorLocation();
     if (P.ContainsNaN() || P.Z<88 || P.Z>=450 || FMath::Abs(P.X)>=2900 || FMath::Abs(P.Y)>=2900) return;
-    Object Row=MakeShared<FJsonObject>();
+    const Object* Previous=nullptr;
+    Object Row=Players->TryGetObjectField(Key(Slot),Previous) ? *Previous : MakeShared<FJsonObject>();
     Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
     Row->SetNumberField(TEXT("slot"),Slot);
     Row->SetStringField(TEXT("color"),CampRules::Colors[Slot-1]);
@@ -208,6 +264,8 @@ void ACampMode::Capture(AController* PC,int32 Slot)
     for (double C : {Converted.X,Converted.Y,Converted.Z}) A.Add(MakeShared<FJsonValueNumber>(C));
     Row->SetArrayField(TEXT("position"),A);
     Row->SetNumberField(TEXT("yaw"),-FMath::DegreesToRadians(PC->GetPawn()->GetActorRotation().Yaw));
+    if (const auto* Pawn=Cast<ACamper>(PC->GetPawn()))
+        Row->SetObjectField(TEXT("look"),WriteLook(Pawn->LookId));
     Players->SetObjectField(Key(Slot),Row);
 }
 void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
@@ -225,7 +283,9 @@ void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason)
     {
         Row->SetArrayField(TEXT("pos"),(*Player)->GetArrayField(TEXT("position")));
         for (const TCHAR* K : {TEXT("slot"),TEXT("name"),TEXT("color")}) Details->SetField(K,(*Player)->Values[K]);
-        Details->SetObjectField(TEXT("look"),MakeShared<FJsonObject>());
+        const Object* Look=nullptr;
+        Details->SetObjectField(TEXT("look"),(*Player)->TryGetObjectField(TEXT("look"),Look)
+            ? *Look : MakeShared<FJsonObject>());
     }
     if (!Reason.IsEmpty())
     {

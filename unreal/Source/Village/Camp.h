@@ -61,7 +61,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void UnPossessed() override;
-    void SetSlot(int32 InSlot);
+    void SetSlot(int32 InSlot, uint8 InitialLook);
+    UPROPERTY(ReplicatedUsing=OnRep_Look) uint8 LookId = 0;
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
     const FCampSession& GetSession() const { return Session; }
 private:
@@ -70,7 +71,18 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UFUNCTION() void OnRep_Slot();
     UFUNCTION(Server, Reliable) void ServerRun(bool bRun);
-    void PreviewOutfit(int32 Number);
+    UFUNCTION() void OnRep_Look();
+    UFUNCTION(Server,Reliable) void ServerWear(uint8 Requested);
+    void WardrobeInput(APlayerController* PC);
+    double NextWardrobeChange=0;
+    int32 FitView=0;
+    void InspectFit();
+    void FrameFit();
+#if !UE_BUILD_SHIPPING
+    int32 ReviewFrame=-1;
+    void ReviewFit();
+    bool bSentWardrobeTest=false;
+#endif
     void BeginRun();
     void EndRun(); void Forward(float Value);
     void Right(float Value);
@@ -82,6 +94,7 @@ class ACampMode : public AGameModeBase
     GENERATED_BODY()
 public:
     ACampMode();
+    static bool TestWorld(FString& Id);
     bool bTitle=false;
     virtual void InitGame(const FString& Map, const FString& Options, FString& Error) override;
     virtual FString InitNewPlayer(APlayerController* PC, const FUniqueNetIdRepl& Id,
@@ -91,6 +104,7 @@ public:
     virtual void StartPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void Save(const FString& Reason);
+    void RecordLook(ACamper* Pawn);
 private:
     TMap<AController*, int32> Slots;
     TSharedPtr<FJsonObject> Root;
