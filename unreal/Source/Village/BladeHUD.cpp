@@ -32,8 +32,18 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
     const bool Hurt=Now-Blade.Hurt<.36;
     if (Hurt)
     {
-        const float Opacity=.39f*(1.f-FMath::Clamp(float((Now-Blade.Hurt)/.36),0.f,1.f));
-        DrawRect(FLinearColor(.86f,.04f,.009f,Opacity),0,0,W,H);
+        // A short edge tint leaves the enemy tell, blade and target readable.
+        const float Opacity=.33f*(1.f-FMath::Clamp(float((Now-Blade.Hurt)/.36),0.f,1.f));
+        const float Strip=FMath::Max(1.f,FMath::RoundToFloat(H*.006f));
+        for (int I=0;I<25;++I)
+        {
+            const float Edge=Strip*I;
+            const FLinearColor Hue(.86f,.042f,.015f,Opacity*FMath::Square(1.f-I/25.f));
+            DrawRect(Hue,Edge,Edge,W-2*Edge,Strip);
+            DrawRect(Hue,Edge,H-Edge-Strip,W-2*Edge,Strip);
+            DrawRect(Hue,Edge,Edge+Strip,Strip,H-2*Edge-2*Strip);
+            DrawRect(Hue,W-Edge-Strip,Edge+Strip,Strip,H-2*Edge-2*Strip);
+        }
     }
     DrawRect(Ink,16,H-78*S,224*S,60*S);
     DrawText(TEXT("Health"),Cream,27,H-70*S,Font,S);
@@ -103,6 +113,34 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         Label(Blade.Response==Riposte?TEXT("Parried!   Click to riposte"):TEXT("Perfect dodge!   Click to counter"),X,Y,Gold,1.15f);
     else if (Now-Blade.Denied<.69)
         Label(TEXT("Catch your breath"),X,Y,Gold);
+    else if (Now-Local.CameraChanged<1.6)
+        Label(Local.bSteadyBlade?TEXT("Steady camera"):TEXT("Impact camera"),X,Y,Cream);
+    else if (Blade.LastCut && !Local.AtMarker())
+    {
+        const int Act=Blade.LastCut;
+        const double Age=Now-Blade.LastCutAt;
+        const double End=Moves[Act].Duration;
+        if (Act==Light2 && Age>=End+.25 && Age<End+.9)
+            Label(TEXT("Click   Thrust"),X,Y,Gold);
+        else if (Act>=Light1 && Act<=Light4 && Age<End+.23)
+        {
+            for (int I=Light1;I<=Light4;++I)
+            {
+                const float U=X+(I-2.5f)*21*S;
+                const float R=(I==Act && Age<Moves[Act].First+.12?7:5)*S;
+                const auto Hue=I==Act?Gold:I<Act?Green:Cream*.55f;
+                for (int J:{1,-1}) for (int K:{1,-1})
+                    DrawLine(U+J*R,Y,U,Y+K*R,Hue,I<=Act?3*S:1*S);
+            }
+        }
+        else if (Age<End)
+        {
+            const TCHAR* Name=Act==Leap?TEXT("Ember Rush"):Act==Heavy?TEXT("Skybreak"):
+                Act==Dash?TEXT("Dash cut"):Act==Thrust?TEXT("Thrust"):Act==ReturnCut?TEXT("Return cut"):
+                Act==Riposte?TEXT("Riposte"):TEXT("");
+            Label(Name,X,Y,Act==Heavy?Gold:Green,1.11f);
+        }
+    }
     if (Local.AtMarker()) return;
     const bool Small=W<920;
     const FString Tip=Small ? TEXT("Click   Cut     Right   Guard     Shift   Dodge") :

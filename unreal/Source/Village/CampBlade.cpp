@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "TrailRules.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -69,11 +70,30 @@ float ACamper::MoveHeading() const
     return float(GetControlRotation().Yaw);
 }
 
+void ACamper::BladeImpact(uint8 Effect,uint8 Move,double Now)
+{
+    if (Effect==BladeRules::Contact)
+    {
+        ContactAt=Now;
+        ContactMove=Move;
+    }
+    else
+    {
+        CatchAt=Now;
+        CatchKind=Effect;
+    }
+}
+
 void ACamper::AimAtTarget(float Dt)
 {
     auto* PC=Cast<APlayerController>(GetController());
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State || !PC || PC->bShowMouseCursor || FitView) return;
+    if (bInWood && PC->WasInputKeyJustPressed(EKeys::F7))
+    {
+        bSteadyBlade=!bSteadyBlade;
+        CameraChanged=State->StageTime();
+    }
     double Near=2200.;
     if (bInWood && !Crossing())
         for (const auto& T:State->Pack)
@@ -81,12 +101,28 @@ void ACamper::AimAtTarget(float Dt)
     const float Frame=float(1.-FMath::SmoothStep(500.,1150.,Near));
     BattleFraming=FMath::FInterpTo(BattleFraming,Frame,Dt,5.f);
     if (BattleFraming<.001f) BattleFraming=0;
+    // The small dolly and shoulder response belong to the player who
+    // made contact. Never shake the view of someone else in the party.
+    const double Age=State->StageTime()-FMath::Max(CatchAt,ContactAt);
+    const bool Sword=ContactAt>CatchAt;
+    const bool Strong=Sword ? (ContactMove==BladeRules::Heavy || ContactMove==BladeRules::Light4 ||
+        ContactMove==BladeRules::Riposte) : (CatchKind==BladeRules::Ring || CatchKind==BladeRules::Skip);
+    const double Pulse=bInWood && !bSteadyBlade && Age>=0 && Age<.28 && !(Sword && ContactMove==BladeRules::Leap)
+        ? (Strong?1.:.41)*(1.-FMath::SmoothStep(.018,.27,Age)):0.;
+    const double Kick=Pulse*FMath::Cos(43.*Age);
+    const double T=State->StageTime()-Blade.Start;
+    const double Rise=!bInWood?0.:Blade.Action==BladeRules::Heavy?
+        FMath::SmoothStep(.017,.21,T)*(1.-FMath::SmoothStep(.32,.68,T)):
+        Blade.Action==BladeRules::Leap?FMath::SmoothStep(.093,.35,T)*(1.-FMath::SmoothStep(.73,1.095,T)):0.;
+    const double Direction=Sword && (ContactMove==BladeRules::Light2 || ContactMove==BladeRules::ReturnCut)?-1.:1.;
     if (auto* Arm=FindComponentByClass<USpringArmComponent>())
     {
-        Arm->TargetArmLength=435+95*BattleFraming;
-        Arm->SocketOffset.Y=82*BattleFraming;
-        Arm->TargetOffset.Z=68-36*BattleFraming;
+        Arm->TargetArmLength=435+95*BattleFraming-14*Pulse+64*Rise;
+        Arm->SocketOffset.Y=82*BattleFraming+5.2*Direction*Kick;
+        Arm->TargetOffset.Z=68-36*BattleFraming+Pulse*(3.8*FMath::Sin(65.*Age)-1.1)+42*Rise;
     }
+    if (auto* Camera=FindComponentByClass<UCameraComponent>())
+        Camera->SetFieldOfView(float(74.-2.25*Pulse));
     if (!bInWood || Crossing() || Blade.Down()) return;
     if (Blade.Attacking() || Blade.Action==BladeRules::Dodge || Blade.Focus)
         SetActorRotation(FRotator(0,Blade.Facing,0));
@@ -135,15 +171,17 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
 {
     using namespace BladeRules;
     auto& C=BladeClock;
-    if (Now<C.Ready)
+    const double Open=Blade.Attacking()?Blade.Start+Link(Blade.Action):C.Ready;
+    if (Now<Open || (Blade.Attacking() && Moves[Blade.Action].Contact(C.Beat)>=0))
     {
         const bool CounterReady=Blade.Response && Now<=Blade.CounterUntil;
-        if (!C.Queued && (C.Ready-Now<=Buffer || CounterReady))
+        if (!C.Queued && !C.Defense && (Open-Now<=Buffer || CounterReady))
         {
             C.Queued=true;
             C.QueuedUntil=Now+(CounterReady?Counter:Buffer)+.045;
             C.QueuedHeavy=Held;
             C.QueuedSprint=Sprint;
+            C.QueuedYaw=C.Aim;
         }
         return;
     }
@@ -153,6 +191,9 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     if (!Spend(Now,Cut.Cost)) return;
     Blade.Action=Action;
     Blade.Start=Now;
+    Blade.LastCut=Action;
+    Blade.LastCutAt=Now;
+    Blade.Charge=-1;
     Blade.Response=0;
     Blade.CounterUntil=-1;
     Blade.Facing=C.Aim;
@@ -161,6 +202,7 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     C.Previous=Action;
     C.Beat=0;
     C.Queued=false;
+    C.Defense=0;
     C.ParryUntil=-1;
     double Distance=Cut.Step;
     const FVector P=GetActorLocation();
@@ -175,8 +217,63 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
         Distance=FMath::Clamp(To.Size2D()-114.,0.,Distance);
     }
     SetActorRotation(FRotator(0,Blade.Facing,0));
-    BattleStep(Blade.Facing,Distance,Cut.First);
+    Blade.Travel=float(Distance);
+    BattleStep(Blade.Facing,Distance,ReleaseStep(Action));
     Host.BattleEvent(TEXT("sword_attack"),this,Target,P,Cut.Cost,FString(UTF8_TO_TCHAR(Cut.Id)));
+    ForceNetUpdate();
+}
+
+void ACamper::FinishGuard(ACampMode& Host,double Now)
+{
+    if (!BladeClock.HoldingGuard) return;
+    BladeClock.HoldingGuard=false;
+    if (Blade.Action==BladeRules::Guard && Now>BladeClock.ParryUntil) Blade.Action=BladeRules::Ready;
+    Host.BattleEvent(TEXT("guard_lowered"),this,FriendId(Slot),GetActorLocation());
+    ForceNetUpdate();
+}
+
+void ACamper::Defend(ACampMode& Host,double Now,uint8 Button,float Heading,bool Tap)
+{
+    using namespace BladeRules;
+    auto& C=BladeClock;
+    if (!GetCharacterMovement()->IsMovingOnGround()) return;
+    const FVector P=GetActorLocation();
+    if (Button==Raise && !C.HoldingGuard)
+    {
+        C.HoldingGuard=true;
+        Blade.Action=Guard;
+        Blade.Facing=Heading;
+        Blade.Start=Now;
+        C.Ready=Now;
+        if (Now>=C.NextParry)
+        {
+            Blade.ParryStart=Now;
+            C.ParryUntil=Now+Parry;
+            C.NextParry=Now+.45;
+        }
+        Host.BattleEvent(TEXT("guard_raised"),this,FriendId(Slot),P);
+        if (Tap) FinishGuard(Host,Now);
+    }
+    else if (Button==Roll && Now>=C.NextRoll && Spend(Now,Moves[Dodge].Cost))
+    {
+        const auto& MoveData=Moves[Dodge];
+        Blade.Action=Dodge;
+        Blade.Facing=Heading;
+        Blade.Start=Now;
+        C.Ready=Now+MoveData.Duration;
+        C.NextRoll=Now+RollCooldown;
+        C.RollOrigin=P;
+        C.ParryUntil=-1;
+        SetActorRotation(FRotator(0,Blade.Facing,0));
+        BattleStep(Blade.Facing,MoveData.Step,.48);
+        Host.BattleEvent(TEXT("player_dodged"),this,FriendId(Slot),P,MoveData.Cost,TEXT("roll"));
+    }
+    else return;
+    C.Previous=Ready;
+    C.Queued=false;
+    C.Pressed=-1;
+    Blade.Charge=-1;
+    Blade.LastCut=0;
     ForceNetUpdate();
 }
 
@@ -198,6 +295,8 @@ void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
             C.Pressed=-1;
             C.HoldingGuard=false;
             C.Queued=false;
+            C.Defense=0;
+            Blade.Charge=-1;
             if (Blade.Action==Guard) Blade.Action=Ready;
         }
         if (Blade.Helping)
@@ -221,17 +320,14 @@ void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
     }
     if (Button==Lower)
     {
-        if (!C.HoldingGuard) return;
-        C.HoldingGuard=false;
-        if (Blade.Action==Guard && Now>C.ParryUntil) Blade.Action=Ready;
-        Host->BattleEvent(TEXT("guard_lowered"),this,FriendId(Slot),P);
-        ForceNetUpdate();
+        if (C.Defense==Raise) C.ReleaseGuard=true;
+        FinishGuard(*Host,Now);
         return;
     }
     if (Blade.Helping) return;
     if (Button==Focus || Button==Next || Button==Press || Button==Raise || Button==Roll || Button==Help)
         Blade.Waiting=false;
-    C.Aim=FMath::UnwindDegrees(Yaw);
+    C.Aim=FRotator::NormalizeAxis(Yaw);
     if (Button==Focus || Button==Next)
     {
         const int New=Button==Focus && Blade.Focus?0:GetTarget(*State,*this,Button==Next && Blade.Focus,1900.);
@@ -245,51 +341,50 @@ void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
     if (Button==Press && C.Pressed<0)
     {
         C.Pressed=Now;
+        Blade.Charge=Now;
+        ForceNetUpdate();
         C.FromSprint=GetVelocity().Size2D()>CampRules::WalkCm+70 && GetCharacterMovement()->MaxWalkSpeed>CampRules::WalkCm;
         C.Charged=false;
         return;
     }
     if (Button==Release && C.Pressed>=0)
     {
+        Blade.Charge=-1;
         if (!C.Charged) AdvanceBlade(*State,*Host,Now,Now-C.Pressed>=Hold,C.FromSprint);
         C.Pressed=-1;
         return;
     }
-    if (Now<C.Ready || !GetCharacterMovement()->IsMovingOnGround()) return;
-    if (Button==Raise && !C.HoldingGuard)
+    if (Button==Raise || Button==Roll)
     {
-        C.HoldingGuard=true;
-        Blade.Action=Guard;
-        Blade.Facing=C.Aim;
-        Blade.Start=Now;
-        if (Now>=C.NextParry)
+        if (Button==Raise && C.HoldingGuard) return;
+        if (Blade.Attacking())
         {
-            C.ParryUntil=Now+Parry;
-            C.NextParry=Now+.45;
+            const double Open=Blade.Start+Defense(Blade.Action);
+            // A tap in the last frames of a strike survives player input
+            // running before the host has processed that frame's contact.
+            if (Open-Now>DefenseBuffer) return;
+            if (Now<Open || Moves[Blade.Action].Contact(C.Beat)>=0)
+            {
+                C.Defense=Button;
+                C.DefenseYaw=C.Aim;
+                C.DefenseUntil=FMath::Max(Now,Open)+DefenseBuffer;
+                C.ReleaseGuard=false;
+                C.Queued=false;
+                return;
+            }
         }
-        Host->BattleEvent(TEXT("guard_raised"),this,FriendId(Slot),P);
+        else if (Now<C.Ready) return;
+        C.Defense=0;
+        Defend(*Host,Now,Button,C.Aim,false);
+        return;
     }
-    else if (Button==Roll && Now>=C.NextRoll && Spend(Now,Moves[Dodge].Cost))
-    {
-        const auto& MoveData=Moves[Dodge];
-        Blade.Action=Dodge;
-        Blade.Facing=C.Aim;
-        Blade.Start=Now;
-        C.Ready=Now+MoveData.Duration;
-        C.NextRoll=Now+RollCooldown;
-        C.RollOrigin=P;
-        C.ParryUntil=-1;
-        C.Previous=Ready;
-        C.Queued=false;
-        SetActorRotation(FRotator(0,C.Aim,0));
-        BattleStep(C.Aim,MoveData.Step,.48);
-        Host->BattleEvent(TEXT("player_dodged"),this,FriendId(Slot),P,MoveData.Cost,TEXT("roll"));
-    }
-    else if (Button==Help)
+    if (Now<C.Ready || !GetCharacterMovement()->IsMovingOnGround()) return;
+    if (Button==Help)
     {
         auto* Other=FindFriend();
         if (!Other) return;
         C.Pressed=-1;
+        Blade.Charge=-1;
         C.HoldingGuard=false;
         Blade.Action=Ready;
         Blade.Helping=uint8(Other->Slot);
@@ -349,18 +444,30 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
         for (double Beat=Cut.Contact(C.Beat);Beat>=0 && Now-Blade.Start>=Beat;Beat=Cut.Contact(++C.Beat))
             State.Thorns.Swing(State,Host,*this,Now);
     }
-    if (Now>=C.Ready)
+    if (C.Defense && Blade.Attacking() && Now>=Blade.Start+Defense(Blade.Action))
     {
-        Blade.Action=C.HoldingGuard || Now<=C.ParryUntil?Guard:Ready;
-        if (C.Queued)
+        const uint8 Button=C.Defense;
+        C.Defense=0;
+        if (Now<=C.DefenseUntil) Defend(Host,Now,Button,C.DefenseYaw,C.ReleaseGuard);
+    }
+    const double Next=Blade.Attacking()?Blade.Start+Link(Blade.Action):C.Ready;
+    if (C.Queued && Now>=Next)
+    {
+        C.Queued=false;
+        if (Now<=C.QueuedUntil)
         {
-            C.Queued=false;
-            if (Now<=C.QueuedUntil) AdvanceBlade(State,Host,Now,C.QueuedHeavy,C.QueuedSprint);
+            C.Aim=C.QueuedYaw;
+            // Consume at the scheduled link within this tick. Reset after a
+            // hitch instead of fast-forwarding a whole series of attacks.
+            AdvanceBlade(State,Host,FMath::Max(Next,Now-.04),C.QueuedHeavy,C.QueuedSprint);
         }
     }
+    if (Now>=C.Ready)
+        Blade.Action=C.HoldingGuard || Now<=C.ParryUntil?Guard:Ready;
     if (C.Pressed>=0 && !C.Charged && Now-C.Pressed>=Hold)
     {
         C.Charged=true;
+        Blade.Charge=-1;
         AdvanceBlade(State,Host,Now,true,C.FromSprint);
     }
     if (!Blade.Attacking() && Blade.Action!=Dodge)
@@ -377,6 +484,9 @@ void ACamper::LeaveFight()
     Blade.Waiting=false;
     Blade.Action=BladeRules::Ready;
     Blade.Response=Blade.Helping=Blade.Focus=0;
+    Blade.LastCut=0;
+    Blade.Charge=Blade.ParryStart=Blade.LastCutAt=-10;
+    ContactAt=CatchAt=-10;
     Blade.CounterUntil=-1;
     ShiftAt=-1;
     GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestStep"));

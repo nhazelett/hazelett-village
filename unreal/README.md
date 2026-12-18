@@ -46,6 +46,18 @@ To rebuild the private art, run `python -B Tools/prepare_thorns.py <game/art/mes
 
 In the Development package, run `python -B Tools/test_thorns.py 4` for blocking, recovery and persistence and `python -B Tools/test_counters.py 4` for a guest parry, dodge and shared fight. Use 8 for a full camp or add `--render 2` for two rendered views. Each run uses a fresh test world.
 
+### Sword timing and review
+
+Tap to start a cut. The first contact comes 66 ms after the tap commits. Queue the next tap to keep the four hits at 146 BPM. Pause after two and use the gold thrust cue for the longer reach. Hold in place for Skybreak or hold while running for Ember Rush. Its three descending cuts land at 353 BPM. F7 toggles impact camera movement for just your view.
+
+The host schedules damage, root steps and follow-ups. The two character rigs solve their own hand grips, elbow and knee angles, and landing poses. Camera response, the hold on a confirmed impact, afterimages and ground debris stay local. The original moves remain the source of costs, reach, damage and target limits. The retimed contact table drives both the animation and the host.
+
+For a fresh private art build, generate the seven original sounds with NumPy using `python -B Tools/score_swordplay.py Local/Whisperwood/Swordplay` in the Unreal project. Run `Tools/import_swordplay.py` with the Unreal Python commandlet before cooking Firelight. The three local materials cover the blade, afterimages and a view-dependent fade on nearby branches. The fade uses the existing tree shader as its source and leaves trunk collision and shadows intact. All generated assets and recordings stay local.
+
+With CAMP_PACKAGE set to the staged Development Village directory, run `python -B Tools/test_blade_flow.py --seats 4` and repeat with 8. This checks the guest's attacks on all machines, buffered defense, a mid-swing save and rejoining. The guest then lands a running leap against a live Thornling. After a full restart the party must still see 5 health and exactly three logged contacts.
+
+Run `python -B Tools/review_swordplay.py 1 --render --body 1 --overalls` for a 60 Hz rehearsal. Shots 1 and 2 cover the combo, 3 and 4 the first pair, 5 and 6 both counters and 7 and 8 the running leap. Use `--body 2` for the other rig, `--bare` for a clean silhouette and `--hud` for the player's camera. Use `--frames` with a fresh scratch frames folder for the matching JPEGs and game mixer recording. `Tools/check_sword_motion.py` reads the resulting sword.log and checks joint and blade clearance proxies, rhythm, body tilt and landing. Inspect both views for cloth and hand fit.
+
 ## Standalone Windows build
 
 Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers -CookDir=<project>/Content/Firelight` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.

@@ -72,6 +72,10 @@ public:
     UPROPERTY(Replicated) TArray<FThorn> Pack;
     FThornScene Thorns;
     TSharedPtr<struct FThornView> Glade;
+    TSharedPtr<struct FBladeSparks> Sparks;
+    void Burst(FVector At,uint8 Kind,int32 Slot,int32 Style);
+    void UpdateSparks(double Now);
+    void GroundWake(FVector At,FVector Push,double Now,bool Slam);
     void ShowThorns(float Dt);
     UFUNCTION(NetMulticast,Reliable) void Clash(FVector Point,uint8 Kind,int32 Slot,int32 Damage);
 };
@@ -145,6 +149,13 @@ public:
     void BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt);
     void LeaveFight();
     void WeaponFrame(const FBladePose& Pose);
+    void BladeImpact(uint8 Effect,uint8 Move,double Now);
+    double CatchAt=-10,ContactAt=-10;
+    uint8 CatchKind=0,ContactMove=0;
+#if !UE_BUILD_SHIPPING
+    int32 RenderedAction=0;
+    double RenderedTime=0,RenderedStart=-10;
+#endif
     void Fell(ACampMode& Host,double Now);
     void Recover(ACampMode& Host,ACamper* Helper);
     bool Spend(double Now,float Cost);
@@ -189,8 +200,15 @@ private:
     void AimAtTarget(float Dt);
     float MoveHeading() const;
     float BattleFraming=0;
+    bool bSteadyBlade=false;
+    double CameraChanged=-10;
     void AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Held,bool Sprint);
+    void Defend(ACampMode& Host,double Now,uint8 Button,float Heading,bool Tap);
+    void FinishGuard(ACampMode& Host,double Now);
     void BattleStep(float Yaw,double Length,double Duration);
+    TSharedPtr<struct FBladeWake> Wake;
+    void UpdateWake(const FBladePose& Frame);
+    void HideWake();
     void DressBlade();
     UFUNCTION(Server,Reliable) void ServerBlade(uint8 Button,float Yaw);
     double ShiftAt=-1;
@@ -201,6 +219,8 @@ private:
     void TrailProof(float Dt);
     void BattleProof(const FString& Op);
     void TrailReview(ACampState& State,APlayerController& PC,const FString& Directory);
+    void SwordStudy(ACampState& State,APlayerController& PC,const FString& Directory,int32 Shot);
+    TSharedPtr<struct FSwordStudy> Study;
     TSharedPtr<struct FTrailReview> ReviewTrail;
     uint8 ProofReaction=0;
     int32 TrailCommand=0;

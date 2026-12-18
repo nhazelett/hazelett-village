@@ -15,7 +15,7 @@ namespace CampScenery
     UStaticMesh* Model(const FString& Asset);
     UMaterialInterface* Shader(const FString& Asset);
     USoundWave* Sound(const FString& Asset);
-    bool Dress(UStaticMeshComponent& Part,const FString& Asset);
+    bool Dress(UStaticMeshComponent& Part,const FString& Asset,UMaterialInterface* Parent=nullptr);
     UStaticMeshComponent* Piece(AActor& Owner,const FString& Asset,const FTransform& Pose,
         const TCHAR* Fallback=TEXT("Cube"),const TCHAR* Color=TEXT("825133"));
     UStaticMeshComponent* Shape(AActor& Owner,const TCHAR* Type,FVector P,FVector Scale,

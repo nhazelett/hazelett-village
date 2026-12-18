@@ -34,6 +34,8 @@ int main()
             const auto& Cut=Moves[I];
             assert(Swing(I) && Cut.Damage>0 && Cut.First>0 && Cut.First<Cut.Duration);
             assert(Cut.Duration>Cut.Second && Cut.Duration>Cut.Third && Cut.Contact(3)<0);
+            assert(LastContact(I)<=Defense(I) && Defense(I)<Link(I) && Link(I)<Cut.Duration);
+            assert(ReleaseStep(I)>0 && ReleaseStep(I)<=Defense(I));
             assert(Within(Cut,Cut.Range,Cut.Arc*.5) && !Within(Cut,Cut.Range+1,0));
             assert(!Within(Cut,0,-Cut.Arc*.5-1));
         }
@@ -49,6 +51,19 @@ int main()
         assert(OnBeat(Spin.Contact(),.78+RollSafe,RollSafe));
         assert(Lunge.Contact()>.6 && Lunge.Contact()<.66 && Spin.Contact()>.88 && Spin.Contact()<.91);
         assert(Spin.Damage>Lunge.Damage && RollSafe<Moves[Dodge].Duration);
+        assert(OriginalCuts[Leap].Third==.78 && Defense(Leap)>.92 && Link(Leap)>Defense(Leap));
+        assert(Moves[Light1].First==.066);
+        for (int I=Light1;I<Light4;++I)
+            assert(std::abs(Link(I)+Moves[I+1].First-Moves[I].First-60./146.)<1e-8);
+        for (int N=1;N<=2;++N)
+            assert(std::abs(Moves[Leap].Contact(N)-Moves[Leap].Contact(N-1)-60./353.)<1e-8);
+        assert(ContactHold(Heavy)==.05 && ContactHold(Leap)==0.);
+        assert(Elevation(Heavy,.27)>110 && Elevation(Leap,.5)>100);
+        assert(Elevation(Heavy,.421)==0. && Elevation(Leap,.925)==0.);
+        assert(Elevation(Heavy,.07)==0. && Elevation(Light1,.25)==0.);
+        assert(Defense(Riposte)>.26 && Defense(Heavy)>.48 && Defense(Light1)==Moves[Light1].First);
+        assert(Link(Light1)+Link(Light2)+Link(Light3)+LastContact(Light4)<1.3);
+        std::puts("PASS four cuts at 146 BPM, 353 BPM twist, recovery links and defense after the final contact");
         std::puts("PASS sword chains, reach, stamina, gold parry, red spin, dodge and saved vitals");
     }
     {

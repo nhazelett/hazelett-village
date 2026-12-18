@@ -20,6 +20,11 @@ struct FBladeState
     UPROPERTY() uint8 Response=0;
     UPROPERTY() bool Waiting=false;
     UPROPERTY() double Start=-10;
+    UPROPERTY() double Charge=-1;
+    UPROPERTY() double ParryStart=-10;
+    UPROPERTY() double LastCutAt=-10;
+    UPROPERTY() uint8 LastCut=0;
+    UPROPERTY() float Travel=0;
     UPROPERTY() double HelpAt=0;
     UPROPERTY() double CounterUntil=-1;
     UPROPERTY() double Hurt=-10;
@@ -38,6 +43,10 @@ struct FBladeClock
     double ChainEnd=-10,QueuedUntil=-1,Invulnerable=0;
     int32 Previous=0,Beat=0;
     bool HoldingGuard=false,Charged=false,Queued=false,FromSprint=false,QueuedSprint=false,QueuedHeavy=false;
+    uint8 Defense=0;
+    double DefenseUntil=-1;
+    float DefenseYaw=0,QueuedYaw=0;
+    bool ReleaseGuard=false;
     float Aim=0;
     FVector RollOrigin=FVector::ZeroVector;
 };
@@ -86,6 +95,11 @@ struct FBladePose
     bool Equipped=false,Down=false,Aid=false;
     int Move=0;
     float Time=0,Recoil=0;
+    float Charging=0,GuardAge=1,CatchAge=1,Travel=0,Speed=0;
+    int Reaction=0;
+    double Start=-1,Now=0;
+    FTransform World=FTransform::Identity;
     FTransform Sword=FTransform::Identity,Shield=FTransform::Identity;
+    TSharedPtr<struct FSwordMotion> Motion;
     void Apply(struct FCompactPose& Pose,bool Portrait);
 };

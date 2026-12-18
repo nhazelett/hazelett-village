@@ -55,6 +55,7 @@ void ACamper::DressBlade()
     }
     if (!Show || !Rigged)
     {
+        HideWake();
         BladeMesh->SetVisibility(Show);
         ShieldMesh->SetVisibility(Show);
         if (Show)
@@ -71,12 +72,18 @@ void ACamper::DressBlade()
 
 void ACamper::WeaponFrame(const FBladePose& Pose)
 {
+#if !UE_BUILD_SHIPPING
+    RenderedAction=Pose.Move;
+    RenderedTime=Pose.Time;
+    RenderedStart=Pose.Start;
+#endif
     if (!BladeMesh || !bInWood || Pose.Down || Pose.Move==BladeRules::Dodge || Pose.Aid ||
         BladeMesh->GetAttachParent()!=GetMesh()) return;
     BladeMesh->SetRelativeTransform(Pose.Sword);
     ShieldMesh->SetRelativeTransform(Pose.Shield);
     BladeMesh->SetVisibility(true);
     ShieldMesh->SetVisibility(true);
+    UpdateWake(Pose);
     const bool Strike=BladeRules::Swing(Pose.Move);
     double Glint=0.;
     if (Strike)

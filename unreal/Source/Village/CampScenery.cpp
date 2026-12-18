@@ -39,7 +39,7 @@ static void Paint(UStaticMeshComponent& Mesh,const TCHAR* Color)
         Ink->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Color)));
 }
 
-bool Dress(UStaticMeshComponent& Part,const FString& Name)
+bool Dress(UStaticMeshComponent& Part,const FString& Name,UMaterialInterface* Parent)
 {
     UStaticMesh* Asset=Model(Name);
     if (!Asset) return false;
@@ -49,7 +49,7 @@ bool Dress(UStaticMeshComponent& Part,const FString& Name)
         const bool Stone=Name.StartsWith(TEXT("rock_")) || Name==TEXT("boulder");
         const bool Tree=Name.StartsWith(TEXT("Roots")) || Name.StartsWith(TEXT("Crown"));
         const bool Steel=Name==TEXT("IronOne") || Name==TEXT("RoundGuard");
-        auto* Parent=Shader(Steel?TEXT("M_Forged"):Name.StartsWith(TEXT("Thorn"))?TEXT("M_Thorn"):
+        if (!Parent) Parent=Shader(Steel?TEXT("M_Forged"):Name.StartsWith(TEXT("Thorn"))?TEXT("M_Thorn"):
             Stone?TEXT("M_Stone"):Tree?TEXT("M_Woodcut"):TEXT("M_Bark"));
         if (Parent)
         {
