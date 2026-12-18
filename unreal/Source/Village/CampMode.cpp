@@ -91,6 +91,10 @@ bool ACampMode::Load(const FString& Path)
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
             !Pose(*Row,P,Yaw)) return false;
     }
+    const Object* OpeningData=nullptr;
+    FCampOpening Trial;
+    if (Candidate->HasField(TEXT("opening")) &&
+        (!Candidate->TryGetObjectField(TEXT("opening"),OpeningData) || !Trial.Restore(*OpeningData,0.))) return false;
     const Object* DogData=nullptr;
     FCampDog Check;
     if (Candidate->HasField(TEXT("baxter")) &&
@@ -375,6 +379,7 @@ void ACampMode::Save(const FString& Reason)
     {
         Root->SetNumberField(TEXT("duet_seconds"),State->MusicTime());
         Root->SetObjectField(TEXT("baxter"),State->Dog.Snapshot(State->StageTime()));
+        if (State->Opening.Run) Root->SetObjectField(TEXT("opening"),State->Opening.Snapshot(State->StageTime()));
     }
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
@@ -394,6 +399,7 @@ void ACampMode::StartPlay()
     if (auto* State=GetGameState<ACampState>())
     {
         State->Field=Store.Layout;
+        if (bReady) StartOpening(*State);
         const Object* DogData=nullptr;
         if (bReady && Root->TryGetObjectField(TEXT("baxter"),DogData))
             State->Dog.Restore(*DogData,State->StageTime());

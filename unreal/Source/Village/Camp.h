@@ -11,6 +11,7 @@
 #include "CampConcert.h"
 #include "Gather.h"
 #include "CampDog.h"
+#include "CampOpening.h"
 #include "Camp.generated.h"
 
 UCLASS()
@@ -42,6 +43,12 @@ public:
     bool bHasTime=false;
     UPROPERTY(Replicated) double DuetEpoch=0;
     FCampConcert Concert;
+    UPROPERTY(Replicated) FCampOpening Opening;
+    TSharedPtr<FCampChapter> Chapter;
+    bool bTriedChapter=false;
+    int32 SkippedMissingRun=0;
+    void SetNight(float Amount);
+    bool ShowOpening(float Dt);
     UPROPERTY(Replicated) FCampDog Dog;
     TSharedPtr<FCampDogView> Baxter;
     FClearing Field;
@@ -71,6 +78,7 @@ private:
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
+    void DrawOpening(double Seconds);
     void DrawGather(const ACampState& State,const class ACamper& Local);
     void DrawWardrobe(const class ACamper& Local);
     void ShowPanel(bool bTitle);
@@ -79,6 +87,7 @@ private:
     FReply OpenLocal(bool bHost,int32 Seat);
     FReply ReturnHome();
     FReply Resume();
+    FReply StoryControl(bool Replay);
     FReply Quit();
 };
 
@@ -121,6 +130,17 @@ private:
     void TrackPeers();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Legwear;
+    bool InOpening() const;
+    void JumpPress();
+    void SkipOpening();
+    void ReplayOpening();
+    UFUNCTION(Server,Reliable) void ServerOpening(int32 Run,bool Replay);
+#if !UE_BUILD_SHIPPING
+    void OpeningProof(float Dt);
+    int32 IntroStep=0;
+    double IntroClock=0;
+    bool SawCostume=false;
+#endif
     void GatherPress();
     void GatherTick(float Dt);
     UFUNCTION(Server,Reliable) void ServerPet();
@@ -192,6 +212,7 @@ private:
     void EndRun(); void Forward(float Value);
     void Right(float Value);
     friend class ACampHUD;
+    friend class ACampState;
 };
 UCLASS()
 class ACampMode : public AGameModeBase
@@ -213,7 +234,11 @@ public:
     void RecordLook(ACamper* Pawn);
     void Pet(ACamper* Pawn);
     void RecordAction(ACamper* Pawn,const FString& Verb);
+    void OpeningAction(ACamper* Pawn,int32 Run,bool Replay);
+    void AdvanceOpening(ACampState& State);
 private:
+    void StartOpening(ACampState& State);
+    bool bAllowOpening=false;
     FGatherStore Store;
     TMap<int32,double> ReadyAt;
     FTimerHandle RegrowTimer;

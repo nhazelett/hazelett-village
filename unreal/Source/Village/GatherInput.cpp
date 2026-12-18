@@ -9,7 +9,7 @@ void ACamper::GatherPress()
 {
     auto* PC=Cast<APlayerController>(GetController());
     auto* GS=GetWorld()->GetGameState<ACampState>();
-    if (!Locked.IsEmpty() || !PC || FitView || PC->bShowMouseCursor || !GS)
+    if (InOpening() || !Locked.IsEmpty() || !PC || FitView || PC->bShowMouseCursor || !GS)
     {
         Locked.Reset();
         return;
@@ -74,6 +74,7 @@ void ACamper::GatherTick(float Dt)
 }
 void ACamper::ServerGather_Implementation(const FString& Id)
 {
+    if (InOpening()) return;
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->Gather(this,Id);
 }
 void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
