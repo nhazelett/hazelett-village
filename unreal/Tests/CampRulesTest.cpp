@@ -41,6 +41,22 @@ int main()
         }
         assert(Id==Body);
     }
+    Selection Pending;
+    Pending.Offer(7);
+    assert(Pending.Take(1,1.0)==7);
+    Pending.Offer(9);
+    assert(Pending.Take(7,1.04)==0);
+    Pending.Offer(11);
+    Pending.Offer(255);
+    assert(Pending.Take(7,1.18)==0);
+    assert(Pending.Take(7,1.23)==11);
+    assert(Pending.Take(11,1.5)==0);
+    Pending.Offer(13);
+    Pending.Offer(11);
+    assert(!Pending.Take(11,1.6));
+    Pending.Offer(14);
+    assert(Pending.Take(11,1.61)==14);
+    std::puts("PASS rapid wardrobe keys, cancellation and host pacing");
     std::puts("PASS ten pairs on both bodies, stable IDs, pocket and wraparound");
     assert(Ground(0)==Gait::Rest && Ground(156)==Gait::Walk);
     assert(Ground(380)==Gait::Jog && Ground(660)==Gait::Sprint);

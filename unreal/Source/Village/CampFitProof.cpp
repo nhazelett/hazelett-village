@@ -82,9 +82,22 @@ void ACamper::ReviewFit()
     if (!ACampMode::TestWorld(Run)) return;
     auto* Arm=FindComponentByClass<USpringArmComponent>();
     const bool Film=FParse::Param(FCommandLine::Get(),TEXT("FitFilm"));
+    // Do not advance the pose clock while an outfit is still streaming.
+    // In particular, the motion trace must begin on the new rig at frame 0.
+    if (PendingOutfit) return;
+    if (ReviewFrame==80)
+    {
+        int32 First=0;
+        if (FParse::Value(FCommandLine::Get(),TEXT("FitMotion="),First) &&
+            CampWardrobe::Valid(First) && LookId!=First)
+        {
+            ServerWear(uint8(First));
+            if (PendingOutfit || LookId!=First) return;
+        }
+    }
     const int32 Step=ReviewFrame++ - 80;
     if (Step<0) return;
-    if (!GetMesh()->GetSkeletalMeshAsset() || !Arm)
+    if (Wearing!=LookId || !GetMesh()->GetSkeletalMeshAsset() || !Arm)
     {
         UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL missing wardrobe assets"));
         ReviewFrame=-1;
@@ -147,7 +160,6 @@ void ACamper::ReviewFit()
         // actual movement input and the same character movement used in play.
         if (Step==0)
         {
-            if (LookId!=MotionLook) ServerWear(uint8(MotionLook));
             SetActorLocationAndRotation(FVector(-1050,345,92.15),FRotator::ZeroRotator,
                 false,nullptr,ETeleportType::TeleportPhysics);
             GetCharacterMovement()->MaxWalkSpeed=156;

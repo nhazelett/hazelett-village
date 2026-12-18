@@ -47,6 +47,24 @@ namespace CampWardrobe
         const int Index=(Id-FirstFitting)/2;
         return Index<6 ? Index+2 : Index+3;
     }
+    // The host commits at most one change per interval. A quick succession
+    // of keys replaces the pending choice, including a return to the same set.
+    struct Selection
+    {
+        Look Target=0;
+        double Earliest=0;
+        void Offer(Look Id) { if (Valid(Id)) Target=Id; }
+        Look Take(Look Current,double Now)
+        {
+            if (Target==Current) Target=0;
+            if (!Target || Now<Earliest) return 0;
+            const Look Id=Target;
+            Target=0;
+            Earliest=Now+.22;
+            return Id;
+        }
+    };
+
     constexpr Look NextPair(Look Id, bool Reverse)
     {
         return ForPair(Id,1+(PairNumber(Id)-1+(Reverse ? SetCount-1 : 1))%SetCount);

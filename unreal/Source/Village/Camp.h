@@ -7,6 +7,7 @@
 #include "GameFramework/HUD.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
+#include "CampWardrobe.h"
 #include "Camp.generated.h"
 
 UCLASS()
@@ -79,7 +80,19 @@ private:
     UFUNCTION() void OnRep_Look();
     UFUNCTION(Server,Reliable) void ServerWear(uint8 Requested);
     void WardrobeInput(APlayerController* PC);
-    double NextWardrobeChange=0;
+    void CommitWardrobe();
+    void TickWardrobe();
+    void ApplyOutfit(const struct FCampOutfit* Outfit);
+    void RequestOutfit(uint8 Choice,bool bWarm);
+    void WarmWardrobe();
+    CampWardrobe::Selection WearQueue;
+    uint8 LastInputLook=0;
+    double InputExpires=0;
+    double NextWarm=0;
+    double PendingSince=0;
+    uint8 Wearing=0;
+    TSharedPtr<struct FCampOutfit> PendingOutfit;
+    TArray<TSharedPtr<struct FCampOutfit>> OutfitCache;
     int32 FitView=0;
     UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> FitLight;
     bool bFitLight=true;
