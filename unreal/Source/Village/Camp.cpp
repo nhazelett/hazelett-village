@@ -49,6 +49,8 @@ ACamper::ACamper()
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0,600,0);
     bUseControllerRotationYaw = false;
+    // Roster presence must survive crossing the normal spatial cull distance.
+    bAlwaysRelevant=true;
     auto* Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Orbit"));
     Arm->SetupAttachment(RootComponent);
     Arm->TargetArmLength = 435;
@@ -83,6 +85,7 @@ void ACamper::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACamper, Slot);
     DOREPLIFETIME(ACamper, LookId);
+    DOREPLIFETIME(ACamper, bInWood);
 }
 void ACamper::SetSlot(int32 InSlot, uint8 InitialLook)
 {
@@ -198,7 +201,8 @@ void ACamper::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     TickWardrobe();
     const bool Audience=IsLocallyControlled() && InOpening();
-    if (Audience) Locked.Reset();
+    if (IsLocallyControlled()) TrailTick(DeltaSeconds);
+    if (Audience || Crossing() || bInWood) Locked.Reset();
     else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
     VisitBaxter(DeltaSeconds);
@@ -207,13 +211,18 @@ void ACamper::Tick(float DeltaSeconds)
 #endif
     TrackPeers();
 #if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("TrailPeers")))
+    {
+        if (IsLocallyControlled() && Slot) TrailProof(DeltaSeconds);
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("IntroPeers")))
     {
         if (IsLocallyControlled() && Slot) OpeningProof(DeltaSeconds);
         return;
     }
 #endif
-    if (Audience) return;
+    if (Audience || Crossing()) return;
     if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && !PC->bShowMouseCursor && PC->WasInputKeyJustPressed(EKeys::V))
         InspectFit();
     WardrobeInput(Cast<APlayerController>(GetController()));
@@ -302,7 +311,7 @@ void ACamper::Tick(float DeltaSeconds)
 void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
-    Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::GatherPress);
+    Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::Interact);
     Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::GatherPress);
     Input->BindAxis("Forward",this,&ACamper::Forward);
     Input->BindAxis("Right",this,&ACamper::Right);
@@ -317,8 +326,8 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("Jump",IE_Pressed,this,&ACamper::JumpPress);
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
 }
-void ACamper::Forward(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V); }
-void ACamper::Right(float V) { AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V); }
+void ACamper::Forward(float V) { if (!Crossing()) AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V); }
+void ACamper::Right(float V) { if (!Crossing()) AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V); }
 void ACamper::BeginWalk() { if (InOpening()) return; bWalking=true; ChoosePace(); }
 void ACamper::EndWalk() { bWalking=false; ChoosePace(); }
 void ACamper::BeginRun() { if (InOpening()) return; bRunning=true; ChoosePace(); }
@@ -360,11 +369,16 @@ void ACampHUD::DrawHUD()
         DrawOpening(Stage->Chapter->Time);
         return;
     }
-    int Count=0;
+    const auto* Viewer=Cast<ACamper>(PlayerOwner->GetPawn());
+    if (!Viewer) return;
+    if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
+    int Count=0,Together=0;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {
         if (!It->Slot) continue;
         ++Count;
+        if (It->bInWood!=Viewer->bInWood) continue;
+        ++Together;
         FVector2D Where;
         if (It->GetController()!=PlayerOwner && It->GetPlayerState() && PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,112),Where))
         {
@@ -380,13 +394,14 @@ void ACampHUD::DrawHUD()
     }
     if (const ACamper* Local=Cast<ACamper>(PlayerOwner->GetPawn()))
     {
-        if (auto* GS=GetWorld()->GetGameState<ACampState>(); GS && !Local->FitView) DrawGather(*GS,*Local);
+        if (Stage && !Local->FitView && !Local->bInWood) DrawGather(*Stage,*Local);
+        if (!Local->FitView) DrawTrail(*Local,Together,Count);
         if (Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
         {
             DrawWardrobe(*Local);
         }
         const auto& Notices=Local->GetSession().Notices;
-        float Y=78.f;
+        float Y=Count>Together && !Local->bInWood ? 101.f : 78.f;
         for (const auto& Notice: Notices)
         {
             const float Alpha=FMath::Clamp(float((Notice.Until-FPlatformTime::Seconds())*2.),0.f,1.f);
@@ -400,7 +415,7 @@ void ACampHUD::DrawHUD()
         }
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,232,54);
-    DrawText(TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
+    DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
     DrawText(FString::Printf(TEXT("%s    %d / 8   |   V view   |   Esc menu"),
         GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count),FLinearColor::White,28,45);
 }
@@ -448,6 +463,7 @@ void ACampState::Tick(float Dt)
     Super::Tick(Dt);
     TickClearing(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->AdvanceOpening(*this);
+    UpdateTrail(Dt);
     if (!ShowOpening(Dt))
     {
         Concert.Update(*this,Dt);
@@ -473,6 +489,7 @@ void ACampState::BeginPlay()
     // GameState derives from AInfo, which is hidden in game by default.
     SetActorHiddenInGame(false);
     Plant();
+    PlantTrail();
     if (HasAuthority()) Refresh();
     else ReceiveHarvest();
     Concert.Begin(*this);

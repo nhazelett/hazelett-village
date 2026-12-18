@@ -2,6 +2,7 @@
 #include "CampJournal.h"
 #include "CampWardrobe.h"
 #include "CampRules.h"
+#include "TrailRules.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/PlayerStart.h"
@@ -37,16 +38,22 @@ FString Encode(const Object& Doc)
     auto Writer = TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
     return FJsonSerializer::Serialize(Doc.ToSharedRef(), Writer) ? Text : FString();
 }
-bool Pose(const Object& Row,FVector& P,double& Yaw)
+bool Pose(const Object& Row,FVector& P,double& Yaw,bool& Wood)
 {
     const TArray<TSharedPtr<FJsonValue>>* V=nullptr;
     if (!Row.IsValid() || !Row->TryGetArrayField(TEXT("position"),V) || V->Num()!=3 ||
         !Row->TryGetNumberField(TEXT("yaw"),Yaw) || !FMath::IsFinite(Yaw)) return false;
     double X,Y,Z;
     if (!(*V)[0]->TryGetNumber(X) || !(*V)[1]->TryGetNumber(Y) || !(*V)[2]->TryGetNumber(Z)) return false;
-    auto Converted=CampRules::ToEngine({X,Y,Z});
+    FString Area=TEXT("village");
+    if (Row->HasField(TEXT("area")) && (!Row->TryGetStringField(TEXT("area"),Area) ||
+        (Area!=TEXT("village") && Area!=TEXT("whisperwood")))) return false;
+    Wood=Area==TEXT("whisperwood");
+    const auto Saved=CampRules::ToEngine({X,Y,Z});
+    if (!TrailRules::Safe(Saved,Wood)) return false;
+    const auto Converted=TrailRules::World(Saved,Wood);
     P=FVector(Converted.X,Converted.Y,Converted.Z);
-    return !P.ContainsNaN() && FMath::Abs(P.X)<2900 && FMath::Abs(P.Y)<2900 && P.Z>=88 && P.Z<450;
+    return !P.ContainsNaN();
 }
 }
 bool ACampMode::TestWorld(FString& Id)
@@ -86,10 +93,11 @@ bool ACampMode::Load(const FString& Path)
         int32 Slot=0;
         FVector P;
         double Yaw;
+        bool Wood=false;
         FString Name;
         if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
-            !Pose(*Row,P,Yaw)) return false;
+            !Pose(*Row,P,Yaw,Wood)) return false;
     }
     const Object* OpeningData=nullptr;
     FCampOpening Trial;
@@ -290,14 +298,20 @@ void ACampMode::RestartPlayer(AController* PC)
     P.Z=93;
     double Yaw=FMath::DegreesToRadians(Angle);
     const Object* Old=nullptr;
-    if (Players->TryGetObjectField(Key(Slot),Old)) Pose(*Old,P,Yaw);
+    bool Wood=false;
+    if (Players->TryGetObjectField(Key(Slot),Old)) Pose(*Old,P,Yaw,Wood);
     RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
+        Pawn->bInWood=Wood;
         Pawn->SetSlot(Slot,ReadLook(Old,Slot));
         // The world-start notification travels on the game-state channel.
         // A seated guest needs that initial snapshot even in an idle camp.
-        if (auto* State=GetGameState<ACampState>()) State->ForceNetUpdate();
+        if (auto* State=GetGameState<ACampState>())
+        {
+            if (Wood && State->Opening.Active()) State->Opening.Left|=FCampOpening::Bit(Slot);
+            State->ForceNetUpdate();
+        }
         PC->SetControlRotation(FRotator(-9,Pawn->GetActorRotation().Yaw,0));
         Capture(PC,Slot);
         Event(TEXT("player_joined"),Slot);
@@ -308,19 +322,22 @@ void ACampMode::Capture(AController* PC,int32 Slot)
 {
     if (!IsValid(PC) || !IsValid(PC->GetPawn()) || !PC->GetPlayerState<APlayerState>()) return;
     const FVector P=PC->GetPawn()->GetActorLocation();
-    if (P.ContainsNaN() || P.Z<88 || P.Z>=450 || FMath::Abs(P.X)>=2900 || FMath::Abs(P.Y)>=2900) return;
+    const auto* Pawn=Cast<ACamper>(PC->GetPawn());
+    if (!Pawn || Pawn->Slot!=Slot) return;
+    const auto Local=TrailRules::Local({P.X,P.Y,P.Z},Pawn->bInWood);
+    if (!TrailRules::Safe(Local,Pawn->bInWood)) return;
     const Object* Previous=nullptr;
     Object Row=Players->TryGetObjectField(Key(Slot),Previous) ? *Previous : MakeShared<FJsonObject>();
     Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
     Row->SetNumberField(TEXT("slot"),Slot);
     Row->SetStringField(TEXT("color"),CampRules::Colors[Slot-1]);
     TArray<TSharedPtr<FJsonValue>> A;
-    auto Converted=CampRules::ToSave({P.X,P.Y,P.Z});
+    Row->SetStringField(TEXT("area"),Pawn->bInWood?TEXT("whisperwood"):TEXT("village"));
+    auto Converted=CampRules::ToSave(Local);
     for (double C : {Converted.X,Converted.Y,Converted.Z}) A.Add(MakeShared<FJsonValueNumber>(C));
     Row->SetArrayField(TEXT("position"),A);
     Row->SetNumberField(TEXT("yaw"),-FMath::DegreesToRadians(PC->GetPawn()->GetActorRotation().Yaw));
-    if (const auto* Pawn=Cast<ACamper>(PC->GetPawn()))
-        Row->SetObjectField(TEXT("look"),WriteLook(Pawn->LookId));
+    Row->SetObjectField(TEXT("look"),WriteLook(Pawn->LookId));
     Players->SetObjectField(Key(Slot),Row);
 }
 void ACampMode::RecordAction(ACamper* Pawn,const FString& Verb)
@@ -355,6 +372,15 @@ void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const
     else if (Slot && Players->TryGetObjectField(Key(Slot),Player))
     {
         Row->SetArrayField(TEXT("pos"),(*Player)->GetArrayField(TEXT("position")));
+        FString Area;
+        if ((*Player)->TryGetStringField(TEXT("area"),Area)) Details->SetStringField(TEXT("area"),Area);
+        if (Verb==TEXT("area_entered") || Verb==TEXT("area_left"))
+        {
+            Row->SetStringField(TEXT("target"),TEXT("whisperwood"));
+            Details->SetStringField(TEXT("via"),TEXT("wren_trail"));
+            Details->SetStringField(TEXT("from"),Verb==TEXT("area_entered") ? TEXT("village") : TEXT("whisperwood"));
+            Details->SetStringField(TEXT("to"),Area);
+        }
         for (const TCHAR* K : {TEXT("slot"),TEXT("name"),TEXT("color")}) Details->SetField(K,(*Player)->Values[K]);
         const Object* Look=nullptr;
         Details->SetObjectField(TEXT("look"),(*Player)->TryGetObjectField(TEXT("look"),Look)

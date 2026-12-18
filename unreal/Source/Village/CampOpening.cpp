@@ -59,6 +59,9 @@ void ACampMode::StartOpening(ACampState& State)
         Opening.Epoch=State.StageTime()+.5;
         Event(TEXT("opening_started"));
     }
+    for (const auto& Pair:Slots)
+        if (const auto* Other=Cast<ACamper>(Pair.Key->GetPawn()); Other && Other->bInWood)
+            Opening.Left|=FCampOpening::Bit(Pair.Value);
     CAMP_LOG(Display,TEXT("OPENING captions rows=%d invalid=%d"),Opening.Words.Num(),Opening.BadLine);
     CAMP_LOG(Display,TEXT("OPENING start run=%d at=%.4f left=%u finished=%d"),
         Opening.Run,Opening.At(State.StageTime()),Opening.Left,int(Opening.Finished));
@@ -94,9 +97,14 @@ void ACampMode::OpeningAction(ACamper* Pawn,int32 Run,bool Replay)
         Replay,Pawn->IsLocallyControlled())) return;
     if (Replay)
     {
+        if (Pawn->bInWood || Pawn->Crossing()) return;
         Opening=FCampOpening();
         Opening.ReadLines();
         Opening.Run=Run+1;
+        // A village replay must never take control of an explorer's camera.
+        for (const auto& Pair:Slots)
+            if (const auto* Other=Cast<ACamper>(Pair.Key->GetPawn()); Other && (Other->bInWood || Other->Crossing()))
+                Opening.Left|=FCampOpening::Bit(Pair.Value);
         Opening.Epoch=State->StageTime()+.5;
         Event(TEXT("opening_replayed"),Pawn->Slot);
     }
@@ -114,12 +122,12 @@ void ACampMode::OpeningAction(ACamper* Pawn,int32 Run,bool Replay)
 bool ACamper::InOpening() const
 {
     auto* State=GetWorld()->GetGameState<ACampState>();
-    return State && State->Opening.Watching(Slot);
+    return !bInWood && State && State->Opening.Watching(Slot);
 }
 
 void ACamper::JumpPress()
 {
-    if (!InOpening()) Jump();
+    if (!InOpening() && !Crossing()) Jump();
 }
 
 void ACamper::SkipOpening()
@@ -130,7 +138,7 @@ void ACamper::SkipOpening()
 void ACamper::ReplayOpening()
 {
     auto* State=GetWorld()->GetGameState<ACampState>();
-    if (State && HasAuthority() && !FitView && State->Opening.Finished)
+    if (State && HasAuthority() && !FitView && !bInWood && !Crossing() && State->Opening.Finished)
         ServerOpening(State->Opening.Run,true);
 }
 
@@ -145,7 +153,7 @@ bool ACampState::ShowOpening(float Dt)
     auto* PC=GetWorld()->GetFirstPlayerController();
     if (!PC || !PC->IsLocalController()) return false;
     auto* Local=Cast<ACamper>(PC->GetPawn());
-    if (Local && Opening.Watching(Local->Slot) && (HasAuthority() || bHasTime))
+    if (Local && Local->InOpening() && (HasAuthority() || bHasTime))
     {
         if (!bTriedChapter)
         {

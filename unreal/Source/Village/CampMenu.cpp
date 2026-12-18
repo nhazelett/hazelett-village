@@ -216,12 +216,13 @@ void ACampHUD::ShowPanel(bool bTitle)
         else
         {
             Text(TEXT("WASD   Move      Ctrl   Walk      Shift   Run"),10,Gold);
-            Text(TEXT("Space   Jump      E or click   Gather or pet"),10,Gold);
+            Text(Local && Local->bInWood ? TEXT("E   Return at the lantern by the stone gate") : TEXT("Space   Jump      E or click   Gather or pet"),10,Gold);
+            if (Local && !Local->bInWood) Text(TEXT("Whisperwood   Follow the wagon road to Wren's sign"),10,Cream);
         }
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
         if (Watching) Button(TEXT("Skip for me"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,false));
-        else if (State && State->Opening.Finished && Local && !Local->FitView && GetNetMode()!=NM_Client)
-            Button(TEXT("Replay opening for everyone"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,true));
+        else if (State && State->Opening.Finished && Local && !Local->FitView && !Local->bInWood && !Local->Crossing() && GetNetMode()!=NM_Client)
+            Button(TEXT("Replay opening in the village"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,true));
         Button(GetNetMode()==NM_Client?TEXT("Leave for main menu"):TEXT("Save & return to menu"),
             FOnClicked::CreateUObject(this,&ACampHUD::ReturnHome));
         if (GetNetMode()!=NM_Client) Text(TEXT("Leaving closes camp for everyone."),11,Cream);
