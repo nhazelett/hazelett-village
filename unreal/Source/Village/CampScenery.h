@@ -22,5 +22,6 @@ namespace CampScenery
         const TCHAR* Color,FRotator Angle=FRotator::ZeroRotator,bool Shadow=true);
     UStaticMeshComponent* Block(AActor& Owner,FName Name,const TCHAR* Type,FVector P,FVector Scale);
     UAudioComponent* Loop(AActor& Owner,const FString& Sound,FVector P,float Gain,float Inner,float Outer);
+    void Step(AActor& Owner,FVector P,float Speed,int32 Number,bool Landing);
     void Play(AActor& Owner,const FString& Sound,FVector P,float Gain=1,float Speed=1);
 }

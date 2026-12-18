@@ -3,6 +3,8 @@
 #include "CampFitting.h"
 #include "CampWardrobe.h"
 #include "CampRules.h"
+#include "CampScenery.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimationPoseData.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimSequence.h"
@@ -72,15 +74,26 @@ struct FCampPose final : FAnimInstanceProxy
     UAnimSequence* Sequence = nullptr;
     Gait State = Gait::Rest;
     float Frame = 0;
+    Gait PreviousState = Gait::Rest;
     float LastFrame = 0;
     float Blend = 1;
     float Blink = 0;
     float BlendRate = 9;
+    CampFitting::FSole Feet[2];
+    FTransform World=FTransform::Identity;
+    float Transition=0, Elapsed=0;
+    int32 Footfall=0;
+    bool LeftFoot=false, Touchdown=false;
+    float SinceStep=1;
     bool Airborne = false;
     bool PortraitRig = false;
 
     void Advance(float Dt, float Speed, float Vertical, bool Falling)
     {
+        Elapsed=Dt;
+        Transition=FMath::Max(0.f,Transition-Dt);
+        const float Before=Frame;
+        const Gait StartedIn=State;
         const bool Jumping = State == Gait::Jump || State == Gait::RunningJump;
         Gait Next = Ground(Speed);
         if (Falling)
@@ -95,10 +108,14 @@ struct FCampPose final : FAnimInstanceProxy
             const float Phase = Old.Speed ? (Frame-Old.First-MidStance(State))/Old.Frames : 0;
             // When stopping sharply, a one-tick intermediate gait must not
             // replace the dominant pose before the previous blend finishes.
-            if (Landing) LastFrame = Old.First+43.f;
-            else if (Blend>=.5f || Falling) LastFrame = Frame;
+            if (Landing || Blend>=.5f || Falling)
+            {
+                PreviousState=State;
+                LastFrame=Landing ? Old.First+43.f : Frame;
+            }
             Blend = 0;
-            BlendRate = Landing ? 19.f : Falling ? 14.f : 10.f;
+            BlendRate = Landing ? 14.f : Falling ? 12.f : Next==Gait::Rest ? 5.1f : 7.5f;
+            Transition=.235f;
             State = Next;
             Frame = float(Current.First);
             if (Current.Speed)
@@ -121,7 +138,46 @@ struct FCampPose final : FAnimInstanceProxy
             const float Rate = Range.Speed ? FMath::Clamp(Speed/Range.Speed,.25f,1.45f) : 1.f;
             Frame = Range.First + FMath::Fmod(Frame-Range.First+60*Dt*Rate,float(Range.Frames));
         }
+        // Keep both clips moving through the crossfade. For two moving
+        // gaits line up the stance feet even when the loops differ in length.
+        if (Blend<1.f)
+        {
+            const auto Outgoing=Clip(PreviousState,PortraitRig);
+            if (PreviousState==Gait::Jump || PreviousState==Gait::RunningJump)
+                LastFrame=FMath::Min(LastFrame+60*Dt,float(Outgoing.First+Outgoing.Frames));
+            else if (Outgoing.Speed && Range.Speed)
+            {
+                const float Phase=(Frame-Range.First-MidStance(State))/Range.Frames;
+                const float Offset=MidStance(PreviousState)+Phase*Outgoing.Frames;
+                LastFrame=Outgoing.First+FMath::Fmod(Offset+Outgoing.Frames,float(Outgoing.Frames));
+            }
+            else
+            {
+                const float Rate=Outgoing.Speed ? FMath::Clamp(Speed/Outgoing.Speed,.16f,1.25f) : 1.f;
+                LastFrame=Outgoing.First+FMath::Fmod(LastFrame-Outgoing.First+60*Dt*Rate,float(Outgoing.Frames));
+            }
+        }
         Blend = FMath::Min(1.f,Blend+Dt*BlendRate);
+        // The two heel strikes were measured on the skinned soles. Only
+        // notify across an actual interval, never across a clip change.
+        SinceStep+=Dt;
+        const bool Landed=Airborne && !Falling;
+        if (Landed || (!Falling && Range.Speed>0 && Speed>58 && State==StartedIn && SinceStep>.135f))
+        {
+            const auto Passed=[&](float At)
+            {
+                At+=Range.First;
+                return Before>Frame ? (Before<At || Frame>=At) : (Before<At && Frame>=At);
+            };
+            const bool Left=Passed(State==Gait::Walk ? 30.f : State==Gait::Jog ? 29.f : 9.f);
+            if (Landed || Left || Passed(HeelStrike(State)))
+            {
+                SinceStep=0;
+                ++Footfall;
+                Touchdown=Landed;
+                LeftFoot=Left;
+            }
+        }
         Airborne = Falling;
     }
 
@@ -133,6 +189,7 @@ struct FCampPose final : FAnimInstanceProxy
         PortraitRig = Anim->bPortraitRig;
         if (const auto* Owner = Cast<ACamper>(Instance->GetOwningActor()))
         {
+            World=Owner->GetMesh()->GetComponentTransform();
             Work=Owner->WorkPose;
             StrokeTime=Owner->StrokeTime;
             StrokeWeight=Owner->StrokeAlpha;
@@ -160,6 +217,10 @@ struct FCampPose final : FAnimInstanceProxy
             FAnimationRuntime::BlendTwoPosesTogetherInPlace(Current,From,Blend*Blend*(3-2*Blend));
         }
         Labor(Output.Pose);
+        const bool Moving=Clip(State,PortraitRig).Speed>0;
+        const bool Grounded=!Airborne && StrokeWeight==0;
+        CampFitting::KeepContact(Output.Pose,PortraitRig,Feet,World,Elapsed,
+            Grounded && Transition>0,Grounded && Moving);
         CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f || StrokeWeight>0.f);
         SeatHandle(Output.Pose);
         // The four eyelid bones are children of Head. Each bind offset is
@@ -189,6 +250,16 @@ void UCampAnimation::NativePostEvaluateAnimation()
     // The world can already be on the next tick when the worker finishes.
     // Always move the implement with the pose that actually reached the mesh.
     const auto& Proxy=GetProxyOnGameThread<FCampPose>();
+    if (Proxy.Footfall!=LastStep)
+    {
+        LastStep=Proxy.Footfall;
+        auto* Visual=GetSkelMeshComponent();
+        if (auto* Player=Cast<ACamper>(GetOwningActor()); Player && Visual)
+        {
+            const FVector Contact=Visual->GetSocketLocation(Proxy.LeftFoot ? TEXT("FootL") : TEXT("FootR"));
+            CampScenery::Step(*Player,Contact,float(Player->GetVelocity().Size2D()),LastStep,Proxy.Touchdown);
+        }
+    }
     if (Proxy.Work && Proxy.StrokeWeight>0)
         if (auto* Camper=Cast<ACamper>(GetOwningActor()))
             Camper->ToolFrame(*Proxy.Work,Proxy.Handle,Proxy.StrokeWeight);

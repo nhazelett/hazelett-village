@@ -9,7 +9,7 @@ Build the VillageEditor Win64 Development target with Unreal Engine 5.9 and the 
 Enter an optional local name (up to 16 letters, numbers, hyphens or underscores). Host camp starts the world. Open a second copy and select Join on this PC. Use a distinct name for each guest to reclaim a free saved seat. Blank names use the next available slot and its existing label. Names are for local play only. Press Esc to resume or leave. The host saves on return to the menu and guests see a closure notice.
 
 - Open Play-2-Local.cmd or Play-4-Local.cmd to start a loopback host and guests. Each process has its own window and log. Close guests before closing the host. Join-Local.cmd requests slot 3 on a running local host and adds a separate guest log to that session. Each remaining player sees a five-second notice when a peer leaves or returns.
-- Use WASD to walk, Shift to run, Space to jump, the mouse to orbit, V to inspect clothing and Esc for the menu.
+- Use WASD to jog, hold left Ctrl to walk, Shift to run, Space to jump, the mouse to orbit, V to inspect clothing and Esc for the menu.
 - At a nearby pine, boulder or loose resource, press E or left click to gather. Movement, jumping or another press cancels the next swing. Wood and stone go to the shared camp pile. A stump or broken boulder recovers after 20 minutes of active world time, loose resources after 10 minutes. The host waits for players to move clear before replacing a site.
 - With the private character pack, press Tab or Shift+Tab to cycle through the installed looks. P switches characters. H removes or returns the folded red handkerchief on Riverstone.
 - V opens and closes the wardrobe. Use the left and right arrows or press a number from 1 to 9, with 0 for the tenth look. Move the mouse to orbit and scroll to see the full figure, collar, waist, knees and boots. Press L to turn the wardrobe light off or on.
@@ -56,6 +56,12 @@ The host's wardrobe choices and save format are unchanged. In the local wardrobe
 For lighting comparisons, add `-FitAmbient` to a Development review to start with the wardrobe light off. A private `-FitStudy` mesh can bring its own animation when the original follower joints match by name, parent and reference pose. The arm joints use the forearm pivot to maintain wrist attachment between clips. A two-panel study with the Drape000 to Drape215 joint layout also checks the moving hem against both legs.
 
 Use `-FitClearance` with `-FitMotion=ID` and an unused test ID to export the 218 evaluated frames to `Saved/Tests/<id>/layers.bin`. It refuses to replace an existing first frame. Each block begins with a 32-bit 0x48464d31 tag and frame index, then byte-sized choice and layer count. Each layer writes a signed 32-bit joint count, a serialized FString per joint on the first frame only, a component-to-world transform and the current reference-to-local matrices. Each matrix stores four rows of three 32-bit floats in Unreal units. Use the active joints on each layer when checking a fit. The trace stays local.
+
+## Walking and running
+
+Hold left Ctrl to walk, release it to jog or hold Shift to run. The host controls speed, records jump actions and saves the landing location. Returning players start at the normal pace. Test with `python -B Tools/test_stride.py 4` and then 8 in a Development build. A guest crosses the clearing, changes pace twice, jumps and stops. Each process checks that it sees the expected movement and the host position after a reload. The test also checks the event sequence.
+
+The private Firelight/Stride set supplies knee and upper leg weights for the separate trousers. Older packs can still use Settlers. The layers ease into each gait at the same foot phase, with a short correction to the planted shoe during speed changes. Footfalls use the local surface. In a fixed 30 Hz review, `-FitTrace` and `-FitClearance` sample the final pose and world transform together. For an audio and video traversal test add `-FitFilm -StrideDir=<empty-frames-folder> -UseFixedTimeStep -FPS=30 -DeterministicAudio` to the isolated motion test. This produces 218 frames and Stride.wav. Check tool grips with `python -B Tools/test_gather.py 4 --frames <empty-frames-folder> --model portrait_07` and repeat with village_09 and a fresh folder.
 
 ## Unreal network verification
 
