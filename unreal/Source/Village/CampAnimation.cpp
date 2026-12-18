@@ -28,7 +28,9 @@ struct FCampPose final : FAnimInstanceProxy
     void SeatHandle(const FCompactPose& Pose)
     {
         if (!Work || StrokeWeight<=0.f) return;
-        Handle=Work->At(Work->Find(TEXT("Instrument")),StrokeTime);
+        const int32 Instrument=Work->Find(TEXT("Instrument"));
+        if (Instrument==INDEX_NONE) return;
+        Handle=Work->At(Instrument,StrokeTime);
         if (StrokeWeight<.55f) return;
         const auto& Bones=Pose.GetBoneContainer();
         const FCompactPoseBoneIndex Root(0);

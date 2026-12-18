@@ -14,6 +14,11 @@ void ACamper::GatherPress()
         Locked.Reset();
         return;
     }
+    if (GS->Baxter && GS->Dog.CanPet(GS->StageTime(),GetActorLocation()))
+    {
+        ServerPet();
+        return;
+    }
     const int I=GS->Field.Nearest(GetActorLocation());
     if (I!=INDEX_NONE)
     {
@@ -83,6 +88,15 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     DrawRect(Gold,X,16,3,60);
     DrawText(F.Areas[Cell],Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
     DrawText(FString::Printf(TEXT("Wood   %d      Stone   %d"),F.Wood,F.Stone),FLinearColor::White,X+15,46,GEngine->GetSmallFont(),1.13f);
+    if (State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation()))
+    {
+        const FString Pet=Local.GetVelocity().Size2D()>20. ? TEXT("Stop to pet Baxter") : TEXT("E   Pet Baxter");
+        float TW,TH;
+        GetTextSize(Pet,TW,TH,GEngine->GetSmallFont(),1.12f);
+        DrawRect(Ink,(W-TW)/2-18,H-64,TW+36,TH+16);
+        DrawText(Pet,Gold,(W-TW)/2,H-56,GEngine->GetSmallFont(),1.12f);
+        return;
+    }
     const int Index=Local.Locked.IsEmpty()?F.Nearest(Local.GetActorLocation()):F.Find(Local.Locked);
     const FGatherSite* S=Index>=0?&F.Sites[Index]:nullptr;
     if (!S || S->Damage<0) return;

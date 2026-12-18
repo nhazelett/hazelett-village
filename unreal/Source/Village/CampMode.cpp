@@ -91,6 +91,10 @@ bool ACampMode::Load(const FString& Path)
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
             !Pose(*Row,P,Yaw)) return false;
     }
+    const Object* DogData=nullptr;
+    FCampDog Check;
+    if (Candidate->HasField(TEXT("baxter")) &&
+        (!Candidate->TryGetObjectField(TEXT("baxter"),DogData) || !Check.Restore(*DogData,0.))) return false;
     const Object* Gathering=nullptr;
     if ((Version==3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
@@ -368,7 +372,10 @@ void ACampMode::Save(const FString& Reason)
     if (!bReady) return;
     for (const auto& Pair:Slots) Capture(Pair.Key,Pair.Value);
     if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->HasBegunPlay())
+    {
         Root->SetNumberField(TEXT("duet_seconds"),State->MusicTime());
+        Root->SetObjectField(TEXT("baxter"),State->Dog.Snapshot(State->StageTime()));
+    }
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
     const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
@@ -387,6 +394,9 @@ void ACampMode::StartPlay()
     if (auto* State=GetGameState<ACampState>())
     {
         State->Field=Store.Layout;
+        const Object* DogData=nullptr;
+        if (bReady && Root->TryGetObjectField(TEXT("baxter"),DogData))
+            State->Dog.Restore(*DogData,State->StageTime());
         double At=CampRules::FirstPhrase;
         if (bReady) Root->TryGetNumberField(TEXT("duet_seconds"),At);
         State->DuetEpoch=State->GetServerWorldTimeSeconds()-CampRules::SavedPhrase(At);
