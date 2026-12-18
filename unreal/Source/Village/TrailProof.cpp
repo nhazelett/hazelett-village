@@ -22,6 +22,12 @@ void ACamper::TrailProof(float Dt)
     auto* PC=Cast<APlayerController>(GetController());
     if (!State || !PC || !ACampMode::TestWorld(Id)) return;
     const auto Dir=FPaths::ProjectSavedDir()/TEXT("Tests")/Id;
+    int32 Shot=0;
+    if (HasAuthority() && Slot==1 && FParse::Value(FCommandLine::Get(),TEXT("SwordStudy="),Shot) && Shot>0)
+    {
+        SwordStudy(*State,*PC,Dir,Shot);
+        return;
+    }
     if (HasAuthority() && Slot==1 && FParse::Param(FCommandLine::Get(),TEXT("TrailReview")))
     {
         TrailReview(*State,*PC,Dir);
@@ -122,6 +128,9 @@ void ACamper::TrailProof(float Dt)
         const auto& B=State->Pack[1];
         for (TActorIterator<ACamper> It(GetWorld());It;++It)
         {
+            if (It->Slot && FParse::Param(FCommandLine::Get(),TEXT("BladeFlow")))
+                UE_LOG(LogTemp,Display,TEXT("BLADE_OBSERVE %d %d %d %.5f %.1f"),
+                    Slot,It->Slot,int(It->Blade.Action),It->Blade.Start,It->Blade.Energy);
             auto* Sword=It->BladeMesh.Get();
             auto* Shield=It->ShieldMesh.Get();
             if (!It->bInWood || !Sword || !Shield || !Sword->IsVisible() ||
@@ -142,6 +151,8 @@ void ACamper::BattleProof(const FString& Op)
     if (Op==TEXT("parrygold")) ProofReaction=1;
     if (Op==TEXT("dodgered")) ProofReaction=2;
     if (Op==TEXT("tap")) { AttackPress(); AttackRelease(); }
+    if (Op==TEXT("cutguard")) { AttackPress(); AttackRelease(); RaiseShield(); LowerShield(); }
+    if (Op==TEXT("cutroll")) { AttackPress(); AttackRelease(); BeginRun(); EndRun(); }
     if (Op==TEXT("press")) AttackPress();
     if (Op==TEXT("release")) AttackRelease();
     if (Op==TEXT("guard")) RaiseShield();

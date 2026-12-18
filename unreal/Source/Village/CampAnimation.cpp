@@ -200,7 +200,33 @@ struct FCampPose final : FAnimInstanceProxy
                 const double Now=Stage->StageTime();
                 Battle.Move=Owner->Blade.Action;
                 Battle.Down=Owner->Blade.Down();
+                Battle.Now=Now;
+                Battle.World=World;
+                Battle.Start=Owner->Blade.Start;
+                Battle.Travel=Owner->Blade.Travel;
+                Battle.Speed=float(Owner->GetVelocity().Size2D());
                 Battle.Time=float(FMath::Max(0.,Now-Owner->Blade.Start));
+                Battle.Charging=Owner->Blade.Charge<0?0.f:float(FMath::Clamp((Now-Owner->Blade.Charge)/BladeRules::Hold,0.,1.));
+                Battle.GuardAge=float(FMath::Max(0.,Now-Owner->Blade.ParryStart));
+                Battle.CatchAge=float(FMath::Max(0.,Now-Owner->CatchAt));
+                Battle.Reaction=Owner->CatchKind;
+                // Pin only the attacking pose on a confirmed contact. The shared
+                // clock, player input and the other seven actors keep running.
+                const double SinceHit=Now-Owner->ContactAt;
+                if (Owner->ContactMove==Battle.Move && BladeRules::Swing(Battle.Move) &&
+                    Owner->ContactAt>=Battle.Start && SinceHit>=0. && SinceHit<.245)
+                {
+                    const auto& Cut=BladeRules::Moves[Battle.Move];
+                    double At=Cut.First;
+                    for (double Beat:{Cut.Second,Cut.Third})
+                        if (Beat>0. && FMath::Abs(Owner->ContactAt-Battle.Start-Beat)<
+                            FMath::Abs(Owner->ContactAt-Battle.Start-At)) At=Beat;
+                    const double Hold=BladeRules::ContactHold(Battle.Move);
+                    const double Lift=FMath::Min(Cut.Duration-At,Hold*2.1+.043);
+                    const double T=Battle.Time-At;
+                    if (Hold>0. && T>=0. && T<Lift)
+                        Battle.Time=float(At+T*FMath::SmoothStep(Hold,Lift,T));
+                }
                 Battle.Recoil=float(1.-FMath::SmoothStep(.02,.25,Now-Owner->Blade.Hurt));
                 Battle.Aid=Owner->Blade.Helping!=0;
             }

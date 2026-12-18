@@ -389,6 +389,14 @@ void ACamper::OnJumped_Implementation()
 void ACampHUD::DrawHUD()
 {
     Super::DrawHUD();
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("SwordCamera")) &&
+        PlayerOwner && PlayerOwner->GetPawn() && FParse::Param(FCommandLine::Get(),TEXT("TrailPeers")))
+    {
+        FString Id;
+        if (ACampMode::TestWorld(Id)) return;
+    }
+#endif
     if (!Canvas || !PlayerOwner || Panel || !PlayerOwner->GetPawn()) return;
     const auto* Stage=GetWorld()->GetGameState<ACampState>();
     if (Stage && Stage->Chapter && Stage->Chapter->Watching)

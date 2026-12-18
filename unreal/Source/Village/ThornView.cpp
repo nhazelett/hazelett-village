@@ -3,6 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -12,7 +13,8 @@ struct Briar
     TWeakObjectPtr<UStaticMeshComponent> Body;
     TWeakObjectPtr<UPointLightComponent> Glow;
     FVector Last=FVector::ZeroVector;
-    double Yaw=180,Step=0;
+    double Yaw=180,Step=0,Defeat=-10;
+    bool Alive=false;
     bool Sculpt=false;
 };
 
@@ -63,8 +65,8 @@ void ACampState::Clash_Implementation(FVector Point,uint8 Kind,int32 Slot,int32 
     int Count=0;
     switch (Kind)
     {
-    case Slash: Sound=TEXT("BladeWind"); Pitch=Damage==Heavy?.71f:1.f+.038f*(Damage%4); break;
-    case Contact: Sound=TEXT("BriarHit"); Count=7; Pitch=Damage>=20?.85f:1.1f; break;
+    case Slash: Sound=TEXT("BladeWind"); Volume=.34f; Pitch=Damage==Heavy?.71f:1.f+.038f*(Damage%4); break;
+    case Contact: Sound=TEXT("BriarHit"); Count=7; Pitch=Damage==Heavy || Damage==Riposte?.85f:1.1f; break;
     case Warn: Sound=TEXT("BriarWarn"); Pitch=Damage==2?.71f:1.f; Volume=.7f; break;
     case Scratch: Sound=TEXT("BriarClaw"); Volume=.64f; break;
     case Catch: Sound=TEXT("OakGuard"); Count=4; break;
@@ -76,6 +78,7 @@ void ACampState::Clash_Implementation(FVector Point,uint8 Kind,int32 Slot,int32 
     case Turn: Sound=TEXT("LeafScatter"); Pitch=.66f; Volume=.42f; break;
     }
     if (Sound) CampScenery::Play(*this,Sound,Point,Volume,Pitch);
+    Burst(Point,Kind,Slot,Damage);
     if (Count && Glade) Glade->Scatter(*this,Point,Count,StageTime());
 }
 
@@ -85,6 +88,7 @@ void ACampState::ShowThorns(float Dt)
     if (!CampScenery::Visible(*this) || Pack.Num()!=PackSize) return;
     if (!Glade) Glade=MakeShared<FThornView>();
     const double Now=StageTime();
+    UpdateSparks(Now);
     for (int I=0;I<Pack.Num();++I)
     {
         const auto& T=Pack[I];
@@ -105,7 +109,12 @@ void ACampState::ShowThorns(float Dt)
         }
         auto* Model=Art.Body.Get();
         auto* Glow=Art.Glow.Get();
-        const bool Visible=bWoodView && T.Life;
+        // Only play this transition for a defeat the viewer actually saw.
+        // A save joined in the middle of regrowth must stay empty.
+        if (Art.Alive && !T.Life && bWoodView) Art.Defeat=Now;
+        Art.Alive=bWoodView && T.Life;
+        const double Finish=FMath::Clamp((Now-Art.Defeat)/.36,0.,1.);
+        const bool Visible=bWoodView && (T.Life || Finish<1.);
         Model->SetVisibility(Visible);
         Glow->SetVisibility(Visible);
         if (!Visible) { Art.Last=T.Point; continue; }
@@ -116,7 +125,7 @@ void ACampState::ShowThorns(float Dt)
         const double Impact=Lunging?FMath::Clamp((Time-Move.Warning)/Move.Active,0.,1.):0.;
         const double Post=T.Phase==Hop?FMath::Clamp((Time-Move.Warning-Move.Active)/.35,0.,1.):0.;
         const double Leap=FMath::Sin(UE_DOUBLE_PI*Post);
-        const double Hurt=1.-FMath::SmoothStep(.012,.205,Now-T.Hurt);
+        const double Hurt=1.-FMath::SmoothStep(.018,.226,Now-T.Hurt);
         const double Flash=Lunging?1.-FMath::SmoothStep(.014,.135,FMath::Abs(Time-Move.Contact())):0.;
         const double Frac=FMath::Clamp(double(Dt)*(Lunging?36.:19.),.0,1.);
         const FVector RawDelta=T.Point-Art.Last;
@@ -130,15 +139,28 @@ void ACampState::ShowThorns(float Dt)
         const double Tilt=3.*FMath::Sin(4*Now+I)+Windup*17+Hurt*18-(Lunging?23.:0.);
         const double Roll=Stun?29+9*FMath::Sin(17*Time):Stride*3;
         const FVector Dir=FRotator(0,Art.Yaw,0).Vector();
-        const FVector P=Art.Last-Dir*(21.*Windup+17.*Hurt)+FVector(0,0,Bob+Leap*40+17*FMath::Sin(UE_DOUBLE_PI*Impact));
-        const FRotator R(Roll,Art.Yaw-90.+Twirl,Tilt);
-        const FVector Scale=Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86);
+        double Pounce=17.;
+        if (Lunging && T.Target && !T.Spin)
+            for (TActorIterator<ACamper> It(GetWorld());It;++It)
+                if (It->Slot==T.Target && It->bInWood)
+                {
+                    const double At=T.At+Move.Contact()-It->Blade.Start;
+                    Pounce+=Elevation(It->Blade.Action,At)*.68;
+                    break;
+                }
+        const double Bounce=T.Life?FMath::Sin(Hurt*UE_DOUBLE_PI)*9.:4.*Finish*(1.-Finish)*57.;
+        const double Back=T.Life?0.:89.*(1.-FMath::Square(1.-Finish));
+        const FVector P=Art.Last-Dir*(21.*Windup+17.*Hurt+Back)+
+            FVector(0,0,Bob+Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce);
+        const FRotator R(Roll+Hurt*(I?-14:14),Art.Yaw-90.+Twirl+Back*.7,Tilt+Back*.89);
+        const double Fade=T.Life?1.:1.-FMath::SmoothStep(.13,1.,Finish);
+        const FVector Scale=(Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86))*Fade;
         Model->SetWorldTransform(FTransform(R,P+FVector(0,0,Art.Sculpt?0:41),Scale));
         const FLinearColor GlowColor=T.Spin?FLinearColor(1,.032f,.011f):FLinearColor(1,.55f,.067f);
         const float Intensity=Wind?float(.48+1.59*Windup):Lunging?float(1.35+Flash*1.91):0.f;
         Glow->SetWorldLocation(P+FVector(0,0,82));
         Glow->SetLightColor(GlowColor);
-        Glow->SetIntensity(Intensity*1200.f);
+        Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f);
         if (auto* Mat=Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0)))
         {
             const auto Color=GlowColor*Intensity+FLinearColor(.71f,1.f,1.45f)*float(Hurt+(Stun?.29:0.));
@@ -156,7 +178,7 @@ void ACampState::ShowThorns(float Dt)
         const double T=Now-Part.Start,A=T/Part.Time;
         if (A>=1 || !bWoodView) { Part.Model->SetVisibility(false); continue; }
         const FVector P=Part.Origin+Part.Velocity*T-FVector(0,0,T*T*470.);
-        const FVector Size=FVector(.16,.057,.012)*(1.-A)*(Part.Burst?.92:.71);
+        const FVector Size=FVector(.16,.062,.017)*(1.-A)*(Part.Burst?1.36:.83);
         Part.Model->SetWorldTransform(FTransform(FRotator(A*314.,Part.Velocity.Rotation().Yaw+T*447.,A*180),P,Size));
     }
 }

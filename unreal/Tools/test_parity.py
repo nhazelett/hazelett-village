@@ -22,6 +22,9 @@ def check_sword(game):
                     HelpReach=100*feel['health']['help_reach'], RespawnTime=feel['health']['respawn_seconds'],
                     Hold=moves['hold_seconds'], Buffer=moves['combat_flow']['buffer'], Parry=moves['parry_seconds'],
                     Counter=moves['counter_seconds'], Stagger=moves['parry_stagger'], ThornHealth=thorn['health'],
+                    LightCancel=moves['combat_flow']['light_cancel'], HeavyCancel=moves['combat_flow']['heavy_cancel'],
+                    LightStop=moves['hitstop']['light'], HeavyStop=moves['hitstop']['heavy'],
+                    ParryStop=moves['hitstop']['parry'],
                     Notice=100*thorn['notice'], Reset=critters['whisperwood']['empty_reset_seconds'],
                     Regrow=critters['whisperwood']['respawn_seconds'][0])
     for name, value in expected.items():
@@ -46,7 +49,10 @@ def check_sword(game):
         line = re.search(r'constexpr Strike '+name+r'\{(.*?)\}', rules)[1]
         actual = list(map(float, line.split(',')))
         assert all(abs(a-b)<1e-6 for a,b in zip(actual, values, strict=True)), (name, actual, values)
-    print('PASS ten sword moves, contact beats, vitals, parry, counters and both Thornling attacks')
+    assert 'constexpr Move OriginalCuts[]=' in rules
+    assert [float(numbers[k]) for k in ('GroundBPM','AirBPM','OpeningContact')] == [146.,353.,.066]
+    print('PASS ten original sword moves and beats, vitals, parry, counters and both Thornling attacks')
+    print('PASS Unreal sword rhythm targets 146 and 353 BPM, first contact at 66 ms')
 
 
 def check(game):

@@ -19,7 +19,7 @@ using FBed=UInstancedStaticMeshComponent;
 
 FVector Forest(double X,double Y,double Z=0) { return {TrailRules::Offset+X,Y,Z}; }
 
-FBed* Bed(AActor& State,const TCHAR* Name,int Range,bool Shadow=false)
+FBed* Bed(AActor& State,const TCHAR* Name,int Range,bool Shadow=false,UMaterialInterface* Parent=nullptr)
 {
     if (!Model(Name)) return nullptr;
     auto* M=NewObject<FBed>(&State);
@@ -27,7 +27,7 @@ FBed* Bed(AActor& State,const TCHAR* Name,int Range,bool Shadow=false)
     M->SetGenerateOverlapEvents(false);
     M->SetCanEverAffectNavigation(false);
     M->SetCastShadow(Shadow);
-    Dress(*M,Name);
+    Dress(*M,Name,Parent);
     M->SetCullDistances(Range-500,Range);
     M->RegisterComponent();
     return M;
@@ -131,9 +131,10 @@ void Pines(ACampState& State)
     FBed *Bluff=nullptr,*Rock=nullptr,*Shrub=nullptr;
     if (Show)
     {
-        Trees[0]=Bed(State,TEXT("forest_spruce"),8300,true);
-        Trees[1]=Bed(State,TEXT("forest_fir"),7940,true);
-        Trees[2]=Bed(State,TEXT("forest_young_fir"),6450,true);
+        auto* Canopy=Shader(TEXT("M_TrailCanopy"));
+        Trees[0]=Bed(State,TEXT("forest_spruce"),8300,true,Canopy);
+        Trees[1]=Bed(State,TEXT("forest_fir"),7940,true,Canopy);
+        Trees[2]=Bed(State,TEXT("forest_young_fir"),6450,true,Canopy);
         Bluff=Bed(State,TEXT("rock_stack"),7700,true);
         Rock=Bed(State,TEXT("rock_slate"),5700,true);
         Shrub=Bed(State,TEXT("bush_wild"),4100,true);

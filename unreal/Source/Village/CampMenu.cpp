@@ -219,6 +219,7 @@ void ACampHUD::ShowPanel(bool bTitle)
             Text(TEXT("Right click   Parry gold    Hold   Block"),10,Gold);
             Text(TEXT("Tap Shift   Dodge red    Hold   Run"),10,Gold);
             Text(TEXT("Ctrl   Lock on or off      Tab   Switch"),10,Gold);
+            Text(TEXT("Run + hold attack   Ember Rush      F7   Steady camera"),10,Cream);
             Text(TEXT("Hold E   Help a friend    Hold R   Get up"),10,Cream);
             Text(TEXT("E   Return at the lantern by the stone gate"),10,Cream);
         }

@@ -1,0 +1,232 @@
+#include "Camp.h"
+#if !UE_BUILD_SHIPPING
+#include "TrailRules.h"
+#include "AudioMixerBlueprintLibrary.h"
+#include "AudioMixerDevice.h"
+#include "AudioMixerPlatformNonRealtime.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+// Player inputs at 60 Hz. This is only entered by a Development test host.
+// The camera can move independently, but cannot set a pose, a hit or an outcome.
+struct FSwordStudy
+{
+    TWeakObjectPtr<ACameraActor> Camera;
+    FString Folder;
+    FDelegateHandle Capture;
+    int32 Frame=-120,Finished=-1,Stop=733,Last=-1;
+    FVector Follow=FVector::ZeroVector;
+    bool Trace=false;
+};
+
+namespace
+{
+void StudyRig(USkeletalMeshComponent& Model)
+{
+    const auto& Ref=Model.GetSkeletalMeshAsset()->GetRefSkeleton();
+    const auto& Bind=Ref.GetRefBonePose();
+    for (int32 I=0;I<Bind.Num();++I)
+    {
+        if (Ref.GetBoneName(I).ToString().StartsWith(TEXT("Drape")) && I>60) continue;
+        if (I && Ref.GetParentIndex(I)!=0) continue;
+        FTransform At=I?Bind[I]*Bind[0]:Bind[0];
+        UE_LOG(LogTemp,Display,TEXT("SWORD_RIG %s %s live=%s"),*Ref.GetBoneName(I).ToString(),
+            *At.GetLocation().ToString(),*Model.GetSocketTransform(Ref.GetBoneName(I),RTS_Component).GetLocation().ToString());
+    }
+}
+
+void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Guard,int32 Frame,double Now)
+{
+    const auto* Skin=Hero.GetMesh();
+    FString Trace;
+    auto Add=[&](FVector V){ Trace+=FString::Printf(TEXT(" %.2f %.2f %.2f"),V.X,V.Y,V.Z); };
+    Add(Hero.GetActorLocation());
+    static const FName Keys[]={TEXT("Hips"),TEXT("Chest"),TEXT("Head"),TEXT("UpperArmR"),TEXT("ForeArmR"),TEXT("HandR"),
+        TEXT("UpperArmL"),TEXT("ForeArmL"),TEXT("HandL"),TEXT("ThighR"),TEXT("ShinR"),TEXT("FootR"),TEXT("ToeR"),
+        TEXT("ThighL"),TEXT("ShinL"),TEXT("FootL"),TEXT("ToeL")};
+    for (auto Key:Keys) Add(Skin->GetSocketTransform(Key,RTS_Component).GetLocation());
+    Add(Edge.GetRelativeLocation());
+    Add(Edge.GetRelativeTransform().TransformPosition({0,0,81.45}));
+    Add(Guard.GetRelativeLocation());
+    Add(Guard.GetRelativeTransform().GetUnitAxis(EAxis::Y));
+    UE_LOG(LogTemp,Display,TEXT("SWORD_CLOCK %d %d %.6f %.6f"),
+        Frame,Hero.RenderedAction,Hero.RenderedTime,Hero.RenderedStart);
+    UE_LOG(LogTemp,Display,TEXT("SWORD_FRAME %d %d %.4f %d %.1f %.1f%s"),Frame,Hero.Blade.Action,
+        Now-Hero.Blade.Start,int(Edge.IsVisible()),Hero.GetActorRotation().Yaw,Hero.Blade.Energy,*Trace);
+}
+}
+
+void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& Directory,int32 Shot)
+{
+    if (!bInWood || State.Pack.Num()!=2) return;
+    if (!Study)
+    {
+        Study=MakeShared<FSwordStudy>();
+        auto& S=*Study;
+        S.Trace=FParse::Param(FCommandLine::Get(),TEXT("SwordTrace"));
+        if (Shot>=3) S.Stop=Shot<=4?224:Shot<=6?337:245;
+        int32 Finish=0;
+        if (FParse::Value(FCommandLine::Get(),TEXT("SwordStop="),Finish)) S.Stop=FMath::Clamp(Finish,1,955);
+        if (FParse::Param(FCommandLine::Get(),TEXT("SwordCamera")))
+        {
+            auto* Cam=GetWorld()->SpawnActor<ACameraActor>();
+            PC.bAutoManageActiveCameraTarget=false;
+            PC.SetViewTarget(Cam);
+            S.Camera=Cam;
+        }
+        S.Follow=GetActorLocation();
+        if (FParse::Value(FCommandLine::Get(),TEXT("SwordFrames="),S.Folder))
+        {
+            if (!IFileManager::Get().DirectoryExists(*S.Folder) ||
+                IFileManager::Get().FileExists(*(S.Folder/TEXT("000000.jpg"))))
+            {
+                UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL expected a fresh frames directory"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            S.Capture=UGameViewportClient::OnScreenshotCaptured().AddLambda(
+                [](int32 Width,int32 Height,const TArray<FColor>& Pixels)
+                {
+                    const FString Path=FScreenshotRequest::GetFilename();
+                    if (IFileManager::Get().FileExists(*Path) ||
+                        !FImageUtils::SaveImageByExtension(*Path,FImageView(Pixels.GetData(),Width,Height),95))
+                        UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL sword capture"));
+                });
+        }
+    }
+    auto& S=*Study;
+    const int32 K=S.Frame++;
+    if (S.Finished>=0)
+    {
+        if (K>S.Finished+60) FPlatformMisc::RequestExit(false);
+        return;
+    }
+    const double Now=State.StageTime();
+    const bool Recording=S.Capture.IsValid();
+    // The offline mixer otherwise caches the engine startup delta (1/30).
+    // Ask for one actual simulation tick before closing the previous frame.
+    if (Recording)
+        if (auto* Device=GetWorld()->GetAudioDeviceRaw(); Device && Device->IsNonRealtime())
+        {
+            auto* Platform=static_cast<Audio::FMixerDevice*>(Device)->GetAudioMixerPlatform();
+            if (Platform && Platform->IsNonRealtime())
+            {
+                auto* Mixer=static_cast<Audio::FMixerPlatformNonRealtime*>(Platform);
+                Mixer->SetRenderOnRequestOnly(true);
+                Mixer->RenderAudio(1./60.);
+            }
+        }
+    if (K==S.Stop)
+    {
+        if (Recording && GetWorld()->AllowAudioPlayback())
+            UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(this,EAudioRecordingExportType::WavFile,
+                TEXT("Swordplay"),Directory);
+        if (Recording) UGameViewportClient::OnScreenshotCaptured().Remove(S.Capture);
+        UE_LOG(LogTemp,Display,TEXT("SWORD_REVIEW frames=%d look=%d health=%d pack=%d,%d"),
+            K,LookId,Blade.Life,State.Pack[0].Life,State.Pack[1].Life);
+        S.Finished=K;
+        return;
+    }
+    const auto Click=[&](){ AttackPress(); AttackRelease(); };
+    if (K>=0 && Shot<=2)
+    {
+        const FRotator Path(-12.,-23.,0.);
+        if (!K) PC.SetControlRotation(Path);
+        if (K==26 || K==43 || K==60 || K==82) Click();
+        if (K==144 || K==162 || K==211) Click();
+        if (K==248 || K==447) AttackPress();
+        if (K==276 || K==472) AttackRelease();
+        if (K==343 || K==424) BeginRun();
+        if ((K>=343 && K<366) || (K>=424 && K<449))
+            AddMovementInput(Path.Vector().GetSafeNormal2D());
+        if (K==365) Click();
+        if (K==379 || K==475) EndRun();
+        if (K==581 || K==633) RaiseShield();
+        if (K==617 || K==639) LowerShield();
+        if (K==661) { BeginRun(); EndRun(); }
+    }
+    if (K>=0 && Shot>=7)
+    {
+        if (K==12) BeginWalk();
+        if (K==16) BeginRun();
+        if (K>=16 && K<51) AddMovementInput((State.Pack[0].Point-GetActorLocation()).GetSafeNormal2D());
+        if (K==39 || K==94) AttackPress();
+        if (K==63 || K==132) AttackRelease();
+        if (K==66) EndRun();
+        if ((K==156 || K==179) && (State.Pack[0].Life || State.Pack[1].Life)) Click();
+    }
+    if (K>=0 && Shot>2 && Shot<=6)
+    {
+        // The first pair runs its normal encounter. Follow the target we can see.
+        const auto& A=State.Pack[0];
+        const auto& B=State.Pack[1];
+        if (K==12) BeginWalk();
+        if (K>=13 && K<55 && A.Life && FVector::Dist2D(A.Point,GetActorLocation())>144.)
+            AddMovementInput((A.Point-GetActorLocation()).GetSafeNormal2D());
+        if (Shot<=4)
+        {
+            if (K==35 || K==48 || K==68 || K==88) Click();
+            if (K==127) AttackPress();
+            if (K==152) AttackRelease();
+            if (K==195 && (A.Life || B.Life)) Click();
+        }
+        else
+        {
+            const auto& T=A.Life?A:B;
+            if (T.Life && T.Target==Slot && (T.Phase==BladeRules::Tell || T.Phase==BladeRules::Attack))
+            {
+                const double Left=T.At+T.Strike().Contact()-Now;
+                if (Left>0 && Left<(T.Spin?.196:.129) && K-S.Last>22)
+                {
+                    if (T.Spin) { LowerShield(); BeginRun(); EndRun(); }
+                    else RaiseShield();
+                    S.Last=K;
+                }
+            }
+            if (Blade.Response && K-S.Last>2) { LowerShield(); Click(); S.Last=K+19; }
+        }
+    }
+    if (auto* Cam=S.Camera.Get())
+    {
+        const bool Side=(Shot%2)==0;
+        const double Progress=FMath::Clamp(double(K)/S.Stop,0.,1.);
+        const double Age=Now-Blade.Start;
+        const auto Lift=[&](double A,double B,double C,double D)
+        {
+            return FMath::SmoothStep(A,B,Age)*(1.-FMath::SmoothStep(C,D,Age));
+        };
+        const double Rise=Blade.Action==BladeRules::Leap?84.*Lift(.075,.34,.76,1.08):
+            Blade.Action==BladeRules::Heavy?94.*Lift(.0,.182,.317,.584):
+            Blade.Action==BladeRules::Light3?24.*Lift(-.08,.037,.12,.31):0.;
+        const FVector Subject=GetActorLocation()+FVector(29,0,16+.86*Rise);
+        S.Follow=FMath::Lerp(S.Follow,Subject,.36);
+        const double Travel=FMath::Min(1.,GetVelocity().Size2D()/1020.);
+        const double Heading=Shot<=2?-23.:0.;
+        const FRotator Aim(-11.-4.*Travel,Heading+(Side?-144.+16.*Progress:-36.-17.*Progress),0);
+        Cam->SetActorLocationAndRotation(S.Follow-Aim.Vector()*(357+Travel*51+Rise*1.65),Aim);
+        Cam->GetCameraComponent()->FieldOfView=74.f;
+    }
+    if (K<0) return;
+    if (Recording && !K && GetWorld()->AllowAudioPlayback())
+        UAudioMixerBlueprintLibrary::StartRecordingOutput(this,21.);
+    const bool Model=GetMesh() && GetMesh()->GetSkeletalMeshAsset();
+    if (S.Trace && Model && BladeMesh && ShieldMesh)
+    {
+        if (!K) StudyRig(*GetMesh());
+        TrackBody(*this,*BladeMesh,*ShieldMesh,K,Now);
+    }
+    if (Recording)
+        FScreenshotRequest::RequestScreenshot(S.Folder/FString::Printf(TEXT("%06d.jpg"),K),true,false);
+}
+#endif
