@@ -1,8 +1,7 @@
 #include "Camp.h"
 #include "CampRules.h"
-#include "Animation/AnimSequence.h"
+#include "CampWardrobe.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "UnrealClient.h"
 #include "Camera/CameraComponent.h"
@@ -29,17 +28,6 @@
 
 namespace Camp
 {
-
-    static void Orbit(ACamper* Player)
-    {
-        auto* Arm = Player->FindComponentByClass<USpringArmComponent>();
-        auto* PC = Cast<APlayerController>(Player->GetController());
-        if (!Arm || !PC) return;
-        const bool Inspect = Arm->TargetArmLength > 400;
-        Arm->TargetArmLength = Inspect ? 276 : 435;
-        Arm->TargetOffset.Z = Inspect ? 4 : 68;
-        PC->SetControlRotation(FRotator(Inspect ? -4 : -13,Player->GetActorRotation().Yaw + (Inspect ? 158 : 0),0));
-    }
 
     static void Tint(UStaticMeshComponent* Mesh, const TCHAR* Hex)
     {
@@ -87,11 +75,13 @@ void ACamper::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACamper, Slot);
+    DOREPLIFETIME(ACamper, LookId);
 }
-void ACamper::SetSlot(int32 InSlot)
+void ACamper::SetSlot(int32 InSlot, uint8 InitialLook)
 {
     check(HasAuthority());
     Slot = InSlot;
+    LookId = InitialLook;
     OnRep_Slot();
     ForceNetUpdate();
 }
@@ -100,41 +90,9 @@ void ACamper::OnRep_Slot()
     if (Slot >= 1 && Slot <= 8)
     {
         Camp::Tint(Body, CampRules::Colors[Slot-1]);
-#if !UE_BUILD_SHIPPING
-        PreviewOutfit(Slot);
-#endif
+        OnRep_Look();
         UE_LOG(LogTemp, Display, TEXT("Camp avatar slot=%d %s"), Slot, *GetActorLocation().ToString());
     }
-}
-void ACamper::PreviewOutfit(int32 Number)
-{
-#if !UE_BUILD_SHIPPING
-    // This private costume preview is optional and never changes the replicated capsule.
-    if (FParse::Param(FCommandLine::Get(),TEXT("CampOutfits")))
-    {
-        const FString Id = Number%2 ? TEXT("portrait07") : TEXT("village09");
-        const FString Base = TEXT("/Game/Grove/")+Id+TEXT("/")+Id;
-        USkeletalMesh* Model=LoadObject<USkeletalMesh>(nullptr,*Base);
-        if (Model && Model==GetMesh()->GetSkeletalMeshAsset()) return;
-        UAnimSequence* Clip=LoadObject<UAnimSequence>(nullptr,*(Base+TEXT("_Anim")));
-        UMaterialInterface* Pigment=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Grove/M_Pigment.M_Pigment"));
-        if (Model && Clip && Pigment)
-        {
-            GetMesh()->SetSkeletalMeshAsset(Model);
-            GetMesh()->SetRelativeLocationAndRotation(FVector(0,0,-90),FRotator(0,-90,0));
-            // Remote proxies restore this transform during network smoothing.
-            CacheInitialMeshOffset(GetMesh()->GetRelativeLocation(),GetMesh()->GetRelativeRotation());
-            GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            GetMesh()->SetMaterial(0,Pigment);
-            GetMesh()->PlayAnimation(Clip,true);
-            GetMesh()->SetPosition(0.1f,false);
-            Body->SetVisibility(false);
-            for (auto* Part:GetComponentsByTag(UStaticMeshComponent::StaticClass(),TEXT("PlaceholderHead")))
-                CastChecked<UStaticMeshComponent>(Part)->SetVisibility(false);
-            UE_LOG(LogTemp,Display,TEXT("Outfit preview loaded %s"),*Id);
-        }
-    }
-#endif
 }
 
 void ACamper::UnPossessed()
@@ -158,27 +116,19 @@ void ACamper::BeginPlay()
         }),6.f,false);
         FTimerHandle Look, Preview;
         GetWorldTimerManager().SetTimer(Look,FTimerDelegate::CreateWeakLambda(this,[this]() {
-            if (IsLocallyControlled()) Camp::Orbit(this);
+            if (IsLocallyControlled()) InspectFit();
         }),8.f,false);
         GetWorldTimerManager().SetTimer(Preview,FTimerDelegate::CreateWeakLambda(this,[this]() {
             if (IsLocallyControlled()) FScreenshotRequest::RequestScreenshot(TEXT("Outfit"),false,true);
-        }),12.f,false);
-        if (GetNetMode()==NM_Standalone)
-        {
-            FTimerHandle Change, Other;
-            GetWorldTimerManager().SetTimer(Change,FTimerDelegate::CreateWeakLambda(this,[this]() {
-                PreviewOutfit(2);
-            }),13.f,false);
-            GetWorldTimerManager().SetTimer(Other,FTimerDelegate::CreateWeakLambda(this,[this]() {
-                FScreenshotRequest::RequestScreenshot(TEXT("Outfit"),false,true);
-            }),18.f,false);
-        }
+        }),10.f,false);
     }
-#endif
-#if !UE_BUILD_SHIPPING
-    int32 TestId=0;
-    if (FParse::Value(FCommandLine::Get(),TEXT("CampTest="),TestId) && TestId>0)
+    FString TestId;
+    if (ACampMode::TestWorld(TestId))
+    {
         FParse::Value(FCommandLine::Get(),TEXT("CampPeers="),Session.Expected);
+        if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview")))
+            ReviewFrame=0;
+    }
 #endif
 }
 void ACamper::TrackPeers()
@@ -231,12 +181,13 @@ void ACamper::TrackPeers()
 void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+#if !UE_BUILD_SHIPPING
+    if (ReviewFrame>=0) ReviewFit();
+#endif
     TrackPeers();
     if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->IsLocalController() && !PC->bShowMouseCursor && PC->WasInputKeyJustPressed(EKeys::V))
-        Camp::Orbit(this);
-    if (GetNetMode()==NM_Standalone && IsLocallyControlled() && GetMesh()->GetSkeletalMeshAsset())
-        if (auto* PC=Cast<APlayerController>(GetController()); PC && PC->WasInputKeyJustPressed(EKeys::Tab))
-            PreviewOutfit(GetMesh()->GetSkeletalMeshAsset()->GetName()==TEXT("portrait07") ? 2 : 1);
+        InspectFit();
+    WardrobeInput(Cast<APlayerController>(GetController()));
 #if !UE_BUILD_SHIPPING
     if (!IsLocallyControlled() || Session.Expected<2 || Session.Expected>8 || Slot==0 || Session.bChecked) return;
     uint32 Seen=0;
@@ -248,6 +199,15 @@ void ACamper::Tick(float DeltaSeconds)
     }
     if (Seen!=(1u<<Session.Expected)-1 || !Second) return;
     Session.Elapsed+=DeltaSeconds;
+    if (FParse::Param(FCommandLine::Get(),TEXT("WardrobeProof")) && !bSentWardrobeTest &&
+        Session.Elapsed>=1 && !FParse::Param(FCommandLine::Get(),TEXT("CampReload")))
+    {
+        // Exercise owner RPCs and the same whitelist used in a manual session.
+        static constexpr uint8 Choices[] = {4,3,5,6,2,1,6,5};
+        bSentWardrobeTest=true;
+        ServerWear(255);
+        ServerWear(Choices[Slot-1]);
+    }
     const bool bReload=FParse::Param(FCommandLine::Get(),TEXT("CampReload"));
     if (Slot==2 && !bReload && Session.Elapsed>=3.f && Session.Elapsed<3.75f)
         AddMovementInput(FRotator(0,-69,0).Vector());
@@ -258,6 +218,14 @@ void ACamper::Tick(float DeltaSeconds)
         {
             if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->Save(TEXT("test"));
             UE_LOG(LogTemp,Display,TEXT("CAMP_PASS owner=%d peers=%d reload=%d second=%s"),Slot,Session.Expected,int(bReload),*Second->GetActorLocation().ToString());
+            if (FParse::Param(FCommandLine::Get(),TEXT("WardrobeProof")))
+            {
+                FString Looks;
+                for (int32 Id=1; Id<=Session.Expected; ++Id)
+                    for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
+                        if (It->Slot==Id) Looks.AppendInt(It->LookId);
+                UE_LOG(LogTemp,Display,TEXT("WARDROBE_SYNC owner=%d ids=%s"),Slot,*Looks);
+            }
             Session.bChecked=true;
             if (FParse::Param(FCommandLine::Get(),TEXT("CampTimed")))
             {
@@ -307,19 +275,27 @@ void ACampHUD::DrawHUD()
             const FString Label = It->GetPlayerState()->GetPlayerName();
             float W=0,H=0;
             GetTextSize(Label,W,H,GEngine->GetSmallFont(),1.f);
+            // Anchor the bottom of the plate above the projected crown in small windows too.
+            Where.Y-=H+5;
             DrawRect(FLinearColor(.02f,.035f,.04f,.84f),Where.X-W/2-7,Where.Y-3,W+14,H+6);
-            DrawText(Label,FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[It->Slot-1])),Where.X-W/2,Where.Y,GEngine->GetSmallFont());
+            const auto Tint=FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[It->Slot-1]));
+            DrawText(Label,FMath::Lerp(Tint,FLinearColor::White,.28f),Where.X-W/2,Where.Y,GEngine->GetSmallFont());
         }
-    }
-    if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("CampOutfits")))
-    {
-        DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,264,54);
-        DrawText(TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
-        DrawText(TEXT("V  View    |    Tab  Outfit    |    Esc  Exit"),FLinearColor::White,28,45);
-        return;
     }
     if (const ACamper* Local=Cast<ACamper>(PlayerOwner->GetPawn()))
     {
+        if (Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
+        {
+            const bool River=CampWardrobe::Overalls(Local->LookId);
+            FString Prompt = River ? TEXT("Riverstone   |   Tab Outfit    P Character    H Pocket")
+                : TEXT("Wagon Arrival   |   Tab Outfit    P Character");
+            if (Local->FitView) Prompt+=TEXT("    Wheel Details");
+            float W,H;
+            GetTextSize(Prompt,W,H,GEngine->GetSmallFont());
+            DrawRect(FLinearColor(.02f,.035f,.04f,.84f),16,Canvas->SizeY-42,W+26,27);
+            DrawRect(FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Local->Slot-1])),16,Canvas->SizeY-42,4,27);
+            DrawText(Prompt,FLinearColor(1,.88f,.66f),29,Canvas->SizeY-36);
+        }
         const auto& Notices=Local->GetSession().Notices;
         float Y=78.f;
         for (const auto& Notice: Notices)

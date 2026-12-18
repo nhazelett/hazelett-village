@@ -16,6 +16,28 @@ class SessionTest(unittest.TestCase):
         self.saved = Path(tmp.name)/"Saved"
         self.logs = self.saved/'Logs'
 
+    def test_wardrobe_evidence(self):
+        outfits = [
+            dict(model='village_09', outfit='homespun_04', handkerchief=True),
+            dict(model='portrait_07', outfit='homespun_04', handkerchief=True),
+            dict(model='portrait_07', outfit='homespun_04', handkerchief=False),
+            dict(model='village_09', outfit='homespun_04', handkerchief=False),
+        ]
+        roster = {f'local-{n}': {'look': look} for n, look in enumerate(outfits, 1)}
+        world = dict(players=roster)
+        changes = [dict(verb='player_card_changed', actor=k, details=dict(look=v['look']))
+                   for k, v in roster.items()]
+        play.check_wardrobe(world, changes, 4)
+        play.check_wardrobe(world, [], 4, backup=True)
+        for bad in (changes[:-1], changes+changes[:1], changes[:3]+changes[:1]):
+            with self.assertRaises(RuntimeError):
+                play.check_wardrobe(world, bad, 4)
+        with self.assertRaises(RuntimeError):
+            play.check_wardrobe(world, changes, 4, backup=True)
+        roster['local-3']['look'] = outfits[1]
+        with self.assertRaises(RuntimeError):
+            play.check_wardrobe(world, changes, 4)
+
     def test_requires_host(self):
         with self.assertRaises(SystemExit):
             play.session_folder(self.logs, join=3)

@@ -1,0 +1,18 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "CampAnimation.generated.h"
+
+// Gameplay owns the capsule. The wardrobe takes its timing from observed
+// velocity on each machine, with no animation RPCs or movement root motion.
+UCLASS(Transient)
+class UCampAnimation : public UAnimInstance
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(Transient) TObjectPtr<class UAnimSequence> Motion;
+    bool bPortraitRig = false;
+    virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+    virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy) override;
+};
