@@ -92,7 +92,7 @@ struct FThornScene
 
 struct FBladePose
 {
-    bool Equipped=false,Down=false,Aid=false;
+    bool Equipped=false,Down=false,Aid=false,Threat=false;
     int Move=0;
     float Time=0,Recoil=0;
     float Charging=0,GuardAge=1,CatchAge=1,Travel=0,Speed=0;

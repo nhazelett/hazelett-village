@@ -119,7 +119,8 @@ void ACamper::AimAtTarget(float Dt)
     {
         Arm->TargetArmLength=435+95*BattleFraming-14*Pulse+64*Rise;
         Arm->SocketOffset.Y=82*BattleFraming+5.2*Direction*Kick;
-        Arm->TargetOffset.Z=68-36*BattleFraming+Pulse*(3.8*FMath::Sin(65.*Age)-1.1)+42*Rise;
+        const double High=bInWood?52.:68.;
+        Arm->TargetOffset.Z=FMath::Lerp(High,32.,double(BattleFraming))+Pulse*(3.8*FMath::Sin(65.*Age)-1.1)+42*Rise;
     }
     if (auto* Camera=FindComponentByClass<UCameraComponent>())
         Camera->SetFieldOfView(float(74.-2.25*Pulse));

@@ -133,6 +133,15 @@ void ACamper::TrailProof(float Dt)
                     Slot,It->Slot,int(It->Blade.Action),It->Blade.Start,It->Blade.Energy);
             auto* Sword=It->BladeMesh.Get();
             auto* Shield=It->ShieldMesh.Get();
+            if (It->Slot && FParse::Param(FCommandLine::Get(),TEXT("BladePosture")) &&
+                It->GetMesh()->IsVisible() && It->GetMesh()->GetSkeletalMeshAsset())
+            {
+                const int Parts=int(Sword && Sword->IsVisible())+int(Shield && Shield->IsVisible());
+                const auto Tip=Sword?Sword->GetRelativeTransform().TransformPosition({0,0,81.45}):FVector::ZeroVector;
+                UE_LOG(LogTemp,Display,TEXT("BLADE_CARRY %d %d %d %d %d %.1f %.1f %.1f"),
+                    Slot,It->Slot,int(It->bInWood),It->RenderedAction,Parts,Tip.Z,
+                    Shield?Shield->GetRelativeLocation().Z:0.,It->GetMesh()->GetMorphTarget(TEXT("CraftGrip")));
+            }
             if (!It->bInWood || !Sword || !Shield || !Sword->IsVisible() ||
                 !It->GetMesh()->IsVisible() || !It->GetMesh()->GetSkeletalMeshAsset()) continue;
             if (Sword->GetAttachParent()!=It->GetMesh() || Shield->GetAttachParent()!=It->GetMesh())

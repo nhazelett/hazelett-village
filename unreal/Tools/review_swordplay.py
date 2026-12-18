@@ -9,7 +9,7 @@ import wave
 
 from play import ROOT, SHIPPING, launch_prefix
 from test_trail import Trail
-from check_sword_motion import check_leap, check_phrase, check_pose, poses
+from check_sword_motion import check_grips, check_leap, check_phrase, check_pose, poses
 
 MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
          'light_1', 'light_2', 'pause_thrust', 'heavy', 'dash_cut', 'spinning_leap']
@@ -24,14 +24,15 @@ def film(args):
     if args.frames and not args.render:
         raise ValueError('Use --render to export a sequence')
     group = Trail(1, story=False)
-    place=(-3790,-132,-23) if args.shot<=2 else (-4145,-289,0) if args.shot>=7 else (-3750,-426,0)
+    place=((-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
+           else (-4145,-289,0) if args.shot>=7 else (-3750,-426,0))
     group.seed([place])
     world = json.loads(group.save.read_bytes())
     look = dict(model='portrait_07' if args.body == 1 else 'village_09',
                 outfit='homespun_04' if args.overalls else 'homespun_01', handkerchief=args.overalls)
     world['players']['local-1'].update(area='whisperwood', look=look)
     # The empty glade uses the same save as a party returning after the fight.
-    if args.shot <= 2:
+    if args.shot <= 2 or args.shot>=9:
         encounter = dict(v=1)
         for i, p in enumerate([(-3175, -312), (-2820, -78)], 1):
             encounter[f'thornling_0{i}'] = dict(x_cm=p[0], y_cm=p[1], health=0, pattern=0, regrow_seconds=175.)
@@ -81,9 +82,10 @@ def film(args):
         samples=poses(text)
         if not args.stop:
             check_pose(samples)
+            check_grips(text,samples,9<=args.shot<=10)
             if args.shot<=2:
                 check_phrase(samples)
-            if args.shot<=2 or args.shot>=7:
+            if args.shot<=2 or 7<=args.shot<=8:
                 check_leap(samples)
     if args.frames:
         files = sorted(args.frames.iterdir())
@@ -97,6 +99,18 @@ def film(args):
         assert not any(e['verb']=='sword_hit' for e in rows)
         assert any(e['verb']=='player_dodged' for e in rows)
         print('PASS light chain, delayed thrust, heavy, dash, leap, no false hits, guard and dodge')
+    elif not args.stop and args.shot>=11:
+        assert not actions and hp==100
+        verbs=[r['verb'] for r in rows]
+        assert verbs.count('guard_raised')==verbs.count('guard_lowered')==1
+        assert verbs.count('player_dodged')==1
+        print('PASS moving guard, running carry, dodge and return to ready')
+    elif not args.stop and args.shot>=9:
+        assert actions==MOVES[:2] and hp==100
+        verbs=[r['verb'] for r in rows]
+        assert verbs.count('guard_raised')==verbs.count('guard_lowered')==2
+        assert verbs.count('player_dodged')==1 and 'sword_hit' not in verbs
+        print('PASS carry, held guard, guard tap, roll, two cuts and recovery')
     elif not args.stop:
         defeats = [e['target'] for e in rows if e['verb']=='thornling_defeated']
         assert sorted(defeats)==['thornling_01','thornling_02'] and first==second==0
@@ -117,7 +131,7 @@ def film(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('shot',type=int, choices=range(1,9))
+    parser.add_argument('shot',type=int, choices=range(1,13))
     parser.add_argument('--body',type=int, choices=[1,2], default=1)
     parser.add_argument('--overalls',action='store_true')
     parser.add_argument('--render',action='store_true')

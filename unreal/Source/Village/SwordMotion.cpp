@@ -5,9 +5,12 @@ namespace
 {
 using namespace BladeRules;
 
-const FSwordLine ReadyLine={{-37,25,105},{-49,-28,-7},{14,22,9},{1,0,8},{-21,13,22},{29,32,111},53};
+// Guard leads with the left foot. The point clears the outside of the
+// right knee when lowered. The elbow lifts before the weight goes forward.
+const FSwordLine TrailLine={{-36,8,90},{-137,-29,-9},{11,15,3},{-2,-1,3},{-13,9,16},{34,24,105},69};
+const FSwordLine ReadyLine={{-34,18,108},{-23,59,6},{24,32,12},{-3,2,10},{-32,23,18},{22,46,123},27};
 const FSwordLine GatherLine={{-50,-12,106},{-111,-37,-20},{32,59,28},{-7,-8,22},{-28,22,24},{19,50,135},26};
-const FSwordLine Wall={{-40,9,111},{-68,28,4},{26,40,16},{4,3,14},{-28,22,24},{5,51,129},4};
+const FSwordLine Wall={{-34,19,121},{-134,66,-6},{27,37,17},{3,7,17},{-40,26,19},{16,55,125},11};
 const FSwordLine Armed={{-34,11,142},{5,-14,-4},{33,52,9},{4,-7,14},{-27,21,22},{40,34,133},64};
 
 struct FMark
@@ -101,12 +104,13 @@ const FMark Wheel[]={
 
 const FMark Skewer[]={
     {0,ReadyLine},
-    {.094,{{-37,3,136},{12,-20,-5},{37,56,15},{-6,-12,22},{-30,33,24},{11,48,130},15}},
-    {.149,{{-23,37,122},{6,-13,0},{-11,12,22},{-3,1,20},{2,14,25},{34,27,115},62}},
+    {.094,{{-41,8,105},{-4,18,-5},{37,56,15},{-6,-12,22},{-30,33,24},{23,48,130},24}},
+    {.149,{{-29,41,108},{-1,7,0},{-11,12,22},{-3,1,20},{2,14,25},{34,27,115},62}},
     {.20,{{-2,108,109},{2,-7,11},{-47,-62,37},{-6,17,30},{46,-40,18},{30,-31,117},135}},
     {.246,{{-1,111,107},{2,-8,10},{-52,-69,41},{-6,20,33},{47,-41,18},{23,-44,125},152}},
     {.36,{{-6,85,115},{4,-11,7},{-43,-54,26},{-4,10,21},{39,-32,22},{34,-28,119},127}},
-    {.51,{{-31,19,123},{5,-13,9},{8,20,12},{0,-1,13},{2,-15,23},{31,32,111},52}},
+    {.51,{{-40,19,105},{-9,14,9},{8,20,12},{0,-1,13},{2,-15,23},{31,32,111},52}},
+    {.597,{{-41,10,109},{-18,32,4},{18,28,10},{-3,0,11},{-19,15,21},{27,44,117},34}},
     {.68,ReadyLine}
 };
 
@@ -208,6 +212,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     const int Play=Frame.Move;
     const double T=Frame.Time;
     const double Dt=Frame.Now-Evaluated;
+    Delta=FMath::Clamp(Dt,0.,.1);
     const bool Changed=Action!=Play || Started!=Frame.Start;
     First=Action<0 || Dt<0. || Dt>.28 || FVector::DistSquared(Frame.World.GetLocation(),Takeoff.GetLocation())>900.*900.;
     if (Changed || First)
@@ -220,11 +225,29 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     }
     Turn=Height=Bank=InAir=Tuck=0.;
     Lift=FVector::ZeroVector;
-    FSwordLine Current=ReadyLine;
-    const double Breathing=FMath::Sin(3.26*Frame.Now);
-    Current.Load.Z+=Breathing;
-    Current.Edge.Y+=Breathing*2.5;
-    Current.Guard.Z+=Breathing*.85;
+    if (First) AlertUntil=-10.;
+    const bool Alert=Play!=Ready || Frame.Threat || Frame.Charging>.02;
+    if (Alert) AlertUntil=Frame.Now+(Play!=Ready?2.45:1.18);
+    const double Desired=Frame.Now<AlertUntil?1.:0.;
+    Intent=First?Desired:FMath::FInterpConstantTo(Intent,Desired,Dt,Desired>0.?4.6:1.37);
+    const double Set=Ease(0.,1.,Intent);
+    const bool Braced=(Play==Ready || Play==Guard) && !Frame.Down && !Frame.Aid &&
+        Frame.Charging<.08 && !(Frame.CatchAge<.64 && (Frame.Reaction==Ring || Frame.Reaction==Catch));
+    Resting=First?double(Braced):FMath::FInterpConstantTo(Resting,double(Braced),Dt,Braced?5.6:10.);
+    if (First) BreathPhase=FMath::Fmod(Frame.Now*1.76,4.*UE_DOUBLE_PI);
+    else BreathPhase+=Dt*FMath::Lerp(1.76,2.34,Set);
+    const double Beat=BreathPhase;
+    const double Breath=FMath::Sin(Beat);
+    FSwordLine Current=Mix(TrailLine,ReadyLine,Set);
+    Current.Spine.Z-=Breath*1.15;
+    Current.Spine.Y+=1.37*FMath::Sin(Beat*.5);
+    Current.Load.X+=FMath::Sin(Beat*.5-1.)*(1.28+.6*Set);
+    Current.Load.Z-=.71*Breath;
+    Current.Hilt.Y+=1.2*FMath::Sin(Beat-.64);
+    Current.Hilt.Z+=.9*FMath::Sin(Beat-.82);
+    Current.Edge.Y+=FMath::Sin(Beat-.94)*(1.7+Set);
+    Current.Guard.Z+=1.02*FMath::Sin(Beat-.47);
+    Current.Face+=1.35*FMath::Sin(Beat+.39);
 
     // Follow the locomotion clip while walking. During a committed movement
     // the authoritative root step instead carries the keyed ground contacts.
@@ -233,13 +256,19 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     Stand=First?Weight:FMath::FInterpConstantTo(Stand,Weight,Dt,Play==Ready?7.:15.);
     if (Play==Ready)
     {
-        const FSwordLine Run={{-40,-14,107},{-116,-38,-4},{5,23,18},{-1,1,7},{-22,14,22},{30,39,128},44};
-        Current=Mix(Run,Current,Stand);
+        const double Sprint=Ease(188.,520.,Frame.Speed);
+        const FSwordLine Low={{-36,10,94},{-138,-29,-5},{7,18,9},{-1,1,5},{-16,10,19},{36,24,108},64};
+        const FSwordLine Run={{-42,-13,103},{-137,-32,-6},{8,27,19},{-1,1,7},{-22,14,22},{28,37,125},42};
+        auto StepLine=Mix(Mix(Low,ReadyLine,Set*.86),Run,Sprint);
+        Current=Mix(StepLine,Current,Stand);
         Current=Mix(Current,GatherLine,Ease(.08,1.,Frame.Charging));
     }
     if (Play==Guard)
     {
         Current=Wall;
+        Current.Load.Z+=Breath*.86;
+        Current.Hilt.Y+=1.35*FMath::Sin(Beat-.55);
+        Current.Guard.Z+=.7*Breath;
         const double Out=Window(0.,.075,.1,.192,Frame.GuardAge);
         Current.Guard+=FVector(14*Out,11*Out,4*Out);
         Current.Face+=20*Out;
@@ -303,8 +332,15 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     case ReturnCut: Current=Trace(Slider,T); break;
     case Dodge:
         Tuck=Window(0.,.128,.398,.57,T);
-        Current=Mix(ReadyLine,{{-22,55,111},{0,0,0},{-15,0,57},{0,10,21},{-7,7,18},{22,55,111},14},Tuck);
+        // Roll over the shoulder. Keep both wrists wide of the ribs and
+        // sweep the tip from behind to the outside as the boots come down.
+        Current=Mix(ReadyLine,{{-43,21,112},{-128.+69.*Ease(.194,.395,T),-7,27},
+            {-15,0,57},{0,10,21},{-7,7,18},{37,23,108},89},Tuck);
         Turn=-360.*Ease(.045,.519,T);
+        // Lower the hips as the back takes over from the shoulder. Follow
+        // the changing support radius rather than orbiting above the ground.
+        Height=-5.5*Window(.081,.132,.15,.204,T)-37.*Window(.225,.318,.318,.385,T)-
+            6.5*Window(.316,.35,.383,.42,T);
         Lift.X=53.*Tuck;
         Lift.Y=48.*Tuck;
         break;
@@ -329,9 +365,80 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         const double Since=Play==Ready?(Parried?1.:Frame.Now-SwitchAt):T;
         if (Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
     }
+    Settle(Frame,Current);
     Last=Current;
     Evaluated=Frame.Now;
     return Current;
+}
+
+// The block happens as soon as the input is accepted. The feet can finish
+// their weight transfer afterwards. Keep one sole fixed in the world while
+// the other takes a small step, including on the way back to a low carry.
+void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
+{
+    if ((Action!=BladeRules::Ready && Action!=BladeRules::Guard) || Frame.Down || Frame.Aid ||
+        Frame.Speed>14 || Stand<.985 || Frame.Charging>.09)
+    {
+        Fixed=false;
+        Stepping=-1;
+        return;
+    }
+    const bool Guarding=Action==BladeRules::Guard;
+    const auto& Target=Guarding?Wall:Intent>.45?ReadyLine:TrailLine;
+    const auto Base=Target.Base;
+    const FVector Spot[]={
+        Frame.World.TransformPosition({-Base.Z,Base.X,0}),
+        Frame.World.TransformPosition({ Base.Z,Base.Y,0})};
+    if (!Fixed || First)
+    {
+        for (int I=0;I<2;++I)
+        {
+            Hold[I]=First || FVector::Dist2D(Feet[I],Spot[I])>58.?Spot[I]:Feet[I];
+            Hold[I].Z=Spot[I].Z;
+        }
+        Fixed=true;
+        Stepping=-1;
+    }
+    if (Stepping>=0 && Frame.Now>=StepAt+StepLength)
+    {
+        Hold[Stepping]=Landing;
+        Stepping=-1;
+    }
+    // Replant after a teleport or a large change of facing. Never turn
+    // around a locked ankle or keep a foot across the other leg.
+    bool Replant=false;
+    for (int I=0;I<2;++I)
+    {
+        const auto Local=Frame.World.InverseTransformPosition(Hold[I]);
+        Replant|=FVector::Dist2D(Hold[I],Spot[I])>61. || (I?Local.X<-3.:Local.X>3.);
+    }
+    if (Replant)
+    {
+        Hold[0]=Spot[0]; Hold[1]=Spot[1];
+        Stepping=-1;
+    }
+    if (Stepping<0)
+    {
+        const int Lead=Guarding || Intent>.45?1:0;
+        for (int I:{Lead,1-Lead})
+        {
+            const double Gap=FVector::Dist2D(Hold[I],Spot[I]);
+            if (Gap<3.7) continue;
+            Stepping=I;
+            StepAt=Frame.Now;
+            StepLength=FMath::Clamp((Guarding?.084:.123)+Gap*.0025,.105,.219);
+            Leaving=Hold[I];
+            Landing=Spot[I];
+            break;
+        }
+    }
+    if (Stepping<0) return;
+    const double U=Ease(0.,StepLength,Frame.Now-StepAt);
+    const double Bell=4.*U*(1.-U);
+    Hold[Stepping]=FMath::Lerp(Leaving,Landing,U);
+    Lift[Stepping]=Bell*FMath::Clamp(2.3+FVector::Dist2D(Leaving,Landing)*.23,3.,10.);
+    Line.Load.X+=(Stepping?-1.:1.)*2.65*Bell;
+    Line.Load.Z+=1.2*Bell;
 }
 
 FQuat FSwordMotion::Orientation(const FBladePose& Frame) const
@@ -339,7 +446,9 @@ FQuat FSwordMotion::Orientation(const FBladePose& Frame) const
     using namespace BladeRules;
     const auto Rotate=[](FVector Axis,double Angle){ return FQuat(Axis,FMath::DegreesToRadians(Angle)); };
     if (Frame.Down) return Rotate(FVector::XAxisVector,86.);
-    if (Action==Dodge) return Rotate(FVector::XAxisVector,Turn);
+    if (Action==Dodge)
+        return Rotate(FVector::ZAxisVector,8.*Tuck)*Rotate(FVector::XAxisVector,Turn)*
+               Rotate(FVector::ZAxisVector,-10.*Tuck);
     if (Action==Leap)
     {
         const double Drift=-11.+19.*Ease(.195,.908,Frame.Time);
@@ -362,7 +471,13 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
     FVector Goal=Step(Line);
     double Raise=Right?Lift.X:Lift.Y;
     Pitch=0.;
-    if (Action==Dodge)
+    if (Fixed)
+    {
+        Goal=Frame.World.InverseTransformPosition(Hold[Id]);
+        Goal.Z=Sole;
+        Pitch=Raise*1.1;
+    }
+    else if (Action==Dodge)
     {
         Goal.Y-=Tuck*22.;
         Pitch=28.*Tuck;

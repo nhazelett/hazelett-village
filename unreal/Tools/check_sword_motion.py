@@ -34,6 +34,7 @@ class Sample:
     age: float
     start: float
     shown: bool
+    yaw: float
     points: list
 
 
@@ -49,7 +50,7 @@ def poses(text):
             assert len(p)==72
             n=int(p[0])
             assert n==len(trace) and n in clock
-            trace.append(Sample(n,*clock[n],bool(int(p[3])),
+            trace.append(Sample(n,*clock[n],bool(int(p[3])),float(p[4]),
                                 [tuple(map(float,p[i:i+3])) for i in range(6,len(p),3)]))
     assert len(trace)==len(clock) and trace
     return trace
@@ -64,8 +65,7 @@ def check_pose(trace):
         if frame.action==12:
             # During an inverted roll even the head pivot clears the floor.
             assert skull[2]>23., (frame.k,skull)
-        if not frame.shown or frame.action==12:
-            continue
+        assert frame.shown, frame.k
         assert abs(math.dist(hilt,tip)-81.45)<.08, frame.k
         centre=lerp(a[4],a[7],.5)
         head=min(head,segment(skull,hilt,tip))
@@ -82,6 +82,44 @@ def check_pose(trace):
     assert head>17 and core>16 and shield>7.5 and floor>=2.9, (head,core,shield,floor)
     print(f'PASS {len(trace)} poses, blade clearances in cm against head {head:.1f}, '
           f'torso axis {core:.1f}, shield plane {shield:.1f}, floor {floor:.1f}')
+
+
+def check_grips(text,trace,stances=False):
+    rows=[tuple(map(float,s.split('SWORD_GRIP ')[1].split()))
+          for s in text.splitlines() if 'SWORD_GRIP ' in s]
+    assert len(rows)==len(trace)
+    for f,row in zip(trace,rows,strict=True):
+        assert len(row)==11 and all(map(math.isfinite,row)), (f.k,row)
+        k,r,axis,bend,l,bar,wrist,rim,pommel,shown,curl=row
+        assert f.k==k and f.shown and shown==1 and curl==1, row
+        assert max(r,l)<.035 and bend<=51.05 and wrist<=35.05, row
+        assert max(axis,bar)<1., row
+        assert rim>1.5 and pommel>3., row
+    worst=max(max(row[1],row[4]) for row in rows)
+    angle=max(max(row[2],row[5]) for row in rows)
+    print(f'PASS both weapons visible, closed hands, maximum handle offset {worst:.4f} cm and {angle:.2f} degrees, '
+          f'minimum rim {min(row[7] for row in rows):.1f} cm and pommel {min(row[8] for row in rows):.1f} cm')
+    if not stances:
+        return
+    assert len(trace)>=692
+    # The carry, braced block, alert recovery and return to rest.
+    steady=[]
+    for a,b,low in [(15,145,True),(185,213,False),(250,280,False),(665,691,True)]:
+        for f in trace[a:b+1]:
+            point=f.points[19][2]
+            assert point<80 if low else point>145, (f.k,point)
+            grip=rows[f.k]
+            assert max(grip[3],grip[6])<=35.05, grip
+            steady.append(max(grip[3],grip[6]))
+    shift=trace[152:182]
+    for a,b in zip(shift,shift[1:]):
+        # This is a stationary block. Check the root before the local feet.
+        assert a.yaw==b.yaw and math.dist(a.points[0],b.points[0])<.05, b.k
+        assert min(math.dist(a.points[j],b.points[j]) for j in (12,16))<.05, b.k
+    heights=[max(f.points[j][2] for f in shift)-shift[0].points[j][2] for j in (12,16)]
+    assert min(heights)>4 and shift[-1].points[16][1]-shift[-1].points[12][1]>50, heights
+    print(f'PASS carry, block and ready, maximum wrist bend {max(steady):.1f} degrees, '
+          f'one planted boot, steps {heights[0]:.1f} and {heights[1]:.1f} cm')
 
 
 def check_phrase(trace):
@@ -126,8 +164,10 @@ def check_leap(trace):
 
 if __name__=='__main__':
     for path in sys.argv[1:]:
-        rows=poses(Path(path).read_text(errors='replace'))
+        text=Path(path).read_text(errors='replace')
+        rows=poses(text)
         check_pose(rows)
+        check_grips(text,rows,len(rows)==696 and any(f.action==12 for f in rows))
         if any(f.action==8 for f in rows) and any(f.action==4 for f in rows):
             check_phrase(rows)
         if any(f.action==8 for f in rows):

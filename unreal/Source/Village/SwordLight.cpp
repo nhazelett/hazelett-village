@@ -221,6 +221,22 @@ struct FBladeWake
         }
         LastStart=Frame.Start;
         double Power=0;
+        // The small sounds are movement cues. Keep the ringing metal and
+        // bright sparks exclusive to a confirmed shield or dodge contact.
+        if (Frame.Move==Guard || Frame.Move==Dodge)
+        {
+            const bool Rolling=Frame.Move==Dodge;
+            const auto Cue=[&](int Bit,double At,const TCHAR* Sound,float Gain,float Pitch)
+            {
+                if (Cues&Bit || Frame.Time<At) return;
+                Cues|=Bit;
+                if (Frame.Time<At+.115)
+                    CampScenery::Play(Player,Sound,Player.GetActorLocation(),Gain,Pitch);
+            };
+            Cue(1,0.,TEXT("CrossWind"),Rolling?.24f:.13f,Rolling?.72f:1.18f);
+            Cue(2,Rolling?.17:.105,TEXT("SolePlant"),Rolling?.36f:.23f,Rolling?.66f:1.07f);
+            if (Rolling) Cue(4,.417,TEXT("SolePlant"),.46f,.93f);
+        }
         if (Swinging)
         {
             for (int N=0;N<3 && Move.Contact(N)>0;++N)
