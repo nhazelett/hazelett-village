@@ -75,7 +75,7 @@ def run(key, world, count, rendered, restart):
             if slot == 1:
                 args.append('-port=17891')
             if not restart:
-                args += ['-FitRelay', f'-CampPeers={count}']
+                args += ['-FitRelay', '-FitRelayLens', f'-CampPeers={count}']
             if slot <= rendered:
                 args += ['-RenderOffscreen', '-windowed', '-ResX=816', '-ResY=440', '-ExecCmds=t.MaxFPS 60']
             else:
@@ -104,7 +104,10 @@ def run(key, world, count, rendered, restart):
 
         time.sleep(.9)
         for slot, path, child in children:
-            history = histories(read_log(slot, path, child), slot <= rendered)
+            log = read_log(slot, path, child)
+            if slot <= rendered and not restart and f'FIT_LENS owner={slot} restored' not in log:
+                raise RuntimeError(f'Missing inspection light check for {slot}')
+            history = histories(log, slot <= rendered)
             for owner in seats:
                 required = [expected[owner]] if restart else sequence(owner)
                 if history.get(owner, [])[-len(required):] != required:

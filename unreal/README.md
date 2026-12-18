@@ -9,9 +9,9 @@ Build the VillageEditor Win64 Development target with Unreal Engine 5.9 and the 
 Enter an optional local name (up to 16 letters, numbers, hyphens or underscores). Host camp starts the world. Open a second copy and select Join on this PC. Use a distinct name for each guest to reclaim a free saved seat. Blank names use the next available slot and its existing label. Names are for local play only. Press Esc to resume or leave. The host saves on return to the menu and guests see a closure notice.
 
 - Open Play-2-Local.cmd or Play-4-Local.cmd to start a loopback host and guests. Each process has its own window and log. Close guests before closing the host. Join-Local.cmd requests slot 3 on a running local host and adds a separate guest log to that session. Each remaining player sees a five-second notice when a peer leaves or returns.
-- Use WASD to walk, Shift to run, Space to jump, the mouse to orbit, V to change camera distance and Esc for the menu.
+- Use WASD to walk, Shift to run, Space to jump, the mouse to orbit, V to inspect clothing and Esc for the menu.
 - With the private character pack, press Tab or Shift+Tab to cycle through the installed looks. P switches characters. H removes or returns the folded red handkerchief on Riverstone.
-- V opens and closes the wardrobe. Use the left and right arrows or press a number from 1 to 9, with 0 for the tenth look. Move the mouse to orbit and scroll to see the full figure, collar, waist, knees and boots.
+- V opens and closes the wardrobe. Use the left and right arrows or press a number from 1 to 9, with 0 for the tenth look. Move the mouse to orbit and scroll to see the full figure, collar, waist, knees and boots. Press L to turn the wardrobe light off or on.
 - Wagon Arrival and Riverstone Overalls have their own shirts. The other eight fittings pair the cream linen shirt with each matching set of bottoms and boots. They are previews of those pieces.
 - The host validates each change and saves it to that player's seat. Older local players start in Wagon Arrival. The host stores stable names for the character, outfit, optional pocket cloth and matched pairs. A missing or mismatched pair uses the base outfit. Each accepted edit adds one version 1 `player_card_changed` entry to the host's event history.
 - Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
@@ -38,6 +38,12 @@ With CAMP_PACKAGE set to the absolute Windows/Village folder of a private Develo
 For standalone `-FitReview` tests, choose `-FitLight=1` for neutral, 2 for dusk or 3 for warm light, with `-FitView=1` through 5 for full length through boots. Inspection keeps full detail. In a separate run use `-FitBudget=1` or `-FitBudget=8` with a fixed resolution. Each of 18 scenes samples 120 frames after warm-up, then saves a screenshot. Compare FIT_BUDGET timings, whole-frame draw calls and primitives at the same resolution and settings. Scenes 0–8 use daylight and 9–17 use dusk. Each group of three repeats Wagon, Riverstone and mixed sets at 3.10, 4.35 and 11.75 m in turn. The extra seven figures are stationary previews. Use the network test to verify real connections.
 
 The private standalone review can try a locally installed alternative upper garment with `-FitStudy=1` through 9. It cannot add a network choice. Keep study assets outside the family build and source control.
+
+The host's wardrobe choices and save format are unchanged. In the local wardrobe, L toggles a camera light on the two garment layers. Moving the lens scales its output. Leaving the view restores the original light channels. The network driver also checks that each rendering seat can inspect and leave without a remote light.
+
+For lighting comparisons, add `-FitAmbient` to a Development review to start with the wardrobe light off. A private `-FitStudy` mesh can bring its own animation when the original follower joints match by name, parent and reference pose. The arm joints use the forearm pivot to maintain wrist attachment between clips. A two-panel study with the Drape000 to Drape215 joint layout also checks the moving hem against both legs.
+
+Use `-FitClearance` with `-FitMotion=ID` and an unused test ID to export the 218 evaluated frames to `Saved/Tests/<id>/layers.bin`. It refuses to replace an existing first frame. Each block begins with a 32-bit 0x48464d31 tag and frame index, then byte-sized choice and layer count. Each layer writes a signed 32-bit joint count, a serialized FString per joint on the first frame only, a component-to-world transform and the current reference-to-local matrices. Each matrix stores four rows of three 32-bit floats in Unreal units. Use the active joints on each layer when checking a fit. The trace stays local.
 
 ## Unreal network verification
 

@@ -7,10 +7,57 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "UnrealClient.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/BufferArchive.h"
 #include "Engine/SkeletalMesh.h"
 
 namespace
 {
+// A length-prefixed pose sample from the actual animation evaluation. These
+// matrices include interpolated clips, compression and the lower follower.
+// Only an isolated, opt-in Development review can write a trace.
+bool TraceLayers(const FString& Run,int32 Step,uint8 Look,USkeletalMeshComponent& Upper,USkeletalMeshComponent* Lower)
+{
+    FBufferArchive Block;
+    uint32 Magic=0x48464d31;
+    uint8 Count=Lower ? 2 : 1;
+    Block << Magic << Step << Look << Count;
+    for (auto* Layer : {&Upper,Lower})
+    {
+        if (!Layer) continue;
+        TArray<FMatrix44f> Matrices;
+        Layer->GetCurrentRefToLocalMatrices(Matrices,0);
+        int32 Num=Layer->GetNumBones();
+        if (Num<1 || Matrices.Num()<Num) return false;
+        Block << Num;
+        if (Step==0)
+        {
+            for (int32 Bone=0; Bone<Num; ++Bone)
+            {
+                FString Name=Layer->GetBoneName(Bone).ToString();
+                Block << Name;
+            }
+        }
+        const FMatrix44f World(Layer->GetComponentTransform().ToMatrixWithScale());
+        for (int32 Bone=-1; Bone<Num; ++Bone)
+        {
+            const FMatrix44f& M=Bone<0 ? World : Matrices[Bone];
+            for (int32 Row=0; Row<4; ++Row)
+                for (int32 Col=0; Col<3; ++Col)
+                {
+                    float Value=M.M[Row][Col];
+                    if (!FMath::IsFinite(Value)) return false;
+                    Block << Value;
+                }
+        }
+    }
+    if (Block.IsError()) return false;
+    const FString File=FPaths::ProjectSavedDir()/TEXT("Tests")/Run/TEXT("layers.bin");
+    return FFileHelper::SaveArrayToFile(Block,*File,&IFileManager::Get(),
+        Step==0 ? FILEWRITE_NoReplaceExisting : FILEWRITE_Append);
+}
+
 float LidClosure(const USkeletalMeshComponent* Mesh)
 {
     const int32 Lid=Mesh->GetBoneIndex(TEXT("LidLowering"));
@@ -46,6 +93,7 @@ void ACamper::ReviewFit()
     if (Step==0)
     {
         if (auto* Hud=PC->GetHUD()) Hud->bShowHUD=false;
+        if (FParse::Param(FCommandLine::Get(),TEXT("FitAmbient"))) bFitLight=false;
         InspectFit();
         int32 Light=0;
         FParse::Value(FCommandLine::Get(),TEXT("FitLight="),Light);
@@ -119,6 +167,13 @@ void ACamper::ReviewFit()
         const float Phase=FMath::Clamp((Step-8.f)/199.f,0.f,1.f);
         const float Yaw=137.f-101.f*Phase*Phase*(3-2*Phase);
         PC->SetControlRotation(FRotator(-4,Yaw,0));
+        if (FParse::Param(FCommandLine::Get(),TEXT("FitClearance")) &&
+            !TraceLayers(Run,Step,LookId,*GetMesh(),Legwear->IsVisible() ? Legwear.Get() : nullptr))
+        {
+            UE_LOG(LogTemp,Error,TEXT("CAMP_FAIL layer trace step=%d"),Step);
+            ReviewFrame=-1;
+            return;
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("FitTrace")))
         {
             TArray<FMatrix44f> RefToLocal;

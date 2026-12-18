@@ -81,6 +81,9 @@ private:
     void WardrobeInput(APlayerController* PC);
     double NextWardrobeChange=0;
     int32 FitView=0;
+    UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> FitLight;
+    bool bFitLight=true;
+    void FrameLight(class UCameraComponent* Camera);
     void InspectFit();
     void FrameFit();
 #if !UE_BUILD_SHIPPING

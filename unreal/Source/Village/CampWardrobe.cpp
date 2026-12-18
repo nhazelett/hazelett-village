@@ -2,6 +2,7 @@
 #include "Camp.h"
 #include "CampJournal.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "CampAnimation.h"
 #include "Animation/AnimSequence.h"
@@ -31,6 +32,26 @@ FString PairPath(Look Id)
     return TEXT("/Game/Settlers/") + Name + TEXT("/") + Name;
 }
 
+#if !UE_BUILD_SHIPPING
+// Extra joints in an isolated coat study animate the hem. The follower
+// still needs every original body joint with the same parent and bind pose.
+bool FollowsStudy(const USkeletalMesh& Model,const USkeletalMesh& Lower)
+{
+    const auto& Upper=Model.GetRefSkeleton();
+    const auto& Base=Lower.GetRefSkeleton();
+    if (Base.GetRawBoneNum()==0 || Upper.GetRawBoneNum()<Base.GetRawBoneNum()) return false;
+    for (int32 I=0; I<Base.GetRawBoneNum(); ++I)
+    {
+        const int32 Other=Upper.FindBoneIndex(Base.GetBoneName(I));
+        if (Other==INDEX_NONE || !Base.GetRefBonePose()[I].Equals(Upper.GetRefBonePose()[Other],.001)) return false;
+        const int32 P=Base.GetParentIndex(I);
+        const int32 Q=Upper.GetParentIndex(Other);
+        if ((P==INDEX_NONE)!=(Q==INDEX_NONE) || (P!=INDEX_NONE && Base.GetBoneName(P)!=Upper.GetBoneName(Q))) return false;
+    }
+    return true;
+}
+#endif
+
 bool Installed(Look Id)
 {
     if (!Valid(Id)) return false;
@@ -58,8 +79,8 @@ void ACamper::OnRep_Look()
     {
         FString SurfacePath=Path;
 #if !UE_BUILD_SHIPPING
-        // Private art trials are opt-in and isolated. The approved upper rig
-        // supplies the motion, skeleton and the entire public choice list.
+        // Private trials can add animated folds to a verified body rig.
+        // The public choice list stays unchanged.
         int32 Trial=0;
         FString WorldId;
         if (Separate && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("FitReview"))
@@ -73,7 +94,12 @@ void ACamper::OnRep_Look()
         }
 #endif
         auto* Model = LoadObject<USkeletalMesh>(nullptr,*SurfacePath);
-        auto* Motion = LoadObject<UAnimSequence>(nullptr,*(Path+TEXT("_Anim")));
+        FString AnimationPath=Path+TEXT("_Anim");
+#if !UE_BUILD_SHIPPING
+        if (SurfacePath!=Path && FPackageName::DoesPackageExist(SurfacePath+TEXT("_Anim")))
+            AnimationPath=SurfacePath+TEXT("_Anim");
+#endif
+        auto* Motion = LoadObject<UAnimSequence>(nullptr,*AnimationPath);
         auto* Material = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave"));
 #if !UE_BUILD_SHIPPING
         if (SurfacePath!=Path && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
@@ -81,8 +107,16 @@ void ACamper::OnRep_Look()
 #endif
         auto* Lower=Separate ? LoadObject<USkeletalMesh>(nullptr,*PairPath(LookId)) : nullptr;
         auto* Finish=Separate ? LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Threads")) : nullptr;
+        bool Matched=Lower && Model && Model->GetSkeleton()==Lower->GetSkeleton();
+#if !UE_BUILD_SHIPPING
+        if (SurfacePath!=Path && Model && Lower && !Matched)
+        {
+            Matched=FollowsStudy(*Model,*Lower);
+            CAMP_LOG(Display,TEXT("FIT_STUDY model=%s compatible=%d"),*Model->GetName(),int32(Matched));
+        }
+#endif
         if (Model && Motion && Material && Model->GetSkeleton()==Motion->GetSkeleton()
-            && (!Separate || (Lower && Finish && Model->GetSkeleton()==Lower->GetSkeleton()))
+            && (!Separate || (Lower && Finish && Matched))
             && Motion->GetPlayLength() >= 442.f/60.f-.001f)
         {
             const bool Changed=Model!=Visual->GetSkeletalMeshAsset();
@@ -153,6 +187,11 @@ void ACamper::WardrobeInput(APlayerController* PC)
         || !FApp::CanEverRender() || FParse::Param(FCommandLine::Get(),TEXT("CampBlocks"))) return;
     if (FitView)
     {
+        if (PC->WasInputKeyJustPressed(EKeys::L))
+        {
+            bFitLight=!bFitLight;
+            FrameFit();
+        }
         const int32 Wheel = int32(PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))
             - int32(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown));
         if (Wheel)
@@ -211,11 +250,42 @@ void ACamper::InspectFit()
     PC->SetControlRotation(FRotator(FitView ? -4 : -13,GetActorRotation().Yaw+(FitView ? 158 : 0),0));
 }
 
+void ACamper::FrameLight(UCameraComponent* Camera)
+{
+    const bool Enabled=FitView!=0 && bFitLight && IsLocallyControlled();
+    if (!Enabled && !FitLight) return;
+    if (!FitLight)
+    {
+        // A local fill light follows the inspection lens. Channel 1 is
+        // exclusive to these two meshes on this machine.
+        FitLight=NewObject<UPointLightComponent>(this);
+        FitLight->SetupAttachment(Camera);
+        FitLight->SetMobility(EComponentMobility::Movable);
+        FitLight->SetLightingChannels(false,true,false);
+        FitLight->SetCastShadows(false);
+        FitLight->SetUseInverseSquaredFalloff(true);
+        FitLight->SetIntensityUnits(ELightUnits::Candelas);
+        FitLight->SetAttenuationRadius(615.f);
+        FitLight->SetSourceRadius(41.f);
+        FitLight->SetSpecularScale(.33f);
+        FitLight->SetLightColor(FLinearColor(1.f,.96f,.9f));
+        FitLight->SetRelativeLocation(FVector(-18,-76,84));
+        FitLight->RegisterComponent();
+    }
+    GetMesh()->SetLightingChannels(true,Enabled,false);
+    Legwear->SetLightingChannels(true,Enabled,false);
+    FitLight->SetVisibility(Enabled);
+    if (!Enabled) return;
+    // Scale with distance to keep a consistent shade across lenses.
+    FitLight->SetIntensity(FitView==1 ? 19.5f : 11.5f);
+}
+
 void ACamper::FrameFit()
 {
     auto* Arm=FindComponentByClass<USpringArmComponent>();
     auto* Camera=FindComponentByClass<UCameraComponent>();
     if (!Arm || !Camera) return;
+    FrameLight(Camera);
     // The inspection lens can frame just the boot or collar. Do not let
     // the camera distance simplify the detail the player is examining.
     GetMesh()->SetForcedLOD(FitView ? 1 : 0);
@@ -304,7 +374,8 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
         (Kerchief(Id) ? TEXT("H   Hide handkerchief") : TEXT("H   Show handkerchief")) : TEXT("Rolled linen and canvas");
     Label(Detail,X+12,Y+Shown*Row+5*Scale,Width-24,Gold,Scale);
     static const TCHAR* Views[]={TEXT(""),TEXT("Full view"),TEXT("Collar"),TEXT("Waist"),TEXT("Knees"),TEXT("Boots")};
-    const FString Controls=FString(Views[Local.FitView])+TEXT("    /    Wheel Details    Mouse Orbit    Tab Next    V Back");
+    const FString Controls=FString(Views[Local.FitView])+TEXT("    /    Wheel Details    Mouse Orbit    ")+
+        (Local.bFitLight ? TEXT("L Light off") : TEXT("L Light on"))+TEXT("    Tab Next    V Back");
     float W,H;
     GetTextSize(Controls,W,H,Font,Scale);
     W=FMath::Min(W+24,Canvas->SizeX-32.f);
