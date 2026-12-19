@@ -9,8 +9,10 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundWave.h"
+#include "UObject/StrongObjectPtr.h"
 
 namespace
 {
@@ -216,9 +218,12 @@ void ForestFloor(ACampState& State)
                 Wisp->SetMaterial(0,Mist);
                 Wisp->SetCullDistance(4700);
             }
-    for (double X:{-4080.,-2170.,-110.,1720.,3500.,4920.})
+    // The first lunge swings the lock-on camera around the right shoulder.
+    // Keep the hanging lamp clear of that arc on the way into the clearing.
+    Lamp(State,Forest(-4260.,436.),-90.);
+    for (double X:{-2170.,-110.,1720.,3500.,4920.})
     {
-        const double Side=X<-2800 || X>2100 ? 1.:-1.;
+        const double Side=X>2100 ? 1.:-1.;
         Lamp(State,Forest(X,TrailRules::Path(X)+216.*Side),-90*Side);
     }
 }
@@ -228,9 +233,30 @@ struct FWhisperView
 {
     UAudioComponent* Music=nullptr;
     UAudioComponent* Breeze=nullptr;
+    TArray<TStrongObjectPtr<USoundWave>> CombatCues;
     int Last=-1;
     TArray<int> Bag;
     double Next=0;
+
+    // Use the time under the travel card to request the short combat sounds.
+    // A rejoin directly in the forest enters here too. No sound is played.
+    void PrepareCombat()
+    {
+        static const TCHAR* const Names[]={
+            TEXT("SilkCut"),TEXT("CrossWind"),TEXT("FalconDive"),TEXT("SolePlant"),
+            TEXT("BoughCrack"),TEXT("ShieldStars"),TEXT("SilverSlip"),TEXT("BladeWind"),
+            TEXT("BriarHit"),TEXT("BriarClaw"),TEXT("OakGuard"),TEXT("IronBell"),
+            TEXT("LeafScatter"),TEXT("BriarWarn")
+        };
+        CombatCues.Reserve(UE_ARRAY_COUNT(Names));
+        for (const auto* Name:Names)
+            if (auto* Wave=CampScenery::Sound(Name))
+            {
+                CombatCues.Emplace(Wave);
+                UGameplayStatics::PrimeSound(Wave);
+            }
+        CAMP_LOG(Display,TEXT("TRAIL_CUES prepared=%d"),CombatCues.Num());
+    }
 
     void Score(ACampState& State,float Dt)
     {
@@ -299,8 +325,16 @@ void ACampState::UpdateTrail(float Dt)
         ForestLight(Wood);
         if (Trail && Trail->Music)
         {
-            if (Wood) Trail->Next=0;
-            else Trail->Music->FadeOut(2.f,0.f);
+            if (Wood)
+            {
+                Trail->PrepareCombat();
+                Trail->Next=0;
+            }
+            else
+            {
+                Trail->CombatCues.Reset();
+                Trail->Music->FadeOut(2.f,0.f);
+            }
         }
         CAMP_LOG(Display,TEXT("TRAIL_VIEW owner=%d wood=%d"),Local?Local->Slot:0,int(Wood));
     }

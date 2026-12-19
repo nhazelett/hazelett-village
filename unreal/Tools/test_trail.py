@@ -251,9 +251,14 @@ def check(count, render, script):
         group.agree(1)
         if render:
             assert not group.seen[1].duet
-            assert 'TRAIL_MUSIC track=Whisper' in group.children[1][1].read_text(errors='replace')
+            host_log = group.children[1][1].read_text(errors='replace')
+            assert 'TRAIL_MUSIC track=Whisper' in host_log
+            assert host_log.count('TRAIL_CUES prepared=14') == 1
+            assert host_log.index('TRAIL_CUES prepared=14') < host_log.index('TRAIL_READY owner=1 wood=1')
             if render >= 2:
                 assert group.seen[2].duet
+                assert 'TRAIL_CUES ' not in group.children[2][1].read_text(errors='replace')
+            print('PASS combat audio requested under the travel card in the forest view only', flush=True)
         assert all(group.seen[i].cards == 0 for i in group.children if i != 1)
         print('PASS host crossed once, all guests stayed in camp, village movement continued', flush=True)
         group.do(2, 'use', lambda s: s.loading)
@@ -273,6 +278,9 @@ def check(count, render, script):
         group.agree(3)
         same_place(guest, group.seen[2])
         assert group.seen[2].cards == 0
+        if render >= 2:
+            assert group.children[2][1].read_text(errors='replace').count('TRAIL_CUES prepared=14') == 1
+            print('PASS rejoining explorer prepared the combat sounds without a travel card', flush=True)
         print('PASS guest moved inside, rejoined same host in the woods within 5 cm, no extra crossing', flush=True)
         group.approach(1)
         group.shot(1)
