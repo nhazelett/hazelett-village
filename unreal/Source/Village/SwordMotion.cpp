@@ -275,14 +275,21 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     Delta=FMath::Clamp(Dt,0.,.1);
     const bool Changed=Action!=Play || Started!=Frame.Start;
     First=Action<0 || Dt<0. || Dt>.28 || FVector::DistSquared(Frame.World.GetLocation(),Takeoff.GetLocation())>900.*900.;
+    const double Yaw=Frame.World.Rotator().Yaw;
     if (Changed || First)
     {
+        // The roll can carry us right past the attacker. The capsule faces
+        // the target immediately. Unwind that step in the visible pose,
+        // turning shield first when the attacker is directly behind us.
+        CounterYaw=Play==ReturnCut && !First?FMath::UnwindDegrees(PreviousYaw-Yaw):0.;
+        if (CounterYaw<-150.) CounterYaw+=360.;
         Action=Play;
         Started=Frame.Start;
         Source=Last;
         Takeoff=Frame.World;
         Planted[0]=Feet[0]; Planted[1]=Feet[1];
     }
+    PreviousYaw=Yaw;
     Turn=Height=Bank=InAir=Tuck=WristTurn=0.;
     Lift=FVector::ZeroVector;
     if (First) AlertUntil=-10.;
@@ -415,7 +422,15 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Current.Pitch+=11.*Up;
         break;
     }
-    case ReturnCut: Current=Trace(Slider,T); break;
+    case ReturnCut:
+    {
+        Current=Trace(Slider,T);
+        // Start the pivot during the wind-up. Leave the last part of the
+        // turn to the shoulders instead of stacking both peak speeds.
+        const double U=FMath::Clamp(T/.128,0.,1.);
+        Turn=CounterYaw*(1.-Ease(0.,1.,U+.62*U*(1.-U)));
+        break;
+    }
     case Dodge:
         Tuck=Window(0.,.128,.398,.57,T);
         // Roll over the shoulder. Keep both wrists wide of the ribs and
@@ -459,6 +474,10 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         }
         else if (Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
     }
+    // Bring the knees up through the pivot. Delay the deep crouch until
+    // the front boot is coming down to catch the weight.
+    if (Play==ReturnCut)
+        Current.Load.Z-=18.*Ease(38.,112.,FMath::Abs(CounterYaw))*Window(.012,.068,.081,.139,T);
     Settle(Frame,Current);
     Last=Current;
     Evaluated=Frame.Now;
@@ -663,6 +682,22 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
             const double Gap=FVector::Dist2D(Origin,Dest);
             Raise=4.*Progress*(1.-Progress)*FMath::Clamp(Gap*.19,4.,Far && !Thrusting?19.:Lead?14.:10.);
             Pitch=Raise*FMath::Lerp(1.43,-.57,Progress);
+            if (Action==ReturnCut && FMath::Abs(CounterYaw)>.01)
+            {
+                // Keep each boot on its own side during the pivot. Bring
+                // the leading foot under the blade just before contact.
+                const auto Axis=FVector::ZAxisVector;
+                const auto Local=FQuat(Axis,FMath::DegreesToRadians(-Turn)).RotateVector(Goal);
+                const auto Take=Takeoff.InverseTransformPosition(Planted[Id]);
+                const auto StartFoot=FQuat(Axis,FMath::DegreesToRadians(-CounterYaw)).RotateVector(Take);
+                const double Arc=Ease(38.,112.,FMath::Abs(CounterYaw));
+                const double StepOut=Ease(Right?0.:.009,Right?.129:.16,T);
+                const FVector Finish(Side*Stride.Base.Z,Right?Stride.Base.X:Stride.Base.Y,Sole);
+                Goal=FMath::Lerp(Local,FMath::Lerp(StartFoot,Finish,StepOut),Arc);
+                Goal.Z=Sole;
+                Raise=FMath::Lerp(Raise,(Right?58.:38.)*StepOut*(1.-StepOut),Arc);
+                Pitch=Raise*FMath::Lerp(1.18,-.36,StepOut);
+            }
         }
     }
     // Roll onto the ball of the driving foot as the leading knee bends.
