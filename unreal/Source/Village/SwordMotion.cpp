@@ -66,19 +66,32 @@ const FMark SlashRight[]={
     {.021,{{-52,15,119},{-85,4,0},{-8,25,14},{-5,-4,12},{-20,13,22},{26,34,117},59}},
     {.043,{{-46,47,117},{-55,-1,18},{-26,-6,16},{-6,3,13},{4,10,23},{35,11,119},82}},
     {OpeningContact,{{-4,79,107},{1,-8,74},{-37,-42,19},{-4,8,14},{20,-10,23},{39,-13,110},114}},
-    {.102,{{37,54,103},{68,-19,85},{-39,-74,25},{2,8,17},{26,-25,23},{31,-36,107},136}},
-    {.156,{{40,36,98},{112,-28,69},{-36,-82,24},{5,6,16},{26,-25,23},{15,-46,101},151}},
-    {.252,{{32,42,97},{79,-34,69},{-32,-58,17},{3,3,12},{24,-22,22},{30,-27,112},124}},
-    {.329,{{15,49,104},{42,-23,42},{-19,-38,13},{0,1,10},{19,-19,22},{42,0,111},82}},
-    {.425,{{23,41,97},{68,-36,40},{-30,-52,16},{5,-3,13},{24,-18,23},{31,-17,115},117}}
+    {.107,{{41,54,105},{69,-18,89},{-43,-79,27},{0,12,19},{26,-25,23},{28,-39,108},142}},
+    {.159,{{50,28,100},{118,-24,97},{-45,-94,29},{5,10,21},{26,-25,23},{8,-47,108},163}},
+    {.207,{{44,21,98},{136,-29,87},{-41,-92,27},{7,7,21},{26,-25,23},{6,-43,109},165}},
+    {.282,{{34,32,99},{111,-35,74},{-35,-77,21},{7,1,16},{26,-25,23},{15,-39,111},150}},
+    {.37,{{26,43,94},{77,-37,52},{-29,-57,19},{5,-3,15},{26,-25,23},{32,-27,111},127}},
+    {.425,{{22,45,96},{59,-29,33},{-24,-46,15},{3,-3,13},{24,-18,23},{36,-10,119},102}}
+};
+// After a low finish on the shield side, pick the point up into a rising
+// cut. Carry the turn above the shoulder to join the ordinary backhand.
+const FMark Rising[]={
+    {OpeningContact,Trace(SlashRight,OpeningContact)},
+    {.134,{{-38,58,151},{-58,35,41},{4,13,4},{-5,9,10},{26,-25,23},{39,29,122},57}},
+    {.194,{{-15,41,173},{-12,75,13},{6,2,-7},{-4,7,9},{26,-25,23},{42,22,116},72}},
+    {.258,{{30,49,143},{81,36,34},{-27,-54,8},{4,4,13},{26,-25,23},{39,-15,115},117}},
+    {.322,{{39,37,106},{101,-23,71},{-32,-72,16},{6,0,16},{26,-25,23},{20,-36,114},146}},
+    {.37,Trace(SlashRight,.37)},
+    {.425,Trace(SlashRight,.425)}
 };
 const FMark Backhand[]={
     {0,{{26,40,95},{78,-35,46},{-33,-60,18},{5,-3,15},{25,-21,24},{32,-27,110},127}},
     {.043,{{28,49,91},{79,-42,44},{-4,-46,25},{6,5,22},{19,0,25},{36,-25,117},123}},
     {.092,{{-7,78,103},{3,-8,41},{21,-14,19},{2,8,16},{-4,23,24},{42,4,109},84}},
-    {.134,{{-48,47,142},{-61,25,60},{39,29,8},{-4,6,9},{-24,25,23},{29,40,110},43}},
-    {.205,{{-47,1,166},{-112,46,27},{40,69,-6},{-7,-1,11},{-27,23,23},{16,48,123},22}},
-    {.303,{{-42,-5,155},{-95,36,12},{31,55,-3},{-5,-3,10},{-24,20,22},{21,43,121},25}},
+    {.139,{{-51,42,144},{-66,25,60},{41,37,6},{-2,9,10},{-24,25,23},{29,40,110},43}},
+    {.201,{{-52,-3,168},{-117,42,36},{44,82,-8},{-6,3,12},{-27,23,23},{12,51,119},18}},
+    {.254,{{-43,-19,174},{-143,46,21},{39,84,-11},{-8,-3,11},{-26,23,23},{9,52,121},16}},
+    {.326,{{-39,-10,162},{-113,52,10},{33,63,-5},{-6,-6,12},{-24,20,22},{16,49,124},21}},
     {.405,{{-39,6,149},{-76,57,6},{31,48,0},{-5,-3,12},{-23,18,23},{21,42,119},35}}
 };
 const FMark Chop[]={
@@ -86,9 +99,10 @@ const FMark Chop[]={
     {.058,{{-17,9,191},{-6,139,7},{7,25,-16},{-3,0,7},{1,13,24},{38,26,124},58}},
     {.105,{{-11,52,174},{-3,70,8},{-25,-16,9},{-2,8,15},{26,-7,23},{44,1,123},91}},
     {.138,{{-6,80,125},{-1,-18,3},{-38,-41,33},{-4,10,24},{35,-30,22},{34,-23,114},120}},
-    {.184,{{-2,75,104},{8,-54,-4},{-42,-62,46},{-5,12,30},{37,-35,22},{31,-41,123},139}},
-    {.251,{{1,70,104},{14,-47,-6},{-39,-56,40},{-6,7,27},{35,-33,23},{36,-33,122},123}},
-    {.334,{{-19,54,107},{-9,-29,-6},{-21,-19,20},{-3,3,14},{25,-24,22},{44,5,117},76}},
+    {.187,{{5,79,106},{14,-55,-5},{-46,-67,49},{-6,14,32},{37,-35,22},{27,-42,127},147}},
+    {.246,{{19,62,105},{43,-54,-19},{-44,-76,47},{-4,12,31},{35,-33,23},{23,-39,126},149}},
+    {.317,{{20,50,104},{56,-44,-28},{-37,-66,34},{0,6,26},{35,-33,23},{29,-32,121},133}},
+    {.379,{{-6,53,109},{17,-16,-14},{-16,-23,16},{-1,1,16},{28,-26,22},{42,10,113},71}},
     {.43,ReadyLine}
 };
 const FMark Wheel[]={
@@ -97,20 +111,24 @@ const FMark Wheel[]={
     {.156,{{-45,7,134},{-45,6,41},{9,38,10},{3,1,12},{-17,7,19},{10,44,131},21}},
     {.22,{{-59,11,124},{-89,6,73},{-8,15,15},{-5,2,17},{-10,21,22},{22,36,120},47}},
     {.28,{{-17,79,111},{-3,-9,91},{-42,-37,22},{-5,10,22},{27,-18,24},{41,-14,118},116}},
-    {.337,{{46,45,99},{81,-16,107},{-61,-96,33},{0,10,32},{34,-31,26},{13,-42,112},157}},
-    {.419,{{39,29,91},{117,-30,68},{-42,-75,29},{4,5,28},{34,-31,26},{19,-36,112},144}},
-    {.493,{{1,49,103},{29,-25,35},{-25,-28,17},{2,2,16},{22,-25,24},{44,-3,119},98}},
-    {.60,ReadyLine}
+    {.343,{{48,42,101},{84,-17,109},{-62,-99,34},{-2,13,33},{34,-31,26},{10,-47,116},163}},
+    {.416,{{49,12,98},{145,-26,113},{-56,-108,36},{5,9,34},{34,-31,26},{-5,-44,115},175}},
+    {.469,{{41,20,96},{138,-35,80},{-41,-87,25},{7,3,26},{34,-31,26},{10,-39,111},152}},
+    // Keep the hand outside the chest as the point comes back across.
+    // The ready blend completes the lift after the hips have unwound.
+    {.535,{{14,53,105},{60,-33,48},{-25,-41,19},{3,6,19},{22,-25,24},{44,-16,117},113}},
+    {.60,{{-39,54,109},{-17,-9,16},{7,12,14},{-3,4,13},{-3,6,21},{38,32,119},48}}
 };
 
 const FMark Skewer[]={
     {0,ReadyLine},
-    {.094,{{-41,8,105},{-4,18,-5},{37,56,15},{-6,-12,22},{-30,33,24},{23,48,130},24}},
+    {.094,{{-47,4,117},{-4,18,-5},{37,56,15},{-6,-12,22},{-30,33,24},{23,48,130},24}},
     {.149,{{-29,41,108},{-1,7,0},{-11,12,22},{-3,1,20},{2,14,25},{34,27,115},62}},
     {.20,{{-2,108,109},{2,-7,11},{-47,-62,37},{-6,17,30},{46,-40,18},{30,-31,117},135}},
-    {.246,{{-1,111,107},{2,-8,10},{-52,-69,41},{-6,20,33},{47,-41,18},{23,-44,125},152}},
-    {.36,{{-6,85,115},{4,-11,7},{-43,-54,26},{-4,10,21},{39,-32,22},{34,-28,119},127}},
-    {.51,{{-40,19,105},{-9,14,9},{8,20,12},{0,-1,13},{2,-15,23},{31,32,111},52}},
+    {.262,{{0,115,107},{4,-10,38},{-54,-73,45},{-7,22,35},{43,-38,19},{20,-47,132},160}},
+    {.328,{{4,99,109},{8,-15,68},{-48,-69,40},{-6,18,32},{43,-38,19},{23,-43,127},148}},
+    {.413,{{-21,67,112},{-13,-12,47},{-31,-39,23},{-5,11,21},{39,-32,22},{38,-13,112},104}},
+    {.524,{{-40,19,105},{-9,14,9},{8,20,12},{0,-1,13},{2,-15,23},{31,32,111},52}},
     {.597,{{-41,10,109},{-18,32,4},{18,28,10},{-3,0,11},{-19,15,21},{27,44,117},34}},
     {.68,ReadyLine}
 };
@@ -119,17 +137,19 @@ const FMark Skewer[]={
 // The rising part and the leap are anticipation, there is only one hit.
 const FMark Breaker[]={
     {0,GatherLine},
-    {.055,{{-41,15,98},{-62,-54,33},{23,42,34},{-7,-5,27},{-28,23,24},{30,36,137},54}},
+    {.055,{{-52,16,109},{-62,-54,33},{23,42,34},{-7,-5,27},{-28,23,24},{30,36,137},54}},
     {.133,{{-5,68,150},{-9,2,10},{-32,-27,4},{-4,7,6},{28,-18,21},{45,-2,123},85}},
     {.21,{{-8,30,186},{0,96,13},{-27,-51,-17},{-3,4,5},{31,-28,19},{36,-32,111},120}},
     {.288,{{-30,-10,187},{-24,126,0},{15,23,-22},{-6,-3,6},{17,-21,25},{23,34,111},49}},
-    {.349,{{-33,-13,183},{-34,151,-19},{24,51,-24},{-7,-6,10},{3,16,27},{12,40,132},20}},
-    {.393,{{-23,49,175},{-19,73,-22},{-14,4,9},{-4,5,13},{20,-20,30},{44,11,125},59}},
+    {.337,{{-33,-15,187},{-34,151,-19},{24,51,-24},{-7,-6,10},{3,16,27},{12,40,132},20}},
+    {.374,{{-28,28,184},{-23,106,-26},{-7,19,-7},{-6,3,12},{13,-11,28},{36,26,128},54}},
+    {.397,{{-15,69,167},{-12,47,-26},{-27,-15,18},{-6,8,19},{27,-25,29},{42,1,121},93}},
     {.42,{{-4,89,122},{4,-29,-28},{-41,-46,38},{-6,11,30},{36,-33,29},{36,-26,127},119}},
-    {.472,{{12,74,106},{29,-56,-35},{-48,-68,54},{-6,15,35},{40,-35,29},{33,-41,134},137}},
-    {.595,{{17,68,105},{36,-54,-29},{-45,-64,52},{-6,14,33},{40,-35,29},{31,-38,135},138}},
-    {.765,{{13,57,100},{43,-39,-26},{-34,-47,31},{-2,7,24},{35,-31,27},{41,-17,118},115}},
-    {.91,{{-23,44,104},{-16,-28,5},{-7,-8,16},{-2,2,13},{18,-11,24},{39,16,111},74}},
+    {.475,{{16,74,110},{29,-58,-35},{-49,-72,55},{-7,16,38},{38,-34,26},{29,-44,138},147}},
+    {.563,{{29,61,107},{55,-58,-54},{-48,-84,54},{-4,14,36},{38,-34,26},{19,-45,140},153}},
+    {.676,{{43,41,99},{86,-49,-68},{-44,-81,42},{3,10,31},{38,-34,26},{20,-43,131},149}},
+    {.786,{{42,31,96},{103,-38,-39},{-36,-65,29},{5,6,23},{35,-31,27},{28,-25,118},112}},
+    {.927,{{-19,49,107},{-7,-18,-6},{-8,-12,15},{-2,4,13},{18,-11,24},{41,16,111},74}},
     {1.07,ReadyLine}
 };
 const FMark Rush[]={
@@ -138,24 +158,25 @@ const FMark Rush[]={
     {.09,{{-58,28,100},{-66,-10,53},{-31,-4,38},{-6,8,22},{-3,15,24},{40,17,115},80}},
     {.12,{{-8,88,106},{8,-7,74},{-51,-57,33},{-6,12,27},{37,-33,24},{29,-34,113},133}},
     {.176,{{42,47,96},{93,-17,99},{-63,-108,41},{-2,15,32},{43,-42,26},{-2,-47,123},171}},
-    {.285,{{37,40,96},{108,-29,77},{-41,-79,28},{2,6,22},{37,-34,24},{19,-40,119},142}},
-    {.412,{{-8,47,109},{17,-16,37},{-15,-18,16},{0,0,11},{18,-10,23},{42,14,118},78}},
+    {.247,{{47,13,101},{141,-25,103},{-57,-111,39},{3,14,34},{40,-37,24},{-8,-43,121},176}},
+    {.317,{{38,21,95},{124,-35,78},{-46,-91,30},{7,7,28},{37,-34,24},{13,-42,117},158}},
+    {.434,{{-6,49,110},{22,-19,36},{-16,-18,16},{2,5,15},{18,-10,23},{42,14,118},78}},
     {.55,ReadyLine}
 };
 
 const FMark Butterfly[]={
     {0,GatherLine},
     {.108,{{-55,-6,100},{-108,-33,-8},{12,39,37},{-5,-5,28},{-32,26,24},{22,52,131},41}},
-    {.186,{{-45,28,109},{-37,-28,18},{-35,-12,31},{-8,7,19},{19,-34,23},{34,5,129},83}},
-    {.267,{{-21,56,103},{-19,-18,25},{-43,-54,22},{-4,7,8},{38,-38,20},{35,-21,115},113}},
+    {.186,{{-55,31,121},{-37,-28,18},{-35,-12,31},{-8,7,19},{19,-34,23},{34,5,129},83}},
+    {.267,{{-35,59,119},{-19,-18,25},{-43,-54,22},{-4,7,8},{38,-38,20},{35,-21,115},113}},
     {.337,{{-18,58,122},{-37,6,35},{-21,-30,13},{0,2,6},{19,-35,15},{35,15,111},76}},
     {.429,{{-10,67,136},{-17,13,51},{-11,-19,8},{0,2,5},{14,-15,11},{30,23,116},76}},
     {.68,{{-10,67,136},{-17,13,51},{-11,-19,8},{0,2,5},{-9,14,11},{30,23,116},76}},
     {.785,{{-12,65,132},{-19,8,39},{-14,-20,11},{0,2,6},{-17,27,14},{32,24,114},71}},
     {.869,{{-35,46,114},{-45,-13,24},{-25,-31,27},{-6,7,14},{24,-28,21},{36,10,119},85}},
     {.924,{{-50,25,100},{-83,-29,10},{-29,-33,44},{-7,11,33},{39,-38,24},{38,-28,139},112}},
-    {1.001,{{-55,11,92},{-112,-30,9},{-22,-21,47},{-7,10,36},{39,-38,24},{38,-21,134},108}},
-    {1.151,{{-49,13,98},{-95,-21,-3},{-6,1,24},{-3,3,20},{33,-31,24},{39,16,124},68}},
+    {1.031,{{-54,-5,97},{-137,-36,21},{-13,-3,49},{-10,10,38},{39,-38,24},{43,-10,139},102}},
+    {1.174,{{-52,11,102},{-107,-27,-5},{-3,13,26},{-6,6,23},{33,-31,24},{37,23,129},66}},
     {1.42,ReadyLine}
 };
 const FMark Reprise[]={
@@ -165,18 +186,21 @@ const FMark Reprise[]={
     {.143,{{-36,-6,143},{15,-19,1},{24,47,22},{3,7,21},{-29,38,22},{2,76,127},-2}},
     {.197,{{-28,8,131},{11,-19,-6},{-6,23,16},{-3,-5,18},{10,20,23},{27,42,124},45}},
     {.26,{{-3,108,113},{1,-8,1},{-53,-65,32},{-5,15,28},{45,-39,19},{27,-33,123},142}},
-    {.321,{{-2,109,107},{2,-11,0},{-51,-69,39},{-6,18,30},{45,-39,19},{21,-41,126},150}},
-    {.46,{{-15,74,121},{2,-7,6},{-38,-44,23},{-2,8,17},{39,-29,21},{38,-18,118},116}},
-    {.59,{{-26,22,126},{5,-14,6},{13,24,10},{2,0,11},{2,-10,23},{27,33,116},54}},
+    {.332,{{0,115,106},{3,-12,31},{-54,-74,45},{-7,21,34},{42,-37,20},{19,-46,133},161}},
+    {.412,{{4,98,110},{10,-14,55},{-49,-65,38},{-5,17,29},{42,-37,20},{23,-41,125},148}},
+    {.498,{{-21,66,116},{-9,-9,29},{-31,-37,22},{-2,9,19},{39,-29,21},{41,-11,113},99}},
+    {.572,{{-35,42,108},{-35,0,31},{-6,-4,13},{-3,6,14},{16,-10,23},{39,21,112},74}},
+    {.633,{{-43,24,106},{-46,28,21},{17,23,12},{0,3,13},{-6,6,20},{28,39,119},41}},
     {.72,ReadyLine}
 };
 const FMark Slider[]={
     {0,ReadyLine},
     {.057,{{-53,-19,97},{-121,-37,-9},{19,49,39},{-7,1,32},{-21,33,25},{16,51,132},29}},
-    {.096,{{-49,34,84},{-64,-36,25},{-24,3,41},{-7,9,34},{18,3,27},{41,14,117},78}},
+    {.096,{{-56,35,102},{-64,-36,25},{-24,3,41},{-7,9,34},{18,3,27},{41,14,117},78}},
     {.14,{{-11,89,101},{-5,-12,32},{-49,-49,32},{-6,18,29},{42,-36,20},{32,-27,120},126}},
     {.201,{{30,57,153},{56,33,33},{-44,-72,10},{-2,5,13},{35,-29,20},{19,-42,104},148}},
-    {.288,{{17,35,168},{74,49,28},{-32,-55,-5},{3,2,12},{30,-28,21},{22,-28,107},139}},
+    {.289,{{36,19,174},{117,43,32},{-41,-79,-7},{5,4,15},{38,-34,22},{9,-39,104},161}},
+    {.362,{{28,24,158},{91,41,19},{-31,-59,-1},{6,6,17},{32,-27,21},{22,-28,112},132}},
     {.42,{{-9,50,124},{12,11,14},{-15,-11,12},{0,3,11},{15,-11,22},{39,19,105},71}},
     {.58,ReadyLine}
 };
@@ -211,6 +235,32 @@ double Ease(double A,double B,double T) { return FMath::SmoothStep(A,B,T); }
 double Window(double A,double B,double C,double D,double T)
 {
     return Ease(A,B,T)*(1.-Ease(C,D,T));
+}
+
+// Plant on the strike, retain the footprint as the torso follows through
+// and only then bring the trailing foot up. Returning to Ready continues
+// the same step, even if it straddles the end of an attack.
+struct FFootwork
+{
+    double Plant,Recover;
+    FVector Base;
+};
+FFootwork Steps(int Action)
+{
+    switch (Action)
+    {
+    case Light1:    return {.096,.414,{26,-25,23}};
+    case Light2:    return {.138,.337,{-25,24,22}};
+    case Light3:    return {.189,.305,{35,-33,22}};
+    case Light4:    return {.311,.479,{33,-29,24}};
+    case Thrust:    return {.26,.387,{43,-38,19}};
+    case Heavy:     return {.42,.664,{38,-34,26}};
+    case Dash:      return {.16,.327,{40,-37,24}};
+    case Leap:      return {.927,1.098,{39,-38,24}};
+    case Riposte:   return {.314,.452,{42,-37,20}};
+    case ReturnCut: return {.182,.32,{38,-34,22}};
+    default:        return {0.,0.,{}};
+    }
 }
 }
 
@@ -304,9 +354,9 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     case Light4:
         Current=Trace(Wheel,T);
         Turn=-360.*Ease(.018,.285,T);
-        Lift.X=25.*Window(.015,.087,.164,.263,T);
-        Lift.Y=16.*Window(.127,.215,.242,.325,T);
-        Height=8.*Window(.092,.173,.19,.274,T);
+        Lift.X=25.*Window(.015,.087,.164,.282,T);
+        Lift.Y=16.*Window(.061,.162,.237,.325,T);
+        Height=13.*Window(.074,.164,.19,.275,T);
         break;
     case Thrust: Current=Trace(Skewer,T); break;
     case Heavy:
@@ -329,6 +379,8 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         const double Lead=1.-2.*Ease(.49,.69,T);
         Lift.X=InAir*FMath::Lerp(34.+14.*Lead,8.,Closed);
         Lift.Y=InAir*FMath::Lerp(34.-14.*Lead,6.,Closed);
+        // Pass the hilt outside the knee before folding up for the twist.
+        Lift.X*=.6+.4*Ease(.236,.333,T);
         // Three long-axis twists. Accelerate through each downstroke and
         // open the legs again before the ground comes back underneath.
         const double Count=FMath::Clamp(.5+(T-Moves[Leap].First)/AirBeat,0.,3.);
@@ -350,6 +402,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Bank=Window(.095,.205,.237,.344,T);
         Current.Hilt+=FVector(19,-14,-2)*Bank;
         Current.Hilt.Z-=20.*Window(.226,.276,.318,.368,T);
+        Current.Hilt+=FVector(-14,5,8)*Window(.417,.486,.508,.581,T);
         Current.Guard.X+=12.*Tuck;
         Current.Guard+=FVector(0,19,-8)*Window(.261,.309,.347,.414,T);
         Turn=-360.*Ease(.045,.519,T);
@@ -376,7 +429,12 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         const bool Answer=(Frame.Reaction==Ring && Frame.CatchAge<.68) ||
             (Frame.Reaction==Catch && Frame.CatchAge<.48);
         const double Since=Play==Ready?(Answer?1.:Frame.Now-SwitchAt):T;
-        if (Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
+        if (Play==Light1 && Source.Hilt.X>19. && Source.Edge.X>41.)
+        {
+            Current=Trace(Rising,T);
+            if (T<OpeningContact) Current=Mix(Source,Current,Ease(0.,OpeningContact,T));
+        }
+        else if (Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
     }
     Settle(Frame,Current);
     Last=Current;
@@ -389,8 +447,10 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
 // the other takes a small step, including on the way back to a low carry.
 void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
 {
-    if ((Action!=BladeRules::Ready && Action!=BladeRules::Guard) || Frame.Down || Frame.Aid ||
-        Frame.Speed>14 || Stand<.985 || Frame.Charging>.09)
+    const auto Step=Steps(Action);
+    const bool Recover=BladeRules::Swing(Action) && Frame.Time>=Step.Recover;
+    if ((!Recover && Action!=BladeRules::Ready && Action!=BladeRules::Guard) || Frame.Down || Frame.Aid ||
+        Frame.Speed>14 || Stand<.985)
     {
         Fixed=false;
         Stepping=-1;
@@ -399,7 +459,7 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
     const bool Guarding=Action==BladeRules::Guard ||
         (Frame.Reaction==BladeRules::Ring && Frame.CatchAge<.54) ||
         (Frame.Reaction==BladeRules::Catch && Frame.CatchAge<.36);
-    const auto& Target=Guarding?Wall:Intent>.45?ReadyLine:TrailLine;
+    const auto& Target=Guarding?Wall:Frame.Charging>.24?GatherLine:Intent>.45?ReadyLine:TrailLine;
     const auto Base=Target.Base;
     const FVector Spot[]={
         Frame.World.TransformPosition({-Base.Z,Base.X,0}),
@@ -408,7 +468,7 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
     {
         for (int I=0;I<2;++I)
         {
-            Hold[I]=First || FVector::Dist2D(Feet[I],Spot[I])>58.?Spot[I]:Feet[I];
+            Hold[I]=First || FVector::Dist2D(Feet[I],Spot[I])>86.?Spot[I]:Feet[I];
             Hold[I].Z=Spot[I].Z;
         }
         Fixed=true;
@@ -425,7 +485,7 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
     for (int I=0;I<2;++I)
     {
         const auto Local=Frame.World.InverseTransformPosition(Hold[I]);
-        Replant|=FVector::Dist2D(Hold[I],Spot[I])>61. || (I?Local.X<-3.:Local.X>3.);
+        Replant|=FVector::Dist2D(Hold[I],Spot[I])>88. || (I?Local.X<-3.:Local.X>3.);
     }
     if (Replant)
     {
@@ -441,7 +501,7 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
             if (Gap<3.7) continue;
             Stepping=I;
             StepAt=Frame.Now;
-            StepLength=FMath::Clamp((Guarding?.084:.123)+Gap*.0025,.105,.219);
+            StepLength=FMath::Clamp((Guarding?.084:Recover?.074:.123)+Gap*.0025,.105,Recover?.176:.219);
             Leaving=Hold[I];
             Landing=Spot[I];
             break;
@@ -473,7 +533,7 @@ FQuat FSwordMotion::Orientation(const FBladePose& Frame) const
     return Rotate(FVector::ZAxisVector,Turn);
 }
 
-FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Side,double Sole,double& Pitch)
+FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Side,double Sole,double& Pitch,double& Roll)
 {
     using namespace BladeRules;
     const bool Right=Side<0;
@@ -484,6 +544,7 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
         return FVector(Side*Form.Base.Z,Right?Form.Base.X:Form.Base.Y,Sole);
     };
     FVector Goal=Step(Line);
+    const auto Stride=Steps(Action);
     double Raise=Right?Lift.X:Lift.Y;
     Pitch=0.;
     if (Fixed)
@@ -500,33 +561,96 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
         Goal.Y+=Tuck*8.;
         Pitch=23.*Tuck;
     }
-    else if ((Action==Leap || Action==Heavy) && InAir>0.)
+    else if (Action==Leap || Action==Heavy)
     {
         Pitch=InAir*(Action==Leap?40.:28.);
         if (Action==Heavy) Goal.Y+=InAir*(Right?11.:-25.);
+        if (!First && T<(Action==Leap?.213:.139))
+        {
+            // Use the lead boot for support as the hips pass over it.
+            // In the running takeoff the right foot takes the last step
+            // and drives up. The heavy cut jumps straight off the left.
+            FVector Origin=Frame.World.InverseTransformPosition(Planted[Id]);
+            Origin.Z=Sole;
+            if (Origin.Size2D()<175.)
+            {
+                if (Action==Leap && Right)
+                {
+                    const double StepOut=Ease(0.,.125,T);
+                    const double Push=Ease(.149,.213,T);
+                    const double Advance=Frame.Travel*.156/ReleaseStep(Leap);
+                    const FVector Plant=Frame.World.InverseTransformPosition(
+                        Takeoff.TransformPosition(FVector(-22.,Advance+8.,Sole)));
+                    Goal=FMath::Lerp(FMath::Lerp(Origin,Plant,StepOut),Goal,Push);
+                    Goal.Z=Sole;
+                    Raise+=76.*StepOut*(1.-StepOut);
+                    Pitch+=64.*StepOut*(1.-StepOut);
+                }
+                else
+                {
+                    const double Out=Action==Leap?Ease(.105,.213,T):Ease(Right?.0:.057,.139,T);
+                    Goal=FMath::Lerp(Origin,Goal,Out);
+                    Raise+=(Action==Leap?48.:Right?57.:24.)*Out*(1.-Out);
+                    Pitch+=54.*Out*(1.-Out);
+                }
+            }
+        }
+        // Open once for the landing, then leave both soles in place.
+        if (T>=Stride.Plant) Goal={Side*Stride.Base.Z,Right?Stride.Base.X:Stride.Base.Y,Sole};
+    }
+    else if (Action==Light4 && !First && T<.111)
+    {
+        // Unwind the hip turn under the supporting foot until liftoff.
+        const FVector Origin=Frame.World.InverseTransformPosition(Planted[Id]);
+        const FVector Pivot(Line.Load.X,Line.Load.Y,Sole);
+        const auto Local=Pivot+Orientation(Frame).UnrotateVector(Origin-Pivot);
+        Goal=FMath::Lerp(Local,Goal,Right?Ease(0.,.063,T):Ease(.038,.111,T));
+        Goal.Z=Sole;
+        Pitch=Raise*.91;
+    }
+    else if (Swing(Action) && T>=Stride.Plant)
+    {
+        Goal={Side*Stride.Base.Z,Right?Stride.Base.X:Stride.Base.Y,Sole};
     }
     else if ((Action==Light1 || Action==Light2 || Action==Light3 || Action==Thrust ||
               Action==Riposte || Action==ReturnCut || Action==Dash) && !First)
     {
         // Interpolate a lift in world space so the stance foot doesn't skate
         // with the capsule. Never request movement or bypass collision here.
-        const bool Lead=(Action==Light2)!=Right;
+        // In the riposte the lead foot changes between the shield jab
+        // and the thrust. Plant the left under the jab, drive off it once.
+        const bool Jab=Action==Riposte && T<.146;
+        const bool Thrusting=Action==Riposte && !Jab;
+        const bool Lead=(Action==Light2 || Jab)!=Right;
         const double Stop=ReleaseStep(Action);
         const double Duration=FMath::Max(.05,Stop);
         const bool Far=Frame.Travel>76.;
-        const double Begin=Lead?0.:Duration*(Far?.04:.45);
-        const double End=Duration*(Lead?.95:1.31);
+        const double Begin=Thrusting?(Lead?.146:.211):Lead?0.:Duration*(Far?.04:.45);
+        const double End=Thrusting?(Lead?.259:.314):Lead?Duration*.98:Jab?.135:Stride.Plant;
         const double Progress=Ease(Begin,End,T);
+        const FVector JabFoot(Side*22.,Right?-31.:38.,Sole);
+        Goal=Jab?JabFoot:FVector(Side*Stride.Base.Z,Right?Stride.Base.X:Stride.Base.Y,Sole);
         if (T<End && FVector::DistSquared(Planted[Id],Takeoff.GetLocation())<FMath::Square(215.))
         {
-            FVector Origin=Frame.World.InverseTransformPosition(Planted[Id]);
+            const FVector Origin=Thrusting?JabFoot:Frame.World.InverseTransformPosition(Planted[Id]);
             const double Left=Frame.Travel*FMath::Max(0.,1.-T/Duration);
             const FVector Dest=Goal+FVector(0,Left,0);
             Goal=FMath::Lerp(Origin,Dest,Progress);
             Goal.Z=Sole;
-            Raise=4.*Progress*(1.-Progress)*(Far?27.:Lead?12.:8.);
-            Pitch=Raise*(Lead?.65:1.22);
+            const double Gap=FVector::Dist2D(Origin,Dest);
+            Raise=4.*Progress*(1.-Progress)*FMath::Clamp(Gap*.19,4.,Far && !Thrusting?19.:Lead?14.:10.);
+            Pitch=Raise*FMath::Lerp(1.43,-.57,Progress);
         }
+    }
+    // Roll onto the ball of the driving foot as the leading knee bends.
+    // Let the heel settle again before locking the footprint for recovery.
+    Roll=0.;
+    const double Back=Right?Stride.Base.X:Stride.Base.Y;
+    if (!Fixed && Swing(Action) && Back<0.)
+    {
+        const double Drive=Ease(18.,47.,Line.Load.Y-Back);
+        const double Push=Window(Stride.Plant-.059,Stride.Plant+.014,Stride.Recover-.078,Stride.Recover-.014,T);
+        Roll=27.*Drive*Push;
     }
     Goal.Z+=Raise;
     return Goal;

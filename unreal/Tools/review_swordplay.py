@@ -9,7 +9,8 @@ import wave
 
 from play import ROOT, SHIPPING, launch_prefix
 from test_trail import Trail
-from check_sword_motion import check_grips, check_leap, check_phrase, check_pose, check_shield, poses
+from check_sword_motion import (check_finish, check_grips, check_leap, check_links,
+                                check_phrase, check_pose, check_shield, poses)
 
 MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
          'light_1', 'light_2', 'pause_thrust', 'heavy', 'dash_cut', 'spinning_leap']
@@ -66,6 +67,8 @@ def film(args):
                     '-SwordTrace']
         if not args.hud:
             options.append('-SwordCamera')
+        if args.detail:
+            options.append('-SwordDetail='+('1' if args.detail=='grip' else '2'))
         if args.bare:
             options.append('-SwordBare')
         if args.steady:
@@ -108,7 +111,9 @@ def film(args):
             check_grips(text,samples,9<=args.shot<=10)
             if args.shot<=2:
                 check_phrase(samples)
+                check_finish(text,samples)
             if args.shot<=2 or 7<=args.shot<=8:
+                check_links(samples)
                 check_leap(samples)
     if args.frames:
         files = sorted(args.frames.iterdir())
@@ -172,7 +177,9 @@ if __name__=='__main__':
     parser.add_argument('--overalls',action='store_true')
     parser.add_argument('--render',action='store_true')
     parser.add_argument('--frames',type=Path)
-    parser.add_argument('--hud',action='store_true')
+    lens=parser.add_mutually_exclusive_group()
+    lens.add_argument('--hud',action='store_true')
+    lens.add_argument('--detail',choices=('grip','boots'),help='Close camera for reviewing an actual cut')
     parser.add_argument('--steady',action='store_true',help='Run with the steady F7 camera setting')
     parser.add_argument('--roll-rate',type=int,choices=[24,30,40,50,60,75,90,120,144],
                         help='Sample the tuck in shot 9 or the complete moving roll in shot 11')

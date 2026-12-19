@@ -57,7 +57,10 @@ FHold HoldTool(const FVector& Shoulder,const FVector& Goal,const FVector& Pole,c
     // Let the sword hand extend for a straight thrust. A static carry and
     // the shield arm retain the smaller range even at full speed.
     const double Reach=Id?0.:1.-Flow.Resting;
-    const double MaxBend=FMath::DegreesToRadians(35.+16.*Reach);
+    // Let the elbow open and the fist turn around the grip instead of
+    // levering the wrist all the way over whenever the point goes out.
+    const bool Cut=!Id && BladeRules::Swing(Flow.Action);
+    const double MaxBend=FMath::DegreesToRadians(Id?29.:Flow.Action==BladeRules::Dodge?51.:35.+3.*Reach);
     double Bend=0.;
     FVector Corner=Shoulder,Grip=Goal,Out=Ahead;
     double Theta=0.;
@@ -77,11 +80,11 @@ FHold HoldTool(const FVector& Shoulder,const FVector& Goal,const FVector& Pole,c
                 const double S=FMath::Sin(Theta),K=FMath::Cos(Theta);
                 const double Error=(Grip-Centre-Radius*(Across*K+Tangent*S)).Dot(Shaft)/Chord;
                 const double Rate=(Across*S-Tangent*K).Dot(Shaft)*Radius/Chord;
-                const double Penalty=.036+.036*Flow.Resting;
-                const double MaxTurn=.92-(Id?.23:.37)*Flow.Resting;
+                const double Penalty=(Cut?.022:.036)+.036*Flow.Resting;
+                const double MaxTurn=(Cut?1.06:.92)-(Id?.23:.37)*Flow.Resting;
                 Theta=FMath::Clamp(Theta-(Error*Rate+Penalty*Theta)/(Penalty+Rate*Rate),-MaxTurn,MaxTurn);
             }
-            if (!Flow.First) Theta=FMath::FInterpConstantTo(Flow.Swivel[Id],Theta,Flow.Delta,11.);
+            if (!Flow.First) Theta=FMath::FInterpConstantTo(Flow.Swivel[Id],Theta,Flow.Delta,Cut?16.:11.);
             Flow.Swivel[Id]=Theta;
         }
         Corner=Centre+Radius*(Across*FMath::Cos(Theta)+Tangent*FMath::Sin(Theta));
@@ -100,32 +103,39 @@ FHold HoldTool(const FVector& Shoulder,const FVector& Goal,const FVector& Pole,c
     // During the shoulder roll the blade passes from trailing behind
     // the hand to leading it. Carry the fist through this half turn.
     const bool Rolling=!Id && Flow.Tuck>0.;
-    const auto Former=FVector::VectorPlaneProject(Flow.Knuckles[Id],Shaft);
+    // Transport the palm with the shaft through a turn. Projecting the old
+    // knuckles directly onto a nearly parallel new blade can reverse the hand.
+    const bool CarryTurn=BladeRules::Swing(Flow.Action);
+    const auto Prior=CarryTurn && !Flow.First && !Flow.Shafts[Id].IsNearlyZero()?
+        FQuat::FindBetweenNormals(Flow.Shafts[Id],Shaft).RotateVector(Flow.Knuckles[Id]):Flow.Knuckles[Id];
+    const auto Former=FVector::VectorPlaneProject(Prior,Shaft);
     if (!Flow.First && Former.SizeSquared()>.025)
     {
         const auto Old=Former.GetSafeNormal();
         const double Angle=FMath::Atan2(Shaft.Dot(Old.Cross(Pad)),Old.Dot(Pad));
         const double Range=FMath::SmoothStep(.08,.72,Pad.Size());
         const double Sweep=Flow.Delta*(19.+15.*Range);
-        const double Limit=Rolling?Sweep:FMath::Max(Sweep,FMath::Abs(Angle)-1.5+1.5*Range);
+        const double Limit=Rolling?Sweep:CarryTurn?Flow.Delta*39.:FMath::Max(Sweep,FMath::Abs(Angle)-1.5+1.5*Range);
         Pad=FQuat(Shaft,FMath::Clamp(Angle,-Limit,Limit)).RotateVector(Old);
     }
     if (!Pad.Normalize()) Pad=Shaft.Cross(Tangent).GetSafeNormal(UE_SMALL_NUMBER,Across);
     Flow.Knuckles[Id]=Pad;
+    Flow.Shafts[Id]=Shaft;
 
     // Let the elbow share the reach when the ideal handle lies beyond
     // the wrist's range. Preserve both bone lengths and the blade angle.
     const auto Span=Pad*(C+B*FMath::Cos(Bend))+Shaft*(B*FMath::Sin(Bend));
     const auto Next=FMath::Lerp(Corner,Grip-Span,.82);
     auto Upper=(Next-Shoulder).GetSafeNormal(UE_SMALL_NUMBER,Ahead);
-    if (Rolling && !Flow.First && !Flow.UpperArm.IsNearlyZero())
+    const auto Previous=Flow.UpperArm[Id];
+    if ((Rolling || CarryTurn) && !Flow.First && !Previous.IsNearlyZero())
     {
-        const auto Swing=FQuat::FindBetweenNormals(Flow.UpperArm,Upper);
-        const double Limit=Flow.Delta*32.;
+        const auto Swing=FQuat::FindBetweenNormals(Previous,Upper);
+        const double Limit=Flow.Delta*(Rolling?32.:43.);
         const double Angle=Swing.GetAngle();
-        if (Angle>Limit) Upper=FQuat::Slerp(FQuat::Identity,Swing,Limit/Angle).RotateVector(Flow.UpperArm);
+        if (Angle>Limit) Upper=FQuat::Slerp(FQuat::Identity,Swing,Limit/Angle).RotateVector(Previous);
     }
-    if (!Id) Flow.UpperArm=Upper;
+    Flow.UpperArm[Id]=Upper;
     Corner=Shoulder+A*Upper;
     Grip=Corner+Span;
     const auto Hand=FRotationMatrix::MakeFromZX(Shaft,Pad).ToQuat()*BindGrip.Inverse();
@@ -200,7 +210,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     {
         FName High,Low,Ankle,Toe,Rise,Knee;
         FVector Target=FVector::ZeroVector;
-        double Pitch=0;
+        double Pitch=0,Roll=0,Heading=0;
     };
     FLeg Legs[]={{TEXT("ThighR"),TEXT("ShinR"),TEXT("FootR"),TEXT("ToeR"),TEXT("RiseR"),TEXT("KneecapR")},
                  {TEXT("ThighL"),TEXT("ShinL"),TEXT("FootL"),TEXT("ToeL"),TEXT("RiseL"),TEXT("KneecapL")}};
@@ -209,7 +219,19 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     {
         auto& Leg=Legs[Id];
         const FVector Thigh=Rig.Bind(Leg.High),Shin=Rig.Bind(Leg.Low),Ankle=Rig.Bind(Leg.Ankle);
-        Leg.Target=Flow.Foot(*this,Line,Id?1:-1,Ankle.Z+2.,Leg.Pitch);
+        const int Side=Id?1:-1;
+        Leg.Target=Flow.Foot(*this,Line,Side,Ankle.Z+2.,Leg.Pitch,Leg.Roll);
+        const double Trail=FMath::SmoothStep(1.,34.,Line.Load.Y-Leg.Target.Y);
+        const double FacingOut=-Side*(5.+Trail*25.)+Yaw*.15;
+        Leg.Heading=FMath::Lerp(Swing(Move)?FacingOut:-Side*(4.+Line.Load.Z*.39)+Yaw*.24,
+            Id?-3.:14.+Yaw*.56,Flow.Resting);
+        if (Leg.Roll>0.)
+        {
+            // Pivot in the boot's own heading about the forefoot. Move the
+            // ankle goal first so the shin and knee follow the heel up.
+            const FVector Ball(0.,17.,-Ankle.Z-2.);
+            Leg.Target+=TurnAxis(Z,Leg.Heading).RotateVector(Ball-TurnAxis(X,-Leg.Roll).RotateVector(Ball));
+        }
         if (Flow.InAir>.2 || Move==Dodge) continue;
         // Lower an overextended pelvis before lifting the back heel. When
         // stepping into a wall, the measured capsule position wins.
@@ -260,10 +282,9 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         Rig.Seat(Leg.Rise,Knee.Proximal,Weight);
         Rig.Seat(Leg.Low,Knee.Distal,Weight);
         Rig.Seat(Leg.Knee,Knee.Distal,Weight);
-        const double Heel=FMath::Clamp((Knee.End.Z-Ankle.Z-2.)*2.7,0.,34.);
-        const auto Boot=TurnAxis(Z,FMath::Lerp(-Side*(4.+Line.Load.Z*.39)+Yaw*.24,
-            Id?-3.:14.+Yaw*.56,Flow.Resting))*
-            TurnAxis(X,-FMath::Max(Leg.Pitch,Heel));
+        const double Heel=FMath::Clamp((Knee.End.Z-Leg.Target.Z)*2.7,0.,34.);
+        const double Toe=Leg.Roll+(Heel>.1?FMath::Max(Heel,Leg.Pitch):Leg.Pitch);
+        const auto Boot=TurnAxis(Z,Leg.Heading)*TurnAxis(X,-Toe);
         const auto Sole=Carry(Boot,Ankle,Knee.End);
         Flow.Feet[Id]=World.TransformPosition(Rig.Seat(Leg.Ankle,Sole,Weight));
         Rig.Seat(Leg.Toe,Sole,Weight);
@@ -303,8 +324,31 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
             Tool=Facing.Inverse()*TurnAxis(Z,55.*Pull)*Forward*Tool;
         }
         const auto Axis=Tool.RotateVector(Z);
-        const auto Grasp=HoldTool(From,Target,Pole,Axis,BindGrip,(Arm-Elbow).Size(),
+        auto Grasp=HoldTool(From,Target,Pole,Axis,BindGrip,(Arm-Elbow).Size(),
             (Elbow-Wrist).Size(),(Palm-Wrist).Size(),Flow,Right?0:1);
+        // A deep landing or a short arm can bring the point below the
+        // forest floor. Lift the entire forearm through the last few
+        // centimetres. The wrist and hilt stay in the same alignment.
+        if (Right && !Down && !Aid && Move!=Dodge)
+        {
+            const FVector Reach=Facing.RotateVector(Grasp.Grip-Grasp.Elbow+Axis*81.45);
+            const double At=Hip.Z+Flow.Height+Facing.RotateVector(Grasp.Elbow-Hip).Z;
+            const double Tip=At+Reach.Z;
+            if (Tip<9. && At>9.)
+            {
+                const double Floor=4.+5.*FMath::Exp((Tip-9.)*.2);
+                const double Lowest=FMath::Clamp((Floor-At)/Reach.Size(),-1.,1.);
+                const FVector Along=Reach.GetSafeNormal2D(UE_SMALL_NUMBER,Y);
+                const FVector Raised=Along*FMath::Sqrt(1.-Lowest*Lowest)+Lowest*Z;
+                const auto Arc=Facing.Inverse()*FQuat::FindBetweenNormals(Reach.GetSafeNormal(),Raised)*Facing;
+                Grasp.Wrist=Grasp.Elbow+Arc.RotateVector(Grasp.Wrist-Grasp.Elbow);
+                Grasp.Grip=Grasp.Elbow+Arc.RotateVector(Grasp.Grip-Grasp.Elbow);
+                Grasp.Hand=Arc*Grasp.Hand;
+                Tool=Arc*Tool;
+                Flow.Knuckles[0]=Arc.RotateVector(Flow.Knuckles[0]);
+                Flow.Shafts[0]=Arc.RotateVector(Flow.Shafts[0]);
+            }
+        }
         const auto RaiseArm=FQuat::FindBetweenNormals((Elbow-Arm).GetSafeNormal(),(Grasp.Elbow-From).GetSafeNormal());
         const auto Roll=FQuat::FindBetweenNormals(Grasp.Hand.RotateVector((Wrist-Elbow).GetSafeNormal()),
             (Grasp.Wrist-Grasp.Elbow).GetSafeNormal())*Grasp.Hand;
@@ -350,17 +394,4 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     Pose[Rig.Root]=Pose[Rig.Root]*Body;
     Sword=Sword*Body;
     Shield=Shield*Body;
-    // A counter can begin in a deeper crouch than its authored opening.
-    // Pivot at the closed palm to keep the point above the forest floor.
-    if (!Down && !Aid && Move!=Dodge)
-    {
-        const auto Edge=Sword.GetUnitAxis(EAxis::Z);
-        const double Lowest=(3.-Sword.GetLocation().Z)/81.45;
-        if (Edge.Z<Lowest && Lowest<0.)
-        {
-            const FVector Along=Edge.GetSafeNormal2D(UE_SMALL_NUMBER,Y);
-            const FVector Raised=Along*FMath::Sqrt(1.-Lowest*Lowest)+Lowest*Z;
-            Sword.SetRotation(FQuat::FindBetweenNormals(Edge,Raised)*Sword.GetRotation());
-        }
-    }
 }
