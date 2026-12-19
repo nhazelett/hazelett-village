@@ -31,7 +31,7 @@ struct FSwordStudy
     FDelegateHandle Capture,AfterActors;
     int32 Frame=-120,Finished=-1,Stop=733,Last=-1,Detail=0;
     FVector Follow=FVector::ZeroVector;
-    bool Trace=false;
+    bool Trace=false,Steady=false;
 };
 
 namespace
@@ -92,6 +92,13 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
             Angle(Finger,Item.GetUnitAxis(EAxis::Z)),Angle(Arm,Pad));
     }
     const auto Disc=Guard.GetRelativeTransform();
+    if (Hero.RenderedAction==BladeRules::Riposte)
+    {
+        const FVector B=Guard.GetComponentLocation();
+        const FVector N=Guard.GetComponentTransform().GetUnitAxis(EAxis::Y);
+        UE_LOG(LogTemp,Display,TEXT("SWORD_BOSS %d %.3f %.3f %.3f %.5f %.5f %.5f"),
+            Frame,B.X,B.Y,B.Z,N.X,N.Y,N.Z);
+    }
     const double Rim=Disc.GetLocation().Z-28.*Disc.GetUnitAxis(EAxis::Y).Size2D()-2.;
     const double Pommel=Edge.GetRelativeTransform().TransformPosition({0,0,-13.55}).Z;
     UE_LOG(LogTemp,Display,TEXT("SWORD_GRIP %d%s %.2f %.2f %d %.3f"),Frame,*Grips,Rim,Pommel,
@@ -111,7 +118,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         Study=MakeShared<FSwordStudy>();
         auto& S=*Study;
         S.Trace=FParse::Param(FCommandLine::Get(),TEXT("SwordTrace"));
-        bSteadyBlade=FParse::Param(FCommandLine::Get(),TEXT("SwordSteady"));
+        S.Steady=FParse::Param(FCommandLine::Get(),TEXT("SwordSteady"));
         FParse::Value(FCommandLine::Get(),TEXT("SwordDetail="),S.Detail);
         if (Shot>=3) S.Stop=Shot>=11?505:Shot>=9?696:Shot<=4?224:Shot<=6?337:245;
         if (Shot>=13) S.Stop=Shot>=15?201:166;
@@ -159,6 +166,10 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
     }
     auto& S=*Study;
     const int32 K=S.Frame++;
+    // Send the same F7 press and release as an ordinary player. Leave
+    // enough preroll for the toggle notice to disappear before filming.
+    if (S.Steady && (K==-109 || K==-106)) CameraProof(PC,K==-109);
+    if (K==0 && S.Trace) UE_LOG(LogTemp,Display,TEXT("SWORD_CAMERA steady=%d"),int(bSteadyBlade));
     if (S.Finished>=0)
     {
         if (K>S.Finished+60) FPlatformMisc::RequestExit(false);

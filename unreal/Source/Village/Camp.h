@@ -202,6 +202,7 @@ private:
     void AimAtTarget(float Dt);
     float MoveHeading() const;
     float BattleFraming=0;
+    int32 CameraSeat=0;
     bool bSteadyBlade=false;
     double CameraChanged=-10;
     void AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Held,bool Sprint);
@@ -220,6 +221,7 @@ private:
 #if !UE_BUILD_SHIPPING
     void TrailProof(float Dt);
     void BattleProof(const FString& Op);
+    void CameraProof(APlayerController& PC,bool Pressed);
     void TrailReview(ACampState& State,APlayerController& PC,const FString& Directory);
     void SwordStudy(ACampState& State,APlayerController& PC,const FString& Directory,int32 Shot);
     TSharedPtr<struct FSwordStudy> Study;

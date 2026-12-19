@@ -1,4 +1,6 @@
 #include "Camp.h"
+#include "CampJournal.h"
+#include "CampRules.h"
 #include "TrailRules.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
@@ -8,12 +10,25 @@
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/RootMotionSource.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "TimerManager.h"
 
 namespace
 {
 using namespace BladeRules;
 FString FriendId(int Seat) { return FString::Printf(TEXT("local-%d"),Seat); }
+
+// Multiple local windows share a machine. Keep comfort choices per seat,
+// outside the host world and its backup. A test gets its own directory.
+FString CameraFile(int32 Seat)
+{
+    auto Root=FPaths::ProjectSavedDir();
+    FString Test;
+    if (ACampMode::TestWorld(Test)) Root=Root/TEXT("Tests")/Test;
+    return Root/TEXT("Preferences")/FString::Printf(TEXT("SwordCamera-%d.txt"),Seat);
+}
 
 struct FImpactView
 {
@@ -35,8 +50,23 @@ FImpactView Impact(double T,bool Sword,uint8 Kind,uint8 Action)
         if (Turned) return {-23.*Pulse,-10.*Kick-4.*Lift,7.*Lift-5.*Kick,-3.15*Pulse};
         return {14.*Pulse,6.4*Kick,-5.*Lift-4.*Kick,.85*Pulse};
     }
-    const bool Strong=Sword?(Action==Heavy || Action==Light4 || Action==Riposte):Kind==Skip;
-    const double Pulse=(Strong?1.:.41)*(1.-FMath::SmoothStep(.018,.27,T));
+    if (Sword && (Action==Heavy || Action==Light4 || Action==Riposte))
+    {
+        // Punch in, rebound along the line of the cut, then settle
+        // through two smaller oscillations without rotating the aim.
+        const bool Slam=Action==Heavy;
+        const double Force=Slam?1.:Action==Light4?.79:.62;
+        const double Duration=Slam?.31:.273;
+        const double Fade=Force*(1.-FMath::SmoothStep(.057,Duration,T));
+        const double CatchUp=1.-FMath::SmoothStep(.042,.188,T);
+        const double Rebound=FMath::SmoothStep(.04,.106,T)*(1.-FMath::SmoothStep(.106,.247,T));
+        const double Beat=FMath::Exp(-7.2*T)*Fade;
+        const double Across=(Slam?6.6:-12.)*FMath::Cos(53.*T)*Beat;
+        const double Down=(Slam?12.:6.3)*FMath::Sin(61.*T-1.13)*Beat;
+        return {(-29.*CatchUp+13.*Rebound)*Fade,Across+(Slam?2.6:5.)*Rebound*Fade,
+            Down-2.3*Fade,(-3.85*CatchUp+1.86*Rebound)*Fade};
+    }
+    const double Pulse=(!Sword && Kind==Skip?1.:.41)*(1.-FMath::SmoothStep(.018,.27,T));
     const double Sign=Sword && (Action==Light2 || Action==ReturnCut)?-1.:1.;
     return {-14.*Pulse,5.2*Sign*Pulse*FMath::Cos(43.*T),
         Pulse*(3.8*FMath::Sin(65.*T)-1.1),-2.25*Pulse};
@@ -124,10 +154,28 @@ void ACamper::AimAtTarget(float Dt)
     auto* PC=Cast<APlayerController>(GetController());
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State || !PC || PC->bShowMouseCursor || FitView) return;
-    if (bInWood && PC->WasInputKeyJustPressed(EKeys::F7))
+    if (CameraSeat!=Slot && CampRules::ValidSlot(Slot))
+    {
+        CameraSeat=Slot;
+        const FString Path=CameraFile(Slot);
+        FString Choice;
+        const int64 Size=IFileManager::Get().FileSize(*Path);
+        bSteadyBlade=Size>0 && Size<=32 &&
+            FFileHelper::LoadFileToString(Choice,*Path) && Choice==TEXT("Steady");
+#if !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(),TEXT("BladeWeight")))
+            UE_LOG(LogTemp,Display,TEXT("SWORD_PREF %d %d"),Slot,int(bSteadyBlade));
+#endif
+    }
+    if (bInWood && CameraSeat && PC->WasInputKeyJustPressed(EKeys::F7))
     {
         bSteadyBlade=!bSteadyBlade;
         CameraChanged=State->StageTime();
+        const FString Path=CameraFile(CameraSeat);
+        IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
+        if (!FFileHelper::SaveStringToFile(bSteadyBlade?TEXT("Steady"):TEXT("Impact"),
+            *Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            CAMP_LOG(Warning,TEXT("Could not save sword camera choice for player %d."),CameraSeat);
     }
     double Near=2200.;
     if (bInWood && !Crossing())
@@ -152,6 +200,11 @@ void ACamper::AimAtTarget(float Dt)
     }
     if (auto* Camera=FindComponentByClass<UCameraComponent>())
         Camera->SetFieldOfView(float(74.+Hit.Lens));
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("BladeWeight")))
+        UE_LOG(LogTemp,Display,TEXT("SWORD_LOCAL %d %.3f %.3f %.3f %.3f"),
+            Slot,Hit.Distance,Hit.Side,Hit.Up,Hit.Lens);
+#endif
     if (!bInWood || Crossing() || Blade.Down()) return;
     if (Blade.Attacking() || Blade.Action==BladeRules::Dodge || Blade.Focus)
         SetActorRotation(FRotator(0,Blade.Facing,0));

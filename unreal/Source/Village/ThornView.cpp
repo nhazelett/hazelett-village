@@ -14,6 +14,10 @@ struct Briar
     TWeakObjectPtr<UPointLightComponent> Glow;
     FVector Last=FVector::ZeroVector;
     FVector Crown=FVector::ZeroVector;
+    FTransform Caught=FTransform::Identity;
+    FVector CaughtCrown=FVector::ZeroVector;
+    double Struck=-10,Pause=0.;
+    int Strike=0;
     double Yaw=180,Step=0,Defeat=-10,Parried=-10;
     bool Alive=false;
     bool Sculpt=false;
@@ -33,6 +37,38 @@ struct FThornView
     Briar Cast[BladeRules::PackSize];
     TArray<Leaf> Leaves;
     int Next=0;
+
+    void Hold(ACampState& State,FVector Point,int Style)
+    {
+        // Match an arriving cosmetic cue to the visible Thornling. A
+        // later join or a stale position must never create a new body.
+        int Best=INDEX_NONE;
+        double Distance=FMath::Square(78.);
+        for (int I=0;I<State.Pack.Num() && I<BladeRules::PackSize;++I)
+        {
+            const auto& Art=Cast[I];
+            const double D=FVector::DistSquared2D(State.Pack[I].Point,Point);
+            if (D<Distance && Art.Alive && Art.Body.IsValid())
+            {
+                Best=I;
+                Distance=D;
+            }
+        }
+        if (Best==INDEX_NONE) return;
+        auto& Art=Cast[Best];
+        Art.Struck=State.StageTime();
+        Art.Strike=Style;
+        Art.Pause=BladeRules::ContactHold(Style);
+        Art.Caught=Art.Body->GetComponentTransform();
+        Art.CaughtCrown=Art.Crown;
+#if !UE_BUILD_SHIPPING
+        if (Style==BladeRules::Riposte && FParse::Param(FCommandLine::Get(),TEXT("SwordTrace")))
+        {
+            const FVector P=Art.Caught.TransformPosition({0.,0.,Art.Sculpt?50.:0.});
+            UE_LOG(LogTemp,Display,TEXT("SWORD_SHELL %.3f %.3f %.3f"),P.X,P.Y,P.Z);
+        }
+#endif
+    }
 
     void Scatter(ACampState& State,FVector P,int Number,double Now)
     {
@@ -79,6 +115,8 @@ void ACampState::Clash_Implementation(FVector Point,uint8 Kind,int32 Slot,int32 
     case Turn: Sound=TEXT("LeafScatter"); Pitch=.66f; Volume=.42f; break;
     }
     if (Sound) CampScenery::Play(*this,Sound,Point,Volume,Pitch);
+    if (Glade && Kind==Contact && (Damage==Heavy || Damage==Light4 || Damage==Riposte))
+        Glade->Hold(*this,Point,Damage);
     Burst(Point,Kind,Slot,Damage);
     if (Count && Glade) Glade->Scatter(*this,Point,Count,StageTime());
 }
@@ -128,7 +166,7 @@ void ACampState::ShowThorns(float Dt)
         const bool Visible=bWoodView && (T.Life || Finish<1.);
         Model->SetVisibility(Visible);
         Glow->SetVisibility(Visible);
-        if (!Visible) { Art.Last=T.Point; Art.Parried=-10; continue; }
+        if (!Visible) { Art.Last=T.Point; Art.Parried=Art.Struck=-10; continue; }
         const double Time=FMath::Max(0.,Now-T.At);
         const auto& Move=T.Strike();
         const bool Lunging=T.Phase==Attack,Wind=T.Phase==Tell,Stun=T.Phase==Stunned;
@@ -180,13 +218,36 @@ void ACampState::ShowThorns(float Dt)
             FVector(0,0,Bob+Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce+FlyHeight);
         const double Fade=T.Life?1.:1.-FMath::SmoothStep(.13,1.,Finish);
         const FVector Scale=(Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86))*Fade;
-        Model->SetWorldTransform(FTransform(R,P+FVector(0,0,Art.Sculpt?0:41),Scale));
+        FTransform Body(R,P+FVector(0,0,Art.Sculpt?0:41),Scale);
         // Follow the visible body through the jump and catch. Keep the
         // health bar clear of the crown even during the tumble.
         Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,133.+18.*Throw);
+        // Keep both sides of the hit still for the same beat, then let
+        // the target tumble away. No AI clock or hit volume moves here.
+        const double Release=Now-Art.Struck-Art.Pause;
+        if (Now>=Art.Struck && Release<.26)
+        {
+            const double Kick=FMath::SmoothStep(0.,.072,Release)*(1.-FMath::SmoothStep(.072,.26,Release));
+            const bool Slam=Art.Strike==Heavy;
+            const double Side=Art.Strike==Light4?26.:0.;
+            const FVector Shift=(-Dir*(Slam?21.:11.)+FVector::UpVector.Cross(Dir)*Side+
+                FVector::UpVector*(Slam?7.:14.))*Kick;
+            Body.AddToTranslation(Shift);
+            Art.Crown+=Shift;
+            const float Weight=float(1.-FMath::SmoothStep(0.,.092,Release));
+            Body.BlendWith(Art.Caught,Weight);
+            Art.Crown=FMath::Lerp(Art.Crown,Art.CaughtCrown,double(Weight));
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("BladeWeight")))
+                UE_LOG(LogTemp,Display,TEXT("SWORD_STOP %d %.5f %.3f %.3f"),
+                    Art.Strike,Release,FVector::Dist(Body.GetLocation(),Art.Caught.GetLocation()),
+                    FVector::Dist(Art.Crown,Art.CaughtCrown));
+#endif
+        }
+        Model->SetWorldTransform(Body);
         const FLinearColor GlowColor=T.Spin?FLinearColor(1,.032f,.011f):FLinearColor(1,.55f,.067f);
         const float Intensity=Wind?float(.48+1.59*Windup):Lunging?float(1.35+Flash*1.91):0.f;
-        Glow->SetWorldLocation(P+FVector(0,0,82));
+        Glow->SetWorldLocation(Body.GetLocation()+FVector(0,0,Art.Sculpt?82.:41.));
         Glow->SetLightColor(GlowColor);
         Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f);
         if (auto* Mat=Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0)))

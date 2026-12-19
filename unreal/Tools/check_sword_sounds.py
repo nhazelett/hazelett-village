@@ -20,10 +20,10 @@ def mono(file, pitch=1.0):
     return np.fft.irfft(np.fft.rfft(samples) * np.minimum(1, freq / 1050), len(samples))
 
 
-def locate(mix, source, frame):
+def locate(mix, source, frame, radius=HZ//6):
     expected = round(frame * HZ / 60)
-    start = expected - HZ // 6
-    window = mix[start:expected + HZ // 6 + len(source)]
+    start = expected - radius
+    window = mix[start:expected + radius + len(source)]
     # Normalize at every offset so a louder impact cannot win on volume.
     n = len(source)
     sums = np.r_[0., np.square(window).cumsum()]
@@ -38,14 +38,17 @@ def check(directory, pair, parry):
     # on which the action issued the cue, including both shield contacts.
     cases = [
         (pair, [('SilkCut', 1.048, 37), ('CrossWind', 1.096, 60),
-                ('FalconDive', 1.048, 105), ('BoughCrack', 1., 114)]),
-        (parry, [('ShieldStars', 1., 89), ('SilverSlip', 1., 139), ('ShieldStars', 1., 243)]),
+                ('FalconDive', 1.048, 105), ('BoughCrack', 1., 114), ('BoughCrack', .83, 169)]),
+        (parry, [('ShieldStars', 1., 89), ('BoughCrack', 1., 104), ('BoughCrack', 1., 113),
+                 ('SilverSlip', 1., 139), ('ShieldStars', 1., 243), ('BoughCrack', 1., 258)]),
     ]
     misses = []
     for path, cues in cases:
         mix = mono(path)
         for name, pitch, frame in cues:
-            heard, similarity = locate(mix, mono(directory / (name + '.wav'), pitch), frame)
+            # Keep the two closely spaced replies in disjoint windows.
+            radius = round(4*HZ/60) if path == parry and name == 'BoughCrack' else HZ//6
+            heard, similarity = locate(mix, mono(directory / (name + '.wav'), pitch), frame, radius)
             print(f'{name} expected {frame}, heard {heard:.2f}, match {similarity:.3f}')
             if similarity < .17 or abs(heard - frame) > 3:
                 misses.append((name, frame, round(heard, 2)))

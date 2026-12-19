@@ -5,10 +5,12 @@
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -157,8 +159,17 @@ void ACamper::TrailProof(float Dt)
     }
 }
 
+void ACamper::CameraProof(APlayerController& PC,bool Pressed)
+{
+    auto* View=GetWorld()->GetGameViewport();
+    PC.InputKey(FInputKeyEventArgs(View?View->Viewport:nullptr,FInputDeviceId::CreateFromInternalId(0),
+        EKeys::F7,Pressed?IE_Pressed:IE_Released,Pressed?1.f:0.f,false,FPlatformTime::Cycles64()));
+}
+
 void ACamper::BattleProof(const FString& Op)
 {
+    if (Op==TEXT("f7down") || Op==TEXT("f7up"))
+        if (auto* PC=Cast<APlayerController>(GetController())) CameraProof(*PC,Op==TEXT("f7down"));
     if (Op==TEXT("parrygold")) ProofReaction=1;
     if (Op==TEXT("dodgered")) ProofReaction=2;
     if (Op==TEXT("tap")) { AttackPress(); AttackRelease(); }

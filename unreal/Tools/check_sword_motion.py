@@ -161,6 +161,71 @@ def view_samples(text,trace):
     return rows
 
 
+def check_boss(text,trace,answers,shot):
+    # In these rehearsals both shells are centred 50 cm above their local
+    # pivots. Their outer thorns are roughly 30 to 35 cm from the centre.
+    shells=[tuple(map(float,s.split('SWORD_SHELL ')[1].split()))
+            for s in text.splitlines() if 'SWORD_SHELL ' in s]
+    discs={int(d[0]):tuple(map(float,d[1:])) for s in text.splitlines() if 'SWORD_BOSS ' in s
+           for d in [s.split('SWORD_BOSS ')[1].split()]}
+    distances=[]
+    for row,target in zip(answers,shells,strict=True):
+        k=int(row[0])
+        if trace[k].age>.18:
+            continue  # Second beat uses the sword.
+        location=discs[k][:3]
+        delta=subtract(target,location)
+        depth=dot(delta,discs[k][3:])
+        radial=math.sqrt(max(0.,dot(delta,delta)-depth**2))
+        closest=math.hypot(max(0.,radial-28.),depth)
+        assert depth>17. and 20.<closest<36.,(k,depth,radial,closest)
+        distances.append(closest)
+    assert len(distances)==(2 if shot<=6 else 1)
+    print(f'PASS {len(distances)} shield jabs in range, centre to nearest shield surface '
+          f'{min(distances):.1f} to {max(distances):.1f} cm')
+
+
+def check_power(text,trace,shot,steady):
+    views=view_samples(text,trace)
+    assert f'SWORD_CAMERA steady={int(steady)}' in text
+    if steady:
+        # Remove the ordinary framing rise on Skybreak and Ember Rush.
+        # A steady camera retains that rise while rejecting impact motion.
+        assert all(abs(side)<.02 and abs(lens)<.02 and abs(up-distance*42/64)<.02
+                   for *_,distance,side,up,lens in views)
+        print('PASS F7 input retained normal framing with no impact offsets')
+    contacts=[r for r in views if r[4]==0.]
+    if shot<=2:
+        assert not contacts and all(abs(r[6])<.02 and abs(r[8])<.02 for r in views)
+        print('PASS no camera kick on a missed attack or empty landing')
+    elif shot<=4:
+        by_move={int(v[3]):v for v in contacts}
+        assert 4 in by_move and 6 in by_move
+        if not steady:
+            light=by_move[2]
+            wide,slam=by_move[4],by_move[6]
+            assert abs(light[6])<3. and abs(light[8])<1.
+            assert wide[6]<-8. and wide[8]<-2.8 and slam[6]>6 and slam[8]<-3.75
+            assert abs(wide[5])<24. and abs(slam[6])<7. and abs(slam[8])<4.
+            k=int(slam[0])
+            rebound=[v[5:] for v in views[k:k+20]]
+            assert len(rebound)==20 and min(r[1] for r in rebound)<-3.
+            assert max(r[3] for r in rebound)>.4
+            assert all(abs(v)<.02 for r in views[k+20:k+32] for v in r[5:])
+            print('PASS distinct sweep and heavy recoil, rebound and return within a third of a second')
+    elif shot<=6 or shot>=15:
+        answers=[v for v in contacts if v[3]==9]
+        assert len(answers)>=2
+        check_boss(text,trace,answers,shot)
+        if not steady:
+            assert all(-2.5<r[8]<-2.2 for r in answers)
+            print('PASS both counter hits register below the heavy impact')
+    elif shot<=8:
+        flight=[r for r in contacts if r[3]==8]
+        assert len(flight)==3 and all(abs(r[6])<.02 and abs(r[8])<.02 for r in flight)
+        print('PASS three air strikes, no repeated camera jolt in the twist')
+
+
 def check_shield(text,trace,block,steady):
     views=view_samples(text,trace)
     k=next(i for i,r in enumerate(views) if r[2]<.05)
