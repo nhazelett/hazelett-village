@@ -95,6 +95,10 @@ void ACamper::WeaponFrame(const FBladePose& Pose)
     if (auto* Mat=Cast<UMaterialInstanceDynamic>(BladeMesh->GetMaterial(0)))
         Mat->SetVectorParameterValue(TEXT("Edge"),FLinearColor(1.8f,2.2f,2.6f)*float(.03+Glint));
     if (auto* Mat=Cast<UMaterialInstanceDynamic>(ShieldMesh->GetMaterial(0)))
-        Mat->SetVectorParameterValue(TEXT("Edge"),FLinearColor(2.f,1.35f,.36f)*
-            (Pose.Move==BladeRules::Guard?(Pose.Time<BladeRules::Parry?.86f:.17f):0.f));
+    {
+        const float Ready=Pose.Move==BladeRules::Guard?(Pose.GuardAge<BladeRules::Parry?.78f:.13f):0.f;
+        const float Flare=Pose.Reaction==BladeRules::Ring?2.47f:Pose.Reaction==BladeRules::Catch?.83f:0.f;
+        const float Impact=Flare*(1.f-FMath::SmoothStep(.035f,.24f,Pose.CatchAge));
+        Mat->SetVectorParameterValue(TEXT("Edge"),FLinearColor(2.f,1.35f,.36f)*FMath::Max(Ready,Impact));
+    }
 }

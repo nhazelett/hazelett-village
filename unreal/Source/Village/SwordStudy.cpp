@@ -15,6 +15,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "HAL/FileManager.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
@@ -110,7 +111,9 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         Study=MakeShared<FSwordStudy>();
         auto& S=*Study;
         S.Trace=FParse::Param(FCommandLine::Get(),TEXT("SwordTrace"));
+        bSteadyBlade=FParse::Param(FCommandLine::Get(),TEXT("SwordSteady"));
         if (Shot>=3) S.Stop=Shot>=11?505:Shot>=9?696:Shot<=4?224:Shot<=6?337:245;
+        if (Shot>=13) S.Stop=Shot>=15?201:166;
         int32 Finish=0;
         if (FParse::Value(FCommandLine::Get(),TEXT("SwordStop="),Finish)) S.Stop=FMath::Clamp(Finish,1,955);
         if (FParse::Param(FCommandLine::Get(),TEXT("SwordCamera")))
@@ -168,8 +171,11 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
             UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(this,EAudioRecordingExportType::WavFile,
                 TEXT("Swordplay"),Directory);
         if (Recording) UGameViewportClient::OnScreenshotCaptured().Remove(S.Capture);
-        UE_LOG(LogTemp,Display,TEXT("SWORD_REVIEW frames=%d look=%d health=%d pack=%d,%d"),
-            K,LookId,Blade.Life,State.Pack[0].Life,State.Pack[1].Life);
+        // Leave the game running while the offline mixer finishes writing.
+        // Mark the exact end of the take even if another foe swings during export.
+        const int64 Bytes=IFileManager::Get().FileSize(*(Directory/TEXT("events.jsonl")));
+        UE_LOG(LogTemp,Display,TEXT("SWORD_REVIEW frames=%d look=%d health=%d pack=%d,%d bytes=%lld"),
+            K,LookId,Blade.Life,State.Pack[0].Life,State.Pack[1].Life,Bytes);
         S.Finished=K;
         return;
     }
@@ -191,7 +197,31 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==617 || K==639) LowerShield();
         if (K==661) { BeginRun(); EndRun(); }
     }
-    if (K>=0 && Shot>=11)
+    if (K>=0 && Shot>=13)
+    {
+        // The same approach and lunge twice. Once already braced and once
+        // with a late catch. Give the riposte a readable preparation.
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if (K==12) BeginWalk();
+        if (Shot<=14)
+        {
+            if (K==29) RaiseShield();
+            if (K==136) LowerShield();
+        }
+        else
+        {
+            const auto& Foe=State.Pack[0];
+            if (S.Last<0 && Foe.Target==Slot && (Foe.Phase==BladeRules::Tell || Foe.Phase==BladeRules::Attack)
+                && BladeRules::Accented(Foe.Spin,WarningLeft(Foe,Now)))
+            {
+                RaiseShield();
+                S.Last=K;
+            }
+            if (S.Last>=0 && K==S.Last+14) LowerShield();
+            if (S.Last>=0 && K==S.Last+36) Click();
+        }
+    }
+    if (K>=0 && Shot>=11 && Shot<=12)
     {
         // Look at the actual gait from the front as it slows into guard.
         if (!K) PC.SetControlRotation(FRotator(-12,0,0));
@@ -272,7 +302,14 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         const FRotator Aim(-11.-4.*Travel,Heading+(Side?-144.+16.*Progress:-36.-17.*Progress),0);
         Cam->SetActorLocationAndRotation(S.Follow-Aim.Vector()*(357+Travel*51+Rise*1.65),Aim);
         Cam->GetCameraComponent()->FieldOfView=74.f;
-        if (Shot>=11)
+        if (Shot>=13)
+        {
+            const FRotator Lens(Side?-16.:-8.,Side?130.-Progress*34.:-52.-Progress*28.,0);
+            const FVector AimPoint=GetActorLocation()+FVector(38.,0,8.);
+            Cam->SetActorLocationAndRotation(AimPoint-Lens.Vector()*402.,Lens);
+            Cam->GetCameraComponent()->FieldOfView=58.f;
+        }
+        else if (Shot>=11)
         {
             const double Sweep=Side?-61.+Progress*71.:-156.+122.*Progress;
             const FRotator Lens(-6.-2.*Travel,Sweep,0);
@@ -306,6 +343,13 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
     {
         if (!K) StudyRig(*GetMesh());
         TrackBody(*this,*BladeMesh,*ShieldMesh,K,Now);
+        const auto* Arm=FindComponentByClass<USpringArmComponent>();
+        const auto* Lens=FindComponentByClass<UCameraComponent>();
+        if (Arm && Lens)
+            UE_LOG(LogTemp,Display,TEXT("SWORD_VIEW %d %d %.4f %d %.4f %.3f %.3f %.3f %.3f"),
+                K,CatchKind,Now-CatchAt,ContactMove,Now-ContactAt,
+                Arm->TargetArmLength-435.-95.*BattleFraming,Arm->SocketOffset.Y-82.*BattleFraming,
+                Arm->TargetOffset.Z-52.+20.*BattleFraming,Lens->FieldOfView-74.);
     }
     if (Recording)
         FScreenshotRequest::RequestScreenshot(S.Folder/FString::Printf(TEXT("%06d.jpg"),K),true,false);

@@ -58,8 +58,9 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         const double Distance=FVector::Dist2D(T.Point,Local.GetActorLocation());
         if (!T.Life || Distance>2210 || Blade.Down()) continue;
         FVector2D P;
-        if (!PlayerOwner->ProjectWorldLocationToScreen(T.Point+FVector(0,0,133),P) ||
-            P.X<14 || P.X>W-14 || P.Y<83 || P.Y>H-70) continue;
+        if (!PlayerOwner->ProjectWorldLocationToScreen(State.ThornLabel(I),P) ||
+            P.X<14 || P.X>W-14 || P.Y<0 || P.Y>H-70) continue;
+        P.Y=FMath::Max(P.Y,90.*S);
         const bool TellNow=T.Phase==Tell || T.Phase==Attack;
         const auto Color=TellNow?(T.Spin?Red:Gold):Cream;
         if (Selected || Now-T.Hurt<3.8 || TellNow || Distance<600)
@@ -74,9 +75,34 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         }
         if (TellNow)
         {
-            const FString Cue=T.Target==Local.Slot?(T.Spin?TEXT("DODGE"):TEXT("PARRY")):
+            const bool Mine=T.Target==Local.Slot;
+            const double Left=Local.WarningLeft(T,Now);
+            if (Mine && Left<=0.) continue;
+            const bool Covered=Mine && !T.Spin && Blade.Action==Guard &&
+                T.At+T.Strike().Contact()>Blade.ParryStart+Parry && Blade.Energy>=BlockCost;
+            const bool AccentNow=Mine && !Covered && Accented(T.Spin,Left);
+            const FString Cue=Mine?(T.Spin?TEXT("DODGE"):Covered?TEXT("GUARD"):TEXT("PARRY")):
                 (T.Spin?TEXT("SPIN"):TEXT("LUNGE"));
-            Label(Cue,P.X,P.Y-18*S,Color,1.04f);
+            Label(Cue,P.X,P.Y-18*S,AccentNow?Cream:Color,AccentNow?1.21f:1.04f);
+            // The two jaws arrive at the ends of the health bar together.
+            // Even without the hue, the close and flash signal the beat.
+            if (Mine && !Covered)
+            {
+                const double U=FMath::Clamp((Left-Accent(T.Spin))/
+                    (T.Strike().Contact()-Accent(T.Spin)),0.,1.);
+                const float Gap=S*float(39.+25.*U);
+                const float Y=P.Y-18*S;
+                const float Size=(AccentNow?9.f:6.f)*S;
+                for (int Side:{-1,1})
+                {
+                    const float Inside=P.X+Side*Gap;
+                    for (int Up:{-1,1})
+                    {
+                        DrawLine(Inside,Y,Inside+Side*Size,Y+Up*Size,Ink,5*S);
+                        DrawLine(Inside,Y,Inside+Side*Size,Y+Up*Size,AccentNow?Cream:Color,3*S);
+                    }
+                }
+            }
         }
         else if (T.Phase==Stunned) Label(TEXT("Staggered"),P.X,P.Y-17*S,Green);
         else if (Selected || (Distance<1570 && T.Phase==Nest))
@@ -111,6 +137,8 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         Label(TEXT("Safe until you move or act"),X,Y,Green,1.08f);
     else if (Blade.Response && Now<Blade.CounterUntil)
         Label(Blade.Response==Riposte?TEXT("Parried!   Click to riposte"):TEXT("Perfect dodge!   Click to counter"),X,Y,Gold,1.15f);
+    else if (Local.CatchKind==Catch && Now-Local.CatchAt<.47 && !Blade.Attacking())
+        Label(TEXT("Blocked"),X,Y,Gold);
     else if (Now-Blade.Denied<.69)
         Label(TEXT("Catch your breath"),X,Y,Gold);
     else if (Now-Local.CameraChanged<1.6)

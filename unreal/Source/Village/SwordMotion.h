@@ -15,6 +15,7 @@ struct FSwordLine
     FVector Base;   // right step, left step, half width
     FVector Guard;  // left palm
     double Face;    // shield normal from forward
+    double Pitch=5; // tilt the rim about the handle
 };
 
 struct FSwordMotion

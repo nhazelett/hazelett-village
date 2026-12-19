@@ -5,6 +5,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "GameFramework/RootMotionSource.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "TimerManager.h"
@@ -13,6 +14,33 @@ namespace
 {
 using namespace BladeRules;
 FString FriendId(int Seat) { return FString::Printf(TEXT("local-%d"),Seat); }
+
+struct FImpactView
+{
+    double Distance=0.,Side=0.,Up=0.,Lens=0.;
+};
+
+// A confirmed block pushes back into the shoulder. Deflection pulls
+// in toward the catch and lifts with the shield. Offsets are absolute,
+// so a second impact or a frame hitch cannot accumulate drift in the aim.
+FImpactView Impact(double T,bool Sword,uint8 Kind,uint8 Action)
+{
+    if (T<0. || T>=.32 || (Sword && Action==Leap)) return {};
+    if (!Sword && (Kind==Ring || Kind==Catch))
+    {
+        const bool Turned=Kind==Ring;
+        const double Pulse=1.-FMath::SmoothStep(.037,Turned?.31:.25,T);
+        const double Kick=FMath::Cos(47.*T)*FMath::Exp(-9.*T)*Pulse;
+        const double Lift=FMath::Sin(25.*T)*Pulse;
+        if (Turned) return {-23.*Pulse,-10.*Kick-4.*Lift,7.*Lift-5.*Kick,-3.15*Pulse};
+        return {14.*Pulse,6.4*Kick,-5.*Lift-4.*Kick,.85*Pulse};
+    }
+    const bool Strong=Sword?(Action==Heavy || Action==Light4 || Action==Riposte):Kind==Skip;
+    const double Pulse=(Strong?1.:.41)*(1.-FMath::SmoothStep(.018,.27,T));
+    const double Sign=Sword && (Action==Light2 || Action==ReturnCut)?-1.:1.;
+    return {-14.*Pulse,5.2*Sign*Pulse*FMath::Cos(43.*T),
+        Pulse*(3.8*FMath::Sin(65.*T)-1.1),-2.25*Pulse};
+}
 
 int GetTarget(const ACampState& State,const ACamper& Camper,bool Cycle,double Radius,bool Assist=false)
 {
@@ -70,6 +98,13 @@ float ACamper::MoveHeading() const
     return float(GetControlRotation().Yaw);
 }
 
+double ACamper::WarningLeft(const FThorn& Thorn,double Now) const
+{
+    const auto* Peer=!HasAuthority() && Thorn.Target==Slot?GetPlayerState():nullptr;
+    const double Lead=Peer?BladeRules::ResponseLead(Peer->GetPingInMilliseconds()):0.;
+    return Thorn.At+Thorn.Strike().Contact()-Now-Lead;
+}
+
 void ACamper::BladeImpact(uint8 Effect,uint8 Move,double Now)
 {
     if (Effect==BladeRules::Contact)
@@ -101,29 +136,22 @@ void ACamper::AimAtTarget(float Dt)
     const float Frame=float(1.-FMath::SmoothStep(500.,1150.,Near));
     BattleFraming=FMath::FInterpTo(BattleFraming,Frame,Dt,5.f);
     if (BattleFraming<.001f) BattleFraming=0;
-    // The small dolly and shoulder response belong to the player who
-    // made contact. Never shake the view of someone else in the party.
     const double Age=State->StageTime()-FMath::Max(CatchAt,ContactAt);
-    const bool Sword=ContactAt>CatchAt;
-    const bool Strong=Sword ? (ContactMove==BladeRules::Heavy || ContactMove==BladeRules::Light4 ||
-        ContactMove==BladeRules::Riposte) : (CatchKind==BladeRules::Ring || CatchKind==BladeRules::Skip);
-    const double Pulse=bInWood && !bSteadyBlade && Age>=0 && Age<.28 && !(Sword && ContactMove==BladeRules::Leap)
-        ? (Strong?1.:.41)*(1.-FMath::SmoothStep(.018,.27,Age)):0.;
-    const double Kick=Pulse*FMath::Cos(43.*Age);
+    const auto Hit=bInWood && !bSteadyBlade && !Crossing()?
+        Impact(Age,ContactAt>CatchAt,CatchKind,ContactMove):FImpactView{};
     const double T=State->StageTime()-Blade.Start;
     const double Rise=!bInWood?0.:Blade.Action==BladeRules::Heavy?
         FMath::SmoothStep(.017,.21,T)*(1.-FMath::SmoothStep(.32,.68,T)):
         Blade.Action==BladeRules::Leap?FMath::SmoothStep(.093,.35,T)*(1.-FMath::SmoothStep(.73,1.095,T)):0.;
-    const double Direction=Sword && (ContactMove==BladeRules::Light2 || ContactMove==BladeRules::ReturnCut)?-1.:1.;
     if (auto* Arm=FindComponentByClass<USpringArmComponent>())
     {
-        Arm->TargetArmLength=435+95*BattleFraming-14*Pulse+64*Rise;
-        Arm->SocketOffset.Y=82*BattleFraming+5.2*Direction*Kick;
+        Arm->TargetArmLength=435+95*BattleFraming+Hit.Distance+64*Rise;
+        Arm->SocketOffset.Y=82*BattleFraming+Hit.Side;
         const double High=bInWood?52.:68.;
-        Arm->TargetOffset.Z=FMath::Lerp(High,32.,double(BattleFraming))+Pulse*(3.8*FMath::Sin(65.*Age)-1.1)+42*Rise;
+        Arm->TargetOffset.Z=FMath::Lerp(High,32.,double(BattleFraming))+Hit.Up+42*Rise;
     }
     if (auto* Camera=FindComponentByClass<UCameraComponent>())
-        Camera->SetFieldOfView(float(74.-2.25*Pulse));
+        Camera->SetFieldOfView(float(74.+Hit.Lens));
     if (!bInWood || Crossing() || Blade.Down()) return;
     if (Blade.Attacking() || Blade.Action==BladeRules::Dodge || Blade.Focus)
         SetActorRotation(FRotator(0,Blade.Facing,0));

@@ -10,8 +10,8 @@ using namespace BladeRules;
 const FSwordLine TrailLine={{-36,8,90},{-137,-29,-9},{11,15,3},{-2,-1,3},{-13,9,16},{34,24,105},69};
 const FSwordLine ReadyLine={{-34,18,108},{-23,59,6},{24,32,12},{-3,2,10},{-32,23,18},{22,46,123},27};
 const FSwordLine GatherLine={{-50,-12,106},{-111,-37,-20},{32,59,28},{-7,-8,22},{-28,22,24},{19,50,135},26};
-const FSwordLine Wall={{-34,19,121},{-134,66,-6},{27,37,17},{3,7,17},{-40,26,19},{16,55,125},11};
-const FSwordLine Armed={{-34,11,142},{5,-14,-4},{33,52,9},{4,-7,14},{-27,21,22},{40,34,133},64};
+const FSwordLine Wall={{-37,10,119},{-141,59,-16},{30,45,23},{4,6,20},{-43,30,20},{13,59,132},8,-9};
+const FSwordLine Armed={{-39,1,144},{5,-18,-4},{31,50,15},{-3,-7,19},{-43,30,20},{50,29,120},81,12};
 
 struct FMark
 {
@@ -23,7 +23,7 @@ FSwordLine Mix(const FSwordLine& A,const FSwordLine& B,double U)
 {
     return {FMath::Lerp(A.Hilt,B.Hilt,U),FMath::Lerp(A.Edge,B.Edge,U),FMath::Lerp(A.Spine,B.Spine,U),
             FMath::Lerp(A.Load,B.Load,U),FMath::Lerp(A.Base,B.Base,U),FMath::Lerp(A.Guard,B.Guard,U),
-            FMath::Lerp(A.Face,B.Face,U)};
+            FMath::Lerp(A.Face,B.Face,U),FMath::Lerp(A.Pitch,B.Pitch,U)};
 }
 
 // Shape-preserving cubic. Match velocity on either side of a key and stop
@@ -55,7 +55,8 @@ FSwordLine Trace(const FMark (&Keys)[N],double T)
     };
     return {Curve(&FSwordLine::Hilt),Curve(&FSwordLine::Edge),Curve(&FSwordLine::Spine),
             Curve(&FSwordLine::Load),Curve(&FSwordLine::Base),Curve(&FSwordLine::Guard),
-            Spline(A.Line.Face,B.Line.Face,C.Line.Face,D.Line.Face)};
+            Spline(A.Line.Face,B.Line.Face,C.Line.Face,D.Line.Face),
+            Spline(A.Line.Pitch,B.Line.Pitch,C.Line.Pitch,D.Line.Pitch)};
 }
 
 // The shield clears the follow-through on the first cut. Coil on that
@@ -180,23 +181,30 @@ const FMark Slider[]={
     {.58,ReadyLine}
 };
 
-// Absorb on a rounded path. A parry opens to the left and chambers the
-// sword. Holding the shield instead sinks lower and braces the back leg.
+// Catch on the bottom third, dip the shoulder and drive diagonally up
+// through the lunge. Open the left side for a quick or delayed counter.
 const FMark Deflect[]={
     {0,Wall},
-    {.049,{{-37,7,121},{-33,19,5},{30,55,22},{-2,0,21},{-31,25,24},{-4,62,135},-15}},
-    {.119,{{-39,-1,132},{-1,-6,1},{14,14,16},{6,-4,18},{-30,25,25},{53,29,123},72}},
-    {.19,{{-33,11,144},{9,-13,1},{-7,-4,7},{8,-8,22},{-28,26,25},{56,-9,108},109}},
-    {.32,Armed},
-    {.60,Armed},
+    {.034,{{-39,-1,116},{-111,41,-12},{34,59,27},{-4,1,29},{-43,30,20},{-7,49,128},-16,-21}},
+    {.068,{{-42,-9,124},{-64,26,0},{25,55,30},{-6,7,29},{-43,30,20},{5,80,143},8,11}},
+    {.115,{{-40,-8,136},{-23,9,11},{4,17,16},{2,9,16},{-43,30,20},{52,64,158},47,31}},
+    {.166,{{-32,14,144},{2,-11,8},{-11,-17,4},{9,0,13},{-43,30,20},{76,7,149},96,22}},
+    {.228,{{-29,22,141},{15,-25,-2},{-7,-14,6},{9,-5,17},{-43,30,20},{59,-28,119},131,3}},
+    {.326,{{-35,9,142},{10,-20,-11},{14,23,11},{2,-8,22},{-43,30,20},{55,2,107},109,5}},
+    {.432,Armed},
+    {.557,Armed},
     {.83,Wall}
 };
+// Let the blow fold the elbow first. Weight travels back into both bent
+// legs, then the hips bring the rim back up. Neither foot slides on impact.
 const FMark Brace[]={
     {0,Wall},
-    {.054,{{-44,-1,113},{-87,11,4},{19,27,7},{-4,-7,20},{-31,22,25},{4,40,131},5}},
-    {.135,{{-46,-7,112},{-76,7,-8},{11,25,16},{-6,-8,28},{-30,21,25},{19,37,117},19}},
-    {.232,{{-45,3,119},{-62,21,-4},{26,38,19},{-1,0,21},{-28,22,25},{11,49,118},10}},
-    {.38,Wall}
+    {.037,{{-42,1,118},{-132,50,-21},{27,35,15},{-2,1,23},{-43,30,20},{8,42,139},5,-20}},
+    {.087,{{-51,-12,108},{-103,21,-26},{12,17,3},{-9,-12,29},{-43,30,20},{6,31,137},18,-22}},
+    {.155,{{-52,-19,103},{-94,6,-21},{9,15,19},{-10,-15,37},{-43,30,20},{8,33,126},16,-10}},
+    {.23,{{-48,-12,109},{-113,22,-8},{19,31,28},{-5,-7,32},{-43,30,20},{11,46,130},10,-6}},
+    {.349,{{-39,4,117},{-150,52,-8},{31,48,25},{3,7,23},{-43,30,20},{12,64,134},5,-10}},
+    {.53,Wall}
 };
 
 double Ease(double A,double B,double T) { return FMath::SmoothStep(A,B,T); }
@@ -269,10 +277,13 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Current.Load.Z+=Breath*.86;
         Current.Hilt.Y+=1.35*FMath::Sin(Beat-.55);
         Current.Guard.Z+=.7*Breath;
-        const double Out=Window(0.,.075,.1,.192,Frame.GuardAge);
-        Current.Guard+=FVector(14*Out,11*Out,4*Out);
-        Current.Face+=20*Out;
-        Current.Spine.Y+=9*Out;
+        const double Out=Window(0.,.068,.083,.168,Frame.GuardAge);
+        Current.Guard+=FVector(-9*Out,14*Out,6*Out);
+        Current.Hilt+=FVector(-2*Out,-9*Out,3*Out);
+        Current.Face-=15*Out;
+        Current.Pitch-=6*Out;
+        Current.Spine.Y+=10*Out;
+        Current.Load.Z+=4*Out;
     }
     if (Play==Ready || Play==Guard)
     {
@@ -282,8 +293,8 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
             const double W=1.-Ease(.65,.83,Age);
             Current=Mix(Current,Trace(Deflect,Age),W);
         }
-        else if (Frame.Reaction==Catch && Frame.CatchAge<.38)
-            Current=Mix(Current,Trace(Brace,Frame.CatchAge),1.-Ease(.29,.38,Frame.CatchAge));
+        else if (Frame.Reaction==Catch && Frame.CatchAge<.53)
+            Current=Mix(Current,Trace(Brace,Frame.CatchAge),1.-Ease(.34,.53,Frame.CatchAge));
     }
     switch (Play)
     {
@@ -362,8 +373,9 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         if (Changed) SwitchAt=Frame.Now;
         const double Blend=Play==Ready?.204:Play==Guard?.084:
             Play==Light1?.026:Play==Light2?.062:Play==Light3?.059:Play==Riposte?.066:.081;
-        const bool Parried=Frame.Reaction==Ring && Frame.CatchAge<.68;
-        const double Since=Play==Ready?(Parried?1.:Frame.Now-SwitchAt):T;
+        const bool Answer=(Frame.Reaction==Ring && Frame.CatchAge<.68) ||
+            (Frame.Reaction==Catch && Frame.CatchAge<.48);
+        const double Since=Play==Ready?(Answer?1.:Frame.Now-SwitchAt):T;
         if (Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
     }
     Settle(Frame,Current);
@@ -384,7 +396,9 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
         Stepping=-1;
         return;
     }
-    const bool Guarding=Action==BladeRules::Guard;
+    const bool Guarding=Action==BladeRules::Guard ||
+        (Frame.Reaction==BladeRules::Ring && Frame.CatchAge<.54) ||
+        (Frame.Reaction==BladeRules::Catch && Frame.CatchAge<.36);
     const auto& Target=Guarding?Wall:Intent>.45?ReadyLine:TrailLine;
     const auto Base=Target.Base;
     const FVector Spot[]={

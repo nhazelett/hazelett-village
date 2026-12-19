@@ -295,7 +295,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         const auto Aim=TurnAxis(Z,-Line.Edge.X)*TurnAxis(X,Line.Edge.Y);
         const auto Quillon=TurnAxis(Y,Line.Edge.Z).RotateVector(X);
         auto Tool=Right ? Aim*FRotationMatrix::MakeFromZX(Y,Quillon).ToQuat() :
-            TurnAxis(Z,-Line.Face)*TurnAxis(X,5.);
+            TurnAxis(Z,-Line.Face)*TurnAxis(X,Line.Pitch);
         // Keep the edge outside the roll. Solve the arm to this orientation.
         if (Right && Move==Dodge)
         {
