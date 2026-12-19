@@ -16,6 +16,25 @@ FQuat TurnAxis(FVector Axis,double Degrees)
     return FQuat(Axis,FMath::DegreesToRadians(Degrees));
 }
 
+// A toe joint alone misses the curved end of the boot on takeoff and the
+// back of the heel on landing. Trace the rigid sole's lower edge in cm.
+// Driven steps have a separate toe hinge and do not use this outline.
+double BootFloor(const FTransform& Skin,int Side,bool Portrait)
+{
+    static const FVector Small[]={
+        {13.4,-10.1,-1.8},{16.3,-10.1,-1.8},{15.8,12.8,-1.8},{11.3,14.4,-1.61},
+        {20.1,14.65,-1.61},{13.3,16.55,-1.14},{15.7,17.1,-1.},{17.4,16.96,-1.04}};
+    static const FVector Large[]={
+        {17.1,-12.95,-2.},{20.,-12.95,-2.},{20.5,14.2,-2.},{14.95,16.9,-1.72},
+        {25.35,17.3,-1.61},{17.1,19.24,-1.14},{19.95,19.74,-1.12},{21.2,19.75,-1.05}};
+    static_assert(UE_ARRAY_COUNT(Small)==UE_ARRAY_COUNT(Large));
+    auto Up=Skin.InverseTransformVectorNoScale(FVector::ZAxisVector);
+    Up.X*=Side;
+    double Low=UE_DOUBLE_BIG_NUMBER;
+    for (const auto& Point:(Portrait?Small:Large)) Low=FMath::Min(Low,Up.Dot(Point));
+    return Skin.GetLocation().Z+Low;
+}
+
 struct FChain
 {
     FTransform Proximal,Distal;
@@ -296,6 +315,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     {
         FName High,Low,Ankle,Toe,Rise,Knee;
         FVector Target=FVector::ZeroVector;
+        FTransform Sole=FTransform::Identity;
         double Pitch=0,Roll=0,Heading=0;
     };
     FLeg Legs[]={{TEXT("ThighR"),TEXT("ShinR"),TEXT("FootR"),TEXT("ToeR"),TEXT("RiseR"),TEXT("KneecapR")},
@@ -313,9 +333,11 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
             Id?-3.:14.+Yaw*.56,Flow.Resting);
         if (Leg.Roll>0.)
         {
-            // Pivot in the boot's own heading about the forefoot. Move the
-            // ankle goal first so the shin and knee follow the heel up.
-            const FVector Ball(0.,17.,-Ankle.Z-2.);
+            // Bend the boot at its own toe joint. The wider sole has a
+            // longer blend from heel to toe, so its bearing point sits
+            // just ahead of the joint. Lift the heel before solving the knee.
+            auto Ball=Rig.Bind(Leg.Toe)-Ankle;
+            if (!Portrait) Ball.Y+=.68;
             Leg.Target+=TurnAxis(Z,Leg.Heading).RotateVector(Ball-TurnAxis(X,-Leg.Roll).RotateVector(Ball));
         }
         if (Flow.InAir>.2 || Move==Dodge) continue;
@@ -374,18 +396,26 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
             // Blend hip and ankle targets, then solve the knee. Interpolating
             // all three positions independently can halve a thigh mid-step.
             const auto PivotLeg=FMath::Lerp(Rig.At(Leg.High),StartLeg,Weight);
-            const auto Foot=FMath::Lerp(Rig.At(Leg.Ankle),Knee.End,Weight);
+            auto Foot=FMath::Lerp(Rig.At(Leg.Ankle),Knee.End,Weight);
             const auto Direction=FMath::Lerp(FVector(Side*.074,1,0),Pole,Weight);
-            Knee=Chain(Thigh,Shin,Ankle,PivotLeg,Foot,Direction);
             Boot=FQuat::Slerp(Rig.Rotation(Leg.Ankle),Boot,Weight);
+            if (Move==Ready || Move==Guard)
+                Foot.Z-=FMath::Min(0.,BootFloor(Carry(Boot,Ankle,Foot),Side,Portrait));
+            Knee=Chain(Thigh,Shin,Ankle,PivotLeg,Foot,Direction);
         }
         Rig.Seat(Leg.High,Knee.Proximal);
         Rig.Seat(Leg.Rise,Knee.Proximal);
         Rig.Seat(Leg.Low,Knee.Distal);
         Rig.Seat(Leg.Knee,Knee.Distal);
-        const auto Sole=Carry(Boot,Ankle,Knee.End);
+        Leg.Sole=Carry(Boot,Ankle,Knee.End);
+        const auto& Sole=Leg.Sole;
         Flow.Feet[Id]=World.TransformPosition(Rig.Seat(Leg.Ankle,Sole));
-        Rig.Seat(Leg.Toe,Sole);
+        // Cancel only the driven heel lift on the forefoot. The toe still
+        // follows the pitch of an airborne step and the planted foot's yaw.
+        const auto Hinge=Rig.Bind(Leg.Toe);
+        Rig.Seat(Leg.Toe,Leg.Roll>0.
+            ? Carry(Boot*TurnAxis(X,Leg.Roll*Weight),Hinge,Sole.TransformPosition(Hinge))
+            : Sole);
     }
 
     const double Lean=Move==Dodge?56.*Flow.Bank:0.;
@@ -501,6 +531,11 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         const auto Normal=Facing.RotateVector(Shield.GetUnitAxis(EAxis::Y));
         Contact=FMath::Min(Contact,Pivot.Z+Rim.Z-28.*Normal.Size2D()-5.);
         Height=FMath::SmoothStep(0.,.12,Flow.Tuck)*(1.5-Contact);
+        // Only lift if an actual boot edge would cross the trail. Let
+        // the arm carry the roll once the last toe leaves the ground.
+        const auto Roll=Carry(Facing,Pivot,Pivot);
+        for (int I=0;I<2;++I)
+            Height=FMath::Max(Height,-BootFloor(Legs[I].Sole*Roll,I?1:-1,Portrait));
     }
     const auto Body=Carry(Facing,Pivot,Pivot+FVector(0,0,Height));
     if (Move==ReturnCut)

@@ -70,6 +70,19 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
     const auto& Ref=Skin->GetSkeletalMeshAsset()->GetRefSkeleton();
     const auto& Bind=Ref.GetRefBonePose();
     const bool Portrait=CampWardrobe::IsPortrait(Hero.LookId);
+    // Vertical components of the evaluated skin transforms. The review
+    // can check the bottom of each boot even as the heel and toe separate.
+    FString Soles;
+    static const FName ShoeKeys[]={TEXT("FootR"),TEXT("ToeR"),TEXT("FootL"),TEXT("ToeL")};
+    for (auto Name:ShoeKeys)
+    {
+        const int32 Id=Ref.FindBoneIndex(Name);
+        if (Id<=0) return;
+        const auto Map=(Bind[Id]*Bind[0]).Inverse()*Skin->GetSocketTransform(Name,RTS_Component);
+        Soles+=FString::Printf(TEXT(" %.6f %.6f %.6f %.5f"),Map.GetScaledAxis(EAxis::X).Z,
+            Map.GetScaledAxis(EAxis::Y).Z,Map.GetScaledAxis(EAxis::Z).Z,Map.GetLocation().Z);
+    }
+    UE_LOG(LogTemp,Display,TEXT("SWORD_SOLE %d %d%s"),Frame,int(Portrait),*Soles);
     FString Grips,Handles;
     for (int Side:{-1,1})
     {

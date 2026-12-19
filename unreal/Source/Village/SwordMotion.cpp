@@ -708,7 +708,7 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
     {
         const double Drive=Ease(18.,47.,Line.Load.Y-Back);
         const double Push=Window(Stride.Plant-.059,Stride.Plant+.014,Stride.Recover-.078,Stride.Recover-.014,T);
-        Roll=27.*Drive*Push;
+        Roll=31.5*Drive*Push;
     }
     Goal.Z+=Raise;
     return Goal;

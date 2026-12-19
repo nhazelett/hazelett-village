@@ -351,7 +351,37 @@ def check_links(trace):
         print('PASS Skybreak links into a rising cut from the low finish')
 
 
-def check_finish(text,trace):
+def check_boot_floor(text,trace):
+    # Rest-space points under the heel, the shared bend, the ball and the
+    # curved tip. The fourth value is the fraction driven by the toe joint.
+    small=((17.75,-9.45,-1.8,0.),(10.16,9.48,-1.8,.84),
+           (10.71,12.31,-1.79,1.),(17.06,16.95,-1.01,1.))
+    large=((22.44,-12.14,-2.,0.),(27.67,9.42,-2.,.594),
+           (13.81,14.09,-1.99,1.),(19.97,19.72,-1.12,1.))
+    rows=[]
+    for line in text.splitlines():
+        if 'SWORD_SOLE ' not in line:
+            continue
+        k,portrait,*maps=map(float,line.split('SWORD_SOLE ')[1].split())
+        assert k==len(rows) and len(maps)==16 and portrait in (0.,1.)
+        assert all(map(math.isfinite,maps))
+        pair=[]
+        for sign,start in ((-1,0),(1,8)):
+            heel,toe=maps[start:start+4],maps[start+4:start+8]
+            heights=[]
+            for x,y,z,w in (small if portrait else large):
+                p=(sign*x,y,z,1.)
+                heights.append(dot(p,heel)*(1.-w)+dot(p,toe)*w)
+            pair.append(heights)
+        rows.append(pair)
+    assert len(rows)==len(trace)
+    lowest=min((min(foot),k) for k,pair in enumerate(rows) for foot in pair)
+    assert lowest[0]>-.15,lowest
+    print(f'PASS {len(rows)} poses, lowest boot sample {lowest[0]:.2f} cm relative to the trail')
+    return rows
+
+
+def check_finish(text,trace,soles):
     # Contact from the evaluated pose, including the local hit pause.
     # A completed swing must travel out of the line of attack before
     # it can fold back into the next windup.
@@ -408,6 +438,7 @@ def check_finish(text,trace):
     print(f'PASS a planted boot through {settled} stationary recovery intervals, no single-frame reset')
     # Compare the leading ankle, driving ankle and rear toe during
     # extension, then check that the heel comes down before the step.
+    supports=[]
     for move,start,end,down in [(5,.28,.32,.38),(6,.46,.55,.65)]:
         frames=[f for f in trace if f.action==move]
         drive=[f for f in frames if start<=f.age<=end]
@@ -416,8 +447,15 @@ def check_finish(text,trace):
             p=f.points
             assert 5.<p[16][2]-p[12][2]<8. and 4.<p[17][2]<7.5,(move,f.k,p[16],p[17])
             assert math.dist(p[12],drive[0].points[12])<.12
+            lead,rear=soles[f.k]
+            assert abs(lead[0])<.4 and abs(lead[2])<.4,(move,f.k,lead)
+            assert rear[0]>8. and abs(rear[2])<.55 and rear[3]>.35,(move,f.k,rear)
+            supports.extend((min(lead),min(rear)))
         flat=min(frames,key=lambda f:abs(f.age-down))
         assert abs(flat.age-down)<.018 and abs(flat.points[16][2]-flat.points[12][2])<.5
+        assert abs(soles[flat.k][1][0])<.4 and abs(soles[flat.k][1][2])<.4
+    assert min(supports)>-.15 and max(supports)<.4,supports
+    print(f'PASS boot contact under load {min(supports):.2f} to {max(supports):.2f} cm, bent forefoot and heel release')
     print('PASS planted lead boot, rear heel drive and release on thrust and Skybreak')
 
 
@@ -466,11 +504,12 @@ if __name__=='__main__':
         text=Path(path).read_text(errors='replace')
         rows=poses(text)
         check_pose(rows)
+        soles=check_boot_floor(text,rows)
         check_grips(text,rows,len(rows)==696 and any(f.action==12 for f in rows))
         if any(f.action==8 for f in rows):
             check_links(rows)
         if any(f.action==8 for f in rows) and any(f.action==4 for f in rows):
             check_phrase(rows)
-            check_finish(text,rows)
+            check_finish(text,rows,soles)
         if any(f.action==8 for f in rows):
             check_leap(rows)
