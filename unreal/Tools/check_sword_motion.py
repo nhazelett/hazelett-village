@@ -116,6 +116,29 @@ def check_legs(trace):
 
 
 def check_grips(text,trace,stances=False):
+    # The arm can meet its aim marker even if two morphs were added
+    # together or the former mesh kept its gathering pose.
+    hands=[s.split('SWORD_HAND ')[1].split() for s in text.splitlines() if 'SWORD_HAND ' in s]
+    assert len(hands)==len(trace) and hands
+    pose,shield=hands[0][1:3]
+    assert pose in ('BladeGrip','CraftGrip') and shield in ('OakBar','RoundGuard')
+    fixed=tuple(map(float,hands[0][8:12]))
+    slip=0.
+    for f,values in zip(trace,hands,strict=True):
+        assert len(values)==19 and int(values[0])==f.k and values[1:3]==[pose,shield]
+        tool,sword,*relative=map(float,values[3:])
+        assert (tool,sword)==((0.,1.) if pose=='BladeGrip' else (1.,0.)), (f.k,tool,sword)
+        assert all(map(math.isfinite,relative))
+        for start in (3,10):
+            assert abs(math.hypot(*relative[start:start+4])-1.)<1.e-5, f.k
+        # The centre and shaft alone do not catch a crossguard that spins
+        # inside the fingers. Compare hand orientation in sword space.
+        current=relative[3:7]
+        cosine=abs(dot(current,fixed))/(math.hypot(*fixed)*math.hypot(*current))
+        change=2*math.degrees(math.acos(min(1.,cosine)))
+        assert change<.05, (f.k,change)
+        slip=max(slip,change)
+    print(f'PASS {len(hands)} frames, {pose} with {shield}, single grip, crossguard drift {slip:.4f} degrees')
     rows=[tuple(map(float,s.split('SWORD_GRIP ')[1].split()))
           for s in text.splitlines() if 'SWORD_GRIP ' in s]
     assert len(rows)==len(trace)
@@ -299,6 +322,10 @@ def check_finish(text,trace):
     bar=max(r[6] for r in grips)
     assert bar<=29.05 and min(p.points[j][2] for p in trace for j in (13,17))>1.
     print(f'PASS sword wrist at most {peak:.1f} degrees in the attack poses, shield wrist {bar:.1f}')
+    metal=[tuple(map(float,row.split('SWORD_EDGE ')[1].split()))
+           for row in text.splitlines() if 'SWORD_EDGE ' in row]
+    assert len(metal)==len(trace) and all(k==row[0] for k,row in enumerate(metal))
+    cutting=[]
     ends=[]
     for move,when,finish in ((1,.066,.21),(2,.092,.255),(3,.138,.25),(4,.28,.414),
                              (6,.42,.676),(7,.12,.245)):
@@ -307,6 +334,14 @@ def check_finish(text,trace):
         first=[f for f in rows if f.start==rows[0].start]
         assert first[-1].age>=finish-.018
         hit=min(first,key=lambda f:abs(f.age-when))
+        # Sample the world-space arc across contact. Ignore motion along the
+        # shaft. Either sharpened edge may lead, the broad face may not.
+        step=subtract(metal[hit.k+1][1:4],metal[hit.k-1][1:4])
+        sharp=abs(dot(step,metal[hit.k][4:7]))
+        flat=abs(dot(step,metal[hit.k][7:10]))
+        error=math.degrees(math.atan2(flat,sharp))
+        assert sharp>1. and error<30., (move,hit.k,sharp,error)
+        cutting.append(round(error))
         exit_pose=min(first,key=lambda f:abs(f.age-finish))
         def direction(pose):
             return subtract(pose.points[19],pose.points[18])
@@ -316,6 +351,7 @@ def check_finish(text,trace):
     for (move,arc,distance),minimum in zip(ends,[115,118,51,124,64,122],strict=True):
         assert arc>=minimum and distance>100,(move,arc,distance)
     print('PASS follow-through angles for four cuts, Skybreak and dash in degrees',*(v[1] for v in ends))
+    print('PASS leading edge at contact, degrees off the cutting plane',*cutting)
     # Measure soles only in stationary recoveries. The character can
     # already be moving into another input one tick before it is visible.
     settled=0

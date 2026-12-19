@@ -163,6 +163,13 @@ void ACamper::RequestOutfit(uint8 Choice,bool bWarm)
     FString AnimationPath=Path+TEXT("_Anim");
     if (SurfacePath!=Path && FPackageName::DoesPackageExist(SurfacePath+TEXT("_Anim")))
         AnimationPath=SurfacePath+TEXT("_Anim");
+    // The sword-hand copy adds one morph to the same Stride body. Keep its
+    // original animation, skeleton and lower garment, even away from combat.
+    if (SurfacePath==Fitted)
+    {
+        const FString Hands=Fitted.Replace(TEXT("/Stride/"),TEXT("/SwordHands/"));
+        if (FPackageName::DoesPackageExist(Hands)) SurfacePath=Hands;
+    }
     FString FinishPath=TEXT("/Game/Settlers/M_Weave");
 #if !UE_BUILD_SHIPPING
     if (SurfacePath.StartsWith(TEXT("/Game/Atelier/")) && FPackageName::DoesPackageExist(TEXT("/Game/Atelier/M_Atelier")))
@@ -257,6 +264,9 @@ void ACamper::ApplyOutfit(const FCampOutfit* Outfit)
             if (Changed)
             {
                 if (Legwear->GetSkeletalMeshAsset()) Legwear->SetLeaderPoseComponent(nullptr);
+                // The incoming mesh can support a different set of grips.
+                if (!ActiveBladeGrip.IsNone()) Visual->SetMorphTarget(ActiveBladeGrip,0.f);
+                ActiveBladeGrip=NAME_None;
                 Visual->SetSkeletalMeshAsset(Model);
                 Visual->SetRelativeLocationAndRotation(FVector(0,0,-92),FRotator(0,-90,0));
                 CacheInitialMeshOffset(Visual->GetRelativeLocation(),Visual->GetRelativeRotation());

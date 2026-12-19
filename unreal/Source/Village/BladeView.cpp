@@ -1,11 +1,20 @@
 #include "Camp.h"
 #include "CampScenery.h"
+#include "SwordGrip.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+
+FName SwordGrip::Shape(const USkeletalMesh* Mesh)
+{
+    static const FName Sword(TEXT("BladeGrip")),Tool(TEXT("CraftGrip"));
+    if (!Mesh) return NAME_None;
+    if (Mesh->FindMorphTarget(Sword)) return Sword;
+    return Mesh->FindMorphTarget(Tool)?Tool:NAME_None;
+}
 
 void ACamper::DressBlade()
 {
@@ -50,12 +59,32 @@ void ACamper::DressBlade()
             Item->SetVisibility(false);
             Item->AttachToComponent(Parent,FAttachmentTransformRules::SnapToTargetIncludingScale);
         }
-        bBladeGrip=false;
     }
-    if (Rigged && bBladeGrip!=Show && Model->FindMorphTarget(TEXT("CraftGrip")))
+    // A remote camper can spawn behind the viewer. The character default
+    // skips bone evaluation there, leaving the weapons hidden until the
+    // camera turns. Seat them once, then follow every pose in a forest view.
+    const auto* Stage=GetWorld()->GetGameState<ACampState>();
+    const bool Follow=Rigged && bInWood && ((Stage && Stage->bWoodView) || (Show && !BladeMesh->IsVisible()));
+    auto& TickOption=GetMesh()->VisibilityBasedAnimTickOption;
+    if (Follow && !PreviousPoseTick.IsSet())
     {
-        GetMesh()->SetMorphTarget(TEXT("CraftGrip"),Show?1.f:0.f);
-        bBladeGrip=Show;
+        PreviousPoseTick=TickOption;
+        TickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    }
+    else if (!Follow && PreviousPoseTick.IsSet())
+    {
+        TickOption=PreviousPoseTick.GetValue();
+        PreviousPoseTick.Reset();
+    }
+    if (Rigged && Show && ActiveBladeGrip.IsNone())
+    {
+        ActiveBladeGrip=SwordGrip::Shape(Model);
+        if (!ActiveBladeGrip.IsNone()) GetMesh()->SetMorphTarget(ActiveBladeGrip,1.f);
+    }
+    else if ((!Rigged || !Show) && !ActiveBladeGrip.IsNone())
+    {
+        GetMesh()->SetMorphTarget(ActiveBladeGrip,0.f);
+        ActiveBladeGrip=NAME_None;
     }
     if (!Show || !Rigged)
     {

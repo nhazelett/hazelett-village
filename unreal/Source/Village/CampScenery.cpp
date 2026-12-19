@@ -23,7 +23,13 @@ bool Visible(const AActor& Owner)
 {
     return FApp::CanEverRender() && Owner.GetNetMode()!=NM_DedicatedServer;
 }
-UStaticMesh* Model(const FString& Name) { return Find<UStaticMesh>(Name); }
+UStaticMesh* Model(const FString& Name)
+{
+    // Both versions share the shield face, atlas and material.
+    if (Name==TEXT("RoundGuard"))
+        if (auto* Fitted=Find<UStaticMesh>(TEXT("OakBar"))) return Fitted;
+    return Find<UStaticMesh>(Name);
+}
 UMaterialInterface* Shader(const FString& Name) { return Find<UMaterialInterface>(Name); }
 USoundWave* Sound(const FString& Name) { return Find<USoundWave>(Name); }
 

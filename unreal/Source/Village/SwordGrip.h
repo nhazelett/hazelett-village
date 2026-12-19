@@ -1,9 +1,14 @@
 #pragma once
 #include "CoreMinimal.h"
 
+class USkeletalMesh;
+
 namespace SwordGrip
 {
-    // Direction through the CraftGrip finger curl toward the index finger,
+    // Older local art packs have only the gathering grip.
+    FName Shape(const USkeletalMesh* Mesh);
+
+    // Direction through the closed hand toward the index finger,
     // measured on each of the two bind meshes. ClosedPalm is its centre.
     inline FVector Axis(bool Portrait,int Side)
     {

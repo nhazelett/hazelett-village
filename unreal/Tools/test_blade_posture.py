@@ -4,6 +4,8 @@ import json
 import time
 
 from test_thorns import Battle
+from test_trail import equipment
+from test_wardrobe import CHOICES, histories, record
 
 
 def proof(count):
@@ -93,7 +95,57 @@ def proof(count):
     game.check_logs()
 
 
+def lineup():
+    # The back row spawns outside both cameras. Their weapons must already
+    # be seated when somebody looks over a shoulder for the first time.
+    looks=[1,2,3,4,7,8,CHOICES-1,CHOICES]
+    game=Battle(8,render=2,story=False)
+    game.seed([(-4380-(j//4)*175,-525+(j%4)*145,0) for j in range(8)])
+    world=json.loads(game.save.read_bytes())
+    for seat,choice in enumerate(looks,1):
+        world['players'][f'local-{seat}'].update(area='whisperwood',look=record(choice))
+    world['whisperwood']=dict(v=1,
+        thornling_01=dict(x_cm=-3175,y_cm=-312,health=0,pattern=0,regrow_seconds=166.),
+        thornling_02=dict(x_cm=-2820,y_cm=-78,health=0,pattern=0,regrow_seconds=172.))
+    game.save.write_text(json.dumps(world))
+    flags=['-BladePosture']
+    try:
+        game.start(flags)
+        game.agree(255,True)
+        game.consensus(0,0,0)
+        equipment(game,255,0)
+        for view in (1,2):
+            log=game.children[view][1].read_text(errors='replace')
+            history=histories(log,True)
+            assert [history[i][-1] for i in game.children]==looks,(view,history)
+        for seat in game.children:
+            game.send(seat,'guard')
+        for seat in game.children:
+            game.wait(seat)
+        equipment(game,255,255)
+        print('PASS host and guest see eight armed guards including both rigs in all three outfits',flush=True)
+        game.checkpoint()
+        game.close(8)
+        game.agree(127)
+        game.launch(8,flags)
+        game.agree(255)
+        assert game.blade(8,op='sample').action==0
+        equipment(game,255,127)
+        saved=game.checkpoint()['players']
+        for seat,choice in enumerate(looks,1):
+            player=saved[f'local-{seat}']
+            assert player['look']==record(choice) and player['area']=='whisperwood'
+        assert not game.actors('sword_attack')
+        print('PASS returning guest lowered guard, seven stayed braced, eight outfits saved',flush=True)
+    finally:
+        game.stop()
+    game.check_logs()
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--seats',type=int,choices=(4,8),default=4)
-    proof(parser.parse_args().seats)
+    count=parser.parse_args().seats
+    proof(count)
+    if count==8:
+        lineup()

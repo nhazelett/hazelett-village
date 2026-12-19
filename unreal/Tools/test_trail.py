@@ -210,13 +210,45 @@ def same_place(a, b):
     assert math.dist(a[7:10], b[7:10]) < 5, (a,b)
 
 
+def equipment(group, woods, guards=None):
+    # Read a fresh sample after agreement. A previous visit to the same area
+    # cannot stand in for releasing the grip on this crossing or reconnect.
+    for view, (_, log) in group.children.items():
+        if view > group.render:
+            continue
+        wanted = {slot: int(bool(woods & (1 << (slot-1)))) for slot in group.children}
+        seen = {}
+        end = time.monotonic()+10
+        with log.open('rb') as stream:
+            stream.seek(0, 2)
+            while seen != wanted and time.monotonic() < end:
+                time.sleep(.04)
+                for line in stream:
+                    if b'BLADE_CARRY ' not in line:
+                        continue
+                    fields = line.split(b'BLADE_CARRY ')[1].split()
+                    if len(fields) != 8:
+                        continue
+                    viewer, slot, wood, action, parts, _, _, curl = map(float, fields)
+                    assert viewer == view
+                    if slot in wanted:
+                        valid = parts == 2*wood and curl == wood
+                        if guards is not None:
+                            valid &= (action == 11) == bool(guards & (1 << (int(slot)-1)))
+                        seen[slot] = wood if valid else -1
+            assert seen == wanted, (view, seen, wanted)
+    if group.render:
+        print(f'PASS {group.render} views agree on weapons and closed hands for area mask {woods}', flush=True)
+
+
 def check(count, render, script):
     group = Trail(count, render, script)
+    flags = ['-BladePeers', '-BladePosture'] if render else []
     # Real v2 fixture without area metadata, entered through the normal loader.
     group.seed([(-21, 1702, 90), (-153, 1710, 90), (570, 720, 90), (620, -320, 0),
                 (-587, 317, 0), (-532, -330, 0), (700, 365, 0), (-70, -735, 0)])
     try:
-        group.start()
+        group.start(flags)
         group.agree(0, True)
         for i in group.children:
             s = group.wait(i, lambda x: x.story and x.take == 1)
@@ -239,6 +271,7 @@ def check(count, render, script):
         group.shot(1)
         group.agree(1)
         assert group.seen[1].cards == 1
+        equipment(group, 1)
         village = group.seen[4]
         group.do(4, 'walk .52 0')
         group.wait(4, lambda s: s.x > village.x+85)
@@ -274,8 +307,9 @@ def check(count, render, script):
         group.agree(3)
         group.close(2)
         group.agree(1)
-        group.launch(2)
+        group.launch(2, flags)
         group.agree(3)
+        equipment(group, 3)
         same_place(guest, group.seen[2])
         assert group.seen[2].cards == 0
         if render >= 2:
@@ -286,6 +320,7 @@ def check(count, render, script):
         group.shot(1)
         group.do(1, 'use', lambda s: s.loading)
         group.agree(2)
+        equipment(group, 2)
         group.shot(1)
         if render:
             group.wait(1, lambda s: s.duet)
@@ -308,17 +343,20 @@ def check(count, render, script):
                    for i in group.children)
         print('PASS host returned, village replay spared explorer, saved 2 in woods and remaining seats in village', flush=True)
         group.stop()
-        group.start()
+        group.start(flags)
         group.agree(3, True)
+        equipment(group, 3)
         for i, s in group.seen.items():
             same_place(s, places[i])
             assert not s.story and s.take == 2
         group.approach(2)
         group.do(2, 'use', lambda s: s.loading)
         group.agree(1)
+        equipment(group, 1)
         group.approach(1)
         group.do(1, 'use', lambda s: s.loading)
         group.agree(0)
+        equipment(group, 0)
         print(f'PASS {count} fresh processes restored both areas and positions within 5 cm, each explorer returned separately', flush=True)
         group.stop()
         rows = group.events()

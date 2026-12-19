@@ -1,6 +1,7 @@
 #include "Camp.h"
 #if !UE_BUILD_SHIPPING
 #include "TrailRules.h"
+#include "SwordGrip.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Components/AudioComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -144,7 +145,8 @@ void ACamper::TrailProof(float Dt)
                 const auto Tip=Sword?Sword->GetRelativeTransform().TransformPosition({0,0,81.45}):FVector::ZeroVector;
                 UE_LOG(LogTemp,Display,TEXT("BLADE_CARRY %d %d %d %d %d %.1f %.1f %.1f"),
                     Slot,It->Slot,int(It->bInWood),It->RenderedAction,Parts,Tip.Z,
-                    Shield?Shield->GetRelativeLocation().Z:0.,It->GetMesh()->GetMorphTarget(TEXT("CraftGrip")));
+                    Shield?Shield->GetRelativeLocation().Z:0.,It->GetMesh()->GetMorphTarget(
+                        SwordGrip::Shape(It->GetMesh()->GetSkeletalMeshAsset())));
             }
             if (!It->bInWood || !Sword || !Shield || !Sword->IsVisible() ||
                 !It->GetMesh()->IsVisible() || !It->GetMesh()->GetSkeletalMeshAsset()) continue;

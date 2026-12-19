@@ -15,6 +15,8 @@
 #include "Thorns.h"
 #include "Camp.generated.h"
 
+enum class EVisibilityBasedAnimTickOption : uint8;
+
 UCLASS()
 class UCampInstance : public UGameInstance
 {
@@ -215,7 +217,9 @@ private:
     void DressBlade();
     UFUNCTION(Server,Reliable) void ServerBlade(uint8 Button,float Yaw);
     double ShiftAt=-1;
-    bool bBladeGrip=false,bWasDown=false;
+    FName ActiveBladeGrip;
+    TOptional<EVisibilityBasedAnimTickOption> PreviousPoseTick;
+    bool bWasDown=false;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> BladeMesh;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ShieldMesh;
 #if !UE_BUILD_SHIPPING
