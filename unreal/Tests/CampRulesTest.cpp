@@ -49,6 +49,11 @@ int main()
         assert(!OnBeat(Lunge.Contact(),.43+Parry,Parry));
         assert(!OnBeat(Lunge.Contact(),.66+Parry,Parry));
         assert(OnBeat(Spin.Contact(),.78+RollSafe,RollSafe));
+        assert(ResponseLead(0.)==0. && ResponseLead(-1.)==0. && ResponseLead(900.)==.14);
+        assert(!Accented(false,.235) && Accented(false,.235-ResponseLead(110.)));
+        assert(Accented(true,.221) && !Accented(true,-.001));
+        assert(Accent(false)<Parry && Accent(true)<RollSafe);
+        std::puts("PASS warning closes earlier for a guest, unchanged contact and defense windows");
         assert(Lunge.Contact()>.6 && Lunge.Contact()<.66 && Spin.Contact()>.88 && Spin.Contact()<.91);
         assert(Spin.Damage>Lunge.Damage && RollSafe<Moves[Dodge].Duration);
         assert(OriginalCuts[Leap].Third==.78 && Defense(Leap)>.92 && Link(Leap)>Defense(Leap));

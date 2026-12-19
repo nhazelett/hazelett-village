@@ -77,6 +77,7 @@ public:
     void UpdateSparks(double Now);
     void GroundWake(FVector At,FVector Push,double Now,bool Slam);
     void ShowThorns(float Dt);
+    FVector ThornLabel(int32 Index) const;
     UFUNCTION(NetMulticast,Reliable) void Clash(FVector Point,uint8 Kind,int32 Slot,int32 Damage);
 };
 
@@ -150,6 +151,7 @@ public:
     void LeaveFight();
     void WeaponFrame(const FBladePose& Pose);
     void BladeImpact(uint8 Effect,uint8 Move,double Now);
+    double WarningLeft(const FThorn& Thorn,double Now) const;
     double CatchAt=-10,ContactAt=-10;
     uint8 CatchKind=0,ContactMove=0;
 #if !UE_BUILD_SHIPPING

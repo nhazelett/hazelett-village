@@ -41,8 +41,10 @@ void ACamper::TrailProof(float Dt)
         {
             if (T.Target!=Slot || (T.Phase!=BladeRules::Tell && T.Phase!=BladeRules::Attack) ||
                 (ProofReaction==1 && T.Spin) || (ProofReaction==2 && !T.Spin)) continue;
-            const double Left=T.At+T.Strike().Contact()-State->StageTime();
-            if (Left<=0 || Left>(T.Spin?.24:.146)) continue;
+            const double Left=WarningLeft(T,State->StageTime());
+            if (!BladeRules::Accented(T.Spin,Left)) continue;
+            UE_LOG(LogTemp,Display,TEXT("BLADE_CUE slot=%d spin=%d left=%.3f lead=%.3f"),Slot,int(T.Spin),
+                Left,T.At+T.Strike().Contact()-State->StageTime()-Left);
             if (ProofReaction==1) RaiseShield();
             else { BeginRun(); EndRun(); }
             ProofReaction=0;

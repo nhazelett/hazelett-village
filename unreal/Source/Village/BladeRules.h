@@ -154,6 +154,17 @@ namespace BladeRules
     };
     constexpr Strike Lunge{.48,.28,.58,.56,140,135,10};
     constexpr Strike Spin{.72,.31,.55,.76,205,0,19};
+    // Local display only. The replicated clock trails the host and the
+    // answer must travel back. Never accept a timestamp from the guest.
+    constexpr double ResponseLead(double PingMs)
+    {
+        return std::clamp(PingMs*.001,0.,.140);
+    }
+    constexpr double Accent(bool Red) { return Red?.24:.146; }
+    constexpr bool Accented(bool Red,double Remaining)
+    {
+        return Remaining>0 && Remaining<=Accent(Red);
+    }
     enum Step : unsigned char { Nest, Chase, Tell, Attack, Hop, Stunned, Retreat, Gone };
     enum Effect : unsigned char { Slash, Contact, Warn, Scratch, Catch, Ring, Scatter, Bruise, Mend, Skip, Turn };
 }

@@ -5,7 +5,7 @@ import time
 from test_thorns import Battle
 
 
-def check(count, render):
+def check(count, render, lag=0):
     group = Battle(count, render, story=False)
     group.seed([(-84,1699,90), (-4585,-115,0), (-4504,132,0), (570,620,90),
                 (-587,317,0), (-532,-330,0), (700,365,0), (-70,-735,0)])
@@ -14,8 +14,9 @@ def check(count, render):
         world['players'][f'local-{n}']['area'] = 'whisperwood'
     group.save.write_text(json.dumps(world))
     blade = group.blade
+    extras=[f'-PktLag={lag}', '-PktLagVariance=4'] if lag else []
     try:
-        group.start()
+        group.start(extras)
         group.agree(6, True)
         group.consensus(0)
         before = blade(2, lambda s: s.lock == 1, op='focus')
@@ -45,7 +46,7 @@ def check(count, render):
         group.stop()
         saved = json.loads(group.save.read_bytes())['players']['local-2']['vitals']['health']
         assert 0<saved<=wounded.health
-        group.start()
+        group.start(extras)
         group.agree(6,True)
         group.consensus(0,0,19)
         rejoined = blade(2)
@@ -68,11 +69,21 @@ def check(count, render):
     finally:
         group.stop()
     group.check_logs()
+    if lag:
+        for path in group.logs:
+            log=path.read_text(errors='replace')
+            assert f'PktLag set to {lag}' in log and 'PktLagVariance set to 4' in log
+        guest=group.logs[1].read_text(errors='replace')
+        cues=[s.split('BLADE_CUE ')[1] for s in guest.splitlines() if 'BLADE_CUE ' in s]
+        assert len(cues)==2 and 'spin=0' in cues[0] and 'spin=1' in cues[1], cues
+        assert all(0.<float(s.split('lead=')[1])<=.14 for s in cues), cues
+        print(f'PASS {count} players, {lag} ms per direction plus 4 ms variation, both remote cues, parry and dodge')
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('count',type=int,choices=(4,8))
     p.add_argument('--render',type=int,default=0)
+    p.add_argument('--lag-ms',type=int,default=0,choices=(0,15,30,45))
     args=p.parse_args()
-    check(args.count,args.render)
+    check(args.count,args.render,args.lag_ms)

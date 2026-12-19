@@ -150,6 +150,51 @@ def check_grips(text,trace,stances=False):
           f'one planted boot, steps {heights[0]:.1f} and {heights[1]:.1f} cm')
 
 
+def view_samples(text,trace):
+    rows=[tuple(map(float,s.split('SWORD_VIEW ')[1].split()))
+          for s in text.splitlines() if 'SWORD_VIEW ' in s]
+    assert len(rows)==len(trace)
+    assert all(len(r)==9 and r[0]==k and all(map(math.isfinite,r)) for k,r in enumerate(rows))
+    return rows
+
+
+def check_shield(text,trace,block,steady):
+    views=view_samples(text,trace)
+    k=next(i for i,r in enumerate(views) if r[2]<.05)
+    # Compare rendered poses and camera travel to the instant of contact
+    # announced by the host. Do not assume a fixed enemy approach time.
+    assert k>15 and k+28<len(trace)
+    before=trace[k-1].points
+    assert trace[k-1].action==11 and before[20][1]>58
+    after=[f.points for f in trace[k:k+26]]
+    for a,b in zip(after,after[1:]):
+        assert math.dist(a[0],b[0])<.1
+        assert min(math.dist(a[j],b[j]) for j in (12,16))<.1
+    if block:
+        assert all(math.dist(a[j],before[j])<.15 for a in after for j in (12,16))
+        give=before[20][1]-min(a[20][1] for a in after)
+        sink=before[1][2]-min(a[1][2] for a in after)
+        assert give>21 and sink>11 and min(a[1][1] for a in after)<-10
+        assert after[-1][20][1]>62 and after[-1][1][2]>before[1][2]-3
+        print(f'PASS both feet planted, shield gave {give:.1f} cm and hips sank {sink:.1f} cm before recovery')
+    else:
+        span=max(a[20][0] for a in after)-min(a[20][0] for a in after)
+        rise=max(a[20][2] for a in after)-min(a[20][2] for a in after)
+        assert span>83 and rise>41 and min(a[20][1] for a in after)<-11
+        assert after[-1][18][2]>118 and after[-1][19][1]>60
+        print(f'PASS parry swept {span:.1f} cm across and {rise:.1f} cm up then held the counter')
+    offsets=[r[5:] for r in views[k:k+27]]
+    assert all(abs(v)<.02 for row in offsets[-5:] for v in row)
+    if steady:
+        assert all(abs(v)<.02 for r in views for v in r[5:])
+    elif block:
+        assert max(r[0] for r in offsets)>13 and max(r[3] for r in offsets)>.7
+    else:
+        assert min(r[0] for r in offsets)<-22 and min(r[3] for r in offsets)<-3.
+    mode='steady' if steady else 'impact'
+    print(f'PASS {mode} camera settled before the counter')
+
+
 def check_phrase(trace):
     # Use the timestamps of the pose actually applied to the visible mesh.
     # The input and targeting clocks can be one simulation tick further on.

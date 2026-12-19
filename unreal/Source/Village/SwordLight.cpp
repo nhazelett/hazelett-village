@@ -357,6 +357,80 @@ void ACamper::HideWake()
 
 namespace
 {
+// A short hot edge runs across the shield in its impact plane. Only a
+// successful parry throws the long rising crescent and the smaller return.
+// The contact stays in the world as the player's arm sweeps away.
+struct FRimFlash
+{
+    FLitStrip Mesh;
+    FVector Spot=FVector::ZeroVector,Across=FVector::XAxisVector,Up=FVector::ZAxisVector;
+    double Birth=-10.;
+    bool bParry=false;
+
+    void Begin(FVector P,FVector Normal,double Now,bool Turned)
+    {
+        Spot=P;
+        Birth=Now;
+        bParry=Turned;
+        Across=Normal.Cross(FVector::UpVector).GetSafeNormal(UE_SMALL_NUMBER,FVector::XAxisVector);
+        Up=Across.Cross(Normal);
+    }
+
+    void Update(ACampState& State,double Now,bool Seen)
+    {
+        const double T=(Now-Birth)/(bParry?.286:.166);
+        if (!Seen || T<0. || T>=1.)
+        {
+            Mesh.Hide();
+            return;
+        }
+        constexpr int Bands=2,Steps=49,Width=5;
+        if (!Mesh.Create(State,Spot,Bands*Steps*Width)) return;
+        const double Ease=1.-FMath::Pow(1.-T,2.7);
+        const double Fade=1.-FMath::SmoothStep(.08,1.,T);
+        const FVector Out=Up.Cross(Across);
+        const FLinearColor Gold(1.f,bParry?.58f:.29f,bParry?.115f:.048f);
+        for (int J=0;J<Bands;++J)
+        {
+            const double Radius=(bParry?17.+84.*Ease:13.+35.*Ease)*(J?.78:1.);
+            const double Sweep=bParry?(J?1.64:2.16):2.13;
+            const double Phase=bParry?(-1.15+1.37*Ease+(J?.54:0.)):(J?1.41:-1.71);
+            const FVector Horizontal=bParry?Across*.85-Out*.53:Across;
+            const FVector Vertical=bParry?Up*.96+Out*.28:Up;
+            for (int I=0;I<Steps;++I)
+            {
+                const double U=I/double(Steps-1);
+                const double A=Phase+U*Sweep;
+                const FVector Ray=Horizontal*FMath::Cos(A)+Vertical*FMath::Sin(A);
+                const double Life=FMath::Sin(U*UE_DOUBLE_PI)*Fade;
+                const FVector Center=Spot+Ray*Radius+Out*(Radius*(.12+.32*Ease));
+                constexpr double Gap[]={-1.,-.26,-.036,.045,.28};
+                constexpr double Power[]={0.,.079,.69,.24,0.};
+                const double Size=(J?14.:28.)*Life;
+                for (int Q=0;Q<Width;++Q)
+                {
+                    const auto Hue=FMath::Lerp(Gold,FLinearColor::White,Q==2?(bParry?.78f:.43f):.0f);
+                    Mesh.Put((J*Steps+I)*Width+Q,Center+Ray*Gap[Q]*Size,Hue,
+                        Power[Q]*Life*(bParry?1.:.62)*(J?.63:1.));
+                }
+            }
+        }
+        if (!Mesh.Component->GetNumSections())
+        {
+            TArray<int32> Faces;
+            for (int J=0;J<Bands;++J)
+                for (int I=1;I<Steps;++I)
+                    for (int Q=1;Q<Width;++Q)
+                    {
+                        const int A=(J*Steps+I)*Width+Q;
+                        Quad(Faces,A-Width-1,A-Width,A,A-1);
+                    }
+            Mesh.Begin(Faces);
+        }
+        Mesh.Push();
+    }
+};
+
 struct FStone
 {
     TWeakObjectPtr<UStaticMeshComponent> Piece;
@@ -469,7 +543,8 @@ struct FBladeSparks
     FLitStrip Mesh;
     FStone Stones[34];
     FPressure Waves[3];
-    int Stone=0,Wave=0;
+    FRimFlash Rims[3];
+    int Stone=0,Wave=0,Rim=0;
     FShard Pieces[Capacity];
     int Next=0;
     double End=-1;
@@ -545,24 +620,51 @@ void ACampState::Burst(FVector At,uint8 Kind,int32 OwnerSlot,int32 Style)
     const bool Slam=Kind==Slash && Style==Heavy;
     if (!Slam && Kind!=Contact && Kind!=Catch && Kind!=Ring && Kind!=Skip && Kind!=Scatter && Kind!=Bruise) return;
     const double Now=StageTime();
-    FVector Push=FVector::XAxisVector;
+    FVector Push=FVector::XAxisVector,Normal=Push;
+    const bool Shield=Kind==Ring || Kind==Catch;
     for (TActorIterator<ACamper> It(GetWorld());It;++It)
     {
         if (It->Slot!=OwnerSlot || !It->bInWood) continue;
         Push=FRotator(0,It->Blade.Facing,0).Vector();
-        if (Kind==Ring || Kind==Catch) At+=Push*57.+FVector(0,0,19);
+        if (Shield)
+        {
+            Normal=Push;
+            At+=Push*67.+FVector(0,0,9);
+            if (It->ShieldMesh && It->ShieldMesh->IsVisible() && It->ShieldMesh->GetAttachParent()==It->GetMesh())
+            {
+                const auto& Disc=It->ShieldMesh->GetComponentTransform();
+                Normal=Disc.GetUnitAxis(EAxis::Y);
+                At=Disc.GetLocation()+Normal*5.-Disc.GetUnitAxis(EAxis::Z)*13.;
+            }
+        }
         if (!Slam && Kind!=Scatter) It->BladeImpact(Kind,uint8(Style),Now);
         break;
     }
     if (Slam) { GroundWake(At,Push,Now,true); return; }
     const bool Strong=Kind==Contact && (Style==Heavy || Style==Light4 || Style==Riposte);
     if (Strong) CampScenery::Play(*this,TEXT("BoughCrack"),At,.84f,Style==Heavy?.83f:1.f);
-    if (Kind==Ring) CampScenery::Play(*this,TEXT("ShieldStars"),At,.79f,1.f);
+    if (Kind==Ring)
+    {
+        CampScenery::Play(*this,TEXT("OakGuard"),At,.52f,.78f);
+        CampScenery::Play(*this,TEXT("ShieldStars"),At,.79f,1.f);
+    }
     if (Kind==Skip) CampScenery::Play(*this,TEXT("SilverSlip"),At,.84f,1.f);
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("SwordBare"))) return;
+#endif
     if (!Sparks) Sparks=MakeShared<FBladeSparks>();
+    if (Shield)
+    {
+        Sparks->Rims[Sparks->Rim].Begin(At,Normal,Now,Kind==Ring);
+        Sparks->Rim=(Sparks->Rim+1)%UE_ARRAY_COUNT(Sparks->Rims);
+        const bool bParry=Kind==Ring;
+        const FVector Spray=Normal+(bParry?(Normal.Cross(FVector::UpVector)+FVector::UpVector)*2.:FVector::ZeroVector);
+        Sparks->Throw(At,Spray,Now,bParry?48:19,bParry?FLinearColor(1,.67f,.13f):FLinearColor(1,.32f,.08f),false);
+        return;
+    }
     const auto Hue=Kind==Skip?FLinearColor(.11f,.99f,.84f):Kind==Bruise?FLinearColor(.94f,.19f,.09f):
         Kind==Contact && !Strong?Tone(Style):FLinearColor(1.f,.55f,.069f);
-    Sparks->Throw(At,Push,Now,Kind==Ring?64:Kind==Skip?41:Strong?42:22,Hue,Kind==Ring || Kind==Skip);
+    Sparks->Throw(At,Push,Now,Kind==Skip?41:Strong?42:22,Hue,Kind==Skip);
 }
 
 void ACampState::UpdateSparks(double Now)
@@ -570,6 +672,7 @@ void ACampState::UpdateSparks(double Now)
     if (!Sparks) return;
     auto& Light=*Sparks;
     for (auto& P:Light.Stones) P.Update(Now,bWoodView);
+    for (auto& Flash:Light.Rims) Flash.Update(*this,Now,bWoodView);
     for (auto& Ring:Light.Waves) Ring.Update(*this,Now,bWoodView);
     auto* PC=GetWorld()->GetFirstPlayerController();
     if (!bWoodView || Now>Light.End || !PC || !PC->PlayerCameraManager)

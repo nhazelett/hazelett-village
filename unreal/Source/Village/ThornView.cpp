@@ -13,7 +13,8 @@ struct Briar
     TWeakObjectPtr<UStaticMeshComponent> Body;
     TWeakObjectPtr<UPointLightComponent> Glow;
     FVector Last=FVector::ZeroVector;
-    double Yaw=180,Step=0,Defeat=-10;
+    FVector Crown=FVector::ZeroVector;
+    double Yaw=180,Step=0,Defeat=-10,Parried=-10;
     bool Alive=false;
     bool Sculpt=false;
 };
@@ -82,6 +83,16 @@ void ACampState::Clash_Implementation(FVector Point,uint8 Kind,int32 Slot,int32 
     if (Count && Glade) Glade->Scatter(*this,Point,Count,StageTime());
 }
 
+FVector ACampState::ThornLabel(int32 Index) const
+{
+    if (Glade && Index>=0 && Index<BladeRules::PackSize)
+    {
+        const auto& Art=Glade->Cast[Index];
+        if (Art.Alive && Art.Body.IsValid()) return Art.Crown;
+    }
+    return Pack[Index].Point+FVector(0,0,133);
+}
+
 void ACampState::ShowThorns(float Dt)
 {
     using namespace BladeRules;
@@ -117,7 +128,7 @@ void ACampState::ShowThorns(float Dt)
         const bool Visible=bWoodView && (T.Life || Finish<1.);
         Model->SetVisibility(Visible);
         Glow->SetVisibility(Visible);
-        if (!Visible) { Art.Last=T.Point; continue; }
+        if (!Visible) { Art.Last=T.Point; Art.Parried=-10; continue; }
         const double Time=FMath::Max(0.,Now-T.At);
         const auto& Move=T.Strike();
         const bool Lunging=T.Phase==Attack,Wind=T.Phase==Tell,Stun=T.Phase==Stunned;
@@ -136,10 +147,18 @@ void ACampState::ShowThorns(float Dt)
         const double Bob=(1.-FMath::Abs(FMath::Cos(Art.Step)))*8*Speed;
         Art.Yaw+=FMath::UnwindDegrees(T.Yaw-Art.Yaw)*FMath::Min(1.,14.*Dt);
         const double Twirl=T.Spin?360.*Impact-36.*Windup:0.;
-        const double Tilt=3.*FMath::Sin(4*Now+I)+Windup*17+Hurt*18-(Lunging?23.:0.);
-        const double Roll=Stun?29+9*FMath::Sin(17*Time):Stride*3;
+        // A sword interruption also stuns, but it sets Hurt on the very
+        // same tick. Only a deflected lunge carries through the shield.
+        if (Stun && T.Hurt<T.At) Art.Parried=T.At;
+        const double Since=Now-Art.Parried;
+        const double Fly=Stun && Since>=0.?FMath::Clamp(Since/.298,0.,1.):1.;
+        const double Throw=FMath::Sin(UE_DOUBLE_PI*FMath::SmoothStep(.07,1.,Fly));
+        const double Land=1.-FMath::SmoothStep(.45,1.,Fly);
+        const double Tilt=3.*FMath::Sin(4*Now+I)+Windup*17+Hurt*18-
+            (Lunging?23.:23.*Land)+53.*Throw;
+        const double Roll=Stun?(29+9*FMath::Sin(17*Time))*FMath::SmoothStep(.0,.37,Fly)-55.*Throw:Stride*3;
         const FVector Dir=FRotator(0,Art.Yaw,0).Vector();
-        double Pounce=17.;
+        double Pounce=T.Spin?17.:48.;
         if (Lunging && T.Target && !T.Spin)
             for (TActorIterator<ACamper> It(GetWorld());It;++It)
                 if (It->Slot==T.Target && It->bInWood)
@@ -150,12 +169,21 @@ void ACampState::ShowThorns(float Dt)
                 }
         const double Bounce=T.Life?FMath::Sin(Hurt*UE_DOUBLE_PI)*9.:4.*Finish*(1.-Finish)*57.;
         const double Back=T.Life?0.:89.*(1.-FMath::Square(1.-Finish));
-        const FVector P=Art.Last-Dir*(21.*Windup+17.*Hurt+Back)+
-            FVector(0,0,Bob+Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce);
-        const FRotator R(Roll+Hurt*(I?-14:14),Art.Yaw-90.+Twirl+Back*.7,Tilt+Back*.89);
+        // Swing the model around its centre during the catch. Its original
+        // pivot is at the ground. The server keeps the actual target in reach.
+        const double Jump=Lunging && !T.Spin?FMath::Sin(UE_DOUBLE_PI*Impact):0.;
+        const double FlyHeight=48.*FMath::Sin(UE_DOUBLE_PI*Lunge.Impact)*Land+27.*Throw;
+        const FRotator R(Roll+Hurt*(I?-14:14),Art.Yaw-90.+Twirl+Back*.7+74.*Throw,Tilt+Back*.89);
+        const FVector Pivot=FVector::UpVector*(Art.Sculpt?46.*(Jump+Land):0.);
+        const FVector P=Art.Last-Dir*(21.*Windup+17.*Hurt+Back+32.*Throw)+
+            FVector::UpVector.Cross(Dir)*(33.*Throw)+Pivot-R.RotateVector(Pivot)+
+            FVector(0,0,Bob+Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce+FlyHeight);
         const double Fade=T.Life?1.:1.-FMath::SmoothStep(.13,1.,Finish);
         const FVector Scale=(Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86))*Fade;
         Model->SetWorldTransform(FTransform(R,P+FVector(0,0,Art.Sculpt?0:41),Scale));
+        // Follow the visible body through the jump and catch. Keep the
+        // health bar clear of the crown even during the tumble.
+        Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,133.+18.*Throw);
         const FLinearColor GlowColor=T.Spin?FLinearColor(1,.032f,.011f):FLinearColor(1,.55f,.067f);
         const float Intensity=Wind?float(.48+1.59*Windup):Lunging?float(1.35+Flash*1.91):0.f;
         Glow->SetWorldLocation(P+FVector(0,0,82));
