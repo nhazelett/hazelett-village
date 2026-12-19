@@ -195,6 +195,34 @@ void TurnCut(FHold& Hold,const FVector& Shoulder,const FVector& Axis,double Degr
     Hold=Turned;
 }
 
+// Turning across the body can tuck a sleeve through the ribcage, especially
+// the elbow behind the shield. Keep the elbow outside the curved flank in
+// chest space. Leave room for the forearm to cross in front of the sternum.
+void FitSleeve(FHold& Hold,FQuat& Tool,const FVector& Shoulder,const FVector& Chest,
+    const FVector& Outward,const FVector& Front,bool Sword)
+{
+    const auto Upper=Hold.Elbow-Shoulder;
+    const double Lateral=Upper.Dot(Outward);
+    const double Width=(Shoulder-Chest).Dot(Outward)+6.;
+    const double Depth=(Hold.Elbow-Chest).Dot(Front)/30.;
+    const double Need=Width*(1.-Depth*Depth)-(Hold.Elbow-Chest).Dot(Outward);
+    if (Need<=-2.) return;
+    // Ease in over four cm. Move on the upper arm sphere, then aim the
+    // forearm and everything in the hand as one rigid piece.
+    const double Spread=Lateral+(Need>=2.?Need:FMath::Square(Need+2.)*.125);
+    const double Radius=FMath::Sqrt(FMath::Max(0.,Upper.SizeSquared()-Spread*Spread));
+    const auto Across=(Upper-Outward*Lateral).GetSafeNormal(UE_SMALL_NUMBER,Front);
+    const auto Elbow=Shoulder+Outward*Spread+Across*Radius;
+    const auto Pivot=Hold.Grip+Tool.RotateVector(Sword?FVector(0,0,65.):-SwordGrip::Bar());
+    auto Turn=FQuat::FindBetweenNormals((Pivot-Hold.Elbow).GetSafeNormal(),(Pivot-Elbow).GetSafeNormal());
+    if (!Sword) Turn=FQuat::Slerp(FQuat::Identity,Turn,.65);
+    Hold.Grip=Elbow+Turn.RotateVector(Hold.Grip-Hold.Elbow);
+    Hold.Wrist=Elbow+Turn.RotateVector(Hold.Wrist-Hold.Elbow);
+    Hold.Elbow=Elbow;
+    Hold.Hand=Turn*Hold.Hand;
+    Tool=Turn*Tool;
+}
+
 // Both character rigs have the same named joints under a common mesh root.
 // Convert a bind-space skin transform back through that root exactly once.
 struct FBody
@@ -231,6 +259,11 @@ struct FBody
     {
         const auto J=Index(Name);
         return J.IsValid()?(Pose[J]*Pose[Root]).GetLocation():FVector::ZeroVector;
+    }
+    FQuat Rotation(FName Name) const
+    {
+        const auto J=Index(Name);
+        return J.IsValid()?(Pose[J]*Pose[Root]).GetRotation()*Rest(J).GetRotation().Inverse():FQuat::Identity;
     }
 };
 }
@@ -330,22 +363,39 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         // boot, the rear knee opens a little to support the turn at the hip.
         const double Out=Side*FMath::Lerp(FMath::Lerp(.36+.014*Line.Load.Z,Id?.076:.38,Flow.Resting),
             .12,Flow.Tuck);
-        const auto Knee=Chain(Thigh,Shin,Ankle,StartLeg,Leg.Target,FVector(Out,1,.12));
-        Rig.Seat(Leg.High,Knee.Proximal,Weight);
-        Rig.Seat(Leg.Rise,Knee.Proximal,Weight);
-        Rig.Seat(Leg.Low,Knee.Distal,Weight);
-        Rig.Seat(Leg.Knee,Knee.Distal,Weight);
+        const FVector Pole(Out,1,.12);
+        auto Knee=Chain(Thigh,Shin,Ankle,StartLeg,Leg.Target,Pole);
         const double Heel=FMath::Clamp((Knee.End.Z-Leg.Target.Z)*2.7,0.,34.);
         const double Toe=Leg.Roll+(Heel>.1?FMath::Max(Heel,Leg.Pitch):Leg.Pitch);
-        const auto Boot=TurnAxis(Z,Leg.Heading)*TurnAxis(X,-Toe);
+        auto Boot=TurnAxis(Z,Leg.Heading)*TurnAxis(X,-Toe);
+        if (Weight<.9999)
+        {
+            // The stride and the lunge can have opposite knees forward.
+            // Blend hip and ankle targets, then solve the knee. Interpolating
+            // all three positions independently can halve a thigh mid-step.
+            const auto PivotLeg=FMath::Lerp(Rig.At(Leg.High),StartLeg,Weight);
+            const auto Foot=FMath::Lerp(Rig.At(Leg.Ankle),Knee.End,Weight);
+            const auto Direction=FMath::Lerp(FVector(Side*.074,1,0),Pole,Weight);
+            Knee=Chain(Thigh,Shin,Ankle,PivotLeg,Foot,Direction);
+            Boot=FQuat::Slerp(Rig.Rotation(Leg.Ankle),Boot,Weight);
+        }
+        Rig.Seat(Leg.High,Knee.Proximal);
+        Rig.Seat(Leg.Rise,Knee.Proximal);
+        Rig.Seat(Leg.Low,Knee.Distal);
+        Rig.Seat(Leg.Knee,Knee.Distal);
         const auto Sole=Carry(Boot,Ankle,Knee.End);
-        Flow.Feet[Id]=World.TransformPosition(Rig.Seat(Leg.Ankle,Sole,Weight));
-        Rig.Seat(Leg.Toe,Sole,Weight);
+        Flow.Feet[Id]=World.TransformPosition(Rig.Seat(Leg.Ankle,Sole));
+        Rig.Seat(Leg.Toe,Sole);
     }
 
     const double Lean=Move==Dodge?56.*Flow.Bank:0.;
     const auto Forward=Flow.Orientation(*this);
     const auto Facing=TurnAxis(Y,-Lean)*Forward;
+    const auto Chest=Rig.At(TEXT("Chest"));
+    const auto RightShoulder=Rig.Seat(TEXT("UpperArmR"),Breast,Weight);
+    const auto LeftShoulder=Rig.Seat(TEXT("UpperArmL"),Breast,Weight);
+    const auto AcrossChest=(LeftShoulder-RightShoulder).GetSafeNormal(UE_SMALL_NUMBER,X);
+    const auto Front=(Chest-Rig.At(TEXT("Hips"))).Cross(AcrossChest).GetSafeNormal(UE_SMALL_NUMBER,Y);
     for (int Side:{-1,1})
     {
         const bool Right=Side<0;
@@ -355,7 +405,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         const auto Arm=Rig.Bind(Top),Elbow=Rig.Bind(Middle);
         if (Arm.IsNearlyZero() || Elbow.IsNearlyZero()) continue;
         const auto Palm=CampFitting::ClosedPalm(Portrait,Side);
-        const FVector From=Rig.Seat(Top,Breast,Weight);
+        const FVector From=Right?RightShoulder:LeftShoulder;
         FVector Target=Right?Line.Hilt:Line.Guard;
         Target.Z+=Arm.Z-135.-Line.Load.Z;
         const auto Wide=TurnAxis(Z,Line.Spine.Y*.61).RotateVector(
@@ -408,6 +458,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
             TurnCut(Grasp,From,Tool.RotateVector(Z),Flow.WristTurn);
             Tool=Grasp.Hand*BindGrip*TurnAxis(Z,-29.);
         }
+        FitSleeve(Grasp,Tool,From,Chest,Side*AcrossChest,Front,Right);
         const auto RaiseArm=FQuat::FindBetweenNormals((Elbow-Arm).GetSafeNormal(),(Grasp.Elbow-From).GetSafeNormal());
         const auto Roll=FQuat::FindBetweenNormals(Grasp.Hand.RotateVector((Wrist-Elbow).GetSafeNormal()),
             (Grasp.Wrist-Grasp.Elbow).GetSafeNormal())*Grasp.Hand;
@@ -422,7 +473,9 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         else Shield=Carry(Tool,SwordGrip::Bar(),Grip);
     }
 
-    const FVector Pivot=Move==Dodge?FVector(0,9,92):Hip;
+    // The counter compensates a change of actor heading at the mesh root.
+    // Rotating around the offset hip instead would slide both planted feet.
+    const FVector Pivot=Move==Dodge?FVector(0,9,92):Move==ReturnCut?FVector::ZeroVector:Hip;
     double Height=Down?22.-Hip.Z:Flow.Height;
     if (Flow.Tuck>0. && !Down && !Aid)
     {
@@ -450,6 +503,9 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         Height=FMath::SmoothStep(0.,.12,Flow.Tuck)*(1.5-Contact);
     }
     const auto Body=Carry(Facing,Pivot,Pivot+FVector(0,0,Height));
+    if (Move==ReturnCut)
+        for (int I=0;I<2;++I)
+            Flow.Feet[I]=World.TransformPosition(Body.TransformPosition(Rig.At(Legs[I].Ankle)));
     Pose[Rig.Root]=Pose[Rig.Root]*Body;
     Sword=Sword*Body;
     Shield=Shield*Body;

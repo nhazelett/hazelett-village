@@ -27,6 +27,7 @@ struct FSwordMotion
     double Swivel[2]{};
     int Action=-1;
     double Turn=0,Height=0,Bank=0,InAir=0,Tuck=0,WristTurn=0;
+    double PreviousYaw=0,CounterYaw=0;
     FVector Lift=FVector::ZeroVector;
     FTransform Takeoff=FTransform::Identity;
     FVector Feet[2]{},Planted[2]{};

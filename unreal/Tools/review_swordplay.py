@@ -10,7 +10,8 @@ import wave
 from play import ROOT, SHIPPING, launch_prefix
 from test_trail import Trail
 from check_sword_motion import (check_finish, check_grips, check_leap, check_links,
-                                check_phrase, check_pose, check_power, check_shield, poses)
+                                check_phrase, check_pose, check_power, check_return_cut,
+                                check_shield, poses)
 
 MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
          'light_1', 'light_2', 'pause_thrust', 'heavy', 'dash_cut', 'spinning_leap']
@@ -113,6 +114,8 @@ def film(args):
             if args.shot<=2:
                 check_phrase(samples)
                 check_finish(text,samples)
+            if args.shot in (5,6):
+                check_return_cut(samples)
             if args.shot<=2 or 7<=args.shot<=8:
                 check_links(samples)
                 check_leap(samples)

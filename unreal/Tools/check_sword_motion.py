@@ -104,6 +104,17 @@ def check_legs(trace):
                 rim=min(rim,math.hypot(max(0.,radius-28.),depth))
     assert blade>13 and rim>11 and toes>1., (blade,rim,toes)
     print(f'PASS pommel to point and shield clear of leg axes by {blade:.1f} and {rim:.1f} cm')
+    # Check the actual joint centres after blending and retargeting. A
+    # planted sole alone can hide a shortened thigh during the dash.
+    spread=0.
+    for i in (4,5,7,8,10,11,14,15):
+        values=[math.dist(f.points[i],f.points[i+1]) for f in trace]
+        assert min(values)>18 and max(values)-min(values)<.08, (i,min(values),max(values))
+        spread=max(spread,max(values)-min(values))
+    elbows=[min(segment(f.points[i],f.points[1],f.points[2]) for f in trace) for i in (5,8)]
+    assert min(elbows)>20.,elbows
+    print(f'PASS limb length variation {spread:.3f} cm, elbow distances from torso axis '
+          f'{elbows[0]:.1f} and {elbows[1]:.1f} cm')
     roll=[f for f in trace if f.action==12]
     if not roll:
         return
@@ -284,6 +295,35 @@ def check_shield(text,trace,block,steady):
         assert min(r[0] for r in offsets)<-22 and min(r[3] for r in offsets)<-3.
     mode='steady' if steady else 'impact'
     print(f'PASS {mode} camera settled before the counter')
+
+
+def check_return_cut(trace):
+    # Shots 5 and 6 roll past the target. The capsule turns in one tick.
+    # The visible body must keep turning smoothly until the counter lands.
+    begin=next(f.k for f in trace if f.action==10)
+    before,first=trace[begin-1:begin+1]
+    assert begin>0 and before.action==12 and abs(first.age)<.001
+    def turn(a,b):
+        return (b-a+180.)%360.-180.
+    def facing(frame):
+        line=subtract(frame.points[7],frame.points[4])
+        return frame.yaw+math.degrees(math.atan2(line[1],line[0]))
+    def boot(frame,j):
+        angle=math.radians(frame.yaw-90.)
+        c,s=math.cos(angle),math.sin(angle)
+        x,y,z=frame.points[j]
+        a,b,h=frame.points[0]
+        return a+c*x-s*y,b+s*x+c*y,h+z
+    assert abs(turn(before.yaw,first.yaw))>170
+    plant=max(math.dist(boot(before,j),boot(first,j)) for j in (12,16))
+    assert plant<.3,plant
+    contact=next(f for f in trace[begin:] if f.age>=.13)
+    frames=trace[begin-1:contact.k+1]
+    change=[turn(facing(a),facing(b)) for a,b in zip(frames,frames[1:])]
+    peak=max(map(abs,change))
+    assert abs(change[0])<4. and peak<49. and -275.<sum(change)<-225.,change
+    assert contact.action==10 and contact.points[19][1]>140
+    print(f'PASS roll into counter, boot shift {plant:.2f} cm at turn, peak shoulder step {peak:.1f} degrees')
 
 
 def check_links(trace):
