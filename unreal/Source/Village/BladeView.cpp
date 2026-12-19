@@ -22,7 +22,7 @@ void ACamper::DressBlade()
     if (!CampScenery::Visible(*this)) return;
     auto* Model=GetMesh()->GetSkeletalMeshAsset();
     const bool Rigged=Model && GetMesh()->IsVisible();
-    const bool Show=bInWood && !Blade.Down() && Blade.Action!=BladeRules::Dodge && !Blade.Helping;
+    const bool Show=bInWood && !Blade.Down() && !Blade.Helping;
     if (!BladeMesh)
     {
         const auto Make=[&](const TCHAR* Name,const TCHAR* Shape,const TCHAR* Color)
@@ -77,7 +77,7 @@ void ACamper::WeaponFrame(const FBladePose& Pose)
     RenderedTime=Pose.Time;
     RenderedStart=Pose.Start;
 #endif
-    if (!BladeMesh || !bInWood || Pose.Down || Pose.Move==BladeRules::Dodge || Pose.Aid ||
+    if (!BladeMesh || !bInWood || Pose.Down || Pose.Aid ||
         BladeMesh->GetAttachParent()!=GetMesh()) return;
     BladeMesh->SetRelativeTransform(Pose.Sword);
     ShieldMesh->SetRelativeTransform(Pose.Shield);

@@ -21,14 +21,22 @@ struct FSwordMotion
 {
     FSwordLine Source{},Last{};
     double Started=-10,Evaluated=-10,Stand=1,SwitchAt=-10;
+    double AlertUntil=-10,Intent=0,BreathPhase=0,Delta=0,Resting=0;
+    FVector Knuckles[2]{},UpperArm=FVector::ZeroVector;
+    double Swivel[2]{};
     int Action=-1;
     double Turn=0,Height=0,Bank=0,InAir=0,Tuck=0;
     FVector Lift=FVector::ZeroVector;
     FTransform Takeoff=FTransform::Identity;
     FVector Feet[2]{},Planted[2]{};
     bool First=true;
+    FVector Hold[2]{},Landing=FVector::ZeroVector,Leaving=FVector::ZeroVector;
+    double StepAt=0,StepLength=0;
+    int Stepping=-1;
+    bool Fixed=false;
 
     FSwordLine Sample(const FBladePose& Frame);
+    void Settle(const FBladePose& Frame,FSwordLine& Line);
     FQuat Orientation(const FBladePose& Frame) const;
     FVector Foot(const FBladePose& Frame,const FSwordLine& Line,int Side,double Sole,double& Pitch);
 };

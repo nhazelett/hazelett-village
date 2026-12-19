@@ -1,6 +1,9 @@
 #include "Camp.h"
 #if !UE_BUILD_SHIPPING
 #include "TrailRules.h"
+#include "CampFitting.h"
+#include "CampWardrobe.h"
+#include "SwordGrip.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "AudioMixerDevice.h"
 #include "AudioMixerPlatformNonRealtime.h"
@@ -60,6 +63,38 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
     Add(Edge.GetRelativeTransform().TransformPosition({0,0,81.45}));
     Add(Guard.GetRelativeLocation());
     Add(Guard.GetRelativeTransform().GetUnitAxis(EAxis::Y));
+    // Measure the rendered socket independently of the aim goals. Include
+    // the underside of the rim and pommel as well as the blade tip.
+    const auto& Ref=Skin->GetSkeletalMeshAsset()->GetRefSkeleton();
+    const auto& Bind=Ref.GetRefBonePose();
+    const bool Portrait=CampWardrobe::IsPortrait(Hero.LookId);
+    FString Grips;
+    for (int Side:{-1,1})
+    {
+        const FName Name=Side<0 ? TEXT("HandR"):TEXT("HandL");
+        const FName Joint=Side<0 ? TEXT("ForeArmR"):TEXT("ForeArmL");
+        const int32 Id=Ref.FindBoneIndex(Name);
+        if (Id<=0) return;
+        const auto Wrist=Skin->GetSocketTransform(Name,RTS_Component);
+        const auto Skinning=(Bind[Id]*Bind[0]).Inverse()*Wrist;
+        const auto Palm=Skinning.TransformPosition(CampFitting::ClosedPalm(Portrait,Side));
+        const auto Finger=Skinning.TransformVectorNoScale(SwordGrip::Axis(Portrait,Side));
+        const auto Item=Side<0?Edge.GetRelativeTransform():Guard.GetRelativeTransform();
+        const auto Centre=Item.TransformPosition(Side<0?FVector::ZeroVector:SwordGrip::Bar());
+        const auto Arm=Wrist.GetLocation()-Skin->GetSocketTransform(Joint,RTS_Component).GetLocation();
+        const auto Pad=Palm-Wrist.GetLocation();
+        const auto Angle=[](FVector A,FVector B)
+        {
+            return FMath::RadiansToDegrees(FMath::Acos(A.GetSafeNormal().Dot(B.GetSafeNormal())));
+        };
+        Grips+=FString::Printf(TEXT(" %.4f %.3f %.3f"),FVector::Dist(Palm,Centre),
+            Angle(Finger,Item.GetUnitAxis(EAxis::Z)),Angle(Arm,Pad));
+    }
+    const auto Disc=Guard.GetRelativeTransform();
+    const double Rim=Disc.GetLocation().Z-28.*Disc.GetUnitAxis(EAxis::Y).Size2D()-2.;
+    const double Pommel=Edge.GetRelativeTransform().TransformPosition({0,0,-13.55}).Z;
+    UE_LOG(LogTemp,Display,TEXT("SWORD_GRIP %d%s %.2f %.2f %d %.3f"),Frame,*Grips,Rim,Pommel,
+        int(Guard.IsVisible()),Skin->GetMorphTarget(TEXT("CraftGrip")));
     UE_LOG(LogTemp,Display,TEXT("SWORD_CLOCK %d %d %.6f %.6f"),
         Frame,Hero.RenderedAction,Hero.RenderedTime,Hero.RenderedStart);
     UE_LOG(LogTemp,Display,TEXT("SWORD_FRAME %d %d %.4f %d %.1f %.1f%s"),Frame,Hero.Blade.Action,
@@ -75,7 +110,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         Study=MakeShared<FSwordStudy>();
         auto& S=*Study;
         S.Trace=FParse::Param(FCommandLine::Get(),TEXT("SwordTrace"));
-        if (Shot>=3) S.Stop=Shot<=4?224:Shot<=6?337:245;
+        if (Shot>=3) S.Stop=Shot>=11?505:Shot>=9?696:Shot<=4?224:Shot<=6?337:245;
         int32 Finish=0;
         if (FParse::Value(FCommandLine::Get(),TEXT("SwordStop="),Finish)) S.Stop=FMath::Clamp(Finish,1,955);
         if (FParse::Param(FCommandLine::Get(),TEXT("SwordCamera")))
@@ -156,7 +191,28 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==617 || K==639) LowerShield();
         if (K==661) { BeginRun(); EndRun(); }
     }
-    if (K>=0 && Shot>=7)
+    if (K>=0 && Shot>=11)
+    {
+        // Look at the actual gait from the front as it slows into guard.
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if (K>=22 && K<66) Forward(1.);
+        if (K==92) RaiseShield();
+        if (K>=134 && K<182) Forward(1.);
+        if (K==203) LowerShield();
+        if (K==245) BeginRun();
+        if (K>=245 && K<290) Forward(1.);
+        if (K==291) EndRun();
+        if (K==334) { BeginRun(); EndRun(); }
+    }
+    if (K>=0 && Shot>=9 && Shot<=10)
+    {
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if (K==152 || K==287) RaiseShield();
+        if (K==217 || K==293) LowerShield();
+        if (K==331) { BeginRun(); EndRun(); }
+        if (K==402 || K==423) Click();
+    }
+    if (K>=0 && Shot>=7 && Shot<=8)
     {
         if (K==12) BeginWalk();
         if (K==16) BeginRun();
@@ -216,6 +272,31 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         const FRotator Aim(-11.-4.*Travel,Heading+(Side?-144.+16.*Progress:-36.-17.*Progress),0);
         Cam->SetActorLocationAndRotation(S.Follow-Aim.Vector()*(357+Travel*51+Rise*1.65),Aim);
         Cam->GetCameraComponent()->FieldOfView=74.f;
+        if (Shot>=11)
+        {
+            const double Sweep=Side?-61.+Progress*71.:-156.+122.*Progress;
+            const FRotator Lens(-6.-2.*Travel,Sweep,0);
+            Cam->SetActorLocationAndRotation(S.Follow-Lens.Vector()*(442.+Travel*121.),Lens);
+            Cam->GetCameraComponent()->FieldOfView=58.f;
+        }
+        else if (Shot>=9)
+        {
+            // Identical game inputs. One moving full-length view and one
+            // detail view approaching the iron bar from behind the wrist.
+            const double Beat=FMath::Max(K,0)/60.;
+            const double Grasp=Side ? 1.-FMath::SmoothStep(4.71,5.45,Beat):0.;
+            const double Left=FMath::SmoothStep(1.6,2.78,Beat);
+            const FVector Centre=GetActorLocation()+FVector(18.,0,5.);
+            const FVector Palm=GetActorLocation()+FVector(21.+Left*15.,30.-57.*Left,
+                3.+21.*Left+13.*FMath::SmoothStep(2.37,2.72,Beat));
+            const double Yaw=FMath::Lerp(Side?-310.:-131.-123.*Progress,
+                FMath::Lerp(-128.-Beat*14.,-252.-Beat*12.,Left),Grasp);
+            const FRotator Lens(-4.-Grasp*7.,Yaw,0);
+            const FVector Look=FMath::Lerp(FMath::Lerp(Centre,S.Follow,.52),Palm,Grasp);
+            const double Range=FMath::Lerp(457.+Travel*89.,182.,Grasp);
+            Cam->SetActorLocationAndRotation(Look-Lens.Vector()*Range,Lens);
+            Cam->GetCameraComponent()->FieldOfView=float(57.-15.*Grasp);
+        }
     }
     if (K<0) return;
     if (Recording && !K && GetWorld()->AllowAudioPlayback())

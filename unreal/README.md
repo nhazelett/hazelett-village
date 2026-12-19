@@ -33,7 +33,7 @@ Run `python -B Tools/test_trail_party.py` to leave during a crossing, send trave
 
 ## First Thornling clearing
 
-The sword and shield come out in the woods. Follow the lanterns from the gate. The two Thornlings leave the approach safe. The host runs the encounter even if every attacker is a guest.
+The sword and shield come out in the woods. The sword hangs low on a quiet trail. Near a threat the camper widens their stance, brings the point up and leads with the shield. Holding block braces it closer to the centre of the body. Both weapons stay in hand during a roll. Follow the lanterns from the gate. The two Thornlings leave the approach safe. The host runs the encounter even if every attacker is a guest.
 
 - Tap the left mouse button to chain up to four cuts. Pause after the second for a thrust. Hold for a heavy strike. While running, tap for a dash cut or hold for a spinning leap.
 - Hold the right mouse button to block gold. Tap just before contact to parry. Tap Shift to roll through red. Hold Shift to run. After a parry or a well-timed dodge, click to counter.
@@ -56,7 +56,11 @@ For a fresh private art build, generate the seven original sounds with NumPy usi
 
 With CAMP_PACKAGE set to the staged Development Village directory, run `python -B Tools/test_blade_flow.py --seats 4` and repeat with 8. This checks the guest's attacks on all machines, buffered defense, a mid-swing save and rejoining. The guest then lands a running leap against a live Thornling. After a full restart the party must still see 5 health and exactly three logged contacts.
 
-Run `python -B Tools/review_swordplay.py 1 --render --body 1 --overalls` for a 60 Hz rehearsal. Shots 1 and 2 cover the combo, 3 and 4 the first pair, 5 and 6 both counters and 7 and 8 the running leap. Use `--body 2` for the other rig, `--bare` for a clean silhouette and `--hud` for the player's camera. Use `--frames` with a fresh scratch frames folder for the matching JPEGs and game mixer recording. `Tools/check_sword_motion.py` reads the resulting sword.log and checks joint and blade clearance proxies, rhythm, body tilt and landing. Inspect both views for cloth and hand fit.
+Run `python -B Tools/review_swordplay.py 1 --render --body 1 --overalls` for a 60 Hz rehearsal. Shots 1 and 2 cover the combo, 3 and 4 the first pair, 5 and 6 both counters and 7 and 8 the running leap. Shots 9 and 10 show the standing poses and the inside of each grip. Shots 11 and 12 follow a walk, moving block, sprint and roll. Use `--body 2` for the other rig, `--bare` for a clean silhouette and `--hud` for the player's camera. Use `--frames` with a fresh scratch frames folder for the matching JPEGs and game mixer recording. `Tools/check_sword_motion.py` reads the resulting sword.log and checks joint and blade clearance proxies, grip centres, wrist bends, planted boots, rhythm, body tilt and landing. Inspect both views for cloth and finger fit.
+
+For a separate check at another simulated rate run `python -B Tools/review_swordplay.py 9 --render --body 2 --overalls --roll-rate 30`. Repeat with `--body 1` and rates from the help text. Shot 9 samples the tuck before the frame-keyed cuts. Shot 11 covers the full roll after a sprint. Both check the head against the support arm, both leg chains against the blade and shield, and boot, pommel and rim heights. The normal movie capture uses a 60 Hz clock for the game and mixer.
+
+Run `python -B Tools/test_blade_posture.py --seats 4` and repeat with 8. The host and a guest each render the other campers. The guest raises the shield, rolls and recovers, then saves while blocking and rejoins. The village campers should remain unarmed. Use the private Development build with both character rigs, the sword and the round shield.
 
 ## Standalone Windows build
 

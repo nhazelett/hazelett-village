@@ -202,6 +202,12 @@ struct FCampPose final : FAnimInstanceProxy
                 Battle.Down=Owner->Blade.Down();
                 Battle.Now=Now;
                 Battle.World=World;
+                // Use the same replicated foe positions for the wearer and
+                // everyone looking at them. The animation thread gets values.
+                Battle.Threat=Owner->Blade.Focus!=0 || Now-Owner->Blade.Hurt<2.6;
+                for (const auto& Foe:Stage->Pack)
+                    if (Foe.Life && FVector::DistSquared2D(Owner->GetActorLocation(),Foe.Point)<FMath::Square(865.))
+                        Battle.Threat=true;
                 Battle.Start=Owner->Blade.Start;
                 Battle.Travel=Owner->Blade.Travel;
                 Battle.Speed=float(Owner->GetVelocity().Size2D());
