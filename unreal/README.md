@@ -48,7 +48,9 @@ In the Development package, run `python -B Tools/test_thorns.py 4` for blocking,
 
 ### Sword timing and review
 
-Tap to start a cut. The first contact comes 66 ms after the tap commits. Queue the next tap to keep the four hits at 146 BPM. Pause after two and use the gold thrust cue for the longer reach. Hold in place for Skybreak or hold while running for Ember Rush. Its three descending cuts land at 353 BPM. F7 toggles impact camera movement for just your view.
+Tap to start a cut. The first contact comes 66 ms after the tap commits. Queue the next tap to keep the four hits at 146 BPM. Pause after two and use the gold thrust cue for the longer reach. Hold in place for Skybreak or hold while running for Ember Rush. Its three descending cuts land at 353 BPM. Tap again from a low Skybreak finish to cut upward.
+
+A held block absorbs a gold lunge. A timed parry sweeps the Thornling aside. Click to answer with the shield and then the point. An immediate reply catches the Thornling in the air. A delayed reply dips toward the ground. F7 switches your own view between impact and steady. Each seat remembers its choice on this computer under `Saved/Preferences`. Both modes keep weapon effects, the normal view of jumps and the brief pause on contact.
 
 The host schedules damage, root steps and follow-ups. The two character rigs solve their own hand grips, elbow and knee angles, and landing poses. Camera response, the hold on a confirmed impact, afterimages and ground debris stay local. The original moves remain the source of costs, reach, damage and target limits. The retimed contact table drives both the animation and the host.
 
@@ -61,6 +63,10 @@ Run `python -B Tools/review_swordplay.py 1 --render --body 1 --overalls` for a 6
 For a separate check at another simulated rate run `python -B Tools/review_swordplay.py 9 --render --body 2 --overalls --roll-rate 30`. Repeat with `--body 1` and rates from the help text. Shot 9 samples the tuck before the frame-keyed cuts. Shot 11 covers the full roll after a sprint. Both check the head against the support arm, both leg chains against the blade and shield, and boot, pommel and rim heights. The normal movie capture uses a 60 Hz clock for the game and mixer.
 
 Run `python -B Tools/test_blade_posture.py --seats 4` and repeat with 8. The host and a guest each render the other campers. The guest raises the shield, rolls and recovers, then saves while blocking and rejoins. The village campers should remain unarmed. Use the private Development build with both character rigs, the sword and the round shield.
+
+Shots 13 and 14 show a held block. Shots 15 and 16 show the same lunge followed by a parry and delayed reply. Add `--steady` to press F7 during the lead-in. On shots 1 and 2 try `--detail grip` and `--detail boots` to inspect the swing and the supporting foot.
+
+Run `python -B Tools/test_blade_impact.py --seats 4 --attacker 2` and repeat with `--attacker 1` for the host. Use `--seats 8 --lag-ms 30` to add more campers and simulate network delay. Two views render the same heavy hit. The test compares the target pause, the local camera response, player preferences, stored damage and event count before and after a full restart.
 
 ### First contact audio
 

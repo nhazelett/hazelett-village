@@ -181,10 +181,12 @@ const FMark Butterfly[]={
 };
 const FMark Reprise[]={
     {0,Armed},
-    {.048,{{-36,1,144},{6,-14,4},{37,62,14},{1,-5,18},{-28,25,24},{29,45,133},35}},
-    {.10,{{-40,-9,146},{13,-21,-6},{32,54,31},{5,11,22},{-32,39,22},{-1,88,122},-7}},
-    {.143,{{-36,-6,143},{15,-19,1},{24,47,22},{3,7,21},{-29,38,22},{2,76,127},-2}},
-    {.197,{{-28,8,131},{11,-19,-6},{-6,23,16},{-3,-5,18},{10,20,23},{27,42,124},45}},
+    // Drop the near rim onto the recoiling Thornling. Its body is
+    // lower after landing. Let the point clear the raised far rim.
+    {.048,{{-36,1,144},{4,-13,4},{37,62,16},{1,-5,18},{-28,25,24},{29,43,124},35,-5}},
+    {.10,{{-40,-9,146},{5,-14,-6},{32,54,35},{5,11,26},{-32,39,22},{15,68,97},2,-28}},
+    {.143,{{-36,-6,143},{2,-10,1},{24,47,25},{3,7,23},{-29,38,22},{15,66,103},3,-24}},
+    {.197,{{-28,8,131},{7,-17,-6},{-6,23,16},{-3,-5,18},{10,20,23},{27,42,122},45,-4}},
     {.26,{{-3,108,113},{1,-8,1},{-53,-65,32},{-5,15,28},{45,-39,19},{27,-33,123},142}},
     {.332,{{0,115,106},{3,-12,31},{-54,-74,45},{-7,21,34},{42,-37,20},{19,-46,133},161}},
     {.412,{{4,98,110},{10,-14,55},{-49,-65,38},{-5,17,29},{42,-37,20},{23,-41,125},148}},
@@ -391,7 +393,18 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Current.Hilt.Y-=8.*Bank*(Pulse+1.);
         break;
     }
-    case Riposte: Current=Trace(Reprise,T); break;
+    case Riposte:
+    {
+        Current=Trace(Reprise,T);
+        // A quick reply meets the Thornling on the way down. Reach
+        // higher than a delayed reply without changing either hit time.
+        const double Delay=Frame.CatchAge-(Frame.Now-Frame.Start);
+        const double Early=Frame.Reaction==Ring?1.-Ease(.147,.204,Delay):0.;
+        const double Up=Early*Window(.016,.088,.115,.187,T);
+        Current.Guard+=FVector(0,-4,16)*Up;
+        Current.Pitch+=11.*Up;
+        break;
+    }
     case ReturnCut: Current=Trace(Slider,T); break;
     case Dodge:
         Tuck=Window(0.,.128,.398,.57,T);

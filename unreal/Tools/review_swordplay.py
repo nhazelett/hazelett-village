@@ -10,7 +10,7 @@ import wave
 from play import ROOT, SHIPPING, launch_prefix
 from test_trail import Trail
 from check_sword_motion import (check_finish, check_grips, check_leap, check_links,
-                                check_phrase, check_pose, check_shield, poses)
+                                check_phrase, check_pose, check_power, check_shield, poses)
 
 MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
          'light_1', 'light_2', 'pause_thrust', 'heavy', 'dash_cut', 'spinning_leap']
@@ -109,6 +109,7 @@ def film(args):
         if not args.stop:
             check_pose(samples)
             check_grips(text,samples,9<=args.shot<=10)
+            check_power(text,samples,args.shot,args.steady)
             if args.shot<=2:
                 check_phrase(samples)
                 check_finish(text,samples)

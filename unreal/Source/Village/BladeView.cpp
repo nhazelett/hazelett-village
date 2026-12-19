@@ -34,6 +34,10 @@ void ACamper::DressBlade()
             return Piece;
         };
         BladeMesh=Make(TEXT("IronOne"),TEXT("Cube"),TEXT("e0f8ff"));
+        // The pommel, wrap and steel share a material. Keep a quiet rim
+        // here. The reflections on the two cutting edges move separately.
+        if (auto* Mat=Cast<UMaterialInstanceDynamic>(BladeMesh->GetMaterial(0)))
+            Mat->SetVectorParameterValue(TEXT("Edge"),FLinearColor(.054f,.066f,.078f));
         ShieldMesh=Make(TEXT("RoundGuard"),TEXT("Cylinder"),TEXT("a56a3a"));
     }
     // Joining directly in the forest can replicate the area before wardrobe
@@ -84,16 +88,6 @@ void ACamper::WeaponFrame(const FBladePose& Pose)
     BladeMesh->SetVisibility(true);
     ShieldMesh->SetVisibility(true);
     UpdateWake(Pose);
-    const bool Strike=BladeRules::Swing(Pose.Move);
-    double Glint=0.;
-    if (Strike)
-    {
-        const auto& Move=BladeRules::Moves[Pose.Move];
-        for (int K=0;K<3;++K)
-            Glint=FMath::Max(Glint,1.-FMath::SmoothStep(.025,.165,FMath::Abs(Move.Contact(K)-Pose.Time)));
-    }
-    if (auto* Mat=Cast<UMaterialInstanceDynamic>(BladeMesh->GetMaterial(0)))
-        Mat->SetVectorParameterValue(TEXT("Edge"),FLinearColor(1.8f,2.2f,2.6f)*float(.03+Glint));
     if (auto* Mat=Cast<UMaterialInstanceDynamic>(ShieldMesh->GetMaterial(0)))
     {
         const float Ready=Pose.Move==BladeRules::Guard?(Pose.GuardAge<BladeRules::Parry?.78f:.13f):0.f;
