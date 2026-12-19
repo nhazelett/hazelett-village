@@ -62,6 +62,10 @@ For a separate check at another simulated rate run `python -B Tools/review_sword
 
 Run `python -B Tools/test_blade_posture.py --seats 4` and repeat with 8. The host and a guest each render the other campers. The guest raises the shield, rolls and recovers, then saves while blocking and rejoins. The village campers should remain unarmed. Use the private Development build with both character rigs, the sword and the round shield.
 
+### First contact audio
+
+The forest view primes the 14 short combat sounds on entry, including a direct rejoin. It releases its references on exit. Run the two-view trail test with the full private combat pack. For an audible timing check capture shots 3 and 5 in fresh processes at 60 Hz. Run `python -B Tools/check_sword_sounds.py <sword WAV directory> <shot 3 Swordplay.wav> <shot 5 Swordplay.wav>` with NumPy. This compares the actual mixer output against the original sounds at their playback pitches. It checks for a late first hit even if a repeated hit plays on time.
+
 ## Standalone Windows build
 
 Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers -CookDir=<project>/Content/Firelight` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
