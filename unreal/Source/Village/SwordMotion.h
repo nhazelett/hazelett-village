@@ -23,7 +23,7 @@ struct FSwordMotion
     FSwordLine Source{},Last{};
     double Started=-10,Evaluated=-10,Stand=1,SwitchAt=-10;
     double AlertUntil=-10,Intent=0,BreathPhase=0,Delta=0,Resting=0;
-    FVector Knuckles[2]{},UpperArm=FVector::ZeroVector;
+    FVector Knuckles[2]{},Shafts[2]{},UpperArm[2]{};
     double Swivel[2]{};
     int Action=-1;
     double Turn=0,Height=0,Bank=0,InAir=0,Tuck=0;
@@ -39,5 +39,5 @@ struct FSwordMotion
     FSwordLine Sample(const FBladePose& Frame);
     void Settle(const FBladePose& Frame,FSwordLine& Line);
     FQuat Orientation(const FBladePose& Frame) const;
-    FVector Foot(const FBladePose& Frame,const FSwordLine& Line,int Side,double Sole,double& Pitch);
+    FVector Foot(const FBladePose& Frame,const FSwordLine& Line,int Side,double Sole,double& Pitch,double& Roll);
 };

@@ -28,8 +28,8 @@ struct FSwordStudy
 {
     TWeakObjectPtr<ACameraActor> Camera;
     FString Folder;
-    FDelegateHandle Capture;
-    int32 Frame=-120,Finished=-1,Stop=733,Last=-1;
+    FDelegateHandle Capture,AfterActors;
+    int32 Frame=-120,Finished=-1,Stop=733,Last=-1,Detail=0;
     FVector Follow=FVector::ZeroVector;
     bool Trace=false;
 };
@@ -112,10 +112,24 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         auto& S=*Study;
         S.Trace=FParse::Param(FCommandLine::Get(),TEXT("SwordTrace"));
         bSteadyBlade=FParse::Param(FCommandLine::Get(),TEXT("SwordSteady"));
+        FParse::Value(FCommandLine::Get(),TEXT("SwordDetail="),S.Detail);
         if (Shot>=3) S.Stop=Shot>=11?505:Shot>=9?696:Shot<=4?224:Shot<=6?337:245;
         if (Shot>=13) S.Stop=Shot>=15?201:166;
         int32 Finish=0;
         if (FParse::Value(FCommandLine::Get(),TEXT("SwordStop="),Finish)) S.Stop=FMath::Clamp(Finish,1,955);
+        // A worker can finish skinning during the actor tick. Read the
+        // final pose once, after all tick groups, on the same frame as
+        // the screenshot. Never advance animation just for a measurement.
+        if (S.Trace)
+            S.AfterActors=FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(this,
+                [this](UWorld* World,ELevelTick,float)
+                {
+                    if (!Study || GetWorld()!=World || Study->Frame<1 || Study->Frame>Study->Stop) return;
+                    const auto* Stage=World->GetGameState<ACampState>();
+                    if (!Stage || !GetMesh() || !GetMesh()->GetSkeletalMeshAsset() || !BladeMesh || !ShieldMesh) return;
+                    if (Study->Frame==1) StudyRig(*GetMesh());
+                    TrackBody(*this,*BladeMesh,*ShieldMesh,Study->Frame-1,Stage->StageTime());
+                });
         if (FParse::Param(FCommandLine::Get(),TEXT("SwordCamera")))
         {
             auto* Cam=GetWorld()->SpawnActor<ACameraActor>();
@@ -171,6 +185,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
             UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(this,EAudioRecordingExportType::WavFile,
                 TEXT("Swordplay"),Directory);
         if (Recording) UGameViewportClient::OnScreenshotCaptured().Remove(S.Capture);
+        if (S.AfterActors.IsValid()) FWorldDelegates::OnWorldPostActorTick.Remove(S.AfterActors);
         // Leave the game running while the offline mixer finishes writing.
         // Mark the exact end of the take even if another foe swings during export.
         const int64 Bytes=IFileManager::Get().FileSize(*(Directory/TEXT("events.jsonl")));
@@ -302,7 +317,16 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         const FRotator Aim(-11.-4.*Travel,Heading+(Side?-144.+16.*Progress:-36.-17.*Progress),0);
         Cam->SetActorLocationAndRotation(S.Follow-Aim.Vector()*(357+Travel*51+Rise*1.65),Aim);
         Cam->GetCameraComponent()->FieldOfView=74.f;
-        if (Shot>=13)
+        if (S.Detail)
+        {
+            const bool Boots=S.Detail==2;
+            const FRotator Lens(Boots?-11.:-7.,Heading+(Side?-127.:-69.),0.);
+            const FVector Local(Boots?3.:18.,Boots?0.:9.,(Boots?-42.:29.)+.87*Rise);
+            const FVector Centre=GetActorLocation()+FRotator(0.,Heading,0.).RotateVector(Local);
+            Cam->SetActorLocationAndRotation(Centre-Lens.Vector()*(304.+1.04*Rise),Lens);
+            Cam->GetCameraComponent()->FieldOfView=Boots?42.f:47.f;
+        }
+        else if (Shot>=13)
         {
             const FRotator Lens(Side?-16.:-8.,Side?130.-Progress*34.:-52.-Progress*28.,0);
             const FVector AimPoint=GetActorLocation()+FVector(38.,0,8.);
@@ -341,8 +365,6 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
     const bool Model=GetMesh() && GetMesh()->GetSkeletalMeshAsset();
     if (S.Trace && Model && BladeMesh && ShieldMesh)
     {
-        if (!K) StudyRig(*GetMesh());
-        TrackBody(*this,*BladeMesh,*ShieldMesh,K,Now);
         const auto* Arm=FindComponentByClass<USpringArmComponent>();
         const auto* Lens=FindComponentByClass<UCameraComponent>();
         if (Arm && Lens)

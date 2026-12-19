@@ -82,34 +82,37 @@ def check_pose(trace):
     assert head>17 and core>16 and shield>7.5 and floor>=2.9, (head,core,shield,floor)
     print(f'PASS {len(trace)} poses, blade clearances in cm against head {head:.1f}, '
           f'torso axis {core:.1f}, shield plane {shield:.1f}, floor {floor:.1f}')
-    check_roll(trace)
+    check_legs(trace)
 
 
-def check_roll(trace):
-    roll=[f for f in trace if f.action==12]
-    if not roll:
-        return
+def check_legs(trace):
+    # Trace the full weapon, including the grip behind the guard. A
+    # rising knee can miss the blade and still strike the pommel.
     blade=rim=toes=math.inf
-    for f in roll:
+    for f in trace:
         a=f.points
         base,point,boss,normal=a[18:22]
+        pommel=lerp(base,point,-13.55/81.45)
         toes=min(toes,a[13][2],a[17][2])
         for j in (10,11,12,14,15,16):
             for n in range(23):
                 near=lerp(a[j],a[j+1],n/22)
-                blade=min(blade,segment(near,base,point))
+                blade=min(blade,segment(near,pommel,point))
                 v=subtract(near,boss)
                 depth=dot(v,normal)
                 radius=math.sqrt(max(0.,dot(v,v)-depth**2))
                 rim=min(rim,math.hypot(max(0.,radius-28.),depth))
     assert blade>13 and rim>11 and toes>1., (blade,rim,toes)
+    print(f'PASS pommel to point and shield clear of leg axes by {blade:.1f} and {rim:.1f} cm')
+    roll=[f for f in trace if f.action==12]
+    if not roll:
+        return
     support=[f for f in roll if .185<=f.age<=.275]
     assert support
     bank=max(f.points[7][2]-f.points[4][2] for f in support)
     clearance=min(f.points[3][2]-min(f.points[j][2] for j in (4,5)) for f in support)
     assert bank>22 and clearance>8, (bank,clearance)
-    print(f'PASS roll on right arm, head above support by {clearance:.1f} cm, '
-          f'blade and rim clear of leg axes by {blade:.1f} and {rim:.1f} cm')
+    print(f'PASS roll on right arm, head above support by {clearance:.1f} cm')
 
 
 def check_grips(text,trace,stances=False):
@@ -120,7 +123,7 @@ def check_grips(text,trace,stances=False):
         assert len(row)==11 and all(map(math.isfinite,row)), (f.k,row)
         k,r,axis,bend,l,bar,wrist,rim,pommel,shown,curl=row
         assert f.k==k and f.shown and shown==1 and curl==1, row
-        assert max(r,l)<.035 and bend<=51.05 and wrist<=35.05, row
+        assert max(r,l)<.035 and bend<=(51.05 if f.action==12 else 38.05) and wrist<=29.05, row
         assert max(axis,bar)<1., row
         assert rim>1.5 and pommel>3., row
     worst=max(max(row[1],row[4]) for row in rows)
@@ -195,6 +198,88 @@ def check_shield(text,trace,block,steady):
     print(f'PASS {mode} camera settled before the counter')
 
 
+def check_links(trace):
+    # These takes are evaluated at 60 Hz. Include the frame across a move
+    # boundary and the frames after a hit pause. A grip can be perfectly
+    # centred while the arm flips or the palm spins around the handle.
+    def change(a,b,i,j):
+        u=subtract(a.points[i],a.points[j])
+        v=subtract(b.points[i],b.points[j])
+        cosine=dot(u,v)/math.sqrt(dot(u,u)*dot(v,v))
+        return math.degrees(math.acos(max(-1.,min(1.,cosine))))
+    pairs=[(a,b) for a,b in zip(trace,trace[1:]) if 1<=b.action<=10]
+    worst=[]
+    for i,j,limit in [(4,5,80),(5,6,70),(6,18,64),(7,8,72),(8,9,70),(18,19,72)]:
+        angle,k=max((change(a,b,i,j),b.k) for a,b in pairs)
+        assert angle<limit,(i,j,k,angle)
+        worst.append(round(angle))
+    print('PASS arm, palm, shield arm and edge frame changes in degrees',*worst)
+    if any(a.action==6 and b.action==1 for a,b in pairs):
+        rise=[f for f in trace if f.action==1]
+        contact=min(rise,key=lambda f:abs(f.age-.066))
+        assert contact.points[19][1]>110 and 65<contact.points[19][2]<120
+        assert max(f.points[19][2] for f in rise if .12<f.age<.25)>209
+        assert max(change(a,b,18,19) for a,b in pairs if b.action==1)<54
+        print('PASS Skybreak links into a rising cut from the low finish')
+
+
+def check_finish(text,trace):
+    # Contact from the evaluated pose, including the local hit pause.
+    # A completed swing must travel out of the line of attack before
+    # it can fold back into the next windup.
+    grips=[tuple(map(float,s.split('SWORD_GRIP ')[1].split()))
+           for s in text.splitlines() if 'SWORD_GRIP ' in s]
+    peak=max(grips[f.k][3] for f in trace if 1<=f.action<=10)
+    assert peak<=38.05,peak
+    bar=max(r[6] for r in grips)
+    assert bar<=29.05 and min(p.points[j][2] for p in trace for j in (13,17))>1.
+    print(f'PASS sword wrist at most {peak:.1f} degrees in the attack poses, shield wrist {bar:.1f}')
+    ends=[]
+    for move,when,finish in ((1,.066,.21),(2,.092,.255),(3,.138,.25),(4,.28,.414),
+                             (6,.42,.676),(7,.12,.245)):
+        rows=[f for f in trace if f.action==move]
+        assert rows,move
+        first=[f for f in rows if f.start==rows[0].start]
+        assert first[-1].age>=finish-.018
+        hit=min(first,key=lambda f:abs(f.age-when))
+        exit_pose=min(first,key=lambda f:abs(f.age-finish))
+        def direction(pose):
+            return subtract(pose.points[19],pose.points[18])
+        u,v=direction(hit),direction(exit_pose)
+        travel=math.degrees(math.acos(max(-1.,min(1.,dot(u,v)/math.sqrt(dot(u,u)*dot(v,v))))))
+        ends.append((move,round(travel),round(math.dist(hit.points[19],exit_pose.points[19]))))
+    for (move,arc,distance),minimum in zip(ends,[115,118,51,124,64,122],strict=True):
+        assert arc>=minimum and distance>100,(move,arc,distance)
+    print('PASS follow-through angles for four cuts, Skybreak and dash in degrees',*(v[1] for v in ends))
+    # Measure soles only in stationary recoveries. The character can
+    # already be moving into another input one tick before it is visible.
+    settled=0
+    for move,plant in [(1,.114),(2,.152),(3,.20),(4,.334),(5,.27),(6,.448),(7,.178),(8,.951),(9,.33),(10,.21)]:
+        pairs=[(a,b) for a,b in zip(trace,trace[1:]) if a.action==b.action==move
+               and a.age>=plant and a.yaw==b.yaw and math.dist(a.points[0],b.points[0])<.05]
+        if not pairs:
+            continue
+        worst=max((min(math.dist(a.points[j],b.points[j]) for j in (12,16)),a.k) for a,b in pairs)
+        any_leg=max((max(math.dist(a.points[j],b.points[j]) for j in (12,16)),a.k) for a,b in pairs)
+        assert worst[0]<.12 and any_leg[0]<13.,(move,worst,any_leg)
+        settled+=len(pairs)
+    assert settled>=160,settled
+    print(f'PASS a planted boot through {settled} stationary recovery intervals, no single-frame reset')
+    # Compare the leading ankle, driving ankle and rear toe during
+    # extension, then check that the heel comes down before the step.
+    for move,start,end,down in [(5,.28,.32,.38),(6,.46,.55,.65)]:
+        frames=[f for f in trace if f.action==move]
+        drive=[f for f in frames if start<=f.age<=end]
+        assert len(drive)>=2,move
+        for f in drive:
+            p=f.points
+            assert 5.<p[16][2]-p[12][2]<8. and 4.<p[17][2]<7.5,(move,f.k,p[16],p[17])
+            assert math.dist(p[12],drive[0].points[12])<.12
+        flat=min(frames,key=lambda f:abs(f.age-down))
+        assert abs(flat.age-down)<.018 and abs(flat.points[16][2]-flat.points[12][2])<.5
+    print('PASS planted lead boot, rear heel drive and release on thrust and Skybreak')
+
+
 def check_phrase(trace):
     # Use the timestamps of the pose actually applied to the visible mesh.
     # The input and targeting clocks can be one simulation tick further on.
@@ -241,7 +326,10 @@ if __name__=='__main__':
         rows=poses(text)
         check_pose(rows)
         check_grips(text,rows,len(rows)==696 and any(f.action==12 for f in rows))
+        if any(f.action==8 for f in rows):
+            check_links(rows)
         if any(f.action==8 for f in rows) and any(f.action==4 for f in rows):
             check_phrase(rows)
+            check_finish(text,rows)
         if any(f.action==8 for f in rows):
             check_leap(rows)
