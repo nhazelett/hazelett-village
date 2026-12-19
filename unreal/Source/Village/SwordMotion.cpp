@@ -283,7 +283,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Takeoff=Frame.World;
         Planted[0]=Feet[0]; Planted[1]=Feet[1];
     }
-    Turn=Height=Bank=InAir=Tuck=0.;
+    Turn=Height=Bank=InAir=Tuck=WristTurn=0.;
     Lift=FVector::ZeroVector;
     if (First) AlertUntil=-10.;
     const bool Alert=Play!=Ready || Frame.Threat || Frame.Charging>.02;
@@ -350,9 +350,18 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     }
     switch (Play)
     {
-    case Light1: Current=Trace(SlashRight,T); break;
-    case Light2: Current=Trace(Backhand,T); break;
-    case Light3: Current=Trace(Chop,T); break;
+    case Light1:
+        Current=Trace(SlashRight,T);
+        WristTurn=9.*Window(0.,.055,.1,.245,T);
+        break;
+    case Light2:
+        Current=Trace(Backhand,T);
+        WristTurn=6.*Window(0.,.06,.082,.22,T);
+        break;
+    case Light3:
+        Current=Trace(Chop,T);
+        WristTurn=-43.*Window(.101,.139,.147,.225,T);
+        break;
     case Light4:
         Current=Trace(Wheel,T);
         Turn=-360.*Ease(.018,.285,T);
@@ -364,6 +373,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     case Heavy:
     {
         Current=Trace(Breaker,T);
+        WristTurn=-43.*Window(.383,.421,.427,.486,T);
         Height=Elevation(Play,T);
         InAir=Window(.064,.165,.321,.42,T);
         Lift.X=InAir*(27.+22.*Ease(.125,.237,T));

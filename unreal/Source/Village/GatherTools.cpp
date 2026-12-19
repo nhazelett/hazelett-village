@@ -71,7 +71,8 @@ void ACamper::AnimateTool(float Dt)
     if (!State || StrokeAt<0) return;
     const double Now=State->StageTime();
     const double Elapsed=FMath::Max(0.,Now-StrokeAt);
-    if (Elapsed>.96)
+    // A trailing gather animation must release both hands before DressBlade.
+    if (bInWood || Elapsed>.96)
     {
         StrokeAlpha=0;
         StrokeAt=-100;

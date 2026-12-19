@@ -13,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -69,7 +70,7 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
     const auto& Ref=Skin->GetSkeletalMeshAsset()->GetRefSkeleton();
     const auto& Bind=Ref.GetRefBonePose();
     const bool Portrait=CampWardrobe::IsPortrait(Hero.LookId);
-    FString Grips;
+    FString Grips,Handles;
     for (int Side:{-1,1})
     {
         const FName Name=Side<0 ? TEXT("HandR"):TEXT("HandL");
@@ -81,6 +82,12 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
         const auto Palm=Skinning.TransformPosition(CampFitting::ClosedPalm(Portrait,Side));
         const auto Finger=Skinning.TransformVectorNoScale(SwordGrip::Axis(Portrait,Side));
         const auto Item=Side<0?Edge.GetRelativeTransform():Guard.GetRelativeTransform();
+        // Recover the hand in weapon space for offline finger/handle checks.
+        const auto Relative=Skinning.GetRelativeTransform(Item);
+        const auto P=Relative.GetTranslation();
+        const auto Q=Relative.GetRotation();
+        Handles+=FString::Printf(TEXT(" %.5f %.5f %.5f %.8f %.8f %.8f %.8f"),
+            P.X,P.Y,P.Z,Q.X,Q.Y,Q.Z,Q.W);
         const auto Centre=Item.TransformPosition(Side<0?FVector::ZeroVector:SwordGrip::Bar());
         const auto Arm=Wrist.GetLocation()-Skin->GetSocketTransform(Joint,RTS_Component).GetLocation();
         const auto Pad=Palm-Wrist.GetLocation();
@@ -101,8 +108,18 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
     }
     const double Rim=Disc.GetLocation().Z-28.*Disc.GetUnitAxis(EAxis::Y).Size2D()-2.;
     const double Pommel=Edge.GetRelativeTransform().TransformPosition({0,0,-13.55}).Z;
+    const auto Shape=SwordGrip::Shape(Skin->GetSkeletalMeshAsset());
     UE_LOG(LogTemp,Display,TEXT("SWORD_GRIP %d%s %.2f %.2f %d %.3f"),Frame,*Grips,Rim,Pommel,
-        int(Guard.IsVisible()),Skin->GetMorphTarget(TEXT("CraftGrip")));
+        int(Guard.IsVisible()),Skin->GetMorphTarget(Shape));
+    UE_LOG(LogTemp,Display,TEXT("SWORD_HAND %d %s %s %.3f %.3f%s"),Frame,*Shape.ToString(),
+        *GetNameSafe(Guard.GetStaticMesh()),Skin->GetMorphTarget(TEXT("CraftGrip")),
+        Skin->GetMorphTarget(TEXT("BladeGrip")),*Handles);
+    const auto& Metal=Edge.GetComponentTransform();
+    const auto Cut=Metal.TransformPosition({0,0,59.46});
+    const auto Sharp=Metal.GetUnitAxis(EAxis::X);
+    const auto Flat=Metal.GetUnitAxis(EAxis::Y);
+    UE_LOG(LogTemp,Display,TEXT("SWORD_EDGE %d %.3f %.3f %.3f %.5f %.5f %.5f %.5f %.5f %.5f"),
+        Frame,Cut.X,Cut.Y,Cut.Z,Sharp.X,Sharp.Y,Sharp.Z,Flat.X,Flat.Y,Flat.Z);
     UE_LOG(LogTemp,Display,TEXT("SWORD_CLOCK %d %d %.6f %.6f"),
         Frame,Hero.RenderedAction,Hero.RenderedTime,Hero.RenderedStart);
     UE_LOG(LogTemp,Display,TEXT("SWORD_FRAME %d %d %.4f %d %.1f %.1f%s"),Frame,Hero.Blade.Action,

@@ -9,7 +9,7 @@ struct FBladePose;
 struct FSwordLine
 {
     FVector Hilt;   // right palm, before lowering the hips
-    FVector Edge;   // yaw from forward, elevation, roll of the flat in degrees
+    FVector Edge;   // yaw, elevation and the original roll guide in degrees
     FVector Spine;  // pelvis yaw, chest yaw, forward bend
     FVector Load;   // cross, drive, compression
     FVector Base;   // right step, left step, half width
@@ -26,7 +26,7 @@ struct FSwordMotion
     FVector Knuckles[2]{},Shafts[2]{},UpperArm[2]{};
     double Swivel[2]{};
     int Action=-1;
-    double Turn=0,Height=0,Bank=0,InAir=0,Tuck=0;
+    double Turn=0,Height=0,Bank=0,InAir=0,Tuck=0,WristTurn=0;
     FVector Lift=FVector::ZeroVector;
     FTransform Takeoff=FTransform::Identity;
     FVector Feet[2]{},Planted[2]{};

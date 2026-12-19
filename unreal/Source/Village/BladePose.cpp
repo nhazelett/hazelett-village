@@ -57,8 +57,7 @@ FHold HoldTool(const FVector& Shoulder,const FVector& Goal,const FVector& Pole,c
     // Let the sword hand extend for a straight thrust. A static carry and
     // the shield arm retain the smaller range even at full speed.
     const double Reach=Id?0.:1.-Flow.Resting;
-    // Let the elbow open and the fist turn around the grip instead of
-    // levering the wrist all the way over whenever the point goes out.
+    // Let the elbow open and share the turn with the wrist.
     const bool Cut=!Id && BladeRules::Swing(Flow.Action);
     const double MaxBend=FMath::DegreesToRadians(Id?29.:Flow.Action==BladeRules::Dodge?51.:35.+3.*Reach);
     double Bend=0.;
@@ -140,6 +139,60 @@ FHold HoldTool(const FVector& Shoulder,const FVector& Goal,const FVector& Pole,c
     Grip=Corner+Span;
     const auto Hand=FRotationMatrix::MakeFromZX(Shaft,Pad).ToQuat()*BindGrip.Inverse();
     return {Corner,Grip-C*Pad,Grip,Hand};
+}
+
+// Turn the forearm into the cut without changing the hilt or point path.
+// The elbow lies on the intersection of two spheres (the arm lengths).
+// Restrict its circle to the arc inside the wrist's bend limit.
+void TurnCut(FHold& Hold,const FVector& Shoulder,const FVector& Axis,double Degrees)
+{
+    if (FMath::IsNearlyZero(Degrees)) return;
+    const double A=FVector::Dist(Hold.Elbow,Shoulder),B=FVector::Dist(Hold.Wrist,Hold.Elbow);
+    const auto ToPalm=Hold.Grip-Hold.Wrist;
+    const double Limit=B*FMath::Cos(FMath::DegreesToRadians(37.98));
+    const auto Try=[&](double Angle,FHold& Result)
+    {
+        const auto Arc=TurnAxis(Axis,Angle);
+        const auto Palm=Arc.RotateVector(ToPalm);
+        const auto Wrist=Hold.Grip-Palm;
+        const auto Reach=Wrist-Shoulder;
+        const double Length=Reach.Size();
+        if (Length<=FMath::Abs(A-B) || Length>=A+B) return false;
+        const auto N=Reach/Length;
+        const double Along=(A*A-B*B+Length*Length)/(2.*Length);
+        const double Radius=FMath::Sqrt(FMath::Max(0.,A*A-Along*Along));
+        const auto Centre=Shoulder+N*Along;
+        auto Side=FVector::VectorPlaneProject(Hold.Elbow-Centre,N);
+        if (!Side.Normalize()) return false;
+        const auto Pad=Palm.GetSafeNormal();
+        const auto Ideal=FVector::VectorPlaneProject(-Pad,N);
+        const double Need=Limit-(Length-Along)*N.Dot(Pad);
+        if (Radius*Side.Dot(Ideal)<Need)
+        {
+            const double Span=Radius*Ideal.Size();
+            if (Span<Need || Span<UE_SMALL_NUMBER) return false;
+            const auto Best=Ideal.GetSafeNormal();
+            auto Bend=FVector::VectorPlaneProject(Side,Best);
+            if (!Bend.Normalize()) return false;
+            const double Cos=Need/Span;
+            Side=Best*Cos+Bend*FMath::Sqrt(FMath::Max(0.,1.-Cos*Cos));
+        }
+        Result={Centre+Radius*Side,Wrist,Hold.Grip,Arc*Hold.Hand};
+        return true;
+    };
+    FHold Turned=Hold;
+    if (!Try(Degrees,Turned))
+    {
+        // A shortened reach on either rig can leave only part of the turn.
+        double Low=0.,High=Degrees;
+        for (int Step=0;Step<8;++Step)
+        {
+            const double Mid=.5*(Low+High);
+            if (Try(Mid,Turned)) Low=Mid;
+            else High=Mid;
+        }
+    }
+    Hold=Turned;
 }
 
 // Both character rigs have the same named joints under a common mesh root.
@@ -314,8 +367,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         const auto Shaft=SwordGrip::Axis(Portrait,Side);
         const auto BindGrip=FRotationMatrix::MakeFromZX(Shaft,Palm-Wrist).ToQuat();
         const auto Aim=TurnAxis(Z,-Line.Edge.X)*TurnAxis(X,Line.Edge.Y);
-        const auto Quillon=TurnAxis(Y,Line.Edge.Z).RotateVector(X);
-        auto Tool=Right ? Aim*FRotationMatrix::MakeFromZX(Y,Quillon).ToQuat() :
+        auto Tool=Right ? Aim*FRotationMatrix::MakeFromZX(Y,X).ToQuat() :
             TurnAxis(Z,-Line.Face)*TurnAxis(X,Line.Pitch);
         // Keep the edge outside the roll. Solve the arm to this orientation.
         if (Right && Move==Dodge)
@@ -348,6 +400,13 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
                 Flow.Knuckles[0]=Arc.RotateVector(Flow.Knuckles[0]);
                 Flow.Shafts[0]=Arc.RotateVector(Flow.Shafts[0]);
             }
+        }
+        if (Right)
+        {
+            // Seat the crossguard against the same knuckles in every action.
+            // Rolling the blade independently can spin the hilt in a closed fist.
+            TurnCut(Grasp,From,Tool.RotateVector(Z),Flow.WristTurn);
+            Tool=Grasp.Hand*BindGrip*TurnAxis(Z,-29.);
         }
         const auto RaiseArm=FQuat::FindBetweenNormals((Elbow-Arm).GetSafeNormal(),(Grasp.Elbow-From).GetSafeNormal());
         const auto Roll=FQuat::FindBetweenNormals(Grasp.Hand.RotateVector((Wrist-Elbow).GetSafeNormal()),
