@@ -9,7 +9,7 @@ import wave
 
 from play import ROOT, SHIPPING, launch_prefix
 from test_trail import Trail
-from check_sword_motion import (check_finish, check_grips, check_leap, check_links,
+from check_sword_motion import (check_boot_floor, check_finish, check_grips, check_leap, check_links,
                                 check_phrase, check_pose, check_power, check_return_cut,
                                 check_shield, poses)
 
@@ -102,6 +102,7 @@ def film(args):
         assert all(all(math.isfinite(float(v)) for v in s) for s in traces)
         print('PASS body, feet, grip and blade sampled on every frame')
         samples=poses(text)
+        soles=check_boot_floor(text,samples)
         if args.roll_rate:
             coverage=.37 if args.shot==9 else .54
             assert any(f.action==12 and f.age>coverage for f in samples)
@@ -113,7 +114,7 @@ def film(args):
             check_power(text,samples,args.shot,args.steady)
             if args.shot<=2:
                 check_phrase(samples)
-                check_finish(text,samples)
+                check_finish(text,samples,soles)
             if args.shot in (5,6):
                 check_return_cut(samples)
             if args.shot<=2 or 7<=args.shot<=8:
