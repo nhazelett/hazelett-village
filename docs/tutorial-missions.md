@@ -105,7 +105,7 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
 | 4.1 | Don't name it something stupid | Each player takes their sword at the fire, names it or not, and tries Tobin's practice post: three hits, one block, one roll. | The post spins. Hit it and the weighted arm comes round at you, so the lesson on blocking and dodging teaches itself. Afterwards the post stays up as Tobin's challenge, the first one in the game. |
-| 4.2 | Read the ground | Wren shows prints by the trail. Follow them to a hare and get close enough to study it without it bolting. | The wind is in the grass. Come from the wrong side and it is gone, and Wren just waits for you to try again. Nobody takes the hare. "We're not here to take. Only to know." It becomes the first page of the bestiary, with the finder's name. |
+| 4.2 | Read the ground | Wren shows prints by the trail. Follow them to a hare and study it. Then she hands each player a bow. | Run at it and it is gone, and Wren just waits for you to try again. Nobody takes the hare. "We're not here to take. Only to know." It becomes the first page of the bestiary, with the finder's name. The bow comes with her rule: "You'll never run out of arrows. You can run out of reasons." |
 | 4.3 | The edge of the wood | Walk the trail to the gate. Everyone puts a hand on the waystone. | It lights one rune per player. |
 | 4.4 | First steps in | Clear the first glade of Thornlings together and walk home. | The first real fight. The Whisperwood stays open from here on. |
 

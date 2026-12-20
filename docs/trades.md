@@ -83,17 +83,19 @@ A rock the player cannot mine yet says what level it needs. Deeper bands of The 
 
 ## Hunting (Wren)
 
-**The loop.** Find tracks, follow them, get close, then choose: study it, take it, or befriend it. What comes home (hides, antler, bone, feathers, meat) gets made into things.
+**The loop.** Simple, like Palia (Nick, Dec 20). Find an animal, then choose: study it, take it, or befriend it. Taking it is one to three arrows from the bow, and arrows never run out. What comes home (meat, hides, fur, feathers, antler, bone) gets made into things. Every place, animal, foe and drop is in [biomes.md](biomes.md).
 
-**Getting close.** An animal is calm, then alert (ears up, head turning), then gone. It notices how close the player is, how fast they are moving, and the wind, which shows in the grass. This is the one job where the player's own patience matters, because it is half an adventure.
+**No stalking.** An animal bolts only if a player sprints straight at it, or after the first hit. No wind, no crouch meter, no timing. Aiming the bow is the only hand skill, the same aim as in a fight.
+
+**Arrows.** Unlimited. Upgrades replace ammo: stronger tips from the forge, and special tips (barbed, glow, net, fire, frost) made from foe materials. One type is equipped at a time.
 
 **Three endings.**
 
 - **Study**: stay within 5 m of a calm animal for three seconds. It goes in the family bestiary with the finder's name. This is the first lesson and needs no weapon.
-- **Take**: hides keep the animal's exact markings and a tag saying who and where.
+- **Take**: shoot it. Small animals take one arrow, deer two, big animals three or four. Hides keep the animal's exact markings and a tag saying who and where. Pet and companion species can never be taken.
 - **Befriend**: leave the right food over a few visits. This is where rescued pets come from.
 
-**What levels give.** Tracks stay visible longer, and better odds that an animal is a fine specimen.
+**What levels give.** Better odds that an animal is a glowing Fine specimen, with Fine drops. Around level 10, focused hunting: set Food or Upgrades before heading out to lean what creatures drop.
 
 | Level | Unlocks: things to craft from what you bring home |
 | --- | --- |

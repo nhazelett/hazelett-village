@@ -69,14 +69,14 @@ Every 5 levels a job opens something new. The lists are in [trades.md](trades.md
 
 These are for the player who wants to show what they can do. They give titles and cosmetics, never power.
 
-**Feats** are one-time badges, mostly for fighting and exploring. The first player in the family to earn each one gets a line in the Chronicle. Examples: Not a Leaf Stirred (study an animal from 3 m). Untouched (beat the Old Stump without being hit). First In (first to set foot in a new region).
+**Feats** are one-time badges, mostly for fighting and exploring. The first player in the family to earn each one gets a line in the Chronicle. Examples: Not a Leaf Stirred (study ten kinds of animal in one day). Untouched (beat the Old Stump without being hit). First In (first to set foot in a new region).
 
 **Challenges** are short repeatable tests with bronze, silver and gold medals, done with the normal controls. Three to start, all about the player's own hands:
 
 | Villager | Challenge | Scored on |
 | --- | --- | --- |
 | Tobin | The Post: his spinning practice post | Hits, blocks and dodges without being clipped |
-| Wren | Quiet Feet: reach the stump in her glade without one animal bolting | Time, animals spooked |
+| Wren | Wren's Mark: wooden cutouts slide and pop up between the trees of her glade; hit them with the bow | Targets hit, time |
 | Ambrose | On Purpose: hit his floating teacups with the right spell | Cups, time |
 
 **Records** are the jobs' version: heaviest vegetable, deepest dig, largest elk, most trees felled, finest blade. The game keeps them without the player doing anything special, and they go on the family board at the Town Hall with names.
