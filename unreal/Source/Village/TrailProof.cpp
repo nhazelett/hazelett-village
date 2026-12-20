@@ -143,6 +143,8 @@ void ACamper::TrailProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("HUNT_SAMPLE %d %d %.3f %d %d%s |%s |%s"),Slot,TrailCommand,
                     State->StageTime()-H.Spin,H.Perch,int(State->Story.TrailOpen(Slot)),*Gear,*Animals,*Stock);
             }
+            if (Op==TEXT("report") && Words.Num()==3)
+                if (auto* HUD=Cast<ACampHUD>(PC->GetHUD())) HUD->ReportProof(Words[2]);
             if (Op==TEXT("journal")) Journal();
             if (Op==TEXT("page")) TurnPage();
             // Exercise actual key bindings as well as the direct interaction tests.

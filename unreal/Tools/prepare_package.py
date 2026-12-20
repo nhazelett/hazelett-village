@@ -88,6 +88,10 @@ def prepare(folder, homecoming=None):
         raise SystemExit('Select the archived Windows folder containing Village.exe')
     tools = Path(__file__).resolve().parent
     install_script(village, tools.parent, homecoming)
+    (folder/'Open-Reports.cmd').write_text(
+        '@echo off\nset "reports=%LOCALAPPDATA%\\Hazelett Village\\Reports"\n'
+        'if not exist "%reports%" mkdir "%reports%"\n'
+        'if exist "%reports%" start "" explorer.exe "%reports%"\n', encoding='ascii')
     world = village/'World'
     world.mkdir(exist_ok=True)
     if not (world/'clearing.json').exists():

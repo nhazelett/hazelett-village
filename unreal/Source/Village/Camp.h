@@ -99,7 +99,13 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void TogglePause();
+#if !UE_BUILD_SHIPPING
+    void ReportProof(const FString& Op);
+#endif
 private:
+    TSharedPtr<class FPlaytestNotes> PlaytestNotes;
+    void StartNotes();
+    void StopNotes();
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
@@ -182,6 +188,7 @@ public:
     void PickFour() { StoryInput(4); }
     UFUNCTION(Server,Reliable) void ServerStory(const FString& Step,int32 Choice,bool Press);
     UFUNCTION(Server,Reliable) void ServerVisitTeacher();
+    UFUNCTION(Server,Reliable) void ServerSavedNote();
     UFUNCTION(Server,Reliable) void ServerFence(const FCampFence& Request,bool Take);
     UFUNCTION(Client,Reliable) void ClientNote(const FString& Line);
     FBladeClock BladeClock;
@@ -250,6 +257,8 @@ private:
     UFUNCTION(Server,Reliable) void ServerHunt(uint8 Action,FRotator Aim,const FString& Name);
     TSharedPtr<class SEditableTextBox> SwordField;
     TSharedPtr<class SWidget> SwordEditor;
+    bool bTakingNote=false;
+    friend class FPlaytestNotes;
     void BladeInput(uint8 Button);
     void AimAtTarget(float Dt);
     float MoveHeading() const;

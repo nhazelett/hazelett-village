@@ -28,13 +28,35 @@ FString SessionLog()
     return Folder/(TEXT("instance-")+Seat+Suffix+TEXT(".log"));
 }
 }
+#endif
+
+namespace
+{
+// The same game journal in both builds. Never copy the engine log, which can
+// contain local paths, console commands and launch options.
+constexpr int32 Limit=600;
+FString Recent[Limit];
+int32 Next=0;
+}
+FString CampJournal::Tail()
+{
+    FString Out;
+    for (int32 I=0;I<Limit;++I) Out+=Recent[(Next+I)%Limit];
+    return Out;
+}
 
 void CampJournal::Write(const TCHAR* Level,const FString& Message)
 {
+    const FString Line=FDateTime::UtcNow().ToIso8601()+TEXT(" ")+Level+TEXT(" ")+Message+LINE_TERMINATOR;
+    if (IsInGameThread() && !Message.Contains(TEXT(":\\")) && !Message.Contains(TEXT(":/")))
+    {
+        Recent[Next]=Line;
+        Next=(Next+1)%Limit;
+    }
+#if UE_BUILD_SHIPPING
     static const FString Path=SessionLog();
     if (Path.IsEmpty()) return;
-    const FString Line=FDateTime::UtcNow().ToIso8601()+TEXT(" ")+Level+TEXT(" ")+Message+LINE_TERMINATOR;
     FFileHelper::SaveStringToFile(Line,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
         &IFileManager::Get(),FILEWRITE_Append|FILEWRITE_AllowRead);
-}
 #endif
+}
