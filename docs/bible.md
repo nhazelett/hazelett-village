@@ -149,6 +149,8 @@ Seven jobs to start: farmer, builder, hunter, miner, smith, cook, clothier. You 
 
 **Skills, techniques and clean work (proposed, Dec 19, 2026).** The full rules for levels, a new technique every 5 levels, clean work, feats, villager challenges, and where health and stamina come from are in [progression.md](progression.md). How each job plays is in [trades.md](trades.md). The eleven-day tutorial is in [tutorial-missions.md](tutorial-missions.md).
 
+**Biomes, materials and creature drops (decided, Nick, Dec 20, 2026).** The home valley is one cozy map for building, with run areas like the Whisperwood. Each other biome is its own place behind a load screen, harsher in the open, with one to three run areas. Animals get stranger the farther from home. Animals and foes both drop meat, hides and goods; foes also drop upgrade materials; focused hunting comes later. Hunting is Palia-simple with unlimited, upgradeable arrows. Every place, material and creature is in [biomes.md](biomes.md).
+
 ### How jobs work (decided)
 
 - Everyone can do every job. Doing it levels it up: faster work, better yields, new recipes.
