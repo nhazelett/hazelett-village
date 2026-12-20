@@ -11,6 +11,13 @@ struct FCampSession
         bool bReturned;
         double Until;
     };
+    struct FNews
+    {
+        FString Line;
+        double Until;
+        bool Personal;
+    };
+    TArray<FNews> Feed;
     CampRules::Roster Roster;
     TArray<FNotice> Notices;
     double SampleStart = 0;

@@ -1,0 +1,206 @@
+#include "VillageSkills.h"
+#include "Camp.h"
+#include "TrailRules.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerState.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonSerializer.h"
+
+const FSkillBook& FSkillBook::Get()
+{
+    static const FSkillBook Book=[](){
+        FSkillBook Result;
+        Result.Valid=Result.Load();
+        return Result;
+    }();
+    return Book;
+}
+
+const FSkillDefinition* FSkillBook::Find(const FString& Id) const
+{
+    return Skills.FindByPredicate([&](const auto& Row){ return Row.Id==Id; });
+}
+
+bool FSkillBook::Load()
+{
+    using Object=TSharedPtr<FJsonObject>;
+    using List=TArray<TSharedPtr<FJsonValue>>;
+    FString Text;
+    Object Data;
+    const Object *XP=nullptr, *Work=nullptr;
+    const List* Pages=nullptr;
+    double Format=0;
+    if (!FFileHelper::LoadFileToString(Text,*(FPaths::ProjectDir()/TEXT("World/skills.json"))) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Data) || !Data ||
+        !Data->TryGetNumberField(TEXT("format"),Format) || Format!=1 ||
+        !Data->TryGetObjectField(TEXT("xp"),XP) || !Data->TryGetObjectField(TEXT("actions"),Work) ||
+        !Data->TryGetArrayField(TEXT("skills"),Pages) || Pages->IsEmpty()) return false;
+    auto Read=[&](const TCHAR* Key,double& Out){
+        return (*XP)->TryGetNumberField(Key,Out) && Out>0 && Out<=1.e6;
+    };
+    if (!Read(TEXT("first"),First) || !Read(TEXT("step"),Step) || !Read(TEXT("maximum"),Maximum) ||
+        First>Maximum || !Read(TEXT("normal"),Normal) || !Read(TEXT("tier_gain"),TierGain) ||
+        !Read(TEXT("specialty"),Specialty) || !Read(TEXT("fresh_below"),FreshBelow) || FreshBelow>1 ||
+        !Read(TEXT("fresh"),Fresh) || !Read(TEXT("mentor"),Mentor) || Mentor<1 ||
+        !Read(TEXT("mentor_gap"),MentorGap) || !Read(TEXT("mentor_metres"),MentorMetres) ||
+        !Read(TEXT("mentor_seconds"),MentorSeconds) || !Read(TEXT("bonus_midpoint"),Midpoint)) return false;
+    for (const auto& Value:*Pages)
+    {
+        const Object* Row=nullptr;
+        const List* Milestones=nullptr;
+        FSkillDefinition Skill;
+        if (!Value->TryGetObject(Row) || !(*Row)->TryGetStringField(TEXT("id"),Skill.Id) ||
+            Skill.Id.IsEmpty() || Find(Skill.Id) || !(*Row)->TryGetStringField(TEXT("name"),Skill.Name) ||
+            !(*Row)->TryGetStringField(TEXT("group"),Skill.Group) ||
+            !(*Row)->TryGetStringField(TEXT("owner"),Skill.Owner) ||
+            !(*Row)->TryGetStringField(TEXT("ceiling"),Skill.Ceiling) ||
+            !(*Row)->TryGetArrayField(TEXT("unlocks"),Milestones)) return false;
+        int32 Previous=0;
+        for (const auto& Entry:*Milestones)
+        {
+            FSkillUnlock Item;
+            const Object* Fields=nullptr;
+            if (!Entry->TryGetObject(Fields) || !(*Fields)->TryGetNumberField(TEXT("level"),Item.Level) ||
+                Item.Level<=Previous || !(*Fields)->TryGetStringField(TEXT("id"),Item.Id) ||
+                !(*Fields)->TryGetStringField(TEXT("name"),Item.Name)) return false;
+            Previous=Item.Level;
+            Skill.Unlocks.Add(MoveTemp(Item));
+        }
+        Skills.Add(MoveTemp(Skill));
+    }
+    for (const auto& Pair:(*Work)->Values)
+    {
+        const Object* Entry=nullptr;
+        FSkillAction Action;
+        if (!Pair.Value->TryGetObject(Entry) || !(*Entry)->TryGetStringField(TEXT("skill"),Action.Skill) ||
+            !Find(Action.Skill) || !(*Entry)->TryGetNumberField(TEXT("units"),Action.Units) ||
+            !(Action.Units>0 && Action.Units<=1000)) return false;
+        Actions.Add(FString(Pair.Key.ToView()),MoveTemp(Action));
+    }
+    return !Actions.IsEmpty();
+}
+
+bool FVillageSkills::Restore(const TSharedPtr<FJsonObject>& Player)
+{
+    const TSharedPtr<FJsonObject>* Map=nullptr;
+    if (Player && Player->HasField(TEXT("skills")) && !Player->TryGetObjectField(TEXT("skills"),Map)) return false;
+    Specialty.Reset();
+    if (Player && Player->HasField(TEXT("specialty")) &&
+        !Player->TryGetStringField(TEXT("specialty"),Specialty)) return false;
+    Rows.Reset();
+    const auto& Book=FSkillBook::Get();
+    for (const auto& Skill:Book.Skills)
+    {
+        auto& Rank=Rows.AddDefaulted_GetRef();
+        Rank.Id=Skill.Id;
+        if (!Map || !(*Map)->HasField(Skill.Id)) continue;
+        const TSharedPtr<FJsonObject>* Saved=nullptr;
+        double LevelNumber=0;
+        if (!(*Map)->TryGetObjectField(Skill.Id,Saved) ||
+            !(*Saved)->TryGetNumberField(TEXT("level"),LevelNumber) ||
+            !(LevelNumber>=1 && LevelNumber<9007199254740992. && LevelNumber==FMath::FloorToDouble(LevelNumber)) ||
+            !(*Saved)->TryGetNumberField(TEXT("xp"),Rank.XP) ||
+            !(Rank.XP>=0 && Rank.XP<Book.Cost(int64(LevelNumber)))) return false;
+        Rank.Level=int64(LevelNumber);
+    }
+    return Book.Valid;
+}
+
+void FVillageSkills::Write(const TSharedPtr<FJsonObject>& Player) const
+{
+    const TSharedPtr<FJsonObject>* Old=nullptr;
+    auto Map=Player->TryGetObjectField(TEXT("skills"),Old)?*Old:MakeShared<FJsonObject>();
+    for (const auto& Rank:Rows)
+    {
+        auto Saved=MakeShared<FJsonObject>();
+        Saved->SetNumberField(TEXT("level"),double(Rank.Level));
+        Saved->SetNumberField(TEXT("xp"),Rank.XP);
+        Map->SetObjectField(Rank.Id,Saved);
+    }
+    Player->SetObjectField(TEXT("skills"),Map);
+    Player->SetStringField(TEXT("specialty"),Specialty);
+}
+
+const FSkillRank* FVillageSkills::Find(const FString& Id) const
+{
+    return Rows.FindByPredicate([&](const auto& Row){ return Row.Id==Id; });
+}
+
+int64 FVillageSkills::Level(const FString& Id) const
+{
+    const auto* Rank=Find(Id);
+    return Rank?Rank->Level:1;
+}
+
+int64 FVillageSkills::Total() const
+{
+    int64 Sum=0;
+    for (const auto& Rank:Rows) Sum+=Rank.Level;
+    return Sum;
+}
+
+// No network call accepts an XP value or a level. Only resolved actions enter here.
+void ACampMode::AwardSkill(ACamper& Worker,const FString& ActionId,int32 Tier)
+{
+    const auto& Book=FSkillBook::Get();
+    const auto* Action=Book.Actions.Find(ActionId);
+    if (!bReady || !Action || Tier<1 || !Worker.GetController() ||
+        Slots.FindRef(Worker.GetController())!=Worker.Slot || Worker.GetController()->GetPawn()!=&Worker) return;
+    const auto& Id=Action->Skill;
+    const int64 Before=Worker.Skills.Level(Id);
+    double Amount=Action->Units*Book.Normal*(1.+Book.TierGain*(Tier-1));
+    if (Worker.Skills.Specialty==Id) Amount*=Book.Specialty;
+    double Sum=0;
+    for (const auto& Pair:Players->Values)
+    {
+        const auto& Map=Pair.Value->AsObject()->GetObjectField(TEXT("skills"));
+        Sum+=Map->GetObjectField(Id)->GetNumberField(TEXT("level"));
+    }
+    if (Before*Players->Values.Num()<Sum*Book.FreshBelow) Amount*=Book.Fresh;
+
+    // If a partner finishes second, credit the first camper's matching work
+    // exactly once as well. Proximity alone earns nothing.
+    const double Now=Clock();
+    const FVector Here=Worker.GetActorLocation();
+    bool Together=false;
+    for (const auto& Pair:Slots)
+    {
+        auto* Friend=Cast<ACamper>(Pair.Key->GetPawn());
+        if (!Friend || Friend==&Worker || Friend->bInWood!=Worker.bInWood) continue;
+        auto* Work=Friend->RecentWork.Find(Id);
+        if (!Work || Now-Work->Time>Book.MentorSeconds || FMath::Abs(Work->Level-Before)<Book.MentorGap ||
+            FVector::Dist(Here,Work->Location)>Book.MentorMetres*100 ||
+            FVector::Dist(Here,Friend->GetActorLocation())>Book.MentorMetres*100) continue;
+        Together=true;
+        if (Work->PendingBonus>0)
+        {
+            CreditSkill(*Friend,Id,Work->PendingBonus);
+            Work->PendingBonus=0;
+        }
+    }
+    Worker.RecentWork.Add(Id,FRecentWork{Now,Together?0.:Amount*(Book.Mentor-1.),Before,Here});
+    CreditSkill(Worker,Id,Together?Amount*Book.Mentor:Amount);
+}
+
+void ACampMode::CreditSkill(ACamper& Worker,const FString& Id,double Amount)
+{
+    auto* Rank=Worker.Skills.Rows.FindByPredicate([&](const auto& Row){ return Row.Id==Id; });
+    if (!Rank) return;
+    const auto& Book=FSkillBook::Get();
+    Rank->XP+=Amount;
+    while (Rank->XP>=Book.Cost(Rank->Level))
+    {
+        Rank->XP-=Book.Cost(Rank->Level);
+        ++Rank->Level;
+        FGatherSite Site;
+        Site.Id=Id;
+        Site.Point=Worker.GetActorLocation()-FVector(Worker.bInWood?TrailRules::Offset:0.,0,0);
+        auto Details=MakeShared<FJsonObject>();
+        Details->SetNumberField(TEXT("level"),double(Rank->Level));
+        Event(TEXT("skill_level_up"),Worker.Slot,TEXT(""),&Site,Details);
+        Worker.LevelUp(Book.Find(Id)->Name,Rank->Level,Worker.GetPlayerState()->GetPlayerName());
+    }
+    Worker.ForceNetUpdate();
+    Capture(Worker.GetController(),Worker.Slot);
+}

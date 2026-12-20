@@ -61,6 +61,7 @@ def prepare(folder, homecoming=None):
     world.mkdir(exist_ok=True)
     if not (world/'clearing.json').exists():
         shutil.copyfile(tools.parent/'World/clearing.json', world/'clearing.json')
+    shutil.copyfile(tools.parent/'World/skills.json', world/'skills.json')
     (village/'Tools').mkdir(exist_ok=True)
     for name in ('play.py', 'session_logs.py'):
         shutil.copyfile(tools/name, village/'Tools'/name)

@@ -43,6 +43,12 @@ New rows include milliseconds in their UTC timestamps. Existing second-resolutio
 
 Readers should tolerate additional detail fields and skip unfamiliar verbs. A change to an existing field's type or meaning requires a new format version. Failed saves and refused loads appear in the host's instance log.
 
+## Unreal skills
+
+| Verb (v1) | Actor and target | Details |
+| --- | --- | --- |
+| `skill_level_up` | Camper who earned the level and stable skill ID | `level` is the new level. One event per level crossed, at the camper's position in the current area. Rejoining and reloading never replay it. Ordinary XP gains have no event. |
+
 ## First evening
 
 | Verb | Target | Details |

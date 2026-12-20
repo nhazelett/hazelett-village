@@ -1,0 +1,137 @@
+{
+  "format": 1,
+  "xp": {"first": 100, "step": 20, "maximum": 2000, "normal": 10, "tier_gain": 0.5, "specialty": 2, "fresh_below": 0.8, "fresh": 3, "mentor": 1.25, "mentor_gap": 10, "mentor_metres": 15, "mentor_seconds": 30, "bonus_midpoint": 40},
+  "pace": {
+    "tier_starts": [
+      1,
+      20,
+      34,
+      48,
+      62,
+      76,
+      90
+    ],
+    "normal_seconds": 16
+  },
+  "skills": [
+    {
+      "id": "building",
+      "name": "Building",
+      "group": "job",
+      "owner": "bramble",
+      "ceiling": "Up to twice as much wood.",
+      "unlocks": [
+        {"level": 5, "id": "furniture_and_fences", "name": "Furniture and fences"}
+      ]
+    },
+    {
+      "id": "mining",
+      "name": "Mining",
+      "group": "job",
+      "owner": "mort",
+      "ceiling": "Up to twice as much ore.",
+      "unlocks": [
+        {"level": 5, "id": "coal", "name": "Coal"}
+      ]
+    },
+    {
+      "id": "smithing",
+      "name": "Smithing",
+      "group": "job",
+      "owner": "tobin",
+      "ceiling": "Finer work and higher tiers.",
+      "unlocks": [
+        {"level": 5, "id": "salvage_and_a_new_blade", "name": "Salvage and a new blade"}
+      ]
+    },
+    {
+      "id": "hunting",
+      "name": "Hunting",
+      "group": "job",
+      "owner": "wren",
+      "ceiling": "Longer trails and finer animals.",
+      "unlocks": [
+        {"level": 5, "id": "grips_and_a_bigger_satchel", "name": "Grips and a bigger satchel"}
+      ]
+    },
+    {
+      "id": "farming",
+      "name": "Farming",
+      "group": "job",
+      "owner": "hazel",
+      "ceiling": "Up to twice the harvest.",
+      "unlocks": [
+        {"level": 5, "id": "berries_and_herbs", "name": "Berries and herbs"}
+      ]
+    },
+    {
+      "id": "cooking",
+      "name": "Cooking",
+      "group": "job",
+      "owner": "mags",
+      "ceiling": "Longer, stronger meals.",
+      "unlocks": [
+        {"level": 5, "id": "seasoning", "name": "Seasoning"}
+      ]
+    },
+    {
+      "id": "tailoring",
+      "name": "Tailoring",
+      "group": "job",
+      "owner": "fen",
+      "ceiling": "New patterns.",
+      "unlocks": []
+    },
+    {
+      "id": "sword",
+      "name": "Sword",
+      "group": "arms",
+      "owner": "tobin",
+      "ceiling": "New moves.",
+      "unlocks": [
+        {"level": 5, "id": "fourth_light_hit", "name": "Fourth light hit"}
+      ]
+    },
+    {
+      "id": "hammer",
+      "name": "Hammer",
+      "group": "arms",
+      "owner": "tobin",
+      "ceiling": "New moves.",
+      "unlocks": []
+    },
+    {
+      "id": "axe",
+      "name": "Axe",
+      "group": "arms",
+      "owner": "tobin",
+      "ceiling": "New moves.",
+      "unlocks": []
+    },
+    {
+      "id": "magic",
+      "name": "Magic",
+      "group": "magic",
+      "owner": "ambrose",
+      "ceiling": "Faster recovery and larger effects.",
+      "unlocks": [
+        {"level": 5, "id": "travel_trick", "name": "Travel trick"}
+      ]
+    },
+    {
+      "id": "fishing",
+      "name": "Fishing",
+      "group": "hobby",
+      "owner": "",
+      "ceiling": "Rarer fish.",
+      "unlocks": []
+    }
+  ],
+  "actions": {
+    "tree_felled": {"skill": "building", "units": 4, "seconds": 48},
+    "rock_mined": {"skill": "mining", "units": 4, "seconds": 48},
+    "sword_hit": {"skill": "sword", "units": 1, "seconds": 12},
+    "sword_parried": {"skill": "sword", "units": 1, "seconds": 12},
+    "perfect_dodge": {"skill": "sword", "units": 1, "seconds": 12}
+  }
+}

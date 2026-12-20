@@ -1,0 +1,34 @@
+"""Estimate solo at-tier work, including travel, from the same tables as the host."""
+import json
+import math
+from pathlib import Path
+
+TABLE = Path(__file__).resolve().parents[1] / 'World' / 'skills.json'
+
+
+def check():
+    data = json.loads(TABLE.read_bytes())
+    xp, pace = data['xp'], data['pace']
+    ids = {s['id'] for s in data['skills']}
+    assert len(ids) == len(data['skills']) == 12 and data['format'] == 1
+    starts = pace['tier_starts']
+    assert starts[0] == 1 and sorted(set(starts)) == starts
+    actions = dict(data['actions'], normal={'seconds': pace['normal_seconds'], 'units': 1})
+    assert set(actions) >= {'tree_felled', 'rock_mined', 'sword_hit', 'sword_parried', 'perfect_dodge'}
+    for name, row in actions.items():
+        if name != 'normal':
+            assert row['skill'] in ids
+        times = []
+        for level in range(1, 301):
+            tier = sum(start <= level for start in starts)
+            need = min(xp['first'] + xp['step'] * (level - 1), xp['maximum'])
+            gain = row['units'] * xp['normal'] * (1 + xp['tier_gain'] * (tier - 1))
+            duration = math.ceil(need / gain) * row['seconds']
+            assert 60 <= duration <= 900, (name, level, tier, duration)
+            times.append(duration)
+        print(f'PASS {name} levels 1-300, {min(times)}-{max(times)} s at tier')
+    assert math.ceil(xp['first'] / (xp['normal'] * actions['tree_felled']['units'])) == 3
+
+
+if __name__ == '__main__':
+    check()

@@ -87,6 +87,7 @@ void ACamper::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
     DOREPLIFETIME(ACamper, LookId);
     DOREPLIFETIME(ACamper, bInWood);
     DOREPLIFETIME(ACamper, Blade);
+    DOREPLIFETIME(ACamper, Skills);
 }
 void ACamper::SetSlot(int32 InSlot, uint8 InitialLook)
 {
@@ -158,6 +159,7 @@ void ACamper::TrackPeers()
     ++Session.Frames;
     if (Now<Session.NextScan) return;
     Session.NextScan=Now+.1;
+    Session.Feed.RemoveAll([Now](const auto& Item){return Item.Until<=Now;});
     Session.Notices.RemoveAll([Now](const FCampSession::FNotice& Item){return Item.Until<=Now;});
     unsigned Present=0;
     int32 Count=0;
@@ -314,6 +316,7 @@ void ACamper::Tick(float DeltaSeconds)
 void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::J,IE_Pressed,this,&ACamper::Journal);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::Interact);
     Input->BindKey(EKeys::E,IE_Released,this,&ACamper::ReleaseHelp);
     Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&ACamper::AttackPress);
@@ -407,6 +410,7 @@ void ACampHUD::DrawHUD()
     const auto* Viewer=Cast<ACamper>(PlayerOwner->GetPawn());
     if (!Viewer) return;
     if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
+    if (Viewer->bJournal && !Viewer->FitView) { DrawSkills(*Viewer); return; }
     int Count=0,Together=0;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {
@@ -417,7 +421,7 @@ void ACampHUD::DrawHUD()
         FVector2D Where;
         if (It->GetController()!=PlayerOwner && It->GetPlayerState() && PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,112),Where))
         {
-            const FString Label = It->GetPlayerState()->GetPlayerName();
+            const FString Label=FString::Printf(TEXT("%s  |  Lv %lld"),*It->GetPlayerState()->GetPlayerName(),It->Skills.Total());
             float W=0,H=0;
             GetTextSize(Label,W,H,GEngine->GetSmallFont(),1.f);
             // Anchor the bottom of the plate above the projected crown in small windows too.
@@ -449,10 +453,20 @@ void ACampHUD::DrawHUD()
                 Notice.bReturned ? TEXT("returned") : TEXT("left")),FLinearColor(1,1,1,Alpha),28,Y+7);
             Y+=34.f;
         }
+        for (const auto& Note:Local->Session.Feed)
+        {
+            const float A=FMath::Clamp(float((Note.Until-FPlatformTime::Seconds())*2.),0.f,1.f);
+            const auto Ink=Note.Personal?FLinearColor(1,.78f,.36f,A):FLinearColor(.83f,.98f,.91f,A);
+            float W,H;
+            GetTextSize(Note.Line,W,H,GEngine->GetSmallFont(),1.f);
+            DrawRect(FLinearColor(.02f,.035f,.04f,.92f*A),16,Y,W+24,30);
+            DrawText(Note.Line,Ink,28,Y+7);
+            Y+=34;
+        }
     }
-    DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,232,54);
+    DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,284,54);
     DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
-    DrawText(FString::Printf(TEXT("%s   %d / 8   |   %s   |   Esc menu"),
+    DrawText(FString::Printf(TEXT("%s   %d / 8   |   %s   |   J journal   |   Esc"),
         GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count,
         Viewer->bInWood?TEXT("Ctrl lock"):TEXT("V view")),FLinearColor::White,28,45);
 }

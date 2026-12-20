@@ -13,6 +13,7 @@
 #include "CampDog.h"
 #include "CampOpening.h"
 #include "Thorns.h"
+#include "VillageSkills.h"
 #include "Camp.generated.h"
 
 enum class EVisibilityBasedAnimTickOption : uint8;
@@ -97,6 +98,7 @@ private:
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
     void DrawOpening(double Seconds);
+    void DrawSkills(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
     void DrawCombat(const ACampState& State,const class ACamper& Local);
@@ -148,6 +150,11 @@ public:
     UPROPERTY(ReplicatedUsing=OnRep_Slot) int32 Slot = 0;
     UPROPERTY(Replicated) bool bInWood=false;
     UPROPERTY(Replicated) FBladeState Blade;
+    UPROPERTY(Replicated) FVillageSkills Skills;
+    TMap<FString,FRecentWork> RecentWork;
+    UFUNCTION(NetMulticast,Reliable) void LevelUp(const FString& Skill,int64 Level,const FString& Name);
+    bool bJournal=false;
+    void Journal();
     FBladeClock BladeClock;
     void BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt);
     void LeaveFight();
@@ -326,6 +333,7 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     void Save(const FString& Reason);
     void Gather(ACamper* Player,const FString& Id);
+    void AwardSkill(ACamper& Worker,const FString& ActionId,int32 Tier=1);
     void RecordLook(ACamper* Pawn);
     void Pet(ACamper* Pawn);
     void RecordAction(ACamper* Pawn,const FString& Verb);
@@ -334,6 +342,7 @@ public:
     void OpeningAction(ACamper* Pawn,int32 Run,bool Replay);
     void AdvanceOpening(ACampState& State);
 private:
+    void CreditSkill(ACamper& Worker,const FString& Id,double Amount);
     void StartOpening(ACampState& State);
     bool bAllowOpening=false;
     FGatherStore Store;

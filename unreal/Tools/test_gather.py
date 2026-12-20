@@ -164,7 +164,7 @@ def check(count,frames,model=None):
     print('PASS two contested finishes, cooldown, reach, actors and event fields')
     saved=path/'world.json'
     before=json.loads(saved.read_bytes())
-    assert before['schema_version']==3
+    assert before['schema_version']==4
     snapshot=before['gathering']
     assert len(snapshot['sites'])==count-2
     for e in work:

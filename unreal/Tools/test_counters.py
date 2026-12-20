@@ -3,6 +3,7 @@ import argparse
 import json
 import time
 from test_thorns import Battle
+from test_skills import ranks, BOOK
 
 
 def check(count, render, lag=0):
@@ -43,12 +44,20 @@ def check(count, render, lag=0):
         print('PASS guest dodged the red spin and landed a counter on the surviving Thornling',flush=True)
         data = group.checkpoint()
         assert data['whisperwood']['thornling_02']['health']==19
+        awards = [e['verb'] for e in group.events() if e['actor']=='local-2' and e['verb'] in BOOK['actions']]
+        assert set(awards)=={'sword_hit','sword_parried','perfect_dodge'}
+        expected = sum(BOOK['actions'][verb]['units'] * BOOK['xp']['normal'] for verb in awards)
+        assert data['players']['local-2']['skills']['sword']==dict(xp=expected, level=1)
         group.stop()
         saved = json.loads(group.save.read_bytes())['players']['local-2']['vitals']['health']
         assert 0<saved<=wounded.health
         group.start(extras)
         group.agree(6,True)
         group.consensus(0,0,19)
+        for players in ranks(group).values():
+            assert players[2]['sword']==dict(level=1, xp=expected)
+            assert all(p['sword']['xp']==0 for i,p in players.items() if i!=2)
+        print(f'PASS {count} peers kept {expected} Sword XP from actual hits, parry and dodge only')
         rejoined = blade(2)
         assert rejoined.health==saved, (rejoined, saved)
         assert not rejoined.lock and not rejoined.response and not rejoined.action, rejoined

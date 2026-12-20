@@ -81,6 +81,19 @@ void ACamper::TrailProof(float Dt)
             const FString& Op=Words[1];
             if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers"))) BattleProof(Op);
             if (Op==TEXT("use")) Interact();
+            if (Op==TEXT("journal")) Journal();
+            if (Op==TEXT("gather") && Words.Num()==3) ServerGather(Words[2]);
+            if (Op==TEXT("skills"))
+            {
+                for (TActorIterator<ACamper> It(GetWorld());It;++It)
+                {
+                    FString Ranks;
+                    for (const auto& Rank:It->Skills.Rows)
+                        Ranks+=FString::Printf(TEXT(" %s=%lld,%.3f"),*Rank.Id,Rank.Level,Rank.XP);
+                    UE_LOG(LogTemp,Display,TEXT("SKILLS %d %d %d %lld%s"),
+                        Slot,TrailCommand,It->Slot,It->Skills.Total(),*Ranks);
+                }
+            }
             if (Op==TEXT("approach"))
             {
                 bWalkToGate=true;
