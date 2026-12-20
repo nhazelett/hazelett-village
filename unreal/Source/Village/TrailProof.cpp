@@ -84,6 +84,14 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("use")) Interact();
             if (Op==TEXT("journal")) Journal();
             if (Op==TEXT("page")) TurnPage();
+            // Exercise actual key bindings as well as the direct interaction tests.
+            if (Op==TEXT("key") && Words.Num()==4 && (Words[2]==TEXT("F") || Words[2]==TEXT("R")) &&
+                (Words[3]==TEXT("down") || Words[3]==TEXT("up")))
+            {
+                const bool Down=Words[3]==TEXT("down");
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Words[2]==TEXT("F")?EKeys::F:EKeys::R,
+                    Down?IE_Pressed:IE_Released,Down?1.f:0.f));
+            }
             if (Op==TEXT("work")) StoryInput(Words.Num()==3?FCString::Atoi(*Words[2]):0);
             if (Op==TEXT("letgo")) StoryUp();
             if (Op==TEXT("claim") && Words.Num()==3) ServerStory(Words[2],0,true);

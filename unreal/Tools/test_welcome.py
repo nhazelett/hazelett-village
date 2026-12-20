@@ -157,8 +157,9 @@ def check(count, render, watch):
         assert not g.do(1,'sample').take
         go(g,1,(118,169),105)
         snap(g,-42)
-        work(g)
+        g.do(1,'key F down')
         until(g,focus='ten_wood')
+        g.do(1,'key F up')
         for tree in ('clearing-pine-west','pine-003','clearing-pine-east'):
             go(g,partner,tree,213)
             harvest(g,partner,tree,'tree_felled')
@@ -186,7 +187,8 @@ def check(count, render, watch):
         until(g,focus='seed_pouch')
         for seat in g.children:
             go(g,seat,'old_man',264)
-            work(g,seat)
+            g.do(seat,'key F down')
+            g.do(seat,'key F up')
             if seat!=count:
                 until(g,seat,score=1)
             # Leave room beside the banjo for the next guest.
@@ -257,10 +259,10 @@ def check(count, render, watch):
         together(g,porch=-1)
         print(f'PASS all {count} names and stakes survive restart, checked carry speed and road end down first')
         go(g,1,'new_wall',216)
-        work(g)
+        g.do(1,'key F down')
         until(g,hands=1)
         time.sleep(.87)
-        g.do(1,'letgo')
+        g.do(1,'key F up')
         mark=until(g,hands=0)
         slipped=1000-1000*mark.score//mark.need
         assert 0<slipped<1000
@@ -314,6 +316,10 @@ def check(count, render, watch):
     finally:
         g.stop()
     g.check_logs()
+    # A fresh cook must pick up the same input classes as the editor.
+    for log in g.logs:
+        assert 'LogEnhancedInput: Error:' not in log.read_text(errors='replace'), log
+    print(f'PASS {len(g.logs)} game launches without input errors')
 
 
 if __name__=='__main__':
