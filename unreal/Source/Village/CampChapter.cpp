@@ -225,11 +225,14 @@ void FCampChapter::Sound(ACampState& State,double T)
 
 void FCampChapter::Show(ACampState& State,APlayerController& PC,double At,float Dt)
 {
+    // A joining client's ClientRestart can clear both locks after the first
+    // film frame. Restore only missing locks so F8 and the menu can come and go
+    // without leaving an extra lock behind when the player skips.
+    if (!Watching || !PC.IsMoveInputIgnored()) PC.SetIgnoreMoveInput(true);
+    if (!Watching || !PC.IsLookInputIgnored()) PC.SetIgnoreLookInput(true);
     if (!Watching)
     {
         FormerView=PC.GetViewTarget();
-        PC.SetIgnoreMoveInput(true);
-        PC.SetIgnoreLookInput(true);
         PC.SetViewTarget(Camera);
         Props(true);
         State.StoryScene.OpeningDays.HideCast(true);

@@ -357,8 +357,8 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction("Jump",IE_Pressed,this,&ACamper::JumpPress);
     Input->BindAction("Jump",IE_Released,this,&ACharacter::StopJumping);
 }
-void ACamper::Forward(float V) { if (!Crossing() && !Blade.Down()) AddMovementInput(FRotator(0,MoveHeading(),0).Vector(),V); }
-void ACamper::Right(float V) { if (!Crossing() && !Blade.Down()) AddMovementInput(FRotator(0,MoveHeading()+90,0).Vector(),V); }
+void ACamper::Forward(float V) { if (V && !Crossing() && !Blade.Down() && !InOpening()) AddMovementInput(FRotator(0,MoveHeading(),0).Vector(),V); }
+void ACamper::Right(float V) { if (V && !Crossing() && !Blade.Down() && !InOpening()) AddMovementInput(FRotator(0,MoveHeading()+90,0).Vector(),V); }
 void ACamper::BeginWalk()
 {
     if (InOpening()) return;

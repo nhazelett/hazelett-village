@@ -25,7 +25,7 @@ Press **F8** during play or from a menu. Check the captured frame, type a note a
 
 **Open reports** in the panel and **Open-Reports.cmd** in the Windows build open the same folder across installations. Each report under %LOCALAPPDATA%\Hazelett Village\Reports has its own timestamp and priority. It contains the original screenshot.png, note.txt, info.json and up to 600 recent game journal entries in log.txt. The picture and metadata can include player names. Everything stays on this PC. The host receives a receipt when a player saves a note. Check the folder before sharing any files.
 
-With Pillow installed and a Development package selected, run `python -B Tools/test_reports.py 4` and repeat with 8. The test drives Slate on the host and a guest and keeps its reports in the isolated test world.
+With Pillow installed and a Development package selected, run `python -B Tools/test_reports.py 4` and repeat with 8. The test drives Slate on the host and a guest and keeps its reports in the isolated test world. Add --opening in the illustrated build to check movement during Homecoming and after a personal skip.
 
 ## Building practice
 

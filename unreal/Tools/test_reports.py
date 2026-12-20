@@ -168,7 +168,44 @@ def check(count):
         g.stop()
 
 
+def opening(count):
+    """A guest starts watching before the late ClientRestart has settled."""
+    g = Trail(count, min(count, 2), story=True)
+    try:
+        g.start(OPTIONS)
+        g.agree(0)
+        for seat in range(g.render, 0, -1):
+            g.do(seat, 'sample', lambda s: s.story and s.lines == 41)
+            for moment in ('before', 'during', 'after'):
+                if moment == 'during':
+                    key(g, seat, 'open')
+                if moment == 'after':
+                    key(g, seat, 'escape')
+                editing = int(moment == 'during')
+                check_state(g, seat, move=0, open=editing, cursor=editing)
+                first = key(g, seat, 'startwalk')
+                time.sleep(.4)
+                key(g, seat, 'stopwalk')
+                time.sleep(.3)
+                last = g.do(seat, 'sample')
+                assert last.story
+                same_place(first, last)
+            g.do(seat, 'skip', lambda s: not s.story)
+            check_state(g, seat, move=1, cursor=0, open=0)
+            first = key(g, seat, 'startwalk')
+            time.sleep(.4)
+            last = key(g, seat, 'stopwalk')
+            assert math.dist(first[7:9], last[7:9]) > 24
+        g.stop()
+        g.check_logs()
+        print(f'PASS {count} players, held W blocked before, during and after F8 in Homecoming, restored after skipping')
+    finally:
+        g.stop()
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('players', type=int, choices=(1, 4, 8))
-    check(parser.parse_args().players)
+    parser.add_argument('--opening', action='store_true', help='Check held keys in the illustrated Homecoming sequence')
+    args = parser.parse_args()
+    (opening if args.opening else check)(args.players)
