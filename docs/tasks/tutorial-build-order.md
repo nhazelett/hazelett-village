@@ -116,12 +116,16 @@ Day files and whatever small pieces they need: Bramble playing along while the f
 
 ### T8. Farming and day 5
 
-- Garden plots the player puts down anywhere. Plant a seed, water it once. No hoeing, no seasons.
-- Tired land: grey ground turns green around a planted plot over a few days, for good, saved.
-- Beds: empty or grown, nothing in between, one day (Nick's rules in `docs/tasks/F1-first-crops.md` still hold). In story days, growth happens on a mission trigger or at morning.
+Read [docs/farming.md](../farming.md) first (Nick decided it on Dec 20). T8 builds the parts listed here. The rest is F2.
+
+- Small garden beds (2 by 2) the player puts down anywhere outside public zones. Bed sizes in data, with 3 by 3 and 4 by 4 gated by Building level (5 and 15). One action plants the whole bed with one seed type; fewer seeds than squares plants what it can. No hoeing, no seasons.
+- One splash waters the whole bed, once per planting.
+- Beds belong to the player who placed them and harvests go to the owner's bag. Anyone can water a friend's bed or harvest it; the harvest still goes to the owner (a delivery crate at their homestead when they're offline or their bag is full), the helper gets a little Farming XP, and the owner gets a feed note. Only the owner plants, moves or picks up a bed.
+- Tired land: grey ground turns green around a planted bed over a few days, for good, saved.
+- Beds: empty or grown, nothing in between, one day for starter crops (Nick's rules in `docs/tasks/F1-first-crops.md` still hold). Days per crop in data. In story days, growth happens on a mission trigger or at morning.
 - Plants come up Normal, Fine or Prize. Odds and harvest size rise with Farming level. Weights recorded for the family board.
-- Scarecrow that wears one item from each player, saved. Buttons eats one hat.
-- Farming XP. Day 5 file.
+- Scarecrow that wears one item from each player, saved. Buttons eats one hat; it grows back by morning. Nothing on a farm is ever lost.
+- Farming XP. Day 5 file. Events from farming.md that T8 uses.
 
 **Done when:** day 5 bot run passes at 1, 4 and 8. Exactly one mystery seed comes up as a prize. Over 1,000 simulated plantings a level 30 farmer gets more Prize plants than a level 1 farmer.
 **Try this, Nick:** put down a plot, plant, water, and sleep.
@@ -162,6 +166,20 @@ Written in full when T9 merges, because each depends on how the earlier ones tur
 - **T12 Day 9:** one small job for four villagers, barn-raising, the bell, the oath (specialty, title, first pet).
 - **T13 Day 10:** contests judged on stored numbers, the family board, selling to the Balloonist.
 - **T14 Day 11:** the four schools, one spell each, the four Whisperwood problems, then the clock and the board.
+
+### F2. Farming, second pass (after T14)
+
+Read [docs/farming.md](../farming.md). Build everything there that T8 did not, except animals (Nick plans those in their own session first) and companion planting (Nick said no). Split into small PRs in this order if it is too big for one:
+
+1. Rainy days, the rain barrel (Building 10) and sprinklers (Building 20).
+2. Growing times per crop (pumpkins and grain 3 days, giant vegetables 5, fruit trees 7 then daily, beehives every 2) and Ripening at Farming 20.
+3. Seeds from each place and from creature drops, Hazel's seed trades, compost, weeds.
+4. The crop collection page, window boxes, healed patches that bring something back, treats for shy animals.
+5. Fruit trees, beehives with honey by flower, the greenhouse (Building 25).
+6. Pets join in with their owner's task: water the next bed when you water, plant one when you plant.
+
+**Done when:** each piece passes at 1, 4 and 8 peers and survives a reload. A friend's harvest lands in the owner's bag after the owner rejoins. A rainy morning waters every planted bed exactly once.
+**Try this, Nick:** let it rain, ripen a bed for two extra days, and see your Prize pumpkin go up on the family board.
 
 ## What this track does not include
 

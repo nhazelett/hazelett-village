@@ -363,7 +363,7 @@ These are on the roadmap but have no design yet. We'll work through them one at 
 - [ ] **Gathering and resources:** what materials exist, how tools matter.
 - [ ] **Day and night:** how long a day is, what changes at night.
 - [ ] **Creatures and combat:** direction set under Core loop (runs and the open world). Still needed: how fighting feels, weapon types, the first beasts.
-- [ ] **Farming:** crops, seasons, what can go wrong.
+- [x] **Farming:** crops, seasons, what can go wrong. Decided Dec 20: see `docs/farming.md` (no seasons, nothing is ever lost).
 - [ ] **Animals:** which ones, what they need, the dog.
 - [ ] **Food and survival:** hunger, cooking, or neither.
 - [ ] **Crafting and the smith:** tool and gear tiers.

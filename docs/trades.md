@@ -22,11 +22,11 @@ Rules that apply to all of them (from the bible): plain materials go straight to
 | Level | Unlocks |
 | --- | --- |
 | 1 | Rough wood: floors, walls, doors, roofs, stairs |
-| 5 | Fences, benches, simple furniture, signs |
-| 10 | Timber-frame walls and steeper roofs |
-| 15 | Windows, shutters, porches, lanterns |
-| 20 | Stone walls, chimneys, a third floor |
-| 25 | Pattern book: save a building and let anyone help raise it |
+| 5 | Fences, benches, simple furniture, signs, 3 by 3 garden beds |
+| 10 | Timber-frame walls and steeper roofs, rain barrels |
+| 15 | Windows, shutters, porches, lanterns, 4 by 4 garden beds |
+| 20 | Stone walls, chimneys, a third floor, sprinklers |
+| 25 | Pattern book: save a building and let anyone help raise it. The greenhouse |
 | 30 | Carved trim and fine furniture |
 
 **Forever.** New wood and stone from each region bring new looks. Restorations out in the valley. Automation for other jobs. Record: most trees felled, tallest building.
@@ -113,23 +113,27 @@ A rock the player cannot mine yet says what level it needs. Deeper bands of The 
 
 ## Farming (Hazel)
 
-**The loop.** Put down a garden plot, plant seeds, water them, come back tomorrow and pull them up. No hoeing, no rows, no seasons: everything grows all year, and a plot can go anywhere.
+Full design, decided by Nick on Dec 20: [farming.md](farming.md).
+
+**The loop.** Put down a bed anywhere, plant it, water it with one splash, come back tomorrow and pull it up. No hoeing, no rows, no seasons: everything grows all year. Your beds are yours and so is the harvest, but friends can water or harvest for you while you're away.
 
 **What levels give.** Better plants and more of them: more per harvest, up to double, and better odds of a plant coming up Fine or Prize (visibly bigger, worth more to Mags and at the fair).
 
 | Level | Unlocks |
 | --- | --- |
-| 1 | Garden plots, the starter vegetables |
+| 1 | Small beds, the starter vegetables |
 | 5 | Berries and herbs |
 | 10 | Flowers, which are also dyes |
 | 15 | Grain and pumpkins |
-| 20 | Farm animals |
+| 20 | Farm animals. Ripening: leave a bed in longer for a guaranteed best harvest |
 | 25 | Fruit trees and beehives |
 | 30 | Giant vegetables for the fair |
 
-**A greener valley.** Grey, tired ground turns green around a planted garden over a few days, for good. The player does nothing extra for it.
+Bigger beds, the rain barrel, sprinklers and the greenhouse come from Building.
 
-**Forever.** New crops from each region. Animals. Heaviest-vegetable records. The valley turning green on the map.
+**A greener valley.** Grey, tired ground turns green around a planted garden over a few days, for good, and each healed patch brings something back. The player does nothing extra for it.
+
+**Forever.** New seeds from each region. Animals. The crop collection. Heaviest-vegetable records. The valley turning green on the map.
 
 ---
 
