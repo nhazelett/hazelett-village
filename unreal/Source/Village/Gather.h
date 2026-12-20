@@ -18,6 +18,7 @@ struct FGatherSite
     GENERATED_BODY()
     UPROPERTY() FString Id;
     UPROPERTY() FString Kind;
+    UPROPERTY() FString Requirement;
     UPROPERTY() FVector Point=FVector::ZeroVector;
     UPROPERTY() float Size=1;
     UPROPERTY() float Yaw=0;
@@ -49,6 +50,7 @@ struct FClearing
     GENERATED_BODY()
     UPROPERTY() TArray<FGatherSite> Sites;
     UPROPERTY() TArray<FString> Areas;
+    UPROPERTY() TArray<int32> Sectors;
     UPROPERTY() int32 Wood=0;
     UPROPERTY() int32 Stone=0;
     int32 Find(const FString& Id) const

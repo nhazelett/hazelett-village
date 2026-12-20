@@ -206,7 +206,8 @@ void ACamper::Tick(float DeltaSeconds)
     const bool Audience=IsLocallyControlled() && InOpening();
     if (IsLocallyControlled()) TrailTick(DeltaSeconds);
     if ((bInWood || BattleFraming>0) && IsLocallyControlled()) AimAtTarget(DeltaSeconds);
-    if (Audience || Crossing() || bInWood) Locked.Reset();
+    if (Audience || Crossing() || bInWood || FitView) bFence=false;
+    if (Audience || Crossing() || bInWood || bFence) Locked.Reset();
     else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
     DressBlade();
@@ -316,6 +317,9 @@ void ACamper::Tick(float DeltaSeconds)
 void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::B,IE_Pressed,this,&ACamper::FencePress);
+    Input->BindKey(EKeys::G,IE_Pressed,this,&ACamper::VisitTeacher);
+    Input->BindKey(EKeys::K,IE_Pressed,this,&ACamper::TurnPage);
     Input->BindKey(EKeys::J,IE_Pressed,this,&ACamper::Journal);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::Interact);
     Input->BindKey(EKeys::E,IE_Released,this,&ACamper::ReleaseHelp);
@@ -410,7 +414,12 @@ void ACampHUD::DrawHUD()
     const auto* Viewer=Cast<ACamper>(PlayerOwner->GetPawn());
     if (!Viewer) return;
     if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
-    if (Viewer->bJournal && !Viewer->FitView) { DrawSkills(*Viewer); return; }
+    if (Viewer->bJournal && !Viewer->FitView)
+    {
+        if (Viewer->TradePage) DrawTrades(*Viewer);
+        else DrawSkills(*Viewer);
+        return;
+    }
     int Count=0,Together=0;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {
@@ -433,7 +442,11 @@ void ACampHUD::DrawHUD()
     }
     if (const ACamper* Local=Cast<ACamper>(PlayerOwner->GetPawn()))
     {
-        if (Stage && !Local->FitView && !Local->bInWood) DrawGather(*Stage,*Local);
+        if (Stage && !Local->FitView && !Local->bInWood)
+        {
+            DrawGather(*Stage,*Local);
+            if (Local->bFence) DrawFence(*Local);
+        }
         if (!Local->FitView) DrawTrail(*Local,Together,Count);
         if (Local->bInWood && Stage) DrawCombat(*Stage,*Local);
         if (!Local->bInWood && Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
@@ -459,8 +472,9 @@ void ACampHUD::DrawHUD()
             const auto Ink=Note.Personal?FLinearColor(1,.78f,.36f,A):FLinearColor(.83f,.98f,.91f,A);
             float W,H;
             GetTextSize(Note.Line,W,H,GEngine->GetSmallFont(),1.f);
-            DrawRect(FLinearColor(.02f,.035f,.04f,.92f*A),16,Y,W+24,30);
-            DrawText(Note.Line,Ink,28,Y+7);
+            const float Scale=FMath::Clamp((Canvas->SizeX-56.f)/FMath::Max(1.f,W),.1f,1.f);
+            DrawRect(FLinearColor(.02f,.035f,.04f,.92f*A),16,Y,W*Scale+24,30);
+            DrawText(Note.Line,Ink,28,Y+7,GEngine->GetSmallFont(),Scale);
             Y+=34;
         }
     }
@@ -485,6 +499,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
     DOREPLIFETIME(ACampState,DuetEpoch);
     DOREPLIFETIME(ACampState,Opening);
     DOREPLIFETIME(ACampState,Harvest);
+    DOREPLIFETIME(ACampState,Trade);
     DOREPLIFETIME(ACampState,Dog);
     DOREPLIFETIME(ACampState,Pack);
 }
@@ -548,6 +563,7 @@ void ACampState::BeginPlay()
     if (HasAuthority()) Refresh();
     else ReceiveHarvest();
     Concert.Begin(*this);
+    RefreshFences();
     if (CampScenery::Visible(*this))
     {
         Baxter=MakeShared<FCampDogView>();

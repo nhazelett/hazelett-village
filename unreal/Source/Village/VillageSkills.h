@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
+#include "TradeLedger.h"
 #include "VillageSkills.generated.h"
 
 struct FSkillUnlock
@@ -29,6 +30,8 @@ struct FSkillBook
     bool Valid=false;
     TArray<FSkillDefinition> Skills;
     TMap<FString,FSkillAction> Actions;
+    FWorkshopRules Workshop;
+    const FSkillUnlock* Unlock(const FString& Key,const FSkillDefinition*& Skill) const;
     double First=0, Step=0, Maximum=0, Normal=0, TierGain=0, Specialty=0;
     double FreshBelow=0, Fresh=0, Mentor=0, MentorGap=0, MentorMetres=0, MentorSeconds=0, Midpoint=0;
     double Cost(int64 Level) const { return FMath::Min(Maximum,First+Step*(Level-1)); }
@@ -53,6 +56,13 @@ struct FVillageSkills
     GENERATED_BODY()
     UPROPERTY() TArray<FSkillRank> Rows;
     UPROPERTY() FString Specialty;
+    UPROPERTY() TArray<FString> Pending;
+    UPROPERTY() int64 Trees=0;
+    UPROPERTY() int64 Rocks=0;
+    double WoodCarry=0, StoneCarry=0;
+    FString Gate(const FString& Key) const;
+    int32 Yield(bool Tree,int32 Base);
+    FString Waiting(const FVector& Here) const;
     bool Restore(const TSharedPtr<FJsonObject>& Player);
     void Write(const TSharedPtr<FJsonObject>& Player) const;
     int64 Total() const;

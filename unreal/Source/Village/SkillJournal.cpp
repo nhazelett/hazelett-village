@@ -54,6 +54,8 @@ void ACamper::LevelUp_Implementation(const FString& Skill,int64 Level,const FStr
 void ACamper::Journal()
 {
     if (!bJournal && (FitView || InOpening() || Crossing() || Blade.Down())) return;
+    TradePage=0;
+    bFence=false;
     bJournal=!bJournal;
 }
 
@@ -96,10 +98,11 @@ void ACampHUD::DrawSkills(const ACamper& Camper)
         Box(X,Y+26,402,5,Green*.17f);
         Box(X,Y+26,402*FMath::Clamp(Rank->XP/Cost,0.,1.),5,Green);
         const auto* Next=Def.Unlocks.FindByPredicate([&](const auto& Item){return Item.Level>Rank->Level;});
-        const FString Hint=Next?FString::Printf(TEXT("At %d   %s"),Next->Level,*Next->Name):Def.Ceiling;
+        const FString Hint=Next?FString::Printf(TEXT("%lld to go   /   %d   %s"),Next->Level-Rank->Level,Next->Level,*Next->Name):Def.Ceiling;
         Label(Hint,X,Y+36,1.f,Green,402);
     }
     Box(26,501,850,1,Gold*.45f);
-    Label(TEXT("Earn experience by doing the work."),28,515,1.07f,Ivory);
+    Label(TEXT("K   Browse unlocks"),28,515,1.07f,Ivory);
+    Label(TEXT("B   Preview a fence"),303,515,1.07f,Ivory);
     Label(TEXT("J   /   Esc     Close journal"),680,515,1.07f,Gold,195);
 }

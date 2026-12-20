@@ -22,6 +22,8 @@ void ACamper::GatherPress()
     const int I=GS->Field.Nearest(GetActorLocation());
     if (I!=INDEX_NONE)
     {
+        const FString Reason=Skills.Gate(GS->Field.Sites[I].Requirement);
+        if (!Reason.IsEmpty()) return;
         Locked=GS->Field.Sites[I].Id;
         NextRequest=0;
         ApproachTime=0;
@@ -95,7 +97,14 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     DrawRect(Gold,X,16,3,60);
     DrawText(F.Areas[Cell],Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
     DrawText(FString::Printf(TEXT("Wood   %d      Stone   %d"),F.Wood,F.Stone),FLinearColor::White,X+15,46,GEngine->GetSmallFont(),1.13f);
-    if (Local.AtMarker()) return;
+    if (Local.bFence || Local.AtMarker()) return;
+    const FString Teacher=Local.Skills.Waiting(Local.GetActorLocation());
+    if (!Teacher.IsEmpty())
+    {
+        const FString Talk=TEXT("G   Talk to ")+FSkillBook::Get().Workshop.Teachers[Teacher].Name;
+        DrawRect(Ink,W*.5f-115,H-111,230,32);
+        DrawText(Talk,Gold,W*.5f-100,H-104,GEngine->GetSmallFont(),1.12f);
+    }
     if (State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation()))
     {
         const FString Pet=Local.GetVelocity().Size2D()>20. ? TEXT("Stop to pet Baxter") : TEXT("E   Pet Baxter");
@@ -125,7 +134,8 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
         }
         const TCHAR* Action=S->Tree()?TEXT("Chop pine"):S->Rock()?TEXT("Mine boulder"):
             S->Wood()?TEXT("Pick up stick"):TEXT("Pick up stone");
-        Label=Active?TEXT("E   Stop gathering"):FString::Printf(TEXT("E   /   Left click     %s"),Action);
+        const FString Gate=Local.Skills.Gate(S->Requirement);
+        Label=!Gate.IsEmpty()?Gate:Active?TEXT("E   Stop gathering"):FString::Printf(TEXT("E   /   Left click     %s"),Action);
     }
     float Width,Height;
     GetTextSize(Label,Width,Height,GEngine->GetSmallFont(),1.12f);

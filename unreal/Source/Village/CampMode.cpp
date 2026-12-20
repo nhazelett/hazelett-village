@@ -112,6 +112,7 @@ bool ACampMode::Load(const FString& Path)
     FCampDog Check;
     if (Candidate->HasField(TEXT("baxter")) &&
         (!Candidate->TryGetObjectField(TEXT("baxter"),DogData) || !Check.Restore(*DogData,0.))) return false;
+    if (!Trade.Restore(Candidate)) return false;
     const Object* Gathering=nullptr;
     if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
@@ -459,6 +460,7 @@ void ACampMode::Save(const FString& Reason)
             Root->SetObjectField(TEXT("whisperwood"),State->Thorns.Snapshot(State->Pack,State->StageTime()));
         if (State->Opening.Run) Root->SetObjectField(TEXT("opening"),State->Opening.Snapshot(State->StageTime()));
     }
+    Root->SetObjectField(TEXT("trade"),Trade.Snapshot());
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
     const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
@@ -477,6 +479,7 @@ void ACampMode::StartPlay()
     if (auto* State=GetGameState<ACampState>())
     {
         State->Field=Store.Layout;
+        State->Trade=Trade;
         if (bReady) State->Thorns.Restore(Root,State->Pack,State->StageTime());
         if (bReady) StartOpening(*State);
         const Object* DogData=nullptr;
