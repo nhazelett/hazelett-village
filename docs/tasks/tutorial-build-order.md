@@ -42,19 +42,19 @@ Build the progression core from progression.md.
 **Done when:** a guest fells trees, levels Building, quits, rejoins and keeps the level, with 4 and 8 peers. A client cannot grant itself XP. The pace test passes.
 **Try this, Nick:** chop three trees and watch Building reach level 2. Open the journal. Close the game, reopen it, and the level is still there.
 
-### T2. Clean swings that ring
+### T2. Clean falls and clean strikes
 
-- The timing window on tree and boulder swings from progression.md, judged by the host.
-- The tell: the cut flashes and the wood creaks (the seam glints on rock). No meter.
-- Each clean swing plays the next note of a phrase. Start with an eight-note phrase from "Two Old Friends" in a data file. Other players hear it at lower volume.
-- 1.5 times XP and one extra piece per two clean hits.
-- Clean stats per player (last 100 swings, best streak) on the journal page.
-- The "Easier clean hits" option.
+No timing anywhere in this job (Nick, Dec 19). Clean work comes from where the player chooses to stand.
+
+- Trees fall away from the player who lands the last hit. The host works out where the trunk lands. Open ground is a clean fall. Landing in other trees, rocks or buildings is a normal fall.
+- Boulders show a seam on one face. Hits from that side are clean strikes. A boulder finished with mostly clean strikes counts as clean.
+- A clean result plays the next two notes of a phrase. Start with an eight-note phrase from "Two Old Friends" in a data file, so four clean results finish it. Other players hear it at lower volume.
+- 1.5 times XP and two extra pieces for a clean result.
+- Clean stats per player (last 100 trees and rocks, best streak) on the journal page.
 - First feat: Ring the Phrase. Event: `feat_earned`.
-- Trees fall away from the player who lands the last hit. A fall onto open ground gives one extra wood.
 
-**Done when:** a bot pressing in rhythm gets clean hits and a bot pressing at random gets a few. Under 150 ms of simulated lag the in-rhythm bot still passes. Reload keeps the stats.
-**Try this, Nick:** chop a tree by feel and listen for the notes. Four in a row plays the tune.
+**Done when:** a bot that stands on the open side gets clean falls and a bot that stands on the wrong side does not, with 4 and 8 peers and the same answer on every peer. Reload keeps the stats.
+**Try this, Nick:** fell one tree into the open and one into the trees and hear the difference.
 
 ### T3. The mission engine and story days
 
@@ -82,7 +82,7 @@ Build the progression core from progression.md.
 
 ### T5. Days 1 and 2: Bramble and the Mayor
 
-Day files and whatever small pieces they need: Bramble's reaction to clean swings, lifting a wall together, the garden bed and seed pouch, lanterns and fireflies, planting a homestead stake and mailbox, carrying a post as a pair, holding the Mayor's wall (how early the players let go sets how crooked his cottage is, saved), hanging bunting with a colour each. Connect to the existing opening: day 1 ends with the wagon scene that is already built.
+Day files and whatever small pieces they need: Bramble's reaction to clean falls, lifting a wall together, the garden bed and seed pouch, lanterns and fireflies, planting a homestead stake and mailbox, carrying a post as a pair, holding the Mayor's wall (how early the players let go sets how crooked his cottage is, saved), hanging bunting with a colour each. Connect to the existing opening: day 1 ends with the wagon scene that is already built.
 
 **Done when:** a 4-peer bot run plays day 1 and day 2 from first fade-in to the second night with no stuck step, then again with 8, then again with 1.
 **Try this, Nick:** play day 1. It should take under an hour and end with the wagon.
@@ -94,7 +94,7 @@ Day files and whatever small pieces they need: Bramble's reaction to clean swing
 - Lumps: geode drop with the pity counter, kept on a named shelf at the forge. They cannot be opened yet.
 - Forge station: pick a recipe, hold to hammer (six seconds or less), get the item with a maker's tag and a quality. Recipes in data. Start with iron axe head and iron pick head.
 - Iron tools unlock tier 2 trees and rocks.
-- Bellows as a `together` step on a count.
+- Bellows as a `together` step: hold to pump, more hands is faster.
 - Soot the cat, with one rule: he sits where the next stone goes.
 - Smithing and Mining XP. Day 3 file.
 
@@ -129,7 +129,7 @@ Day files and whatever small pieces they need: Bramble's reaction to clean swing
 - The pot: one to three ingredients, a few seconds, a named dish or Mystery Stew. Recipes in data. Discoveries recorded with who found them.
 - Well Fed for 20 minutes. First tastes give +1 stamina for good, saved per player.
 - Pies with a maker's tag on Mags' shelf. Villagers buy them over time.
-- Pushing the cart as a `together` step with a rhythm.
+- Pushing the cart as a `together` step.
 - Cooking XP. Day 6 file.
 
 **Done when:** day 6 bot run passes at 1, 4 and 8. Eating the same dish twice gives stamina once. The discovery list survives a reload.

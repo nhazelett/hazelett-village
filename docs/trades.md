@@ -21,7 +21,7 @@ Rules that apply to all of them (from the bible): plain materials go straight to
 
 **The hook.** The tree falls where you send it. Stand on one side and it falls away from you. A tree that lands on open ground gives a clean trunk. One that lands in other trees hangs up and gives the normal amount. Felling becomes a small physical puzzle instead of a button.
 
-**Doing it well.** Clean swings in rhythm (they ring). Picking the fall. Later, timing a two-person cut.
+**Doing it well.** Picking the fall and landing it clean (it rings). Later, working a two-person cut from opposite sides.
 
 **What levels give.** Up to double wood per tree, and better odds of surprise finds (a bird's nest, honeycomb, a burl for carving). Builds by a higher-level builder get nicer trim at the same cost.
 
@@ -30,13 +30,13 @@ Rules that apply to all of them (from the bible): plain materials go straight to
 | 5 | Limbing | One more swing on a fallen trunk gives kindling and a roll at a surprise find |
 | 10 | Heartwood eye | About one tree in twelve shimmers faintly for you. It holds heartwood, used for instruments and fine furniture |
 | 15 | Raise a wall | Place a whole framed wall in one go |
-| 20 | Two-hand saw | Two players alternating clean cuts can fell giant trees. Nothing else can |
+| 20 | Two-hand saw | Two players on opposite sides of the trunk can fell giant trees. Nothing else can |
 | 25 | Pattern book | Save a building as a pattern. Anyone can help raise it |
 | 30 | Fine joinery | Your builds show carved trim. Counts extra toward the Hearth |
 
 **Forever.** Wood tiers by region (pine, oak, timber, and on). Restorations out in the valley. Automation for other jobs. Patterns traded between family members. Record: tallest tree felled clean.
 
-**Challenge.** Keep the Beat, with Bramble.
+**Challenge.** Where It Lands, with Bramble.
 
 ---
 
@@ -48,14 +48,14 @@ Rules that apply to all of them (from the bible): plain materials go straight to
 
 **Lumps.** A geode found before Mort arrives cannot be opened by anyone. Tobin: "Rock with a secret. Not my department." They pile up on a shelf at the forge with the finder's name on each. When Mort arrives in chapter 14 he cracks every one, in front of everybody. That is ten chapters of anticipation for one very good morning.
 
-**Doing it well.** Tapping before swinging. Clean swings on the seam when it glints.
+**Doing it well.** Tapping before swinging. Striking from the side the seam shows on, which is a clean strike.
 
 **What levels give.** Up to double ore per node and three times the geode chance. A hidden counter guarantees a geode within 60 swings.
 
 | Level | Technique | What it does |
 | --- | --- | --- |
 | 5 | Good ear | A tap also tells you how much is in there (short, medium, long ring) |
-| 10 | Follow the seam | A clean final strike shows where the vein runs next: one nearby rock glints |
+| 10 | Follow the seam | Finishing a rock with clean strikes shows where the vein runs next: one nearby rock glints |
 | 15 | Lump luck | Geodes show as a hairline of light before you swing |
 | 20 | Shoring | Open side tunnels in The Deep that other players cannot |
 | 25 | Cutter's eye | See a geode's quality before deciding whether to crack or sell it whole |

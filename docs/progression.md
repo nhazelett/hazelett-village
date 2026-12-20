@@ -69,41 +69,41 @@ Every 5 levels, up to level 50, a skill teaches one technique: a new verb, a new
 
 ## Clean work: the player getting better
 
-Every job has one way to do its basic action well. It always happens in the world with the normal buttons. It is never a pop-up, never a meter on the screen, and a miss is just a normal result.
+Every job has one way to do its basic action well. It is always a matter of knowing, reading or choosing, never of timing a button press (Nick, Dec 19: no timing in jobs; timing stays in fighting and fishing). It happens in the world with the normal buttons, with no pop-up and no meter, and the plain way still works.
 
 | Job | Clean work is | The tell |
 | --- | --- | --- |
-| Building (felling) | Swinging in rhythm, as the axe comes back to ready | The cut flashes pale and the wood creaks |
-| Mining | Swinging in rhythm on the seam | The seam glints |
+| Building (felling) | Choosing where the tree falls, by where you stand. A tree that lands on open ground is a clean fall | The lean of the tree and what is behind it |
+| Mining | Tapping first, then striking from the side the seam shows on | The sound of the tap and the seam itself |
 | Farming | Knowing, not timing: the right seed in the right place and season | Hazel's almanac page fills in |
 | Hunting | Getting close unseen, and one well-placed shot | The animal's ears and head |
 | Smithing | Knowing which parts and metals make the weapon someone asked for | The request card and the journal |
 | Cooking | Knowing which ingredients make which dish | The recipe page |
-| Fighting | Perfect dodge, parry, and landing a spell on the beat of a combo | Already in the game |
+| Fighting | Perfect dodge, parry, and landing a spell on the beat of a combo (timing belongs here) | Already in the game |
 
-**A clean hit rings.** Each clean swing plays one note from whatever song the band last played, in order. Four clean swings play the phrase. Other players hear it softly from across the clearing. Bramble, if he is in earshot, answers a full phrase with a lick on the banjo. This is the game's sound for "that was good" in every job.
+**Clean work rings.** A clean fall or a clean strike plays the next few notes of whatever song the band last played. Four in a row finish the phrase. Other players hear it softly from across the clearing. Bramble, if he is in earshot, answers a finished phrase with a lick on the banjo. This is the game's sound for "that was good" in every job.
 
 What clean work pays:
 
 - 1.5 times XP.
-- Extra loot from that tree or rock (one extra piece for every two clean hits), and a better chance at the job's surprise finds.
-- A running count in the journal ("Your axe rings true 62% of the time" over the last 100 swings, plus best streak). Players who like numbers get a number that is about them, not their character.
+- Extra loot from that tree or rock (two extra pieces), and a better chance at the job's surprise finds.
+- A running count in the journal ("62% of your trees fall clean" over the last 100, plus best streak). Players who like numbers get a number that is about them, not their character.
 
-Smithing and cooking keep Nick's rule: a short timer with a good animation, no timing game. Their skill is knowledge.
+Smithing and cooking are a short timer with a good animation. Their skill is knowledge.
 
-Timing window to start: the next swing pressed within 0.09 s either side of the ready moment. A Settings option, "Easier clean hits", doubles it. The host judges it from the swing phase the client sends, so it is fair on a slow connection.
+The host decides whether a fall or a strike was clean from where the player stood and where the tree landed, so it is the same for everyone on any connection.
 
 ## Feats and challenges
 
 **Feats** are one-time badges for things a player proved they could do. They give titles and cosmetics, never power. They go in the journal and the first player in the family to earn each one gets a line in the Chronicle.
 
-Examples: Ring the Phrase (four clean swings in a row). Not a Leaf Stirred (study an animal from 3 m). Untouched (beat the Old Stump without being hit). Lump Sum (crack ten geodes). Whole Table (one dish from every villager's favourite list).
+Examples: Ring the Phrase (four clean falls in a row). Not a Leaf Stirred (study an animal from 3 m). Untouched (beat the Old Stump without being hit). Lump Sum (crack ten geodes). Whole Table (one dish from every villager's favourite list).
 
 **Challenges** are each villager's own repeatable test, done in the world with the normal controls. One to three minutes. Three medals: bronze, silver, gold. Bronze is easy and is where every player meets the idea. Gold needs real practice. Best scores go on a family board at the Town Hall, with names.
 
 | Villager | Challenge | Scored on |
 | --- | --- | --- |
-| Bramble | Keep the Beat: fell and stack by the fire while he plays | Clean hits before the song ends |
+| Bramble | Where It Lands: drop five trees onto his chalk marks | How many land on a mark |
 | Tobin | The Post: his spinning practice post | Hits, blocks and dodges without being clipped |
 | Wren | Quiet Feet: reach the stump in her glade without one animal bolting | Time, animals spooked |
 | Hazel | Prize Row: guess what her six mystery seeds will be from the seed and the soil | Right guesses |
@@ -156,6 +156,6 @@ Host-owned, saved, synced to every player, and it survives a save and reload.
 
 ## Decisions Nick can still change
 
-1. Clean work on tree and rock swings is a light timing bonus in the world. It is not a mini-game screen and nothing fails, but it does touch the "fishing is the only mini-game" rule, so it is his call. Smithing and cooking stay timing-free either way.
+1. Decided Dec 19: no timing in any job. Clean work in jobs is knowing, reading and choosing.
 2. Advanced sword moves that are already built (the leap, the three-stroke twist, the shield counters) would be learned through Sword levels instead of all being there on day 4.
 3. Stamina from first tastes and health from boss firsts.

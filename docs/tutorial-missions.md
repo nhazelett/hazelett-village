@@ -14,7 +14,7 @@ Read [progression.md](progression.md) and [trades.md](trades.md) for the systems
 
 | Day | Teacher | What the family learns | First seen today |
 | --- | --- | --- | --- |
-| 1 | Bramble | Gathering, clean swings, building | Skills and levels |
+| 1 | Bramble | Gathering, clean falls, building | Skills and levels |
 | 2 | The Mayor | Doing things together, a home of your own | Staged buildings |
 | 3 | Tobin | Mining and smithing | Tap, the forge, tools, the first Lump |
 | 4 | Tobin, then Wren | Fighting, tracking | Challenges, the bestiary, the Whisperwood |
@@ -46,9 +46,9 @@ Missions are data, not code. One file per day in `unreal/World/story/day-NN.json
 | `gather` | Collect an amount of something | 10 ore |
 | `deliver` | Bring materials to a lot or person | Stone to the forge |
 | `use` | Use a station or object | Light the waystone |
-| `do` | Perform a named action a number of times | Tap 3 rocks, 3 clean swings |
+| `do` | Perform a named action a number of times | Tap 3 rocks, 2 clean falls |
 | `make` | Craft or cook something | Forge a tool head |
-| `together` | Several players act at once. Works alone, faster with more | Push the cart, pump the bellows |
+| `together` | Several players hold the button at once. Works alone, faster with more. Never timed | Push the cart, pump the bellows |
 | `study` | Get close to an animal unseen | The hare |
 | `defeat` | Beat creatures | The first glade |
 | `choose` | Pick one option | A home for Hazel, a school of magic |
@@ -60,18 +60,18 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 
 ## Day 1: Bramble. The first evening
 
-**Teaches:** gathering and building. **New systems:** skills, levels, clean swings.
+**Teaches:** gathering and building. **New systems:** skills, levels, clean falls.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 1.1 | Fire's getting low | Fell trees for 10 wood. | Bramble plucks a note for every clean swing. Four in a row and he plays the phrase and laughs. That is the whole lesson on clean work, with no words. The first level-up of the game lands here, in about two minutes. |
-| 1.2 | A roof over your heads | Carry the wood to the staked cabin. Everyone lifts the first wall on Bramble's count. | The first `together`. The cabin rises a stage with each delivery. |
+| 1.1 | Fire's getting low | Fell trees for 10 wood. | The tree falls away from whoever lands the last hit. Send it into the open and it lands clean, and Bramble plays a few notes for it. Four clean falls and he finishes the phrase and laughs. That is the whole lesson on clean work, with almost no words. The first level-up of the game lands here, in about two minutes. |
+| 1.2 | A roof over your heads | Carry the wood to the staked cabin. Everyone gets a hand on the first wall and lifts. | The first `together`. The cabin rises a stage with each delivery. |
 | 1.3 | Greens by spring | Knock together a garden bed. Bramble hands over a small pouch of seeds he cannot identify. | The pouch is a mystery until day 5. |
 | 1.4 | Light the way home | Put a lantern on each old road post. | Fireflies gather at each post as it lights. At the last one, wheels in the dark. |
 
 **Night:** Clem's wagon, the first duet. **Opens:** Building and Mining skills (wood and stone), the journal's skills page.
 
-Bramble, on a first clean swing: "There it is. Hear that? Axe sings when you get out of its way."
+Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you ask from the right side."
 
 ## Day 2: The Mayor. A place to call your own
 
@@ -94,7 +94,7 @@ Bramble, on a first clean swing: "There it is. Hear that? Axe sings when you get
 | --- | --- | --- | --- |
 | 3.1 | Four walls and a chimney | Bring stone and wood to the ruined forge. | The first restoration: the ruin rebuilds a quarter at a time as deliveries land. Soot the cat sits on whichever stone goes next. Petting the cat is possible. Tobin: "I said don't." |
 | 3.2 | Something to hit | Tobin's lesson at the outcrop: tap three rocks and listen. Then mine 10 ore. | Tapping. One of the three rocks he points at is plain, one rings, one sounds hollow. The hollow one gives the family's first Lump. "Rock with a secret. Not my department. Shelf." |
-| 3.3 | Wake the fire | Everyone works the bellows on Tobin's count until the forge glows. Then each player hammers out their own iron axe head and pick head. | `together`, then `each`. The glow climbs from red to white as the count holds. Each tool carries its maker's name. Tobin, looking at yours: "It's ugly. It's yours. Go on." |
+| 3.3 | Wake the fire | Everyone works the bellows until the forge glows. More hands, faster. Then each player hammers out their own iron axe head and pick head. | `together`, then `each`. The glow climbs from red to white as more hands join. Each tool carries its maker's name. Tobin, looking at yours: "It's ugly. It's yours. Go on." |
 
 **Night:** the trio. The forge glows behind them and the anvil rings. **Opens:** Smithing, iron tools (the next tier of trees and rocks), the Lump shelf. **Hint:** the owl feather.
 
@@ -130,7 +130,7 @@ Bramble, on a first clean swing: "There it is. Hear that? Axe sings when you get
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 6.1 | Out of the mud | Everyone pushes the cart. It rocks, and pushing on the forward rock moves it most. | `together` with a rhythm. Mags apologises to the cart the whole time. |
+| 6.1 | Out of the mud | Everyone pushes the cart. More hands, faster. | `together`. Mags apologises to the cart the whole time. |
 | 6.2 | A proper stand | Bring wood. Mags and Bramble raise it. | The first shop on the street. |
 | 6.3 | Into the pot | Each player drops one ingredient of their choice into her big pot. | Whatever went in, it becomes a stew and Mags names it after what is in it. The family's first discovered recipe, with all their names. Everyone eats: first Well Fed glow, first +1 stamina. |
 | 6.4 | The first pie | Pick berries from the meadow bushes and bake a pie each at her stove. | Different berries, different pie. Each goes on the shelf with its maker's name, and villagers start buying them. |
@@ -169,7 +169,7 @@ Bramble, on a first clean swing: "There it is. Hear that? Axe sings when you get
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
 | 9.1 | Try your hand | Each player earns a bronze medal in any four villager challenges. | A lap of everything learned so far, chosen by the player. This is the review, and it is where players find out which job they liked. |
-| 9.2 | Raise the pavilion | Carry beams, hold ropes, and heave each wall up on the Mayor's count. | A barn-raising with every villager on a rope. |
+| 9.2 | Raise the pavilion | Carry beams, hold ropes, and heave each wall up together. | A barn-raising with every villager on a rope. |
 | 9.3 | A bell worth ringing | Bring ore. Everyone on the bellows. Tobin casts the bell. | Each player presses a thumbprint into the mould. The prints are on the bell for good. |
 | 9.4 | Take your oath | Each player picks their specialty. The game asks twice, because it is forever. | Title on the name tag, first pet, a line in the Chronicle. |
 
