@@ -41,7 +41,11 @@ def check(opening=False):
         print('PASS host, three guests and resume',flush=True)
         for file, child in children[1:]:
             wait_for(file,child,'CAMP_MENU ready Host closed the world',60)
-        assert log.read_text(errors='replace').count('CAMP_MENU ready')==2
+        # Headless guests can finish their return before the rendered host
+        # has finished unloading the camp. Wait for the host's own title.
+        host_log = wait_for(log, host, r'(?s)CAMP_PLAY ready.*?CAMP_MENU ready', 60)
+        assert host_log.count('CAMP_MENU ready')==2
+        assert 'CAMP_FAIL' not in host_log
         save = json.loads((path/'world.json').read_bytes())
         assert {row['name'] for row in save['players'].values()}=={f'Camper{i}' for i in range(1,5)}
         print('PASS host returned to menu, guests notified and all four names saved')

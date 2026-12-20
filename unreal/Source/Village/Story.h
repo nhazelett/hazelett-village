@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
 #include "Lots.h"
+#include "Homesteads.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
@@ -79,6 +80,10 @@ struct FFamilyStory
     UPROPERTY() int32 Present=0;
     UPROPERTY() TArray<FStoryMark> Steps;
     UPROPERTY() FWorkSites Sites;
+    UPROPERTY() FHomesteads Town;
+    bool Done(const TCHAR* Key) const { const auto* M=Find(Key); return M && M->Closed; }
+    bool Campaign() const { return Page() && !Page()->Practice; }
+    bool WaitingForWagon() const { return Day==1 && (Phase==Morning || Phase==Daytime); }
     FString Posted() const;
     const FStoryDay* Page() const;
     const FStoryMark* Current() const;
@@ -92,6 +97,7 @@ struct FFamilyStory
 struct FStoryScene
 {
     FLotScene Village;
+    FVillageScene OpeningDays;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

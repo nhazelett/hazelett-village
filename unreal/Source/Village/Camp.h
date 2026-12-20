@@ -208,6 +208,8 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Legwear;
     void JumpPress();
+    uint8 RequestedPace=0;
+    void AdjustPace();
     void SkipOpening();
     void ReplayOpening();
     UFUNCTION(Server,Reliable) void ServerOpening(int32 Run,bool Replay);
@@ -392,6 +394,12 @@ private:
     void LotEvent(const FLotState& Lot,const TCHAR* Verb,int32 Seat=0,int32 Amount=0,const FString& What={});
     void Haul(ACamper& Player,const FStoryMark& Mark,const FStoryTask& Step);
     void StoryRelease(int32 Seat);
+    void VillageTick(float Dt);
+    void TakePost(ACamper& Player,const FStoryTask& Step,int32 Choice);
+    bool Claim(ACamper& Player);
+    void StoryMovie(bool Wake);
+    float VisitElapsed=0;
+    void TownEvent(const TCHAR* Verb,int32 Seat,const FVector& At);
     void ChangePhase(uint8 Phase);
     void CountHarvest(ACamper& Worker,bool Tree);
     void CreditSkill(ACamper& Worker,const FString& Id,double Amount);

@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "day": 2,
+  "fade_seconds": 3,
+  "hint": "Choose an open spot beyond the village.",
+  "entrance": "The Mayor's welcome",
+  "night": "A singalong and a letter with burnt edges.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-340, 307, 0],
+      "radius_cm": 368
+    },
+    "village": {
+      "at_cm": [0, 0, 0],
+      "radius_cm": 3000
+    },
+    "tailgate": {
+      "at_cm": [-78, 577, 0],
+      "radius_cm": 305
+    },
+    "music": {
+      "lot": "band_house",
+      "radius_cm": 247
+    },
+    "new_wall": {
+      "lot": "cottage",
+      "radius_cm": 255
+    },
+    "ribbons": {
+      "at_cm": [196, 25, 0],
+      "radius_cm": 314
+    },
+    "pin_a": {
+      "at_cm": [-272, -232, 0],
+      "radius_cm": 229
+    },
+    "pin_b": {
+      "at_cm": [285, -284, 0],
+      "radius_cm": 210
+    },
+    "pin_c": {
+      "at_cm": [290, 235, 0],
+      "radius_cm": 210
+    },
+    "pin_d": {
+      "at_cm": [-281, 236, 0],
+      "radius_cm": 193
+    }
+  },
+  "lots": [
+    {"id": "band_house", "stage": "staked"},
+    {"id": "cottage", "stage": "staked", "overnight": "roofed"}
+  ],
+  "missions": [
+    {
+      "id": "own_place",
+      "name": "A place to call your own",
+      "giver": "Mayor Hale",
+      "opens": "A stake and a mailbox each",
+      "steps": [
+        {"id": "claim_home", "type": "place", "target": "village", "scope": "each", "text": "Plant your stake beyond the village."},
+        {"id": "town_plan", "type": "talk", "target": "tailgate", "scope": "shared", "text": "Unroll the plan at the wagon.", "line": "First thing a town needs is somewhere for the music to sleep."}
+      ]
+    },
+    {
+      "id": "music_home",
+      "name": "Somewhere for the music to sleep",
+      "giver": "Bramble and Clem",
+      "opens": "Band House frame",
+      "steps": [
+        {"id": "band_post", "type": "do", "target": "music", "scope": "shared", "text": "Carry the first post from the woodpile.", "line": "Bramble wants the fire end down first. Clem votes for the road.", "draft": true, "stage": "framed"}
+      ]
+    },
+    {
+      "id": "first_nail",
+      "name": "The Mayor builds a house",
+      "giver": "Mayor Hale",
+      "opens": "A cottage with character",
+      "steps": [
+        {"id": "steady_wall", "type": "together", "target": "new_wall", "scope": "shared", "text": "Hold the wall while he finds the nail.", "seconds": 7, "stage": "framed", "line": "Splendid! That was nearly the right nail.", "draft": true}
+      ]
+    },
+    {
+      "id": "flags",
+      "name": "Hang the bunting",
+      "giver": "Mayor Hale",
+      "opens": "A place to play by the fire",
+      "steps": [
+        {
+          "id": "pick_ribbon",
+          "type": "choose",
+          "target": "ribbons",
+          "scope": "each",
+          "text": "Pick a colour for your stretch.",
+          "options": [
+            "Sun",
+            "Berry",
+            "Lake",
+            "Fern"
+          ]
+        },
+        {"id": "flag_a", "type": "place", "target": "pin_a", "scope": "shared", "text": "Tie the bunting to post 1 of 4."},
+        {"id": "flag_b", "type": "place", "target": "pin_b", "scope": "shared", "text": "Tie the bunting to post 2 of 4."},
+        {"id": "flag_c", "type": "place", "target": "pin_c", "scope": "shared", "text": "Tie the bunting to post 3 of 4."},
+        {"id": "flag_d", "type": "place", "target": "pin_d", "scope": "shared", "text": "Tie the bunting to post 4 of 4.", "line": "By the powers vested in me, I hereby declare this bench ...", "draft": true}
+      ],
+      "last": true
+    }
+  ]
+}

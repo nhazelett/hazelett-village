@@ -14,7 +14,7 @@ void ACamper::GatherPress()
         Locked.Reset();
         return;
     }
-    if (GS->Baxter && GS->Dog.CanPet(GS->StageTime(),GetActorLocation()))
+    if (GS->Story.Day!=1 && GS->Baxter && GS->Dog.CanPet(GS->StageTime(),GetActorLocation()))
     {
         ServerPet();
         return;
@@ -105,7 +105,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
         DrawRect(Ink,W*.5f-115,H-111,230,32);
         DrawText(Talk,Gold,W*.5f-100,H-104,GEngine->GetSmallFont(),1.12f);
     }
-    if (State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation()))
+    if (State.Story.Day!=1 && State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation()))
     {
         const FString Pet=Local.GetVelocity().Size2D()>20. ? TEXT("Stop to pet Baxter") : TEXT("E   Pet Baxter");
         float TW,TH;

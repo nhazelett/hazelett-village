@@ -143,7 +143,7 @@ void ACampMode::Pet(ACamper* Pawn)
         !Pawn->GetCharacterMovement()->IsMovingOnGround() || Pawn->GetVelocity().Size2D()>20.) return;
     const double Now=State->StageTime();
     const FVector Here=Pawn->GetActorLocation();
-    if (!State->Dog.CanPet(Now,Here) || ReadyAt.FindRef(Pawn->Slot)>Clock()) return;
+    if (State->Story.Day==1 || !State->Dog.CanPet(Now,Here) || ReadyAt.FindRef(Pawn->Slot)>Clock()) return;
     const auto Frame=State->Dog.At(Now);
     State->Dog.Greet(Now,Here,Pawn->Slot);
     State->ForceNetUpdate();

@@ -231,7 +231,7 @@ void ACampHUD::ShowPanel(bool bTitle)
         }
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
         if (Watching) Button(TEXT("Skip for me"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,false));
-        else if (State && State->Opening.Finished && Local && !Local->FitView && !Local->bInWood && !Local->Crossing() && GetNetMode()!=NM_Client)
+        else if (State && State->Story.Day!=1 && State->Opening.Finished && Local && !Local->FitView && !Local->bInWood && !Local->Crossing() && GetNetMode()!=NM_Client)
             Button(TEXT("Replay opening in the village"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,true));
         Button(GetNetMode()==NM_Client?TEXT("Leave for main menu"):TEXT("Save & return to menu"),
             FOnClicked::CreateUObject(this,&ACampHUD::ReturnHome));

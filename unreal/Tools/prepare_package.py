@@ -7,37 +7,77 @@ import shutil
 
 def opening_cues(source):
     """Read both ends of each cue from the in-game dialogue table."""
-    pattern = r'\{([\d.]+),([\d.]+),ESpeaker::(\w+),TEXT\("(.*?)"\)\}'
+    pattern = r'\{([\d.]+),([\d.]+),ESpeaker::(\w+)\}'
     lines = re.findall(pattern, source.read_text(encoding='utf-8-sig'))
     if len(lines)!=41:
-        raise ValueError('Check the opening lines before packaging')
-    return [(float(start), float(end), speaker, text) for start, end, speaker, text in lines]
+        raise ValueError('Check the opening cues before packaging')
+    return [(float(start), float(end), speaker) for start, end, speaker in lines]
 
 
-def opening_lines(source):
-    """Export an editable copy from the actual timed captions."""
-    lines = opening_cues(source)
-    rows = [
-        '# HAZELETT VILLAGE     Homecoming',
-        '#',
-        '# Replace the words after the | on any numbered line. Keep the 41 numbers in order.',
-        '# Leave each line on one row. Times and speakers are a guide for your edits.',
-        '# Save, then press R as host when you are back at camp to see the new version.',
-        '# Each caption has room for 112 characters. Short lines are easiest to read.',
-        '# Type [pause] to leave a shot silent, as on line 29. Replace it when ready.',
-        '# A missing or empty row makes the game use the original script.',
-    ]
-    headings = {1:'Arrival and the duet', 15:'Morning at the wagon',
-                18:'The mayor meets the family', 31:'A place of your own'}
-    for index, (start, _, speaker, text) in enumerate(lines,1):
-        if index in headings:
-            rows.extend(['', '# '+headings[index]])
-        if not text or len(text)>112 or '|' in text or '\\' in text:
-            raise ValueError(f'Check opening line {index}')
-        minutes,seconds = divmod(int(start),60)
-        name = {'Barnaby':'Mayor Hale','Music':'Musicians'}.get(speaker,speaker)
-        rows.append(f'{index:02d}  {minutes}:{seconds:02d}  {name:11s} | {text}')
-    return '\n'.join(rows)+'\n'
+# Matches Homecoming.h. Identify only the complete retired export, even if
+# resaved with different line endings or time labels. Never log the text.
+RETIRED = 0x73db5bc3
+
+
+def captions(data):
+    if len(data)>32768:
+        raise ValueError('Homecoming is too large')
+    encoding = 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+    rows = []
+    for row in data.decode(encoding).splitlines():
+        row = row.strip()
+        if not row or row.startswith('#'):
+            continue
+        number = len(rows)+1
+        words = row.partition('|')[2].strip()
+        if not row.startswith(f'{number:02d} ') or not words or len(words.encode('utf-16-le'))>224 or \
+                '|' in words or any(ord(c)<32 for c in words):
+            raise ValueError(f'Check Homecoming line {number}')
+        rows.append(words)
+    if len(rows)!=41:
+        raise ValueError('Homecoming needs exactly 41 rows')
+    return rows
+
+
+def fingerprint(data):
+    value = 2166136261
+    for char in ''.join(row+'\n' for row in captions(data)).encode('utf-8'):
+        value = ((value ^ char)*16777619) & 0xffffffff
+    return value
+
+
+def install_script(village, project, homecoming=None):
+    """Keep a host edit, replace the retired export and install a validated backup."""
+    script = village/'Homecoming.txt'
+    recovery = village/'World/Homecoming.recovery'
+    source = Path(homecoming) if homecoming else project/'Homecoming.txt'
+    def read(path):
+        if not path.is_file():
+            return None
+        try:
+            return fingerprint(path.read_bytes())
+        except ValueError:
+            return None
+
+    existing = read(script)
+    if homecoming and read(source) in (None, RETIRED):
+        raise ValueError('Give --homecoming a complete, current 41-line script')
+    # A draft edited directly in this build belongs to the host. A broken
+    # working copy is also theirs; leave it alone and refresh recovery only.
+    for path in (script, source, recovery, project/'Content/Firelight/Tracks/Homecoming.txt'):
+        if read(path) not in (None, RETIRED):
+            data = path.read_bytes()
+            break
+    else:
+        raise ValueError('Missing current script. Restore Homecoming.txt or pass --homecoming <file>')
+    recovery.parent.mkdir(exist_ok=True)
+    for dest in (recovery, script):
+        if dest==script and script.exists() and existing!=RETIRED:
+            continue
+        tmp = dest.with_suffix(dest.suffix+'.new')
+        tmp.write_bytes(data)
+        tmp.replace(dest)
+    print('Prepared 41 Homecoming captions and recovery copy')
 
 
 def prepare(folder, homecoming=None):
@@ -47,16 +87,7 @@ def prepare(folder, homecoming=None):
     if not (folder/'Village.exe').is_file() or development == shipping:
         raise SystemExit('Select the archived Windows folder containing Village.exe')
     tools = Path(__file__).resolve().parent
-    script = village/'Homecoming.txt'
-    if not script.exists() and homecoming is not None:
-        # Keep the exact bytes, including encoding, punctuation and line endings.
-        draft = Path(homecoming).read_bytes()
-        with script.open('xb') as out:
-            out.write(draft)
-    elif not script.exists():
-        text = opening_lines(tools.parent/'Source/Village/CampDialogue.cpp')
-        with script.open('x', encoding='utf-8-sig', newline='\r\n') as out:
-            out.write(text)
+    install_script(village, tools.parent, homecoming)
     world = village/'World'
     world.mkdir(exist_ok=True)
     if not (world/'clearing.json').exists():
@@ -76,6 +107,15 @@ def prepare(folder, homecoming=None):
             'if exist "Village\\Saved\\Tests\\2026122094\\world.json" set "chapter="\n'
             'start "" "Village\\Binaries\\Win64\\Village.exe" "/Engine/Maps/Entry?Slot=1" -game '
             '-NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 -CampTest=2026122094 %chapter%\n', encoding='ascii')
+        (folder/'Review-Homecoming.cmd').write_text(
+            '@echo off\ncd /d "%~dp0"\nstart "" "Village\\Binaries\\Win64\\Village.exe" '
+            '"/Engine/Maps/Entry?Slot=1" -game -NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 '
+            '-CampTest=2026122099 -MenuOpening\n', encoding='ascii')
+        (folder/'Try-Village.cmd').write_text(
+            '@echo off\ncd /d "%~dp0"\nset "chapter=-StoryDay=1"\n'
+            'if exist "Village\\Saved\\Tests\\2026122001\\world.json" set "chapter="\n'
+            'start "" "Village\\Binaries\\Win64\\Village.exe" "/Engine/Maps/Entry?Slot=1" -game '
+            '-NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 -CampTest=2026122001 %chapter%\n', encoding='ascii')
     (village/'Tools').mkdir(exist_ok=True)
     for name in ('play.py', 'session_logs.py'):
         shutil.copyfile(tools/name, village/'Tools'/name)

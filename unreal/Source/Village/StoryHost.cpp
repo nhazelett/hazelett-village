@@ -103,6 +103,8 @@ void ACampMode::ChangePhase(uint8 Phase)
 {
     Story.Phase=Phase;
     StoryTime=0;
+    if (Phase==FFamilyStory::Dusk && Story.Day==1) StoryMovie(false);
+    if (Phase==FFamilyStory::Morning && Story.Day==2 && !Story.Finished) StoryMovie(true);
     StoryEvent(TEXT("story_phase"),0,Story.PhaseName());
 }
 
@@ -166,6 +168,13 @@ void ACampMode::StoryCredit(ACamper& Player,const FString& Kind,const FString& I
     if (!Story.Day || !bReady || Slots.FindRef(Player.GetController())!=Player.Slot) return;
     const auto* Mark=Story.Focus(Player.Slot);
     const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
+    if (Story.Day==1 && Item==TEXT("wood") && Kind==TEXT("gather"))
+    {
+        if (auto* State=GetGameState<ACampState>()) Story.Town.Flourish=State->StageTime();
+        if (Step && Step->Kind==Kind && Player.Skills.Level(TEXT("building"))>=2)
+            Player.ClientNote(Step->Giver+TEXT("    ")+Step->Line);
+        StorySync({});
+    }
     if (Step && Step->Kind==Kind && (Step->Material.IsEmpty()?Step->Target:Step->Material)==Item)
         StoryAdd(Player,*Step,Amount);
 }
@@ -189,6 +198,16 @@ void ACampMode::StoryRelease(int32 Seat)
     if (!(Story.Hands & Bit(Seat))) return;
     Story.Hands&=~Bit(Seat);
     const auto* Mark=Story.Current();
+    if (Mark && Mark->Key==TEXT("steady_wall"))
+    {
+        // The earliest slip sets the permanent angle. A re-grip can finish the job.
+        const int32 Lean=1000-1000*Mark->Score(Seat)/Mark->Need;
+        if (Lean>Story.Town.Crooked)
+        {
+            Story.Town.Crooked=Lean;
+            TownEvent(TEXT("wall_slipped"),Seat,FStoryBook::Get().Task(Mark->Key)->Place.Point);
+        }
+    }
     if (Mark) StoryEvent(TEXT("story_released"),Seat,Mark->Key,FStoryBook::Get().Task(Mark->Key));
     StorySync(TEXT("released"));
 }
@@ -226,8 +245,10 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const FString& Kind=Step->Kind;
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
+    if (Key==TEXT("band_post")) { TakePost(Player,*Step,Choice); return; }
     if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
     if (Step->Haul()) { Haul(Player,*Mark,*Step); return; }
+    if (Key==TEXT("claim_home")) { if (Claim(Player)) StoryAdd(Player,*Step,1); return; }
     if (!Step->Place.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Move closer to the gold flag.")); return; }
     StoryNext.Add(Seat,Clock()+.12);
     if (Kind==TEXT("together"))
@@ -263,6 +284,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     if (!Page) return;
     using S=FFamilyStory;
     StoryTime+=Dt;
+    if (Story.Campaign()) VillageTick(Dt);
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);
@@ -329,6 +351,15 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
         {
             const int32 Millis=FMath::FloorToInt(StoryWork*1000);
             StoryWork-=Millis*.001f;
+            if (Step->Key==TEXT("steady_wall"))
+            {
+                const auto* Mark=Story.Current();
+                const int32 Taps=4*Mark->Score(1)/Mark->Need;
+                if (4*(Mark->Score(1)+Millis)/Mark->Need>Taps && Taps<3)
+                {
+                    Lead->ClientNote(Step->Giver+TEXT("    ")+Step->Line);
+                }
+            }
             StoryAdd(*Lead,*Step,Millis);
         }
     }

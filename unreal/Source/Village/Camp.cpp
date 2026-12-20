@@ -202,6 +202,7 @@ void ACamper::TrackPeers()
 void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (HasAuthority() || IsLocallyControlled()) AdjustPace();
     TickWardrobe();
     ShowBundle();
     const bool Audience=IsLocallyControlled() && InOpening();
@@ -381,16 +382,29 @@ float PaceLimit(uint8 Pace)
     return float(Pace==1 ? CampStride::StrollCm : Pace==2 ? CampRules::SprintCm : CampRules::WalkCm);
 }
 }
+void ACamper::AdjustPace()
+{
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    const auto* Town=State?&State->Story.Town:nullptr;
+    float Speed=PaceLimit(RequestedPace);
+    if (Town && Town->Carrying(Slot))
+    {
+        const auto& Plan=FVillagePlan::Get();
+        Speed=Town->Front && Town->Back?Plan.Pair:Plan.Solo;
+    }
+    GetCharacterMovement()->MaxWalkSpeed=Speed;
+}
 void ACamper::ChoosePace()
 {
     const uint8 Pace=bRunning ? 2 : bWalking ? 1 : 0;
-    if (!HasAuthority()) GetCharacterMovement()->MaxWalkSpeed=PaceLimit(Pace);
+    if (!HasAuthority()) { RequestedPace=Pace; AdjustPace(); }
     ServerPace(Pace);
 }
 void ACamper::ServerPace_Implementation(uint8 Pace)
 {
-    if (Pace>2 || GetCharacterMovement()->MaxWalkSpeed==PaceLimit(Pace)) return;
-    GetCharacterMovement()->MaxWalkSpeed=PaceLimit(Pace);
+    if (Pace>2 || RequestedPace==Pace) return;
+    RequestedPace=Pace;
+    AdjustPace();
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>())
         Mode->RecordAction(this,Pace==1 ? TEXT("pace_walk") : Pace==2 ? TEXT("pace_run") : TEXT("pace_jog"));
 }
@@ -553,7 +567,7 @@ void ACampState::Tick(float Dt)
     if (!ShowOpening(Dt))
     {
         Concert.Update(*this,Dt);
-        if (Baxter) Baxter->Update(*this,Dt);
+        if (Baxter && Story.Day!=1) Baxter->Update(*this,Dt);
     }
     Weather(Dt);
 }

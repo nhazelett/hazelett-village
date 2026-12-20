@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "day": 1,
+  "fade_seconds": 2.5,
+  "hint": "Follow the gold pennant to the banjo.",
+  "entrance": "The first evening",
+  "night": "Two old friends. Meet at the blanket to sleep.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-340, 307, 0],
+      "radius_cm": 368
+    },
+    "old_man": {
+      "at_cm": [264, 48, 0],
+      "radius_cm": 295
+    },
+    "pines": {
+      "at_cm": [-530, 680, 0],
+      "radius_cm": 286
+    },
+    "fire": {
+      "at_cm": [0, 0, 0],
+      "radius_cm": 276
+    },
+    "walls": {
+      "lot": "cabin",
+      "radius_cm": 275
+    },
+    "earth": {
+      "at_cm": [-518, -47, 0],
+      "radius_cm": 204
+    },
+    "lane_a": {
+      "at_cm": [324, -265, 0],
+      "radius_cm": 230
+    },
+    "lane_b": {
+      "at_cm": [352, 266, 0],
+      "radius_cm": 204
+    },
+    "lane_c": {
+      "at_cm": [-246, 677, 0],
+      "radius_cm": 218
+    },
+    "lane_d": {
+      "at_cm": [265, 1440, 0],
+      "radius_cm": 232
+    }
+  },
+  "lots": [
+    {"id": "cabin", "stage": "staked"}
+  ],
+  "missions": [
+    {
+      "id": "first_fire",
+      "name": "Fire's getting low",
+      "giver": "Bramble",
+      "opens": "Building, Mining and the journal",
+      "steps": [
+        {"id": "meet_bramble", "type": "talk", "target": "old_man", "scope": "shared", "text": "Find the old fellow with the banjo.", "line": "Well now. Didn't think anyone else knew this road."},
+        {"id": "ten_wood", "type": "gather", "target": "pines", "scope": "shared", "text": "Chop pines. Any ordinary tree will do.", "material": "wood", "amount": 10, "line": "Getting the hang of that axe already."},
+        {"id": "feed_fire", "type": "deliver", "target": "fire", "scope": "shared", "text": "Feed the fire two pieces of wood.", "material": "wood", "amount": 2}
+      ]
+    },
+    {
+      "id": "family_cabin",
+      "name": "A roof over your heads",
+      "giver": "Bramble",
+      "opens": "A shared cabin",
+      "steps": [
+        {"id": "first_load", "type": "deliver", "target": "walls", "scope": "shared", "text": "Carry wood to the cabin.", "amount": 4, "material": "wood", "stage": "framed"},
+        {"id": "first_wall", "type": "together", "target": "walls", "scope": "shared", "text": "Lift together at the cabin frame.", "seconds": 6, "stage": "roofed"},
+        {"id": "last_board", "type": "deliver", "target": "walls", "scope": "shared", "text": "Fit the door and the last boards.", "material": "wood", "amount": 2, "stage": "finished"}
+      ]
+    },
+    {
+      "id": "spring_bed",
+      "name": "Greens by spring",
+      "giver": "Bramble",
+      "opens": "Garden bed and a mystery pouch",
+      "steps": [
+        {"id": "build_bed", "type": "make", "target": "earth", "scope": "shared", "text": "Knock together a little garden bed."},
+        {"id": "seed_pouch", "type": "talk", "target": "old_man", "scope": "each", "text": "Get your seed pouch from Bramble.", "line": "Kept these dry for years. What grows? Beats me.", "draft": true}
+      ]
+    },
+    {
+      "id": "light_road",
+      "name": "Light the way home",
+      "giver": "Bramble",
+      "opens": "Two Old Friends",
+      "steps": [
+        {"id": "lamp_a", "type": "place", "target": "lane_a", "scope": "shared", "text": "Hang a lantern at road post 1 of 4."},
+        {"id": "lamp_b", "type": "place", "target": "lane_b", "scope": "shared", "text": "Hang a lantern at road post 2 of 4."},
+        {"id": "lamp_c", "type": "place", "target": "lane_c", "scope": "shared", "text": "Hang a lantern at road post 3 of 4."},
+        {"id": "lamp_d", "type": "place", "target": "lane_d", "scope": "shared", "text": "Hang a lantern at road post 4 of 4."}
+      ],
+      "last": true
+    }
+  ]
+}

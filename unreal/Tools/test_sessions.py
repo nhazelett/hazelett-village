@@ -37,22 +37,80 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(attempts, ['2 guard']*3)
         self.assertEqual(group.signal(2).read_text(), '2 guard')
 
+    def test_hearth_route(self):
+        from types import SimpleNamespace
+        import test_welcome as day
+        # Two successive inputs used to send a guest back and forth while
+        # the other three stood between the fire and the stockpile.
+        poses = [(43.4,172.9), (97.6,-140.5), (172.9,388.3), (396.8,152.3)]
+        group = SimpleNamespace(children=range(1,5), wait=lambda i:
+                                SimpleNamespace(x=poses[i-1][0], y=poses[i-1][1]))
+        points = dict(pile=(-30,265), lane_a=(324,-265), lane_b=(352,266),
+                      lane_c=(-246,677), lane_d=(265,1440))
+        with patch.object(day,'POINTS',points), patch.object(day,'SCENERY',[]):
+            for start in (poses[1],(139.3,-57.0)):
+                next_point = day.route(group,2,start,points['pile'],227)
+                self.assertGreater(next_point[1],start[1])
+
     def test_opening_pace(self):
         source = Path(__file__).resolve().parents[1]/'Source/Village/CampDialogue.cpp'
         cues = prepare_package.opening_cues(source)
         # Exercise the longer edits without publishing the host's script.
-        lengths = {7: 61, 11: 62, 22: 70, 28: 52, 29: 45, 33: 63, 39: 52, 41: 48}
+        lengths = [26,5,23,39,32,31,61,31,37,53,62,45,73,60,15,28,7,17,33,58,22,
+                   70,59,44,26,65,21,52,45,27,23,31,63,40,33,60,51,22,52,18,48]
+        self.assertEqual(len(cues), len(lengths))
         previous = 0.
-        for number, (start, end, _, text) in enumerate(cues, 1):
+        for number, (start, end, _) in enumerate(cues, 1):
             with self.subTest(line=number):
                 self.assertGreaterEqual(start, previous)
                 self.assertGreater(end, start)
-                self.assertLessEqual(max(len(text), lengths.get(number, 0)), 17*(end-start))
+                self.assertLessEqual(lengths[number-1], 17*(end-start))
             previous = end
         self.assertEqual(cues[16][:3], (60.79, 62.06, 'Baxter'))
         self.assertEqual(cues[32][2], 'Barnaby')
         self.assertGreaterEqual(cues[32][1]-cues[32][0], 4.)
         self.assertLessEqual(previous, 126.8)  # The fade back to camp begins here.
+
+    @staticmethod
+    def sample_script():
+        return ('# A private rehearsal.\n'+'\n'.join(
+            '29  1:32  Mayor Hale  | [pause]' if i==29 else f'{i:02d} | Cue {i}.'
+            for i in range(1,42))).encode('utf-8-sig')
+
+    def test_script_upgrade(self):
+        project, village = self.saved.parent/'Source', self.saved.parent/'Village'
+        project.mkdir()
+        village.mkdir()
+        source, script = project/'Homecoming.txt', village/'Homecoming.txt'
+        backup = village/'World/Homecoming.recovery'
+        old = self.sample_script()
+        new = old.replace(b'Cue 4.', b'Down the lane.').replace(b'[pause]', b'Another note.')
+        source.write_bytes(new)
+        script.write_bytes(old.replace(b'\n',b'\r\n'))
+        with patch.object(prepare_package,'RETIRED',prepare_package.fingerprint(old)):
+            prepare_package.install_script(village,project)
+            self.assertEqual(script.read_bytes(), new)
+            self.assertEqual(backup.read_bytes(), new)
+            script.unlink()
+            source.unlink()
+            prepare_package.install_script(village,project)
+            self.assertEqual(script.read_bytes(), new)
+            backup.unlink()
+            script.write_bytes(old)
+            with self.assertRaises(ValueError):
+                prepare_package.install_script(village,project)
+            self.assertEqual(script.read_bytes(), old)
+        source.write_bytes(new)
+        mine = new.replace(b'Cue 1.',b'More edits.')
+        script.write_bytes(mine)
+        prepare_package.install_script(village,project)
+        self.assertEqual(script.read_bytes(), mine)
+        self.assertEqual(source.read_bytes(), new)
+        self.assertEqual(backup.read_bytes(), mine)
+        for bad in (old[:120],old.replace(b'12 |', b'13 |'),old.replace(b'Cue 3.', b''),
+                    old.replace(b'Cue 9.',b'a'*113),old.replace(b'Cue 2.', b'A | B')):
+            with self.assertRaises(ValueError):
+                prepare_package.fingerprint(bad)
 
     def test_family_launcher(self):
         folder = self.saved.parent/'Windows'
@@ -61,7 +119,9 @@ class SessionTest(unittest.TestCase):
         binary.parent.mkdir(parents=True)
         binary.touch()
         (folder/'Village.exe').touch()
-        prepare_package.prepare(folder)
+        draft = self.saved.parent/'private.txt'
+        draft.write_bytes(self.sample_script())
+        prepare_package.prepare(folder, draft)
         script = project/'Homecoming.txt'
         lines = script.read_text(encoding='utf-8-sig').splitlines()
         labels = [line[:2] for line in lines if line and not line.startswith('#')]
@@ -70,7 +130,6 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(pause.split('|')[-1].strip(), '[pause]')
         self.assertIn('Mayor Hale', pause)
         self.assertIn('1:32', pause)
-        draft = self.saved.parent/'private.txt'
         edited = script.read_bytes().replace(b'[pause]', 'Keep the notes.\u2026'.encode('utf-8'))
         draft.write_bytes(edited)
         script.unlink()

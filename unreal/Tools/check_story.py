@@ -25,6 +25,11 @@ def village(plan):
     lots = {}
     require(plan['format']==1 and 0<=plan['door_clearance_cm']<=500, 'village format')
     require(0<plan['stockpile']['radius_cm']<=500 and len(plan['stockpile']['at_cm'])==3, 'stockpile')
+    post = plan['post']
+    require(0<post['solo_cm_s']<post['pair_cm_s'] and post['grip_cm']>0, 'post speeds')
+    require(plan['keep_clear_cm']>0 and plan['stake_spacing_cm']>0, 'home clearance')
+    require(plan['mayor']['walk_cm_s']>0 and 0<plan['mayor']['lean_degrees']<=45, 'mayor')
+    require(len({p['step'] for p in plan['lamps']})==len(plan['lamps'])==4, 'road posts')
     for row in plan['lots']:
         key = row['id']
         require(identifier(key) and key not in lots and row['name'], 'lot ID')
@@ -157,13 +162,16 @@ def negative_lots(data, lots):
 def check(folder=STORY):
     files = sorted(folder.glob('day-*.json'))
     require(files, 'no day files')
-    lots = village(json.loads((folder.parent/'village.json').read_bytes()))
+    plan = json.loads((folder.parent/'village.json').read_bytes())
+    lots = village(plan)
     print(f'PASS {len(lots)} lots, sizes, types and door placement')
     keys = set()
     for path in files:
         try:
             data = json.loads(path.read_bytes())
             kinds = validate(data,path.name,keys,lots)
+            if data['day']==1:
+                require(all(p['step'] in keys for p in plan['lamps']), 'missing road lantern')
             if data['day']==90:
                 require(data.get('test_only') and kinds==KINDS and len(data['missions'])==3, 'practice coverage')
                 negative(data)

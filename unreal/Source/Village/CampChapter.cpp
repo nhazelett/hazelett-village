@@ -85,10 +85,13 @@ bool FCampChapter::Begin(ACampState& State)
     if (Stage.Find(TEXT("Turnip"))>=0 && Model(TEXT("LedgerPen")))
         Pen=Add(TEXT("LedgerPen"));
     Book=Add(TEXT("TownBook"));
-    Add(TEXT("home_townsfolk_log"),{-945,-248,-3},25,1.31);
-    Add(TEXT("Picket"),{-632,-592,-1},177,.77);
-    Add(TEXT("garden_bed"),{-518,-47,-2},6,1.4);
-    Add(TEXT("VegRows"),{-518,-47,40},6,1.31);
+    if (!State.Story.Campaign())
+    {
+        Add(TEXT("home_townsfolk_log"),{-945,-248,-3},25,1.31);
+        Add(TEXT("Picket"),{-632,-592,-1},177,.77);
+        Add(TEXT("garden_bed"),{-518,-47,-2},6,1.4);
+        Add(TEXT("VegRows"),{-518,-47,40},6,1.31);
+    }
     Add(TEXT("burlap_sacks"),{-608,-331,0},-16,.94);
     Add(TEXT("BasketTop"),{-610,-330,49},21);
     auto Light=[&](FVector P,FLinearColor Hue,float Intensity,float Reach)
@@ -229,6 +232,7 @@ void FCampChapter::Show(ACampState& State,APlayerController& PC,double At,float 
         PC.SetIgnoreLookInput(true);
         PC.SetViewTarget(Camera);
         Props(true);
+        State.StoryScene.OpeningDays.HideCast(true);
         Watching=true;
     }
     // This is local to the viewing camera. Guests who skip keep playing together.
@@ -254,6 +258,7 @@ void FCampChapter::End(ACampState& State,APlayerController& PC)
     State.SetNight(0);
     Dialogue(State,-1.);
     State.Concert.ReturnToFire();
+    State.StoryScene.OpeningDays.HideCast(false);
     for (auto A:Hidden) if (A.IsValid()) PC.HiddenActors.Remove(A.Get());
     Hidden.Reset();
     PC.SetIgnoreMoveInput(false);

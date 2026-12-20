@@ -96,14 +96,25 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         if (FPackageName::DoesPackageExist(TEXT("/Game/Firelight/")+Speaker+TEXT("/")+Speaker))
             Model=Speaker;
     }
-    const FString Path=TEXT("/Game/Firelight/")+Model+TEXT("/")+Model;
-    if (!Take.Read(Name)) return false;
+    FString Path=TEXT("/Game/Firelight/")+Model+TEXT("/")+Model;
+    const FString Role=Name==TEXT("Barnaby")?TEXT("VillageHale"):
+        Name==TEXT("Bramble")?TEXT("VillageBramble"):Name;
+    const FString Wardrobe=TEXT("/Game/Firelight/Villagers/")+Role+TEXT("/")+Role;
+    if (Role.StartsWith(TEXT("Village")) && FPackageName::DoesPackageExist(Wardrobe))
+    {
+        Model=Role;
+        Path=Wardrobe;
+    }
+    if (!FPackageName::DoesPackageExist(Path)) return false;
+    const FString Track=Name.StartsWith(TEXT("Village"))?TEXT("VillageWalk1"):
+        Name==TEXT("Barnaby")?Model:Name;
+    if (!Take.Read(Track)) return false;
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
-    const bool Painted=Name==TEXT("Baxter") || Name==TEXT("Ox") || Name==TEXT("Wagon") || Name==TEXT("Barnaby");
+    const bool Painted=Name==TEXT("Baxter") || Name==TEXT("Ox") || Name==TEXT("Wagon") || Model==TEXT("Barnaby");
     auto* Mat=Painted ? CampScenery::Shader(Name==TEXT("Baxter")?TEXT("M_Friend"):
         Name==TEXT("Barnaby")?TEXT("M_Welcome"):TEXT("M_Pelt")) :
         LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
-    if (Name==TEXT("Barnaby"))
+    if (Model==TEXT("Barnaby"))
         if (auto* Speaking=CampScenery::Shader(TEXT("M_Speaker"))) Mat=Speaking;
     if (!Mesh || !Mesh->GetSkeleton() || !Mat) return false;
     if (Painted)
@@ -143,6 +154,8 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
             Voice->RegisterComponent();
         }
     }
+    if (Model.StartsWith(TEXT("Village")))
+        CAMP_LOG(Display,TEXT("VILLAGER %s motion=%s joints=%d"),*Model,*Track,Mesh->GetRefSkeleton().GetNum());
     CAMP_LOG(Display,TEXT("FIRELIGHT cast=%s joints=%d length=%.3f voice=%d"),*Name,
         Mesh->GetRefSkeleton().GetNum(),Take.Length(),int32(Voice!=nullptr));
     return true;
@@ -204,7 +217,24 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
 {
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
     Elapsed+=Dt;
-    const double Sample=Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
+    const bool Solo=Scene<0 && Owner.Story.WaitingForWagon();
+    Players[0].Body->SetVisibility(!Solo);
+    const auto Stamp=Owner.Story.Town.Flourish;
+    const double Since=Owner.StageTime()-Stamp;
+    const bool Turn=Solo && Stamp>=0 && Since>=0 && Since<1.22;
+    if (Scene<0)
+    {
+        if (Players[0].Voice) Players[0].Voice->SetVolumeMultiplier(Solo?0.f:1.f);
+        if (Players[1].Voice)
+        {
+            Players[1].Voice->SetVolumeMultiplier(Turn?1.f:Solo?.67f:1.f);
+            Players[1].Voice->SetPitchMultiplier(Turn?1.17f:1.f);
+        }
+        if (Turn!=bFlourish) Started=-1;
+        bFlourish=Turn;
+    }
+    else if (Players[1].Voice) Players[1].Voice->SetPitchMultiplier(1.f);
+    const double Sample=Turn?CampRules::FirstPhrase+Since*1.17:Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
     const bool Silent=Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));
     if (Silent)
     {
