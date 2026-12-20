@@ -33,6 +33,8 @@ In the Development package, `Try-Forge.cmd` has a separate save. It starts on Da
 
 Run `python -B Tools/test_forge.py 1 --render 1` in the illustrated Development setup, then run it with 4 and 8. Each run restarts in mid-hammer and after the first trio performance. Run `python -B Tools/test_forge_limits.py 4` and again with 8 to check two simultaneous claims for the last iron, the geode guarantee and both equipment gates. Recipes, drop odds, locations, the dry spell limit and the bellows time live in `World/forge.json`, `World/village.json` and `World/story/day-03.json`.
 
+For the private cook, keep the individual looping banjo, fiddle and bass parts at their original length. Use PCM and Force Inline for all three Sound Waves. Check a recording of the game mixer on both fresh starts and saved starts. Identical song clocks can still give an audible delay if one compressed part finishes loading late.
+
 ## Practice story
 
 Use **Try-Story.cmd** in a Windows Development package. It reopens its own practice save. Walk to the gold flag near Bramble. Close and run it again to confirm that the conversation is next. **F** works on the marked task, **E** gathers, **1–4** choose, and holding **F** helps on shared work. Follow the crescent to finish the day. Rest with **F** at the blanket. Everyone who is playing must be in bed. The next morning leaves you free to explore if there is no following page.

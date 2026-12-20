@@ -75,6 +75,6 @@ struct FForgeScene
     TArray<UStaticMeshComponent*> Smoke, Sparks;
     TMap<FString,TArray<UStaticMeshComponent*>> Veins;
     bool Ready=false, Playing=false;
-    double Last=-1, LastRing=-1;
+    double LastRing=-1;
     void Show(ACampState& State);
 };

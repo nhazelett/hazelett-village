@@ -145,17 +145,10 @@ void FForgeScene::Show(ACampState& State)
         Tobin.Locate(Rules.Stage,Rules.Facing);
         Trio.Apply(*Tobin.Body,Song);
         Bass->SetWorldTransform(Trio.At(Trio.Find(TEXT("Instrument")),Song)*Tobin.Body->GetComponentTransform());
-        if (Tobin.Voice && (!Playing || Song<Last || Song-Last>1.))
-        {
-            Tobin.Voice->SetVolumeMultiplier(.4f);
-            Tobin.Voice->Play(float(Song));
-        }
-        Last=Song;
         Playing=true;
     }
     else
     {
-        if (Playing && Tobin.Voice) Tobin.Voice->Stop();
         Playing=false;
         const auto P=Plot.Local(Rules.Smith.X,Rules.Smith.Y,Rules.Smith.Z);
         Tobin.Locate(P,Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0));

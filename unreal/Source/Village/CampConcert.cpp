@@ -236,6 +236,10 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     else if (Players[1].Voice) Players[1].Voice->SetPitchMultiplier(1.f);
     const double Sample=Turn?CampRules::FirstPhrase+Since*1.17:Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
     const bool Silent=Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));
+    auto& Smith=Owner.StoryScene.Smithy;
+    auto* Bass=Smith.Tobin.Voice;
+    const bool Trio=Smith.Playing && Scene<0 && !Silent;
+    if (Bass && !Trio && Bass->IsPlaying()) Bass->Stop();
     if (Silent)
     {
         if (Started>=0)
@@ -247,7 +251,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
         || FParse::Param(FCommandLine::Get(),TEXT("NonRealtimeAudio"));
     const double Now=Offline ? Owner.GetWorld()->GetTimeSeconds() : FPlatformTime::Seconds();
     const double Drift=Started<0 ? 0. : FMath::UnwindDegrees((Sample-SoundAt-Now+Started)*360./CampRules::SongLength);
-    // Seek the pair together on a late join or a clock correction. Continuous
+    // Seek every voice together on a late join or a clock correction. Continuous
     // playback and the animation both wrap at the original PCM sample count.
     const bool Seek=Started<0 || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
     for (auto& Player:Players)
@@ -261,6 +265,11 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
             Player.Voice->SetVolumeMultiplier(Gain);
         }
         if (Seek && Player.Voice) Player.Voice->Play(float(Sample));
+    }
+    if (Trio && Bass && (Seek || !Bass->IsPlaying()))
+    {
+        Bass->SetVolumeMultiplier(.4f);
+        Bass->Play(float(Sample));
     }
     if (Seek)
     {
