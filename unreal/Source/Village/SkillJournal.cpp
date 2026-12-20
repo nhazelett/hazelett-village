@@ -104,5 +104,17 @@ void ACampHUD::DrawSkills(const ACamper& Camper)
     Box(26,501,850,1,Gold*.45f);
     Label(TEXT("K   Browse unlocks"),28,515,1.07f,Ivory);
     Label(TEXT("B   Preview a fence"),303,515,1.07f,Ivory);
+    if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->Story.HasForge())
+    {
+        const auto& Bag=State->Story.Forge.Bag(Camper.Slot);
+        Label(FString::Printf(TEXT("Geodes    %d"),Bag.Geodes),493,515,1.07f,Ivory);
+        float X=28;
+        for (const auto& T:Bag.Tools)
+        {
+            const FString What=T.Id==TEXT("iron_axe")?TEXT("Axe"):TEXT("Pick");
+            Label(What+TEXT("    ")+T.Quality+TEXT("    /    ")+T.Maker,X,480,1.f,Gold,402);
+            X+=442;
+        }
+    }
     Label(TEXT("J   /   Esc     Close journal"),680,515,1.07f,Gold,195);
 }

@@ -72,7 +72,7 @@ int32 FVillageSkills::Yield(bool Tree,int32 Base)
     return Base+Whole;
 }
 
-FString FVillageSkills::Waiting(const FVector& Here) const
+FString FVillageSkills::Waiting(const FVector& Here,const FFamilyStory& Story) const
 {
     const auto& Book=FSkillBook::Get();
     for (const auto& Key:Pending)
@@ -80,8 +80,15 @@ FString FVillageSkills::Waiting(const FVector& Here) const
         const FSkillDefinition* Skill=nullptr;
         if (!Book.Unlock(Key,Skill)) continue;
         const auto* Teacher=Book.Workshop.Teachers.Find(Skill->Owner);
-        if (Teacher && Teacher->At && FVector::Dist2D(Teacher->At.GetValue(),Here)<=Book.Workshop.Talk)
-            return Skill->Owner;
+        if (!Teacher) continue;
+        auto At=Teacher->At;
+        if (Skill->Owner==TEXT("tobin") && Story.HasForge())
+        {
+            const auto& Rules=FForgeRules::Get();
+            const auto& D=Rules.Smith;
+            At=Story.Phase==FFamilyStory::Night ? Rules.Stage : Story.Sites.Find(TEXT("forge"))->Plot().Local(D.X,D.Y,D.Z);
+        }
+        if (At && FVector::Dist2D(At.GetValue(),Here)<=Book.Workshop.Talk) return Skill->Owner;
     }
     return {};
 }
@@ -101,7 +108,7 @@ void ACampMode::MentionUnlock(ACamper& Player)
 {
     if (!bReady || !Player.GetController() || Slots.FindRef(Player.GetController())!=Player.Slot) return;
     const auto& Book=FSkillBook::Get();
-    const auto Speaker=Player.Skills.Waiting(Player.GetActorLocation());
+    const auto Speaker=Player.Skills.Waiting(Player.GetActorLocation(),Story);
     if (Speaker.IsEmpty()) return;
     const auto& Teacher=Book.Workshop.Teachers[Speaker];
     for (int32 I=0;I<Player.Skills.Pending.Num();++I)

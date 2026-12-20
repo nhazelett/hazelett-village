@@ -82,6 +82,7 @@ void FHarvestState::Update(const FClearing& Field)
     if (Wear.IsEmpty()) Map=Field.LayoutId();
     Wood=Field.Wood;
     Stone=Field.Stone;
+    Iron=Field.Iron;
     Wear.SetNumUninitialized(Field.Sites.Num());
     for (int32 I=0;I<Wear.Num();++I)
     {
@@ -97,6 +98,7 @@ bool FHarvestState::Apply(FClearing& Field) const
         if ((Wear[I]&7)>Field.Sites[I].Strength()) return false;
     Field.Wood=Wood;
     Field.Stone=Stone;
+    Field.Iron=Iron;
     for (int32 I=0;I<Wear.Num();++I)
     {
         Field.Sites[I].Damage=int32(Wear[I]&7)-1;
@@ -254,6 +256,7 @@ bool FGatherStore::Restore(const Json& Doc)
     if (!Doc || !Doc->TryGetNumberField(TEXT("play_seconds"),T) || !(T>=0 && T<1.e12) ||
         !Doc->TryGetObjectField(TEXT("stockpile"),Pile) || !Whole(*Pile,TEXT("wood"),Next.Wood) ||
         !Whole(*Pile,TEXT("stone"),Next.Stone) || !Doc->TryGetObjectField(TEXT("sites"),Sites)) return false;
+    if ((*Pile)->HasField(TEXT("iron")) && !Whole(*Pile,TEXT("iron"),Next.Iron)) return false;
     for (const auto& Pair:(*Sites)->Values)
     {
         FString Id(Pair.Key.ToView()),Kind;
@@ -318,6 +321,7 @@ Json FGatherStore::Snapshot(double Now) const
     Pile->SetNumberField(TEXT("wood"),Layout.Wood);
     Pile->SetNumberField(TEXT("stone"),Layout.Stone);
     Doc->SetObjectField(TEXT("stockpile"),Pile);
+    if (Layout.Iron) Pile->SetNumberField(TEXT("iron"),Layout.Iron);
     for (const auto& Item:Dormant) Sites->SetObjectField(Item.Key,Item.Value);
     for (auto& S:Layout.Sites) if (S.Damage) Sites->SetObjectField(S.Id,Record(S));
     Doc->SetObjectField(TEXT("sites"),Sites);
@@ -335,7 +339,8 @@ void ACampMode::Gather(ACamper* Player,const FString& Id)
     const auto& S=Store.Layout.Sites[Index];
     const int32 ActorId=Player->Slot;
     if (!S.InReach(Player->GetActorLocation()) || Clock()<ReadyAt.FindRef(ActorId)) return;
-    const FString LockedOut=Player->Skills.Gate(S.Requirement);
+    FString LockedOut=Player->Skills.Gate(S.Requirement);
+    if (LockedOut.IsEmpty()) LockedOut=Story.ToolGate(S.Id,ActorId);
     if (!LockedOut.IsEmpty()) { Player->ClientNote(LockedOut); return; }
     if ((S.Wood()?Store.Layout.Wood:Store.Layout.Stone)>MAX_int32-S.Strength()*FSkillBook::Get().Workshop.Ceiling) return;
     ReadyAt.Add(ActorId,Clock()+(S.Loose()?.15:CampRules::SwingCooldown));
@@ -371,7 +376,8 @@ void ACampMode::Change(int32 Index,ACamper* Player)
         D->SetArrayField(TEXT("actor_pos"),Position(Player->GetActorLocation()));
         if (!S.Loose())
         {
-            D->SetStringField(TEXT("tool"),S.Tree()?TEXT("stone_axe"):TEXT("stone_pick"));
+            const FString Id=S.Tree()?TEXT("iron_axe"):TEXT("iron_pick");
+            D->SetStringField(TEXT("tool"),Story.Forge.Bag(Slot).Tool(Id)?Id:(S.Tree()?TEXT("stone_axe"):TEXT("stone_pick")));
             D->SetNumberField(TEXT("strength"),S.Strength());
         }
         if (S.Tree())
@@ -403,11 +409,14 @@ void ACampMode::Change(int32 Index,ACamper* Player)
         S.Deadline=0;
         D->SetStringField(TEXT("kind"),S.Kind);
     }
+    if (Player && S.Rock() && S.Damage<0 && Story.HasForge() && FForgeRules::Get().Outcrop.Contains(S.Id))
+        S.Deadline=Now+FForgeRules::Get().Regrow;
     D->SetObjectField(TEXT("site"),Store.Record(S));
     Event(Verb,Slot,TEXT(""),&S,D);
     if (Player && S.Damage<0 && !S.Loose())
     {
         CountHarvest(*Player,S.Tree());
+        if (S.Rock() && Story.Campaign()) Mine(*Player,S);
         AwardSkill(*Player,Verb);
         StoryCredit(*Player,TEXT("gather"),S.Tree()?TEXT("wood"):TEXT("stone"),int32(D->GetNumberField(TEXT("amount"))));
     }

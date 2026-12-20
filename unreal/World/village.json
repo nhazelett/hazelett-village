@@ -19,6 +19,7 @@
     {"id":"cabin", "name":"Cabin", "kind":"house", "at_cm":[-1050,-190,0], "facing":0, "footprint_cm":[380,410], "bundle":2},
     {"id":"old_shed", "name":"Old shed", "kind":"ruin", "at_cm":[-980,366,0], "facing":0, "footprint_cm":[345,364], "bundle":1, "repair_units":4},
     {"id":"band_house", "name":"Band House", "kind":"house", "at_cm":[-939,892,0], "facing":-42, "footprint_cm":[391,425], "bundle":2},
-    {"id":"cottage", "name":"Mayor's cottage", "kind":"house", "at_cm":[640,549,0], "facing":-143, "footprint_cm":[319,347], "bundle":2}
+    {"id":"cottage", "name":"Mayor's cottage", "kind":"house", "at_cm":[640,549,0], "facing":-143, "footprint_cm":[319,347], "bundle":2},
+    {"id":"forge", "name":"Forge", "kind":"ruin", "at_cm":[0,-1350,0], "facing":90, "footprint_cm":[420,460], "bundle":10, "repair_units":40}
   ]
 }

@@ -52,6 +52,17 @@ Readers should tolerate additional detail fields and skip unfamiliar verbs. A ch
 | `record_set` | Last worker on a tree or rock, targeting `trees_felled` or `rocks_mined` | New `personal` count and `family_total`. Boolean `family_best` is true only when this camper raised the family best. |
 | `skill_level_up` | Camper who earned the level and stable skill ID | `level` is the new level. One event per level crossed, at the camper's position in the current area. Rejoining and reloading never replay it. Ordinary XP gains have no event. |
 
+## Mining and the forge (v1)
+
+| Verb | Target | Details |
+| --- | --- | --- |
+| `iron_mined` | Outcrop rock ID | Extra iron `amount` and shared `total`. The ordinary rock event still records stone. |
+| `geode_found` | Rock ID | The finder's new personal count in `geodes`. |
+| `soot_petted` | Current step or village | The stone where Soot sat when the camper reached him. |
+| `recipe_selected`, `hammer_started` | Head recipe ID | The maker's `work_ms` and the current `iron` stock. |
+| `hammer_paused` | Forge | Personal step and phase at release or departure. |
+| `tool_forged` | Head recipe ID | `maker`, `quality`, `work_ms`, `spent` and remaining `iron`. Once per head. |
+
 ## First evening
 
 | Verb | Target | Details |

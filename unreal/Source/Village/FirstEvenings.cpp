@@ -119,7 +119,7 @@ void FVillageScene::Show(ACampState& State)
             }
             auto CartPose=Stage.At(Stage.Find(TEXT("Cart")),CampOpening::Dawn);
             auto OxPose=Stage.At(Stage.Find(TEXT("Ox")),CampOpening::Dawn);
-            if (Town.Porch)
+            if (Town.Porch || Story.Day>=3)
             {
                 OxPose.AddToTranslation(Plan.Wagon-CartPose.GetLocation());
                 CartPose.SetTranslation(Plan.Wagon);

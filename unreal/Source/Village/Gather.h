@@ -53,6 +53,7 @@ struct FClearing
     UPROPERTY() TArray<int32> Sectors;
     UPROPERTY() int32 Wood=0;
     UPROPERTY() int32 Stone=0;
+    UPROPERTY() int32 Iron=0;
     int32 Find(const FString& Id) const
     {
         return Sites.IndexOfByPredicate([&](const FGatherSite& S){return S.Id==Id;});
@@ -77,6 +78,7 @@ struct FHarvestState
     UPROPERTY() TArray<uint8> Wear;
     UPROPERTY() int32 Wood=0;
     UPROPERTY() int32 Stone=0;
+    UPROPERTY() int32 Iron=0;
     void Update(const FClearing& Field);
     bool Apply(FClearing& Field) const;
 };

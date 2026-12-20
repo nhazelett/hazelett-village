@@ -184,7 +184,14 @@ void ACamper::StoryInput(int32 Choice,bool Press)
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State || !State->Story.Day || (Press && (FitView || bJournal || bFence || Crossing() || InOpening()))) return;
     const auto* Mark=State->Story.Focus(Slot);
-    ServerStory(Mark?Mark->Key:TEXT("bed"),Choice,Press);
+    const auto* Forge=FStoryBook::Get().Task(TEXT("tool_heads"));
+    const auto& S=State->Story;
+    // New arrivals can still use the forge after the family has moved on.
+    if (Press && Forge && S.HasForge() && S.Done(*Forge->Key) && Forge->Place.Near(GetActorLocation()) &&
+        (!Mark || !FStoryBook::Get().Task(Mark->Key)->Place.Near(GetActorLocation())) &&
+        S.Forge.Bag(Slot).Tools.Num()<FForgeRules::Get().Recipes.Num())
+        ServerStory(Forge->Key,Choice,true);
+    else ServerStory(Mark?Mark->Key:TEXT("bed"),Choice,Press);
 }
 
 void ACamper::ServerStory_Implementation(const FString& Step,int32 Choice,bool Press)
@@ -195,6 +202,12 @@ void ACamper::ServerStory_Implementation(const FString& Step,int32 Choice,bool P
 
 void ACampMode::StoryRelease(int32 Seat)
 {
+    if (Story.Forge.Bag(Seat).Holding)
+    {
+        Story.Forge.Open(Seat).Holding=false;
+        StoryEvent(TEXT("hammer_paused"),Seat,TEXT("forge"),FStoryBook::Get().Task(TEXT("tool_heads")));
+        StorySync(TEXT("hammer"));
+    }
     if (!(Story.Hands & Bit(Seat))) return;
     Story.Hands&=~Bit(Seat);
     const auto* Mark=Story.Current();
@@ -221,6 +234,12 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const auto* Page=Story.Page();
     if (!Page || !CanWork(Player) || !(Story.Present & Bit(Seat))) return;
     const auto* Mark=Story.Focus(Seat);
+    if (Key==TEXT("tool_heads"))
+    {
+        if (!Player.bInWood && Story.HasForge() && ((Mark && Mark->Key==Key) || Story.Done(TEXT("tool_heads"))))
+            SmithInput(Player,Choice);
+        return;
+    }
     if (!Mark && Story.Phase==FFamilyStory::Night && Key==TEXT("bed") && Choice==0)
     {
         if (!Page->Bed.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Come closer to the blanket.")); return; }
@@ -315,6 +334,11 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
         auto* Player=Cast<ACamper>(Pair.Key->GetPawn());
         if (!Player || !Player->Slot) continue;
         const int32 Seat=Player->Slot;
+        if (Story.Forge.Bag(Seat).Holding)
+        {
+            if (CanWork(*Player) && !Player->bInWood) SmithTick(*Player);
+            else StoryRelease(Seat);
+        }
         const auto* Mark=Story.Focus(Seat);
         const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
         const bool Near=Step && Mark->Owed(Seat) && Step->Place.Near(Player->GetActorLocation()) && CanWork(*Player);

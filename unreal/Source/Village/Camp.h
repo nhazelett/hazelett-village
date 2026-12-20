@@ -394,6 +394,11 @@ private:
     void LotEvent(const FLotState& Lot,const TCHAR* Verb,int32 Seat=0,int32 Amount=0,const FString& What={});
     void Haul(ACamper& Player,const FStoryMark& Mark,const FStoryTask& Step);
     void StoryRelease(int32 Seat);
+    void Mine(ACamper& Player,FGatherSite& Site);
+    void SmithInput(ACamper& Player,int32 Choice);
+    void SmithTick(ACamper& Player);
+    void SmithEvent(const TCHAR* Verb,ACamper& Player);
+    double SmithTime[8]={};
     void VillageTick(float Dt);
     void TakePost(ACamper& Player,const FStoryTask& Step,int32 Choice);
     bool Claim(ACamper& Player);

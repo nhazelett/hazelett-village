@@ -112,6 +112,20 @@ void ACamper::TrailProof(float Dt)
                     Town.Inspected,Town.Front,Town.Back,Town.Porch,Town.Crooked,GetCharacterMovement()->MaxWalkSpeed,
                     State->Opening.At(State->StageTime()),Flags.IsEmpty()?TEXT("-"):*Flags,*Homes);
             }
+            if (Op==TEXT("pet")) ServerPet();
+            if (Op==TEXT("forge"))
+            {
+                const auto& Forge=State->Story.Forge;
+                FString Gear;
+                for (const auto& B:Forge.Bags)
+                {
+                    Gear+=FString::Printf(TEXT(" %d,%d,%d,%d"),B.Geodes,B.Choice,B.Work,int(B.Holding));
+                    for (const auto& T:B.Tools)
+                        Gear+=TEXT(",")+T.Id+TEXT("/")+T.Maker.Replace(TEXT(" "),TEXT("_"))+TEXT("/")+T.Quality;
+                }
+                UE_LOG(LogTemp,Display,TEXT("FORGE_SAMPLE %d %d %d %d %d%s"),Slot,TrailCommand,State->Field.Iron,
+                    int(Forge.Purr>=0),int(State->StoryScene.Smithy.Playing),*Gear);
+            }
             if (Op==TEXT("lots"))
             {
                 const auto& Sites=State->Story.Sites;

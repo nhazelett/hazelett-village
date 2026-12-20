@@ -233,6 +233,11 @@ void FCampChapter::Show(ACampState& State,APlayerController& PC,double At,float 
         PC.SetViewTarget(Camera);
         Props(true);
         State.StoryScene.OpeningDays.HideCast(true);
+        auto& Smithy=State.StoryScene.Smithy;
+        if (Smithy.Tobin.Body) Smithy.Tobin.Body->SetVisibility(false);
+        if (Smithy.Bass) Smithy.Bass->SetVisibility(false);
+        if (Smithy.Tobin.Voice) Smithy.Tobin.Voice->Stop();
+        Smithy.Playing=false;
         Watching=true;
     }
     // This is local to the viewing camera. Guests who skip keep playing together.
@@ -259,6 +264,7 @@ void FCampChapter::End(ACampState& State,APlayerController& PC)
     Dialogue(State,-1.);
     State.Concert.ReturnToFire();
     State.StoryScene.OpeningDays.HideCast(false);
+    if (auto* Smith=State.StoryScene.Smithy.Tobin.Body) Smith->SetVisibility(true);
     for (auto A:Hidden) if (A.IsValid()) PC.HiddenActors.Remove(A.Get());
     Hidden.Reset();
     PC.SetIgnoreMoveInput(false);

@@ -62,7 +62,7 @@ struct FVillageSkills
     double WoodCarry=0, StoneCarry=0;
     FString Gate(const FString& Key) const;
     int32 Yield(bool Tree,int32 Base);
-    FString Waiting(const FVector& Here) const;
+    FString Waiting(const FVector& Here,const struct FFamilyStory& Story) const;
     bool Restore(const TSharedPtr<FJsonObject>& Player);
     void Write(const TSharedPtr<FJsonObject>& Player) const;
     int64 Total() const;
