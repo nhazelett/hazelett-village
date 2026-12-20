@@ -95,25 +95,26 @@ int GetTarget(const ACampState& State,const ACamper& Camper,bool Cycle,double Ra
 
 void ACamper::AttackPress()
 {
-    if (bInWood) BladeInput(BladeRules::Press);
+    if (HasBowOut()) SendHunt(HuntAction::Fire);
+    else if (WithBlade()) BladeInput(BladeRules::Press);
     else GatherPress();
 }
-void ACamper::AttackRelease() { if (bInWood) BladeInput(BladeRules::Release); }
-void ACamper::RaiseShield() { if (bInWood) BladeInput(BladeRules::Raise); }
-void ACamper::LowerShield() { if (bInWood) BladeInput(BladeRules::Lower); }
+void ACamper::AttackRelease() { if (WithBlade()) BladeInput(BladeRules::Release); }
+void ACamper::RaiseShield() { if (WithBlade()) BladeInput(BladeRules::Raise); }
+void ACamper::LowerShield() { if (WithBlade()) BladeInput(BladeRules::Lower); }
 void ACamper::ReleaseHelp() { if (bInWood) BladeInput(BladeRules::StopHelp); }
 void ACamper::ReleaseRise() { if (bInWood) BladeInput(BladeRules::CancelUp); }
 
 void ACamper::CancelBladeInput()
 {
     ShiftAt=-1;
-    if (bInWood) BladeInput(BladeRules::Cancel);
+    if (WithBlade()) BladeInput(BladeRules::Cancel);
 }
 
 void ACamper::BladeInput(uint8 Button)
 {
     const auto* PC=Cast<APlayerController>(GetController());
-    if (!bInWood || !PC || PC->bShowMouseCursor || Crossing() || FitView || InOpening()) return;
+    if ((!WithBlade() && !Blade.Down()) || bJournal || !PC || PC->bShowMouseCursor || Crossing() || FitView || InOpening()) return;
     const FVector Direction=GetLastMovementInputVector();
     const float Heading=Button==BladeRules::Roll && !Direction.IsNearlyZero() ?
         Direction.Rotation().Yaw : MoveHeading();
@@ -178,7 +179,14 @@ void ACamper::AimAtTarget(float Dt)
             CAMP_LOG(Warning,TEXT("Could not save sword camera choice for player %d."),CameraSeat);
     }
     double Near=2200.;
-    if (bInWood && !Crossing())
+    const bool AimBow=HasBowOut();
+    const auto& Story=State->Story;
+    const bool Watching=Story.HasHunt() && !AimBow && !bInWood && Story.Done(TEXT("feather_map")) && !Story.Done(TEXT("watch_hare"));
+    StudyFrame=FMath::FInterpTo(StudyFrame,Watching?1.f:0.f,Dt,5.f);
+    if (StudyFrame<.001f) StudyFrame=0;
+    BowFrame=FMath::FInterpTo(BowFrame,AimBow?1.f:0.f,Dt,13.f);
+    if (BowFrame<.001f) BowFrame=0;
+    if (bInWood && !Crossing() && !AimBow)
         for (const auto& T:State->Pack)
             if (T.Life) Near=FMath::Min(Near,FVector::Dist2D(T.Point,GetActorLocation()));
     const float Frame=float(1.-FMath::SmoothStep(500.,1150.,Near));
@@ -193,19 +201,24 @@ void ACamper::AimAtTarget(float Dt)
         Blade.Action==BladeRules::Leap?FMath::SmoothStep(.093,.35,T)*(1.-FMath::SmoothStep(.73,1.095,T)):0.;
     if (auto* Arm=FindComponentByClass<USpringArmComponent>())
     {
-        Arm->TargetArmLength=435+95*BattleFraming+Hit.Distance+64*Rise;
-        Arm->SocketOffset.Y=82*BattleFraming+Hit.Side;
-        const double High=bInWood?52.:68.;
+        Arm->TargetArmLength=435+95*BattleFraming+Hit.Distance+64*Rise-146*BowFrame;
+        Arm->SocketOffset.Y=82*BattleFraming+Hit.Side+FHuntRules::Get().Shoulder*BowFrame+124*StudyFrame;
+        const double High=bInWood?52.+16.*BowFrame:68.;
         Arm->TargetOffset.Z=FMath::Lerp(High,32.,double(BattleFraming))+Hit.Up+42*Rise;
     }
     if (auto* Camera=FindComponentByClass<UCameraComponent>())
-        Camera->SetFieldOfView(float(74.+Hit.Lens));
+        Camera->SetFieldOfView(float(74.+Hit.Lens-15.*BowFrame));
 #if !UE_BUILD_SHIPPING
     if (FParse::Param(FCommandLine::Get(),TEXT("BladeWeight")))
         UE_LOG(LogTemp,Display,TEXT("SWORD_LOCAL %d %.3f %.3f %.3f %.3f"),
             Slot,Hit.Distance,Hit.Side,Hit.Up,Hit.Lens);
 #endif
-    if (!bInWood || Crossing() || Blade.Down()) return;
+    if (AimBow && !Crossing() && !Blade.Down())
+    {
+        SetActorRotation(FRotator(0,PC->GetControlRotation().Yaw,0));
+        return;
+    }
+    if (!WithBlade() || Crossing() || Blade.Down()) return;
     if (Blade.Attacking() || Blade.Action==BladeRules::Dodge || Blade.Focus)
         SetActorRotation(FRotator(0,Blade.Facing,0));
     if (PC->WasInputKeyJustPressed(EKeys::Tab)) BladeInput(BladeRules::Next);
@@ -268,7 +281,12 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
         return;
     }
     if (!GetCharacterMovement()->IsMovingOnGround()) return;
-    const auto Action=Select(C.Previous,Now-C.ChainEnd,Held,Sprint,Now<=Blade.CounterUntil?Blade.Response:0);
+    auto Action=Select(C.Previous,Now-C.ChainEnd,Held,Sprint,Now<=Blade.CounterUntil?Blade.Response:0);
+    if (State.Story.Campaign())
+    {
+        if (Action==Light4 && !Skills.Gate(TEXT("fourth_cut")).IsEmpty()) Action=Light1;
+        if (Action==Leap && !Skills.Gate(TEXT("leap")).IsEmpty()) Action=Heavy;
+    }
     const auto& Cut=Moves[Action];
     if (!Spend(Now,Cut.Cost)) return;
     Blade.Action=Action;
@@ -290,7 +308,17 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     const FVector P=GetActorLocation();
     const int Index=GetTarget(State,*this,false,Blade.Focus?1950.:Cut.Range+Cut.Step,true)-1;
     FString Target=TEXT("whisperwood");
-    if (State.Pack.IsValidIndex(Index))
+    if (!bInWood)
+    {
+        const FVector To=FHuntRules::Post()-P;
+        Target=TEXT("post");
+        if (FMath::Abs(FMath::UnwindDegrees(To.Rotation().Yaw-Blade.Facing))<48.)
+        {
+            Blade.Facing=To.Rotation().Yaw;
+            Distance=FMath::Clamp(To.Size2D()-148.,0.,Distance);
+        }
+    }
+    else if (State.Pack.IsValidIndex(Index))
     {
         const auto& T=State.Pack[Index];
         const FVector To=T.Point-P;
@@ -365,7 +393,8 @@ void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
     auto* Host=GetWorld()->GetAuthGameMode<ACampMode>();
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (!Host || !State || !GetController() || GetController()->GetPawn()!=this || !Slot ||
-        !bInWood || Crossing() || InOpening() || !FMath::IsFinite(Yaw) ||
+        (!WithBlade() && !(bInWood && Blade.Down())) || Crossing() || InOpening() || !FMath::IsFinite(Yaw) ||
+        (!bInWood && Button>Roll && Button!=Cancel) ||
         Button<Press || Button>Cancel) return;
     const double Now=State->StageTime();
     const FVector P=GetActorLocation();
@@ -479,8 +508,15 @@ void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
 void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
 {
     using namespace BladeRules;
-    if (!bInWood || Crossing()) return;
+    if (Crossing()) return;
     auto& C=BladeClock;
+    if (!WithBlade() && !Blade.Down())
+    {
+        if (Blade.Action!=Ready || C.Pressed>=0 || C.HoldingGuard) LeaveFight();
+        if (Blade.Energy<Strength && Now>C.Regen)
+            Blade.Energy=FMath::Min(float(Strength),Blade.Energy+Dt*float(Refill));
+        return;
+    }
     if (Blade.Down())
     {
         if (GetCharacterMovement()->MovementMode!=MOVE_None) GetCharacterMovement()->DisableMovement();
@@ -524,7 +560,12 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
     {
         const auto& Cut=Moves[Blade.Action];
         for (double Beat=Cut.Contact(C.Beat);Beat>=0 && Now-Blade.Start>=Beat;Beat=Cut.Contact(++C.Beat))
-            State.Thorns.Swing(State,Host,*this,Now);
+        {
+            if (Blade.Action==Leap && C.Beat && State.Story.Campaign() && !Skills.Gate(TEXT("flourish")).IsEmpty())
+                continue;
+            if (bInWood) State.Thorns.Swing(State,Host,*this,Now);
+            else Host.PostHit(*this,Now);
+        }
     }
     if (C.Defense && Blade.Attacking() && Now>=Blade.Start+Defense(Blade.Action))
     {

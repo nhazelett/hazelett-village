@@ -226,13 +226,17 @@ struct FClearingView
         const FVector Eye=Orbit ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
         const FVector Line=Orbit ? Pawn->GetActorLocation()-Eye : FVector::ZeroVector;
         const double Length=Line.SizeSquared2D();
+        // During the shoulder shot at Wren's trail the lantern can sit
+        // between the player and the guide even when the post clears the pawn.
+        const bool TrailLesson=Orbit && State.Story.HasHunt() && !Pawn->bInWood &&
+            FVector::DistSquared2D(Pawn->GetActorLocation(),FHuntRules::Wren())<FMath::Square(680.);
         for (auto* Lamp : State.Lanterns)
         {
             if (!Lamp) continue;
             const FVector To=Lamp->GetComponentLocation()-Eye;
             const double T=Length>1. ? (To.X*Line.X+To.Y*Line.Y)/Length : -1.;
             const FVector Gap=To-Line*FMath::Max(0.,T);
-            const double Clearance=Lamp->bHiddenInGame ? 78. : 58.;
+            const double Clearance=(Lamp->bHiddenInGame ? 78. : 58.)+(TrailLesson?91.:0.);
             const bool Hide=T>-.13 && T<.94 && Gap.SizeSquared2D()<Clearance*Clearance && -Gap.Z<286.;
             if (Hide!=bool(Lamp->bHiddenInGame)) Lamp->SetHiddenInGame(Hide);
         }

@@ -35,6 +35,7 @@ void ACampMode::StartStory()
     {
         Story=FFamilyStory();
         Story.Day=Jump;
+        if (Jump>=4 && Story.Campaign()) Story.Sites.Lots.Add(FStoryBook::Get().PreviewForge());
         StoryEvent(TEXT("story_phase"),0,Story.PhaseName());
         Save(TEXT("jump"));
     }
@@ -49,6 +50,11 @@ void ACampMode::StorySeats()
     for (const auto& Pair:Slots)
         if (IsValid(Pair.Key->GetPawn())) Story.Present|=Bit(Pair.Value);
     if (Story.Current()) Story.Steps.Last().Roster|=Story.Present;
+    // A brand new guest still needs their own weapons and rune.
+    if (Story.Day>=4 && Story.Campaign())
+        for (auto& Step:Story.Steps)
+            if (Step.Closed && Step.Counts.Num()>1 && FStoryBook::Get().Task(Step.Key)->Day==4)
+                Step.Roster|=Story.Present;
     if (Story.Present && (Before & ~Story.Present) && !IsEngineExitRequested())
     {
         if (Story.Current() && !Story.Current()->Remaining(Story.Present)) StoryAdvance(0);
@@ -79,6 +85,11 @@ void ACampMode::StoryEvent(const FString& Verb,int32 Seat,const FString& Target,
     if (Step)
     {
         Site.Point=Step->Place.Point;
+        if (Site.Point.X>TrailRules::Offset*.5)
+        {
+            Site.Point.X-=TrailRules::Offset;
+            Data->SetStringField(TEXT("area"),TEXT("whisperwood"));
+        }
         Data->SetStringField(TEXT("mission"),Step->Mission);
         Data->SetStringField(TEXT("step"),Step->Key);
         Data->SetStringField(TEXT("type"),Step->Kind);
@@ -104,6 +115,7 @@ void ACampMode::ChangePhase(uint8 Phase)
     Story.Phase=Phase;
     StoryTime=0;
     if (Phase==FFamilyStory::Dusk && Story.Day==1) StoryMovie(false);
+    if (Phase==FFamilyStory::Dusk && Story.Day==4) Story.Hunt.OutTheDoor=Story.Hunt.Now;
     if (Phase==FFamilyStory::Morning && Story.Day==2 && !Story.Finished) StoryMovie(true);
     StoryEvent(TEXT("story_phase"),0,Story.PhaseName());
 }
@@ -264,6 +276,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const FString& Kind=Step->Kind;
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
+    if (Key==TEXT("spin_post") || Key==TEXT("leave_glade")) return;
     if (Key==TEXT("band_post")) { TakePost(Player,*Step,Choice); return; }
     if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
     if (Step->Haul()) { Haul(Player,*Mark,*Step); return; }
@@ -280,6 +293,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
         }
         return;
     }
+    if (Step->Day==4 && !HunterGift(Player,*Step)) return;
     int32 Units=1;
     if (Kind==TEXT("deliver"))
     {
@@ -304,6 +318,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     using S=FFamilyStory;
     StoryTime+=Dt;
     if (Story.Campaign()) VillageTick(Dt);
+    if (Story.Campaign() && Story.Day>=4) HuntTick(State,Dt);
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);
@@ -311,7 +326,8 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
         StoryBegin(Page->Steps[0]);
         StorySync(TEXT("morning"));
     }
-    if (Story.Phase==S::Dusk && StoryTime>=Page->Fade)
+    const double Sunset=Story.Day==4?FHuntRules::Get().Procession:Page->Fade;
+    if (Story.Phase==S::Dusk && StoryTime>=Sunset)
     {
         ChangePhase(S::Night);
         StorySync(TEXT("night"));

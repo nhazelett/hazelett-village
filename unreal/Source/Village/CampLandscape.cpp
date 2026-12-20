@@ -65,6 +65,18 @@ void Grove(AActor& Owner)
     FGroup* Loose=PlantBed(Owner,TEXT("Shingle"),2020);
     FGroup* Leaf=PlantBed(Owner,TEXT("LeafLitter"),2410);
     FGroup* Shrub=PlantBed(Owner,TEXT("bush_wild"),2850,true);
+    const auto& Hunting=FHuntRules::Get();
+    auto TrailClearing=[&](const FVector& P)
+    {
+        if (!Hunting.Valid || !FStoryBook::Get().Days.Contains(4)) return false;
+        if (FVector::DistSquared2D(P,Hunting.Post())<FMath::Square(211.)) return true;
+        for (int I=1;I<Hunting.Prints.Num();++I)
+            if (FMath::PointDistToSegmentSquared(P,Hunting.Prints[I-1],Hunting.Prints[I])<FMath::Square(84.))
+                return true;
+        for (const auto& Kind:Hunting.Kinds)
+            if (!Kind.Wood && FVector::DistSquared2D(P,Kind.Nest)<FMath::Square(90.)) return true;
+        return false;
+    };
     // The bend and two cart tracks follow the dirt shader, in centimetres.
     for (int32 X=-34;X<=34;++X)
         for (int32 Y=-34;Y<=34;++Y)
@@ -80,12 +92,15 @@ void Grove(AActor& Owner)
                 continue;
             }
             const double Patch=FMath::Cos(P.X*.011+P.Y*.014)+FMath::Sin(P.X*.023-P.Y*.003);
-            const double H=R(.68,1.19)+.154*Patch;
+            const bool TrackBed=TrailClearing(P);
+            const double H=(R(.68,1.19)+.154*Patch)*(TrackBed?.14:1.);
+            // Consume every random value in the original order. Moving a
+            // lesson must not reseed the surrounding trees and shrubs.
             Put(Grass,P,R(0,360),{R(1.03,1.44),R(.98,1.27),H*.91});
             if (Back && Edge>97.) Put(Back,P,R(0,360),{1.46,1.27,.746*H});
             if (Patch>.45 && R(0,1)<.50) Put(Sorrel,P,R(0,360),FVector(R(.85,1.36)));
             if (R(0,1)<.145) Put(Patch<.3?Daisy:Violet,P,R(0,360),FVector(R(.68,1.42)));
-            if (Edge>125 && R(0,1)<.026) Put(Shrub,P,R(0,360),FVector(R(.73,1.35)));
+            if (Edge>125 && R(0,1)<.026) Put(Shrub,P,R(0,360),FVector(R(.73,1.35)*(TrackBed?.01:1.)));
             if (R(0,1)<.054) Put(Leaf,P,R(0,360),FVector(R(.78,1.25)));
         }
 
@@ -338,7 +353,7 @@ void ACampState::Weather(float Dt)
         Lamp.Glow->SetVisibility(Lit);
         Lamp.Lit->SetVisibility(Lit);
         for (auto* Post:Lamp.Dark) Post->SetVisibility(!Lit || Lamp.Bare);
-        const bool Dance=Lit && Story.Campaign() && !bWoodView;
+        const bool Dance=Lit && !Lamp.Lit->bHiddenInGame && Story.Campaign() && !bWoodView;
         for (int32 I=0;I<Lamp.Flies.Num();++I)
         {
             auto* Fly=Lamp.Flies[I];

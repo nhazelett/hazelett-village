@@ -33,6 +33,57 @@ int32 CampPort()
 FLinearColor Ink(const TCHAR* Hex) { return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
 }
 
+void ACamper::NameSword()
+{
+    auto* View=GetWorld()->GetGameViewport();
+    auto* PC=Cast<APlayerController>(GetController());
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!View || !PC || PC->bShowMouseCursor || !State || !State->Story.HasHunt() ||
+        SwordEditor || Crossing() || InOpening() || bFence || bJournal || Blade.Down()) return;
+    const auto& A=State->Story.Hunt.For(Slot);
+    if (A.Owner.IsEmpty()) return;
+    CancelBladeInput();
+    SwordEditor=SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+    [
+        SNew(SBorder).Padding(24).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(Ink(TEXT("193331")))
+        [
+            SNew(SVerticalBox)
+            +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,14)
+            [ SNew(STextBlock).Text(FText::FromString(A.Owner+TEXT("  /  Name your sword"))).Font(FCoreStyle::GetDefaultFontStyle("Bold",20)) ]
+            +SVerticalBox::Slot().AutoHeight()
+            [
+                SAssignNew(SwordField,SEditableTextBox).Text(FText::FromString(A.Sword))
+                .HintText(FText::FromString(TEXT("Iron sword"))).SelectAllTextWhenFocused(true)
+                .Font(FCoreStyle::GetDefaultFontStyle("Regular",18)).RevertTextOnEscape(true)
+                .OnTextCommitted_Lambda([Weak=TWeakObjectPtr<ACamper>(this)](const FText& Text,ETextCommit::Type Type)
+                {
+                    auto* P=Weak.Get();
+                    if (!P || !P->SwordEditor) return;
+                    auto Widget=MoveTemp(P->SwordEditor);
+                    P->SwordField.Reset();
+                    if (auto* V=P->GetWorld()->GetGameViewport()) V->RemoveViewportWidgetContent(Widget.ToSharedRef());
+                    if (auto* C=Cast<APlayerController>(P->GetController()))
+                    {
+                        C->bShowMouseCursor=false;
+                        C->SetInputMode(FInputModeGameOnly());
+                        if (Type==ETextCommit::OnEnter)
+                        {
+                            const FString Name=Text.ToString().TrimStartAndEnd();
+                            if (FHunt::CleanName(Name)) P->SendHunt(HuntAction::Rename,Name);
+                            else P->ClientNote(TEXT("Use up to 24 letters, numbers, spaces, apostrophes or dashes."));
+                        }
+                    }
+                })
+            ]
+            +SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)
+            [ SNew(STextBlock).Text(FText::FromString(TEXT("Enter   save     /     Leave blank to keep the original name."))) ]
+        ]
+    ];
+    View->AddViewportWidgetContent(SwordEditor.ToSharedRef(),60);
+    PC->bShowMouseCursor=true;
+    PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(SwordField.ToSharedRef()));
+}
+
 void UCampInstance::Init()
 {
     Super::Init();

@@ -63,6 +63,21 @@ Readers should tolerate additional detail fields and skip unfamiliar verbs. A ch
 | `hammer_paused` | Forge | Personal step and phase at release or departure. |
 | `tool_forged` | Head recipe ID | `maker`, `quality`, `work_ms`, `spent` and remaining `iron`. Once per head. |
 
+## The Post and Wren's trail (v1)
+
+Each event here names the acting camper. Positions are local to the area in the saved axes and metres. Camper names, sword names and catch tags stay in the private world.
+
+| Verb | Target | Details |
+| --- | --- | --- |
+| `sword_received`, `sword_named` | `iron` | One gift per camper. A rename carries the optional name in `result`. Clearing the name restores the original. |
+| `bow_received`, `bow_equipped`, `bow_fired` | `bow` | Equipping records `ready` or `away` in `result`. Fire is a server-accepted shot. |
+| `pip_landed`, `rune_lit` | `feather_map`, `waystone` | First perch and each camper's own hand on the stone. |
+| `post_hit`, `post_return` | `post` | One return per camper per spin, with `result` of `clip`, `block`, `roll` or `miss`. |
+| `challenge_started`, `target_hit`, `challenge_ended` | `post` or `mark` | Each struck target carries the running count. Closing records rank and score. |
+| `record_set`, `medal_earned` | `post` or `mark` | Higher personal best and newly earned medal respectively. Rank in `result`, positive score in `amount`. |
+| `animal_bolted`, `animal_hit`, `animal_studied` | Spawn or species ID | The reason for bolting (`sprint` or `arrow`), the hit number or the bestiary's first finder. The protected lesson counts as a hare for study. |
+| `creature_taken` | Species ID | Shared `meat`, `amount` and `material`, `fine` flag, coat `mark` and optional personal `trophy`. |
+
 ## First evening
 
 | Verb | Target | Details |

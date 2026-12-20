@@ -221,8 +221,22 @@ void FVillageScene::Show(ACampState& State)
     }
     else
     {
-        const auto P=Town.Homes.IsEmpty()?Plan.Mayor:Town.Mayor;
-        const bool Walk=Moving && !Town.Homes.IsEmpty();
+        auto P=Town.Homes.IsEmpty()?Plan.Mayor:Town.Mayor;
+        if (Story.HasHunt() && Story.Day==4 && Story.Done(TEXT("spin_post")))
+        {
+            const double Since=T-Story.Hunt.Arrival;
+            const auto Road=FHuntRules::Wren()+FVector(125,-48,0);
+            if (!Story.Done(TEXT("feather_map")) || Since<6.)
+            {
+                Mayor.Locate(Road,Since>=0 && Since<6.?150.:-70.);
+                Mayor.Take.Apply(*Mayor.Body,FMath::Fmod(T,132./60));
+                LastAt=Road;
+                return;
+            }
+            P=FMath::Lerp(Road,P,FMath::SmoothStep(6.,10.,Since));
+        }
+        const bool Walk=(Moving && !Town.Homes.IsEmpty()) ||
+            (Story.HasHunt() && Story.Hunt.Arrival>=0 && T-Story.Hunt.Arrival<10.);
         const auto Offset=P-LastAt;
         if (!Offset.IsNearlyZero()) LastYaw=Offset.Rotation().Yaw;
         Mayor.Locate(P,Walk?LastYaw:175.f);

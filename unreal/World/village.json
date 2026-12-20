@@ -1,6 +1,7 @@
 {
   "format": 1,
   "stockpile": {"at_cm": [-30, 265, 0], "radius_cm": 285},
+  "forest_edge": {"at_cm": [-124, 2820, 0], "radius_cm": 295},
   "door_clearance_cm": 115,
   "keep_clear_cm": 1610,
   "stake_spacing_cm": 470,

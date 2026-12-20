@@ -53,6 +53,8 @@ C2 chopping and mining (2026-12-11): the stone axe and stone pickaxe (`game/art/
 - Title lettering uses Caveat by the Caveat Project Authors, distributed under the SIL Open Font License 1.1. The font and its license are in `game/ui/fonts/`. Source: https://github.com/google/fonts/tree/main/ofl/caveat
 - Map, compass and signpost lettering uses Alegreya Sans (Medium and Bold) by the Alegreya Sans Project Authors, distributed under the SIL Open Font License 1.1. The fonts and license (`OFL-AlegreyaSans.txt`) are in `game/ui/fonts/`. Source: https://github.com/google/fonts/tree/main/ofl/alegreyasans
 
+The December 20 Unreal practice post, anvil on a stump, tool rack, wild hare and archery target were made with Meshy on Nick's paid Ultra plan for the project. The private build uses repaired and repainted versions. The weighted arm is separate from the post. Wren uses the project's female body, shared rig and a new outfit, with the old design as a visual reference. Pip, the meadow and woodland companions and the yew bow are original project models. The files and model records stay in the private art archive.
+
 ## Meshy community library (CC0)
 
 Downloaded from the Meshy community library, where shared models are CC0 (public domain, commercial use allowed); shrunk for the game. Listed with their links in game/art/meshy/README.md: timeworn stump (felled pines), frozen lantern post, solitary pine, snowy pine, wall torch, sack of potatoes, coiled rope, leather book stack.

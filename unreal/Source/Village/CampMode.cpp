@@ -491,6 +491,11 @@ void ACampMode::StartPlay()
     {
         State->Field=Store.Layout;
         State->Trade=Trade;
+        if (Story.HasHunt())
+        {
+            Story.Hunt.Resume(State->StageTime());
+            if (Story.Day==4 && Story.Phase==FFamilyStory::Dusk) Story.Hunt.OutTheDoor=State->StageTime();
+        }
         State->Story=Story;
         if (bReady) State->Thorns.Restore(Root,State->Pack,State->StageTime());
         if (bReady) StartOpening(*State);
@@ -515,6 +520,13 @@ void ACampMode::Logout(AController* PC)
     {
         Capture(PC,Slot);
         StoryRelease(Slot);
+        if (Story.HasHunt())
+        {
+            auto& Player=Story.Hunt.Players[Slot-1];
+            Player.Drawn=Player.Pending=false;
+            Player.Contest=0;
+            Player.Watch=0;
+        }
         StorySeats();
         Event(TEXT("player_left"),Slot);
         Save(TEXT("leave"));

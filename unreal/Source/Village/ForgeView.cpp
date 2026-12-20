@@ -43,11 +43,16 @@ void FForgeScene::Show(ACampState& State)
         Block(265,78,47,{53,58,10},Oak);
         Block(264,77,59,{45,43,24},TEXT("a74925"));
         Arm=Mobile(Block(267,75,72,{55,69,9},Oak));
-        Block(278,-93,25,{45,46,50},Oak);
-        Block(278,-93,56,{36,49,12},Slate);
-        Block(278,-93,69,{30,32,19},Slate);
-        Block(278,-93,81,{36,71,13},TEXT("546171"));
-        Block(278,-132,82,{23,19,9},TEXT("75808a"));
+        if (Model(TEXT("Ashgrove")))
+            Piece(State,TEXT("Ashgrove"),FTransform(FRotator(0,Plot.Facing,0),Plot.Local(278,-93,0)));
+        else
+        {
+            Block(278,-93,25,{45,46,50},Oak);
+            Block(278,-93,56,{36,49,12},Slate);
+            Block(278,-93,69,{30,32,19},Slate);
+            Block(278,-93,81,{36,71,13},TEXT("546171"));
+            Block(278,-132,82,{23,19,9},TEXT("75808a"));
+        }
         Hammer=Mobile(Block(278,-93,98,{30,13,18},Slate));
         Shaft=Mobile(Block(278,-93,98,{6,56,6},Oak));
         Heat=NewObject<UPointLightComponent>(&State);
@@ -151,7 +156,8 @@ void FForgeScene::Show(ACampState& State)
     {
         Playing=false;
         const auto P=Plot.Local(Rules.Smith.X,Rules.Smith.Y,Rules.Smith.Z);
-        Tobin.Locate(P,Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0));
+        if (Story.Day==4 && !Story.Done(TEXT("take_sword"))) Tobin.Locate(Rules.Stage,Rules.Facing);
+        else Tobin.Locate(P,Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0));
         Tobin.Take.Apply(*Tobin.Body,FMath::Fmod(T,132./60));
     }
 }

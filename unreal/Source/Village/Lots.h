@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
 #include "CampConcert.h"
+#include "TrailRules.h"
 #include "Lots.generated.h"
 
 struct FPlot
@@ -28,6 +29,13 @@ struct FVillagePlan
     static int32 Stage(const FString& Name);
     static const TCHAR* Name(int32 Stage);
     TMap<FString,FPlot> Lots;
+    FVector Border=FVector::ZeroVector;
+    double BorderReach=0;
+    static TrailRules::Route Trail()
+    {
+        const auto& Plan=Get();
+        return {{Plan.Border.X,Plan.Border.Y,0.},Plan.BorderReach};
+    }
     FVector Pile=FVector::ZeroVector;
     float Reach=0, KeepClear=0, Spacing=0, Solo=0, Pair=0, Grip=0, Porch=0, Lean=0, Walk=0;
     FVector Mayor=FVector::ZeroVector, Bench=FVector::ZeroVector, Wagon=FVector::ZeroVector;

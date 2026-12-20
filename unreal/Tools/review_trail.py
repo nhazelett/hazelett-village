@@ -7,7 +7,7 @@ import wave
 from pathlib import Path
 
 from play import ROOT, SHIPPING, launch_prefix
-from test_trail import Trail
+from test_trail import Trail, road
 
 
 def check(folder):
@@ -17,7 +17,7 @@ def check(folder):
     if folder and (not folder.is_dir() or any(folder.iterdir())):
         raise ValueError('Use an empty scratch frames directory')
     group = Trail(1, story=False)
-    group.seed([(-28,752,90)])
+    group.seed([road(86,-1168)])
     log = group.path/'journey.log'
     options = ['-game','-NoLiveCoding','-NoSteam','-NoSplash','-NoMessaging','-unattended',
                '-MULTIHOME=127.0.0.1','-port=17907',f'-CampTest={group.path.name}',

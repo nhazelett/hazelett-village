@@ -10,7 +10,7 @@
 bool ACamper::AtMarker() const
 {
     const auto P=GetActorLocation();
-    return TrailRules::Near({P.X,P.Y,P.Z},bInWood);
+    return FVillagePlan::Trail().Near({P.X,P.Y,P.Z},bInWood);
 }
 
 void ACamper::Interact()
@@ -33,8 +33,10 @@ void ACamper::ServerTrail_Implementation(bool FromWood)
     const FVector P=GetActorLocation();
     if (!Slot || !GetController() || GetController()->GetPawn()!=this || Blade.Down() ||
         Blade.Attacking() || Blade.Action==BladeRules::Dodge ||
-        !TrailRules::MayTravel({P.X,P.Y,P.Z},bInWood,FromWood,Crossing(),InOpening(),
+        !FVillagePlan::Trail().MayTravel({P.X,P.Y,P.Z},bInWood,FromWood,Crossing(),InOpening(),
             GetCharacterMovement()->IsMovingOnGround())) return;
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State || (!bInWood && !State->Story.TrailOpen(Slot))) return;
     bCrossing=true;
     LeaveFight();
     GetCharacterMovement()->StopMovementImmediately();
@@ -65,7 +67,7 @@ void ACamper::CrossTrail()
     const FRotator Facing(0,Dest?0.:-90.,0);
     for (int N=0;N<15;++N)
     {
-        auto Landing=TrailRules::Landing(Dest,N);
+        auto Landing=FVillagePlan::Trail().Landing(Dest,N);
         const FVector Point(Landing.X,Landing.Y,Landing.Z);
         bool Free=true;
         for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
@@ -77,6 +79,7 @@ void ACamper::CrossTrail()
         GetController()->SetControlRotation(FRotator(-9,Facing.Yaw,0));
         ForceNetUpdate();
         Host->RecordAction(this,Dest?TEXT("area_entered"):TEXT("area_left"));
+        if (!Dest) Host->StoryCredit(*this,TEXT("use"),TEXT("return_trail"));
         Host->Save(TEXT("trail"));
         break;
     }

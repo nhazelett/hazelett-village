@@ -194,11 +194,19 @@ struct FCampPose final : FAnimInstanceProxy
         if (const auto* Owner = Cast<ACamper>(Instance->GetOwningActor()))
         {
             World=Owner->GetMesh()->GetComponentTransform();
-            Battle.Equipped=Owner->bInWood;
+            Battle.Equipped=Owner->WithBlade();
+            Battle.Archery=Owner->HasBowOut();
+            if (Battle.Archery)
+            {
+                const auto* Map=Owner->GetWorld()->GetGameState<ACampState>();
+                Battle.Pitch=FRotator::NormalizeAxis(Owner->GetBaseAimRotation().Pitch);
+                Battle.ReleaseAge=Map->StageTime()-Map->Story.Hunt.For(Owner->Slot).LastArrow;
+            }
             if (const auto* Stage=Owner->GetWorld()->GetGameState<ACampState>(); Battle.Equipped && Stage)
             {
                 const double Now=Stage->StageTime();
                 Battle.Move=Owner->Blade.Action;
+                Battle.Twists=!Stage->Story.Campaign() || Owner->Skills.Gate(TEXT("flourish")).IsEmpty();
                 Battle.Down=Owner->Blade.Down();
                 Battle.Now=Now;
                 Battle.World=World;
@@ -270,6 +278,7 @@ struct FCampPose final : FAnimInstanceProxy
         CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f || StrokeWeight>0.f);
         SeatHandle(Output.Pose);
         if (Battle.Equipped) Battle.Apply(Output.Pose,PortraitRig);
+        if (Battle.Archery) Battle.DrawBow(Output.Pose,PortraitRig);
         // The four eyelid bones are children of Head. Each bind offset is
         // one full closure vector, weighted by the original eyelid shape.
         // No morph buffers need to follow a player through a mesh swap.
@@ -297,7 +306,7 @@ void UCampAnimation::NativePostEvaluateAnimation()
     // The world can already be on the next tick when the worker finishes.
     // Always move the implement with the pose that actually reached the mesh.
     const auto& Proxy=GetProxyOnGameThread<FCampPose>();
-    if (Proxy.Battle.Equipped)
+    if (Proxy.Battle.Equipped || Proxy.Battle.Archery)
         if (auto* Camper=Cast<ACamper>(GetOwningActor()))
             Camper->WeaponFrame(Proxy.Battle);
     if (Proxy.Footfall!=LastStep)

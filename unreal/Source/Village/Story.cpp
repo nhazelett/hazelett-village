@@ -20,6 +20,14 @@ bool Point(const Json& Row,FStoryPlace& Place)
 {
     const Array* Coords=nullptr;
     double Radius=0;
+    if (Row->HasField(TEXT("border")))
+    {
+        bool Edge=false;
+        if (!Row->TryGetBoolField(TEXT("border"),Edge) || !Edge || Row->Values.Num()!=1) return false;
+        Place.Point=FVillagePlan::Get().Border;
+        Place.Radius=float(FVillagePlan::Get().BorderReach);
+        return Place.Radius>0;
+    }
     if (Row->HasField(TEXT("lot")))
     {
         if (!Text(Row,TEXT("lot"),Place.Lot) || Row->HasField(TEXT("at_cm"))) return false;
@@ -79,7 +87,27 @@ bool FStoryBook::Load()
     TArray<FString> Files;
     IFileManager::Get().FindFiles(Files,*(Folder/TEXT("day-*.json")),true,false);
     for (const auto& Name:Files) if (!ReadDay(Folder/Name)) return false;
-    return !Days.IsEmpty() && (!Days.Contains(3) || FForgeRules::Get().Valid);
+    const auto* Lesson=Task(TEXT("spin_post"));
+    return !Days.IsEmpty() && (!Days.Contains(3) || FForgeRules::Get().Valid) &&
+        (!Days.Contains(4) || (FHuntRules::Get().Valid && Lesson && Lesson->Amount==FHuntRules::Get().Hits+2 &&
+            Task(TEXT("take_bow")) && Task(TEXT("watch_hare")) && Task(TEXT("waystone"))));
+}
+
+// In a practice launch no one has made the four deliveries. Build the preview
+// from the same bill of materials and keep the contributor mask empty.
+FLotState FStoryBook::PreviewForge() const
+{
+    FLotState Lot;
+    Lot.Id=TEXT("forge");
+    Lot.Stage=3;
+    if (const auto* Day=Days.Find(3))
+        for (const auto& Step:Day->Steps)
+            if (Step.Haul() && Step.Place.Lot==Lot.Id)
+            {
+                ++Lot.Quarters;
+                (Step.Material==TEXT("wood")?Lot.Wood:Lot.Stone)+=Step.Amount;
+            }
+    return Lot;
 }
 
 bool FStoryBook::ReadDay(const FString& File)
@@ -189,7 +217,7 @@ bool FStoryBook::ReadDay(const FString& File)
             if (Step.Amount<1 || Step.Amount>10 || Step.PerPlayer<0 || Step.PerPlayer>10 ||
                 (Step.Kind==TEXT("choose") && (Step.Options.Num()<2 || Step.Options.Num()>4)) ||
                 (Step.Kind==TEXT("together") && (Step.Each || !(Seconds>0 && Seconds<=60))) ||
-                (Step.Kind==TEXT("study") && !(Quiet>0 && Seconds>0)) ||
+                (Step.Kind==TEXT("study") && (!(Seconds>0) || (Page.Practice && Quiet<=0))) ||
                 ((Step.Kind==TEXT("gather") || Step.Kind==TEXT("deliver")) && Step.Material.IsEmpty())) return false;
             if (Step.Haul() && (Step.Each || (Step.Material!=TEXT("wood") && Step.Material!=TEXT("stone")))) return false;
             Page.Steps.Add(MoveTemp(Step));
@@ -270,6 +298,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
     Sites.Write(Row);
     Town.Write(Row);
     Forge.Write(Row);
+    Hunt.Write(Row);
     Row->SetArrayField(TEXT("progress"),History);
     return Row;
 }
@@ -318,7 +347,19 @@ bool FFamilyStory::Restore(const Json& Root)
             if ((Mark.Picks[I]>0)!=(Mark.Counts[I]>0)) return false;
         Steps.Add(MoveTemp(Mark));
     }
-    if (!Sites.Read(*Row) || !Town.Read(*Row) || !Forge.Read(*Row)) return false;
+    if (!Sites.Read(*Row) || !Town.Read(*Row) || !Forge.Read(*Row) || !Hunt.Read(*Row)) return false;
+    if (Find(TEXT("take_sword")) && !HasHunt()) return false;
+    if (HasHunt())
+        for (int32 I=1;I<=8;++I)
+        {
+            const auto& A=Hunt.For(I);
+            const auto* Sword=Find(TEXT("take_sword"));
+            const auto* Bow=Find(TEXT("take_bow"));
+            const auto* Lesson=Find(TEXT("spin_post"));
+            if (Sword && bool(Sword->Score(I))!=!A.Owner.IsEmpty()) return false;
+            if (Bow && bool(Bow->Score(I))!=A.Bow) return false;
+            if (Lesson && Lesson->Score(I)!=A.Hits+int32(A.Block)+int32(A.Roll)) return false;
+        }
     if (const auto* Heads=Find(TEXT("tool_heads")))
         for (int32 I=1;I<=8;++I)
             if ((Heads->Roster & CampRules::Roster::Bit(I)) && Heads->Score(I)!=Forge.Bag(I).Tools.Num()) return false;
@@ -340,6 +381,13 @@ bool FFamilyStory::Restore(const Json& Root)
     }
     for (const auto& Lot:Sites.Lots)
     {
+#if !UE_BUILD_SHIPPING
+        if (Lot.Id==TEXT("forge") && !Lot.Contributors && Day>=4 && Campaign() && !Paid.Contains(Lot.Id))
+        {
+            const auto Example=FStoryBook::Get().PreviewForge();
+            if (Lot.Stage==Example.Stage && Lot.Wood==Example.Wood && Lot.Stone==Example.Stone) continue;
+        }
+#endif
         const auto Total=Paid.FindRef(Lot.Id,FIntPoint(0,0));
         if (Total.X!=Lot.Wood || Total.Y!=Lot.Stone || (Total.X+Total.Y>0)!=(Lot.Contributors!=0)) return false;
     }

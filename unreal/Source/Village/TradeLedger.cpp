@@ -82,6 +82,7 @@ FString FVillageSkills::Waiting(const FVector& Here,const FFamilyStory& Story) c
         const auto* Teacher=Book.Workshop.Teachers.Find(Skill->Owner);
         if (!Teacher) continue;
         auto At=Teacher->At;
+        if (Skill->Owner==TEXT("wren") && Story.HasHunt() && Story.Done(TEXT("feather_map"))) At=FHuntRules::Wren();
         if (Skill->Owner==TEXT("tobin") && Story.HasForge())
         {
             const auto& Rules=FForgeRules::Get();

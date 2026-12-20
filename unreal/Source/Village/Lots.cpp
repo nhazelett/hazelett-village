@@ -43,7 +43,7 @@ bool FVillagePlan::Load()
 {
     FString Source;
     Json Root;
-    const Json* Stock=nullptr;
+    const Json *Stock=nullptr,*Edge=nullptr;
     const Array* Plans=nullptr;
     int32 Format=0;
     double Clearance=0;
@@ -51,6 +51,9 @@ bool FVillagePlan::Load()
     if (!FFileHelper::LoadFileToString(Source,*File) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source),Root) || !Root ||
         !Root->TryGetNumberField(TEXT("format"),Format) || Format!=1 ||
+        !Root->TryGetObjectField(TEXT("forest_edge"),Edge) || !Coordinates(*Edge,Border) ||
+        Border.Y<2600 || Border.Y>=2900 || FMath::Abs(Border.X)>2200 ||
+        !(*Edge)->TryGetNumberField(TEXT("radius_cm"),BorderReach) || BorderReach<250 || BorderReach>350 ||
         !Root->TryGetObjectField(TEXT("stockpile"),Stock) || !Coordinates(*Stock,Pile) ||
         !(*Stock)->TryGetNumberField(TEXT("radius_cm"),Reach) || Reach<=0 || Reach>500 ||
         !Root->TryGetNumberField(TEXT("door_clearance_cm"),Clearance) || Clearance<0 || Clearance>500 ||

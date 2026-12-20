@@ -104,13 +104,14 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
         DrawRect(Gold,X,76,3,27);
         DrawText(FString::Printf(TEXT("Iron   %d      Geodes   %d"),F.Iron,Bag.Geodes),Gold,X+15,78,GEngine->GetSmallFont(),1.08f);
     }
-    if (Local.bFence || Local.AtMarker()) return;
+    if (Local.bFence || Local.AtMarker() || Local.HasBowOut() || Local.UsingPost()) return;
     const FString Teacher=Local.Skills.Waiting(Local.GetActorLocation(),State.Story);
     if (!Teacher.IsEmpty())
     {
         const FString Talk=TEXT("G   Talk to ")+FSkillBook::Get().Workshop.Teachers[Teacher].Name;
-        DrawRect(Ink,W*.5f-115,H-111,230,32);
-        DrawText(Talk,Gold,W*.5f-100,H-104,GEngine->GetSmallFont(),1.12f);
+        const float Top=State.Story.HasHunt()?H-197:H-111;
+        DrawRect(Ink,W*.5f-115,Top,230,32);
+        DrawText(Talk,Gold,W*.5f-100,Top+7,GEngine->GetSmallFont(),1.12f);
     }
     const bool Cat=State.Story.CanPetSoot(Local.GetActorLocation());
     if (Cat || (State.Story.Day!=1 && State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation())))

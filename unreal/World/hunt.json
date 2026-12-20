@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "prints_cm":[[-289,1040,0],[-337,1260,0],[-367,1468,0],[-504,1560,0],[-658,1635,0],[-823,1696,0]],
+  "lesson_bolt_cm":[-1232,1410,0],
+  "procession_s":7.6,
+  "walk_home_cm":[[-491,492,0],[43,428,0],[304,304,0]],
+  "welcome": "A guest! Behind me! Wonderful!",
+  "teaching": {"hits":3,"radius_cm":417,"reach_cm":245,"turn_s":1.35,"impact_s":0.89,"clipped_stamina":6},
+  "trials": [
+    {"id":"post","name":"The Post","host":"Tobin","seconds":50,"rounds":5,"hit":1,"defence":2,"bronze":5,"silver":10,"gold":15},
+    {"id":"mark","name":"Wren's Mark","host":"Wren","seconds":32,"rounds":5,"hit":10,"time_bonus":1,"bronze":20,"silver":40,"gold":60}
+  ],
+  "range": {"on_s":3.5,"rise_s":0.28,"slide_cm":126,"target_cm":58,
+            "marks_cm":[[-845,2112,103],[105,1992,135],[705,2034,127],[-645,2322,87],[397,2348,147]]},
+  "bow": {"interval_s":0.56,"range_cm":2640,"assist_cm":28,"shoulder_cm":76,"flight_cm_s":4700},
+  "wildlife": {"spook_cm":711,"approach_cos":0.62,"flight_cm_s":520,"calm_s":5,"respawn_s":36,
+               "print_s":10,"fine":0.09,"fine_bonus":0.43,"reveal_at":3,"special":0.46},
+  "friends": ["fox_kit","owl","beaver","otter","hawk","goose","lamb","ferret","salamander","cat","dog","goat"],
+  "species": [
+    {"id":"hare","name":"Hare","place":"Home Meadows","shots":1,"size_cm":54,"meat":"Hare meat","plain":"Soft fur","special":"Tail tuft","at_cm":[1252,-584,0],"bolt_cm":[1522,-1468,0]},
+    {"id":"pheasant","name":"Pheasant","place":"Home Meadows","shots":1,"size_cm":66,"meat":"Fowl","plain":"Feathers","special":"Long tail feather","at_cm":[1350,188,0],"bolt_cm":[1921,884,0]},
+    {"id":"doe","name":"Doe","place":"Home Meadows","shots":2,"size_cm":148,"meat":"Venison","plain":"Hide","special":"Fine hide","at_cm":[-1340,-663,0],"bolt_cm":[-1504,-1266,0]},
+    {"id":"stag","name":"Stag","place":"Home Meadows","shots":3,"size_cm":186,"meat":"Venison","plain":"Hide","special":"Antlers","at_cm":[1432,1209,0],"bolt_cm":[1770,655,0]},
+    {"id":"boar","name":"Boar","place":"Home Meadows","shots":3,"size_cm":89,"meat":"Boar meat","plain":"Tough hide","special":"Tusk","at_cm":[-2180,887,0],"bolt_cm":[-2070,-277,0]},
+    {"id":"fernhopper","name":"Fernhopper","place":"Whisperwood","shots":1,"size_cm":60,"meat":"Hopper","plain":"Green fur","special":"Fern ears","at_cm":[-1518,-690,0],"bolt_cm":[-733,-222,0]},
+    {"id":"mossdeer","name":"Mossdeer","place":"Whisperwood","shots":2,"size_cm":175,"meat":"Forest venison","plain":"Hide","special":"Moss antlers","at_cm":[435,1076,0],"bolt_cm":[1256,638,0]},
+    {"id":"wood_boar","name":"Wood boar","place":"Whisperwood","shots":3,"size_cm":104,"meat":"Boar meat","plain":"Tough hide","special":"Big tusk","at_cm":[3034,-830,0],"bolt_cm":[3877,-1194,0]},
+    {"id":"fox_kit","name":"Fox kit","place":"Whisperwood","shots":0,"size_cm":49,"at_cm":[-4808,355,0],"bolt_cm":[-4210,565,0]},
+    {"id":"owl","name":"Owl","place":"Home Meadows","shots":0,"size_cm":27,"at_cm":[-201,1008,160],"bolt_cm":[-201,1008,160]}
+  ]
+}

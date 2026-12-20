@@ -5,6 +5,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 
@@ -77,6 +79,37 @@ void FLotScene::Refresh(ACampState& State)
             if (Lot.Stage || Lot.Plot().Repair || Sign) Build(State,Lot,Sign,Staff==Lot.Id);
         }
     }
+    // The shoulder camera can fall inside the cottage while aiming out
+    // into the meadow. Only clear the archer's own sightline to their pawn.
+    if (Story.HasHunt())
+    {
+        const auto* PC=State.GetWorld()->GetFirstPlayerController();
+        const auto* Pawn=PC && PC->IsLocalController()?Cast<ACamper>(PC->GetPawn()):nullptr;
+        TSet<FName> Obscuring;
+        if (Pawn && PC->PlayerCameraManager && PC->GetViewTarget()==Pawn && Pawn->HasBowOut())
+        {
+            const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+            const auto Chest=Pawn->GetActorLocation()+FVector(0,0,48);
+            for (const auto& Lot:Sites.Lots)
+            {
+                const auto& Plot=Lot.Plot();
+                const auto Facing=Plot.Facing+(Lot.Id==TEXT("band_house")?Story.Town.Porch*FVillagePlan::Get().Porch:0.);
+                const FRotator Turn(0,Facing,0);
+                const auto From=Turn.UnrotateVector(Eye-Plot.Centre);
+                const auto To=Turn.UnrotateVector(Chest-Plot.Centre);
+                const FVector Margin(Plot.Depth*.5+19,Plot.Width*.5+19,0);
+                const FBox Bounds(-Margin,Margin+FVector(0,0,365));
+                if (Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From))
+                    Obscuring.Add(FName(*Lot.Id));
+            }
+        }
+        for (const auto& Part:Parts)
+            if (Part.IsValid() && Part->ComponentTags.Num())
+            {
+                const bool Hide=Obscuring.Contains(Part->ComponentTags[0]);
+                if (Hide!=bool(Part->bHiddenInGame)) Part->SetHiddenInGame(Hide);
+            }
+    }
     if (!Body.IsValid()) return;
     const double T=.7*15+FMath::Fmod(State.StageTime()*.78,.68);
     Swing.Apply(*Body.Get(),T);
@@ -96,6 +129,7 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
         const auto P=FRotator(0,0,Tilt).RotateVector({X,Y,Z});
         auto* Part=CampScenery::Shape(State,TEXT("Cube"),Plot.Local(P.X,P.Y,P.Z),
             FVector(A,B,C)*.01,Hue,FRotator(0,Plot.Facing,Roll+Tilt));
+        Part->ComponentTags.Add(FName(*Lot.Id));
         Parts.Add(Part);
         return Part;
     };
