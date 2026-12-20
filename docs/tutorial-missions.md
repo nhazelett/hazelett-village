@@ -14,11 +14,11 @@ Read [progression.md](progression.md) and [trades.md](trades.md) for the systems
 
 | Day | Teacher | What the family learns | First seen today |
 | --- | --- | --- | --- |
-| 1 | Bramble | Gathering, clean falls, building | Skills and levels |
+| 1 | Bramble | Gathering, building | Skills and levels |
 | 2 | The Mayor | Doing things together, a home of your own | Staged buildings |
-| 3 | Tobin | Mining and smithing | Tap, the forge, tools, the first Lump |
+| 3 | Tobin | Mining and smithing | Ore, the forge, tools with your name on them |
 | 4 | Tobin, then Wren | Fighting, tracking | Challenges, the bestiary, the Whisperwood |
-| 5 | Hazel | Farming | Healing land, prize plants |
+| 5 | Hazel | Farming | Garden plots, watering, better plants |
 | 6 | Mags | Cooking | Recipe discovery, Well Fed, first tastes |
 | 7 | Ezgi | Homes without building | Paths, villager homes |
 | 8 | Wren | Putting it all together | The first boss, health for good |
@@ -46,7 +46,7 @@ Missions are data, not code. One file per day in `unreal/World/story/day-NN.json
 | `gather` | Collect an amount of something | 10 ore |
 | `deliver` | Bring materials to a lot or person | Stone to the forge |
 | `use` | Use a station or object | Light the waystone |
-| `do` | Perform a named action a number of times | Tap 3 rocks, 2 clean falls |
+| `do` | Perform a named action a number of times | Water 3 plots |
 | `make` | Craft or cook something | Forge a tool head |
 | `together` | Several players hold the button at once. Works alone, faster with more. Never timed | Push the cart, pump the bellows |
 | `study` | Get close to an animal unseen | The hare |
@@ -60,18 +60,18 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 
 ## Day 1: Bramble. The first evening
 
-**Teaches:** gathering and building. **New systems:** skills, levels, clean falls.
+**Teaches:** gathering and building. **New systems:** skills and levels.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 1.1 | Fire's getting low | Fell trees for 10 wood. | The tree falls away from whoever lands the last hit. Send it into the open and it lands clean, and Bramble plays a few notes for it. Four clean falls and he finishes the phrase and laughs. That is the whole lesson on clean work, with almost no words. The first level-up of the game lands here, in about two minutes. |
+| 1.1 | Fire's getting low | Cut trees for 10 wood. | Bramble picks along on the banjo while the family chops, and plays a little flourish each time a tree comes down. The first level-up of the game lands here, in about two minutes, and he notices: "Getting the hang of that axe already." |
 | 1.2 | A roof over your heads | Carry the wood to the staked cabin. Everyone gets a hand on the first wall and lifts. | The first `together`. The cabin rises a stage with each delivery. |
 | 1.3 | Greens by spring | Knock together a garden bed. Bramble hands over a small pouch of seeds he cannot identify. | The pouch is a mystery until day 5. |
 | 1.4 | Light the way home | Put a lantern on each old road post. | Fireflies gather at each post as it lights. At the last one, wheels in the dark. |
 
 **Night:** Clem's wagon, the first duet. **Opens:** Building and Mining skills (wood and stone), the journal's skills page.
 
-Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you ask from the right side."
+
 
 ## Day 2: The Mayor. A place to call your own
 
@@ -79,7 +79,7 @@ Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you a
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 2.1 | A place to call your own | Each player walks the meadow and plants their own stake. | `each`. A mailbox with their name appears. |
+| 2.1 | A place to call your own | Each player heads out and plants their own stake wherever they like, as long as it is far enough from the village for the village to grow. | `each`. The map is big, so there is room to find a spot that feels like yours. A mailbox with your name appears, and the Mayor walks all the way out to admire it. |
 | 2.2 | Somewhere for the music to sleep | Carry the first post to the Band House lot. Two players carry it faster than one. | Clem and Bramble argue about which way the porch faces. Whichever end the players set down first wins. |
 | 2.3 | The Mayor builds a house | Hold his wall steady while he nails it. | He misses the nail, cheerfully, several times. Let go early and the wall leans, and stays leaning. His cottage is crooked for the rest of the game by exactly as much as the family let it. |
 | 2.4 | Hang the bunting | Hang bunting between four posts at the fire. | First `place`. Each player picks a colour for their stretch. |
@@ -88,15 +88,15 @@ Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you a
 
 ## Day 3: Tobin. Don't touch the cat
 
-**Teaches:** mining and smithing. **New systems:** tap, ore, the forge, quality, maker's tags, Lumps.
+**Teaches:** mining and smithing. **New systems:** ore, the forge, quality, maker's tags.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
 | 3.1 | Four walls and a chimney | Bring stone and wood to the ruined forge. | The first restoration: the ruin rebuilds a quarter at a time as deliveries land. Soot the cat sits on whichever stone goes next. Petting the cat is possible. Tobin: "I said don't." |
-| 3.2 | Something to hit | Tobin's lesson at the outcrop: tap three rocks and listen. Then mine 10 ore. | Tapping. One of the three rocks he points at is plain, one rings, one sounds hollow. The hollow one gives the family's first Lump. "Rock with a secret. Not my department. Shelf." |
+| 3.2 | Something to hit | Mine 10 ore at the outcrop. | First swings of the pick. A plain lump falls out of one rock. Tobin: "Rock with a secret. Not my department. Hang on to it." Nothing more is made of it until Mort arrives. |
 | 3.3 | Wake the fire | Everyone works the bellows until the forge glows. More hands, faster. Then each player hammers out their own iron axe head and pick head. | `together`, then `each`. The glow climbs from red to white as more hands join. Each tool carries its maker's name. Tobin, looking at yours: "It's ugly. It's yours. Go on." |
 
-**Night:** the trio. The forge glows behind them and the anvil rings. **Opens:** Smithing, iron tools (the next tier of trees and rocks), the Lump shelf. **Hint:** the owl feather.
+**Night:** the trio. The forge glows behind them and the anvil rings. **Opens:** Smithing, iron tools. **Hint:** the owl feather.
 
 ## Day 4: Tobin, then Wren. Into the Whisperwood
 
@@ -113,16 +113,16 @@ Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you a
 
 ## Day 5: Hazel. Seeds, a goat and opinions
 
-**Teaches:** farming. **New systems:** tired land, beds, prize plants, the almanac.
+**Teaches:** farming. **New systems:** garden plots, watering, Fine and Prize plants.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 5.1 | Break ground | Hoe the grey patch at the field edge. | The ground goes green under the hoe and the green spreads outward in a ring. A bird lands. This is the farmer's whole promise shown in ten seconds. Buttons follows whoever is hoeing. |
-| 5.2 | Bramble's mystery seeds | Each player plants one seed from the day 1 pouch. | Nobody knows what they are, including Hazel, who has opinions about that. |
+| 5.1 | Break ground | Put down a garden plot at Hazel's field edge. | No hoeing. The plot drops in wherever the player wants it. Buttons immediately stands in it. |
+| 5.2 | Bramble's mystery seeds | Each player plants one seed from the day 1 pouch and waters it. | Nobody knows what they are, including Hazel, who has opinions about that. |
 | 5.3 | Keep the crows honest | Build a scarecrow. Each player gives it one thing from their bag, anything at all. Buttons eats the hat. Give it another hat. | The scarecrow wears what the family gave it for the rest of the game. |
-| 5.4 | First harvest | The mystery seeds are up (in story days they grow when the scarecrow is finished). Harvest and carry it to the fire. | Each seed came up as something different, and exactly one is a prize, visibly bigger. Hazel stops talking. Then: "Save that seed. Do NOT eat that one." |
+| 5.4 | First harvest | The mystery seeds are up (in story days they grow when the scarecrow is finished). Pull them and carry them to the fire. | Each seed came up as something different, and exactly one is a Prize, visibly bigger. Hazel stops talking. Then: "Nobody eat that one. That one goes on the table." The grey ground around the plot has started to turn green. |
 
-**Night:** the prize vegetable on the stump table like a trophy. **Opens:** Farming for everyone, forage bushes, the almanac page. **Hint:** something smells incredible.
+**Night:** the Prize vegetable on the stump table like a trophy. **Opens:** Farming for everyone, forage bushes. **Hint:** something smells incredible.
 
 ## Day 6: Mags. Something smells incredible
 
@@ -135,7 +135,7 @@ Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you a
 | 6.3 | Into the pot | Each player drops one ingredient of their choice into her big pot. | Whatever went in, it becomes a stew and Mags names it after what is in it. The family's first discovered recipe, with all their names. Everyone eats: first Well Fed glow, first +1 stamina. |
 | 6.4 | The first pie | Pick berries from the meadow bushes and bake a pie each at her stove. | Different berries, different pie. Each goes on the shelf with its maker's name, and villagers start buying them. |
 
-**Night:** stew for the whole village, Mags on the pots, four in the band. **Opens:** Cooking, the recipe book, Mags' challenge. **Hint:** the Mayor counting on his fingers.
+**Night:** stew for the whole village, Mags on the pots, four in the band. **Opens:** Cooking, the recipe book. **Hint:** the Mayor counting on his fingers.
 
 ## Day 7: Ezgi. Forever homes
 
@@ -168,7 +168,7 @@ Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you a
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 9.1 | Try your hand | Each player earns a bronze medal in any four villager challenges. | A lap of everything learned so far, chosen by the player. This is the review, and it is where players find out which job they liked. |
+| 9.1 | Try your hand | Each player does one small job for any four villagers. | A lap of everything learned so far, chosen by the player. This is where players find out which job they liked. |
 | 9.2 | Raise the pavilion | Carry beams, hold ropes, and heave each wall up together. | A barn-raising with every villager on a rope. |
 | 9.3 | A bell worth ringing | Bring ore. Everyone on the bellows. Tobin casts the bell. | Each player presses a thumbprint into the mould. The prints are on the bell for good. |
 | 9.4 | Take your oath | Each player picks their specialty. The game asks twice, because it is forever. | Title on the name tag, first pet, a line in the Chronicle. |
@@ -181,7 +181,7 @@ Bramble, on a first clean fall: "There it is. Tree'll go where you ask, if you a
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 10.1 | Raise the Town Hall | The second barn-raising. | The family board goes up inside, already holding every medal and record so far. |
+| 10.1 | Raise the Town Hall | The second barn-raising. | The family board goes up inside, already holding every record so far. |
 | 10.2 | Something to be proud of | Each player enters one thing: heaviest vegetable, best pie, finest blade, best score at the Post. | Judged on the real numbers the game has been keeping. Ribbons, and the Chronicle remembers. |
 | 10.3 | The wish list | Sell the Balloonist one thing you made. | He reads the maker's tag out loud and pays more for a good one. |
 | 10.4 | String the lanterns | Hang lantern strings down the street. | Night falls on the last one. |
@@ -208,12 +208,11 @@ The morning after Ambrose, the Mayor's line is the handover: "Well. I've run out
 
 What is waiting, with nothing required:
 
-- Every job has techniques to earn, a collection page to fill and a record to set.
-- Seven challenges with silver and gold still to win.
+- Every job has more to unlock every 5 levels, a collection page to fill and a record to set.
+- Three challenges with silver and gold still to win.
 - The Whisperwood climbs a level each run. Red boxes start at level 25.
 - The board posts two or three small requests a day from villagers, scaled to what the family is good at.
-- Seed lines to raise for the next fair.
-- Gus, Fen, Mort and Hamish each arrive when the family is ready: their hint appears after the family has done enough of the thing they teach (Mort after enough ore and Lumps, Hamish after enough hunting and farming), and never two at once.
+- Gus, Fen, Mort and Hamish each arrive when the family is ready: their hint appears after the family has done enough of the thing they teach (Mort after enough ore, Hamish after enough hunting and farming), and never two at once.
 
 ## What the village outline has to leave room for
 
@@ -222,14 +221,14 @@ For whoever lays out the village: these are the lots the first eleven days use, 
 | Day | Lot | How it arrives | Must be |
 | --- | --- | --- | --- |
 | 1 | Players' cabin, garden bed | Raised from materials | By the fire |
-| 2 | Homestead plots, one per player (8) | Staked by each player | A short walk from the fire |
+| 2 | Homestead plots, one per player (8) | Staked by each player, anywhere they like | Outside a keep-clear ring around the village, wide enough for the village to grow into |
 | 2 | Band House | Staged over days 2 to 4 | First building inside the entrance, door looking straight down the street at the fire |
 | 2 | Mayor's cottage | Staged over days 2 to 7 | Across the road from the Band House |
-| 3 | Forge, with a Lump shelf and room for a rack and a grindstone | Restored from a ruin | Village edge |
+| 3 | Forge, with room for a rack and a grindstone | Restored from a ruin | Village edge |
 | 3 | Ore outcrop | Already there | Two minutes' walk from the forge |
 | 4 | Practice post | Tobin sets it up | Open ground beside the forge |
 | 4 | Trail marker and waystone | Wren | Where the road meets the wood |
-| 5 | Hazel's field, with a grey patch beside it | Hoed by the family | Village edge, a different side from the forge |
+| 5 | Hazel's field, on grey ground | Garden plots placed by the family | Village edge, a different side from the forge |
 | 6 | Mags' stand | Raised | First lot on the street |
 | 7 | Ezgi's wagon spot, six path stones from the road | She parks | At the street entrance |
 | 7 to 10 | Four homes: Hazel, Mags, Tobin, Wren | Ezgi | Home district. Wren's nearest the wood |

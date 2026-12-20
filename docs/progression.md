@@ -6,15 +6,13 @@ This is the rulebook for how a player grows. [trades.md](trades.md) says how eac
 
 ## The short version
 
-Three things grow, and they are kept apart on purpose.
+Jobs are simple on purpose (Nick, Dec 19): **do it a lot and you get better at it.** There is nothing to do "well" in a job, no timing and no technique to learn. The player's own skill lives in fighting, magic and getting close to animals.
 
-| What | How you get it | What it gives | Who it is for |
-| --- | --- | --- | --- |
-| **Level** | Doing the job. Never stops. | A little more, a little better, forever. | Everyone who likes watching a number go up. |
-| **Techniques** | One every 5 levels. | A new thing you can DO, not a bigger number. | Keeps a job fresh at level 30 the way it was at level 3. |
-| **Clean work, feats and challenges** | Doing it well with your own hands and head. | Bonus loot, faster levels, medals, titles, bragging rights. | The player who actually got better. |
-
-Nobody ever fails a job action. Pressing the button always works. Doing it well just pays more.
+| What | How you get it | What it gives |
+| --- | --- | --- |
+| **Level** | Doing the job. Never stops. | A little more and a little better, forever. |
+| **Unlocks** | One every 5 levels. | New things to make or gather: building materials and designs, ores, weapon parts, things to craft from hides, better plants, recipes. |
+| **Your own skill** | Practice, in fights and on the hunt. | Winning harder fights, medals, titles, a place on the family board. |
 
 ## The skills
 
@@ -47,7 +45,6 @@ A player's **total level** (all skills added up) shows on the name tag next to t
 
 - XP to go from level L to L+1: `100 + 20 x (L - 1)`, capped at 2,000. The cap is reached at level 96 and stays there.
 - A normal action gives 10 XP at material tier 1. A tier T material gives `10 x (1 + 0.5 x (T - 1))`. Better materials come from farther out and deeper down, so the pace holds as long as the player keeps moving outward. Staying on starter trees at level 100 is allowed, just slow.
-- Clean work gives 1.5 times the XP of the same action done plainly.
 - Specialty (chosen at the Naming Ceremony): 2 times XP in that one job.
 - Fresh Start: 3 times XP in any skill where the player is under 80% of the family average. Mentor: 1.25 times for both players when two work the same job within 15 m and are 10 or more levels apart.
 - Level bonus curve, used by every skill: `bonus(L) = L / (L + 40)`. Level 10 is 20% of the way to the ceiling, level 40 is half, level 100 is 71%, level 400 is 91%. Each skill says what its ceiling is (for example, Building's ceiling is double wood per tree).
@@ -60,58 +57,29 @@ A pace test reads the data files and fails if any level from 1 to 300 would take
 - It never locks gear. Anyone can hold any weapon or tool.
 - It never adds raw fighting power. Fighting power is gear, food and the player's hands. See "Health, stamina and power".
 
-## Techniques
+## Unlocks
 
-Every 5 levels, up to level 50, a skill teaches one technique: a new verb, a new sense or a new option. The lists are in [trades.md](trades.md). Levels 5 to 30 are written. Levels 35 to 50 get written when the family gets close, from what they turned out to enjoy.
+Every 5 levels a job opens something new. The lists are in [trades.md](trades.md). Levels 5 to 30 are written. Later ones get written when the family gets close, from what they turned out to enjoy, and new regions keep adding more.
 
-- The villager who owns the job teaches it. The next time the player visits them after reaching the level, they get a short line and a 20-second lesson. Nothing pops up in the middle of a fight.
-- From level 50 on, every 10 levels gives a title or a cosmetic for that job (a carved axe handle, a smith's mark, an apron), and the numbers keep creeping up.
+- The villager who owns the job mentions it the next time the player visits, in one line. Nothing pops up in the middle of a fight.
+- The journal shows the next unlock for each job and how far away it is.
+- From level 50 on, every 10 levels also gives a title or a cosmetic for that job (a carved axe handle, a smith's mark, an apron).
 
-## Clean work: the player getting better
+## Feats, challenges and records
 
-Every job has one way to do its basic action well. It is always a matter of knowing, reading or choosing, never of timing a button press (Nick, Dec 19: no timing in jobs; timing stays in fighting and fishing). It happens in the world with the normal buttons, with no pop-up and no meter, and the plain way still works.
+These are for the player who wants to show what they can do. They give titles and cosmetics, never power.
 
-| Job | Clean work is | The tell |
-| --- | --- | --- |
-| Building (felling) | Choosing where the tree falls, by where you stand. A tree that lands on open ground is a clean fall | The lean of the tree and what is behind it |
-| Mining | Tapping first, then striking from the side the seam shows on | The sound of the tap and the seam itself |
-| Farming | Knowing, not timing: the right seed in the right place and season | Hazel's almanac page fills in |
-| Hunting | Getting close unseen, and one well-placed shot | The animal's ears and head |
-| Smithing | Knowing which parts and metals make the weapon someone asked for | The request card and the journal |
-| Cooking | Knowing which ingredients make which dish | The recipe page |
-| Fighting | Perfect dodge, parry, and landing a spell on the beat of a combo (timing belongs here) | Already in the game |
+**Feats** are one-time badges, mostly for fighting and exploring. The first player in the family to earn each one gets a line in the Chronicle. Examples: Not a Leaf Stirred (study an animal from 3 m). Untouched (beat the Old Stump without being hit). First In (first to set foot in a new region).
 
-**Clean work rings.** A clean fall or a clean strike plays the next few notes of whatever song the band last played. Four in a row finish the phrase. Other players hear it softly from across the clearing. Bramble, if he is in earshot, answers a finished phrase with a lick on the banjo. This is the game's sound for "that was good" in every job.
-
-What clean work pays:
-
-- 1.5 times XP.
-- Extra loot from that tree or rock (two extra pieces), and a better chance at the job's surprise finds.
-- A running count in the journal ("62% of your trees fall clean" over the last 100, plus best streak). Players who like numbers get a number that is about them, not their character.
-
-Smithing and cooking are a short timer with a good animation. Their skill is knowledge.
-
-The host decides whether a fall or a strike was clean from where the player stood and where the tree landed, so it is the same for everyone on any connection.
-
-## Feats and challenges
-
-**Feats** are one-time badges for things a player proved they could do. They give titles and cosmetics, never power. They go in the journal and the first player in the family to earn each one gets a line in the Chronicle.
-
-Examples: Ring the Phrase (four clean falls in a row). Not a Leaf Stirred (study an animal from 3 m). Untouched (beat the Old Stump without being hit). Lump Sum (crack ten geodes). Whole Table (one dish from every villager's favourite list).
-
-**Challenges** are each villager's own repeatable test, done in the world with the normal controls. One to three minutes. Three medals: bronze, silver, gold. Bronze is easy and is where every player meets the idea. Gold needs real practice. Best scores go on a family board at the Town Hall, with names.
+**Challenges** are short repeatable tests with bronze, silver and gold medals, done with the normal controls. Three to start, all about the player's own hands:
 
 | Villager | Challenge | Scored on |
 | --- | --- | --- |
-| Bramble | Where It Lands: drop five trees onto his chalk marks | How many land on a mark |
 | Tobin | The Post: his spinning practice post | Hits, blocks and dodges without being clipped |
 | Wren | Quiet Feet: reach the stump in her glade without one animal bolting | Time, animals spooked |
-| Hazel | Prize Row: guess what her six mystery seeds will be from the seed and the soil | Right guesses |
-| Mags | What's In It: taste her stew and name the ingredients | Right guesses |
-| Mort | Good Ear: tap ten rocks, say which hide something | Right guesses |
-| Ambrose | On Purpose: hit his floating teacups with the right spell at the right moment | Cups, time |
+| Ambrose | On Purpose: hit his floating teacups with the right spell | Cups, time |
 
-Medals are personal. A bronze in any four is mission 9.1, "Try your hand".
+**Records** are the jobs' version: heaviest vegetable, deepest dig, largest elk, most trees felled, finest blade. The game keeps them without the player doing anything special, and they go on the family board at the Town Hall with names.
 
 ## Health, stamina and power
 
@@ -122,7 +90,7 @@ Fighting power does not come from levels. It comes from four places, and each on
 | Weapon and armor strength | The smith, and loot | Sword tiers 1 to 150 exist. No level locks. |
 | Stamina | **First tastes.** The first time a player eats each recipe, +1 stamina for good. | Starts at 100. Makes the cook and the farmer matter to fighters, and makes every new dish worth trying. |
 | Health | **Firsts in the wild.** The first time a player is in the party that beats each boss or legendary creature, +5 health for good. | Starts at 100. Late joiners can replay the fight. |
-| Moves | Arms and magic techniques | See trades.md |
+| Moves | Sword, hammer and magic levels | See trades.md |
 
 Short buffs stack on top: Well Fed from a meal, Keen from Tobin's grindstone.
 
@@ -138,24 +106,32 @@ Short buffs stack on top: Well Fed from a meal, Keen from Tobin's grindstone.
 A job at level 100 has to still be fun. Six things do that, and every job in trades.md uses all six.
 
 1. **Levels** keep coming at the same pace.
-2. **Techniques** change how the job is done, through level 50.
+2. **Unlocks** every 5 levels: new materials, ores, parts, designs and recipes.
 3. **Material tiers** come from new regions and deeper bands, added by drops forever.
-4. **Collections**: a journal page per job (crops and seed lines, ores and gems, creatures, recipes, alloys). Finished pages give decor for everyone.
-5. **Records**: biggest pumpkin, deepest dig, largest elk, longest clean streak, on the family board with names.
-6. **Challenges and feats** for the player's own skill, with new ones added per region.
+4. **Collections**: a journal page per job (crops, ores and gems, creatures, recipes, weapon parts). Finished pages give decor for everyone.
+5. **Records**: biggest pumpkin, deepest dig, largest elk, on the family board with names.
+6. **Harder fights**, challenges and feats for the player's own skill, with new ones added per region.
 
 ## What the game stores (contract)
 
 Host-owned, saved, synced to every player, and it survives a save and reload.
 
-- `World/skills.json`: per skill `id`, `group`, `owner` (villager), `ceiling` text, `techniques` (level, id, name), XP table constants and the per-action XP table.
-- Per player in the save: `skills {id: {xp, level}}`, `feats [id]`, `medals {challenge: {best, medal}}`, `tastes [recipe id]`, `firsts [boss id]`, `clean {skill: {recent_hits, recent_clean, best_streak}}`, `specialty` (empty until the oath).
-- Event log, version 1 each: `skill_level_up` (actor, target skill, details level), `technique_learned`, `feat_earned`, `medal_earned`, `first_taste`, `record_set`. XP itself is not logged, only what a person would tell a story about.
+- `World/skills.json`: per skill `id`, `group`, `owner` (villager), `ceiling` text, `unlocks` (level, id, name), XP table constants and the per-action XP table.
+- Per player in the save: `skills {id: {xp, level}}`, `feats [id]`, `medals {challenge: {best, medal}}`, `tastes [recipe id]`, `firsts [boss id]`, `specialty` (empty until the oath).
+- Event log, version 1 each: `skill_level_up` (actor, target skill, details level), `unlock_earned`, `feat_earned`, `medal_earned`, `first_taste`, `record_set`. XP itself is not logged, only what a person would tell a story about.
 - The host awards XP only for actions it accepted. A client cannot grant itself XP.
 - Old saves load with every skill at level 1 and nothing lost.
 
-## Decisions Nick can still change
+## Decided by Nick, Dec 19
 
-1. Decided Dec 19: no timing in any job. Clean work in jobs is knowing, reading and choosing.
-2. Advanced sword moves that are already built (the leap, the three-stroke twist, the shield counters) would be learned through Sword levels instead of all being there on day 4.
-3. Stamina from first tastes and health from boss firsts.
+- No timing in any job, and nothing to do "well". Jobs level by doing and unlock more.
+- Trees just fall. No aiming them.
+- Mining has no listening or seams. Higher levels unlock more ores.
+- Farming is plant and water. No hoeing, no seasons. Higher levels mean better plants and more per harvest.
+- Geodes are a small thing. Mort cracks the first one and shows what they are for.
+- Homestead stakes can go anywhere far enough from the village for it to grow.
+
+## Still proposed
+
+1. Advanced sword moves that are already built (the leap, the three-stroke twist, the shield counters) would open through Sword levels instead of all being there on day 4.
+2. Stamina from first tastes and health from boss firsts.
