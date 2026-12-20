@@ -83,6 +83,21 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("use")) Interact();
             if (Op==TEXT("journal")) Journal();
             if (Op==TEXT("page")) TurnPage();
+            if (Op==TEXT("work")) StoryInput(Words.Num()==3?FCString::Atoi(*Words[2]):0);
+            if (Op==TEXT("letgo")) StoryUp();
+            if (Op==TEXT("claim") && Words.Num()==3) ServerStory(Words[2],0,true);
+            if (Op==TEXT("story"))
+            {
+                const auto& Book=State->Story;
+                const auto* Focus=Book.Focus(Slot);
+                const auto* Active=Book.Current();
+                FString Team;
+                if (Focus) for (int32 Score:Focus->Counts) Team+=FString::Printf(TEXT(" %d"),Score);
+                UE_LOG(LogTemp,Display,TEXT("STORY_SAMPLE %d %d %d %s %d %d %d %d %s %d %d %d %s %d %d%s"),
+                    Slot,TrailCommand,Book.Day,Book.PhaseName(),int(Book.Finished),Book.Present,Book.Beds,Book.Hands,
+                    Focus?*Focus->Key:TEXT("-"),Focus?Focus->Score(Slot):0,Focus?Focus->Need:0,Focus?Focus->Roster:0,
+                    Active?*Active->Key:TEXT("-"),State->Field.Wood,State->Field.Stone,*Team);
+            }
             if (Op==TEXT("visit")) VisitTeacher();
             if (Op==TEXT("fence")) FencePress();
             if (Op==TEXT("place") || Op==TEXT("remove"))

@@ -1,0 +1,331 @@
+#include "Camp.h"
+#include "Engine/World.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/CommandLine.h"
+
+namespace
+{
+int32 Bit(int32 Seat) { return CampRules::Roster::Bit(Seat); }
+bool CanWork(const ACamper& Player)
+{
+    return !Player.InOpening() && !Player.Crossing() && !Player.Blade.Down() &&
+        Player.GetCharacterMovement()->IsMovingOnGround();
+}
+}
+
+void ACampMode::StartStory()
+{
+    if (Story.Finished && Story.Page() && !Story.Page()->Practice)
+    {
+        const auto* Next=FStoryBook::Get().Days.Find(Story.Day+1);
+        if (Next && !Next->Practice)
+        {
+            Story.Finished=false;
+            ++Story.Day;
+            ChangePhase(FFamilyStory::Morning);
+            Save(TEXT("resume"));
+        }
+    }
+#if !UE_BUILD_SHIPPING
+    FString Run;
+    int32 Jump=0;
+    if (TestWorld(Run) && FParse::Value(FCommandLine::Get(),TEXT("StoryDay="),Jump) &&
+        Jump!=Story.Day && FStoryBook::Get().Valid && FStoryBook::Get().Days.Contains(Jump))
+    {
+        Story=FFamilyStory();
+        Story.Day=Jump;
+        StoryEvent(TEXT("story_phase"),0,Story.PhaseName());
+        Save(TEXT("jump"));
+    }
+#endif
+}
+
+void ACampMode::StorySeats()
+{
+    if (!Story.Day) return;
+    const int32 Before=Story.Present;
+    Story.Present=0;
+    for (const auto& Pair:Slots)
+        if (IsValid(Pair.Key->GetPawn())) Story.Present|=Bit(Pair.Value);
+    if (Story.Current()) Story.Steps.Last().Roster|=Story.Present;
+    if (Story.Present && (Before & ~Story.Present) && !IsEngineExitRequested())
+    {
+        if (Story.Current() && !Story.Current()->Remaining(Story.Present)) StoryAdvance(0);
+        if (Story.Phase==FFamilyStory::Night && (Story.Beds&Story.Present)==Story.Present)
+            ChangePhase(FFamilyStory::Sleep);
+    }
+    if (Story.Phase==FFamilyStory::Sleep && (Story.Present & ~Story.Beds)) ChangePhase(FFamilyStory::Night);
+    StorySync({});
+}
+
+void ACampMode::StorySync(const FString& Reason)
+{
+    if (auto* State=GetGameState<ACampState>())
+    {
+        State->Story=Story;
+        State->ForceNetUpdate();
+    }
+    if (!Reason.IsEmpty()) Save(Reason);
+}
+
+void ACampMode::StoryEvent(const FString& Verb,int32 Seat,const FString& Target,
+    const FStoryTask* Step,int32 Units,int32 Pick)
+{
+    auto Data=MakeShared<FJsonObject>();
+    Data->SetStringField(TEXT("phase"),Story.PhaseName());
+    FGatherSite Site;
+    Site.Id=Target;
+    if (Step)
+    {
+        Site.Point=Step->Place.Point;
+        Data->SetStringField(TEXT("mission"),Step->Mission);
+        Data->SetStringField(TEXT("step"),Step->Key);
+        Data->SetStringField(TEXT("type"),Step->Kind);
+        Data->SetStringField(TEXT("target"),Step->Target);
+        Data->SetStringField(TEXT("scope"),Step->Each?TEXT("each"):TEXT("shared"));
+        if (Verb==TEXT("mission_done")) Data->SetStringField(TEXT("opens"),Step->Opens);
+        if (const auto* Mark=Story.Find(Step->Key))
+        {
+            Data->SetNumberField(TEXT("need"),Mark->Need);
+            Data->SetNumberField(TEXT("progress"),Mark->Score(Seat));
+            Data->SetBoolField(TEXT("catch_up"),Mark->Closed && Step->Each && Verb==TEXT("step_done"));
+        }
+        if (!Step->Material.IsEmpty()) Data->SetStringField(TEXT("material"),Step->Material);
+        if (Units) Data->SetNumberField(TEXT("amount"),Units);
+        if (Step->Options.IsValidIndex(Pick-1)) Data->SetStringField(TEXT("choice"),Step->Options[Pick-1]);
+    }
+    else if (Story.Page()) Site.Point=Story.Page()->Bed.Point;
+    Event(Verb,Seat,TEXT(""),&Site,Data);
+}
+
+void ACampMode::ChangePhase(uint8 Phase)
+{
+    Story.Phase=Phase;
+    StoryTime=0;
+    StoryEvent(TEXT("story_phase"),0,Story.PhaseName());
+}
+
+void ACampMode::StoryBegin(const FStoryTask& Step)
+{
+    auto& Mark=Story.Steps.AddDefaulted_GetRef();
+    Mark.Key=Step.Key;
+    Mark.Roster=Story.Present;
+    // Known players keep a personal task even when they are away for all of it.
+    for (const auto& Pair:Players->Values)
+        Mark.Roster|=Bit(int32(Pair.Value->AsObject()->GetNumberField(TEXT("slot"))));
+    Mark.Need=Step.Required(FPlatformMath::CountBits64(uint64(Story.Present)));
+    Mark.Counts.Init(0,Step.Each?8:1);
+    if (!Step.Options.IsEmpty()) Mark.Picks.Init(0,Mark.Counts.Num());
+    if (Step.FirstStep) StoryEvent(TEXT("mission_started"),0,Step.Mission,&Step);
+}
+
+void ACampMode::StoryAdvance(int32 Seat)
+{
+    if (!Story.Current() || !Story.Present) return;
+    FStoryMark& Progress=Story.Steps.Last();
+    if (Progress.Remaining(Story.Present)) return;
+    const auto* Page=Story.Page();
+    const int32 N=Page->Steps.IndexOfByPredicate([&](const auto& Row){ return Row.Key==Progress.Key; });
+    if (N==INDEX_NONE) return;
+    const auto& Step=Page->Steps[N];
+    Progress.Closed=true;
+    Story.Hands=0;
+    StudyTime.Reset();
+    StoryWork=0;
+    if (Step.LastStep) StoryEvent(TEXT("mission_done"),Seat,Step.Mission,&Step);
+    if (N+1==Page->Steps.Num())
+    {
+        ChangePhase(FFamilyStory::Dusk);
+        StoryEvent(TEXT("day_ended"),Seat,FString::FromInt(Story.Day),&Step);
+    }
+    else StoryBegin(Page->Steps[N+1]);
+}
+
+void ACampMode::StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int32 Pick)
+{
+    auto* Mark=Story.Steps.FindByPredicate([&](const auto& Row){return Row.Key==Step.Key;});
+    if (!Mark || !Mark->Owed(Player.Slot) || Units<=0) return;
+    const int32 Index=Mark->Index(Player.Slot);
+    int32& Score=Mark->Counts[Index];
+    const int32 Delta=FMath::Min(Units,Mark->Need-Score);
+    Score+=Delta;
+    if (Mark->Picks.IsValidIndex(Index)) Mark->Picks[Index]=Pick;
+    const bool Done=Score==Mark->Need;
+    const bool Hold=Step.Kind==TEXT("together");
+    if (!Hold || Done)
+        StoryEvent(Done?TEXT("step_done"):TEXT("story_action"),Player.Slot,Mark->Key,&Step,Delta,Pick);
+    if (Done && !Mark->Closed) StoryAdvance(Player.Slot);
+    StorySync((!Hold || Done)?TEXT("story"):TEXT(""));
+}
+
+// Only server gameplay code supplies material counts and defeated creatures.
+void ACampMode::StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount)
+{
+    if (!Story.Day || !bReady || Slots.FindRef(Player.GetController())!=Player.Slot) return;
+    const auto* Mark=Story.Focus(Player.Slot);
+    const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
+    if (Step && Step->Kind==Kind && (Step->Material.IsEmpty()?Step->Target:Step->Material)==Item)
+        StoryAdd(Player,*Step,Amount);
+}
+
+void ACamper::StoryInput(int32 Choice,bool Press)
+{
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State || !State->Story.Day || (Press && (FitView || bJournal || bFence || Crossing() || InOpening()))) return;
+    const auto* Mark=State->Story.Focus(Slot);
+    ServerStory(Mark?Mark->Key:TEXT("bed"),Choice,Press);
+}
+
+void ACamper::ServerStory_Implementation(const FString& Step,int32 Choice,bool Press)
+{
+    if (Step.Len()<=192)
+        if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->StoryInput(*this,Step,Choice,Press);
+}
+
+void ACampMode::StoryRelease(int32 Seat)
+{
+    if (!(Story.Hands & Bit(Seat))) return;
+    Story.Hands&=~Bit(Seat);
+    const auto* Mark=Story.Current();
+    if (Mark) StoryEvent(TEXT("story_released"),Seat,Mark->Key,FStoryBook::Get().Task(Mark->Key));
+    StorySync(TEXT("released"));
+}
+
+void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool Press)
+{
+    const int32 Seat=Player.Slot;
+    auto* PC=Player.GetController();
+    if (!bReady || !Story.Day || !PC || !Seat || Slots.FindRef(PC)!=Seat || PC->GetPawn()!=&Player) return;
+    if (!Press) { StoryRelease(Seat); return; }
+    const auto* Page=Story.Page();
+    if (!Page || !CanWork(Player) || !(Story.Present & Bit(Seat))) return;
+    const auto* Mark=Story.Focus(Seat);
+    if (!Mark && Story.Phase==FFamilyStory::Night && Key==TEXT("bed") && Choice==0)
+    {
+        if (!Page->Bed.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Come closer to the blanket.")); return; }
+        Story.Beds^=Bit(Seat);
+        StoryEvent(TEXT("story_rest"),Seat,(Story.Beds&Bit(Seat))?TEXT("bed"):TEXT("awake"));
+        if ((Story.Beds & Story.Present)==Story.Present) ChangePhase(FFamilyStory::Sleep);
+        StorySync(TEXT("rest"));
+        return;
+    }
+    if (!Mark || Mark->Key!=Key || Clock()<StoryNext.FindRef(Seat)) return;
+    const auto* Step=FStoryBook::Get().Task(Key);
+    if (!Step) return;
+    if (!Mark->Owed(Seat))
+    {
+        if (Mark==Story.Current() && !Mark->Remaining(Story.Present))
+        {
+            StoryAdvance(Seat);
+            StorySync(TEXT("continue"));
+        }
+        return;
+    }
+    const FString& Kind=Step->Kind;
+    if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
+        (Kind==TEXT("defeat") && !Page->Practice)) return;
+    if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
+    if (!Step->Place.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Move closer to the gold flag.")); return; }
+    StoryNext.Add(Seat,Clock()+.12);
+    if (Kind==TEXT("together"))
+    {
+        if (!(Story.Hands & Bit(Seat)))
+        {
+            Story.Hands|=Bit(Seat);
+            StoryEvent(TEXT("story_held"),Seat,Key,Step);
+            StorySync({});
+        }
+        return;
+    }
+    int32 Units=1;
+    if (Kind==TEXT("deliver"))
+    {
+        if (Step->Material!=TEXT("wood") && Step->Material!=TEXT("stone")) return;
+        int32& Stock=Step->Material==TEXT("wood")?Store.Layout.Wood:Store.Layout.Stone;
+        Units=FMath::Min(Stock,Mark->Need-Mark->Score(Seat));
+        if (!Units) { Player.ClientNote(TEXT("Gather some ")+Step->Material+TEXT(" first.")); return; }
+        Stock-=Units;
+        auto* State=GetGameState<ACampState>();
+        State->Field=Store.Layout;
+        State->Refresh();
+    }
+    if (!Step->Line.IsEmpty()) Player.ClientNote(Step->Giver+TEXT("    ")+Step->Line);
+    StoryAdd(Player,*Step,Units,Choice);
+}
+
+void ACampMode::StoryTick(ACampState& State,float Dt)
+{
+    if (!bReady || !Story.Day || !Story.Present || State.Opening.Active()) return;
+    const auto* Page=Story.Page();
+    if (!Page) return;
+    using S=FFamilyStory;
+    StoryTime+=Dt;
+    if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
+    {
+        ChangePhase(S::Daytime);
+        StoryBegin(Page->Steps[0]);
+        StorySync(TEXT("morning"));
+    }
+    if (Story.Phase==S::Dusk && StoryTime>=Page->Fade)
+    {
+        ChangePhase(S::Night);
+        StorySync(TEXT("night"));
+    }
+    if (Story.Phase==S::Sleep && StoryTime>=Page->Fade)
+    {
+        Story.Beds=0;
+        const auto* Next=FStoryBook::Get().Days.Find(Story.Day+1);
+        if (Next && Next->Practice==Page->Practice) ++Story.Day;
+        else Story.Finished=true;
+        ChangePhase(S::Morning);
+        StorySync(TEXT("wake"));
+        return;
+    }
+    ACamper* Lead=nullptr;
+    int32 Workers=0;
+    for (const auto& Pair:Slots)
+    {
+        auto* Player=Cast<ACamper>(Pair.Key->GetPawn());
+        if (!Player || !Player->Slot) continue;
+        const int32 Seat=Player->Slot;
+        const auto* Mark=Story.Focus(Seat);
+        const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
+        const bool Near=Step && Mark->Owed(Seat) && Step->Place.Near(Player->GetActorLocation()) && CanWork(*Player);
+        if (Story.Hands & Bit(Seat))
+        {
+            if (!Near || Step->Kind!=TEXT("together")) StoryRelease(Seat);
+            else { ++Workers; Lead=Player; }
+        }
+        if (Story.Phase==S::Night && (Story.Beds&Bit(Seat)) && !Page->Bed.Near(Player->GetActorLocation()))
+        {
+            Story.Beds&=~Bit(Seat);
+            StoryEvent(TEXT("story_rest"),Seat,TEXT("awake"));
+            StorySync(TEXT("awake"));
+        }
+        if (!Near) { StudyTime.Remove(Seat); continue; }
+        if (Step->Kind==TEXT("go")) { StoryAdd(*Player,*Step,1); return; }
+        if (Page->Practice && Step->Kind==TEXT("study"))
+        {
+            // The paper bird looks along +Y. Moving or walking round in front breaks the study.
+            if (Player->GetVelocity().Size2D()>Step->Quiet || Player->GetActorLocation().Y>=Step->Place.Point.Y)
+                StudyTime.Remove(Seat);
+            else if ((StudyTime.FindOrAdd(Seat)+=Dt)>=Step->Seconds)
+            {
+                StoryAdd(*Player,*Step,1);
+                return;
+            }
+        }
+    }
+    if (Lead && Story.Current())
+    {
+        StoryWork+=Dt*Workers;
+        const auto* Step=FStoryBook::Get().Task(Story.Current()->Key);
+        if (Step && StoryWork>=.05f)
+        {
+            const int32 Millis=FMath::FloorToInt(StoryWork*1000);
+            StoryWork-=Millis*.001f;
+            StoryAdd(*Lead,*Step,Millis);
+        }
+    }
+}

@@ -58,6 +58,14 @@ Readers should tolerate additional detail fields and skip unfamiliar verbs. A ch
 | --- | --- | --- |
 | `mission_accepted` | Mission or board request ID | Chain, sector, and fixed goal for a story mission. Board acceptances carry `board: true`. |
 | `mission_progress` | Active mission or request ID | Resulting amount and story goal. An incomplete construction check can include a list of missing requirements in `reasons`. The host session log also records repeated unsuccessful checks. The first wood delivery includes `first_wood`. The sixth distinct lamp includes `lamplighter`. Both values are stable player IDs. |
+| `mission_started` | World and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
+| `story_action` | Working camper and current step ID | Partial `amount` and resulting `progress` toward `need`. Work records carry the `mission`, `step`, `type`, `target`, `scope` and any material or choice. |
+| `story_held`, `story_released` | Camper and co-op step ID | Start or interruption of shared work. Progress is in worker milliseconds. Finishing the step releases all hands. |
+| `step_done` | Completing camper and step ID | Work fields as above. Once per shared step or once per eligible camper on a personal step. `catch_up` is true for a returning player's outstanding personal work. |
+| `mission_done` | Completing camper and mission ID | Final step fields and `opens` reward ID. Once per family. |
+| `day_ended` | Camper finishing the final mission and decimal day ID | Daytime has ended. Last step fields and dusk phase. |
+| `story_phase` | World and new phase | `morning`, `day`, `dusk`, `night` or `sleep`. The top-level `game_day` carries the page number for events in an active story. |
+| `story_rest` | Camper and `bed` or `awake` | Player lies down, gets up or leaves the resting area. |
 | `mission_completed` | Story mission ID | World unlock and family item ID. The actor performed the final qualifying action. |
 | `request_completed` | Board request ID | Family reward item ID, awarded once, including to absent family members. |
 | `scene_played` | `clems_arrival` | First wood donor and last lamplighter. The host records the arrival once when the road is lit, before inviting viewers. |

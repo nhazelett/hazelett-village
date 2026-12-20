@@ -1,0 +1,204 @@
+#include "Camp.h"
+#include "CampScenery.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Components/StaticMeshComponent.h"
+#include "GameFramework/PlayerController.h"
+
+void FStoryScene::Refresh(ACampState& State)
+{
+    const auto& Story=State.Story;
+    const auto* Day=Story.Page();
+    if (!Day || !CampScenery::Visible(State)) return;
+    const auto* Mark=Story.Current();
+    const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
+    const auto Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
+    State.SetNight(Night?1.f:Story.Phase==FFamilyStory::Dusk?.46f:Step?.065f*(Step->Number-1):0.f);
+    if (!Day->Practice) return;
+    FString Name=FString(Story.PhaseName())+(Mark?Mark->Key:TEXT(""));
+    const auto* Colours=Story.Find(TEXT("choose_colour"));
+    if (Colours) for (int32 Pick:Colours->Picks) Name+=FString::FromInt(Pick);
+    const auto* Hoist=Story.Find(TEXT("hoist_line"));
+    const float Raised=Hoist?Hoist->Score(1)/float(FMath::Max(1,Hoist->Need)):0.f;
+    if (Shown==Name)
+    {
+        if (Step && Hoist && !Hoist->Closed && Parts.Num() && Parts.Last().IsValid())
+            Parts.Last()->SetWorldLocation(Step->Place.Point+FVector(0,50,40+110*Raised));
+        return;
+    }
+    Shown=Name;
+    for (const auto& Part:Parts) if (Part.IsValid()) Part->DestroyComponent();
+    Parts.Reset();
+    auto Block=[&](const TCHAR* Type,FVector P,FVector Size,const TCHAR* Hue)
+    {
+        Parts.Add(CampScenery::Shape(State,Type,P,Size,Hue));
+    };
+    Block(TEXT("Cube"),Day->Bed.Point+FVector(0,0,4),{1.6,1.15,.06},TEXT("326866"));
+    Block(TEXT("Cube"),Day->Bed.Point+FVector(58,0,11),{.3,.8,.1},TEXT("f8d39d"));
+    const auto* Pole=FStoryBook::Get().Task(TEXT("light_pole"));
+    if (Pole)
+    {
+        const auto Here=Pole->Place.Point;
+        Block(TEXT("Cube"),Here+FVector(0,0,90),{.1,.1,1.8},TEXT("805633"));
+        Block(TEXT("Cube"),Here+FVector(0,25,180),{.12,.69,.1},TEXT("aa7241"));
+        if (Colours)
+        {
+            constexpr const TCHAR* Dyes[]={TEXT("febd4e"),TEXT("61bcde"),TEXT("e65370")};
+            for (int32 I=0;I<Colours->Picks.Num();++I)
+            {
+                const int32 Pick=Colours->Picks[I];
+                if (Pick>=1 && Pick<=3)
+                    Block(TEXT("Cube"),Here+FVector(0,11+I*8,162),{.026,.056,.29},Dyes[Pick-1]);
+            }
+        }
+        if (Story.Find(Pole->Key) && Story.Find(Pole->Key)->Closed)
+        {
+            Block(TEXT("Sphere"),Here+FVector(0,50,146),{.44,.44,.52},TEXT("ffa435"));
+            Block(TEXT("Cylinder"),Here+FVector(0,50,172),{.29,.29,.08},TEXT("6c3623"));
+        }
+    }
+    if (!Step) return;
+    const auto At=Step->Place.Point;
+    if (Step->Key==TEXT("hoist_line"))
+    {
+        Block(TEXT("Cube"),At+FVector(0,50,99),{.022,.022,1.6},TEXT("86552f"));
+        Block(TEXT("Cylinder"),At+FVector(0,50,40+110*Raised),{.26,.26,.18},TEXT("f7ba6b"));
+        Parts.Last()->SetMobility(EComponentMobility::Movable);
+    }
+    else if (Step->Kind==TEXT("study") || Step->Kind==TEXT("defeat"))
+    {
+        const bool Bird=Step->Kind==TEXT("study");
+        Block(TEXT("Sphere"),At+FVector(0,0,105),{.25,.45,.3},Bird?TEXT("5399a6"):TEXT("734544"));
+        for (int32 I:{-1,1})
+            Block(TEXT("Sphere"),At+FVector(21*I,0,114),{.38,.25,.09},Bird?TEXT("a2dacb"):TEXT("e1ae42"));
+        if (Bird) Block(TEXT("Cube"),At+FVector(0,22,111),{.06,.15,.06},TEXT("f7aa40"));
+    }
+    else if (Step->Target==TEXT("mat"))
+    {
+        Block(TEXT("Cube"),At+FVector(0,0,3),{1.2,.81,.04},TEXT("c68a47"));
+        Block(TEXT("Cylinder"),At+FVector(0,0,17),{.21,.21,.28},TEXT("fdce68"));
+    }
+}
+
+void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
+{
+    const auto& Story=State.Story;
+    const auto* Page=Story.Page();
+    if (!Page) return;
+    const auto* Mark=Story.Focus(Camper.Slot);
+    const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
+    const int32 Bit=CampRules::Roster::Bit(Camper.Slot);
+    const bool Rest=Story.Phase==FFamilyStory::Night;
+    const bool Last=Step && Step->Last;
+    const auto* Goal=Step ? &Step->Place : Rest ? &Page->Bed : nullptr;
+    const FVector P=Camper.GetActorLocation();
+    const bool Near=Goal && Goal->Near(P);
+    const bool Waiting=Step && !Mark->Owed(Camper.Slot);
+    const float W=Canvas->SizeX,H=Canvas->SizeY;
+    const float Scale=FMath::Clamp(FMath::Min(W/1050.f,H/665.f),.7f,1.24f);
+    const float Y=Camper.bInWood?122.f:106.f;
+    const FLinearColor Paper(.012f,.037f,.041f,.94f),Gold(1,.69f,.28f),Cream(1,.94f,.8f),Mint(.48f,.9f,.7f);
+    auto Text=[&](const FString& Line,float X,float Down,float Size,FLinearColor Tint,float Span)
+    {
+        float TW,TH;
+        GetTextSize(Line,TW,TH,GEngine->GetSmallFont(),Size);
+        DrawText(Line,Tint,16+X*Scale,Y+Down*Scale,GEngine->GetSmallFont(),
+            Size*Scale*FMath::Min(1.f,Span/FMath::Max(1.f,TW)));
+    };
+    const FString Day=Page->Practice?TEXT("PRACTICE"):FString::Printf(TEXT("DAY %d"),Story.Day);
+    FString Head=Day+TEXT("    /    ")+FString(Story.PhaseName()).ToUpper();
+    FString Title=Page->Entrance, Info=Page->Hint, Hint;
+    float Ratio=0;
+    if (Step)
+    {
+        Head=Day+TEXT("    /    ")+Step->Giver.ToUpper()+(Mark->Closed?TEXT("    /    FOR YOU"):TEXT(""));
+        Title=Step->Name;
+        Info=Step->Text;
+        Ratio=Mark->Score(Camper.Slot)/float(FMath::Max(1,Mark->Need));
+        if (Waiting)
+        {
+            int32 Left=Mark->Remaining(Story.Present);
+            Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue with the family");
+        }
+        else if (!Step->Options.IsEmpty())
+        {
+            for (int32 I=0;I<Step->Options.Num();++I)
+                Hint+=FString::Printf(TEXT("%d  %s    "),I+1,*Step->Options[I]);
+        }
+        else if (Step->Kind==TEXT("together"))
+            Hint=FString::Printf(TEXT("Hold F    /    %d helping     %d%%"),FPlatformMath::CountBits64(uint64(Story.Hands)),int32(100*Ratio));
+        else
+        {
+            if (Step->Kind==TEXT("go")) Hint=TEXT("Follow the marker");
+            else if (Step->Kind==TEXT("study")) Hint=TEXT("Watch quietly");
+            else if (Step->Kind==TEXT("gather")) Hint=TEXT("E    Gather");
+            else if (Step->Kind==TEXT("do")) Hint=TEXT("F    Work");
+            else Hint=TEXT("F    ")+Step->Kind.Left(1).ToUpper()+Step->Kind.Mid(1);
+            if (Step->Each) Hint+=TEXT("    /    Each of you");
+            if (Mark->Need>1) Hint+=FString::Printf(TEXT("    %d / %d"),Mark->Score(Camper.Slot),Mark->Need);
+        }
+    }
+    else if (Rest || Story.Phase==FFamilyStory::Dusk)
+    {
+        Title=Rest?TEXT("A night at the fire"):TEXT("The sun is setting");
+        Info=Page->Night;
+        if (Rest)
+        {
+            const int32 Count=FPlatformMath::CountBits64(uint64(Story.Present));
+            const int32 Ready=FPlatformMath::CountBits64(uint64(Story.Present&Story.Beds));
+            Hint=FString::Printf(TEXT("F    %s    /    %d of %d resting"),(Story.Beds&Bit)?TEXT("Get up"):TEXT("Sleep"),Ready,Count);
+            Ratio=Ready/float(FMath::Max(1,Count));
+        }
+    }
+    else if (Story.Finished)
+    {
+        Title=TEXT("Good morning");
+        Info=Page->Practice?TEXT("Practice complete"):TEXT("The family is free to explore");
+        Ratio=1;
+    }
+    else if (Story.Phase==FFamilyStory::Sleep)
+    {
+        Title=TEXT("Good night");
+        Info=TEXT("Everyone is tucked in");
+        DrawRect(FLinearColor(.01f,.015f,.02f,.82f),0,0,W,H);
+    }
+    DrawRect(Paper,16,Y,312*Scale,105*Scale);
+    DrawRect(Gold,16,Y,3*Scale,105*Scale);
+    Text(Head,14,8,.96f,Gold,252);
+    Text(Title,14,28,1.22f,Cream,282);
+    Text(Info,14,52,1.05f,Cream,282);
+    Text(Hint,14,77,1.f,Mint,232);
+    if (Last)
+    {
+        // Draw a crescent without relying on a particular font.
+        for (int32 I=-8;I<=8;++I)
+        {
+            const float A=FMath::Sqrt(float(64-I*I));
+            const float B=FMath::Sqrt(FMath::Max(0.f,float(49-(I+3)*(I+3))));
+            const float Edge=B>0?FMath::Min(A,4-B):A;
+            DrawRect(Gold,16+(290-A)*Scale,Y+(16+I)*Scale,(Edge+A)*Scale,Scale+1);
+        }
+    }
+    DrawRect(Mint,16,Y+103*Scale,312*Scale*Ratio,2*Scale);
+    if (Goal && !Waiting)
+    {
+        const FVector Delta=Goal->Point-P;
+        const float Turn=FRotator::NormalizeAxis(Delta.Rotation().Yaw-PlayerOwner->GetControlRotation().Yaw);
+        const TCHAR* Way=FMath::Abs(Turn)<26?TEXT(""):Turn>0?TEXT(" >"):TEXT(" <");
+        Text(Near?TEXT("Here"):FString::Printf(TEXT("%.0f m%s"),Delta.Size2D()*.01,Way),251,77,1.f,Gold,49);
+        FVector2D Screen;
+        if (PlayerOwner->ProjectWorldLocationToScreen(Goal->Point+FVector(0,0,162),Screen) &&
+            Screen.X>0 && Screen.X<W && Screen.Y>0 && Screen.Y<H)
+        {
+            const float X=Screen.X,Top=Screen.Y;
+            // A pennant stays distinct from the small gathering diamond.
+            DrawLine(X,Top+12,X,Top-15,Paper,5);
+            DrawLine(X,Top+12,X,Top-15,Cream,2);
+            for (int32 I=-7;I<=7;++I)
+            {
+                DrawRect(Paper,X+1,Top-8+I,21-2*FMath::Abs(I),1);
+                if (FMath::Abs(I)<7) DrawRect(Gold,X+1,Top-8+I,18-2*FMath::Abs(I),1);
+            }
+        }
+    }
+}

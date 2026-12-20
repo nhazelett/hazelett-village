@@ -112,7 +112,7 @@ bool ACampMode::Load(const FString& Path)
     FCampDog Check;
     if (Candidate->HasField(TEXT("baxter")) &&
         (!Candidate->TryGetObjectField(TEXT("baxter"),DogData) || !Check.Restore(*DogData,0.))) return false;
-    if (!Trade.Restore(Candidate)) return false;
+    if (!Story.Restore(Candidate) || !Trade.Restore(Candidate)) return false;
     const Object* Gathering=nullptr;
     if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
@@ -198,6 +198,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         Event(TEXT("world_created"));
         Save(TEXT("initial"));
     }
+    StartStory();
     GetWorld()->SpawnActor<APlayerStart>(FVector(0,425,93),FRotator::ZeroRotator);
 }
 FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal)
@@ -329,6 +330,7 @@ void ACampMode::RestartPlayer(AController* PC)
         }
         PC->SetControlRotation(FRotator(-9,Pawn->GetActorRotation().Yaw,0));
         Capture(PC,Slot);
+        StorySeats();
         Event(TEXT("player_joined"),Slot);
         Save(TEXT("join"));
     }
@@ -398,6 +400,7 @@ void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& T
     }
     else if (!Detail.IsEmpty()) Data->SetStringField(TEXT("action"),Detail);
     Event(Verb,Player?Player->Slot:0,TEXT(""),&Site,Data,Source);
+    if (Player && Verb==TEXT("thornling_defeated")) StoryCredit(*Player,TEXT("defeat"),TEXT("thornling"));
 }
 
 void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload,const FString& Source)
@@ -405,7 +408,7 @@ void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const
     Object Row=MakeShared<FJsonObject>(), Details=MakeShared<FJsonObject>();
     Row->SetNumberField(TEXT("v"),1);
     Row->SetStringField(TEXT("ts"),FDateTime::UtcNow().ToIso8601());
-    Row->SetNumberField(TEXT("game_day"),0);
+    Row->SetNumberField(TEXT("game_day"),Story.Day);
     Row->SetStringField(TEXT("actor"),Source.IsEmpty() ? (Slot ? Key(Slot) : FString(TEXT("world"))) : Source);
     Row->SetStringField(TEXT("verb"),Verb);
     Row->SetStringField(TEXT("target"),TEXT("hazelett"));
@@ -460,6 +463,7 @@ void ACampMode::Save(const FString& Reason)
             Root->SetObjectField(TEXT("whisperwood"),State->Thorns.Snapshot(State->Pack,State->StageTime()));
         if (State->Opening.Run) Root->SetObjectField(TEXT("opening"),State->Opening.Snapshot(State->StageTime()));
     }
+    if (Story.Day) Root->SetObjectField(TEXT("story"),Story.Snapshot());
     Root->SetObjectField(TEXT("trade"),Trade.Snapshot());
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
@@ -480,6 +484,7 @@ void ACampMode::StartPlay()
     {
         State->Field=Store.Layout;
         State->Trade=Trade;
+        State->Story=Story;
         if (bReady) State->Thorns.Restore(Root,State->Pack,State->StageTime());
         if (bReady) StartOpening(*State);
         const Object* DogData=nullptr;
@@ -502,6 +507,8 @@ void ACampMode::Logout(AController* PC)
     if (Slots.RemoveAndCopyValue(PC,Slot))
     {
         Capture(PC,Slot);
+        StoryRelease(Slot);
+        StorySeats();
         Event(TEXT("player_left"),Slot);
         Save(TEXT("leave"));
     }

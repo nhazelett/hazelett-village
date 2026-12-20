@@ -1,0 +1,90 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Dom/JsonObject.h"
+#include "Story.generated.h"
+
+struct FStoryPlace
+{
+    FVector Point=FVector::ZeroVector;
+    float Radius=0;
+    bool Near(const FVector& P) const { return FVector::Dist2D(P,Point)<=Radius; }
+};
+
+struct FStoryTask
+{
+    FString Key, Kind, Target, Text, Material, Line;
+    FString Mission, Giver, Name, Opens;
+    FStoryPlace Place;
+    int32 Day=0, Number=0, Amount=1, PerPlayer=0;
+    float Seconds=0, Quiet=0;
+    bool Each=false, Last=false, FirstStep=false, LastStep=false;
+    TArray<FString> Options;
+    int32 Required(int32 Seats) const;
+};
+
+struct FStoryDay
+{
+    int32 Number=0;
+    FString Hint, Entrance, Night;
+    float Fade=0;
+    bool Practice=false;
+    FStoryPlace Bed;
+    TArray<FStoryTask> Steps;
+};
+
+struct FStoryBook
+{
+    static const FStoryBook& Get();
+    bool Valid=false;
+    TMap<int32,FStoryDay> Days;
+    const FStoryTask* Task(const FString& Key) const;
+private:
+    bool Load();
+    bool ReadDay(const FString& File);
+};
+
+// Each opened step keeps its original target, eligible players and progress.
+// A closed family step can still be owed to a camper who was away.
+USTRUCT()
+struct FStoryMark
+{
+    GENERATED_BODY()
+    UPROPERTY() FString Key;
+    UPROPERTY() int32 Need=1;
+    UPROPERTY() int32 Roster=0;
+    UPROPERTY() bool Closed=false;
+    UPROPERTY() TArray<int32> Counts;
+    UPROPERTY() TArray<int32> Picks;
+    int32 Index(int32 Seat) const { return Counts.Num()==1 ? 0 : Seat-1; }
+    int32 Score(int32 Seat) const;
+    bool Owed(int32 Seat) const;
+    int32 Remaining(int32 Present) const;
+};
+
+USTRUCT()
+struct FFamilyStory
+{
+    GENERATED_BODY()
+    enum : uint8 { Morning, Daytime, Dusk, Night, Sleep };
+    UPROPERTY() int32 Day=0;
+    UPROPERTY() uint8 Phase=Morning;
+    UPROPERTY() bool Finished=false;
+    UPROPERTY() int32 Beds=0;
+    UPROPERTY() int32 Hands=0;
+    UPROPERTY() int32 Present=0;
+    UPROPERTY() TArray<FStoryMark> Steps;
+    const FStoryDay* Page() const;
+    const FStoryMark* Current() const;
+    const FStoryMark* Focus(int32 Seat) const;
+    const FStoryMark* Find(const FString& Key) const;
+    const TCHAR* PhaseName() const;
+    TSharedPtr<FJsonObject> Snapshot() const;
+    bool Restore(const TSharedPtr<FJsonObject>& Root);
+};
+
+struct FStoryScene
+{
+    FString Shown;
+    TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
+    void Refresh(class ACampState& State);
+};

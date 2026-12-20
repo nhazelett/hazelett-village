@@ -1,0 +1,171 @@
+{
+  "format": 1,
+  "day": 90,
+  "test_only": true,
+  "hint": "A paper bird is caught in the lantern string.",
+  "entrance": "Bramble is testing the lanterns by the fire.",
+  "night": "The lantern is up. Rest together on the blanket.",
+  "bed": "blanket",
+  "fade_seconds": 2,
+  "targets": {
+    "turn": {
+      "at_cm": [405, -45, 0],
+      "radius_cm": 140
+    },
+    "bramble": {
+      "at_cm": [264, 48, 0],
+      "radius_cm": 320
+    },
+    "wood": {
+      "at_cm": [730, -540, 0],
+      "radius_cm": 275
+    },
+    "mat": {
+      "at_cm": [400, -48, 0],
+      "radius_cm": 555
+    },
+    "pole": {
+      "at_cm": [388, 25, 0],
+      "radius_cm": 555
+    },
+    "paper_bird": {
+      "at_cm": [620, 214, 0],
+      "radius_cm": 430
+    },
+    "moth": {
+      "at_cm": [512, -140, 0],
+      "radius_cm": 340
+    },
+    "blanket": {
+      "at_cm": [478, -185, 0],
+      "radius_cm": 575
+    }
+  },
+  "missions": [
+    {
+      "id": "a_light",
+      "giver": "Bramble",
+      "name": "Borrow a little light",
+      "opens": "practice_tools",
+      "steps": [
+        {
+          "id": "find_bench",
+          "type": "go",
+          "target": "turn",
+          "scope": "shared",
+          "text": "Walk to the gold flag by the bench"
+        },
+        {
+          "id": "ask_bramble",
+          "type": "talk",
+          "target": "bramble",
+          "scope": "shared",
+          "text": "Ask Bramble about the lantern",
+          "line": "A lantern needs a rib or two. A fallen pine will do nicely.",
+          "draft": true
+        },
+        {
+          "id": "pine_logs",
+          "type": "gather",
+          "target": "wood",
+          "scope": "shared",
+          "text": "Chop a pine for three wood",
+          "amount": 3,
+          "material": "wood"
+        },
+        {
+          "id": "spend_logs",
+          "type": "deliver",
+          "target": "mat",
+          "scope": "shared",
+          "text": "Bring two wood to the work mat",
+          "amount": 2,
+          "material": "wood"
+        }
+      ]
+    },
+    {
+      "id": "bright_threads",
+      "giver": "Bramble",
+      "name": "A knot for every hand",
+      "opens": "practice_reel",
+      "steps": [
+        {
+          "id": "start_reel",
+          "type": "use",
+          "target": "mat",
+          "scope": "shared",
+          "text": "Unwind the spool"
+        },
+        {
+          "id": "tie_knots",
+          "type": "do",
+          "target": "mat",
+          "scope": "shared",
+          "text": "Tie knots in the line",
+          "per_player": 1
+        },
+        {
+          "id": "make_rib",
+          "type": "make",
+          "target": "mat",
+          "scope": "each",
+          "text": "Bend your own lantern rib"
+        },
+        {
+          "id": "hoist_line",
+          "type": "together",
+          "target": "pole",
+          "scope": "shared",
+          "text": "Hoist the line together",
+          "seconds": 4
+        }
+      ]
+    },
+    {
+      "id": "fly_at_night",
+      "giver": "Bramble",
+      "name": "Give it wings",
+      "opens": "practice_lantern",
+      "last": true,
+      "steps": [
+        {
+          "id": "watch_bird",
+          "type": "study",
+          "target": "paper_bird",
+          "scope": "shared",
+          "text": "Stay still behind the paper bird",
+          "seconds": 1.5,
+          "quiet_cm_s": 22
+        },
+        {
+          "id": "shoo_moth",
+          "type": "defeat",
+          "target": "moth",
+          "scope": "shared",
+          "text": "Swat the wind-up moth three times",
+          "amount": 3
+        },
+        {
+          "id": "choose_colour",
+          "type": "choose",
+          "target": "mat",
+          "scope": "each",
+          "text": "Choose your ribbon",
+          "options": [
+            "Honey",
+            "Sky",
+            "Rose"
+          ]
+        },
+        {
+          "id": "light_pole",
+          "type": "place",
+          "target": "pole",
+          "scope": "shared",
+          "text": "Hang the lantern on the pole"
+        }
+      ]
+    }
+  ]
+}
