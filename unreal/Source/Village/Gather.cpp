@@ -409,6 +409,7 @@ void ACampMode::Change(int32 Index,ACamper* Player)
     {
         CountHarvest(*Player,S.Tree());
         AwardSkill(*Player,Verb);
+        StoryCredit(*Player,TEXT("gather"),S.Tree()?TEXT("wood"):TEXT("stone"),int32(D->GetNumberField(TEXT("amount"))));
     }
     if (auto* State=GetGameState<ACampState>())
     {

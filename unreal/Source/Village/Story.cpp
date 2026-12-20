@@ -1,0 +1,283 @@
+#include "Story.h"
+#include "CampRules.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace
+{
+using Json=TSharedPtr<FJsonObject>;
+using Array=TArray<TSharedPtr<FJsonValue>>;
+const TCHAR* Phases[]={TEXT("morning"),TEXT("day"),TEXT("dusk"),TEXT("night"),TEXT("sleep")};
+
+bool Text(const Json& Row,const TCHAR* Key,FString& Out)
+{
+    return Row->TryGetStringField(Key,Out) && !Out.IsEmpty() && Out.Len()<=192;
+}
+
+bool Point(const Json& Row,FStoryPlace& Place)
+{
+    const Array* Coords=nullptr;
+    double Radius=0;
+    if (!Row->TryGetArrayField(TEXT("at_cm"),Coords) || Coords->Num()!=3 ||
+        !(*Coords)[0]->TryGetNumber(Place.Point.X) || !(*Coords)[1]->TryGetNumber(Place.Point.Y) ||
+        !(*Coords)[2]->TryGetNumber(Place.Point.Z) || Place.Point.ContainsNaN() ||
+        !Row->TryGetNumberField(TEXT("radius_cm"),Radius) || Radius<=0 || Radius>3000) return false;
+    Place.Radius=float(Radius);
+    return true;
+}
+
+Array Numbers(const TArray<int32>& Values)
+{
+    Array Out;
+    for (int32 Value:Values) Out.Add(MakeShared<FJsonValueNumber>(Value));
+    return Out;
+}
+
+bool ReadNumbers(const Json& Row,const TCHAR* Key,int32 Length,int32 Max,TArray<int32>& Out)
+{
+    const Array* Values=nullptr;
+    if (!Row->TryGetArrayField(Key,Values) || Values->Num()!=Length) return false;
+    for (const auto& Value:*Values)
+    {
+        int32 N=0;
+        if (!Value->TryGetNumber(N) || N<0 || N>Max) return false;
+        Out.Add(N);
+    }
+    return true;
+}
+}
+
+const FStoryBook& FStoryBook::Get()
+{
+    static const FStoryBook Book=[](){
+        FStoryBook Result;
+        Result.Valid=Result.Load();
+        return Result;
+    }();
+    return Book;
+}
+
+const FStoryTask* FStoryBook::Task(const FString& Key) const
+{
+    for (const auto& Pair:Days)
+        for (const auto& Step:Pair.Value.Steps) if (Step.Key==Key) return &Step;
+    return nullptr;
+}
+
+bool FStoryBook::Load()
+{
+    const FString Folder=FPaths::ProjectDir()/TEXT("World/story");
+    TArray<FString> Files;
+    IFileManager::Get().FindFiles(Files,*(Folder/TEXT("day-*.json")),true,false);
+    for (const auto& Name:Files) if (!ReadDay(Folder/Name)) return false;
+    return !Days.IsEmpty();
+}
+
+bool FStoryBook::ReadDay(const FString& File)
+{
+    FString Source,Bed;
+    Json Root;
+    FStoryDay Page;
+    const Json* Targets=nullptr;
+    const Array* Missions=nullptr;
+    int32 Format=0;
+    double Fade=0;
+    if (!FFileHelper::LoadFileToString(Source,*File) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source),Root) || !Root ||
+        !Root->TryGetNumberField(TEXT("format"),Format) || Format!=1 ||
+        !Root->TryGetNumberField(TEXT("day"),Page.Number) || Page.Number<1 || Page.Number>99 ||
+        Days.Contains(Page.Number) || FPaths::GetCleanFilename(File)!=FString::Printf(TEXT("day-%02d.json"),Page.Number) ||
+        !Text(Root,TEXT("hint"),Page.Hint) || !Text(Root,TEXT("entrance"),Page.Entrance) ||
+        !Text(Root,TEXT("night"),Page.Night) || !Text(Root,TEXT("bed"),Bed) ||
+        !Root->TryGetNumberField(TEXT("fade_seconds"),Fade) || !(Fade>0 && Fade<=30) ||
+        !Root->TryGetObjectField(TEXT("targets"),Targets) ||
+        !Root->TryGetArrayField(TEXT("missions"),Missions) || Missions->IsEmpty()) return false;
+    Page.Fade=float(Fade);
+    Root->TryGetBoolField(TEXT("test_only"),Page.Practice);
+    TMap<FString,FStoryPlace> Places;
+    for (const auto& Pair:(*Targets)->Values)
+    {
+        const Json* Row=nullptr;
+        FStoryPlace Target;
+        if (!Pair.Value->TryGetObject(Row) || !Point(*Row,Target)) return false;
+        Places.Add(FString(Pair.Key.ToView()),Target);
+    }
+    if (!Places.Contains(Bed)) return false;
+    Page.Bed=Places[Bed];
+    static const TSet<FString> Kinds={TEXT("go"),TEXT("talk"),TEXT("gather"),TEXT("deliver"),
+        TEXT("use"),TEXT("do"),TEXT("make"),TEXT("together"),TEXT("study"),TEXT("defeat"),TEXT("choose"),TEXT("place")};
+    TSet<FString> Seen;
+    for (int32 N=0;N<Missions->Num();++N)
+    {
+        const Json* Mission=nullptr;
+        const Array* Steps=nullptr;
+        FStoryTask Header;
+        Header.Day=Page.Number;
+        Header.Number=N+1;
+        if (!(*Missions)[N]->TryGetObject(Mission) || !Text(*Mission,TEXT("id"),Header.Mission) ||
+            !Text(*Mission,TEXT("giver"),Header.Giver) || !Text(*Mission,TEXT("name"),Header.Name) ||
+            !Text(*Mission,TEXT("opens"),Header.Opens) || !(*Mission)->TryGetArrayField(TEXT("steps"),Steps) ||
+            Steps->IsEmpty() || Seen.Contains(Header.Mission)) return false;
+        Seen.Add(Header.Mission);
+        (*Mission)->TryGetBoolField(TEXT("last"),Header.Last);
+        if (Header.Last!=(N+1==Missions->Num())) return false;
+        for (int32 I=0;I<Steps->Num();++I)
+        {
+            FStoryTask Step=Header;
+            Step.FirstStep=I==0;
+            Step.LastStep=I+1==Steps->Num();
+            const Json* Row=nullptr;
+            FString Scope;
+            if (!(*Steps)[I]->TryGetObject(Row) || !Text(*Row,TEXT("id"),Step.Key) ||
+                Task(Step.Key) || Seen.Contains(Step.Key) || !Text(*Row,TEXT("type"),Step.Kind) ||
+                !Kinds.Contains(Step.Kind) || !Text(*Row,TEXT("text"),Step.Text) ||
+                !Text(*Row,TEXT("scope"),Scope) || (Scope!=TEXT("shared") && Scope!=TEXT("each")) ||
+                !Text(*Row,TEXT("target"),Step.Target) || !Places.Contains(Step.Target)) return false;
+            Seen.Add(Step.Key);
+            Step.Each=Scope==TEXT("each");
+            Step.Place=Places[Step.Target];
+            (*Row)->TryGetStringField(TEXT("material"),Step.Material);
+            (*Row)->TryGetStringField(TEXT("line"),Step.Line);
+            (*Row)->TryGetStringArrayField(TEXT("options"),Step.Options);
+            (*Row)->TryGetNumberField(TEXT("amount"),Step.Amount);
+            (*Row)->TryGetNumberField(TEXT("per_player"),Step.PerPlayer);
+            double Seconds=0,Quiet=0;
+            (*Row)->TryGetNumberField(TEXT("seconds"),Seconds);
+            (*Row)->TryGetNumberField(TEXT("quiet_cm_s"),Quiet);
+            Step.Seconds=float(Seconds);
+            Step.Quiet=float(Quiet);
+            if (Step.Amount<1 || Step.Amount>10 || Step.PerPlayer<0 || Step.PerPlayer>10 ||
+                (Step.Kind==TEXT("choose") && (Step.Options.Num()<2 || Step.Options.Num()>4)) ||
+                (Step.Kind==TEXT("together") && (Step.Each || !(Seconds>0 && Seconds<=60))) ||
+                (Step.Kind==TEXT("study") && !(Quiet>0 && Seconds>0)) ||
+                ((Step.Kind==TEXT("gather") || Step.Kind==TEXT("deliver")) && Step.Material.IsEmpty())) return false;
+            Page.Steps.Add(MoveTemp(Step));
+        }
+    }
+    Days.Add(Page.Number,MoveTemp(Page));
+    return true;
+}
+
+int32 FStoryTask::Required(int32 Seats) const
+{
+    if (Kind==TEXT("together")) return FMath::Max(1,FMath::RoundToInt(Seconds*1000.f));
+    return FMath::Min(10,Amount+FMath::Max(0,Seats-1)*PerPlayer);
+}
+
+int32 FStoryMark::Score(int32 Seat) const
+{
+    return Counts.IsValidIndex(Index(Seat)) ? Counts[Index(Seat)] : 0;
+}
+
+bool FStoryMark::Owed(int32 Seat) const
+{
+    return (Roster & CampRules::Roster::Bit(Seat)) && Score(Seat)<Need;
+}
+
+int32 FStoryMark::Remaining(int32 Present) const
+{
+    int32 Left=0;
+    for (int32 Seat=1;Seat<=CampRules::Capacity;++Seat)
+        if ((Present & CampRules::Roster::Bit(Seat)) && Owed(Seat)) ++Left;
+    return Left;
+}
+
+const FStoryDay* FFamilyStory::Page() const
+{
+    return Day ? FStoryBook::Get().Days.Find(Day) : nullptr;
+}
+
+const FStoryMark* FFamilyStory::Find(const FString& Key) const
+{
+    return Steps.FindByPredicate([&](const auto& Item){ return Key==Item.Key; });
+}
+
+const FStoryMark* FFamilyStory::Current() const
+{
+    return Phase==Daytime && Steps.Num() && !Steps.Last().Closed ? &Steps.Last() : nullptr;
+}
+
+const FStoryMark* FFamilyStory::Focus(int32 Seat) const
+{
+    for (const auto& Mark:Steps)
+        if (Mark.Closed && Mark.Counts.Num()>1 && Mark.Owed(Seat)) return &Mark;
+    return Current();
+}
+
+const TCHAR* FFamilyStory::PhaseName() const { return Phases[Phase]; }
+
+TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
+{
+    Json Row=MakeShared<FJsonObject>();
+    Row->SetNumberField(TEXT("format"),1);
+    Row->SetNumberField(TEXT("day"),Day);
+    Row->SetStringField(TEXT("phase"),PhaseName());
+    Row->SetNumberField(TEXT("beds"),Beds);
+    Row->SetBoolField(TEXT("finished"),Finished);
+    Array History;
+    for (const auto& Mark:Steps)
+    {
+        Json Item=MakeShared<FJsonObject>();
+        Item->SetStringField(TEXT("step"),Mark.Key);
+        Item->SetNumberField(TEXT("need"),Mark.Need);
+        Item->SetNumberField(TEXT("roster"),Mark.Roster);
+        Item->SetBoolField(TEXT("closed"),Mark.Closed);
+        Item->SetArrayField(TEXT("counts"),Numbers(Mark.Counts));
+        Item->SetArrayField(TEXT("picks"),Numbers(Mark.Picks));
+        History.Add(MakeShared<FJsonValueObject>(Item));
+    }
+    Row->SetArrayField(TEXT("progress"),History);
+    return Row;
+}
+
+bool FFamilyStory::Restore(const Json& Root)
+{
+    *this=FFamilyStory();
+    if (!Root->HasField(TEXT("story"))) return true;
+    const Json* Row=nullptr;
+    const Array* History=nullptr;
+    FString Name;
+    int32 Format=0;
+    if (!Root->TryGetObjectField(TEXT("story"),Row) || !(*Row)->TryGetNumberField(TEXT("format"),Format) ||
+        Format!=1 || !(*Row)->TryGetNumberField(TEXT("day"),Day) || !Page() ||
+        !Text(*Row,TEXT("phase"),Name) || !(*Row)->TryGetBoolField(TEXT("finished"),Finished) ||
+        !(*Row)->TryGetNumberField(TEXT("beds"),Beds) || Beds<0 || Beds>255 ||
+        !(*Row)->TryGetArrayField(TEXT("progress"),History)) return false;
+    for (Phase=Morning;Phase<=Sleep && Name!=Phases[Phase];++Phase) {}
+    if (Phase>Sleep || (Finished && Phase!=Morning) || (Phase!=Night && Phase!=Sleep && Beds)) return false;
+    int32 PriorDay=0;
+    int32 NextIndex=0;
+    for (const auto& Value:*History)
+    {
+        const Json* Item=nullptr;
+        FStoryMark Mark;
+        if (!Value->TryGetObject(Item) || !Text(*Item,TEXT("step"),Mark.Key) || Find(Mark.Key) ||
+            !(*Item)->TryGetNumberField(TEXT("need"),Mark.Need) || Mark.Need<1 ||
+            !(*Item)->TryGetNumberField(TEXT("roster"),Mark.Roster) || Mark.Roster<1 || Mark.Roster>255 ||
+            !(*Item)->TryGetBoolField(TEXT("closed"),Mark.Closed) || Current()) return false;
+        const auto* Step=FStoryBook::Get().Task(Mark.Key);
+        if (!Step || Step->Day>Day || Mark.Need>Step->Required(8) ||
+            !ReadNumbers(*Item,TEXT("counts"),Step->Each?8:1,Mark.Need,Mark.Counts) ||
+            !ReadNumbers(*Item,TEXT("picks"),Step->Options.IsEmpty()?0:Mark.Counts.Num(),Step->Options.Num(),Mark.Picks) ||
+            (!Mark.Closed && (Phase!=Daytime || Step->Day!=Day))) return false;
+        const auto& DayData=FStoryBook::Get().Days[Step->Day];
+        if (PriorDay!=Step->Day)
+        {
+            if (PriorDay && (PriorDay+1!=Step->Day ||
+                NextIndex!=FStoryBook::Get().Days[PriorDay].Steps.Num())) return false;
+            NextIndex=0;
+            PriorDay=Step->Day;
+        }
+        if (!DayData.Steps.IsValidIndex(NextIndex) || DayData.Steps[NextIndex++].Key!=Mark.Key) return false;
+        if (Mark.Closed && !Mark.Counts.Contains(Mark.Need)) return false;
+        for (int32 I=0;I<Mark.Picks.Num();++I)
+            if ((Mark.Picks[I]>0)!=(Mark.Counts[I]>0)) return false;
+        Steps.Add(MoveTemp(Mark));
+    }
+    if (Phase==Daytime) return Current()!=nullptr;
+    if (Phase==Morning && !Finished)
+        return Steps.IsEmpty() || (PriorDay+1==Day && NextIndex==FStoryBook::Get().Days[PriorDay].Steps.Num());
+    return PriorDay==Day && NextIndex==Page()->Steps.Num();
+}

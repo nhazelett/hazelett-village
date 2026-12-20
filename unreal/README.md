@@ -19,7 +19,15 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 - Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
 - Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
 
-## Skills
+## Practice story
+
+Use **Try-Story.cmd** in a Windows Development package. It reopens its own practice save. Walk to the gold flag near Bramble. Close and run it again to confirm that the conversation is next. **F** works on the marked task, **E** gathers, **1–4** choose, and holding **F** helps on shared work. Follow the crescent to finish the day. Rest with **F** at the blanket. Everyone who is playing must be in bed. The next morning leaves you free to explore if there is no following page.
+
+Each `World/story/day-NN.json` names a bed, targets in centimetres, the hint, entrance and night, and the missions. Add `per_player` for each additional camper after the first, capped at ten when the step begins. A shared step counts once. An `each` step keeps a separate score and choice for each saved camper. Someone returning can finish their own task without repeating a family reward. The last mission has `last` set to true. Scripted daylight waits for the family.
+
+For a Development host in an isolated numeric `-CampTest` world, `-StoryDay=90` selects the three-mission practice page. Use any installed page number for a jump. Omit the switch on subsequent launches to keep the saved day. Use a new test ID for a fresh world. The practice page uses a paper bird and a wind-up moth by the campfire. Run `python -B Tools/check_story.py` to check the data and `python -B Tools/test_story.py 4` then `8` in the same package setup as the skill tests. Add `--render 2` to capture the tracker.
+
+## Skills and unlocks
 
 Press **J** to open and close the journal. A nameplate shows the sum of that camper's levels. A finished pine or boulder earns its last worker four normal actions of Building or Mining experience. Sword experience comes from hits, parries and dodges that resolve against Thornlings. A new level plays a chime for that camper and leaves a short note for the group. Menus never grant experience.
 

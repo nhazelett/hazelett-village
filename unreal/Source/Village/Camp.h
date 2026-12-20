@@ -14,6 +14,7 @@
 #include "CampOpening.h"
 #include "Thorns.h"
 #include "VillageSkills.h"
+#include "Story.h"
 #include "Camp.generated.h"
 
 enum class EVisibilityBasedAnimTickOption : uint8;
@@ -58,6 +59,8 @@ public:
     FClearing Field;
     UPROPERTY(ReplicatedUsing=RefreshFences) FTradeLedger Trade;
     FFenceView FenceView;
+    UPROPERTY(Replicated) FFamilyStory Story;
+    FStoryScene StoryScene;
     UFUNCTION() void RefreshFences();
     UPROPERTY(ReplicatedUsing=ReceiveHarvest) FHarvestState Harvest;
     UFUNCTION() void ReceiveHarvest();
@@ -103,6 +106,7 @@ private:
     void DrawOpening(double Seconds);
     void DrawSkills(const class ACamper& Camper);
     void DrawTrades(const class ACamper& Camper);
+    void DrawStory(const ACampState& State,const class ACamper& Camper);
     void DrawFence(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
@@ -165,6 +169,14 @@ public:
     void TurnPage();
     void FencePress();
     void VisitTeacher();
+    void StoryInput(int32 Choice=0,bool Press=true);
+    void StoryDown() { StoryInput(); }
+    void StoryUp() { StoryInput(0,false); }
+    void PickOne() { StoryInput(1); }
+    void PickTwo() { StoryInput(2); }
+    void PickThree() { StoryInput(3); }
+    void PickFour() { StoryInput(4); }
+    UFUNCTION(Server,Reliable) void ServerStory(const FString& Step,int32 Choice,bool Press);
     UFUNCTION(Server,Reliable) void ServerVisitTeacher();
     UFUNCTION(Server,Reliable) void ServerFence(const FCampFence& Request,bool Take);
     UFUNCTION(Client,Reliable) void ClientNote(const FString& Line);
@@ -185,6 +197,7 @@ public:
     bool Spend(double Now,float Cost);
     ACamper* FindFriend(int32 Seat=0) const;
     bool AtMarker() const;
+    bool InOpening() const;
     bool Crossing() const { return bCrossing || TrailTime>=0.; }
     const FCampSession& GetSession() const { return Session; }
 private:
@@ -192,7 +205,6 @@ private:
     void TrackPeers();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Legwear;
-    bool InOpening() const;
     void JumpPress();
     void SkipOpening();
     void ReplayOpening();
@@ -351,6 +363,9 @@ public:
     void Pet(ACamper* Pawn);
     void Fence(ACamper& Player,const FCampFence& Request,bool Take);
     void MentionUnlock(ACamper& Player);
+    void StoryTick(ACampState& State,float Dt);
+    void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
+    void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
     void RecordAction(ACamper* Pawn,const FString& Verb);
     void BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,
         FVector At,int32 Amount=0,const FString& Detail=TEXT(""),const FString& Source=TEXT(""));
@@ -358,6 +373,20 @@ public:
     void AdvanceOpening(ACampState& State);
 private:
     FTradeLedger Trade;
+    FFamilyStory Story;
+    float StoryTime=0, StoryWork=0;
+    TMap<int32,float> StudyTime;
+    TMap<int32,double> StoryNext;
+    void StartStory();
+    void StorySync(const FString& Reason);
+    void StoryEvent(const FString& Verb,int32 Seat,const FString& Target,
+        const FStoryTask* Step=nullptr,int32 Units=0,int32 Pick=0);
+    void StoryBegin(const FStoryTask& Step);
+    void StoryAdvance(int32 Seat);
+    void StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int32 Pick=0);
+    void StorySeats();
+    void StoryRelease(int32 Seat);
+    void ChangePhase(uint8 Phase);
     void CountHarvest(ACamper& Worker,bool Tree);
     void CreditSkill(ACamper& Worker,const FString& Id,double Amount);
     void StartOpening(ACampState& State);

@@ -317,6 +317,12 @@ void ACamper::Tick(float DeltaSeconds)
 void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
+    Input->BindKey(EKeys::F,IE_Pressed,this,&ACamper::StoryDown);
+    Input->BindKey(EKeys::F,IE_Released,this,&ACamper::StoryUp);
+    Input->BindKey(EKeys::One,IE_Pressed,this,&ACamper::PickOne);
+    Input->BindKey(EKeys::Two,IE_Pressed,this,&ACamper::PickTwo);
+    Input->BindKey(EKeys::Three,IE_Pressed,this,&ACamper::PickThree);
+    Input->BindKey(EKeys::Four,IE_Pressed,this,&ACamper::PickFour);
     Input->BindKey(EKeys::B,IE_Pressed,this,&ACamper::FencePress);
     Input->BindKey(EKeys::G,IE_Pressed,this,&ACamper::VisitTeacher);
     Input->BindKey(EKeys::K,IE_Pressed,this,&ACamper::TurnPage);
@@ -455,6 +461,12 @@ void ACampHUD::DrawHUD()
         }
         const auto& Notices=Local->GetSession().Notices;
         float Y=Count>Together && !Local->bInWood ? 101.f : 78.f;
+        if (Stage && Stage->Story.Day && !Local->FitView && !Local->InOpening())
+        {
+            DrawStory(*Stage,*Local);
+            const float Zoom=FMath::Clamp(FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/665.f),.7f,1.24f);
+            Y=(Local->bInWood?122.f:106.f)+105.f*Zoom+8.f;
+        }
         for (const auto& Notice: Notices)
         {
             const float Alpha=FMath::Clamp(float((Notice.Until-FPlatformTime::Seconds())*2.),0.f,1.f);
@@ -500,6 +512,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
     DOREPLIFETIME(ACampState,Opening);
     DOREPLIFETIME(ACampState,Harvest);
     DOREPLIFETIME(ACampState,Trade);
+    DOREPLIFETIME(ACampState,Story);
     DOREPLIFETIME(ACampState,Dog);
     DOREPLIFETIME(ACampState,Pack);
 }
@@ -531,6 +544,8 @@ void ACampState::Tick(float Dt)
     TickClearing(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->AdvanceOpening(*this);
     UpdateTrail(Dt);
+    if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->StoryTick(*this,Dt);
+    if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)
         Thorns.Update(*this,*Host,StageTime(),Dt);
     if (bWoodView || Glade) ShowThorns(Dt);

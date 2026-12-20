@@ -250,6 +250,17 @@ void ACampState::SetNight(float Amount)
     L.Fill->SetIntensity(FMath::Lerp(2.1f,.657f,Amount));
     L.Ambient->SetIntensity(FMath::Lerp(.59f,.157f,Amount));
     L.Mist->SetFogInscatteringColor(Tint({.49f,.518f,.536f},{.049f,.071f,.15f}));
+    if (Story.Day && !Opening.Active() && !bWoodView)
+    {
+        // Each chapter moves the sun only at a story beat.
+        const bool Gold=Story.Phase==FFamilyStory::Dusk;
+        L.Sun->SetWorldRotation(FRotator(Gold?-11.f:-27.f-Amount*12.f,-146.f+Amount*90.f,0));
+        if (Gold)
+        {
+            L.Sun->SetLightColor({1,.45f,.17f});
+            L.Mist->SetFogInscatteringColor({.59f,.31f,.16f});
+        }
+    }
 }
 
 void ACampState::ForestLight(bool Wood)
