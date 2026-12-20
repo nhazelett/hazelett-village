@@ -145,6 +145,8 @@ Seven jobs to start: farmer, builder, hunter, miner, smith, cook, clothier. You 
 
 **Open:** nothing big. Specialty is chosen at the Naming Ceremony (below).
 
+**Skills, techniques and clean work (proposed, Dec 19, 2026).** The full rules for levels, a new technique every 5 levels, clean work, feats, villager challenges, and where health and stamina come from are in [progression.md](progression.md). How each job plays is in [trades.md](trades.md). The eleven-day tutorial is in [tutorial-missions.md](tutorial-missions.md).
+
 ### How jobs work (decided)
 
 - Everyone can do every job. Doing it levels it up: faster work, better yields, new recipes.
