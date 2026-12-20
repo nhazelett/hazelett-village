@@ -76,7 +76,7 @@ void ACamper::TrailReview(ACampState& State,APlayerController& PC,const FString&
         if (Delta.Size2D()>Range) AddMovementInput(Delta.GetSafeNormal2D());
     };
     if (K>=22 && K<130)
-        Walk(FVector(-18,1920,0),174.);
+        Walk(FVillagePlan::Get().Border+FVector(96,0,0),174.);
     if (K==137) Interact();
     if (K==214) BeginWalk();
     if (K>=222 && K<325 && bInWood)

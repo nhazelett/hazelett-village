@@ -20,6 +20,7 @@ void FStoryScene::Refresh(ACampState& State)
     Village.Refresh(State);
     if (!Day->Practice)
     {
+        Hunting.Edge(State);
         OpeningDays.Show(State);
         if (Story.HasForge()) Smithy.Show(State);
         return;
@@ -150,6 +151,16 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Best=Range;
         }
     }
+    const auto& Archer=Story.Hunt.For(Camper.Slot);
+    const bool Glade=Step && Step->Key==TEXT("clear_glade");
+    const bool Back=Step && Step->Key==TEXT("leave_glade");
+    const bool HereInWood=Story.HasHunt() && Camper.bInWood && !Glade;
+    if (Story.HasHunt())
+    {
+        if ((Glade || Back) && !Camper.bInWood) Goal=&FStoryBook::Get().Task(TEXT("waystone"))->Place;
+        if (HereInWood) Goal=&FStoryBook::Get().Task(TEXT("leave_glade"))->Place;
+        if (Archer.Contest || Archer.Drawn) Goal=nullptr;
+    }
     const bool Near=Goal && Goal->Near(P);
     const bool Waiting=Step && !Mark->Owed(Camper.Slot);
     const float W=Canvas->SizeX,H=Canvas->SizeY;
@@ -177,6 +188,27 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         {
             int32 Left=Mark->Remaining(Story.Present);
             Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue with the family");
+        }
+        else if (Step->Key==TEXT("spin_post"))
+        {
+            Info=FString::Printf(TEXT("Hits %d / %d      Block %s      Roll %s"),Archer.Hits,FHuntRules::Get().Hits,
+                Archer.Block?TEXT("done"):TEXT("-"),Archer.Roll?TEXT("done"):TEXT("-"));
+            Hint=Camper.UsingPost()?TEXT("Click to swing. Face the shield."):TEXT("N    Name your sword");
+        }
+        else if (Step->Key==TEXT("watch_hare"))
+        {
+            Info=TEXT("Walk up to the hare and wait 3 seconds.");
+            Hint=TEXT("Stay within 5 m. Sprinting scares it.");
+            Ratio=Archer.Subject==TEXT("lesson")?Archer.Watch/Step->Seconds:0.;
+        }
+        else if (Step->Key==TEXT("take_sword")) Hint=TEXT("F   Take sword      N   Name it");
+        else if (Step->Key==TEXT("waystone"))
+            Hint=TEXT("F   Light your rune");
+        else if (Glade || Back)
+        {
+            if (!Camper.bInWood) Hint=TEXT("E    Enter at the stone");
+            else if (Back) Hint=TEXT("E    Return at the lamp");
+            else Hint=FString::Printf(TEXT("Thornlings     %d / %d"),Mark->Score(Camper.Slot),Mark->Need);
         }
         else if (Making)
         {
@@ -257,6 +289,12 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         Title=Rest?TEXT("A night at the fire"):TEXT("The sun is setting");
         Info=Page->Night;
         if (Story.Day==3 && !Rest) Info=TEXT("Tobin    ")+FForgeRules::Get().Trio;
+        if (Story.Day==4 && !Rest)
+        {
+            Title=TEXT("The Band House");
+            Info=TEXT("Watch them come through their own door.");
+            Hint=TEXT("Look for Wren on the roof.");
+        }
         if (Rest)
         {
             const int32 Count=FPlatformMath::CountBits64(uint64(Story.Present));
@@ -277,13 +315,24 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         Info=TEXT("Everyone is tucked in");
         DrawRect(FLinearColor(.01f,.015f,.02f,.82f),0,0,W,H);
     }
+    if (HereInWood && !Back) { Info=TEXT("Your next stop is back in the village."); Hint=TEXT("E    Return at the lamp"); }
+    if (Archer.Contest)
+    {
+        const auto& Trial=FHuntRules::Get().Trial[Archer.Contest-1];
+        Head=Trial.Host.ToUpper()+TEXT("    /    C   FINISH");
+        Title=Trial.Name;
+        Info=FString::Printf(TEXT("%d pts    /    %d of %d    /    %.0f s"),Archer.Points,Archer.Rounds,Trial.Rounds,
+            FMath::Max(0.,Trial.Seconds-State.StageTime()+Archer.Start));
+        Hint=FString::Printf(TEXT("Bronze %d    Silver %d    Gold %d"),Trial.Bronze,Trial.Silver,Trial.Gold);
+        Ratio=Archer.Rounds/float(Trial.Rounds);
+    }
     DrawRect(Paper,16,Y,312*Scale,105*Scale);
     DrawRect(Gold,16,Y,3*Scale,105*Scale);
     Text(Head,14,8,.96f,Gold,252);
     Text(Title,14,28,1.22f,Cream,282);
     Text(Info,14,52,1.05f,Cream,282);
     Text(Hint,14,77,1.f,Mint,232);
-    if (Last)
+    if (Last && !Archer.Contest)
     {
         // Draw a crescent without relying on a particular font.
         for (int32 I=-8;I<=8;++I)

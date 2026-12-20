@@ -12,6 +12,13 @@ import wave
 from play import ROOT, SHIPPING, launch_prefix, wait_for
 
 PORT = 17902
+EDGE = json.loads((Path(__file__).resolve().parents[1]/'World/village.json').read_bytes())['forest_edge']
+
+
+def road(dx, dy):
+    x,y,_ = EDGE['at_cm']
+    return x+dx, y+dy, 90
+
 Sample = namedtuple('Sample', 'seat request peers woods view loading cards x y z gate story duet take ground lines song')
 
 
@@ -40,7 +47,17 @@ class Trail:
         self.save.write_text(json.dumps(dict(schema_version=2, world='campfire', players=rows)))
 
     def events(self):
-        return [json.loads(line) for line in (self.path/'events.jsonl').read_bytes().splitlines()]
+        # Windows can deny a read while the host appends the frame's events.
+        deadline=time.monotonic()+2
+        while True:
+            try:
+                rows=(self.path/'events.jsonl').read_bytes().splitlines()
+                break
+            except PermissionError:
+                if time.monotonic()>=deadline:
+                    raise
+                time.sleep(.03)
+        return [json.loads(line) for line in rows]
 
     def signal(self, seat):
         return self.path/f'trail-{seat}.txt'
@@ -245,7 +262,7 @@ def check(count, render, script):
     group = Trail(count, render, script)
     flags = ['-BladePeers', '-BladePosture'] if render else []
     # Real v2 fixture without area metadata, entered through the normal loader.
-    group.seed([(-21, 1702, 90), (-153, 1710, 90), (570, 720, 90), (620, -320, 0),
+    group.seed([road(93, -218), road(-39, -210), (-114, 1920, 90), (620, -320, 0),
                 (-587, 317, 0), (-532, -330, 0), (700, 365, 0), (-70, -735, 0)])
     try:
         group.start(flags)
@@ -259,11 +276,14 @@ def check(count, render, script):
             group.send(i, 'skip')
         for i in group.children:
             group.wait(i, lambda s: not s.story)
+        assert not group.seen[3].gate and EDGE['at_cm'][1]-EDGE['radius_cm'] > 2450
+        group.do(3, 'far')
+        group.do(3, 'use')
         group.do(4, 'far')
         group.do(1, 'bad')
         group.agree(0, True)
         group.shot(1)
-        print(f'PASS {count} seats, old save, personal skips, blocked during opening, stale and distant requests', flush=True)
+        print(f'PASS {count} seats, old save, old camp marker inert, personal skips, blocked during opening, stale and distant requests', flush=True)
         group.do(1, 'use', lambda s: s.loading)
         group.do(1, 'use', lambda s: s.loading)
         if render:

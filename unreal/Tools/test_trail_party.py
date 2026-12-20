@@ -4,7 +4,7 @@ import json
 import math
 import time
 
-from test_trail import Trail, same_place
+from test_trail import Trail, road, same_place
 
 
 def saved(group):
@@ -18,7 +18,7 @@ def trips(group):
 
 def interrupted():
     group = Trail(4, story=False)
-    group.seed([(-75, 1710, 90), (-179, 1710, 90), (630, 410, 180), (-630, -410, 180)])
+    group.seed([road(39,-210), road(-65,-210), (630, 410, 180), (-630, -410, 180)])
     try:
         group.start()
         group.agree(0, True)
@@ -48,7 +48,7 @@ def interrupted():
 def together(forest, travelers):
     group = Trail(8, story=False)
     seats = range(1, 9)
-    village_gate = iter((x, y, 90) for y in (1730, 1838) for x in (-267, -165, -63, 39))
+    village_gate = iter(road(x, y) for y in (-190, -82) for x in (-153, -51, 51, 153))
     forest_gate = iter((x, y, 180) for x in (-5330, -5438) for y in (-271, -169, -67, 35))
     group.seed([next(forest_gate if i in forest else village_gate) for i in seats])
     world = json.loads(group.save.read_bytes())

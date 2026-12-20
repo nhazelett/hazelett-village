@@ -27,11 +27,11 @@ void ACamper::DressBlade()
             else GetCharacterMovement()->SetMovementMode(MOVE_Walking);
         }
     }
-    if (!bInWood && !BladeMesh) return;
+    if (!WithBlade() && !HasBowOut() && !BladeMesh) return;
     if (!CampScenery::Visible(*this)) return;
     auto* Model=GetMesh()->GetSkeletalMeshAsset();
     const bool Rigged=Model && GetMesh()->IsVisible();
-    const bool Show=bInWood && !Blade.Down() && !Blade.Helping;
+    const bool Show=WithBlade() && !Blade.Down() && !Blade.Helping;
     if (!BladeMesh)
     {
         const auto Make=[&](const TCHAR* Name,const TCHAR* Shape,const TCHAR* Color)
@@ -64,7 +64,7 @@ void ACamper::DressBlade()
     // skips bone evaluation there, leaving the weapons hidden until the
     // camera turns. Seat them once, then follow every pose in a forest view.
     const auto* Stage=GetWorld()->GetGameState<ACampState>();
-    const bool Follow=Rigged && bInWood && ((Stage && Stage->bWoodView) || (Show && !BladeMesh->IsVisible()));
+    const bool Follow=Rigged && WithBlade() && ((Stage && (Stage->bWoodView || UsingPost())) || (Show && !BladeMesh->IsVisible()));
     auto& TickOption=GetMesh()->VisibilityBasedAnimTickOption;
     if (Follow && !PreviousPoseTick.IsSet())
     {
@@ -76,12 +76,12 @@ void ACamper::DressBlade()
         TickOption=PreviousPoseTick.GetValue();
         PreviousPoseTick.Reset();
     }
-    if (Rigged && Show && ActiveBladeGrip.IsNone())
+    if (Rigged && (Show || HasBowOut()) && ActiveBladeGrip.IsNone())
     {
         ActiveBladeGrip=SwordGrip::Shape(Model);
         if (!ActiveBladeGrip.IsNone()) GetMesh()->SetMorphTarget(ActiveBladeGrip,1.f);
     }
-    else if ((!Rigged || !Show) && !ActiveBladeGrip.IsNone())
+    else if ((!Rigged || (!Show && !HasBowOut())) && !ActiveBladeGrip.IsNone())
     {
         GetMesh()->SetMorphTarget(ActiveBladeGrip,0.f);
         ActiveBladeGrip=NAME_None;
@@ -110,7 +110,13 @@ void ACamper::WeaponFrame(const FBladePose& Pose)
     RenderedTime=Pose.Time;
     RenderedStart=Pose.Start;
 #endif
-    if (!BladeMesh || !bInWood || Pose.Down || Pose.Aid ||
+    if (Pose.Archery)
+    {
+        BowGrip=Pose.Shield;
+        StringGrip=Pose.Sword.GetTranslation();
+        return;
+    }
+    if (!BladeMesh || !WithBlade() || Pose.Down || Pose.Aid ||
         BladeMesh->GetAttachParent()!=GetMesh()) return;
     BladeMesh->SetRelativeTransform(Pose.Sword);
     ShieldMesh->SetRelativeTransform(Pose.Shield);

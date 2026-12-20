@@ -2,6 +2,7 @@
 #include "TrailRules.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "CanvasItem.h"
 #include "Fonts/FontMeasure.h"
@@ -108,7 +109,7 @@ void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float Scale=FMath::Clamp(FMath::Min(W/1120.f,H/630.f),.82f,1.4f);
     const auto Gold=Pigment(TEXT("ffda91")),Ink=Pigment(TEXT("0b2022"),.91f);
-    auto G=TrailRules::Gate(Wood);
+    auto G=FVillagePlan::Trail().Gate(Wood);
     const FVector Point(G.X,G.Y,253);
     const auto Offset=Point-Local.GetActorLocation();
     const int Distance=FMath::RoundToInt(Offset.Size2D()*.01);
@@ -134,6 +135,8 @@ void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
         DrawRect(Ink,16,72,232,23);
         DrawText(FString::Printf(TEXT("%d exploring Whisperwood"),Count-Together),Gold,28,76);
     }
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!Wood && (!State || !State->Story.TrailOpen(Local.Slot))) return;
     if (Local.Blade.Down() || Local.Blade.Helping) return;
     if (Local.AtMarker())
     {
@@ -146,7 +149,7 @@ void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
         return;
     }
     FVector2D Pin;
-    if ((!Wood || Distance<18) && PlayerOwner->ProjectWorldLocationToScreen(Point,Pin) &&
+    if ((Wood?Distance<18:Distance<10) && PlayerOwner->ProjectWorldLocationToScreen(Point,Pin) &&
         Pin.X>120*Scale && Pin.X<W-120*Scale && Pin.Y>103*Scale && Pin.Y<H*.8)
     {
         DrawRect(Ink,Pin.X-100*Scale,Pin.Y-15*Scale,200*Scale,30*Scale);

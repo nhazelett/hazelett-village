@@ -37,7 +37,18 @@ void ACamper::TrailProof(float Dt)
         TrailReview(*State,*PC,Dir);
         return;
     }
-    if (ProofReaction)
+    if (ProofReaction>=3)
+    {
+        const auto& H=State->Story.Hunt;
+        const double Left=H.Spin+FHuntRules::Get().Impact-State->StageTime();
+        if (H.For(Slot).Pending && Left<.245 && Left>0)
+        {
+            if (ProofReaction==3) RaiseShield();
+            else { BeginRun(); EndRun(); }
+            ProofReaction=0;
+        }
+    }
+    else if (ProofReaction)
     {
         // React from the guest's own replicated warning and stage clock.
         // This never sets a hit, a result or an invulnerability window.
@@ -57,7 +68,7 @@ void ACamper::TrailProof(float Dt)
     }
     if (bWalkToGate)
     {
-        auto G=TrailRules::Gate(bInWood);
+        auto G=FVillagePlan::Trail().Gate(bInWood);
         // Pass a companion who may still be standing in the middle lane.
         FVector Offset=FVector(G.X,bInWood && Slot==2 ? 104. : G.Y,0)-GetActorLocation();
         bWalkToGate=Offset.Size2D()>(Slot==2 ? 125. : 195.) && !Crossing();
@@ -82,6 +93,56 @@ void ACamper::TrailProof(float Dt)
             const FString& Op=Words[1];
             if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers"))) BattleProof(Op);
             if (Op==TEXT("use")) Interact();
+            if (Op==TEXT("bow")) ToggleBow();
+            if (Op==TEXT("trial")) DrawTrial();
+            if (Op==TEXT("etch") && Words.Num()==3) SendHunt(HuntAction::Rename,Words[2]);
+            if (Op==TEXT("postblock") || Op==TEXT("postroll") || Op==TEXT("postclip"))
+            {
+                ProofReaction=Op==TEXT("postblock")?3:Op==TEXT("postroll")?4:0;
+                AttackPress();
+                AttackRelease();
+            }
+            if (Op==TEXT("aim") && Words.Num()>=3 && State->Story.HasHunt())
+            {
+                auto& H=State->Story.Hunt;
+                const double Now=State->StageTime();
+                float Lift=0;
+                FVector To;
+                bool Found=false;
+                if (const auto* Animal=H.Find(Words[2]))
+                {
+                    To=Animal->At(Now)+FVector(0,0,Animal->Kind().Height*.49);
+                    Found=!Animal->Gone;
+                }
+                else if (Words[2]==TEXT("mark"))
+                    Found=H.For(Slot).Target(Now,To,Lift)>=0 && Lift>.8f;
+                if (Found)
+                {
+                    const auto Offset=To-GetActorLocation()-FVector(0,0,68);
+                    const double Side=FHuntRules::Get().Shoulder;
+                    const auto Yaw=Offset.Rotation().Yaw-FMath::RadiansToDegrees(FMath::Asin(Side/FMath::Max(Side,Offset.Size2D())));
+                    PC->SetControlRotation((Offset-FRotator(0,Yaw,0).RotateVector({0,Side,0})).Rotation());
+                    if (Words.Num()==4 && Words[3]==TEXT("fire")) AttackPress();
+                }
+            }
+            if (Op==TEXT("hunt"))
+            {
+                const auto& H=State->Story.Hunt;
+                FString Gear,Animals,Stock;
+                for (const auto& A:H.Players)
+                    Gear+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"),
+                        A.Owner.IsEmpty()?TEXT("-"):*A.Owner.Replace(TEXT(" "),TEXT("_")),A.Sword.IsEmpty()?TEXT("-"):*A.Sword,
+                        int(A.Bow),A.Hits,int(A.Block),int(A.Roll),A.Contest,A.Rounds,A.Points,A.Post.Score,A.Post.Medal,
+                        A.Mark.Score,A.Mark.Medal,A.Bag.Goods.Num(),int(A.Drawn));
+                for (const auto& A:H.Animals)
+                    Animals+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d"),*A.Id,
+                        A.Finder.IsEmpty()?TEXT("-"):*A.Finder.Replace(TEXT(" "),TEXT("_")),A.Taken,A.Studied,A.Wounds,
+                        int(A.Gone),int(A.Away),int(A.Fine),A.Mark);
+                for (const auto& A:H.Stock.Goods) Stock+=FString::Printf(TEXT(" %s,%d,%d"),
+                    *A.Item.Replace(TEXT(" "),TEXT("_")),A.Count,int(A.Fine));
+                UE_LOG(LogTemp,Display,TEXT("HUNT_SAMPLE %d %d %.3f %d %d%s |%s |%s"),Slot,TrailCommand,
+                    State->StageTime()-H.Spin,H.Perch,int(State->Story.TrailOpen(Slot)),*Gear,*Animals,*Stock);
+            }
             if (Op==TEXT("journal")) Journal();
             if (Op==TEXT("page")) TurnPage();
             // Exercise actual key bindings as well as the direct interaction tests.

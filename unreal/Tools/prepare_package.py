@@ -95,6 +95,7 @@ def prepare(folder, homecoming=None):
     shutil.copyfile(tools.parent/'World/skills.json', world/'skills.json')
     shutil.copyfile(tools.parent/'World/village.json', world/'village.json')
     shutil.copyfile(tools.parent/'World/forge.json', world/'forge.json')
+    shutil.copyfile(tools.parent/'World/hunt.json', world/'hunt.json')
     (world/'story').mkdir(exist_ok=True)
     for day in sorted((tools.parent/'World/story').glob('day-*.json')):
         shutil.copyfile(day, world/'story'/day.name)
@@ -112,7 +113,7 @@ def prepare(folder, homecoming=None):
             '@echo off\ncd /d "%~dp0"\nstart "" "Village\\Binaries\\Win64\\Village.exe" '
             '"/Engine/Maps/Entry?Slot=1" -game -NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 '
             '-CampTest=2026122099 -MenuOpening\n', encoding='ascii')
-        for day, name in ((1, 'Village'), (3, 'Forge')):
+        for day, name in ((1, 'Village'), (3, 'Forge'), (4, 'Whisperwood')):
             run = f'20261220{day:02d}'
             (folder/f'Try-{name}.cmd').write_text(
                 f'@echo off\ncd /d "%~dp0"\nset "chapter=-StoryDay={day}"\n'

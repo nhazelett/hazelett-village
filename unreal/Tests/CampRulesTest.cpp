@@ -73,33 +73,35 @@ int main()
     }
     {
         using namespace TrailRules;
+        constexpr Route Trail={{-124.,2820.,0.},295.};
+        assert(!Trail.Near({-114.,1920.,93.},false));
         for (bool Wood:{false,true})
         {
-            const auto G=Gate(Wood);
+            const auto G=Trail.Gate(Wood);
             const Point P={G.X+80,G.Y,93.};
-            assert(MayTravel(P,Wood,Wood,false,false,true));
-            assert(!MayTravel(P,Wood,!Wood,false,false,true));
-            assert(!MayTravel(P,Wood,Wood,true,false,true));
-            assert(!MayTravel(P,Wood,Wood,false,true,true));
-            assert(!MayTravel(P,Wood,Wood,false,false,false));
-            assert(!Near({0,0,93},Wood));
+            assert(Trail.MayTravel(P,Wood,Wood,false,false,true));
+            assert(!Trail.MayTravel(P,Wood,!Wood,false,false,true));
+            assert(!Trail.MayTravel(P,Wood,Wood,true,false,true));
+            assert(!Trail.MayTravel(P,Wood,Wood,false,true,true));
+            assert(!Trail.MayTravel(P,Wood,Wood,false,false,false));
+            assert(!Trail.Near({0,0,93},Wood));
             assert(!Safe({0,0,0},Wood) && !Safe({6000,0,93},Wood));
             for (int I=0;I<15;++I)
             {
-                const auto Q=Landing(Wood,I);
-                assert(!Near(Q,Wood));
+                const auto Q=Trail.Landing(Wood,I);
+                assert(!Trail.Near(Q,Wood));
                 const auto Pose=Local(Q,Wood);
                 assert(Safe(Pose,Wood));
                 const auto R=World(CampRules::ToEngine(CampRules::ToSave(Pose)),Wood);
                 assert(std::abs(R.X-Q.X)<.0001 && std::abs(R.Y-Q.Y)<.0001);
                 for (int J=0;J<I;++J)
                 {
-                    const auto A=Landing(Wood,J);
+                    const auto A=Trail.Landing(Wood,J);
                     assert(std::hypot(Q.X-A.X,Q.Y-A.Y)>92.);
                 }
             }
         }
-        assert(!Safe(Local(Landing(true,0),false),false));
+        assert(!Safe(Local(Trail.Landing(true,0),false),false));
         puts("PASS trail ownership guards, 15 distinct landings, area-local save round trip");
     }
     {

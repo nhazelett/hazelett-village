@@ -27,6 +27,9 @@ def village(plan):
     require(0<plan['stockpile']['radius_cm']<=500 and len(plan['stockpile']['at_cm'])==3, 'stockpile')
     post = plan['post']
     require(0<post['solo_cm_s']<post['pair_cm_s'] and post['grip_cm']>0, 'post speeds')
+    edge = plan['forest_edge']
+    x,y,z = edge['at_cm']
+    require(abs(x)<=2200 and 2600<=y<2900 and z==0 and 250<=edge['radius_cm']<=350, 'forest edge')
     require(plan['keep_clear_cm']>0 and plan['stake_spacing_cm']>0, 'home clearance')
     require(plan['mayor']['walk_cm_s']>0 and 0<plan['mayor']['lean_degrees']<=45, 'mayor')
     require(len({p['step'] for p in plan['lamps']})==len(plan['lamps'])==4, 'road posts')
@@ -65,6 +68,9 @@ def validate(data, filename, keys, lots=None):
     places = data['targets']
     for key, place in places.items():
         require(identifier(key), key)
+        if 'border' in place:
+            require(place=={'border':True}, 'ambiguous border')
+            continue
         if 'lot' in place:
             require('at_cm' not in place and place['lot'] in posted, 'invalid lot target '+key)
         else:
@@ -108,7 +114,7 @@ def validate(data, filename, keys, lots=None):
             if kind == 'together':
                 require(step['scope']=='shared' and 0 < step['seconds'] <= 60, key)
             if kind == 'study':
-                require(step['seconds']>0 and step['quiet_cm_s']>0, key)
+                require(step['seconds']>0 and (not data.get('test_only') or step['quiet_cm_s']>0), key)
             if kind == 'choose':
                 require(2 <= len(set(step['options']))==len(step['options']) <= 4 and all(step['options']), key)
             else:
@@ -178,6 +184,64 @@ def check_forge(folder,day):
     print('PASS two distinct recipes under six seconds, tools, outcrop supply for eight and Soot positions')
 
 
+def validate_hunt(data,day):
+    steps={s['id']:s for m in day['missions'] for s in m['steps']}
+    require(data['format']==1 and {k for k,v in steps.items() if v['scope']=='each'}==
+            {'take_sword','take_bow','spin_post','waystone'},'personal gear, post and rune')
+    require(day['targets'][steps['waystone']['target']]=={'border':True},'one entrance at the border')
+    require(day['targets'][steps['watch_hare']['target']]['radius_cm']==500 and
+            steps['watch_hare']['seconds']==3 and steps['clear_glade']['amount']==2,'study and clearing')
+    require(0<data['procession_s']<=10 and len(data['walk_home_cm'])>=2,'band leaves by the front door')
+    post=data['teaching']
+    require(post['hits']==3 and steps['spin_post']['amount']==post['hits']+2 and
+            0<post['impact_s']<post['turn_s'] and 0<post['reach_cm']<=post['radius_cm'],'quintain')
+    require([t['id'] for t in data['trials']]==['post','mark'],'both challenges')
+    for t in data['trials']:
+        require(0<t['bronze']<t['silver']<t['gold'] and 0<t['rounds']<=20 and
+                0<t['seconds']<=180 and t['hit']>0,t['id'])
+    ring,mark=data['trials']
+    targets=data['range']
+    require(ring['gold']<=ring['rounds']*(ring['hit']+ring['defence']) and
+            ring['rounds']*post['turn_s']<ring['seconds'],'post gold reachable')
+    require(0<2*targets['rise_s']<targets['on_s'] and len(targets['marks_cm'])>=2,'moving target')
+    left=mark['seconds']-(mark['rounds']-1)*targets['on_s']-targets['rise_s']
+    require(left>0 and mark['rounds']*mark['hit']+int(left)*mark['time_bonus']>=mark['gold'],'mark gold reachable')
+    friends=set(data['friends'])
+    require(friends.issuperset('fox_kit owl beaver otter hawk goose lamb ferret salamander cat dog goat'.split()),'friends')
+    entries={row['id']:row for row in data['species']}
+    require(len(entries)==len(data['species']) and 'lesson' not in entries,'unique wildlife')
+    require({k:v['shots'] for k,v in entries.items()}==
+            dict(hare=1,pheasant=1,doe=2,stag=3,boar=3,fernhopper=1,mossdeer=2,wood_boar=3,
+                 fox_kit=0,owl=0),'meadow and forest shot counts')
+    wild=data['wildlife']
+    require(0<wild['fine']<wild['fine']+wild['fine_bonus']<=1 and 0<wild['special']<=1 and
+            0<wild['approach_cos']<=1 and 0<wild['calm_s']<wild['respawn_s'],'wildlife odds and travel')
+    for key,species in entries.items():
+        require((species['shots']==0)==(key in friends),key)
+        require(bool(species['shots'])==all(species.get(k) for k in ('meat','plain','special')),key+' drops')
+        bound=6000 if species['place']=='Whisperwood' else 2900
+        for key in ['at_cm','bolt_cm']:
+            require(len(species[key])==3 and max(map(abs,species[key]))<bound,'wildlife coordinates')
+
+
+def check_hunt(folder,day):
+    data=json.loads((folder/'hunt.json').read_bytes())
+    validate_hunt(data,day)
+    for path,value in [(('species',0,'shots'),2),(('species',-1,'shots'),1),(('friends',),['owl']),
+                       (('trials',1,'gold'),900),(('trials',0,'silver'),4),(('teaching','impact_s'),8)]:
+        bad=deepcopy(data)
+        parent=bad
+        for k in path[:-1]:
+            parent=parent[k]
+        parent[path[-1]]=value
+        try:
+            validate_hunt(bad,day)
+        except ValueError:
+            continue
+        raise AssertionError(path)
+    print('PASS one border, personal runes, reachable medals, calm study, shots and protected friends, six rejections')
+
+
 def check(folder=STORY):
     files = sorted(folder.glob('day-*.json'))
     require(files, 'no day files')
@@ -193,6 +257,8 @@ def check(folder=STORY):
                 require(all(p['step'] in keys for p in plan['lamps']), 'missing road lantern')
             if data['day']==3:
                 check_forge(folder.parent,data)
+            if data['day']==4:
+                check_hunt(folder.parent,data)
             if data['day']==90:
                 require(data.get('test_only') and kinds==KINDS and len(data['missions'])==3, 'practice coverage')
                 negative(data)

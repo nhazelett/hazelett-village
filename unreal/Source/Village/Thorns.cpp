@@ -66,7 +66,7 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
         // is already eligible for the counter, even if the shield is released.
         Clock.Ready=Now+ParryStop;
         Blade.CounterUntil=Now+Counter;
-        Blade.Response=Riposte;
+        Blade.Response=!State.Story.Campaign() || Player->Skills.Gate(TEXT("shield_counter")).IsEmpty()?Riposte:0;
         Enemy.PhaseAt(Stunned,Now);
         Enemy.Target=0;
         Host.BattleEvent(TEXT("sword_parried"),Player,Id,P);
@@ -280,9 +280,12 @@ void FThornScene::Swing(ACampState& State,ACampMode& Host,ACamper& Player,double
             !Within(AttackMove,Delta.Size2D(),FMath::UnwindDegrees(Delta.Rotation().Yaw-Blade.Facing)) ||
             !FThorn::Clear(*State.GetWorld(),T.Point,P)) continue;
         ++Count;
-        T.Life=uint8(FMath::Max(0,int(T.Life)-AttackMove.Damage));
+        const bool Finish=State.Story.Campaign() && T.Phase==Stunned && Blade.Action==Heavy &&
+            Player.Skills.Gate(TEXT("finisher")).IsEmpty();
+        const int Damage=Finish?T.Life:AttackMove.Damage;
+        T.Life=uint8(FMath::Max(0,int(T.Life)-Damage));
         T.Hurt=Now;
-        Host.BattleEvent(TEXT("sword_hit"),&Player,T.Id(I),T.Point,AttackMove.Damage,Name);
+        Host.BattleEvent(TEXT("sword_hit"),&Player,T.Id(I),T.Point,Damage,Finish?TEXT("finisher"):Name);
         Host.AwardSkill(Player,TEXT("sword_hit"));
         State.Clash(T.Point+FVector(0,0,65),Contact,Player.Slot,Blade.Action);
         const bool Stun=(Blade.Action==Heavy || Blade.Action==Light4 || Blade.Action==Thrust) && !T.Spin;

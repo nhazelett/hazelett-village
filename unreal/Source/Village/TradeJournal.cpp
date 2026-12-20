@@ -6,6 +6,18 @@
 void ACamper::TurnPage()
 {
     if (!bJournal) return;
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (State && State->Story.HasHunt() && TradePage<=0)
+    {
+        const auto& H=State->Story.Hunt;
+        const int32 Rows=FMath::Max(H.Stock.Goods.Num(),H.For(Slot).Bag.Goods.Num());
+        if (TradePage>=-1 || (-TradePage-1)*10<Rows)
+        {
+            --TradePage;
+            return;
+        }
+    }
+    if (TradePage<0) TradePage=0;
     TradePage=(TradePage+1)%(FSkillBook::Get().Skills.Num()+1);
     while (TradePage && FSkillBook::Get().Skills[TradePage-1].Unlocks.IsEmpty())
         TradePage=(TradePage+1)%(FSkillBook::Get().Skills.Num()+1);

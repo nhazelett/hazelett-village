@@ -287,6 +287,53 @@ struct FBody
 };
 }
 
+void FBladePose::DrawBow(FCompactPose& Pose,bool Portrait)
+{
+    FBody Rig(Pose);
+    if (!Motion) Motion=MakeShared<FSwordMotion>();
+    // Both wrist goals are relative to the current chest. Keep the walking
+    // pose from the waist down, then draw to the cheek on the string side.
+    const auto Chest=Rig.At(TEXT("Chest"));
+    const auto Aim=TurnAxis(FVector::XAxisVector,FMath::Clamp(Pitch,-58.f,59.f));
+    const auto Spin=TurnAxis(FVector::ZAxisVector,38.);
+    const auto Upper=Carry(Spin,Chest,Chest);
+    const auto ShoulderPlane=Rig.At(TEXT("UpperArmL")).Z;
+    for (auto Part:{TEXT("Chest"),TEXT("TorsoL"),TEXT("TorsoR"),TEXT("ShoulderL"),TEXT("ShoulderR")})
+    {
+        const auto Here=Rig.At(Part);
+        Rig.Seat(Part,Carry(Spin*Rig.Rotation(Part),Rig.Bind(Part),Upper.TransformPosition(Here)));
+    }
+    const auto Anchor=FVector(Chest.X-9.,Chest.Y+7.,ShoulderPlane+7.);
+    const auto Return=FMath::SmoothStep(.1f,.45f,ReleaseAge);
+    for (int Side:{1,-1})
+    {
+        const bool Pull=Side<0;
+        const FName Top=Pull?TEXT("UpperArmR"):TEXT("UpperArmL");
+        const FName Middle=Pull?TEXT("ForeArmR"):TEXT("ForeArmL");
+        const FName End=Pull?TEXT("HandR"):TEXT("HandL");
+        const auto Shoulder=Rig.Bind(Top),Bend=Rig.Bind(Middle),Hand=Rig.Bind(End);
+        if (Shoulder.IsNearlyZero() || Bend.IsNearlyZero()) return;
+        const auto Palm=CampFitting::ClosedPalm(Portrait,Side);
+        const auto StartAt=Upper.TransformPosition(Rig.At(Top));
+        const auto Axis=Aim.RotateVector(FVector::ZAxisVector);
+        const auto Goal=Anchor+Aim.RotateVector(Pull?FVector(-3.,4.-8.*(1.-Return),4.):
+            FVector(9.,Portrait?61.:67.,1.-10.*(1.-Return)));
+        const auto Basis=FRotationMatrix::MakeFromZX(SwordGrip::Axis(Portrait,Side),Palm-Hand).ToQuat();
+        const auto Pole=Pull?FVector(-2,-1,.3):FVector(1,-.5,-.5);
+        const auto Arm=HoldTool(StartAt,Goal,Pole,Axis,Basis,(Shoulder-Bend).Size(),(Bend-Hand).Size(),
+            (Hand-Palm).Size(),*Motion,Pull?0:1);
+        const auto High=FQuat::FindBetweenNormals((Bend-Shoulder).GetSafeNormal(),(Arm.Elbow-StartAt).GetSafeNormal());
+        const auto Fore=FQuat::FindBetweenNormals(Arm.Hand.RotateVector((Hand-Bend).GetSafeNormal()),
+            (Arm.Wrist-Arm.Elbow).GetSafeNormal())*Arm.Hand;
+        Rig.Seat(Top,Carry(High,Shoulder,StartAt));
+        Rig.Seat(Middle,Carry(Fore,Bend,Arm.Elbow));
+        Rig.Seat(End,Carry(Arm.Hand,Hand,Arm.Wrist));
+        Rig.Seat(Pull?TEXT("CuffR"):TEXT("CuffL"),Carry(Fore,Bend,Arm.Elbow));
+        if (Pull) Sword=FTransform(Arm.Grip);
+        else Shield=FTransform(Aim*TurnAxis(FVector::ZAxisVector,90.),Arm.Grip);
+    }
+}
+
 void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
 {
     using namespace BladeRules;

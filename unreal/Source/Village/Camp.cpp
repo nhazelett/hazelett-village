@@ -206,10 +206,15 @@ void ACamper::Tick(float DeltaSeconds)
     TickWardrobe();
     ShowBundle();
     const bool Audience=IsLocallyControlled() && InOpening();
-    if (IsLocallyControlled()) TrailTick(DeltaSeconds);
-    if ((bInWood || BattleFraming>0) && IsLocallyControlled()) AimAtTarget(DeltaSeconds);
+    if (IsLocallyControlled())
+    {
+        TrailTick(DeltaSeconds);
+        const auto* State=GetWorld()->GetGameState<ACampState>();
+        if (bInWood || BattleFraming>0 || BowFrame>0 || StudyFrame>0 || (State && State->Story.HasHunt()))
+            AimAtTarget(DeltaSeconds);
+    }
     if (Audience || Crossing() || bInWood || FitView) bFence=false;
-    if (Audience || Crossing() || bInWood || bFence) Locked.Reset();
+    if (Audience || Crossing() || bInWood || bFence || HasBowOut() || UsingPost()) Locked.Reset();
     else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
     DressBlade();
@@ -328,6 +333,9 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::B,IE_Pressed,this,&ACamper::FencePress);
     Input->BindKey(EKeys::G,IE_Pressed,this,&ACamper::VisitTeacher);
     Input->BindKey(EKeys::K,IE_Pressed,this,&ACamper::TurnPage);
+    Input->BindKey(EKeys::N,IE_Pressed,this,&ACamper::NameSword);
+    Input->BindKey(EKeys::Q,IE_Pressed,this,&ACamper::ToggleBow);
+    Input->BindKey(EKeys::C,IE_Pressed,this,&ACamper::DrawTrial);
     Input->BindKey(EKeys::J,IE_Pressed,this,&ACamper::Journal);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::Interact);
     Input->BindKey(EKeys::E,IE_Released,this,&ACamper::ReleaseHelp);
@@ -354,7 +362,7 @@ void ACamper::Right(float V) { if (!Crossing() && !Blade.Down()) AddMovementInpu
 void ACamper::BeginWalk()
 {
     if (InOpening()) return;
-    if (bInWood) { BladeInput(BladeRules::Focus); return; }
+    if (bInWood && !HasBowOut()) { BladeInput(BladeRules::Focus); return; }
     bWalking=true;
     ChoosePace();
 }
@@ -362,7 +370,7 @@ void ACamper::EndWalk() { bWalking=false; ChoosePace(); }
 void ACamper::BeginRun()
 {
     if (InOpening() || Crossing() || Blade.Down()) return;
-    if (bInWood) ShiftAt=GetWorld()->GetTimeSeconds();
+    if (WithBlade()) ShiftAt=GetWorld()->GetTimeSeconds();
     bRunning=true;
     ChoosePace();
 }
@@ -370,7 +378,7 @@ void ACamper::EndRun()
 {
     bRunning=false;
     ChoosePace();
-    if (bInWood && ShiftAt>=0 && GetWorld()->GetTimeSeconds()-ShiftAt<.24)
+    if (WithBlade() && ShiftAt>=0 && GetWorld()->GetTimeSeconds()-ShiftAt<.24)
         BladeInput(BladeRules::Roll);
     ShiftAt=-1;
 }
@@ -437,7 +445,8 @@ void ACampHUD::DrawHUD()
     if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
     if (Viewer->bJournal && !Viewer->FitView)
     {
-        if (Viewer->TradePage) DrawTrades(*Viewer);
+        if (Viewer->TradePage<0 && Stage) DrawBestiary(*Stage,*Viewer);
+        else if (Viewer->TradePage) DrawTrades(*Viewer);
         else DrawSkills(*Viewer);
         return;
     }
@@ -479,6 +488,7 @@ void ACampHUD::DrawHUD()
         if (Stage && Stage->Story.Day && !Local->FitView && !Local->InOpening())
         {
             DrawStory(*Stage,*Local);
+            if (Stage->Story.HasHunt() && !Local->bFence) DrawHunt(*Stage,*Local);
             const float Zoom=FMath::Clamp(FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/665.f),.7f,1.24f);
             Y=(Local->bInWood?122.f:106.f)+105.f*Zoom+8.f;
         }
@@ -561,12 +571,14 @@ void ACampState::Tick(float Dt)
     UpdateTrail(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->StoryTick(*this,Dt);
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
+    if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)
         Thorns.Update(*this,*Host,StageTime(),Dt);
     if (bWoodView || Glade) ShowThorns(Dt);
     if (!ShowOpening(Dt))
     {
         Concert.Update(*this,Dt);
+        if (Story.HasHunt() && !bWoodView) StoryScene.Hunting.WalkHome(*this);
         if (Baxter && Story.Day!=1) Baxter->Update(*this,Dt);
     }
     Weather(Dt);

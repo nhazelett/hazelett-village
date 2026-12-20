@@ -4,6 +4,7 @@
 #include "Lots.h"
 #include "Homesteads.h"
 #include "Forge.h"
+#include "Hunt.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
@@ -43,6 +44,7 @@ struct FStoryBook
 {
     static const FStoryBook& Get();
     bool Valid=false;
+    FLotState PreviewForge() const;
     TMap<int32,FStoryDay> Days;
     const FStoryTask* Task(const FString& Key) const;
 private:
@@ -83,6 +85,14 @@ struct FFamilyStory
     UPROPERTY() FWorkSites Sites;
     UPROPERTY() FHomesteads Town;
     UPROPERTY() FForgeState Forge;
+    UPROPERTY() FHunt Hunt;
+    bool HasHunt() const { return Day>=4 && Hunt.Players.Num()==8 && Campaign(); }
+    bool TrailOpen(int32 Seat) const
+    {
+        if (!Campaign()) return true;
+        const auto* Stone=Find(TEXT("waystone"));
+        return Day>=4 && (!Stone ? Day>4 : Stone->Closed && !Stone->Owed(Seat));
+    }
     bool HasForge() const;
     FVector Soot() const;
     bool CanPetSoot(const FVector& P) const;
@@ -105,6 +115,7 @@ struct FStoryScene
     FLotScene Village;
     FVillageScene OpeningDays;
     FForgeScene Smithy;
+    FHuntScene Hunting;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

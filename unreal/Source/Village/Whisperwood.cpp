@@ -63,7 +63,7 @@ void Lamp(ACampState& State,FVector P,double Yaw)
 
 void Gate(ACampState& State,bool Wood)
 {
-    const auto G=TrailRules::Gate(Wood);
+    const auto G=FVillagePlan::Trail().Gate(Wood);
     const FVector Point(G.X,G.Y,0);
     const FRotator Face(0,Wood?0.:-90.,0);
     const FVector Normal=Face.Vector();

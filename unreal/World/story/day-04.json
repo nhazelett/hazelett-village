@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "day": 4,
+  "fade_seconds": 3,
+  "hint": "Tobin has something for each of you.",
+  "entrance": "The feather map",
+  "night": "Got your letter. Bringing seeds, a goat, and opinions.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-340, 307, 0],
+      "radius_cm": 368
+    },
+    "fire": {
+      "at_cm": [-170, -200, 0],
+      "radius_cm": 610
+    },
+    "quintain": {
+      "at_cm": [628, -1322, 0],
+      "radius_cm": 253
+    },
+    "feathers": {
+      "at_cm": [-201, 1008, 0],
+      "radius_cm": 241
+    },
+    "lesson": {
+      "at_cm": [-826, 1696, 0],
+      "radius_cm": 500
+    },
+    "waystone": {
+      "border": true
+    },
+    "thornling": {
+      "at_cm": [62526, -223, 0],
+      "radius_cm": 590
+    },
+    "homegate": {
+      "at_cm": [60016, -118, 0],
+      "radius_cm": 295
+    },
+    "band": {
+      "lot": "band_house",
+      "radius_cm": 439
+    }
+  },
+  "lots": [
+    {"id": "band_house", "stage": "roofed"}
+  ],
+  "missions": [
+    {
+      "id": "swords",
+      "name": "Don't name it something stupid",
+      "giver": "Tobin",
+      "opens": "The Post",
+      "steps": [
+        {"id": "take_sword", "type": "use", "target": "fire", "scope": "each", "text": "Take your sword by the fire.", "line": "Don't lose it. Don't name it something stupid."},
+        {"id": "spin_post", "type": "do", "target": "quintain", "scope": "each", "text": "Hit the post three times. Block and roll.", "amount": 5, "line": "You and that sack had quite a conversation.", "draft": true}
+      ]
+    },
+    {
+      "id": "prints",
+      "name": "Read the ground",
+      "giver": "Wren",
+      "opens": "Hunting and Wren's Mark",
+      "steps": [
+        {"id": "feather_map", "type": "talk", "target": "feathers", "scope": "shared", "text": "Bring the feather map to the trail.", "line": "We're not here to take. Only to know."},
+        {"id": "watch_hare", "type": "study", "target": "lesson", "scope": "shared", "text": "Follow the prints. Walk up to the hare.", "seconds": 3},
+        {"id": "take_bow", "type": "use", "target": "feathers", "scope": "each", "text": "Go back to Wren for your bow.", "line": "You'll never run out of arrows. You can run out of reasons."}
+      ]
+    },
+    {
+      "id": "light_the_path",
+      "name": "The edge of the wood",
+      "giver": "Wren",
+      "opens": "The Whisperwood",
+      "steps": [
+        {"id": "waystone", "type": "use", "target": "waystone", "scope": "each", "text": "Touch the stone at the end of the road.", "line": "Now you're ready."}
+      ]
+    },
+    {
+      "id": "glade",
+      "name": "First steps in",
+      "giver": "Wren",
+      "opens": "A home for the band",
+      "steps": [
+        {"id": "clear_glade", "type": "defeat", "target": "thornling", "scope": "shared", "text": "Clear the first glade together.", "amount": 2},
+        {"id": "leave_glade", "type": "use", "target": "homegate", "scope": "shared", "text": "Walk back down the trail to the lamp.", "material": "return_trail"},
+        {"id": "hear_the_trio", "type": "go", "target": "band", "scope": "shared", "text": "Walk home to the Band House.", "stage": "finished"}
+      ],
+      "last": true
+    }
+  ]
+}

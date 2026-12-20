@@ -403,7 +403,8 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         // Three long-axis twists. Accelerate through each downstroke and
         // open the legs again before the ground comes back underneath.
         const double Count=FMath::Clamp(.5+(T-Moves[Leap].First)/AirBeat,0.,3.);
-        Turn=360.*(Count-.025*FMath::Sin(2.*UE_DOUBLE_PI*Count));
+        const double Revolutions=Frame.Twists?Count:FMath::Min(1.,Count);
+        Turn=360.*(Revolutions-.025*FMath::Sin(2.*UE_DOUBLE_PI*Revolutions));
         const double Pulse=FMath::Cos(FMath::DegreesToRadians(Turn));
         Current.Spine.X+=7.*Bank*FMath::Sin(FMath::DegreesToRadians(Turn));
         Current.Spine.Y+=9.*Bank*Pulse;

@@ -104,6 +104,8 @@ private:
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
     void DrawOpening(double Seconds);
+    void DrawHunt(const ACampState& State,const class ACamper& Camper);
+    void DrawBestiary(const ACampState& State,const class ACamper& Camper);
     void DrawSkills(const class ACamper& Camper);
     void DrawTrades(const class ACamper& Camper);
     void DrawStory(const ACampState& State,const class ACamper& Camper);
@@ -183,6 +185,11 @@ public:
     UFUNCTION(Server,Reliable) void ServerFence(const FCampFence& Request,bool Take);
     UFUNCTION(Client,Reliable) void ClientNote(const FString& Line);
     FBladeClock BladeClock;
+    bool UsingPost() const;
+    FTransform BowGrip=FTransform::Identity;
+    FVector StringGrip=FVector::ZeroVector;
+    bool WithBlade() const;
+    bool HasBowOut() const;
     void BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt);
     void LeaveFight();
     void WeaponFrame(const FBladePose& Pose);
@@ -236,10 +243,18 @@ private:
     void ReleaseHelp();
     void ReleaseRise();
     void CancelBladeInput();
+    void ToggleBow();
+    void DrawTrial();
+    void NameSword();
+    void SendHunt(uint8 Action,const FString& Name={});
+    UFUNCTION(Server,Reliable) void ServerHunt(uint8 Action,FRotator Aim,const FString& Name);
+    TSharedPtr<class SEditableTextBox> SwordField;
+    TSharedPtr<class SWidget> SwordEditor;
     void BladeInput(uint8 Button);
     void AimAtTarget(float Dt);
     float MoveHeading() const;
     float BattleFraming=0;
+    float BowFrame=0,StudyFrame=0;
     int32 CameraSeat=0;
     bool bSteadyBlade=false;
     double CameraChanged=-10;
@@ -368,6 +383,8 @@ public:
     void Fence(ACamper& Player,const FCampFence& Request,bool Take);
     void MentionUnlock(ACamper& Player);
     void StoryTick(ACampState& State,float Dt);
+    void PostHit(ACamper& Player,double Now);
+    void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
     void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
     void RecordAction(ACamper* Pawn,const FString& Verb);
@@ -397,6 +414,13 @@ private:
     void Mine(ACamper& Player,FGatherSite& Site);
     void SmithInput(ACamper& Player,int32 Choice);
     void SmithTick(ACamper& Player);
+    bool HunterGift(ACamper& Player,const FStoryTask& Step);
+    void HuntTick(ACampState& State,float Dt);
+    void HuntEvent(const TCHAR* Verb,ACamper& Player,const FString& Target,const FVector& At,
+        const FString& Detail={},int32 Amount=0);
+    void HuntShot(ACamper& Player,FRotator Aim,double Now);
+    void FinishTrial(ACamper& Player);
+    void ResolvePost(ACamper& Player,ACampState& State,double Beat);
     void SmithEvent(const TCHAR* Verb,ACamper& Player);
     double SmithTime[8]={};
     void VillageTick(float Dt);
