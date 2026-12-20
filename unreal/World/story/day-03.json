@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "day": 3,
+  "fade_seconds": 3,
+  "hint": "Follow the smoke to the village edge.",
+  "entrance": "Don't touch the cat",
+  "night": "A bass at the fire. A feather in the mail.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-340, 307, 0],
+      "radius_cm": 368
+    },
+    "forge": {
+      "lot": "forge",
+      "radius_cm": 284
+    },
+    "outcrop": {
+      "at_cm": [-805, -1365, 0],
+      "radius_cm": 413
+    }
+  },
+  "lots": [
+    {"id": "forge", "stage": "staked"},
+    {"id": "band_house", "stage": "roofed"}
+  ],
+  "missions": [
+    {
+      "id": "chimney",
+      "name": "Four walls and a chimney",
+      "giver": "Tobin",
+      "opens": "The forge",
+      "steps": [
+        {"id": "soot", "type": "talk", "target": "forge", "scope": "shared", "text": "Meet the smith and his cat.", "line": "That's my next stone, Soot. I need it. Don't you start purring.", "draft": true},
+        {"id": "repair_1", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 stone to Tobin.", "material": "stone", "amount": 10},
+        {"id": "repair_2", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 wood to Tobin.", "material": "wood", "amount": 10},
+        {"id": "repair_3", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 stone to Tobin.", "material": "stone", "amount": 10},
+        {"id": "repair_4", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 wood to Tobin.", "material": "wood", "amount": 10}
+      ]
+    },
+    {
+      "id": "iron",
+      "name": "Something to hit",
+      "giver": "Tobin",
+      "opens": "Iron ore",
+      "steps": [
+        {"id": "outcrop_ore", "type": "gather", "target": "outcrop", "scope": "shared", "text": "Mine iron at the striped outcrop.", "material": "iron", "amount": 10, "line": "Rock with a secret. Not my department. Hang on to it."}
+      ]
+    },
+    {
+      "id": "wake_fire",
+      "name": "Wake the fire",
+      "giver": "Tobin",
+      "opens": "Smithing and iron tools",
+      "steps": [
+        {"id": "bellows", "type": "together", "target": "forge", "scope": "shared", "text": "Pump the bellows. Lend a hand!", "seconds": 10},
+        {"id": "tool_heads", "type": "make", "target": "forge", "scope": "each", "text": "Make your axe head and pick head.", "amount": 2, "line": "It's ugly. It's yours. Go on."}
+      ],
+      "last": true
+    }
+  ]
+}

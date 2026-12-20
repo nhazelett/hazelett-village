@@ -79,7 +79,7 @@ bool FStoryBook::Load()
     TArray<FString> Files;
     IFileManager::Get().FindFiles(Files,*(Folder/TEXT("day-*.json")),true,false);
     for (const auto& Name:Files) if (!ReadDay(Folder/Name)) return false;
-    return !Days.IsEmpty();
+    return !Days.IsEmpty() && (!Days.Contains(3) || FForgeRules::Get().Valid);
 }
 
 bool FStoryBook::ReadDay(const FString& File)
@@ -269,6 +269,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
     }
     Sites.Write(Row);
     Town.Write(Row);
+    Forge.Write(Row);
     Row->SetArrayField(TEXT("progress"),History);
     return Row;
 }
@@ -317,7 +318,10 @@ bool FFamilyStory::Restore(const Json& Root)
             if ((Mark.Picks[I]>0)!=(Mark.Counts[I]>0)) return false;
         Steps.Add(MoveTemp(Mark));
     }
-    if (!Sites.Read(*Row) || !Town.Read(*Row)) return false;
+    if (!Sites.Read(*Row) || !Town.Read(*Row) || !Forge.Read(*Row)) return false;
+    if (const auto* Heads=Find(TEXT("tool_heads")))
+        for (int32 I=1;I<=8;++I)
+            if ((Heads->Roster & CampRules::Roster::Bit(I)) && Heads->Score(I)!=Forge.Bag(I).Tools.Num()) return false;
     const auto* Claims=Find(TEXT("claim_home"));
     for (int32 I=1;I<=8;++I)
         if ((Town.Find(I)!=nullptr)!=bool(Claims && Claims->Score(I))) return false;

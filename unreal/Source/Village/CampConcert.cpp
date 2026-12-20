@@ -16,6 +16,8 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundWave.h"
+#include "Quartz/AudioMixerClockHandle.h"
+#include "Quartz/QuartzSubsystem.h"
 #include "UObject/Package.h"
 #if !UE_BUILD_SHIPPING
 #include "AudioMixerBlueprintLibrary.h"
@@ -213,6 +215,35 @@ void FCampConcert::ReturnToFire()
     Started=-1;
 }
 
+namespace
+{
+void StartTrio(ACampState& Owner,FCampPerformer* Duo,UAudioComponent& Bass,double Sample)
+{
+    // A same-frame Play() is not a same-sample start. Each spatial voice
+    // decodes its own first buffer, especially after seeking a saved game.
+    UQuartzClockHandle* Clock=nullptr;
+    if (auto* Quartz=UQuartzSubsystem::Get(Owner.GetWorld()); Quartz && Quartz->IsQuartzEnabled())
+        Clock=Quartz->CreateNewClock(&Owner,TEXT("VillageFire"),FQuartzClockSettings{});
+    FQuartzQuantizationBoundary Beat(EQuartzCommandQuantization::SixteenthNote,1.f,
+        EQuarztQuantizationReference::TransportRelative,false);
+    if (Clock)
+    {
+        Clock->StopClock(&Owner,true,Clock);
+        const float Lead=Clock->GetDurationOfQuantizationTypeInSeconds(&Owner,Beat.Quantization);
+        if (Lead>0) Sample=FMath::Fmod(Sample+Lead,CampRules::SongLength);
+        else Clock=nullptr;
+    }
+    Bass.SetVolumeMultiplier(.4f);
+    for (auto* Voice:{Duo[0].Voice,Duo[1].Voice,&Bass})
+    {
+        if (!Voice) continue;
+        if (Clock) Voice->PlayQuantized(&Owner,Clock,Beat,{},float(Sample));
+        else Voice->Play(float(Sample));
+    }
+    if (Clock) Clock->StartClock(&Owner,Clock);
+}
+}
+
 void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
 {
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
@@ -236,6 +267,10 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     else if (Players[1].Voice) Players[1].Voice->SetPitchMultiplier(1.f);
     const double Sample=Turn?CampRules::FirstPhrase+Since*1.17:Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
     const bool Silent=Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));
+    auto& Smith=Owner.StoryScene.Smithy;
+    auto* Bass=Smith.Tobin.Voice;
+    const bool Trio=Smith.Playing && Scene<0 && !Silent;
+    if (Bass && !Trio && Bass->IsPlaying()) Bass->Stop();
     if (Silent)
     {
         if (Started>=0)
@@ -247,9 +282,9 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
         || FParse::Param(FCommandLine::Get(),TEXT("NonRealtimeAudio"));
     const double Now=Offline ? Owner.GetWorld()->GetTimeSeconds() : FPlatformTime::Seconds();
     const double Drift=Started<0 ? 0. : FMath::UnwindDegrees((Sample-SoundAt-Now+Started)*360./CampRules::SongLength);
-    // Seek the pair together on a late join or a clock correction. Continuous
+    // Seek every voice together on a late join or a clock correction. Continuous
     // playback and the animation both wrap at the original PCM sample count.
-    const bool Seek=Started<0 || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
+    const bool Seek=Started<0 || (Trio && Bass && !Bass->IsPlaying()) || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
     for (auto& Player:Players)
     {
         if (Scene<0) Player.Take.Apply(*Player.Body,Sample);
@@ -260,10 +295,11 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
                 (1.-FMath::SmoothStep(46.,CampOpening::Dawn,Scene));
             Player.Voice->SetVolumeMultiplier(Gain);
         }
-        if (Seek && Player.Voice) Player.Voice->Play(float(Sample));
+        if (Seek && Player.Voice && !(Trio && Bass)) Player.Voice->Play(float(Sample));
     }
     if (Seek)
     {
+        if (Trio && Bass) StartTrio(Owner,Players,*Bass,Sample);
         Started=Now;
         SoundAt=Sample;
     }

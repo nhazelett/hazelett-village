@@ -135,6 +135,12 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         CAMP_LOG(Error,TEXT("%s"),*Error);
         return;
     }
+    if (!FStoryBook::Get().Valid)
+    {
+        Error=TEXT("Check the story pages and station recipes. No saved data changed.");
+        CAMP_LOG(Error,TEXT("%s"),*Error);
+        return;
+    }
     if (!Store.Open(FPaths::ProjectDir()/TEXT("World")))
     {
         Error=TEXT("Invalid clearing or world drop. No saved data changed.");

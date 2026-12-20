@@ -21,6 +21,7 @@ void FStoryScene::Refresh(ACampState& State)
     if (!Day->Practice)
     {
         OpeningDays.Show(State);
+        if (Story.HasForge()) Smithy.Show(State);
         return;
     }
     FString Name=FString::FromInt(Day->Number)+Story.PhaseName()+(Mark?Mark->Key:TEXT(""));
@@ -122,13 +123,25 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         Goal=&Pile;
     }
     const FVector P=Camper.GetActorLocation();
-    if (Step && Step->Kind==TEXT("gather") && Step->Material==TEXT("wood"))
+    const auto& Bag=Story.Forge.Bag(Camper.Slot);
+    const auto* Forge=FStoryBook::Get().Task(TEXT("tool_heads"));
+    const bool Making=Step && Step==Forge && Mark->Owed(Camper.Slot);
+    const bool EmptyIron=Making && State.Field.Iron<(Bag.Recipe()?Bag.Recipe()->Iron:1);
+    const bool Ore=EmptyIron || (Step && Step->Material==TEXT("iron"));
+    const bool Supply=Step && Step->Haul() && !Load && !Story.Sites.InTransit() &&
+        (Step->Material==TEXT("wood")?State.Field.Wood:State.Field.Stone)<
+        (Plan.Lots[Step->Place.Lot].Repair?Plan.Lots[Step->Place.Lot].Bundle:1);
+    if (Step && (Step->Kind==TEXT("gather") || Supply || EmptyIron))
     {
         double Best=DBL_MAX;
         Goal=nullptr;
         for (const auto& Site:State.Field.Sites)
         {
-            if (!Site.Tree() || Site.Damage<0 || !Camper.Skills.Gate(Site.Requirement).IsEmpty()) continue;
+            if (Site.Damage<0 || !Camper.Skills.Gate(Site.Requirement).IsEmpty() ||
+                !Story.ToolGate(Site.Id,Camper.Slot).IsEmpty()) continue;
+            if (Ore ? !FForgeRules::Get().Outcrop.Contains(Site.Id) :
+                Step->Material==TEXT("wood") ? !Site.Tree() : !Site.Rock()) continue;
+            if (Supply && Site.Rock() && FForgeRules::Get().Outcrop.Contains(Site.Id)) continue;
             const auto Range=FVector::DistSquared(P,Site.Point);
             if (Range>=Best) continue;
             Pile.Point=Site.Point;
@@ -164,6 +177,21 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         {
             int32 Left=Mark->Remaining(Story.Present);
             Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue with the family");
+        }
+        else if (Making)
+        {
+            if (EmptyIron)
+            {
+                Info=TEXT("Mine iron at the striped outcrop.");
+                Hint=Goal?TEXT("E    Mine iron"):TEXT("The outcrop is growing back");
+            }
+            else if (const auto* Recipe=Bag.Recipe())
+            {
+                Info=Recipe->Name+FString::Printf(TEXT("     /     %d iron"),Recipe->Iron);
+                Ratio=float(Bag.Work)/Recipe->Millis;
+                Hint=FString::Printf(TEXT("Hold F to hammer      %d%%"),int32(100*Ratio));
+            }
+            else Hint=TEXT("1    Axe head       2    Pick head");
         }
         else if (Step->Key==TEXT("claim_home"))
         {
@@ -206,8 +234,8 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                 else if (Stock+Story.Sites.InTransit(~Story.Present)<(Plot.Repair?Plot.Bundle:1))
                 {
                     Info=TEXT("Gather ")+Step->Material+TEXT(" for ")+Plot.Name;
-                    Hint=TEXT("E    Gather");
-                    Goal=nullptr;
+                    Hint=FString::Printf(TEXT("E    Gather    %d / %d"),Stock,Plot.Repair?Plot.Bundle:1);
+                    if (!Supply) Goal=nullptr;
                 }
                 else
                 {
@@ -217,7 +245,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             }
             else if (Step->Kind==TEXT("go")) Hint=TEXT("Follow the marker");
             else if (Step->Kind==TEXT("study")) Hint=TEXT("Watch quietly");
-            else if (Step->Kind==TEXT("gather")) Hint=TEXT("E    Gather");
+            else if (Step->Kind==TEXT("gather")) Hint=Ore && !Goal?TEXT("Iron is growing back"):TEXT("E    Gather");
             else if (Step->Kind==TEXT("do")) Hint=TEXT("F    Work");
             else Hint=TEXT("F    ")+Step->Kind.Left(1).ToUpper()+Step->Kind.Mid(1);
             if (Step->Each) Hint+=TEXT("    /    Each of you");
@@ -228,6 +256,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     {
         Title=Rest?TEXT("A night at the fire"):TEXT("The sun is setting");
         Info=Page->Night;
+        if (Story.Day==3 && !Rest) Info=TEXT("Tobin    ")+FForgeRules::Get().Trio;
         if (Rest)
         {
             const int32 Count=FPlatformMath::CountBits64(uint64(Story.Present));
@@ -266,6 +295,25 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         }
     }
     DrawRect(Mint,16,Y+103*Scale,312*Scale*Ratio,2*Scale);
+    if (Story.HasForge() && Forge && Forge->Place.Near(P) && (Making || Story.Done(*Forge->Key)) &&
+        Bag.Tools.Num()<FForgeRules::Get().Recipes.Num())
+    {
+        // Keep the recipe list off the left-hand dialogue feed.
+        const float Left=(W-32)/Scale-312;
+        DrawRect(Paper,16+Left*Scale,112,312*Scale,84*Scale);
+        DrawRect(Gold,16+Left*Scale,112,3*Scale,84*Scale);
+        const float Top=(112-Y)/Scale+7;
+        Text(TEXT("AT THE ANVIL    /    HOLD F"),Left+14,Top,.96f,Gold,282);
+        int32 I=0;
+        for (const auto& Recipe:FForgeRules::Get().Recipes)
+        {
+            ++I;
+            const auto* Tool=Bag.Tool(Recipe.Id);
+            const auto Label=FString::Printf(TEXT("%d    %s     /     "),I,*Recipe.Name);
+            const auto Cost=FString::Printf(TEXT("%d iron    %.1f s"),Recipe.Iron,Recipe.Millis*.001);
+            Text(Label+(Tool?Tool->Quality:Cost),Left+14,Top+I*23,1.08f,Tool?Mint:I==Bag.Choice?Gold:Cream,282);
+        }
+    }
     if (const auto* Sign=Story.Sites.Sign(); Sign && (Sign->Id!=TEXT("band_house") || Story.Done(TEXT("town_plan"))))
     {
         const auto& Plot=Sign->Plot();
@@ -291,6 +339,12 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             DrawText(Caption,Gold,S.X-TW*.5,S.Y,GEngine->GetSmallFont(),Scale);
         };
         for (const auto& Home:Town.Homes) Label(Home.Mailbox()+FVector(0,0,186),Home.Name);
+        if (Story.HasForge())
+        {
+            Label(Story.Soot()+FVector(0,0,99),TEXT("Soot"));
+            if (Story.Day==3 && Rest && FVector::Dist2D(P,Plan.Lots[TEXT("cottage")].Door)<360)
+                Label(Plan.Lots[TEXT("cottage")].Door+FVector(0,0,173),TEXT("An owl feather. Is that a map?"));
+        }
         if (Story.Day==2 && Rest && Story.Done(TEXT("flag_d")))
             Label(Plan.Board+FVector(0,0,183),Plan.Letter);
     }

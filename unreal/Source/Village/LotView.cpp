@@ -169,8 +169,11 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
         Block(D,0,118,15,96,211,TEXT("34716f"));
         Block(D+13,31,114,12,10,10,TEXT("e9ac47"));
         Block(D+24,0,10,61,126,19,Birch);
-        Block(-D*.58,W*.52,316,45,51,159,Slate);
-        Block(-D*.58,W*.52,389,56,64,15,TEXT("40515a"));
+        if (Lot.Id!=TEXT("forge")) // The smith already has a working chimney.
+        {
+            Block(-D*.58,W*.52,316,45,51,159,Slate);
+            Block(-D*.58,W*.52,389,56,64,15,TEXT("40515a"));
+        }
     }
     if (!Staff) return;
     Block(D+53,W*.74,38,54,84,76,Oak);

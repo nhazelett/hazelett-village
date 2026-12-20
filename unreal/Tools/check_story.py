@@ -159,6 +159,25 @@ def negative_lots(data, lots):
     print('PASS rejects unknown lots, skipped mission or night stages and simultaneous builder assignments')
 
 
+def check_forge(folder,day):
+    rules=json.loads((folder/'forge.json').read_bytes())
+    sites={s['id']:s['kind'] for s in json.loads((folder/'clearing.json').read_bytes())['objects']}
+    nodes=set(rules['outcrop'])
+    require(rules['format']==1 and len(nodes)==len(rules['outcrop']) and
+            all(sites[k]=='boulder' for k in nodes), 'ore outcrop')
+    steps={s['id']:s for m in day['missions'] for s in m['steps']}
+    heads=rules['recipes']
+    require(steps['tool_heads']['scope']=='each' and steps['tool_heads']['amount']==len(heads)==2 and
+            [h['id'] for h in heads]==['iron_axe','iron_pick'], 'one of each head')
+    require(0<rules['regrow_seconds']<=86400 and len(nodes)*rules['ore']>=max(
+        steps['outcrop_ore']['amount'],8*sum(h['iron'] for h in heads)), 'family ore supply')
+    for h,kind in zip(heads,('pine','boulder')):
+        require(0<h['hammer_ms']<=6000 and h['iron']>0 and h['opens'] and
+                all(sites[k]==kind and k not in nodes for k in h['opens']), h['id'])
+    require(len(rules['soot']['stones_local_cm'])==5 and 0<rules['geode']['guaranteed_by']<=1000,'cat and geodes')
+    print('PASS two distinct recipes under six seconds, tools, outcrop supply for eight and Soot positions')
+
+
 def check(folder=STORY):
     files = sorted(folder.glob('day-*.json'))
     require(files, 'no day files')
@@ -172,6 +191,8 @@ def check(folder=STORY):
             kinds = validate(data,path.name,keys,lots)
             if data['day']==1:
                 require(all(p['step'] in keys for p in plan['lamps']), 'missing road lantern')
+            if data['day']==3:
+                check_forge(folder.parent,data)
             if data['day']==90:
                 require(data.get('test_only') and kinds==KINDS and len(data['missions'])==3, 'practice coverage')
                 negative(data)

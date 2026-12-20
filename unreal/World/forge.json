@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "outcrop": ["stone-10", "stone-11", "stone-12"],
+  "ore": 8,
+  "regrow_seconds": 45,
+  "geode": {"chance": 0.035, "bonus": 0.085, "guaranteed_by": 18},
+  "quality": {"fine": 0.08, "masterwork": 0.01, "fine_bonus": 0.4, "masterwork_bonus": 0.18},
+  "recipes": [
+    {"id": "iron_axe", "name": "Iron axe head", "iron": 1, "hammer_ms": 3400, "unlock": "starter_parts", "opens": ["pine-009"]},
+    {"id": "iron_pick", "name": "Iron pick head", "iron": 1, "hammer_ms": 3800, "unlock": "starter_parts", "opens": ["stone-13"]}
+  ],
+  "soot": {
+    "stones_local_cm": [[338, 120, 0], [247, -184, 0], [364, -72, 0], [331, 192, 0], [267, -188, 0]],
+    "reach_cm": 194,
+    "pet": "I said don't."
+  },
+  "smith_local_cm": [303, 8, 0],
+  "stage_cm": [202, 188, 0],
+  "stage_yaw": 214,
+  "trio": "I don't play."
+}

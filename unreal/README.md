@@ -27,6 +27,14 @@ Open `Try-Building.cmd` in a Development package. It keeps its own two-day save.
 
 Run `python -B Tools/test_lots.py 4` and repeat with `8` in a Development package. Add `--render 2` to capture both views. Use `-StoryDay=94` in a fresh numeric `-CampTest` world for the first day or 95 for the second. Omit the day switch to resume.
 
+## Tobin's forge
+
+In the Development package, `Try-Forge.cmd` has a separate save. It starts on Day 3. Talk to Tobin with F and pet Soot with E. Gather with E, then press F at the stockpile and at the gold flag to carry each load. Look for the three rocks with bright ore beside the forge. The stockpile holds the iron. The camper who strikes the last blow keeps any geode. Hold F for the bellows, choose 1 or 2 at the forge and hold F to hammer. J shows who made each head and its quality.
+
+Run `python -B Tools/test_forge.py 1 --render 1` in the illustrated Development setup, then run it with 4 and 8. Each run restarts in mid-hammer and after the first trio performance. Run `python -B Tools/test_forge_limits.py 4` and again with 8 to check two simultaneous claims for the last iron, the geode guarantee and both equipment gates. Recipes, drop odds, locations, the dry spell limit and the bellows time live in `World/forge.json`, `World/village.json` and `World/story/day-03.json`.
+
+For the private cook, keep the individual looping banjo, fiddle and bass parts at their original length. Use PCM and Force Inline for all three Sound Waves. Check a recording of the game mixer on both fresh starts and saved starts. Identical song clocks can still give an audible delay if one compressed part finishes loading late.
+
 ## Practice story
 
 Use **Try-Story.cmd** in a Windows Development package. It reopens its own practice save. Walk to the gold flag near Bramble. Close and run it again to confirm that the conversation is next. **F** works on the marked task, **E** gathers, **1–4** choose, and holding **F** helps on shared work. Follow the crescent to finish the day. Rest with **F** at the blanket. Everyone who is playing must be in bed. The next morning leaves you free to explore if there is no following page.

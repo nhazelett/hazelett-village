@@ -3,6 +3,7 @@
 #include "Dom/JsonObject.h"
 #include "Lots.h"
 #include "Homesteads.h"
+#include "Forge.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
@@ -81,6 +82,11 @@ struct FFamilyStory
     UPROPERTY() TArray<FStoryMark> Steps;
     UPROPERTY() FWorkSites Sites;
     UPROPERTY() FHomesteads Town;
+    UPROPERTY() FForgeState Forge;
+    bool HasForge() const;
+    FVector Soot() const;
+    bool CanPetSoot(const FVector& P) const;
+    FString ToolGate(const FString& Id,int32 Seat) const;
     bool Done(const TCHAR* Key) const { const auto* M=Find(Key); return M && M->Closed; }
     bool Campaign() const { return Page() && !Page()->Practice; }
     bool WaitingForWagon() const { return Day==1 && (Phase==Morning || Phase==Daytime); }
@@ -98,6 +104,7 @@ struct FStoryScene
 {
     FLotScene Village;
     FVillageScene OpeningDays;
+    FForgeScene Smithy;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

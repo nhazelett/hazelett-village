@@ -143,6 +143,16 @@ void ACampMode::Pet(ACamper* Pawn)
         !Pawn->GetCharacterMovement()->IsMovingOnGround() || Pawn->GetVelocity().Size2D()>20.) return;
     const double Now=State->StageTime();
     const FVector Here=Pawn->GetActorLocation();
+    if (Story.CanPetSoot(Here))
+    {
+        if (ReadyAt.FindRef(Pawn->Slot)>Clock()) return;
+        ReadyAt.Add(Pawn->Slot,Clock()+1.);
+        Story.Forge.Purr=Now;
+        TownEvent(TEXT("soot_petted"),Pawn->Slot,Story.Soot());
+        Pawn->ClientNote(TEXT("Tobin    ")+FForgeRules::Get().Pet);
+        StorySync(TEXT("soot"));
+        return;
+    }
     if (State->Story.Day==1 || !State->Dog.CanPet(Now,Here) || ReadyAt.FindRef(Pawn->Slot)>Clock()) return;
     const auto Frame=State->Dog.At(Now);
     State->Dog.Greet(Now,Here,Pawn->Slot);

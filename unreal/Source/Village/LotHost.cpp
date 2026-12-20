@@ -51,6 +51,7 @@ void ACampMode::LotsForDay(bool Morning)
             Lot.Stage=Job.Stage;
             LotEvent(Lot,TEXT("lot_stage"));
         }
+        else if (!Story.Sites.Find(Job.Id)->Plot().Repair) RaiseLot(Job.Id,Job.Stage,0);
         if (Story.Posted()==Job.Id) LotEvent(*Story.Sites.Find(Job.Id),TEXT("builder_posted"),0,0,Job.Builder);
     }
 }

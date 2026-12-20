@@ -193,6 +193,7 @@
   "actions": {
     "tree_felled": {"skill": "building", "units": 4, "seconds": 48},
     "rock_mined": {"skill": "mining", "units": 4, "seconds": 48},
+    "tool_forged": {"skill": "smithing", "units": 1, "seconds": 12},
     "sword_hit": {"skill": "sword", "units": 1, "seconds": 12},
     "sword_parried": {"skill": "sword", "units": 1, "seconds": 12},
     "perfect_dodge": {"skill": "sword", "units": 1, "seconds": 12}
