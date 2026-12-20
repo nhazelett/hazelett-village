@@ -136,6 +136,22 @@ Day files and whatever small pieces they need: Bramble playing along while the f
 **Done when:** day 6 bot run passes at 1, 4 and 8. Eating the same dish twice gives stamina once. The discovery list survives a reload.
 **Try this, Nick:** put three different things in the pot and see what Mags calls it.
 
+### H1. Decorating your home (after T9, before T10)
+
+Read [docs/home-decor.md](../home-decor.md). Build the first slice of it.
+
+- Decorate mode on the player's own homestead: preview, grid snapping to floors and walls, rotate, the freeform toggle, move, pick up with full return.
+- Surfaces: small items sit on tables and shelves, wall items hang, rugs lie under furniture. Picking up a table stores what was on it.
+- Decor storage per player, separate from the bag. Placed items per homestead, with the 500 limit in data.
+- `World/decor.json` with a first set of about 20 furniture pieces (bed, table, chairs, shelf, rug, lamp, chest, wall hook, vase, weapon rack that holds a real weapon, display plate that holds a real dish or vegetable) and 6 plushies (Thornling, Mossback, Buttons, Soot, Baxter, the Mayor), small size.
+- Simple block or low-detail stand-ins are fine for furniture. Make the six plushies yourself in Blender so they read as soft toys. Nick approves or rejects each in play.
+- Two sources wired for now: Building levels grant the furniture, and Thornlings and Mossbacks rarely drop their plushie. The rest come later.
+- The plushie page in the journal. Giving a plushie to another player.
+- Events from home-decor.md.
+
+**Done when:** a guest decorates their own homestead, cannot decorate someone else's, and every peer sees the same room, with 4 and 8 peers. 500 items in one room holds the frame rate the README's tests already check. Everything is where it was after a reload. A plushie given to another player is theirs after a reload.
+**Try this, Nick:** put a table in your home, turn the grid off, tuck a chair under it, and set a plushie on top.
+
 ### T10 to T14. Days 7 to 11
 
 Written in full when T9 merges, because each depends on how the earlier ones turned out.
@@ -148,4 +164,4 @@ Written in full when T9 merges, because each depends on how the earlier ones tur
 
 ## What this track does not include
 
-Steam and online play, free building, the player character creator, the outfit catalog, and the village's real layout and building art are their own tracks. This track uses stand-ins for all of them and must not wait on any of them.
+Steam and online play, free building (decorating in H1 does not need it), the player character creator, the outfit catalog, and the village's real layout and building art are their own tracks. This track uses stand-ins for all of them and must not wait on any of them.

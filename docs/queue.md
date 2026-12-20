@@ -29,6 +29,7 @@ Claude moves rows to **Done** when it merges.
 | Task | Owner | File |
 | --- | --- | --- |
 | Tutorial track in Unreal: skills, missions and days 1 to 11, one job at a time (T1 first) | Codex | [Build order](tasks/tutorial-build-order.md) |
+| Decorating your home: decorate mode, first furniture and plushies (job H1 in the build order, after T9) | Codex | [Design](home-decor.md) · [Build order](tasks/tutorial-build-order.md) |
 | Opening script from the first fade-in: read and revise one scene at a time | Claude with Nick | [Current script and Nick's choices](concepts/hearth-market/opening-readthrough.md) |
 
 ## Done (newest first)
