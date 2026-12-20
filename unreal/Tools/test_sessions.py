@@ -37,6 +37,21 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(attempts, ['2 guard']*3)
         self.assertEqual(group.signal(2).read_text(), '2 guard')
 
+    def test_hearth_route(self):
+        from types import SimpleNamespace
+        import test_welcome as day
+        # Two successive inputs used to send a guest back and forth while
+        # the other three stood between the fire and the stockpile.
+        poses = [(43.4,172.9), (97.6,-140.5), (172.9,388.3), (396.8,152.3)]
+        group = SimpleNamespace(children=range(1,5), wait=lambda i:
+                                SimpleNamespace(x=poses[i-1][0], y=poses[i-1][1]))
+        points = dict(pile=(-30,265), lane_a=(324,-265), lane_b=(352,266),
+                      lane_c=(-246,677), lane_d=(265,1440))
+        with patch.object(day,'POINTS',points), patch.object(day,'SCENERY',[]):
+            for start in (poses[1],(139.3,-57.0)):
+                next_point = day.route(group,2,start,points['pile'],227)
+                self.assertGreater(next_point[1],start[1])
+
     def test_opening_pace(self):
         source = Path(__file__).resolve().parents[1]/'Source/Village/CampDialogue.cpp'
         cues = prepare_package.opening_cues(source)

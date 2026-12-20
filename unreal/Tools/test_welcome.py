@@ -71,6 +71,8 @@ def route(g, seat, start, end, reach):
     def visible(p):
         n=math.ceil(math.dist(p,start)/22)
         return all(free((start[0]+(p[0]-start[0])*i/n,start[1]+(p[1]-start[1])*i/n)) for i in range(2,n+1))
+    # Anchor the search to the world. A grid that follows the camper can
+    # alternately reveal and hide the narrow gap beside the hearth.
     todo=[(0.,0.,start)]
     best={start:0}
     back={}
@@ -82,10 +84,11 @@ def route(g, seat, start, end, reach):
             while back.get(point)!=start and not visible(point):
                 point=back[point]
             return point
+        anchor=(50*round(point[0]/50),50*round(point[1]/50))
         for dx in (-50,0,50):
             for dy in (-50,0,50):
-                child=point[0]+dx,point[1]+dy
-                total=cost+math.hypot(dx,dy)
+                child=anchor[0]+dx,anchor[1]+dy
+                total=cost+math.dist(point,child)
                 if total>=best.get(child,math.inf) or not free(child):
                     continue
                 best[child]=total
@@ -128,7 +131,7 @@ def movie(g, run, split, watch):
         t = town(g,seat).movie
         assert (t>=50)==split, (run,seat,t)
     check_words(g,(ROOT/'Homecoming.txt').read_bytes())
-    print(f'PASS all 41 captions match the host on {len(g.children)} seats, take {run}')
+    print(f'PASS all 41 captions match the host across {len(g.children)} player screens, take {run}')
     if watch:
         for t in ([53,59,68,83,95,112,125] if split else [5,15,34,44]):
             deadline = time.monotonic()+55
