@@ -6,6 +6,8 @@ Family co-op survival and village-building game for up to 8 players. Not for sal
 
 Nick chose **Unreal Engine 5.9 and C++** for the full port. New gameplay work belongs in [unreal/](unreal/README.md). The active milestone is **Campfire**, the first local co-op slice. Use [M1](docs/milestones/M1.md) for its player-facing acceptance checks. Older Godot-specific implementation instructions describe the reference game.
 
+**Tutorial track (Nick, December 19, 2026).** After Campfire, Codex works through [the tutorial build order](docs/tasks/tutorial-build-order.md) one job at a time. Its specs are [progression](docs/progression.md), [trades](docs/trades.md) and [tutorial missions](docs/tutorial-missions.md).
+
 Keep Godot 4.6.1, its tests, original assets and existing saves intact while the port is underway. Verify the port in Unreal. Use isolated test worlds. Only mark a system as migrated after it runs with real peers and survives save and reload.
 
 ## Roles

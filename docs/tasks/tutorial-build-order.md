@@ -1,0 +1,167 @@
+# Tutorial track: build order
+
+Dec 19, 2026 · Fable · For Codex, in Unreal. Nick asked for this track on Dec 19: work through it **one job at a time, in order**, in persistent mode, until the list is done or blocked.
+
+## Read first
+
+1. `AGENTS.md`
+2. [docs/progression.md](../progression.md): levels, unlocks, feats, challenges, records, what is stored
+3. [docs/trades.md](../trades.md): how each job plays
+4. [docs/tutorial-missions.md](../tutorial-missions.md): the eleven days
+5. [docs/story-script.md](../story-script.md): entrances, nights, schedules, building stages (unchanged)
+
+## Rules for every job
+
+- One job, one branch, one small PR against `main`. Finish and merge a job before starting the next. If a job is too big for one PR, split it and keep the order.
+- Everything in Unreal, under `unreal/`. The Godot game is reference only.
+- Host owns all of it. It syncs to guests, saves, and comes back after a reload. Test with 4 and with 8 peers in isolated test worlds, the same way `Tools/test_gather.py` does.
+- Numbers, missions, recipes, creatures and XP tables are data under `unreal/World/`, not constants in code. Old saves load with safe defaults.
+- Every new event is versioned and listed in `docs/event-log.md`.
+- **Build each villager as their day comes up (Nick, Dec 19).** The job that adds a day also builds that day's villager and their animal for Unreal: Bramble and the Mayor with T5, Tobin and Soot with T6, Wren and Pip with T7, Hazel and Buttons with T8, Mags with T9, and so on. Rebuild them on the project's character build (one standard body per sex, height only, the shared skeleton, wardrobe pieces, faces and hair) following `art/character-workflow.md`. Do not drop the old Meshy models into the game: use them and the concept sheets in `docs/characters/` as the reference for the look, and rebuild so the character works with our bodies, clothes and animation. A named villager whose story needs a different body (Mags) is the one allowed exception. Nick approves or rejects each one in play.
+- Buildings, props and scenery can stay placeholder blocks. Do not block a job on those. Private art stays out of the public checkout as it does today.
+- Missing dialogue: write it yourself, marked `"draft": true`, in the villager's voice from the bible. Fable polishes later.
+- Things already built (the opening, gathering, Wren's trail, Thornlings, sword and shield, Baxter) are reused, not rewritten. If a job below overlaps one, wire it in.
+- The PR says what was run, with the logs, and ends with **"Try this, Nick"**: a check he can do in under five minutes, in plain words.
+- If the spec is wrong or something better is obvious, say "Can I try this instead?" in the PR and go ahead on your branch.
+- Stop and report if two jobs in a row cannot pass their checks.
+
+## The jobs
+
+### T1. Skills and levels
+
+Build the progression core from progression.md.
+
+- `World/skills.json` with the twelve skills, the XP constants and the per-action XP table.
+- Per-player skill XP and level in the save (next save version, defaults for old camps).
+- Wire XP into what exists: felling gives Building, boulders give Mining, landed hits, parries and dodges on Thornlings give Sword.
+- Level-up moment: a short sound, a small line on screen, and for other players a note in the feed. No pop-up that takes control.
+- A skills page in the journal: each skill, level, bar, next unlock.
+- Total level on the name tag.
+- Events: `skill_level_up`.
+- The pace test described in progression.md.
+
+**Done when:** a guest fells trees, levels Building, quits, rejoins and keeps the level, with 4 and 8 peers. A client cannot grant itself XP. The pace test passes.
+**Try this, Nick:** chop three trees and watch Building reach level 2. Open the journal. Close the game, reopen it, and the level is still there.
+
+### T2. Unlocks every 5 levels
+
+Jobs have no timing and nothing to do "well" (Nick, Dec 19). They level by doing and unlock more.
+
+- The unlock tables from trades.md in `World/skills.json`: for each job, what opens at levels 1, 5, 10, 15, 20, 25 and 30.
+- Gates: a tree, rock, recipe, part or building piece above the player's level says what level it needs.
+- More per tree and per rock from the level curve. Three to five swings at every level.
+- The journal shows each job's next unlock and how far away it is.
+- The job's villager says one line about a new unlock on the player's next visit. Event: `unlock_earned`.
+- Records kept quietly per player and for the family: trees felled, rocks mined. Event: `record_set`.
+
+**Done when:** a test player raised to Building 5 can place a fence and a level 4 player cannot, on host and guests, with 4 and 8 peers, and it survives a reload.
+**Try this, Nick:** open the journal and see what Building unlocks next.
+
+### T3. The mission engine and story days
+
+- Day files in `World/story/` with the step set from tutorial-missions.md: go, talk, gather, deliver, use, do, make, together, study, defeat, choose, place. Shared and each. `per_player` amounts.
+- A small tracker on screen: who asked, what to do, how far along. The last mission of a day shows a moon.
+- Story-day states: morning, day, dusk, night, sleep. Night comes when the last mission is done. Morning comes when everyone playing is in bed.
+- Mission state in the save. Late joiners pick up the current mission. `each` steps wait for returning players.
+- Events: `mission_started`, `step_done`, `mission_done`, `day_ended`.
+- A checker script that validates every day file (unknown steps, missing targets, a day with no last mission).
+- A testing switch to jump to any day.
+
+**Done when:** a three-mission test day (one of each step type across them) plays start to finish with 4 and 8 peers, survives a reload in the middle of a step, and a peer joining mid-mission sees the right step.
+**Try this, Nick:** start the test day, do the first step, quit, reload, and carry on from the same place.
+
+### T4. Staged buildings and restorations
+
+- Lots defined in `World/village.json` (id, position, facing, footprint, kind). Positions are stand-ins until the village outline is done, so nothing may hardcode a position.
+- Four stages: staked, framed, roofed, finished. Block stand-ins. Deliveries move a bar. Stages advance overnight or by mission.
+- Restorations: a ruin that rebuilds a quarter at a time as deliveries land.
+- A builder villager can be posted at a lot during the day.
+- Only one "Coming soon" sign at a time.
+
+**Done when:** a lot goes from staked to finished across two story days with deliveries from two different players, and the stage survives a reload.
+**Try this, Nick:** carry wood to the staked cabin and watch it gain walls.
+
+### T5. Days 1 and 2: Bramble and the Mayor
+
+Day files and whatever small pieces they need: Bramble playing along while the family chops, lifting a wall together, the garden bed and seed pouch, lanterns and fireflies, planting a homestead stake and mailbox anywhere outside the village's keep-clear ring (a radius in `World/village.json`), carrying a post as a pair, holding the Mayor's wall (how early the players let go sets how crooked his cottage is, saved), hanging bunting with a colour each. Connect to the existing opening: day 1 ends with the wagon scene that is already built.
+
+**Done when:** a 4-peer bot run plays day 1 and day 2 from first fade-in to the second night with no stuck step, then again with 8, then again with 1.
+**Try this, Nick:** play day 1. It should take under an hour and end with the wagon.
+
+### T6. Mining and the forge, then day 3
+
+- Ore nodes at an outcrop. Iron ore to the stockpile.
+- Geodes: a rare drop from any rock, with a hidden counter so one always turns up eventually. A plain bag item for now. Mort opens them much later.
+- Forge station: pick a recipe, hold to hammer (six seconds or less), get the item with a maker's tag and a quality. Recipes in data. Start with iron axe head and iron pick head.
+- Iron tools unlock tier 2 trees and rocks.
+- Bellows as a `together` step: hold to pump, more hands is faster.
+- Soot the cat, with one rule: he sits where the next stone goes.
+- Smithing and Mining XP. Day 3 file.
+
+**Done when:** day 3 bot run passes at 1, 4 and 8. Each player's tool carries their own name after a reload. A geode found by a guest is in that guest's bag after a reload.
+**Try this, Nick:** mine ore at the outcrop, then hammer out your own axe head at the forge.
+
+### T7. The Post, the hare and day 4
+
+- Swords handed out per player with an optional name. Sword skill gates moves per trades.md (earlier-level moves stay available in the testing tools).
+- The practice post: spins when hit, the arm can clip the player, block and roll avoid it.
+- Challenges framework: start at the villager, a score, bronze, silver and gold thresholds in data, personal bests in the save, `medal_earned` event. The Post is the first and Wren's Quiet Feet is the second.
+- Animals that notice: calm, alert, gone, driven by distance, speed, crouch and wind. Wind shown in grass and drifting seeds. Prints that fade.
+- Study: within 5 m of a calm animal for three seconds. Bestiary page with the finder's name. Hunting XP.
+- Day 4 file, using the existing trail, waystone crossing and Thornling glade.
+
+**Done when:** day 4 bot run passes at 1, 4 and 8. A bot that walks upwind spooks the hare and a bot that crouches from downwind does not. Medals survive a reload.
+**Try this, Nick:** sneak up on the hare from two sides and see which one works.
+
+### T8. Farming and day 5
+
+- Garden plots the player puts down anywhere. Plant a seed, water it once. No hoeing, no seasons.
+- Tired land: grey ground turns green around a planted plot over a few days, for good, saved.
+- Beds: empty or grown, nothing in between, one day (Nick's rules in `docs/tasks/F1-first-crops.md` still hold). In story days, growth happens on a mission trigger or at morning.
+- Plants come up Normal, Fine or Prize. Odds and harvest size rise with Farming level. Weights recorded for the family board.
+- Scarecrow that wears one item from each player, saved. Buttons eats one hat.
+- Farming XP. Day 5 file.
+
+**Done when:** day 5 bot run passes at 1, 4 and 8. Exactly one mystery seed comes up as a prize. Over 1,000 simulated plantings a level 30 farmer gets more Prize plants than a level 1 farmer.
+**Try this, Nick:** put down a plot, plant, water, and sleep.
+
+### T9. Cooking and day 6
+
+- The pot: one to three ingredients, a few seconds, a named dish or Mystery Stew. Recipes in data. Discoveries recorded with who found them.
+- Well Fed for 20 minutes. First tastes give +1 stamina for good, saved per player.
+- Pies with a maker's tag on Mags' shelf. Villagers buy them over time.
+- Pushing the cart as a `together` step.
+- Cooking XP. Day 6 file.
+
+**Done when:** day 6 bot run passes at 1, 4 and 8. Eating the same dish twice gives stamina once. The discovery list survives a reload.
+**Try this, Nick:** put three different things in the pot and see what Mags calls it.
+
+### H1. Decorating your home (after T9, before T10)
+
+Read [docs/home-decor.md](../home-decor.md). Build the first slice of it.
+
+- Decorate mode on the player's own homestead: preview, grid snapping to floors and walls, rotate, the freeform toggle, move, pick up with full return.
+- Surfaces: small items sit on tables and shelves, wall items hang, rugs lie under furniture. Picking up a table stores what was on it.
+- Decor storage per player, separate from the bag. Placed items per homestead, with the 500 limit in data.
+- `World/decor.json` with a first set of about 20 furniture pieces (bed, table, chairs, shelf, rug, lamp, chest, wall hook, vase, weapon rack that holds a real weapon, display plate that holds a real dish or vegetable) and 6 plushies (Thornling, Mossback, Buttons, Soot, Baxter, the Mayor), small size.
+- Simple block or low-detail stand-ins are fine for furniture. Make the six plushies yourself in Blender so they read as soft toys. Nick approves or rejects each in play.
+- Two sources wired for now: Building levels grant the furniture, and Thornlings and Mossbacks rarely drop their plushie. The rest come later.
+- The plushie page in the journal. Giving a plushie to another player.
+- Events from home-decor.md.
+
+**Done when:** a guest decorates their own homestead, cannot decorate someone else's, and every peer sees the same room, with 4 and 8 peers. 500 items in one room holds the frame rate the README's tests already check. Everything is where it was after a reload. A plushie given to another player is theirs after a reload.
+**Try this, Nick:** put a table in your home, turn the grid off, tuck a chair under it, and set a plushie on top.
+
+### T10 to T14. Days 7 to 11
+
+Written in full when T9 merges, because each depends on how the earlier ones turned out.
+
+- **T10 Day 7:** paths with a walking boost, Ezgi's three-choice homes, housewarming gifts on display.
+- **T11 Day 8:** Keen at the grindstone, the Old Stump as the first boss, +5 health for good, etched sword lines.
+- **T12 Day 9:** one small job for four villagers, barn-raising, the bell, the oath (specialty, title, first pet).
+- **T13 Day 10:** contests judged on stored numbers, the family board, selling to the Balloonist.
+- **T14 Day 11:** the four schools, one spell each, the four Whisperwood problems, then the clock and the board.
+
+## What this track does not include
+
+Steam and online play, free building (decorating in H1 does not need it), the player character creator, the outfit catalog, and the village's real layout and building art are their own tracks. This track uses stand-ins for all of them and must not wait on any of them.

@@ -264,6 +264,8 @@ Two chapters, then the story belongs to the family. Late on purpose.
 
 There are 72 story missions across the 21 chapters. The first 5 are in the game today. Acts I to III are written out in full. Acts IV and V are outlines and will change as we get close.
 
+**Chapters 1 to 11 (Dec 19):** what the family does in each mission is now set out in [tutorial-missions.md](tutorial-missions.md), which wins where the two differ. Names, order and what each mission opens are unchanged.
+
 Rules for every mission:
 
 - **Shared.** One player finishing it finishes it for the family. Amounts scale up a little with more players, as the wood mission does today.

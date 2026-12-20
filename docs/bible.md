@@ -131,6 +131,8 @@ Valheim-style snap building: pick a piece, it snaps to what's already there, and
 3. **Village tools:** paths and saving a house design so others can help build it.
 4. **Living town:** villagers move in and work the smithy and farms. Buildings have jobs.
 
+**Decorating (Nick, Dec 19, 2026).** Homes get deep decorating in the spirit of Palia: a placement mode with a grid and a freeform toggle, items on shelves and walls, decor from every job, and a plushie of every creature, animal and villager. Never sold for real money. Full design in [home-decor.md](home-decor.md).
+
 **Scale:** a village of 20 to 50 buildings is the target. A sprawling city is possible later with performance work. Players never terraform; land gets flattened or opened up between sessions by the DM.
 
 **Open:** none for now. Decided: forgiving like Palworld, no collapse, and beasts never damage the village. The village is always safe and comforting. Village raids might come much later, as an option.
@@ -144,6 +146,8 @@ Seven jobs to start: farmer, builder, hunter, miner, smith, cook, clothier. You 
 - Some cosmetics are earned through jobs.
 
 **Open:** nothing big. Specialty is chosen at the Naming Ceremony (below).
+
+**Skills, techniques and clean work (proposed, Dec 19, 2026).** The full rules for levels, a new technique every 5 levels, clean work, feats, villager challenges, and where health and stamina come from are in [progression.md](progression.md). How each job plays is in [trades.md](trades.md). The eleven-day tutorial is in [tutorial-missions.md](tutorial-missions.md).
 
 ### How jobs work (decided)
 
