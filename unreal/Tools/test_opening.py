@@ -151,8 +151,10 @@ def check(count, render):
     script.write_text('01 | Only the first line.\n', encoding='utf-8')
     with session(path, count, 3, render) as children:
         proc,log = children[0][1:]
-        wait_for(log, proc, 'INTRO_WORDS seat=1 lines=0 invalid=2 first=0', 30)
-        print('PASS incomplete working copy fell back to the full original', flush=True)
+        wait_for(log, proc, f'INTRO_WORDS seat=1 lines=41 invalid=2 first={len(second)}', 30)
+        for slot, guest, path_log in children[1:]:
+            wait_for(path_log, guest, f'INTRO_WORDS seat={slot} lines=41 invalid=0 first={len(second)}', 30)
+        print('PASS incomplete working copy preserved the last complete rewrite across all seats', flush=True)
         for slot, proc, log in children:
             wait_for(log, proc, f'INTRO_READY slot={slot} take=2 t=129.000 mask={(1<<count)-1} done=1', 45)
         assert [r['actor'] for r in events() if r['verb']=='player_card_changed'] == ['local-2']

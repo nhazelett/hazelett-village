@@ -1,5 +1,6 @@
 #include "Camp.h"
 #if !UE_BUILD_SHIPPING
+#include "Homecoming.h"
 #include "TrailRules.h"
 #include "SwordGrip.h"
 #include "AudioMixerBlueprintLibrary.h"
@@ -86,6 +87,23 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("work")) StoryInput(Words.Num()==3?FCString::Atoi(*Words[2]):0);
             if (Op==TEXT("letgo")) StoryUp();
             if (Op==TEXT("claim") && Words.Num()==3) ServerStory(Words[2],0,true);
+            if (Op==TEXT("captions"))
+                UE_LOG(LogTemp,Display,TEXT("CAPTION_SAMPLE %d %d %d %u %d"),Slot,TrailCommand,
+                    State->Opening.Words.Num(),Homecoming::Fingerprint(State->Opening.Words),State->Opening.BadLine);
+            if (Op==TEXT("town"))
+            {
+                const auto& Book=State->Story;
+                const auto& Town=Book.Town;
+                FString Homes,Flags;
+                for (const auto& Home:Town.Homes)
+                    Homes+=FString::Printf(TEXT(" %d,%lld,%lld,%s"),Home.Seat,FMath::RoundToInt(Home.At.X),
+                        FMath::RoundToInt(Home.At.Y),*Home.Name.Replace(TEXT(" "),TEXT("_")));
+                if (const auto* Dye=Book.Find(TEXT("pick_ribbon")))
+                    for (int32 Pick:Dye->Picks) Flags+=FString::FromInt(Pick);
+                UE_LOG(LogTemp,Display,TEXT("TOWN_SAMPLE %d %d %d %d %d %d %d %.0f %.2f %s%s"),Slot,TrailCommand,
+                    Town.Inspected,Town.Front,Town.Back,Town.Porch,Town.Crooked,GetCharacterMovement()->MaxWalkSpeed,
+                    State->Opening.At(State->StageTime()),Flags.IsEmpty()?TEXT("-"):*Flags,*Homes);
+            }
             if (Op==TEXT("lots"))
             {
                 const auto& Sites=State->Story.Sites;

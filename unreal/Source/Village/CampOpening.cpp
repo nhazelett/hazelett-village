@@ -40,7 +40,7 @@ void ACampMode::StartOpening(ACampState& State)
 #if !UE_BUILD_SHIPPING
     FString Id;
     if (TestWorld(Id))
-        bAllowOpening=FParse::Param(FCommandLine::Get(),TEXT("IntroPeers")) ||
+        bAllowOpening=(bAllowOpening && Story.Campaign()) || FParse::Param(FCommandLine::Get(),TEXT("IntroPeers")) ||
             (bAllowOpening && FParse::Param(FCommandLine::Get(),TEXT("MenuOpening"))) ||
             (bAllowOpening && FParse::Param(FCommandLine::Get(),TEXT("IntroReview")));
 #endif
@@ -55,6 +55,7 @@ void ACampMode::StartOpening(ACampState& State)
     }
     else
     {
+        if (Story.Campaign()) return;
         Opening.Run=1;
         Opening.Epoch=State.StageTime()+.5;
         Event(TEXT("opening_started"));
@@ -67,6 +68,23 @@ void ACampMode::StartOpening(ACampState& State)
         Opening.Run,Opening.At(State.StageTime()),Opening.Left,int(Opening.Finished));
 }
 
+void ACampMode::StoryMovie(bool Wake)
+{
+    auto* State=GetGameState<ACampState>();
+    if (!State || !bAllowOpening) return;
+    auto& Scene=State->Opening;
+    Scene.ReadLines();
+    Scene.Epoch=State->StageTime()+(Wake?-CampOpening::Dawn:.5);
+    Scene.Left=0;
+    Scene.Finished=false;
+    ++Scene.Run;
+    for (const auto& Pair:Slots)
+        if (const auto* Player=Cast<ACamper>(Pair.Key->GetPawn());Player && (Player->bInWood || Player->Crossing()))
+            Scene.Left|=FCampOpening::Bit(Pair.Value);
+    Event(TEXT("opening_started"),0,Wake?TEXT("welcome"):TEXT("wagon"));
+    CAMP_LOG(Display,TEXT("OPENING story day=%d run=%d at=%.3f"),Story.Day,Scene.Run,Scene.At(State->StageTime()));
+}
+
 void ACampMode::AdvanceOpening(ACampState& State)
 {
     auto& Opening=State.Opening;
@@ -75,7 +93,8 @@ void ACampMode::AdvanceOpening(ACampState& State)
     FString ReviewId;
     if (FParse::Param(FCommandLine::Get(),TEXT("IntroReview")) && TestWorld(ReviewId)) return;
 #endif
-    const bool Played=Opening.At(State.StageTime())>=FCampOpening::Length;
+    const double End=Story.Day==1?CampOpening::Dawn:FCampOpening::Length;
+    const bool Played=Opening.At(State.StageTime())>=End;
     bool AllLeft=Slots.Num()>0;
     for (const auto& Seat:Slots)
         if (Opening.Watching(Seat.Value)) AllLeft=false;
@@ -97,7 +116,7 @@ void ACampMode::OpeningAction(ACamper* Pawn,int32 Run,bool Replay)
         Replay,Pawn->IsLocallyControlled())) return;
     if (Replay)
     {
-        if (Pawn->bInWood || Pawn->Crossing()) return;
+        if (Story.Day==1 || Pawn->bInWood || Pawn->Crossing()) return;
         Opening=FCampOpening();
         Opening.ReadLines();
         Opening.Run=Run+1;

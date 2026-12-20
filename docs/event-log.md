@@ -62,6 +62,9 @@ Readers should tolerate additional detail fields and skip unfamiliar verbs. A ch
 | `builder_posted` | World and lot ID | `builder` on duty for daylight hours. |
 | `bundle_taken`, `bundle_returned` | Carrier and lot ID | `material` and `amount` debited at pickup or released at the pile on behalf of an absent carrier. |
 | `lot_delivery` | Carrier and lot ID | `material` and `amount` credited at the door. A ruin gains a quarter on each delivery. |
+| `homestead_staked`, `mailbox_admired` | Camper and step ID or village | The stake's position, first when planted and then when the Mayor reaches the camper's mailbox. |
+| `post_taken`, `post_released`, `porch_set` | Carrier and Band House step | `front` and `back` are seat numbers or zero. `porch` is 1 toward the fire, -1 toward the road or 0 while undecided. |
+| `wall_slipped` | Camper and cottage wall step | `lean` is the fraction of work left on the first early release, in thousandths of the maximum tilt. It stays fixed after the repair. |
 | `mission_started` | World and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
 | `story_action` | Working camper and current step ID | Partial `amount` and resulting `progress` toward `need`. Work records carry the `mission`, `step`, `type`, `target`, `scope` and any material or choice. |
 | `story_held`, `story_released` | Camper and co-op step ID | Start or interruption of shared work. Progress is in worker milliseconds. Finishing the step releases all hands. |

@@ -195,6 +195,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
         bReady=true;
+        if (!TestWorld(RunID) && FStoryBook::Get().Days.Contains(1)) Story.Day=1;
         Event(TEXT("world_created"));
         Save(TEXT("initial"));
     }

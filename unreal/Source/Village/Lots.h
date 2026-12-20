@@ -29,7 +29,11 @@ struct FVillagePlan
     static const TCHAR* Name(int32 Stage);
     TMap<FString,FPlot> Lots;
     FVector Pile=FVector::ZeroVector;
-    float Reach=0;
+    float Reach=0, KeepClear=0, Spacing=0, Solo=0, Pair=0, Grip=0, Porch=0, Lean=0, Walk=0;
+    FVector Mayor=FVector::ZeroVector, Bench=FVector::ZeroVector, Wagon=FVector::ZeroVector;
+    FVector Board=FVector::ZeroVector;
+    TArray<TPair<FString,float>> Lamps;
+    FString Letter;
 private:
     bool Load();
 };

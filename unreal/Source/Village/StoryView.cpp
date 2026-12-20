@@ -1,6 +1,8 @@
 #include "Camp.h"
 #include "CampScenery.h"
 #include "Engine/Canvas.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -13,9 +15,14 @@ void FStoryScene::Refresh(ACampState& State)
     const auto* Mark=Story.Current();
     const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
     const auto Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
-    State.SetNight(Night?1.f:Story.Phase==FFamilyStory::Dusk?.46f:Step?.065f*(Step->Number-1):0.f);
+    const float Light=Story.WaitingForWagon()?.37f+.08f*(Step?Step->Number:0):Step?.065f*(Step->Number-1):0.f;
+    State.SetNight(Night?1.f:Story.Phase==FFamilyStory::Dusk?.46f:Light);
     Village.Refresh(State);
-    if (!Day->Practice) return;
+    if (!Day->Practice)
+    {
+        OpeningDays.Show(State);
+        return;
+    }
     FString Name=FString::FromInt(Day->Number)+Story.PhaseName()+(Mark?Mark->Key:TEXT(""));
     const auto* Colours=Story.Find(TEXT("choose_colour"));
     if (Colours) for (int32 Pick:Colours->Picks) Name+=FString::FromInt(Pick);
@@ -101,7 +108,35 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         Pile.Radius=FVillagePlan::Get().Reach;
         Goal=&Pile;
     }
+    const auto& Town=Story.Town;
+    const auto& Plan=FVillagePlan::Get();
+    if (Step && Step->Key==TEXT("claim_home")) Goal=nullptr;
+    if (Step && Step->Key==TEXT("band_post") && !Town.Carrying(Camper.Slot))
+    {
+        Pile.Point=Plan.Pile;
+        Pile.Radius=Plan.Reach;
+        const int32 Holder=Town.Front?Town.Front:Town.Back;
+        if (Holder)
+            for (TActorIterator<ACamper> It(GetWorld());It;++It)
+                if (It->Slot==Holder) { Pile.Point=It->GetActorLocation(); Pile.Radius=Plan.Grip; }
+        Goal=&Pile;
+    }
     const FVector P=Camper.GetActorLocation();
+    if (Step && Step->Kind==TEXT("gather") && Step->Material==TEXT("wood"))
+    {
+        double Best=DBL_MAX;
+        Goal=nullptr;
+        for (const auto& Site:State.Field.Sites)
+        {
+            if (!Site.Tree() || Site.Damage<0 || !Camper.Skills.Gate(Site.Requirement).IsEmpty()) continue;
+            const auto Range=FVector::DistSquared(P,Site.Point);
+            if (Range>=Best) continue;
+            Pile.Point=Site.Point;
+            Pile.Radius=CampRules::ReachCm;
+            Goal=&Pile;
+            Best=Range;
+        }
+    }
     const bool Near=Goal && Goal->Near(P);
     const bool Waiting=Step && !Mark->Owed(Camper.Slot);
     const float W=Canvas->SizeX,H=Canvas->SizeY;
@@ -129,6 +164,24 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         {
             int32 Left=Mark->Remaining(Story.Present);
             Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue with the family");
+        }
+        else if (Step->Key==TEXT("claim_home"))
+        {
+            const double Gap=Plan.KeepClear-P.Size2D();
+            Hint=Gap>0?FString::Printf(TEXT("Go %.0f m farther from the fire"),FMath::CeilToDouble(Gap*.01)):
+                TEXT("F    Plant here and get a mailbox");
+        }
+        else if (Step->Key==TEXT("band_post"))
+        {
+            const bool Pair=Town.Front && Town.Back;
+            if (Town.Carrying(Camper.Slot))
+            {
+                Info=Pair?TEXT("Walk together. First end down wins."):TEXT("Take the post to the Band House.");
+                Hint=Near?(Pair?TEXT("F    Lower your end"):TEXT("1    Fire end      2    Road end")):
+                    (Town.Front==Camper.Slot?TEXT("Fire end     /     F   Let go"):TEXT("Road end    /    F   Let go"));
+            }
+            else Hint=Pair?TEXT("Your family has the post"):Town.Front || Town.Back?
+                TEXT("F    Lend a hand at the other end"):TEXT("F    Lift one end");
         }
         else if (!Step->Options.IsEmpty())
         {
@@ -213,7 +266,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         }
     }
     DrawRect(Mint,16,Y+103*Scale,312*Scale*Ratio,2*Scale);
-    if (const auto* Sign=Story.Sites.Sign())
+    if (const auto* Sign=Story.Sites.Sign(); Sign && (Sign->Id!=TEXT("band_house") || Story.Done(TEXT("town_plan"))))
     {
         const auto& Plot=Sign->Plot();
         FVector2D Screen;
@@ -224,6 +277,22 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             DrawRect(Paper,Screen.X-57*Scale,Screen.Y-10*Scale,114*Scale,22*Scale);
             DrawText(TEXT("Coming soon"),Gold,Screen.X-44*Scale,Screen.Y-8*Scale,GEngine->GetSmallFont(),Scale);
         }
+    }
+    if (!Camper.bInWood)
+    {
+        auto Label=[&](FVector At,const FString& Caption)
+        {
+            FVector2D S;
+            if (FVector::Dist2D(P,At)>950 || !PlayerOwner->ProjectWorldLocationToScreen(At,S) ||
+                (S.Y<Y+120*Scale && S.X<350*Scale)) return;
+            float TW,TH;
+            GetTextSize(Caption,TW,TH,GEngine->GetSmallFont(),Scale);
+            DrawRect(Paper,S.X-TW*.5-9,S.Y-4,TW+18,TH+8);
+            DrawText(Caption,Gold,S.X-TW*.5,S.Y,GEngine->GetSmallFont(),Scale);
+        };
+        for (const auto& Home:Town.Homes) Label(Home.Mailbox()+FVector(0,0,186),Home.Name);
+        if (Story.Day==2 && Rest && Story.Done(TEXT("flag_d")))
+            Label(Plan.Board+FVector(0,0,183),Plan.Letter);
     }
     if (Goal && !Waiting)
     {

@@ -112,17 +112,21 @@ void Grove(AActor& Owner)
     }
 }
 
-void Post(ACampState& Owner,FVector P,float Yaw)
+struct FRoadLamp
 {
-    if (!Model(TEXT("lantern_post"))) return;
-    Owner.Lanterns.Add(Piece(Owner,TEXT("lantern_post"),FTransform(FRotator(0,Yaw,0),P)));
-    Light(Owner,P+North(Yaw)*37+FVector(0,0,216),FLinearColor(1,.49f,.13f),960,386);
-}
+    FString Step;
+    TArray<UStaticMeshComponent*> Dark;
+    UStaticMeshComponent* Lit=nullptr;
+    bool Bare=false;
+    UPointLightComponent* Glow=nullptr;
+    TArray<UStaticMeshComponent*> Flies;
+};
 }
 
 struct FCampLandscape
 {
     TArray<UStaticMeshComponent*> Sparks;
+    TArray<FRoadLamp> Lamps;
     UPointLightComponent* Fire=nullptr;
     UMaterialInstanceDynamic* Dome=nullptr;
     UStaticMeshComponent* SkyShell=nullptr;
@@ -146,10 +150,9 @@ void ACampState::Plant()
     Block(*this,TEXT("HearthStones"),TEXT("Cylinder"),{0,0,39},{1.81,1.81,.78});
     Block(*this,TEXT("MusicianSeatA"),TEXT("Cylinder"),{264,-100,66},{1.04,1.04,1.32});
     Block(*this,TEXT("MusicianSeatB"),TEXT("Cylinder"),{264,48,66},{1.04,1.04,1.32});
-    Block(*this,TEXT("LampA"),TEXT("Cylinder"),{324,-265,125},{.418,.418,2.5});
-    Block(*this,TEXT("LampB"),TEXT("Cylinder"),{297,196,125},{.418,.418,2.5});
-    Block(*this,TEXT("LampC"),TEXT("Cylinder"),{-246,677,125},{.418,.418,2.5});
-    Block(*this,TEXT("LampD"),TEXT("Cylinder"),{265,1440,125},{.418,.418,2.5});
+    for (const auto& Lamp:FVillagePlan::Get().Lamps)
+        if (const auto* Task=FStoryBook::Get().Task(Lamp.Key))
+            Block(*this,FName(*Lamp.Key),TEXT("Cylinder"),Task->Place.Point+FVector(0,0,125),{.418,.418,2.5});
     if (!Visible(*this)) return;
     Landscape=MakeShared<FCampLandscape>();
     if (auto* Glen=Shader(TEXT("M_Glen")))
@@ -167,10 +170,39 @@ void ACampState::Plant()
         Landscape->SkyShell=Dome;
     }
     Grove(*this);
-    Post(*this,{324,-265,0},139);
-    Post(*this,{297,196,0},210);
-    Post(*this,{-246,677,0},14);
-    Post(*this,{265,1440,0},174);
+    for (const auto& Lamp:FVillagePlan::Get().Lamps)
+    {
+        const auto* Task=FStoryBook::Get().Task(Lamp.Key);
+        if (!Task) continue;
+        const auto P=Task->Place.Point;
+        auto& L=Landscape->Lamps.AddDefaulted_GetRef();
+        L.Step=Lamp.Key;
+        auto Timber=[&](FVector Offset,FVector Size,const TCHAR* Colour,double Pitch=0.)
+        {
+            const auto R=FRotator(0,Lamp.Value,0);
+            auto* M=Shape(*this,TEXT("Cube"),P+R.RotateVector(Offset),Size*.01,Colour,FRotator(Pitch,Lamp.Value,0));
+            L.Dark.Add(M);
+            Lanterns.Add(M);
+        };
+        Timber({0,0,121},{17,17,242},TEXT("69432d"));
+        Timber({16,0,237},{74,14,13},TEXT("885735"));
+        Timber({16,0,219},{45,11,10},TEXT("795734"),47);
+        for (double Z:{23.,33.,201.,208.}) Timber({0,0,Z},{19,19,5},TEXT("ba8952"));
+        Timber({0,0,247},{22,22,5},TEXT("b27946"));
+        L.Bare=!Model(TEXT("lantern_post"));
+        const auto Centre=P+North(Lamp.Value)*37+FVector(0,0,216);
+        L.Lit=!L.Bare?Piece(*this,TEXT("lantern_post"),FTransform(FRotator(0,Lamp.Value,0),P)):
+            Shape(*this,TEXT("Sphere"),Centre,FVector(.38),TEXT("ffab29"));
+        Lanterns.Add(L.Lit);
+        L.Glow=Light(*this,Centre,FLinearColor(1,.49f,.13f),960,386);
+        for (int I=0;I<9;++I)
+        {
+            auto* Bug=Shape(*this,TEXT("Sphere"),Centre,FVector(.035),TEXT("fff487"),FRotator::ZeroRotator,false);
+            if (auto* Spark=Shader(TEXT("M_Ember"))) Bug->SetMaterial(0,Spark);
+            Bug->SetMobility(EComponentMobility::Movable);
+            L.Flies.Add(Bug);
+        }
+    }
     if (Model(TEXT("hearth_pit_2_ring")))
         Piece(*this,TEXT("hearth_pit_2_ring"),FTransform::Identity);
     else
@@ -253,7 +285,7 @@ void ACampState::SetNight(float Amount)
     if (Story.Day && !Opening.Active() && !bWoodView)
     {
         // Each chapter moves the sun only at a story beat.
-        const bool Gold=Story.Phase==FFamilyStory::Dusk;
+        const bool Gold=Story.Phase==FFamilyStory::Dusk || Story.WaitingForWagon();
         L.Sun->SetWorldRotation(FRotator(Gold?-11.f:-27.f-Amount*12.f,-146.f+Amount*90.f,0));
         if (Gold)
         {
@@ -300,7 +332,24 @@ void ACampState::Weather(float Dt)
     }
     L.Time+=Dt;
     const double T=L.Time;
-    L.Fire->SetIntensity(3410+262*FMath::Sin(7.74*T)+133*FMath::Sin(12.42*T)+167*FMath::Cos(T*4.23));
+    for (auto& Lamp:L.Lamps)
+    {
+        const bool Lit=Story.Day!=1 || Story.Done(*Lamp.Step);
+        Lamp.Glow->SetVisibility(Lit);
+        Lamp.Lit->SetVisibility(Lit);
+        for (auto* Post:Lamp.Dark) Post->SetVisibility(!Lit || Lamp.Bare);
+        const bool Dance=Lit && Story.Campaign() && !bWoodView;
+        for (int32 I=0;I<Lamp.Flies.Num();++I)
+        {
+            auto* Fly=Lamp.Flies[I];
+            Fly->SetVisibility(Dance);
+            if (!Dance) continue;
+            const double A=T*(.61+I*.053)+I*2.4;
+            Fly->SetWorldLocation(Lamp.Glow->GetComponentLocation()+
+                FVector(71*FMath::Cos(A),95*FMath::Sin(A*1.1),-42+63*FMath::Sin(A*1.72)));
+        }
+    }
+    L.Fire->SetIntensity(Story.WaitingForWagon() && !Story.Done(TEXT("feed_fire"))?730:3410+262*FMath::Sin(7.74*T)+133*FMath::Sin(12.42*T)+167*FMath::Cos(T*4.23));
     // A close lens in the column of hot air turns a single spark into a large
     // orange disc. Keep embers in the wide shots and out of the portraits.
     const bool ShowSparks=!Quiet || !Chapter->CloseToFire;

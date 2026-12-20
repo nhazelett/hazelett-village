@@ -268,6 +268,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
         History.Add(MakeShared<FJsonValueObject>(Item));
     }
     Sites.Write(Row);
+    Town.Write(Row);
     Row->SetArrayField(TEXT("progress"),History);
     return Row;
 }
@@ -316,7 +317,11 @@ bool FFamilyStory::Restore(const Json& Root)
             if ((Mark.Picks[I]>0)!=(Mark.Counts[I]>0)) return false;
         Steps.Add(MoveTemp(Mark));
     }
-    if (!Sites.Read(*Row)) return false;
+    if (!Sites.Read(*Row) || !Town.Read(*Row)) return false;
+    const auto* Claims=Find(TEXT("claim_home"));
+    for (int32 I=1;I<=8;++I)
+        if ((Town.Find(I)!=nullptr)!=bool(Claims && Claims->Score(I))) return false;
+    if ((Town.Porch!=0)!=Done(TEXT("band_post"))) return false;
     if (Phase!=Morning || Finished)
         for (const auto& Job:Page()->Lots) if (!Sites.Find(Job.Id)) return false;
     TMap<FString,FIntPoint> Paid;

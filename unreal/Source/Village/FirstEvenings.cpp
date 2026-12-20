@@ -1,0 +1,232 @@
+#include "Camp.h"
+#include "CampScenery.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+
+namespace
+{
+FVector Place(const TCHAR* Name)
+{
+    const auto* Step=FStoryBook::Get().Task(Name);
+    return Step?Step->Place.Point:FVector::ZeroVector;
+}
+
+FVector Carrier(ACampState& State,int32 Seat)
+{
+    for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
+        if (Seat && It->Slot==Seat) return It->GetActorLocation()+FVector(0,0,31);
+    return FVillagePlan::Get().Pile+FVector(0,0,67);
+}
+}
+
+void FVillageScene::HideCast(bool Hide)
+{
+    if (Mayor.Body) Mayor.Body->SetVisibility(!Hide);
+    if (Ox.Body) Ox.Body->SetVisibility(!Hide);
+    if (Cart.IsValid()) Cart->SetVisibility(!Hide);
+}
+
+void FVillageScene::Show(ACampState& State)
+{
+    using namespace CampScenery;
+    const auto& Story=State.Story;
+    const auto& Town=Story.Town;
+    const auto& Plan=FVillagePlan::Get();
+    const auto* Mark=Story.Current();
+    const auto Step=Mark?Mark->Key:FString();
+    const auto* Dyes=Story.Find(TEXT("pick_ribbon"));
+    const bool Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
+    const bool Nap=Story.Day==2 && Night;
+    const bool Nailing=Step==TEXT("steady_wall");
+    const bool Moving=Town.Inspected<Town.Homes.Num() || !Town.Mayor.Equals(Plan.Mayor,2.);
+    const double T=State.StageTime();
+    FString Key=FString::FromInt(Story.Day)+Story.PhaseName()+Step+FString::FromInt(Town.Homes.Num());
+    Key+=FString::FromInt(Town.Crooked);
+    if (Dyes) for (int32 I:Dyes->Picks) Key+=FString::FromInt(I);
+    if (Shown!=Key)
+    {
+        Shown=Key;
+        for (auto Part:Parts) if (Part.IsValid()) Part->DestroyComponent();
+        Parts.Reset();
+        auto Block=[&](FVector P,FVector Size,const TCHAR* Hue,FRotator R=FRotator::ZeroRotator)
+        {
+            auto* M=Shape(State,TEXT("Cube"),P,Size*.01,Hue,R);
+            Parts.Add(M);
+            return M;
+        };
+        auto Mobile=[&](FVector Size,const TCHAR* Hue)
+        {
+            auto* M=Block(FVector::ZeroVector,Size,Hue);
+            M->SetMobility(EComponentMobility::Movable);
+            return M;
+        };
+        const auto Bed=Story.Page()->Bed.Point;
+        Block(Bed+FVector(0,0,4),{162,116,7},TEXT("326866"));
+        Block(Bed+FVector(58,0,11),{29,81,10},TEXT("f8d39d"));
+        if (Story.Done(TEXT("build_bed")) || Story.Day>1)
+        {
+            const auto Garden=Place(TEXT("build_bed"));
+            if (Model(TEXT("garden_bed")))
+                Parts.Add(Piece(State,TEXT("garden_bed"),FTransform(FRotator(0,6,0),Garden,FVector(1.4))));
+            else
+            {
+                Block(Garden+FVector(0,0,18),{182,96,36},TEXT("ab7245"));
+                Block(Garden+FVector(0,0,37),{164,81,6},TEXT("4b3324"));
+            }
+            if (Story.Find(TEXT("seed_pouch")) && !Story.Done(TEXT("seed_pouch")))
+            {
+                const auto At=Place(TEXT("seed_pouch"))+FVector(-58,61,0);
+                Parts.Add(Shape(State,TEXT("Sphere"),At+FVector(0,0,14),{.32,.28,.3},TEXT("d6ad77")));
+                Block(At+FVector(0,0,28),{19,15,6},TEXT("536842"));
+            }
+        }
+        if (Step==TEXT("first_wall") || Nailing)
+            Wall=Mobile({14,233,196},TEXT("b87344"));
+        if (Nailing)
+        {
+            Handle=Mobile({82,5,5},TEXT("8b543b"));
+            Head=Mobile({17,20,32},TEXT("4e6370"));
+        }
+        if (Step==TEXT("band_post")) Beam=Mobile({219,21,21},TEXT("d19752"));
+        for (const auto& H:Town.Homes)
+        {
+            const FRotator R(0,H.Facing,0);
+            auto Board=[&](FVector P,FVector S,const TCHAR* C)
+            {
+                Block(H.Mailbox()+R.RotateVector(P),S,C,R);
+            };
+            Board({0,0,67},{11,11,134},TEXT("76432b"));
+            Board({0,0,121},{36,47,24},TEXT("3b727b"));
+            Board({0,0,137},{41,53,8},TEXT("e9b862"));
+            Board({21,0,125},{4,29,5},TEXT("25232e"));
+            Board({0,26,142},{4,4,34},TEXT("b83b29"));
+            Board({0,26,158},{17,4,10},TEXT("ee6549"));
+            Board({0,41,61},{9,9,122},TEXT("ce965a"));
+            Board({0,41,104},{10,10,17},CampRules::Colors[H.Seat-1]);
+        }
+        if (Story.Day>=2 || (Story.Day==1 && Night))
+        {
+            if (!Tried)
+            {
+                Tried=true;
+                Mayor.Make(State,TEXT("VillageHale"),Plan.Mayor,180);
+                Ox.Make(State,TEXT("Ox"),Plan.Wagon,100);
+                Hammer.Read(TEXT("Mine1"));
+                Rest.Read(TEXT("VillageHale"));
+                Stage.Read(TEXT("Stage"));
+            }
+            auto CartPose=Stage.At(Stage.Find(TEXT("Cart")),CampOpening::Dawn);
+            auto OxPose=Stage.At(Stage.Find(TEXT("Ox")),CampOpening::Dawn);
+            if (Town.Porch)
+            {
+                OxPose.AddToTranslation(Plan.Wagon-CartPose.GetLocation());
+                CartPose.SetTranslation(Plan.Wagon);
+            }
+            if (Model(TEXT("OpenWagon"))) Cart=Piece(State,TEXT("OpenWagon"),CartPose);
+            if (Cart.IsValid()) Parts.Add(Cart);
+            if (Ox.Body)
+            {
+                OxPose.SetScale3D(FVector(1.91/1.63));
+                Ox.Body->SetWorldTransform(OxPose);
+            }
+        }
+        if (Story.Day>=2)
+        {
+            Block(Plan.Bench+FVector(0,0,44),{184,56,12},TEXT("875030"));
+            for (int32 Side:{-1,1})
+                Block(Plan.Bench+FVector(71*Side,0,21),{14,49,42},TEXT("593422"));
+            if (Story.Done(TEXT("flag_d")))
+            {
+                const auto Board=Plan.Board;
+                for (int32 Side:{-1,1}) Block(Board+FVector(0,Side*43,60),{9,10,120},TEXT("573421"));
+                Block(Board+FVector(0,0,166),{33,124,9},TEXT("34514f"));
+                Block(Board+FVector(0,0,122),{9,110,78},TEXT("78422a"));
+                Block(Board+FVector(6,0,122),{5,50,59},TEXT("542f22"));
+                Block(Board+FVector(9,0,122),{3,43,51},TEXT("ffcc84"));
+            }
+        }
+        if (Dyes)
+        {
+            const TCHAR* Corners[]={TEXT("flag_a"),TEXT("flag_b"),TEXT("flag_c"),TEXT("flag_d")};
+            const TCHAR* Cloth[]={TEXT("ffd064"),TEXT("e55966"),TEXT("429db6"),TEXT("80b851")};
+            TArray<int32> Picks;
+            for (int32 Pick:Dyes->Picks) if (Pick>=1 && Pick<=4) Picks.Add(Pick-1);
+            for (int32 I=0;I<4;++I)
+            {
+                const auto Post=Place(Corners[I]);
+                Block(Post+FVector(0,0,134),{9,9,268},TEXT("835337"));
+                if (!Story.Done(Corners[I]) || Picks.IsEmpty()) continue;
+                const auto A=Post+FVector(0,0,263),B=Place(Corners[(I+1)%4])+FVector(0,0,263);
+                const auto Along=(B-A).Rotation();
+                FVector Last=A;
+                for (int32 J=0;J<12;++J)
+                {
+                    const double U=(J+1.)/12.;
+                    const auto At=FMath::Lerp(A,B,U)-FVector(0,0,117*U*(1-U));
+                    Block((At+Last)*.5,{(At-Last).Size()+1,2,2},TEXT("ffdc90"),(At-Last).Rotation());
+                    const auto* Hue=Cloth[Picks[((12*I+J)*Picks.Num())/48]];
+                    const auto Centre=(At+Last)*.5;
+                    const FRotator Fold(0,Along.Yaw,180+(J%3-1)*8);
+                    Parts.Add(Shape(State,TEXT("Cone"),Centre-FVector(0,0,17),{.31,.028,.36},Hue,Fold,false));
+                    Last=At;
+                }
+            }
+        }
+    }
+    if (Wall.IsValid() && Mark)
+    {
+        const auto& Lot=Plan.Lots.FindChecked(FStoryBook::Get().Task(Step)->Place.Lot);
+        const double Angle=Nailing?Plan.Lean*Town.Crooked*.001:0.;
+        const double Up=Nailing?1.:double(Mark->Score(1))/Mark->Need;
+        const FRotator R(90*(Up-1.),Lot.Facing,Angle);
+        Wall->SetWorldLocationAndRotation(Lot.Local(Lot.Depth*.5,0,12)+R.RotateVector({0,0,99}),R);
+    }
+    if (Beam.IsValid())
+    {
+        const auto A=Carrier(State,Town.Front),B=Carrier(State,Town.Back);
+        if (Town.Front && Town.Back)
+        {
+            Beam->SetWorldScale3D({(FVector::Distance(A,B)+89)*.01,.21,.21});
+            Beam->SetWorldLocationAndRotation((A+B)*.5,(B-A).Rotation());
+        }
+        else
+        {
+            Beam->SetWorldScale3D({2.19,.21,.21});
+            Beam->SetWorldLocationAndRotation(Town.Back?B:A,FRotator(0,-32,0));
+        }
+    }
+    if (Ox.Body && Ox.Take.Length()>0) Ox.Take.Apply(*Ox.Body,FMath::Fmod(T,Ox.Take.Length()));
+    if (!Mayor.Body) return;
+    if (Story.Day==1 && Rest.Count())
+    {
+        Mayor.Body->SetWorldTransform(Stage.At(Stage.Find(TEXT("Hale")),CampOpening::Dawn));
+        Rest.Apply(*Mayor.Body,FMath::Fmod(T,7.));
+    }
+    else if (Nap && Rest.Count())
+    {
+        Mayor.Locate(Plan.Bench+FVector(-11,0,-3),0);
+        Rest.Apply(*Mayor.Body,FMath::Fmod(T,7.));
+    }
+    else if (Nailing && Hammer.Count())
+    {
+        const auto& Lot=Plan.Lots.FindChecked(TEXT("cottage"));
+        Mayor.Locate(Lot.Local(Lot.Depth*.5+112,112,0),Lot.Facing+180);
+        const double At=.7*15+FMath::Fmod(T*.78,.68);
+        Hammer.Apply(*Mayor.Body,At);
+        const auto Tool=Hammer.At(Hammer.Find(TEXT("Instrument")),At)*Mayor.Body->GetComponentTransform();
+        Handle->SetWorldLocationAndRotation(Tool.TransformPosition({40,0,0}),Tool.GetRotation());
+        Head->SetWorldLocationAndRotation(Tool.TransformPosition({76,0,0}),Tool.GetRotation());
+    }
+    else
+    {
+        const auto P=Town.Homes.IsEmpty()?Plan.Mayor:Town.Mayor;
+        const bool Walk=Moving && !Town.Homes.IsEmpty();
+        const auto Offset=P-LastAt;
+        if (!Offset.IsNearlyZero()) LastYaw=Offset.Rotation().Yaw;
+        Mayor.Locate(P,Walk?LastYaw:175.f);
+        LastAt=P;
+        Mayor.Take.Apply(*Mayor.Body,Walk?140./60+FMath::Fmod(T*Plan.Walk/154.,59./60):FMath::Fmod(T,132./60));
+    }
+}

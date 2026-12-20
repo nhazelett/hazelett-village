@@ -58,9 +58,10 @@ void FLotScene::Refresh(ACampState& State)
     const auto& Story=State.Story;
     const auto& Sites=Story.Sites;
     const auto Staff=Story.Posted();
-    FString Key=Staff;
+    FString Key=Staff+FString::FromInt(Story.Town.Porch)+TEXT("/")+FString::FromInt(Story.Town.Crooked);
     for (const auto& Lot:Sites.Lots)
         Key+=FString::Printf(TEXT("/%s%d%d"),*Lot.Id,Lot.Stage,Lot.Quarters);
+    if (Story.Done(TEXT("town_plan"))) Key+=TEXT("/plan");
     if (Shown!=Key)
     {
         Shown=Key;
@@ -70,7 +71,8 @@ void FLotScene::Refresh(ACampState& State)
         Body.Reset();
         for (const auto& Lot:Sites.Lots)
         {
-            if (!FVillagePlan::Get().Lots.Contains(Lot.Id)) continue;
+            if (!FVillagePlan::Get().Lots.Contains(Lot.Id) ||
+                (Lot.Id==TEXT("band_house") && !Story.Done(TEXT("town_plan")))) continue;
             const bool Sign=&Lot==Sites.Sign();
             if (Lot.Stage || Lot.Plot().Repair || Sign) Build(State,Lot,Sign,Staff==Lot.Id);
         }
@@ -85,11 +87,15 @@ void FLotScene::Refresh(ACampState& State)
 
 void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff)
 {
-    const auto& Plot=Lot.Plot();
+    auto Plot=Lot.Plot();
+    if (Lot.Id==TEXT("band_house")) Plot.Facing+=State.Story.Town.Porch*FVillagePlan::Get().Porch;
+    const double Tilt=Lot.Id==TEXT("cottage")?State.Story.Town.Crooked*.001*FVillagePlan::Get().Lean:0.;
     const double D=Plot.Depth*.5,W=Plot.Width*.5;
     auto Block=[&](double X,double Y,double Z,double A,double B,double C,const TCHAR* Hue,double Roll=0.)
     {
-        auto* Part=CampScenery::Shape(State,TEXT("Cube"),Plot.Local(X,Y,Z),FVector(A,B,C)*.01,Hue,FRotator(0,Plot.Facing,Roll));
+        const auto P=FRotator(0,0,Tilt).RotateVector({X,Y,Z});
+        auto* Part=CampScenery::Shape(State,TEXT("Cube"),Plot.Local(P.X,P.Y,P.Z),
+            FVector(A,B,C)*.01,Hue,FRotator(0,Plot.Facing,Roll+Tilt));
         Parts.Add(Part);
         return Part;
     };

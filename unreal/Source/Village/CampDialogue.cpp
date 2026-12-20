@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "CampSpeech.h"
+#include "Homecoming.h"
 #include "Engine/World.h"
 #include "Engine/SkeletalMesh.h"
 #include "Components/PoseableMeshComponent.h"
@@ -21,105 +22,119 @@ struct FLine
 {
     double In,Out;
     ESpeaker Who;
-    const TCHAR* Words;
 };
 
-// From the original opening and village morning scripts, split for reading.
-// A new camp has no named first log or lamp. Never make up an attribution.
+// The shots own timing and speakers. The host supplies one complete script.
 // The same intervals drive the captions and the speaking poses.
 const FLine Lines[]={
-    {0.39,3.28,ESpeaker::Bramble,TEXT("...There. Hear the wheels?")},
-    {9.,10.53,ESpeaker::Bramble,TEXT("Clem.")},
-    {11.18,12.72,ESpeaker::Clem,TEXT("Bramble! You old stump!")},
-    {12.72,15.26,ESpeaker::Clem,TEXT("You said 'a little cabin in the woods.'")},
-    {15.26,17.17,ESpeaker::Clem,TEXT("This is a whole village!")},
-    {17.23,19.4,ESpeaker::Bramble,TEXT("It's a cabin and a fence, Clem.")},
-    {19.47,23.17,ESpeaker::Clem,TEXT("Well it looks like a village to me.")},
-    {23.17,25.27,ESpeaker::Clem,TEXT("You lot did this? In one night?")},
-    {25.31,27.65,ESpeaker::Clem,TEXT("Somebody give me a seat by that fire.")},
-    {27.65,30.88,ESpeaker::Clem,TEXT("I've been sitting on a turnip sack for six hours.")},
-    {30.9,34.74,ESpeaker::Clem,TEXT("Oh, that's the Mayor. Don't wake him.")},
-    {34.74,37.52,ESpeaker::Clem,TEXT("He's lovely, but he's a lot before breakfast.")},
-    {37.6,41.94,ESpeaker::Music,TEXT("Each musician plays their own part. As the village grows, the band grows.")},
-    {42.04,46.43,ESpeaker::Bramble,TEXT("Twenty years, and she still plays it faster than I wrote it.")},
-    {57.83,59.05,ESpeaker::Barnaby,TEXT("I'm up! I'm up.")},
-    {59.05,60.73,ESpeaker::Barnaby,TEXT("Is it morning? It's morning.")},
-    {60.79,62.06,ESpeaker::Baxter,TEXT("[Barks]")},
-    {62.08,63.37,ESpeaker::Barnaby,TEXT("Hello! Oh, hello!")},
-    {63.4,65.54,ESpeaker::Barnaby,TEXT("Friends. My name is Barnaby Hale,")},
-    {65.54,69.21,ESpeaker::Barnaby,TEXT("and I am, as of about thirty seconds ago, very wide awake.")},
-    {69.28,70.8,ESpeaker::Barnaby,TEXT("When Bramble wrote me,")},
-    {70.8,75.19,ESpeaker::Barnaby,TEXT("he said there was a family out here worth building a town for.")},
-    {75.23,78.82,ESpeaker::Barnaby,TEXT("Now, Bramble once called a thunderstorm 'a bit of weather,'")},
-    {78.82,81.58,ESpeaker::Barnaby,TEXT("so I figured I'd better come see for myself.")},
-    {81.61,83.43,ESpeaker::Barnaby,TEXT("And look at this. A cabin.")},
-    {83.46,87.66,ESpeaker::Barnaby,TEXT("A garden, which, in my experience, is how every good town starts.")},
-    {87.72,89.18,ESpeaker::Barnaby,TEXT("Lanterns on the road,")},
-    {89.18,92.46,ESpeaker::Barnaby,TEXT("which is how I got here without driving into a pond.")},
+    {0.39,3.28,ESpeaker::Bramble},
+    {9.,10.53,ESpeaker::Bramble},
+    {11.18,12.72,ESpeaker::Clem},
+    {12.72,15.26,ESpeaker::Clem},
+    {15.26,17.17,ESpeaker::Clem},
+    {17.23,19.4,ESpeaker::Bramble},
+    {19.47,23.17,ESpeaker::Clem},
+    {23.17,25.27,ESpeaker::Clem},
+    {25.31,27.65,ESpeaker::Clem},
+    {27.65,30.88,ESpeaker::Clem},
+    {30.9,34.74,ESpeaker::Clem},
+    {34.74,37.52,ESpeaker::Clem},
+    {37.6,41.94,ESpeaker::Music},
+    {42.04,46.43,ESpeaker::Bramble},
+    {57.83,59.05,ESpeaker::Barnaby},
+    {59.05,60.73,ESpeaker::Barnaby},
+    {60.79,62.06,ESpeaker::Baxter},
+    {62.08,63.37,ESpeaker::Barnaby},
+    {63.4,65.54,ESpeaker::Barnaby},
+    {65.54,69.21,ESpeaker::Barnaby},
+    {69.28,70.8,ESpeaker::Barnaby},
+    {70.8,75.19,ESpeaker::Barnaby},
+    {75.23,78.82,ESpeaker::Barnaby},
+    {78.82,81.58,ESpeaker::Barnaby},
+    {81.61,83.43,ESpeaker::Barnaby},
+    {83.46,87.66,ESpeaker::Barnaby},
+    {87.72,89.18,ESpeaker::Barnaby},
+    {89.18,92.46,ESpeaker::Barnaby},
     // Start the note while the pen is on the book. The next close-up at
     // 101.13 opens the longer invitation without delaying the final fade.
-    {92.58,95.54,ESpeaker::Barnaby,TEXT("[pause]")},
-    {95.7,97.48,ESpeaker::Barnaby,TEXT("Here's what I believe.")},
-    {97.53,99.12,ESpeaker::Barnaby,TEXT("A town isn't buildings.")},
-    {99.12,101.13,ESpeaker::Barnaby,TEXT("It's people who decide to stay.")},
-    {101.13,105.45,ESpeaker::Barnaby,TEXT("And you stayed.")},
-    {105.57,108.2,ESpeaker::Barnaby,TEXT("So. If you'll have me, I'd like to help.")},
-    {108.23,110.42,ESpeaker::Barnaby,TEXT("I've got a wagon full of bunting,")},
-    {110.42,114.1,ESpeaker::Barnaby,TEXT("a lot of opinions about flowerboxes, and one very good idea:")},
-    {114.1,117.42,ESpeaker::Barnaby,TEXT("every one of you deserves a place to call your own.")},
-    {117.46,119.13,ESpeaker::Barnaby,TEXT("Pick a spot. Any spot.")},
-    {119.13,122.28,ESpeaker::Barnaby,TEXT("Well, not the middle, I've got plans for the middle.")},
-    {122.28,123.58,ESpeaker::Barnaby,TEXT("But anywhere else!")},
-    {123.58,126.61,ESpeaker::Barnaby,TEXT("Plant your flag, and it's yours.")}
+    {92.58,95.54,ESpeaker::Barnaby},
+    {95.7,97.48,ESpeaker::Barnaby},
+    {97.53,99.12,ESpeaker::Barnaby},
+    {99.12,101.13,ESpeaker::Barnaby},
+    {101.13,105.45,ESpeaker::Barnaby},
+    {105.57,108.2,ESpeaker::Barnaby},
+    {108.23,110.42,ESpeaker::Barnaby},
+    {110.42,114.1,ESpeaker::Barnaby},
+    {114.1,117.42,ESpeaker::Barnaby},
+    {117.46,119.13,ESpeaker::Barnaby},
+    {119.13,122.28,ESpeaker::Barnaby},
+    {122.28,123.58,ESpeaker::Barnaby},
+    {123.58,126.61,ESpeaker::Barnaby}
 };
-}
 
-// The host loads a plain-text working copy at the start and on replay.
-// Timings and speakers stay in the production script. Only words travel.
-void FCampOpening::ReadLines()
+// Return the first broken row, -1 for a missing file, or -2 for the old export.
+// Do not mix words from two drafts, even briefly on a replay.
+int32 ReadScript(const FString& File,TArray<FString>& Words,FString& Source)
 {
-    Words.Reset();
-    BadLine=0;
-    FString File=FPaths::ProjectDir()/TEXT("Homecoming.txt");
-    FString Test;
-    if (ACampMode::TestWorld(Test))
-        File=FPaths::ProjectSavedDir()/TEXT("Tests")/Test/TEXT("Homecoming.txt");
     const int64 Bytes=IFileManager::Get().FileSize(*File);
-    if (Bytes<0) return;
-    FString Source;
-    BadLine=1;
-    if (Bytes>32768 || !FFileHelper::LoadFileToString(Source,*File)) return;
+    if (Bytes<0) return -1;
+    if (Bytes>32768 || !FFileHelper::LoadFileToString(Source,*File)) return 1;
     TArray<FString> Rows,Parsed;
     Source.ParseIntoArrayLines(Rows,true);
     for (FString& Row:Rows)
     {
         Row.TrimStartAndEndInline();
         if (Row.IsEmpty() || Row.StartsWith(TEXT("#"))) continue;
-        BadLine=Parsed.Num()+1;
-        const FString Prefix=FString::Printf(TEXT("%02d "),BadLine);
+        const int32 Number=Parsed.Num()+1;
         FString Label,Text;
-        if (Parsed.Num()>=int32(UE_ARRAY_COUNT(Lines)) || !Row.StartsWith(Prefix) ||
-            !Row.Split(TEXT("|"),&Label,&Text)) return;
+        if (Number>int32(UE_ARRAY_COUNT(Lines)) || !Row.StartsWith(FString::Printf(TEXT("%02d "),Number)) ||
+            !Row.Split(TEXT("|"),&Label,&Text)) return Number;
         Text.TrimStartAndEndInline();
-        if (Text.IsEmpty() || Text.Len()>112 || Text.Contains(TEXT("|"))) return;
-        for (const auto C:Text) if (C<32) return;
+        if (Text.IsEmpty() || Text.Len()>112 || Text.Contains(TEXT("|"))) return Number;
+        for (const auto C:Text) if (C<32) return Number;
         Parsed.Add(MoveTemp(Text));
     }
-    if (Parsed.Num()!=int32(UE_ARRAY_COUNT(Lines)))
+    if (Parsed.Num()!=int32(UE_ARRAY_COUNT(Lines))) return Parsed.Num()+1;
+    if (Homecoming::Fingerprint(Parsed)==Homecoming::Retired) return -2;
+    Words=MoveTemp(Parsed);
+    return 0;
+}
+}
+
+void FCampOpening::ReadLines()
+{
+    Words.Reset();
+    FString Folder=FPaths::ProjectSavedDir(),Test,Source;
+    const bool Isolated=ACampMode::TestWorld(Test);
+    if (Isolated) Folder=Folder/TEXT("Tests")/Test;
+    const FString Local=Folder/TEXT("Homecoming.txt");
+    const FString Draft=FPaths::ProjectDir()/TEXT("Homecoming.txt");
+    const FString Backup=Folder/TEXT("Homecoming.last-good");
+    // Test worlds may explicitly supply lines. Ordinary isolated play uses
+    // the very same editable file as the main menu and the film capture.
+    const bool Override=Isolated && IFileManager::Get().FileExists(*Local);
+    BadLine=ReadScript(Override?Local:Draft,Words,Source);
+    if (!BadLine)
     {
-        BadLine=Parsed.Num()+1;
+        // Save only validated text. An interrupted write leaves the old copy intact.
+        const FString Tmp=Backup+TEXT(".tmp");
+        if (FFileHelper::SaveStringToFile(Source,*Tmp,FFileHelper::EEncodingOptions::ForceUTF8))
+            IFileManager::Get().Move(*Backup,*Tmp,true);
         return;
     }
-    BadLine=0;
-    Words=MoveTemp(Parsed);
+    if (ReadScript(Backup,Words,Source)==0 ||
+        (Override && ReadScript(Draft,Words,Source)==0) ||
+        ReadScript(FPaths::ProjectDir()/TEXT("World/Homecoming.recovery"),Words,Source)==0 ||
+        ReadScript(FPaths::ProjectContentDir()/TEXT("Firelight/Tracks/Homecoming.txt"),Words,Source)==0) return;
+    UE_LOG(LogTemp,Warning,TEXT("Homecoming has no complete script. Captions unavailable."));
 }
 
 namespace
 {
 const TCHAR* LineText(const FCampOpening& Script,int I)
 {
-    const TCHAR* Text=Script.Words.Num()==int32(UE_ARRAY_COUNT(Lines)) && !Script.Words[I].IsEmpty()
-        ? *Script.Words[I] : Lines[I].Words;
+    if (Script.Words.Num()!=int32(UE_ARRAY_COUNT(Lines))) return TEXT("");
+    const TCHAR* Text=*Script.Words[I];
     return FCString::Stricmp(Text,TEXT("[pause]"))==0 ? TEXT("") : Text;
 }
 void PoseMouth(FCampPerformer& Player,CampSpeech::Shape Cue,float Smile)
@@ -164,6 +179,7 @@ float FCampChapter::Dialogue(ACampState& State,double T)
     // Both performers return to their neutral rest on a skip or handover.
     auto& Players=State.Concert.Players;
     const float Warmth=T<0 ? 0.f : .19f;
+    PoseMouth(Mayor,Who==ESpeaker::Barnaby ? Voice : Shape{},Warmth);
     PoseMouth(Players[0],Who==ESpeaker::Clem ? Voice : Shape{},Warmth);
     PoseMouth(Players[1],Who==ESpeaker::Bramble ? Voice : Shape{},Warmth);
     if (auto* Skin=Cast<UMaterialInstanceDynamic>(Mayor.Body->GetMaterial(0)))
@@ -223,7 +239,9 @@ void ACampHUD::DrawOpening(double Seconds)
     if (!Film) Caption(TEXT("X    Skip"),W-49*Unit,Ht*.023f,14,Gold,96*Unit);
     if (Script.BadLine && Seconds<6.)
     {
-        const auto Note=FString::Printf(TEXT("Check line %02d in Homecoming.txt. Playing the original script."),Script.BadLine);
+        const FString Note=Script.Words.IsEmpty()?TEXT("Please restore the 41 lines of Homecoming.txt."):
+            Script.BadLine>0?FString::Printf(TEXT("Check line %02d in Homecoming.txt. Using a saved copy."),Script.BadLine):
+            FString(TEXT("Using a saved copy of Homecoming.txt."));
         Caption(Note,W*.5f,Ht*.023f,14,Gold,W*.73f);
     }
     for (int I=0;I<int32(UE_ARRAY_COUNT(Lines));++I)

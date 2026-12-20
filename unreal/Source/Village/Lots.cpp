@@ -55,6 +55,32 @@ bool FVillagePlan::Load()
         !(*Stock)->TryGetNumberField(TEXT("radius_cm"),Reach) || Reach<=0 || Reach>500 ||
         !Root->TryGetNumberField(TEXT("door_clearance_cm"),Clearance) || Clearance<0 || Clearance>500 ||
         !Root->TryGetArrayField(TEXT("lots"),Plans) || Plans->IsEmpty()) return false;
+    const Json *Post=nullptr,*Hale=nullptr,*Seat=nullptr,*Cart=nullptr,*Notice=nullptr;
+    const Array* Road=nullptr;
+    if (!Root->TryGetNumberField(TEXT("keep_clear_cm"),KeepClear) || KeepClear<=0 ||
+        !Root->TryGetNumberField(TEXT("stake_spacing_cm"),Spacing) || Spacing<=0 ||
+        !Root->TryGetObjectField(TEXT("mayor"),Hale) || !Coordinates(*Hale,Mayor) ||
+        !(*Hale)->TryGetNumberField(TEXT("walk_cm_s"),Walk) || Walk<=0 ||
+        !(*Hale)->TryGetNumberField(TEXT("lean_degrees"),Lean) || Lean<=0 || Lean>45 ||
+        !(*Hale)->TryGetStringField(TEXT("letter"),Letter) ||
+        !Root->TryGetObjectField(TEXT("bench"),Seat) || !Coordinates(*Seat,Bench) ||
+        !Root->TryGetObjectField(TEXT("wagon"),Cart) || !Coordinates(*Cart,Wagon) ||
+        !Root->TryGetObjectField(TEXT("board"),Notice) || !Coordinates(*Notice,Board) ||
+        !Root->TryGetObjectField(TEXT("post"),Post) ||
+        !(*Post)->TryGetNumberField(TEXT("solo_cm_s"),Solo) || Solo<=0 ||
+        !(*Post)->TryGetNumberField(TEXT("pair_cm_s"),Pair) || Pair<=Solo ||
+        !(*Post)->TryGetNumberField(TEXT("grip_cm"),Grip) || Grip<=0 ||
+        !(*Post)->TryGetNumberField(TEXT("porch_degrees"),Porch) ||
+        !Root->TryGetArrayField(TEXT("lamps"),Road) || Road->Num()!=4) return false;
+    for (const auto& Item:*Road)
+    {
+        const Json* Lamp=nullptr;
+        FString Key;
+        float Facing=0;
+        if (!Item->TryGetObject(Lamp) || !(*Lamp)->TryGetStringField(TEXT("step"),Key) ||
+            !(*Lamp)->TryGetNumberField(TEXT("yaw"),Facing)) return false;
+        Lamps.Emplace(Key,Facing);
+    }
     for (const auto& Item:*Plans)
     {
         const Json* Row=nullptr;
