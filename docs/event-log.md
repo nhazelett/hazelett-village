@@ -58,6 +58,10 @@ Readers should tolerate additional detail fields and skip unfamiliar verbs. A ch
 | --- | --- | --- |
 | `mission_accepted` | Mission or board request ID | Chain, sector, and fixed goal for a story mission. Board acceptances carry `board: true`. |
 | `mission_progress` | Active mission or request ID | Resulting amount and story goal. An incomplete construction check can include a list of missing requirements in `reasons`. The host session log also records repeated unsuccessful checks. The first wood delivery includes `first_wood`. The sixth distinct lamp includes `lamplighter`. Both values are stable player IDs. |
+| `lot_stage` | Lot ID | Initial plot or new stage. Details on all lot events give `stage`, `quarters`, delivered `wood` and `stone`, and the `contributors` seat mask. |
+| `builder_posted` | World and lot ID | `builder` on duty for daylight hours. |
+| `bundle_taken`, `bundle_returned` | Carrier and lot ID | `material` and `amount` debited at pickup or released at the pile on behalf of an absent carrier. |
+| `lot_delivery` | Carrier and lot ID | `material` and `amount` credited at the door. A ruin gains a quarter on each delivery. |
 | `mission_started` | World and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
 | `story_action` | Working camper and current step ID | Partial `amount` and resulting `progress` toward `need`. Work records carry the `mission`, `step`, `type`, `target`, `scope` and any material or choice. |
 | `story_held`, `story_released` | Camper and co-op step ID | Start or interruption of shared work. Progress is in worker milliseconds. Finishing the step releases all hands. |

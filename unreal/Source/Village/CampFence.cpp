@@ -82,6 +82,16 @@ FString CheckFence(const ACamper& Player,const FCampFence& Site,const FTradeLedg
     }
     if (Index!=INDEX_NONE || Trades.Fences.Num()>=Rules.Limit) return TEXT("No room for a fence here.");
     if (Field.Wood<Rules.Wood) return FString::Printf(TEXT("Gather %d wood first."),Rules.Wood);
+    if (const auto* State=Player.GetWorld()->GetGameState<ACampState>())
+        for (const auto& Lot:State->Story.Sites.Lots)
+        {
+            const auto* Plot=FVillagePlan::Get().Lots.Find(Lot.Id);
+            if (!Plot) continue;
+            const FVector Delta=FRotator(0,-Plot->Facing,0).RotateVector(P-Plot->Centre);
+            const FVector Extent=FRotator(0,-Plot->Facing,0).RotateVector(Half).GetAbs();
+            if (FMath::Abs(Delta.X)<=Plot->Depth*.5+Extent.X+12 &&
+                FMath::Abs(Delta.Y)<=Plot->Width*.5+Extent.Y+12) return TEXT("Leave the work site clear.");
+        }
     for (const auto& S:Field.Sites)
     {
         if (S.Loose()) continue;

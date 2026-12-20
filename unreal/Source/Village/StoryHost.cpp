@@ -133,6 +133,7 @@ void ACampMode::StoryAdvance(int32 Seat)
     Story.Hands=0;
     StudyTime.Reset();
     StoryWork=0;
+    if (Step.Stage>=0) RaiseLot(Step.Place.Lot,Step.Stage,Seat);
     if (Step.LastStep) StoryEvent(TEXT("mission_done"),Seat,Step.Mission,&Step);
     if (N+1==Page->Steps.Num())
     {
@@ -226,6 +227,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
     if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
+    if (Step->Haul()) { Haul(Player,*Mark,*Step); return; }
     if (!Step->Place.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Move closer to the gold flag.")); return; }
     StoryNext.Add(Seat,Clock()+.12);
     if (Kind==TEXT("together"))
@@ -264,6 +266,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);
+        LotsForDay(true);
         StoryBegin(Page->Steps[0]);
         StorySync(TEXT("morning"));
     }
@@ -274,6 +277,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     }
     if (Story.Phase==S::Sleep && StoryTime>=Page->Fade)
     {
+        LotsForDay(false);
         Story.Beds=0;
         const auto* Next=FStoryBook::Get().Days.Find(Story.Day+1);
         if (Next && Next->Practice==Page->Practice) ++Story.Day;

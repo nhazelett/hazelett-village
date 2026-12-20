@@ -18,16 +18,52 @@ def identifier(value):
     return isinstance(value, str) and re.fullmatch('[a-z][a-z_0-9]*', value)
 
 
-def validate(data, filename, keys):
+STAGES = ['staked','framed','roofed','finished']
+
+
+def village(plan):
+    lots = {}
+    require(plan['format']==1 and 0<=plan['door_clearance_cm']<=500, 'village format')
+    require(0<plan['stockpile']['radius_cm']<=500 and len(plan['stockpile']['at_cm'])==3, 'stockpile')
+    for row in plan['lots']:
+        key = row['id']
+        require(identifier(key) and key not in lots and row['name'], 'lot ID')
+        require(row['kind'] in ('house','ruin') and type(row['bundle']) is int and 1<=row['bundle']<=10, key)
+        require(len(row['at_cm'])==3 and all(abs(n)<100000 for n in row['at_cm']), key)
+        require(-360<=row['facing']<=360 and len(row['footprint_cm'])==2 and
+                all(200<=n<=3000 for n in row['footprint_cm']), key)
+        if row['kind']=='ruin':
+            require(row['repair_units']==4*row['bundle'], 'four repairs at '+key)
+        lots[key] = row
+    require(lots, 'no village lots')
+    return lots
+
+
+def validate(data, filename, keys, lots=None):
     day = data['day']
     require(data['format'] == 1 and type(day) is int and 1 <= day <= 99 and filename==f'day-{day:02}.json', 'day number')
     require(0 < data['fade_seconds'] <= 30, 'fade length')
     for key in ('hint', 'entrance', 'night'):
         require(isinstance(data[key],str) and data[key].strip(), key)
+    posted = {}
+    staff = 0
+    for job in data.get('lots',[]):
+        key = job['id']
+        require(key in lots and key not in posted and job['stage'] in STAGES, 'invalid lot '+key)
+        posted[key] = STAGES.index(job['stage'])
+        if 'builder' in job:
+            staff += 1
+            require(identifier(job['builder']) and staff<=1, 'builder assignment')
+        if lots[key]['kind']=='ruin':
+            require(not posted[key] and 'overnight' not in job, 'ruins need deliveries')
+    repairs = {}
     places = data['targets']
     for key, place in places.items():
         require(identifier(key), key)
-        require(len(place['at_cm'])==3 and all(isinstance(x,(int,float)) and abs(x)<100000 for x in place['at_cm']), key)
+        if 'lot' in place:
+            require('at_cm' not in place and place['lot'] in posted, 'invalid lot target '+key)
+        else:
+            require(len(place['at_cm'])==3 and all(isinstance(x,(int,float)) and abs(x)<100000 for x in place['at_cm']), key)
         require(0 < place['radius_cm'] <= 3000, key)
     require(data['bed'] in places, 'no bed')
     missions = data['missions']
@@ -54,6 +90,16 @@ def validate(data, filename, keys):
                 require(type(amount) is int and minimum <= amount <= 10, f'{key} {field}')
             if kind in ('gather','deliver'):
                 require(identifier(step['material']), key)
+            lot = places[step['target']].get('lot')
+            if 'stage' in step:
+                require(lot and lots[lot]['kind']!='ruin' and step['stage'] in STAGES and
+                        STAGES.index(step['stage'])==posted[lot]+1, 'stage order at '+key)
+                posted[lot]+=1
+            if lot and kind=='deliver':
+                require(step['scope']=='shared' and step['material'] in ('wood','stone'), key)
+                if lots[lot]['kind']=='ruin':
+                    require(not step.get('per_player') and step.get('amount',1)%lots[lot]['bundle']==0, key)
+                    repairs[lot]=repairs.get(lot,0)+step.get('amount',1)
             if kind == 'together':
                 require(step['scope']=='shared' and 0 < step['seconds'] <= 60, key)
             if kind == 'study':
@@ -62,6 +108,11 @@ def validate(data, filename, keys):
                 require(2 <= len(set(step['options']))==len(step['options']) <= 4 and all(step['options']), key)
             else:
                 require('options' not in step, key)
+    for job in data.get('lots',[]):
+        if 'overnight' in job:
+            require(job['overnight'] in STAGES and posted[job['id']]+1==STAGES.index(job['overnight']), 'overnight order')
+    for lot,n in repairs.items():
+        require(n==lots[lot]['repair_units'], 'incomplete repair '+lot)
     require(each, 'one personal step per day')
     return kinds
 
@@ -82,17 +133,42 @@ def negative(data):
     print('PASS rejects unknown step types, missing targets and a missing final mission')
 
 
+def negative_lots(data, lots):
+    for reason in ('target', 'stage', 'overnight', 'builder'):
+        bad = deepcopy(data)
+        step = bad['missions'][0]['steps'][0]
+        if reason=='target':
+            bad['targets'][step['target']]['lot']='missing'
+        elif reason=='stage':
+            step['stage']='finished'
+        elif reason=='overnight':
+            bad['lots'][0]['overnight']='finished'
+        else:
+            bad['lots'].append(dict(id='old_shed', builder='carpenter', stage='staked'))
+        try:
+            validate(bad,'day-94.json',set(),lots)
+        except ValueError as exc:
+            require(reason in str(exc), str(exc))
+        else:
+            raise AssertionError(reason)
+    print('PASS rejects unknown lots, skipped mission or night stages and simultaneous builder assignments')
+
+
 def check(folder=STORY):
     files = sorted(folder.glob('day-*.json'))
     require(files, 'no day files')
+    lots = village(json.loads((folder.parent/'village.json').read_bytes()))
+    print(f'PASS {len(lots)} lots, sizes, types and door placement')
     keys = set()
     for path in files:
         try:
             data = json.loads(path.read_bytes())
-            kinds = validate(data,path.name,keys)
+            kinds = validate(data,path.name,keys,lots)
             if data['day']==90:
                 require(data.get('test_only') and kinds==KINDS and len(data['missions'])==3, 'practice coverage')
                 negative(data)
+            if data["day"]==94:
+                negative_lots(data,lots)
         except (KeyError, AttributeError, ValueError, TypeError) as exc:
             raise SystemExit(f'{path.name} - {exc}') from exc
         print(f"PASS {path.name} - {len(data['missions'])} missions, {len(kinds)} step types")

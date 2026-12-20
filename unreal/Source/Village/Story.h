@@ -1,12 +1,14 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
+#include "Lots.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
 {
     FVector Point=FVector::ZeroVector;
     float Radius=0;
+    FString Lot;
     bool Near(const FVector& P) const { return FVector::Dist2D(P,Point)<=Radius; }
 };
 
@@ -17,6 +19,8 @@ struct FStoryTask
     FStoryPlace Place;
     int32 Day=0, Number=0, Amount=1, PerPlayer=0;
     float Seconds=0, Quiet=0;
+    int32 Stage=-1;
+    bool Haul() const { return Kind==TEXT("deliver") && !Place.Lot.IsEmpty(); }
     bool Each=false, Last=false, FirstStep=false, LastStep=false;
     TArray<FString> Options;
     int32 Required(int32 Seats) const;
@@ -29,6 +33,7 @@ struct FStoryDay
     float Fade=0;
     bool Practice=false;
     FStoryPlace Bed;
+    TArray<FPosting> Lots;
     TArray<FStoryTask> Steps;
 };
 
@@ -73,6 +78,8 @@ struct FFamilyStory
     UPROPERTY() int32 Hands=0;
     UPROPERTY() int32 Present=0;
     UPROPERTY() TArray<FStoryMark> Steps;
+    UPROPERTY() FWorkSites Sites;
+    FString Posted() const;
     const FStoryDay* Page() const;
     const FStoryMark* Current() const;
     const FStoryMark* Focus(int32 Seat) const;
@@ -84,6 +91,7 @@ struct FFamilyStory
 
 struct FStoryScene
 {
+    FLotScene Village;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

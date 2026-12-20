@@ -19,6 +19,14 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 - Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
 - Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
 
+## Building practice
+
+Open `Try-Building.cmd` in a Development package. It keeps its own two-day save. Gather wood with E if the stockpile is empty. Use F at the pile, carry the bundle to the gold flag and press F again. Brace the frame, vote on the roof and sleep by the fire. The second day has four shed repairs and the cabin door.
+
+`World/village.json` uses Unreal centimetres, yaw in degrees and depth then width for the footprint. Lot targets resolve at the front door. A day's `lots` list opens new sites, optionally assigns a daytime `builder` and can advance a stage `overnight`. A step with a `stage` advances the lot when the family finishes it. Ruins gain a quarter on each of four deliveries. Stock is spent on pickup. If the carrier goes offline another camper can reclaim a needed bundle at the pile.
+
+Run `python -B Tools/test_lots.py 4` and repeat with `8` in a Development package. Add `--render 2` to capture both views. Use `-StoryDay=94` in a fresh numeric `-CampTest` world for the first day or 95 for the second. Omit the day switch to resume.
+
 ## Practice story
 
 Use **Try-Story.cmd** in a Windows Development package. It reopens its own practice save. Walk to the gold flag near Bramble. Close and run it again to confirm that the conversation is next. **F** works on the marked task, **E** gathers, **1–4** choose, and holding **F** helps on shared work. Follow the crescent to finish the day. Rest with **F** at the blanket. Everyone who is playing must be in bed. The next morning leaves you free to explore if there is no following page.
