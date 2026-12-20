@@ -19,6 +19,14 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 - Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
 - Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
 
+## Skills
+
+Press **J** to open and close the journal. A nameplate shows the sum of that camper's levels. A finished pine or boulder earns its last worker four normal actions of Building or Mining experience. Sword experience comes from hits, parries and dodges that resolve against Thornlings. A new level plays a chime for that camper and leaves a short note for the group. Menus never grant experience.
+
+Use the same build and `World/skills.json` on every machine. Save version 4 carries each camper's levels and progress toward the next level, including fractional bonuses. Versions 1–3 start with an empty bar at level 1. Fresh Start uses the whole saved family. A nearby pair gets Mentor credit once for each qualifying action within the table's time window. The pace model estimates solo work including travel and uses the tier start levels in that file.
+
+In a Development package, set CAMP_PACKAGE to its Village directory and run `python -B Tools/test_skills.py 4` and `python -B Tools/test_skills.py 8` one at a time. Add `--render 2` for the journal and feed. Use `Tools/test_counters.py` with the same counts for Sword. Run `python -B Tools/test_skill_pace.py` for the level 1–300 model.
+
 ## Wren's trail
 
 Follow the dirt road away from the campfire to the lantern and feather sign. Press E near the post. A short travel screen covers the crossing for that player. In Whisperwood, the arrow and distance in the upper right lead back to the village gate. Use E there to return. The party can split in either direction, including the host. A village replay leaves explorers alone. Closing the host still ends the session.

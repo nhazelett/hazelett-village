@@ -393,6 +393,7 @@ void ACampMode::Change(int32 Index,ACamper* Player)
     }
     D->SetObjectField(TEXT("site"),Store.Record(S));
     Event(Verb,Slot,TEXT(""),&S,D);
+    if (Player && S.Damage<0 && !S.Loose()) AwardSkill(*Player,Verb);
     if (auto* State=GetGameState<ACampState>())
     {
         State->Field=Store.Layout;

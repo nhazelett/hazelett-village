@@ -1,0 +1,68 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Dom/JsonObject.h"
+#include "VillageSkills.generated.h"
+
+struct FSkillUnlock
+{
+    int32 Level=0;
+    FString Id, Name;
+};
+
+struct FSkillDefinition
+{
+    FString Id, Name, Group, Owner, Ceiling;
+    TArray<FSkillUnlock> Unlocks;
+};
+
+struct FSkillAction
+{
+    FString Skill;
+    double Units=0;
+};
+
+// Read once on each machine. Only the host uses the award table.
+struct FSkillBook
+{
+    static const FSkillBook& Get();
+    bool Valid=false;
+    TArray<FSkillDefinition> Skills;
+    TMap<FString,FSkillAction> Actions;
+    double First=0, Step=0, Maximum=0, Normal=0, TierGain=0, Specialty=0;
+    double FreshBelow=0, Fresh=0, Mentor=0, MentorGap=0, MentorMetres=0, MentorSeconds=0, Midpoint=0;
+    double Cost(int64 Level) const { return FMath::Min(Maximum,First+Step*(Level-1)); }
+    double Bonus(int64 Level) const { return Level/(Level+Midpoint); }
+    const FSkillDefinition* Find(const FString& Id) const;
+private:
+    bool Load();
+};
+
+USTRUCT()
+struct FSkillRank
+{
+    GENERATED_BODY()
+    UPROPERTY() FString Id;
+    UPROPERTY() int64 Level=1;
+    UPROPERTY() double XP=0.;
+};
+
+USTRUCT()
+struct FVillageSkills
+{
+    GENERATED_BODY()
+    UPROPERTY() TArray<FSkillRank> Rows;
+    UPROPERTY() FString Specialty;
+    bool Restore(const TSharedPtr<FJsonObject>& Player);
+    void Write(const TSharedPtr<FJsonObject>& Player) const;
+    int64 Total() const;
+    int64 Level(const FString& Id) const;
+    const FSkillRank* Find(const FString& Id) const;
+};
+
+struct FRecentWork
+{
+    double Time=0, PendingBonus=0;
+    int64 Level=0;
+    FVector Location=FVector::ZeroVector;
+};

@@ -77,14 +77,14 @@ bool ACampMode::Load(const FString& Path)
     if (!FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
     double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>3)
+    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>4)
     {
         bNewerSave=true;
         return false;
     }
     const Object* Rows=nullptr;
     FString World;
-    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3) ||
+    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3 && Version!=4) ||
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
         !Candidate->TryGetObjectField(TEXT("players"),Rows) || (*Rows)->Values.Num()>8) return false;
     for (const auto& Pair : (*Rows)->Values)
@@ -95,9 +95,12 @@ bool ACampMode::Load(const FString& Path)
         double Yaw;
         bool Wood=false;
         FString Name;
+        FVillageSkills Skills;
         if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
-            !Pose(*Row,P,Yaw,Wood) || !FBladeState().Restore(*Row,Wood)) return false;
+            !Pose(*Row,P,Yaw,Wood) || !FBladeState().Restore(*Row,Wood) || !Skills.Restore(*Row)) return false;
+        // Upgrade sleeping seats too, preserving unknown fields on the player.
+        Skills.Write(*Row);
     }
     TArray<FThorn> TrialPack;
     if (!FThornScene().Restore(Candidate,TrialPack,0.)) return false;
@@ -110,9 +113,9 @@ bool ACampMode::Load(const FString& Path)
     if (Candidate->HasField(TEXT("baxter")) &&
         (!Candidate->TryGetObjectField(TEXT("baxter"),DogData) || !Check.Restore(*DogData,0.))) return false;
     const Object* Gathering=nullptr;
-    if ((Version==3 || Candidate->HasField(TEXT("gathering"))) &&
+    if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
-    Candidate->SetNumberField(TEXT("schema_version"),3);
+    Candidate->SetNumberField(TEXT("schema_version"),4);
     Root=Candidate;
     Players=*Rows;
     return true;
@@ -125,6 +128,12 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         !UGameplayStatics::HasOption(Options,TEXT("Slot")) &&
         (UGameplayStatics::HasOption(Options,TEXT("Menu")) ||
          !FParse::Param(FCommandLine::Get(),TEXT("CampOutfits")));
+    if (!FSkillBook::Get().Valid)
+    {
+        Error=TEXT("Check World/skills.json. No saved data changed.");
+        CAMP_LOG(Error,TEXT("%s"),*Error);
+        return;
+    }
     if (!Store.Open(FPaths::ProjectDir()/TEXT("World")))
     {
         Error=TEXT("Invalid clearing or world drop. No saved data changed.");
@@ -180,7 +189,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     {
         Root=MakeShared<FJsonObject>();
         Players=MakeShared<FJsonObject>();
-        Root->SetNumberField(TEXT("schema_version"),3);
+        Root->SetNumberField(TEXT("schema_version"),4);
         Root->SetStringField(TEXT("world"),TEXT("campfire"));
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
@@ -307,6 +316,7 @@ void ACampMode::RestartPlayer(AController* PC)
     {
         Pawn->bInWood=Wood;
         if (Old) Pawn->Blade.Restore(*Old,Wood);
+        Pawn->Skills.Restore(Old?*Old:nullptr);
         Pawn->SetSlot(Slot,ReadLook(Old,Slot));
         // The world-start notification travels on the game-state channel.
         // A seated guest needs that initial snapshot even in an idle camp.
@@ -329,9 +339,10 @@ void ACampMode::Capture(AController* PC,int32 Slot)
     const auto* Pawn=Cast<ACamper>(PC->GetPawn());
     if (!Pawn || Pawn->Slot!=Slot) return;
     const auto Local=TrailRules::Local({P.X,P.Y,P.Z},Pawn->bInWood);
-    if (!TrailRules::Safe(Local,Pawn->bInWood)) return;
     const Object* Previous=nullptr;
     Object Row=Players->TryGetObjectField(Key(Slot),Previous) ? *Previous : MakeShared<FJsonObject>();
+    Pawn->Skills.Write(Row);
+    if (!TrailRules::Safe(Local,Pawn->bInWood)) return;
     Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
     Row->SetNumberField(TEXT("slot"),Slot);
     Row->SetStringField(TEXT("color"),CampRules::Colors[Slot-1]);

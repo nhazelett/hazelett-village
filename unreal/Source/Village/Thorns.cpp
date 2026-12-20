@@ -70,6 +70,8 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
         Enemy.PhaseAt(Stunned,Now);
         Enemy.Target=0;
         Host.BattleEvent(TEXT("sword_parried"),Player,Id,P);
+        Host.AwardSkill(*Player,TEXT("sword_parried"));
+        Host.Save(TEXT("defence"));
         State.Clash(P,Ring,Player->Slot,0);
         break;
     case Blocked:
@@ -81,6 +83,8 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
         Blade.CounterUntil=Now+Counter;
         Blade.Response=ReturnCut;
         Host.BattleEvent(TEXT("perfect_dodge"),Player,Id,P);
+        Host.AwardSkill(*Player,TEXT("perfect_dodge"));
+        Host.Save(TEXT("defence"));
         State.Clash(P,Skip,Player->Slot,0);
         break;
     case BladeRules::Hit:
@@ -279,6 +283,7 @@ void FThornScene::Swing(ACampState& State,ACampMode& Host,ACamper& Player,double
         T.Life=uint8(FMath::Max(0,int(T.Life)-AttackMove.Damage));
         T.Hurt=Now;
         Host.BattleEvent(TEXT("sword_hit"),&Player,T.Id(I),T.Point,AttackMove.Damage,Name);
+        Host.AwardSkill(Player,TEXT("sword_hit"));
         State.Clash(T.Point+FVector(0,0,65),Contact,Player.Slot,Blade.Action);
         const bool Stun=(Blade.Action==Heavy || Blade.Action==Light4 || Blade.Action==Thrust) && !T.Spin;
         if (!T.Life || (Stun && T.Phase==Tell))
