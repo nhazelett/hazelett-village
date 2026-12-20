@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "day": 95,
+  "test_only": true,
+  "fade_seconds": 1.5,
+  "hint": "The roof is on. The shed needs a hand.",
+  "entrance": "A second morning",
+  "night": "Rest together by the fire.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-230, 183, 0],
+      "radius_cm": 825
+    },
+    "frame": {
+      "lot": "cabin",
+      "radius_cm": 255
+    },
+    "shed": {
+      "lot": "old_shed",
+      "radius_cm": 245
+    }
+  },
+  "lots": [
+    {"id": "cabin", "stage": "roofed"},
+    {"id": "old_shed", "stage": "staked", "builder": "carpenter"}
+  ],
+  "missions": [
+    {
+      "id": "patch_shed",
+      "name": "Mend the old shed",
+      "giver": "Carpenter",
+      "opens": "shed",
+      "steps": [
+        {"id": "patch_beams", "type": "deliver", "target": "shed", "scope": "shared", "text": "Carry two timbers to the shed", "material": "wood", "amount": 2},
+        {"id": "patch_walls", "type": "deliver", "target": "shed", "scope": "shared", "text": "Carry two stones to the shed", "material": "stone", "amount": 2}
+      ]
+    },
+    {
+      "id": "inspect_shed",
+      "name": "Good as new",
+      "giver": "Carpenter",
+      "opens": "key",
+      "steps": [
+        {"id": "inspect_work", "type": "use", "target": "blanket", "scope": "each", "text": "Check the repairs from the fire"}
+      ]
+    },
+    {
+      "id": "finish_cabin",
+      "name": "The last hinge",
+      "giver": "Carpenter",
+      "opens": "cabin",
+      "steps": [
+        {"id": "hang_door", "type": "use", "target": "frame", "scope": "shared", "text": "Hang the cabin door", "stage": "finished"}
+      ],
+      "last": true
+    }
+  ]
+}

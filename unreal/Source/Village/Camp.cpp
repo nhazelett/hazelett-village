@@ -203,6 +203,7 @@ void ACamper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TickWardrobe();
+    ShowBundle();
     const bool Audience=IsLocallyControlled() && InOpening();
     if (IsLocallyControlled()) TrailTick(DeltaSeconds);
     if ((bInWood || BattleFraming>0) && IsLocallyControlled()) AimAtTarget(DeltaSeconds);

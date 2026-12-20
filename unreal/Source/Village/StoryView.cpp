@@ -14,8 +14,9 @@ void FStoryScene::Refresh(ACampState& State)
     const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
     const auto Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
     State.SetNight(Night?1.f:Story.Phase==FFamilyStory::Dusk?.46f:Step?.065f*(Step->Number-1):0.f);
+    Village.Refresh(State);
     if (!Day->Practice) return;
-    FString Name=FString(Story.PhaseName())+(Mark?Mark->Key:TEXT(""));
+    FString Name=FString::FromInt(Day->Number)+Story.PhaseName()+(Mark?Mark->Key:TEXT(""));
     const auto* Colours=Story.Find(TEXT("choose_colour"));
     if (Colours) for (int32 Pick:Colours->Picks) Name+=FString::FromInt(Pick);
     const auto* Hoist=Story.Find(TEXT("hoist_line"));
@@ -35,6 +36,7 @@ void FStoryScene::Refresh(ACampState& State)
     };
     Block(TEXT("Cube"),Day->Bed.Point+FVector(0,0,4),{1.6,1.15,.06},TEXT("326866"));
     Block(TEXT("Cube"),Day->Bed.Point+FVector(58,0,11),{.3,.8,.1},TEXT("f8d39d"));
+    if (Day->Number!=90) return;
     const auto* Pole=FStoryBook::Get().Task(TEXT("light_pole"));
     if (Pole)
     {
@@ -91,6 +93,14 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const bool Rest=Story.Phase==FFamilyStory::Night;
     const bool Last=Step && Step->Last;
     const auto* Goal=Step ? &Step->Place : Rest ? &Page->Bed : nullptr;
+    FStoryPlace Pile;
+    int32 Load=Story.Sites.Load(Camper.Slot);
+    if (Step && Step->Haul() && !Load)
+    {
+        Pile.Point=FVillagePlan::Get().Pile;
+        Pile.Radius=FVillagePlan::Get().Reach;
+        Goal=&Pile;
+    }
     const FVector P=Camper.GetActorLocation();
     const bool Near=Goal && Goal->Near(P);
     const bool Waiting=Step && !Mark->Owed(Camper.Slot);
@@ -129,7 +139,30 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Hint=FString::Printf(TEXT("Hold F    /    %d helping     %d%%"),FPlatformMath::CountBits64(uint64(Story.Hands)),int32(100*Ratio));
         else
         {
-            if (Step->Kind==TEXT("go")) Hint=TEXT("Follow the marker");
+            if (Step->Haul())
+            {
+                const auto& Plot=FVillagePlan::Get().Lots[Step->Place.Lot];
+                int32 Stock=Step->Material==TEXT("wood")?State.Field.Wood:State.Field.Stone;
+                if (Load)
+                {
+                    Info=FString::Printf(TEXT("Carrying %d %s to %s"),Load,*Step->Material,*Plot.Name);
+                    Hint=TEXT("F    Deliver");
+                }
+                else if (Mark->Score(1)+Story.Sites.InTransit(Story.Present)>=Mark->Need)
+                    Hint=TEXT("Family on the way");
+                else if (Stock+Story.Sites.InTransit(~Story.Present)<(Plot.Repair?Plot.Bundle:1))
+                {
+                    Info=TEXT("Gather ")+Step->Material+TEXT(" for ")+Plot.Name;
+                    Hint=TEXT("E    Gather");
+                    Goal=nullptr;
+                }
+                else
+                {
+                    Info=TEXT("Take ")+Step->Material+TEXT(" from the stockpile");
+                    Hint=TEXT("F    Pick up");
+                }
+            }
+            else if (Step->Kind==TEXT("go")) Hint=TEXT("Follow the marker");
             else if (Step->Kind==TEXT("study")) Hint=TEXT("Watch quietly");
             else if (Step->Kind==TEXT("gather")) Hint=TEXT("E    Gather");
             else if (Step->Kind==TEXT("do")) Hint=TEXT("F    Work");
@@ -180,6 +213,18 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         }
     }
     DrawRect(Mint,16,Y+103*Scale,312*Scale*Ratio,2*Scale);
+    if (const auto* Sign=Story.Sites.Sign())
+    {
+        const auto& Plot=Sign->Plot();
+        FVector2D Screen;
+        const auto At=Plot.Local(Plot.Depth*.5+20,-Plot.Width*.33,100);
+        if (!Camper.bInWood && FVector::Dist2D(P,At)<1600 &&
+            PlayerOwner->ProjectWorldLocationToScreen(At,Screen) && (Screen.Y>Y+125*Scale || Screen.X>400*Scale))
+        {
+            DrawRect(Paper,Screen.X-57*Scale,Screen.Y-10*Scale,114*Scale,22*Scale);
+            DrawText(TEXT("Coming soon"),Gold,Screen.X-44*Scale,Screen.Y-8*Scale,GEngine->GetSmallFont(),Scale);
+        }
+    }
     if (Goal && !Waiting)
     {
         const FVector Delta=Goal->Point-P;
@@ -187,7 +232,8 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         const TCHAR* Way=FMath::Abs(Turn)<26?TEXT(""):Turn>0?TEXT(" >"):TEXT(" <");
         Text(Near?TEXT("Here"):FString::Printf(TEXT("%.0f m%s"),Delta.Size2D()*.01,Way),251,77,1.f,Gold,49);
         FVector2D Screen;
-        if (PlayerOwner->ProjectWorldLocationToScreen(Goal->Point+FVector(0,0,162),Screen) &&
+        const double Height=Goal==&Pile ? 108. : !Goal->Lot.IsEmpty() ? 197. : 162.;
+        if (PlayerOwner->ProjectWorldLocationToScreen(Goal->Point+FVector(0,0,Height),Screen) &&
             Screen.X>0 && Screen.X<W && Screen.Y>0 && Screen.Y<H)
         {
             const float X=Screen.X,Top=Screen.Y;

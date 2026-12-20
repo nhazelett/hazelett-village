@@ -62,6 +62,7 @@ def prepare(folder, homecoming=None):
     if not (world/'clearing.json').exists():
         shutil.copyfile(tools.parent/'World/clearing.json', world/'clearing.json')
     shutil.copyfile(tools.parent/'World/skills.json', world/'skills.json')
+    shutil.copyfile(tools.parent/'World/village.json', world/'village.json')
     (world/'story').mkdir(exist_ok=True)
     for day in sorted((tools.parent/'World/story').glob('day-*.json')):
         shutil.copyfile(day, world/'story'/day.name)
@@ -70,6 +71,11 @@ def prepare(folder, homecoming=None):
             '@echo off\ncd /d "%~dp0"\nstart "" "Village\\Binaries\\Win64\\Village.exe" '
             '"/Engine/Maps/Entry?Slot=1" -game -NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 '
             '-CampTest=2026122090 -StoryDay=90\n', encoding='ascii')
+        (folder/'Try-Building.cmd').write_text(
+            '@echo off\ncd /d "%~dp0"\nset "chapter=-StoryDay=94"\n'
+            'if exist "Village\\Saved\\Tests\\2026122094\\world.json" set "chapter="\n'
+            'start "" "Village\\Binaries\\Win64\\Village.exe" "/Engine/Maps/Entry?Slot=1" -game '
+            '-NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 -CampTest=2026122094 %chapter%\n', encoding='ascii')
     (village/'Tools').mkdir(exist_ok=True)
     for name in ('play.py', 'session_logs.py'):
         shutil.copyfile(tools/name, village/'Tools'/name)

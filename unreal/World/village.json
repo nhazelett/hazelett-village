@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "stockpile": {"at_cm": [-30, 265, 0], "radius_cm": 285},
+  "door_clearance_cm": 115,
+  "lots": [
+    {"id":"cabin", "name":"Cabin", "kind":"house", "at_cm":[-1050,-190,0], "facing":0, "footprint_cm":[380,410], "bundle":2},
+    {"id":"old_shed", "name":"Old shed", "kind":"ruin", "at_cm":[-980,366,0], "facing":0, "footprint_cm":[345,364], "bundle":1, "repair_units":4}
+  ]
+}

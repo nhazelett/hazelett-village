@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "day": 94,
+  "test_only": true,
+  "fade_seconds": 1.5,
+  "hint": "The stakes are in. Bring wood from the pile.",
+  "entrance": "A cabin by the fire",
+  "night": "Rest by the blanket. The roof goes on tonight.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-230, 183, 0],
+      "radius_cm": 825
+    },
+    "frame": {
+      "lot": "cabin",
+      "radius_cm": 255
+    }
+  },
+  "lots": [
+    {"id": "cabin", "stage": "staked", "builder": "carpenter", "overnight": "roofed"}
+  ],
+  "missions": [
+    {
+      "id": "cabin_frame",
+      "name": "A cabin by the fire",
+      "giver": "Carpenter",
+      "opens": "frame",
+      "steps": [
+        {"id": "bring_lumber", "type": "deliver", "target": "frame", "scope": "shared", "text": "Carry wood to the staked cabin", "material": "wood", "amount": 4, "stage": "framed"}
+      ]
+    },
+    {
+      "id": "stand_fast",
+      "name": "A steady hand",
+      "giver": "Carpenter",
+      "opens": "braces",
+      "steps": [
+        {"id": "brace_posts", "type": "together", "target": "frame", "scope": "shared", "text": "Hold the posts while I nail them", "seconds": 3, "draft": true}
+      ]
+    },
+    {
+      "id": "shingles",
+      "name": "A roof before rain",
+      "giver": "Carpenter",
+      "opens": "roof",
+      "steps": [
+        {
+          "id": "pick_shingles",
+          "type": "choose",
+          "target": "blanket",
+          "scope": "each",
+          "text": "Vote on a shingle colour",
+          "options": [
+            "Pine",
+            "Slate"
+          ]
+        }
+      ],
+      "last": true
+    }
+  ]
+}

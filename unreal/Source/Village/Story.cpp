@@ -20,10 +20,17 @@ bool Point(const Json& Row,FStoryPlace& Place)
 {
     const Array* Coords=nullptr;
     double Radius=0;
-    if (!Row->TryGetArrayField(TEXT("at_cm"),Coords) || Coords->Num()!=3 ||
+    if (Row->HasField(TEXT("lot")))
+    {
+        if (!Text(Row,TEXT("lot"),Place.Lot) || Row->HasField(TEXT("at_cm"))) return false;
+        const auto* Plot=FVillagePlan::Get().Lots.Find(Place.Lot);
+        if (!Plot) return false;
+        Place.Point=Plot->Door;
+    }
+    else if (!Row->TryGetArrayField(TEXT("at_cm"),Coords) || Coords->Num()!=3 ||
         !(*Coords)[0]->TryGetNumber(Place.Point.X) || !(*Coords)[1]->TryGetNumber(Place.Point.Y) ||
-        !(*Coords)[2]->TryGetNumber(Place.Point.Z) || Place.Point.ContainsNaN() ||
-        !Row->TryGetNumberField(TEXT("radius_cm"),Radius) || Radius<=0 || Radius>3000) return false;
+        !(*Coords)[2]->TryGetNumber(Place.Point.Z) || Place.Point.ContainsNaN()) return false;
+    if (!Row->TryGetNumberField(TEXT("radius_cm"),Radius) || Radius<=0 || Radius>3000) return false;
     Place.Radius=float(Radius);
     return true;
 }
@@ -96,12 +103,39 @@ bool FStoryBook::ReadDay(const FString& File)
         !Root->TryGetArrayField(TEXT("missions"),Missions) || Missions->IsEmpty()) return false;
     Page.Fade=float(Fade);
     Root->TryGetBoolField(TEXT("test_only"),Page.Practice);
+    const Array* Lots=nullptr;
+    TSet<FString> Posted;
+    bool Staff=false;
+    if (Root->HasField(TEXT("lots")))
+    {
+        if (!Root->TryGetArrayField(TEXT("lots"),Lots)) return false;
+        for (const auto& Item:*Lots)
+        {
+            FPosting Job;
+            FString Stage;
+            const Json* Row=nullptr;
+            if (!Item->TryGetObject(Row) || !Text(*Row,TEXT("id"),Job.Id) || Posted.Contains(Job.Id) ||
+                !FVillagePlan::Get().Lots.Contains(Job.Id) || !Text(*Row,TEXT("stage"),Stage) ||
+                (Job.Stage=FVillagePlan::Stage(Stage))<0) return false;
+            if ((*Row)->HasField(TEXT("overnight")) && (!Text(*Row,TEXT("overnight"),Stage) ||
+                (Job.Overnight=FVillagePlan::Stage(Stage))<0)) return false;
+            if (FVillagePlan::Get().Lots[Job.Id].Repair && (Job.Stage!=0 || Job.Overnight>=0)) return false;
+            if ((*Row)->HasField(TEXT("builder")))
+            {
+                if (Staff || !Text(*Row,TEXT("builder"),Job.Builder)) return false;
+                Staff=true;
+            }
+            Posted.Add(Job.Id);
+            Page.Lots.Add(Job);
+        }
+    }
     TMap<FString,FStoryPlace> Places;
     for (const auto& Pair:(*Targets)->Values)
     {
         const Json* Row=nullptr;
         FStoryPlace Target;
         if (!Pair.Value->TryGetObject(Row) || !Point(*Row,Target)) return false;
+        if (!Target.Lot.IsEmpty() && !Posted.Contains(Target.Lot)) return false;
         Places.Add(FString(Pair.Key.ToView()),Target);
     }
     if (!Places.Contains(Bed)) return false;
@@ -138,6 +172,10 @@ bool FStoryBook::ReadDay(const FString& File)
             Seen.Add(Step.Key);
             Step.Each=Scope==TEXT("each");
             Step.Place=Places[Step.Target];
+            FString Stage;
+            if ((*Row)->HasField(TEXT("stage")) && (Step.Place.Lot.IsEmpty() ||
+                FVillagePlan::Get().Lots[Step.Place.Lot].Repair || !Text(*Row,TEXT("stage"),Stage) ||
+                (Step.Stage=FVillagePlan::Stage(Stage))<1)) return false;
             (*Row)->TryGetStringField(TEXT("material"),Step.Material);
             (*Row)->TryGetStringField(TEXT("line"),Step.Line);
             (*Row)->TryGetStringArrayField(TEXT("options"),Step.Options);
@@ -153,6 +191,7 @@ bool FStoryBook::ReadDay(const FString& File)
                 (Step.Kind==TEXT("together") && (Step.Each || !(Seconds>0 && Seconds<=60))) ||
                 (Step.Kind==TEXT("study") && !(Quiet>0 && Seconds>0)) ||
                 ((Step.Kind==TEXT("gather") || Step.Kind==TEXT("deliver")) && Step.Material.IsEmpty())) return false;
+            if (Step.Haul() && (Step.Each || (Step.Material!=TEXT("wood") && Step.Material!=TEXT("stone")))) return false;
             Page.Steps.Add(MoveTemp(Step));
         }
     }
@@ -228,6 +267,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
         Item->SetArrayField(TEXT("picks"),Numbers(Mark.Picks));
         History.Add(MakeShared<FJsonValueObject>(Item));
     }
+    Sites.Write(Row);
     Row->SetArrayField(TEXT("progress"),History);
     return Row;
 }
@@ -275,6 +315,32 @@ bool FFamilyStory::Restore(const Json& Root)
         for (int32 I=0;I<Mark.Picks.Num();++I)
             if ((Mark.Picks[I]>0)!=(Mark.Counts[I]>0)) return false;
         Steps.Add(MoveTemp(Mark));
+    }
+    if (!Sites.Read(*Row)) return false;
+    if (Phase!=Morning || Finished)
+        for (const auto& Job:Page()->Lots) if (!Sites.Find(Job.Id)) return false;
+    TMap<FString,FIntPoint> Paid;
+    for (const auto& Progress:Steps)
+    {
+        const auto* Step=FStoryBook::Get().Task(Progress.Key);
+        if (!Step->Haul()) continue;
+        const auto* Lot=Sites.Find(Step->Place.Lot);
+        if (!Lot) return false;
+        auto& Total=Paid.FindOrAdd(Lot->Id,FIntPoint(0,0));
+        (Step->Material==TEXT("wood")?Total.X:Total.Y)+=Progress.Score(1);
+    }
+    for (const auto& Lot:Sites.Lots)
+    {
+        const auto Total=Paid.FindRef(Lot.Id,FIntPoint(0,0));
+        if (Total.X!=Lot.Wood || Total.Y!=Lot.Stone || (Total.X+Total.Y>0)!=(Lot.Contributors!=0)) return false;
+    }
+    if (Sites.InTransit())
+    {
+        const auto* Step=Current()?FStoryBook::Get().Task(Current()->Key):nullptr;
+        if (!Step || !Step->Haul() || Sites.InTransit()+Current()->Score(1)>Current()->Need) return false;
+        const auto& Plot=Sites.Find(Step->Place.Lot)->Plot();
+        for (int32 Load:Sites.Loads)
+            if (Load>Plot.Bundle || (Plot.Repair && Load && Load!=Plot.Bundle)) return false;
     }
     if (Phase==Daytime) return Current()!=nullptr;
     if (Phase==Morning && !Finished)

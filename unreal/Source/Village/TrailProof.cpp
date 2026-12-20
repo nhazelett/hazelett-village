@@ -86,6 +86,17 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("work")) StoryInput(Words.Num()==3?FCString::Atoi(*Words[2]):0);
             if (Op==TEXT("letgo")) StoryUp();
             if (Op==TEXT("claim") && Words.Num()==3) ServerStory(Words[2],0,true);
+            if (Op==TEXT("lots"))
+            {
+                const auto& Sites=State->Story.Sites;
+                FString List;
+                for (const auto& Lot:Sites.Lots)
+                    List+=FString::Printf(TEXT(" %s,%d,%d,%d,%d,%d"),*Lot.Id,Lot.Stage,Lot.Wood,
+                        Lot.Stone,Lot.Contributors,Lot.Quarters);
+                const auto Post=State->Story.Posted();
+                UE_LOG(LogTemp,Display,TEXT("LOT_SAMPLE %d %d %s %s %d%s"),Slot,TrailCommand,
+                    Sites.Sign()?*Sites.Sign()->Id:TEXT("-"),Post.IsEmpty()?TEXT("-"):*Post,Sites.Load(Slot),*List);
+            }
             if (Op==TEXT("story"))
             {
                 const auto& Book=State->Story;

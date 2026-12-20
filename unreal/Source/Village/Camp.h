@@ -169,6 +169,8 @@ public:
     void TurnPage();
     void FencePress();
     void VisitTeacher();
+    TWeakObjectPtr<class UStaticMeshComponent> Bundle;
+    void ShowBundle();
     void StoryInput(int32 Choice=0,bool Press=true);
     void StoryDown() { StoryInput(); }
     void StoryUp() { StoryInput(0,false); }
@@ -385,6 +387,10 @@ private:
     void StoryAdvance(int32 Seat);
     void StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int32 Pick=0);
     void StorySeats();
+    void LotsForDay(bool Morning);
+    void RaiseLot(const FString& Id,int32 Stage,int32 Seat);
+    void LotEvent(const FLotState& Lot,const TCHAR* Verb,int32 Seat=0,int32 Amount=0,const FString& What={});
+    void Haul(ACamper& Player,const FStoryMark& Mark,const FStoryTask& Step);
     void StoryRelease(int32 Seat);
     void ChangePhase(uint8 Phase);
     void CountHarvest(ACamper& Worker,bool Tree);

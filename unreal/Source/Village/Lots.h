@@ -1,0 +1,74 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Dom/JsonObject.h"
+#include "CampConcert.h"
+#include "Lots.generated.h"
+
+struct FPlot
+{
+    FString Id, Name, Kind;
+    FVector Centre, Door;
+    float Facing=0, Depth=0, Width=0;
+    int32 Bundle=0, Repair=0;
+    FVector Local(double X,double Y,double Z) const
+    {
+        return Centre+FRotator(0,Facing,0).RotateVector(FVector(X,Y,Z));
+    }
+};
+
+struct FPosting
+{
+    FString Id, Builder;
+    int32 Stage=0, Overnight=-1;
+};
+
+struct FVillagePlan
+{
+    static const FVillagePlan& Get();
+    static int32 Stage(const FString& Name);
+    static const TCHAR* Name(int32 Stage);
+    TMap<FString,FPlot> Lots;
+    FVector Pile=FVector::ZeroVector;
+    float Reach=0;
+private:
+    bool Load();
+};
+
+USTRUCT()
+struct FLotState
+{
+    GENERATED_BODY()
+    UPROPERTY() FString Id;
+    UPROPERTY() int32 Stage=0;
+    UPROPERTY() int32 Quarters=0;
+    UPROPERTY() int32 Wood=0;
+    UPROPERTY() int32 Stone=0;
+    UPROPERTY() int32 Contributors=0;
+    const FPlot& Plot() const { return FVillagePlan::Get().Lots.FindChecked(Id); }
+};
+
+USTRUCT()
+struct FWorkSites
+{
+    GENERATED_BODY()
+    UPROPERTY() TArray<FLotState> Lots;
+    UPROPERTY() TArray<int32> Loads;
+    const FLotState* Find(const FString& Id) const;
+    const FLotState* Sign() const;
+    int32 Load(int32 Seat) const { return Loads.IsValidIndex(Seat-1)?Loads[Seat-1]:0; }
+    int32 InTransit(int32 Mask=255) const;
+    void Write(const TSharedPtr<FJsonObject>& Row) const;
+    bool Read(const TSharedPtr<FJsonObject>& Row);
+};
+
+struct FLotScene
+{
+    FString Shown;
+    TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
+    TWeakObjectPtr<class UPoseableMeshComponent> Body;
+    TWeakObjectPtr<class UStaticMeshComponent> Handle, Head;
+    FCampTake Swing;
+    void Refresh(ACampState& State);
+private:
+    void Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff);
+};
