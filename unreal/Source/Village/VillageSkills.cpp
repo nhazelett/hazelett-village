@@ -45,6 +45,7 @@ bool FSkillBook::Load()
         !Read(TEXT("fresh"),Fresh) || !Read(TEXT("mentor"),Mentor) || Mentor<1 ||
         !Read(TEXT("mentor_gap"),MentorGap) || !Read(TEXT("mentor_metres"),MentorMetres) ||
         !Read(TEXT("mentor_seconds"),MentorSeconds) || !Read(TEXT("bonus_midpoint"),Midpoint)) return false;
+    TSet<FString> Keys;
     for (const auto& Value:*Pages)
     {
         const Object* Row=nullptr;
@@ -63,7 +64,9 @@ bool FSkillBook::Load()
             const Object* Fields=nullptr;
             if (!Entry->TryGetObject(Fields) || !(*Fields)->TryGetNumberField(TEXT("level"),Item.Level) ||
                 Item.Level<=Previous || !(*Fields)->TryGetStringField(TEXT("id"),Item.Id) ||
-                !(*Fields)->TryGetStringField(TEXT("name"),Item.Name)) return false;
+                Item.Id.IsEmpty() || Keys.Contains(Item.Id) ||
+                !(*Fields)->TryGetStringField(TEXT("name"),Item.Name) || Item.Name.IsEmpty()) return false;
+            Keys.Add(Item.Id);
             Previous=Item.Level;
             Skill.Unlocks.Add(MoveTemp(Item));
         }
@@ -78,7 +81,10 @@ bool FSkillBook::Load()
             !(Action.Units>0 && Action.Units<=1000)) return false;
         Actions.Add(FString(Pair.Key.ToView()),MoveTemp(Action));
     }
-    return !Actions.IsEmpty();
+    if (Actions.IsEmpty() || !Workshop.Load(Data) || !Keys.Contains(TEXT("fence"))) return false;
+    for (const auto& Def:Skills)
+        if (!Def.Unlocks.IsEmpty() && !Workshop.Teachers.Contains(Def.Owner)) return false;
+    return true;
 }
 
 bool FVillageSkills::Restore(const TSharedPtr<FJsonObject>& Player)
@@ -88,6 +94,18 @@ bool FVillageSkills::Restore(const TSharedPtr<FJsonObject>& Player)
     Specialty.Reset();
     if (Player && Player->HasField(TEXT("specialty")) &&
         !Player->TryGetStringField(TEXT("specialty"),Specialty)) return false;
+    Pending.Reset();
+    if (Player && Player->HasField(TEXT("pending_unlocks")) &&
+        !Player->TryGetStringArrayField(TEXT("pending_unlocks"),Pending)) return false;
+    Trees=Rocks=0;
+    WoodCarry=StoneCarry=0;
+    const TSharedPtr<FJsonObject>* Records=nullptr;
+    if (Player && Player->HasField(TEXT("records")) &&
+        (!Player->TryGetObjectField(TEXT("records"),Records) ||
+         !(*Records)->TryGetNumberField(TEXT("trees_felled"),Trees) || Trees<0 ||
+         !(*Records)->TryGetNumberField(TEXT("rocks_mined"),Rocks) || Rocks<0 ||
+         !(*Records)->TryGetNumberField(TEXT("wood_carry"),WoodCarry) || !(WoodCarry>=0 && WoodCarry<1) ||
+         !(*Records)->TryGetNumberField(TEXT("stone_carry"),StoneCarry) || !(StoneCarry>=0 && StoneCarry<1))) return false;
     Rows.Reset();
     const auto& Book=FSkillBook::Get();
     for (const auto& Skill:Book.Skills)
@@ -120,6 +138,15 @@ void FVillageSkills::Write(const TSharedPtr<FJsonObject>& Player) const
     }
     Player->SetObjectField(TEXT("skills"),Map);
     Player->SetStringField(TEXT("specialty"),Specialty);
+    TArray<TSharedPtr<FJsonValue>> Queue;
+    for (const auto& Item:Pending) Queue.Add(MakeShared<FJsonValueString>(Item));
+    Player->SetArrayField(TEXT("pending_unlocks"),Queue);
+    auto Records=MakeShared<FJsonObject>();
+    Records->SetNumberField(TEXT("trees_felled"),double(Trees));
+    Records->SetNumberField(TEXT("rocks_mined"),double(Rocks));
+    Records->SetNumberField(TEXT("wood_carry"),WoodCarry);
+    Records->SetNumberField(TEXT("stone_carry"),StoneCarry);
+    Player->SetObjectField(TEXT("records"),Records);
 }
 
 const FSkillRank* FVillageSkills::Find(const FString& Id) const
@@ -199,7 +226,16 @@ void ACampMode::CreditSkill(ACamper& Worker,const FString& Id,double Amount)
         auto Details=MakeShared<FJsonObject>();
         Details->SetNumberField(TEXT("level"),double(Rank->Level));
         Event(TEXT("skill_level_up"),Worker.Slot,TEXT(""),&Site,Details);
-        Worker.LevelUp(Book.Find(Id)->Name,Rank->Level,Worker.GetPlayerState()->GetPlayerName());
+        const auto& Skill=*Book.Find(Id);
+        Worker.LevelUp(Skill.Name,Rank->Level,Worker.GetPlayerState()->GetPlayerName());
+        for (const auto& Unlock:Skill.Unlocks)
+        {
+            if (Unlock.Level!=Rank->Level) continue;
+            Worker.Skills.Pending.AddUnique(Unlock.Id);
+            Site.Id=Unlock.Id;
+            Details->SetStringField(TEXT("skill"),Id);
+            Event(TEXT("unlock_earned"),Worker.Slot,TEXT(""),&Site,Details);
+        }
     }
     Worker.ForceNetUpdate();
     Capture(Worker.GetController(),Worker.Slot);

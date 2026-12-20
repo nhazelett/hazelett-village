@@ -11,6 +11,23 @@ def check():
     xp, pace = data['xp'], data['pace']
     ids = {s['id'] for s in data['skills']}
     assert len(ids) == len(data['skills']) == 12 and data['format'] == 1
+    gates = set()
+    jobs = 0
+    for skill in data['skills']:
+        rows = skill['unlocks']
+        levels = [r['level'] for r in rows]
+        assert sorted(set(levels)) == levels
+        if skill['group'] == 'job':
+            assert levels == [1, 5, 10, 15, 20, 25, 30]
+            jobs += 1
+        for r in rows:
+            assert r['id'] and r['id'] not in gates and r['name']
+            gates.add(r['id'])
+            assert '{item}' in data['teachers'][skill['owner']]['line']
+    clearing = json.loads(TABLE.with_name('clearing.json').read_bytes())
+    assert all(o['requires'] in gates for o in clearing['objects'] if 'requires' in o)
+    assert jobs == 7 and 'fence' in gates
+    print(f'PASS {jobs} job tables through 30, {len(gates)} unique unlocks, teacher and resource links')
     starts = pace['tier_starts']
     assert starts[0] == 1 and sorted(set(starts)) == starts
     actions = dict(data['actions'], normal={'seconds': pace['normal_seconds'], 'units': 1})

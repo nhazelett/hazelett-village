@@ -23,6 +23,10 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 
 Press **J** to open and close the journal. A nameplate shows the sum of that camper's levels. A finished pine or boulder earns its last worker four normal actions of Building or Mining experience. Sword experience comes from hits, parries and dodges that resolve against Thornlings. A new level plays a chime for that camper and leaves a short note for the group. Menus never grant experience.
 
+Press **K** with the journal open to turn to the job pages. Each page lists the level requirements and your family's harvest counts. After earning a new unlock, press **G** near the teacher for a short line. Bramble is by the fire. Other teachers' lines wait for their arrival.
+
+At Building 5, face an open spot in the clearing and tap **B** to preview a fence. Tap **B** again to spend one shared wood or press **Esc** to cancel. Aim at your own fence and use the same two taps to take it back. Press **J** to check your next unlock. For the host and guest checks, run `python -B Tools/test_unlocks.py 4` and repeat with 8. Add `--render 2` for the two previews, placed pieces and journal.
+
 Use the same build and `World/skills.json` on every machine. Save version 4 carries each camper's levels and progress toward the next level, including fractional bonuses. Versions 1–3 start with an empty bar at level 1. Fresh Start uses the whole saved family. A nearby pair gets Mentor credit once for each qualifying action within the table's time window. The pace model estimates solo work including travel and uses the tier start levels in that file.
 
 In a Development package, set CAMP_PACKAGE to its Village directory and run `python -B Tools/test_skills.py 4` and `python -B Tools/test_skills.py 8` one at a time. Add `--render 2` for the journal and feed. Use `Tools/test_counters.py` with the same counts for Sword. Run `python -B Tools/test_skill_pace.py` for the level 1–300 model.

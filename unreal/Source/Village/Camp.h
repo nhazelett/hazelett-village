@@ -56,6 +56,9 @@ public:
     UPROPERTY(Replicated) FCampDog Dog;
     TSharedPtr<FCampDogView> Baxter;
     FClearing Field;
+    UPROPERTY(ReplicatedUsing=RefreshFences) FTradeLedger Trade;
+    FFenceView FenceView;
+    UFUNCTION() void RefreshFences();
     UPROPERTY(ReplicatedUsing=ReceiveHarvest) FHarvestState Harvest;
     UFUNCTION() void ReceiveHarvest();
     bool bNeedLayout=false;
@@ -99,6 +102,8 @@ private:
     TSharedPtr<class STextBlock> StatusLine;
     void DrawOpening(double Seconds);
     void DrawSkills(const class ACamper& Camper);
+    void DrawTrades(const class ACamper& Camper);
+    void DrawFence(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
     void DrawCombat(const ACampState& State,const class ACamper& Local);
@@ -155,6 +160,14 @@ public:
     UFUNCTION(NetMulticast,Reliable) void LevelUp(const FString& Skill,int64 Level,const FString& Name);
     bool bJournal=false;
     void Journal();
+    int32 TradePage=0;
+    bool bFence=false;
+    void TurnPage();
+    void FencePress();
+    void VisitTeacher();
+    UFUNCTION(Server,Reliable) void ServerVisitTeacher();
+    UFUNCTION(Server,Reliable) void ServerFence(const FCampFence& Request,bool Take);
+    UFUNCTION(Client,Reliable) void ClientNote(const FString& Line);
     FBladeClock BladeClock;
     void BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt);
     void LeaveFight();
@@ -336,12 +349,16 @@ public:
     void AwardSkill(ACamper& Worker,const FString& ActionId,int32 Tier=1);
     void RecordLook(ACamper* Pawn);
     void Pet(ACamper* Pawn);
+    void Fence(ACamper& Player,const FCampFence& Request,bool Take);
+    void MentionUnlock(ACamper& Player);
     void RecordAction(ACamper* Pawn,const FString& Verb);
     void BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,
         FVector At,int32 Amount=0,const FString& Detail=TEXT(""),const FString& Source=TEXT(""));
     void OpeningAction(ACamper* Pawn,int32 Run,bool Replay);
     void AdvanceOpening(ACampState& State);
 private:
+    FTradeLedger Trade;
+    void CountHarvest(ACamper& Worker,bool Tree);
     void CreditSkill(ACamper& Worker,const FString& Id,double Amount);
     void StartOpening(ACampState& State);
     bool bAllowOpening=false;

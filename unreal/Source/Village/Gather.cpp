@@ -46,6 +46,13 @@ bool Placement(const Json& Row,FGatherSite& S)
         !(*P)[0]->TryGetNumber(X) || !(*P)[1]->TryGetNumber(Y) || !(*P)[2]->TryGetNumber(Z) ||
         !(FMath::Abs(X)<=28.5 && FMath::Abs(Z)<=28.5 && FMath::Abs(Y)<.01)) return false;
     S.Point=FVector(-Z*100,X*100,0);
+    if (Row->HasField(TEXT("requires")))
+    {
+        const FSkillDefinition* Skill=nullptr;
+        if (!Row->TryGetStringField(TEXT("requires"),S.Requirement) ||
+            !FSkillBook::Get().Unlock(S.Requirement,Skill) ||
+            Skill->Id!=(S.Tree()?TEXT("building"):TEXT("mining"))) return false;
+    }
     if (Row->HasField(TEXT("scale")) && !Row->TryGetNumberField(TEXT("scale"),S.Size)) return false;
     if (Row->HasField(TEXT("variant")) && !Whole(Row,TEXT("variant"),S.Variant)) return false;
     if (Row->HasField(TEXT("yaw")) && !Row->TryGetNumberField(TEXT("yaw"),S.Yaw)) return false;
@@ -64,8 +71,9 @@ uint32 FClearing::LayoutId() const
     TArray<uint8> Wire;
     FMemoryWriter Writer(Wire);
     for (auto Name:Areas) Writer<<Name;
+    for (auto Number:Sectors) Writer<<Number;
     for (auto S:Sites)
-        Writer<<S.Id<<S.Kind<<S.Point<<S.Size<<S.Yaw<<S.Variant<<S.Sector;
+        Writer<<S.Id<<S.Kind<<S.Requirement<<S.Point<<S.Size<<S.Yaw<<S.Variant<<S.Sector;
     return FCrc::MemCrc32(Wire.GetData(),Wire.Num());
 }
 
@@ -175,6 +183,7 @@ bool FGatherStore::Open(const FString& Path)
         Grid[I]=N;
         Layout.Areas[I]=Name;
     }
+    Layout.Sectors=Grid;
     TMap<FString,Json> Rows;
     for (const auto& V:*Objects)
     {
@@ -211,7 +220,7 @@ bool FGatherStore::Open(const FString& Path)
             for (auto& Item:(*Fields)->Values)
             {
                 FString Key(Item.Key.ToView());
-                if (Key!="kind" && Key!="scale" && Key!="yaw" && Key!="variant" && Key!="pos") return false;
+                if (Key!="kind" && Key!="scale" && Key!="yaw" && Key!="variant" && Key!="pos" && Key!="requires") return false;
                 Rows[Id]->SetField(Key,Item.Value);
             }
             FGatherSite Check;
@@ -326,7 +335,9 @@ void ACampMode::Gather(ACamper* Player,const FString& Id)
     const auto& S=Store.Layout.Sites[Index];
     const int32 ActorId=Player->Slot;
     if (!S.InReach(Player->GetActorLocation()) || Clock()<ReadyAt.FindRef(ActorId)) return;
-    if ((S.Wood()?Store.Layout.Wood:Store.Layout.Stone)>MAX_int32-S.Strength()) return;
+    const FString LockedOut=Player->Skills.Gate(S.Requirement);
+    if (!LockedOut.IsEmpty()) { Player->ClientNote(LockedOut); return; }
+    if ((S.Wood()?Store.Layout.Wood:Store.Layout.Stone)>MAX_int32-S.Strength()*FSkillBook::Get().Workshop.Ceiling) return;
     ReadyAt.Add(ActorId,Clock()+(S.Loose()?.15:CampRules::SwingCooldown));
     if (S.Loose()) { Change(Index,Player); return; }
     // Reserve the swing, then check reach, ownership and the live site again
@@ -341,7 +352,7 @@ void ACampMode::Gather(ACamper* Player,const FString& Id)
         if (!bReady || !Pawn || !Pawn->GetController() || Slots.FindRef(Pawn->GetController())!=ActorId) return;
         const auto& Target=Store.Layout.Sites[Index];
         if (!Target.InReach(Pawn->GetActorLocation())) return;
-        if ((Target.Wood()?Store.Layout.Wood:Store.Layout.Stone)>MAX_int32-Target.Strength()) return;
+        if ((Target.Wood()?Store.Layout.Wood:Store.Layout.Stone)>MAX_int32-Target.Strength()*FSkillBook::Get().Workshop.Ceiling) return;
         Change(Index,Pawn);
     }),CampRules::StrikeSeconds,false);
 }
@@ -377,9 +388,10 @@ void ACampMode::Change(int32 Index,ACamper* Player)
             S.Deadline=Now+(S.Loose()?Store.Pickup:Store.Regrow);
             Verb=S.Loose()?TEXT("item_picked_up"):(S.Tree()?TEXT("tree_felled"):TEXT("rock_mined"));
             int32& Total=S.Wood()?Store.Layout.Wood:Store.Layout.Stone;
-            Total+=S.Strength();
+            const int32 Amount=S.Loose()?S.Strength():Player->Skills.Yield(S.Tree(),S.Strength());
+            Total+=Amount;
             D->SetStringField(TEXT("material"),S.Wood()?TEXT("wood"):TEXT("stone"));
-            D->SetNumberField(TEXT("amount"),S.Strength());
+            D->SetNumberField(TEXT("amount"),Amount);
             D->SetNumberField(TEXT("total"),Total);
         }
     }
@@ -393,7 +405,11 @@ void ACampMode::Change(int32 Index,ACamper* Player)
     }
     D->SetObjectField(TEXT("site"),Store.Record(S));
     Event(Verb,Slot,TEXT(""),&S,D);
-    if (Player && S.Damage<0 && !S.Loose()) AwardSkill(*Player,Verb);
+    if (Player && S.Damage<0 && !S.Loose())
+    {
+        CountHarvest(*Player,S.Tree());
+        AwardSkill(*Player,Verb);
+    }
     if (auto* State=GetGameState<ACampState>())
     {
         State->Field=Store.Layout;

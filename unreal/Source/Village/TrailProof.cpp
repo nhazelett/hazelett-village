@@ -82,6 +82,20 @@ void ACamper::TrailProof(float Dt)
             if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers"))) BattleProof(Op);
             if (Op==TEXT("use")) Interact();
             if (Op==TEXT("journal")) Journal();
+            if (Op==TEXT("page")) TurnPage();
+            if (Op==TEXT("visit")) VisitTeacher();
+            if (Op==TEXT("fence")) FencePress();
+            if (Op==TEXT("place") || Op==TEXT("remove"))
+                ServerFence(FCampFence::Aim(*this),Op==TEXT("remove"));
+            if (Op==TEXT("trades"))
+            {
+                FString Objects;
+                for (const auto& Fence:State->Trade.Fences)
+                    Objects+=FString::Printf(TEXT(" %s,%d,%d"),*Fence.Id(),int(Fence.AlongY),Fence.Builder);
+                UE_LOG(LogTemp,Display,TEXT("TRADES %d %d %d %d %lld %lld %lld %lld %d%s"),Slot,TrailCommand,
+                    State->Field.Wood,State->Field.Stone,State->Trade.Trees.Total,State->Trade.Rocks.Total,
+                    Skills.Trees,Skills.Rocks,Skills.Pending.Num(),*Objects);
+            }
             if (Op==TEXT("gather") && Words.Num()==3) ServerGather(Words[2]);
             if (Op==TEXT("skills"))
             {

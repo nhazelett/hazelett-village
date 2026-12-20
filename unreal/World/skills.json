@@ -1,16 +1,22 @@
 {
   "format": 1,
-  "xp": {"first": 100, "step": 20, "maximum": 2000, "normal": 10, "tier_gain": 0.5, "specialty": 2, "fresh_below": 0.8, "fresh": 3, "mentor": 1.25, "mentor_gap": 10, "mentor_metres": 15, "mentor_seconds": 30, "bonus_midpoint": 40},
+  "xp": {
+    "first": 100,
+    "step": 20,
+    "maximum": 2000,
+    "normal": 10,
+    "tier_gain": 0.5,
+    "specialty": 2,
+    "fresh_below": 0.8,
+    "fresh": 3,
+    "mentor": 1.25,
+    "mentor_gap": 10,
+    "mentor_metres": 15,
+    "mentor_seconds": 30,
+    "bonus_midpoint": 40
+  },
   "pace": {
-    "tier_starts": [
-      1,
-      20,
-      34,
-      48,
-      62,
-      76,
-      90
-    ],
+    "tier_starts": [1, 20, 34, 48, 62, 76, 90],
     "normal_seconds": 16
   },
   "skills": [
@@ -21,7 +27,13 @@
       "owner": "bramble",
       "ceiling": "Up to twice as much wood.",
       "unlocks": [
-        {"level": 5, "id": "furniture_and_fences", "name": "Furniture and fences"}
+        {"level": 1, "id": "rough_wood", "name": "Rough floors, walls, doors, roofs and stairs"},
+        {"level": 5, "id": "fence", "name": "Fences, benches, furniture and signs"},
+        {"level": 10, "id": "timber", "name": "Timber framing and steeper roofs"},
+        {"level": 15, "id": "windows", "name": "Windows, shutters, porches and lanterns"},
+        {"level": 20, "id": "masonry", "name": "Stone walls, chimneys and a third floor"},
+        {"level": 25, "id": "pattern_book", "name": "Pattern book for shared builds"},
+        {"level": 30, "id": "trim", "name": "Carved trim and fine furniture"}
       ]
     },
     {
@@ -31,7 +43,13 @@
       "owner": "mort",
       "ceiling": "Up to twice as much ore.",
       "unlocks": [
-        {"level": 5, "id": "coal", "name": "Coal"}
+        {"level": 1, "id": "stone", "name": "Stone and iron"},
+        {"level": 5, "id": "coal", "name": "Coal"},
+        {"level": 10, "id": "copper", "name": "Copper"},
+        {"level": 15, "id": "silver", "name": "Silver"},
+        {"level": 20, "id": "gold", "name": "Gold"},
+        {"level": 25, "id": "crystal", "name": "Crystal"},
+        {"level": 30, "id": "deep_iron", "name": "Deep iron"}
       ]
     },
     {
@@ -41,7 +59,13 @@
       "owner": "tobin",
       "ceiling": "Finer work and higher tiers.",
       "unlocks": [
-        {"level": 5, "id": "salvage_and_a_new_blade", "name": "Salvage and a new blade"}
+        {"level": 1, "id": "starter_parts", "name": "Tool heads, blade, guard, grip and pommel"},
+        {"level": 5, "id": "second_blade", "name": "Salvage and a second blade shape"},
+        {"level": 10, "id": "reforge", "name": "Reforging and new guards"},
+        {"level": 15, "id": "hammer_heads", "name": "New grips, pommels and hammer heads"},
+        {"level": 20, "id": "inlays", "name": "Gem inlays"},
+        {"level": 25, "id": "restyle", "name": "Weapon restyling"},
+        {"level": 30, "id": "maker_mark", "name": "Long blades and a personal maker’s mark"}
       ]
     },
     {
@@ -51,7 +75,13 @@
       "owner": "wren",
       "ceiling": "Longer trails and finer animals.",
       "unlocks": [
-        {"level": 5, "id": "grips_and_a_bigger_satchel", "name": "Grips and a bigger satchel"}
+        {"level": 1, "id": "throws", "name": "Hide rugs and throws"},
+        {"level": 5, "id": "leather_grip", "name": "Leather grips and a bigger satchel"},
+        {"level": 10, "id": "mounts", "name": "Wall mounts and trophy plaques"},
+        {"level": 15, "id": "drums", "name": "Drum heads, strings and feathered hats"},
+        {"level": 20, "id": "saddles", "name": "Saddles and mount blankets"},
+        {"level": 25, "id": "antlers", "name": "Antler chandeliers and racks"},
+        {"level": 30, "id": "trophies", "name": "Legendary trophies and a group hunt horn"}
       ]
     },
     {
@@ -61,7 +91,13 @@
       "owner": "hazel",
       "ceiling": "Up to twice the harvest.",
       "unlocks": [
-        {"level": 5, "id": "berries_and_herbs", "name": "Berries and herbs"}
+        {"level": 1, "id": "starter_seeds", "name": "Plots and starter vegetables"},
+        {"level": 5, "id": "berries", "name": "Berries and herbs"},
+        {"level": 10, "id": "flowers", "name": "Flowers and dyes"},
+        {"level": 15, "id": "grain", "name": "Grain and pumpkins"},
+        {"level": 20, "id": "farm_animals", "name": "Farm animals"},
+        {"level": 25, "id": "fruit", "name": "Fruit trees and beehives"},
+        {"level": 30, "id": "giants", "name": "Giant vegetables for the fair"}
       ]
     },
     {
@@ -71,7 +107,13 @@
       "owner": "mags",
       "ceiling": "Longer, stronger meals.",
       "unlocks": [
-        {"level": 5, "id": "seasoning", "name": "Seasoning"}
+        {"level": 1, "id": "pot", "name": "Pot, stew and a first pie"},
+        {"level": 5, "id": "seasoning", "name": "Seasoning"},
+        {"level": 10, "id": "one_pot", "name": "One pot for the whole party"},
+        {"level": 15, "id": "trail_food", "name": "Trail food that keeps its buff"},
+        {"level": 20, "id": "signature_dish", "name": "Signature dishes"},
+        {"level": 25, "id": "bait", "name": "Bait meals for shy animals"},
+        {"level": 30, "id": "banquet", "name": "Village banquet"}
       ]
     },
     {
@@ -80,7 +122,15 @@
       "group": "job",
       "owner": "fen",
       "ceiling": "New patterns.",
-      "unlocks": []
+      "unlocks": [
+        {"level": 1, "id": "mending", "name": "Starter tunics and mending", "draft": true},
+        {"level": 5, "id": "dyes", "name": "Dyeing a favourite shirt", "draft": true},
+        {"level": 10, "id": "kerchiefs", "name": "Patterned kerchiefs", "draft": true},
+        {"level": 15, "id": "edging", "name": "Decorative edging", "draft": true},
+        {"level": 20, "id": "coats", "name": "Festival coats", "draft": true},
+        {"level": 25, "id": "banners", "name": "Embroidered banners", "draft": true},
+        {"level": 30, "id": "band", "name": "Matching stage clothes", "draft": true}
+      ]
     },
     {
       "id": "sword",
@@ -89,7 +139,13 @@
       "owner": "tobin",
       "ceiling": "New moves.",
       "unlocks": [
-        {"level": 5, "id": "fourth_light_hit", "name": "Fourth light hit"}
+        {"level": 1, "id": "sword_basics", "name": "Three light hits, heavy, block and roll"},
+        {"level": 5, "id": "fourth_cut", "name": "Fourth light hit"},
+        {"level": 10, "id": "shield_counter", "name": "Shield counter after a parry"},
+        {"level": 15, "id": "leap", "name": "Running leap strike"},
+        {"level": 20, "id": "sword_weave", "name": "Weave a spell into a combo"},
+        {"level": 25, "id": "finisher", "name": "Finisher against a staggered foe"},
+        {"level": 30, "id": "flourish", "name": "Three-stroke reverse twist"}
       ]
     },
     {
@@ -115,7 +171,14 @@
       "owner": "ambrose",
       "ceiling": "Faster recovery and larger effects.",
       "unlocks": [
-        {"level": 5, "id": "travel_trick", "name": "Travel trick"}
+        {"level": 1, "id": "signature", "name": "Signature spell"},
+        {"level": 5, "id": "travel_trick", "name": "Travel trick"},
+        {"level": 10, "id": "second_spell", "name": "Second spell"},
+        {"level": 15, "id": "village_power", "name": "Village power"},
+        {"level": 20, "id": "spell_weave", "name": "Weave"},
+        {"level": 25, "id": "third_spell", "name": "Third spell"},
+        {"level": 30, "id": "fire_flourish", "name": "Campfire flourish"},
+        {"level": 40, "id": "finale", "name": "Finale"}
       ]
     },
     {
@@ -133,5 +196,58 @@
     "sword_hit": {"skill": "sword", "units": 1, "seconds": 12},
     "sword_parried": {"skill": "sword", "units": 1, "seconds": 12},
     "perfect_dodge": {"skill": "sword", "units": 1, "seconds": 12}
+  },
+  "teachers": {
+    "bramble": {
+      "name": "Bramble",
+      "line": "Hear that? {item}. A fine bit of work for those hands.",
+      "draft": true,
+      "at_cm": [264, 48, 0]
+    },
+    "mort": {
+      "name": "Mort",
+      "line": "{item}! Oh, we are going to need another shelf.",
+      "draft": true
+    },
+    "tobin": {
+      "name": "Tobin",
+      "line": "{item}. Got a spot on the bench for you. Don’t tell the cat.",
+      "draft": true
+    },
+    "wren": {
+      "name": "Wren",
+      "line": "{item}. Your hands learned what your feet already knew.",
+      "draft": true
+    },
+    "hazel": {
+      "name": "Hazel",
+      "line": "{item}! Wait till I tell the turnips.",
+      "draft": true
+    },
+    "mags": {
+      "name": "Mags",
+      "line": "{item}. Oh, love, I’ve been saving a place for you at the stove.",
+      "draft": true
+    },
+    "fen": {
+      "name": "Fen",
+      "line": "{item}! Stand still a moment. I need to see the colour in this light.",
+      "draft": true
+    },
+    "ambrose": {
+      "name": "Ambrose",
+      "line": "{item}. Did I teach you that? I ought to write it down.",
+      "draft": true
+    }
+  },
+  "workshop": {
+    "talk_cm": 245,
+    "fence_wood": 1,
+    "fence_cm": 200,
+    "reach_cm": 275,
+    "keep_clear_cm": 580,
+    "edge_cm": 2750,
+    "limit": 128,
+    "yield_ceiling": 2
   }
 }
