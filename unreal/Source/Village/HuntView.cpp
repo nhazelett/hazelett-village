@@ -69,7 +69,7 @@ struct FProps
 void Pip(FProps& View,FVector Seat,double Yaw,double Time,double Flight)
 {
     const FRotator Face(0,Yaw-90.+18*FMath::Pow(.5+.5*FMath::Sin(3*Time),9.),0);
-    Seat.Z+=.47*FMath::Sin(5*Time);
+    Seat.Z+=Flight*.47*FMath::Sin(5*Time);
     View.At(TEXT("Owl"),TEXT("Pip"),Seat,Face,FVector(1));
     for (int32 Side:{-1,1})
     {
@@ -289,7 +289,7 @@ void FHuntScene::Show(ACampState& State)
         {
             const double U=FMath::SmoothStep(0.,1.18,Age)*(1.-FMath::SmoothStep(6.6,8.,Age));
             const auto Shoulder=It->GetMesh()->DoesSocketExist(TEXT("UpperArmL"))?
-                It->GetMesh()->GetSocketLocation(TEXT("UpperArmL"))+FVector(0,0,10):Body.TransformPosition({0,-21,56});
+                It->GetMesh()->GetSocketLocation(TEXT("UpperArmL"))+FVector(0,0,4.5):Body.TransformPosition({0,-21,51});
             Owl=FMath::Lerp(Owl,Shoulder,U)+FVector(0,0,73*FMath::Sin(PI*U));
             Flight=FMath::Sin(PI*U);
             Yaw=It->GetActorRotation().Yaw-9.;
