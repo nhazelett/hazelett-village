@@ -2,65 +2,59 @@
   "format": 1,
   "day": 1,
   "fade_seconds": 2.5,
-  "hint": "Follow the gold pennant to the banjo.",
+  "hint": "Talk to Bramble beside the fire.",
   "entrance": "The first evening",
   "night": "Two old friends. Meet at the blanket to sleep.",
   "bed": "blanket",
   "targets": {
-    "blanket": {
-      "at_cm": [-340, 307, 0],
-      "radius_cm": 368
-    },
-    "old_man": {
-      "at_cm": [264, 48, 0],
-      "radius_cm": 295
-    },
-    "pines": {
-      "at_cm": [-530, 680, 0],
-      "radius_cm": 286
-    },
-    "fire": {
-      "at_cm": [0, 0, 0],
-      "radius_cm": 276
-    },
-    "walls": {
-      "lot": "cabin",
-      "radius_cm": 275
-    },
-    "earth": {
-      "at_cm": [-6255, 824, 0],
-      "radius_cm": 204
-    },
-    "lane_a": {
-      "at_cm": [324, -265, 0],
-      "radius_cm": 230
-    },
-    "lane_b": {
-      "at_cm": [352, 266, 0],
-      "radius_cm": 204
-    },
-    "lane_c": {
-      "at_cm": [-246, 677, 0],
-      "radius_cm": 218
-    },
-    "lane_d": {
-      "at_cm": [265, 1440, 0],
-      "radius_cm": 232
-    }
+    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "old_man": {"at_cm": [264, 48, 0], "radius_cm": 295},
+    "pines": {"at_cm": [-530, 680, 0], "radius_cm": 286},
+    "fire": {"at_cm": [0, 0, 0], "radius_cm": 276},
+    "walls": {"lot": "cabin", "radius_cm": 275},
+    "earth": {"at_cm": [-6255, 824, 0], "radius_cm": 204},
+    "lane_a": {"at_cm": [324, -265, 0], "radius_cm": 230},
+    "lane_b": {"at_cm": [352, 266, 0], "radius_cm": 204},
+    "lane_c": {"at_cm": [-246, 677, 0], "radius_cm": 218},
+    "lane_d": {"at_cm": [265, 1440, 0], "radius_cm": 232}
   },
-  "lots": [
-    {"id": "cabin", "stage": "staked"}
-  ],
+  "lots": [{"id": "cabin", "stage": "staked"}],
   "missions": [
     {
       "id": "first_fire",
       "name": "Fire's getting low",
       "giver": "Bramble",
       "opens": "Building, Mining and the journal",
+      "why": "The fire is all that's keeping the dark off this road.",
+      "brief": [
+        {"speaker": "Bramble", "line": "Well now. Didn't think anyone else knew this road."},
+        {"speaker": "Bramble", "line": "That fire's about all I've got left, and it's going out."},
+        {"speaker": "Bramble", "line": "Pines over there. Cut a few, bring the wood back, and we'll have light till morning."}
+      ],
+      "done": [{"speaker": "Bramble", "line": "There. Haven't had company at this fire in a long while."}],
       "steps": [
-        {"id": "meet_bramble", "type": "talk", "target": "old_man", "scope": "shared", "text": "Find the old fellow with the banjo.", "line": "Well now. Didn't think anyone else knew this road."},
-        {"id": "ten_wood", "type": "gather", "target": "pines", "scope": "shared", "text": "Chop pines. Any ordinary tree will do.", "material": "wood", "amount": 10, "line": "Getting the hang of that axe already."},
-        {"id": "feed_fire", "type": "deliver", "target": "fire", "scope": "shared", "text": "Feed the fire two pieces of wood.", "material": "wood", "amount": 2}
+        {"id": "meet_bramble", "type": "talk", "target": "old_man", "scope": "shared", "text": "Talk to Bramble by the fire."},
+        {
+          "id": "ten_wood",
+          "type": "gather",
+          "target": "pines",
+          "scope": "shared",
+          "text": "Chop pines. Any ordinary tree will do.",
+          "material": "wood",
+          "amount": 10,
+          "teach": ["Swing, step back, swing. Let the axe do the work."]
+        },
+        {
+          "id": "feed_fire",
+          "type": "deliver",
+          "target": "fire",
+          "scope": "shared",
+          "text": "Feed the fire two pieces of wood.",
+          "material": "wood",
+          "amount": 2,
+          "teach": ["Bring two logs close to the fire and tap F."],
+          "draft": true
+        }
       ]
     },
     {
@@ -68,10 +62,47 @@
       "name": "A roof over your heads",
       "giver": "Bramble",
       "opens": "A shared cabin",
+      "why": "You'll need somewhere dry to sleep tonight.",
+      "brief": [
+        {"speaker": "Bramble", "line": "Somebody started a cabin up the path and never finished it."},
+        {"speaker": "Bramble", "line": "Bring the rest of the wood and we'll stand the walls up. Takes more than one pair of hands."}
+      ],
+      "done": [{"speaker": "Bramble", "line": "Crooked as my fingers, and it's yours."}],
       "steps": [
-        {"id": "first_load", "type": "deliver", "target": "walls", "scope": "shared", "text": "Take the village path. Carry wood from the pile to the cabin.", "amount": 4, "material": "wood", "stage": "framed"},
-        {"id": "first_wall", "type": "together", "target": "walls", "scope": "shared", "text": "Lift together at the cabin frame.", "seconds": 6, "stage": "roofed"},
-        {"id": "last_board", "type": "deliver", "target": "walls", "scope": "shared", "text": "Fit the door and the last boards.", "material": "wood", "amount": 2, "stage": "finished"}
+        {
+          "id": "first_load",
+          "type": "deliver",
+          "target": "walls",
+          "scope": "shared",
+          "text": "Take the village path. Carry wood from the pile to the cabin.",
+          "amount": 4,
+          "material": "wood",
+          "stage": "framed",
+          "teach": ["At the woodpile, take a bundle with F. Walk it to the frame and press F again."],
+          "draft": true
+        },
+        {
+          "id": "first_wall",
+          "type": "together",
+          "target": "walls",
+          "scope": "shared",
+          "text": "Lift together at the cabin frame.",
+          "seconds": 6,
+          "stage": "roofed",
+          "teach": ["Everyone grab hold. On three."]
+        },
+        {
+          "id": "last_board",
+          "type": "deliver",
+          "target": "walls",
+          "scope": "shared",
+          "text": "Fit the door and the last boards.",
+          "material": "wood",
+          "amount": 2,
+          "stage": "finished",
+          "teach": ["A door first. Then the cold stays outside."],
+          "draft": true
+        }
       ]
     },
     {
@@ -79,9 +110,32 @@
       "name": "Greens by spring",
       "giver": "Bramble",
       "opens": "Garden bed and a mystery pouch",
+      "why": "Food that grows means you can stay.",
+      "brief": [
+        {"speaker": "Bramble", "line": "If you're stopping a while, you'll want something growing."},
+        {"speaker": "Bramble", "line": "Knock a bed together by the cabin. And take these. Kept 'em dry for years. What grows? Beats me."}
+      ],
+      "done": [{"speaker": "Bramble", "line": "Somebody who knows plants will turn up. They always do."}],
       "steps": [
-        {"id": "build_bed", "type": "make", "target": "earth", "scope": "shared", "text": "Knock together a little garden bed."},
-        {"id": "seed_pouch", "type": "talk", "target": "old_man", "scope": "each", "text": "Get your seed pouch from Bramble.", "line": "Kept these dry for years. What grows? Beats me.", "draft": true}
+        {
+          "id": "build_bed",
+          "type": "make",
+          "target": "earth",
+          "scope": "shared",
+          "text": "Knock together a little garden bed.",
+          "teach": ["Stand by the little fence. Tap F to fit the boards around the soil."],
+          "draft": true
+        },
+        {
+          "id": "seed_pouch",
+          "type": "talk",
+          "target": "old_man",
+          "scope": "each",
+          "text": "Get your seed pouch from Bramble.",
+          "line": "Don't let the pouch get wet. They've waited years for good ground.",
+          "draft": true,
+          "teach": ["Come here a moment. I've something for each of you."]
+        }
       ]
     },
     {
@@ -89,13 +143,35 @@
       "name": "Light the way home",
       "giver": "Bramble",
       "opens": "Two Old Friends",
+      "last": true,
+      "why": "Lights on the road tell travellers someone's here.",
+      "brief": [
+        {"speaker": "Bramble", "line": "This road used to have lights. People found their way by 'em."},
+        {"speaker": "Bramble", "line": "Hang a lantern on each old post. Let's see if anybody's still out there."}
+      ],
+      "done": [{"speaker": "Bramble", "line": "...Hear that? Wheels."}],
+      "job_card": {
+        "title": "Building and gathering",
+        "lines": [
+          "Chop trees and break rocks for wood and stone. Every swing earns Building or Mining.",
+          "Every 5 levels opens bigger trees, better rocks and new pieces to build with.",
+          "Later you'll build your own home, piece by piece, anywhere outside the village."
+        ],
+        "closing": "Gather what you need. Build what you dream."
+      },
       "steps": [
-        {"id": "lamp_a", "type": "place", "target": "lane_a", "scope": "shared", "text": "Hang a lantern at road post 1 of 4."},
+        {
+          "id": "lamp_a",
+          "type": "place",
+          "target": "lane_a",
+          "scope": "shared",
+          "text": "Hang a lantern at road post 1 of 4.",
+          "teach": ["Fireflies like a lantern. Always have."]
+        },
         {"id": "lamp_b", "type": "place", "target": "lane_b", "scope": "shared", "text": "Hang a lantern at road post 2 of 4."},
         {"id": "lamp_c", "type": "place", "target": "lane_c", "scope": "shared", "text": "Hang a lantern at road post 3 of 4."},
         {"id": "lamp_d", "type": "place", "target": "lane_d", "scope": "shared", "text": "Hang a lantern at road post 4 of 4."}
-      ],
-      "last": true
+      ]
     }
   ]
 }

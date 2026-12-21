@@ -117,6 +117,14 @@ bool ACampMode::Load(const FString& Path)
     const Object* Gathering=nullptr;
     if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
+    if (Story.ReturnWood || Story.ReturnStone)
+    {
+        if (!Gathering || Store.Layout.Wood>MAX_int32-Story.ReturnWood ||
+            Store.Layout.Stone>MAX_int32-Story.ReturnStone) return false;
+        Store.Layout.Wood+=Story.ReturnWood;
+        Store.Layout.Stone+=Story.ReturnStone;
+        Story.ReturnWood=Story.ReturnStone=0;
+    }
     Candidate->SetNumberField(TEXT("schema_version"),4);
     Root=Candidate;
     Players=*Rows;

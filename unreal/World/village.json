@@ -1,7 +1,6 @@
 {
   "format": 1,
-  "district": {"at_cm": [-7540, -190, 0], "half_depth_cm": 1730, "half_width_cm": 1540,
-               "west_edge_cm": -11300, "road_width_cm": 342},
+  "district": {"at_cm": [-7540, -190, 0], "half_depth_cm": 1730, "half_width_cm": 1540, "west_edge_cm": -11300, "road_width_cm": 342},
   "fire_basket": {"at_cm": [-30, 265, 0]},
   "stockpile": {"at_cm": [-7560, 155, 0], "radius_cm": 285},
   "forest_edge": {"at_cm": [-124, 2820, 0], "radius_cm": 295},
@@ -13,18 +12,75 @@
   "board": {"at_cm": [-6230, 292, 0]},
   "bench": {"at_cm": [32, -358, 0]},
   "wagon": {"at_cm": [-8750, 879, 0]},
-  "lamps": [
-    {"step":"lamp_a","yaw":139},
-    {"step":"lamp_b","yaw":210},
-    {"step":"lamp_c","yaw":14},
-    {"step":"lamp_d","yaw":174}
-  ],
+  "lamps": [{"step": "lamp_a", "yaw": 139}, {"step": "lamp_b", "yaw": 210}, {"step": "lamp_c", "yaw": 14}, {"step": "lamp_d", "yaw": 174}],
   "lots": [
-    {"id":"cabin", "name":"Cabin", "kind":"house", "at_cm":[-6690,700,0], "facing":-90, "footprint_cm":[380,410], "bundle":2},
-    {"id":"old_shed", "name":"Old shed", "kind":"ruin", "at_cm":[-7890,991,0], "facing":-90, "footprint_cm":[345,364], "bundle":1, "repair_units":4},
-    {"id":"band_house", "name":"Band House", "kind":"house", "at_cm":[-8790,209,0], "facing":-3, "footprint_cm":[391,425], "bundle":2},
-    {"id":"cottage", "name":"Mayor's cottage", "kind":"house", "at_cm":[-8770,-836,0], "facing":87, "footprint_cm":[319,347], "bundle":2},
-    {"id":"forge", "name":"Forge", "kind":"ruin", "at_cm":[-6970,-1400,0], "facing":90, "footprint_cm":[420,460], "bundle":10, "repair_units":40},
-    {"id":"kitchen", "name":"Mags' stand", "kind":"house", "at_cm":[-7970,-970,0], "facing":90, "footprint_cm":[295,403], "bundle":10}
+    {"id": "cabin", "name": "Cabin", "kind": "house", "at_cm": [-6690, 700, 0], "facing": -90, "footprint_cm": [380, 410], "bundle": 2},
+    {
+      "id": "old_shed",
+      "name": "Old shed",
+      "kind": "ruin",
+      "at_cm": [-7890, 991, 0],
+      "facing": -90,
+      "footprint_cm": [345, 364],
+      "bundle": 1,
+      "repair_units": 4
+    },
+    {
+      "id": "band_house",
+      "name": "Band House",
+      "kind": "house",
+      "at_cm": [-8790, 209, 0],
+      "facing": -3,
+      "footprint_cm": [391, 425],
+      "bundle": 2,
+      "looks": [
+        {"id": "fiddle", "label": "Fiddle Hall", "picture": "gable", "wall": "d4ae78", "roof": "527277", "trim": "663e2d"},
+        {"id": "harmony", "label": "Twin Peaks", "picture": "double", "wall": "e8c998", "roof": "a15a40", "trim": "553728"},
+        {"id": "loft", "label": "The Minstrels’ Loft", "picture": "loft", "wall": "ba8158", "roof": "485a70", "trim": "502d27"}
+      ]
+    },
+    {
+      "id": "cottage",
+      "name": "Mayor's cottage",
+      "kind": "house",
+      "at_cm": [-8770, -836, 0],
+      "facing": 87,
+      "footprint_cm": [319, 347],
+      "bundle": 2,
+      "looks": [
+        {"id": "rose", "label": "Rose Cottage", "picture": "gable", "wall": "e1c596", "roof": "a4493c", "trim": "6a4637"},
+        {"id": "apple", "label": "Apple Loft", "picture": "loft", "wall": "dfca95", "roof": "5b7851", "trim": "643e28"},
+        {"id": "crooked", "label": "The Mayor's own design", "picture": "crooked", "wall": "e2b257", "roof": "486685", "trim": "683c2c"}
+      ]
+    },
+    {
+      "id": "forge",
+      "name": "Forge",
+      "kind": "ruin",
+      "at_cm": [-6970, -1400, 0],
+      "facing": 90,
+      "footprint_cm": [420, 460],
+      "bundle": 10,
+      "repair_units": 40,
+      "looks": [
+        {"id": "slate", "label": "Slate and Stone", "picture": "gable", "wall": "968978", "roof": "424b58", "trim": "493124"},
+        {"id": "copper", "label": "Copper Works", "picture": "double", "wall": "ab805e", "roof": "90492f", "trim": "543727"},
+        {"id": "kiln", "label": "The Kiln", "picture": "loft", "wall": "b69f89", "roof": "5c6458", "trim": "442c23"}
+      ]
+    },
+    {
+      "id": "kitchen",
+      "name": "Mags' stand",
+      "kind": "house",
+      "at_cm": [-7970, -970, 0],
+      "facing": 90,
+      "footprint_cm": [295, 403],
+      "bundle": 10,
+      "looks": [
+        {"id": "bluebell", "label": "Bluebell Market", "picture": "gable", "wall": "e6cc96", "roof": "486784", "trim": "69422b"},
+        {"id": "berry", "label": "Berry Fair", "picture": "double", "wall": "ebc697", "roof": "a6454a", "trim": "64372d"},
+        {"id": "sage", "label": "Garden Kitchen", "picture": "loft", "wall": "d9bc8d", "roof": "567664", "trim": "6a4132"}
+      ]
+    }
   ]
 }

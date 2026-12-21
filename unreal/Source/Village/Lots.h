@@ -5,9 +5,15 @@
 #include "TrailRules.h"
 #include "Lots.generated.h"
 
+struct FHouseLook
+{
+    FString Id, Label, Shape, Wall, Roof, Trim;
+};
+
 struct FPlot
 {
     FString Id, Name, Kind;
+    TArray<FHouseLook> Looks;
     FVector Centre, Door;
     float Facing=0, Depth=0, Width=0;
     int32 Bundle=0, Repair=0;
@@ -61,6 +67,7 @@ struct FLotState
     UPROPERTY() FString Id;
     UPROPERTY() int32 Stage=0;
     UPROPERTY() int32 Quarters=0;
+    UPROPERTY() int32 VillageWork=0;
     UPROPERTY() int32 Wood=0;
     UPROPERTY() int32 Stone=0;
     UPROPERTY() int32 Contributors=0;

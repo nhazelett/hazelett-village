@@ -2,74 +2,83 @@
   "format": 1,
   "day": 2,
   "fade_seconds": 3,
-  "hint": "Choose open land outside the fire and the village.",
+  "hint": "Mayor Hale has a plan for the village.",
   "entrance": "The Mayor's welcome",
   "night": "A singalong and a letter with burnt edges.",
   "bed": "blanket",
   "targets": {
-    "blanket": {
-      "at_cm": [-340, 307, 0],
-      "radius_cm": 368
-    },
-    "village": {
-      "at_cm": [0, 0, 0],
-      "radius_cm": 3000
-    },
-    "tailgate": {
-      "at_cm": [-78, 577, 0],
-      "radius_cm": 305
-    },
-    "music": {
-      "lot": "band_house",
-      "radius_cm": 247
-    },
-    "new_wall": {
-      "lot": "cottage",
-      "radius_cm": 255
-    },
-    "ribbons": {
-      "at_cm": [196, 25, 0],
-      "radius_cm": 314
-    },
-    "pin_a": {
-      "at_cm": [-272, -232, 0],
-      "radius_cm": 229
-    },
-    "pin_b": {
-      "at_cm": [285, -284, 0],
-      "radius_cm": 210
-    },
-    "pin_c": {
-      "at_cm": [290, 235, 0],
-      "radius_cm": 210
-    },
-    "pin_d": {
-      "at_cm": [-281, 236, 0],
-      "radius_cm": 193
-    }
+    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "village": {"at_cm": [0, 0, 0], "radius_cm": 3000},
+    "tailgate": {"at_cm": [-78, 577, 0], "radius_cm": 305},
+    "music": {"lot": "band_house", "radius_cm": 247},
+    "new_wall": {"lot": "cottage", "radius_cm": 255},
+    "ribbons": {"at_cm": [196, 25, 0], "radius_cm": 314},
+    "pin_a": {"at_cm": [-272, -232, 0], "radius_cm": 229},
+    "pin_b": {"at_cm": [285, -284, 0], "radius_cm": 210},
+    "pin_c": {"at_cm": [290, 235, 0], "radius_cm": 210},
+    "pin_d": {"at_cm": [-281, 236, 0], "radius_cm": 193}
   },
-  "lots": [
-    {"id": "band_house", "stage": "staked"},
-    {"id": "cottage", "stage": "staked", "overnight": "roofed"}
-  ],
+  "lots": [{"id": "band_house", "stage": "staked"}, {"id": "cottage", "stage": "staked", "overnight": "roofed"}],
   "missions": [
     {
       "id": "own_place",
       "name": "A place to call your own",
       "giver": "Mayor Hale",
       "opens": "A stake and a mailbox each",
+      "why": "A town starts with people who mean to stay.",
+      "brief": [
+        {"speaker": "Mayor Hale", "line": "Bramble's letter said there were folks out here worth building a town for. He was right!"},
+        {
+          "speaker": "Mayor Hale",
+          "line": "Before anything else, pick a spot of your own. Out past the village, anywhere you like. Put your stake in."
+        }
+      ],
+      "done": [{"speaker": "Mayor Hale", "line": "A mailbox with your name on it! Now you're official."}],
       "steps": [
-        {"id": "claim_home", "type": "place", "target": "village", "scope": "each", "text": "Stake a home outside the fire and the village."},
-        {"id": "town_plan", "type": "talk", "target": "tailgate", "scope": "shared", "text": "Unroll the plan at the wagon.", "line": "First thing a town needs is somewhere for the music to sleep."}
+        {
+          "id": "claim_home",
+          "type": "place",
+          "target": "village",
+          "scope": "each",
+          "text": "Stake a home outside the fire and the village.",
+          "teach": ["Anywhere the ground glows green. That's your land now."]
+        },
+        {
+          "id": "town_plan",
+          "type": "talk",
+          "target": "tailgate",
+          "scope": "shared",
+          "text": "Hear the Mayor's plan.",
+          "line": "Now, where did I put that plan? Ah. Upside down.",
+          "draft": true
+        }
       ]
     },
     {
       "id": "music_home",
       "name": "Somewhere for the music to sleep",
-      "giver": "Bramble and Clem",
+      "giver": "Mayor Hale",
       "opens": "Band House frame",
+      "why": "A town needs a heart, and ours is the music.",
+      "brief": [
+        {"speaker": "Mayor Hale", "line": "First thing a town needs is somewhere for the music to sleep."},
+        {"speaker": "Mayor Hale", "line": "Bramble and Clem can't agree what it should look like. You decide."}
+      ],
+      "done": [{"speaker": "Clem", "line": "Fine. It's a good choice. Don't tell him I said so."}],
       "steps": [
-        {"id": "band_post", "type": "do", "target": "music", "scope": "shared", "text": "Carry the first post from the woodpile.", "line": "Bramble wants the fire end down first. Clem votes for the road.", "draft": true, "stage": "framed"}
+        {
+          "id": "band_post",
+          "type": "choose",
+          "target": "music",
+          "scope": "shared",
+          "text": "Choose a design together.",
+          "options": [
+            {"id": "fiddle", "label": "Fiddle Hall", "picture": "gable"},
+            {"id": "harmony", "label": "Twin Peaks", "picture": "double"},
+            {"id": "loft", "label": "The Minstrels’ Loft", "picture": "loft"}
+          ],
+          "stage": "framed"
+        }
       ]
     },
     {
@@ -77,8 +86,36 @@
       "name": "The Mayor builds a house",
       "giver": "Mayor Hale",
       "opens": "A cottage with character",
+      "why": "He's never built anything, and he's thrilled.",
+      "brief": [
+        {"speaker": "Mayor Hale", "line": "And I'm building my own cottage! Never built a thing in my life. How hard can it be?"},
+        {"speaker": "Mayor Hale", "line": "You pick how it should look. I'll do the hammering. Mostly."}
+      ],
+      "done": [{"speaker": "Mayor Hale", "line": "Splendid! That was nearly the right nail."}],
       "steps": [
-        {"id": "steady_wall", "type": "together", "target": "new_wall", "scope": "shared", "text": "Hold the wall while he finds the nail.", "seconds": 7, "stage": "framed", "line": "Splendid! That was nearly the right nail.", "draft": true}
+        {
+          "id": "cottage_look",
+          "type": "choose",
+          "target": "new_wall",
+          "scope": "shared",
+          "text": "Choose a design together.",
+          "options": [
+            {"id": "rose", "label": "Rose Cottage", "picture": "gable"},
+            {"id": "apple", "label": "Apple Loft", "picture": "loft"},
+            {"id": "crooked", "label": "The Mayor's own design", "picture": "crooked"}
+          ]
+        },
+        {
+          "id": "steady_wall",
+          "type": "together",
+          "target": "new_wall",
+          "scope": "shared",
+          "text": "Hold the wall while he finds the nail.",
+          "seconds": 4,
+          "stage": "framed",
+          "teach": ["Keep F held while I find that nail. Nobody sneeze."],
+          "draft": true
+        }
       ]
     },
     {
@@ -86,26 +123,49 @@
       "name": "Hang the bunting",
       "giver": "Mayor Hale",
       "opens": "A place to play by the fire",
+      "last": true,
+      "why": "Every good town has a party spot, and ours is the fire.",
+      "brief": [
+        {"speaker": "Mayor Hale", "line": "Now, a town square deserves a little colour."},
+        {"speaker": "Mayor Hale", "line": "Pick a colour for your stretch of bunting and help me hang it round the fire."}
+      ],
+      "done": [{"speaker": "Mayor Hale", "line": "By the powers vested in me, I hereby declare this bench..."}],
+      "job_card": {
+        "title": "Homes and doing things together",
+        "lines": [
+          "Your homestead is yours: decorate it now, build on it later.",
+          "Some jobs go faster with more hands. Hold F together with other players.",
+          "The village grows as new people arrive. You pick how their homes look."
+        ],
+        "closing": "Every town starts with someone deciding to stay."
+      },
       "steps": [
         {
           "id": "pick_ribbon",
           "type": "choose",
           "target": "ribbons",
-          "scope": "each",
+          "scope": "shared",
           "text": "Pick a colour for your stretch.",
           "options": [
-            "Sun",
-            "Berry",
-            "Lake",
-            "Fern"
+            {"id": "sun", "label": "Sun", "picture": "e9b74e"},
+            {"id": "berry", "label": "Berry", "picture": "ad4654"},
+            {"id": "lake", "label": "Lake", "picture": "5487a9"},
+            {"id": "fern", "label": "Fern", "picture": "659368"}
           ]
         },
-        {"id": "flag_a", "type": "place", "target": "pin_a", "scope": "shared", "text": "Tie the bunting to post 1 of 4."},
+        {
+          "id": "flag_a",
+          "type": "place",
+          "target": "pin_a",
+          "scope": "shared",
+          "text": "Tie the bunting to post 1 of 4.",
+          "teach": ["Start with the pennant by the fire. A knot at each post will hold it."],
+          "draft": true
+        },
         {"id": "flag_b", "type": "place", "target": "pin_b", "scope": "shared", "text": "Tie the bunting to post 2 of 4."},
         {"id": "flag_c", "type": "place", "target": "pin_c", "scope": "shared", "text": "Tie the bunting to post 3 of 4."},
-        {"id": "flag_d", "type": "place", "target": "pin_d", "scope": "shared", "text": "Tie the bunting to post 4 of 4.", "line": "By the powers vested in me, I hereby declare this bench ...", "draft": true}
-      ],
-      "last": true
+        {"id": "flag_d", "type": "place", "target": "pin_d", "scope": "shared", "text": "Tie the bunting to post 4 of 4."}
+      ]
     }
   ]
 }
