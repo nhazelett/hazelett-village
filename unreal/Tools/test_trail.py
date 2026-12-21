@@ -181,7 +181,7 @@ class Trail:
         for seat in self.children:
             wood = bool(woods & (1 << (seat-1)))
             s = self.wait(seat, lambda x: (x.peers, x.woods, x.view, x.loading, x.ground) ==
-                          (present, woods, int(wood), 0, 1) and bool(x.x > 50000) == wood)
+                          (present, woods, int(wood), 0, 1) and bool(x.x > 163840) == wood)
             if fresh:
                 assert s.cards == 0, s
 
