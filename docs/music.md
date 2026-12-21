@@ -17,6 +17,7 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Moment - Ceremony (Mayor's welcome, homestead) | A Place to Call Your Own | draft | 75f62ae7-1fea-42a5-9eb5-ba6a397bdb26, a587fee0-f895-414d-8a22-b2d1eac6c963 |
 | Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | draft | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
 | Village - Adventure (homestead by day, livelier) | Open Country | PICKED take A (041aaf83), in game | 041aaf83-aac0-4eea-8694-49137d07a03c, 5e1c7b18-84d8-4bdf-8593-b4ed25f58842 |
+| Village - Adventure (building on the homestead) | Timber and Stone | PICKED both takes, in game | 25374400-e5a9-4d6c-a0a1-461e2b5ca057, 4cb85f89-80d8-43f7-b503-2776fe5a3d35 |
 
 Music layers: village day (mostly ambience + occasional soft cues), village night (campfire band, positional, ~150 m), exploring (sparse, swells on discovery), runs (adaptive explore/combat + boss themes), moments (ceremonies, wagon, magic moments, run complete). Same instrument family everywhere; quote "Hearth of Hazelett" melodies.
 
@@ -24,6 +25,6 @@ Suno workspace for all game songs and stems: "It Takes a Village" (Nick, 2026-12
 
 ## Homestead adventure set (Nick, 2026-12-20)
 
-Nick spends most of his time building on the homestead, so four livelier daytime songs come before more Whisperwood music: Open Country (done), Timber and Stone, Over the Next Hill and Barley Wind. They join the valley day rotation with the calm songs. Same instrument family: guitar, fiddle, tin whistle, mandolin, banjo, upright bass, light hand percussion. Instrumental, about 3 minutes, gentle solo-instrument ending so the quiet gap after them feels natural.
+Nick spends most of his time building on the homestead, so four livelier daytime songs come before more Whisperwood music: Open Country (done), Timber and Stone (done, both takes), Over the Next Hill and Barley Wind. They join the valley day rotation with the calm songs. Same instrument family: guitar, fiddle, tin whistle, mandolin, banjo, upright bass, light hand percussion. Instrumental, about 3 minutes, gentle solo-instrument ending so the quiet gap after them feels natural.
 
 The Unreal port has no valley day music yet. When it does, it should play this rotation (shuffled, quiet gaps, fade at dusk) the way `game/world/sky/day_music.gd` does.
