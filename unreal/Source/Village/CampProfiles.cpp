@@ -64,6 +64,23 @@ bool Practice()
 #endif
 }
 
+bool VisitTest()
+{
+#if !UE_BUILD_SHIPPING
+    FString Id;
+    return ACampMode::TestWorld(Id) && FParse::Param(FCommandLine::Get(),TEXT("ProfileProof")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("JoinProof")) &&
+        !FCString::Strifind(FCommandLine::Get(),TEXT("StoryDay="));
+#else
+    return false;
+#endif
+}
+
+int32 LastLesson()
+{
+    return VisitTest()?6:FVillagePlan::Get().TutorialDays;
+}
+
 bool Valid(const FString& Name)
 {
     if (Name.IsEmpty() || Name.Len()>16) return false;
@@ -205,10 +222,16 @@ bool FSave::Inspect(const FString& Name,FString& Message)
     }
     if (!Story.ReadyForCompany())
     {
-        Message=FString::Printf(TEXT("Day %d. Host or visit after day %d of your solo tutorial."),FMath::Max(1,Story.Day),FVillagePlan::Get().TutorialDays);
+        Message=FString::Printf(TEXT("Day %d. Host or visit after day %d of your solo tutorial."),FMath::Max(1,Story.Day),LastLesson());
         return false;
     }
-    Message=TEXT("Tutorial complete. Host your village or visit another player on this PC.");
+    if (!CheckProfile(Players->GetObjectField(Key(1)),Story,1))
+    {
+        Message=TEXT("This character needs attention before a visit. Your saves are safe.");
+        return false;
+    }
+    Message=VisitTest()?TEXT("Visit preview. Use Host here or Join to visit a village on this PC."):
+        TEXT("Tutorial complete. Host your village or visit another player on this PC.");
     return true;
 }
 }

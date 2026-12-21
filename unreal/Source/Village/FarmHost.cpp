@@ -297,10 +297,11 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
     {
         const bool First=Step && Step->Key==TEXT("set_bed");
         if (Action==Garden::Move && (!Bed || Bed->Owner!=Seat)) return;
-        if (Action==Garden::Place && (Id || (!First && (!Open || !P.FirstBed)) || F.LastId>=MAX_int32-1)) return;
+        if (Action==Garden::Place && (Id || (!First && (!Open || (!P.FirstBed && !Story.Finished))) ||
+            F.LastId>=MAX_int32-1)) return;
         // Keep a first bed available for returning and brand new campers.
         int32 Reserve=0;
-        for (const auto& Grower:F.People) if (!Grower.FirstBed) ++Reserve;
+        if (!Story.Finished) for (const auto& Grower:F.People) if (!Grower.FirstBed) ++Reserve;
         if (!First && !Bed && F.Beds.Num()+Reserve>=R.BedLimit)
         {
             Player.ClientNote(TEXT("Pick up an empty bed first."));

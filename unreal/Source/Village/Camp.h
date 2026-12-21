@@ -18,6 +18,7 @@
 #include "Camp.generated.h"
 
 enum class EVisibilityBasedAnimTickOption : uint8;
+namespace CampProfiles { struct FVisit; }
 
 UCLASS()
 class UCampInstance : public UGameInstance
@@ -433,6 +434,7 @@ public:
     static bool TestWorld(FString& Id);
     bool bTitle=false;
     virtual void InitGame(const FString& Map, const FString& Options, FString& Error) override;
+    virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& Id,FString& Error) override;
     virtual FString InitNewPlayer(APlayerController* PC, const FUniqueNetIdRepl& Id,
         const FString& Options, const FString& Portal) override;
     virtual void RestartPlayer(AController* Player) override;
@@ -527,6 +529,9 @@ private:
     TSharedPtr<FJsonObject> Players;
     FString Dir,HomeName;
     bool bHosting=false;
+    TMap<int32,TSharedPtr<CampProfiles::FVisit>> Visits;
+    void VisitEvent(int32 Seat,const FString& Direction,bool Joined=false);
+    void SaveProfiles(const FString& Reason);
     FTimerHandle SaveTimer;
     void AutoSave();
     void Capture(AController* PC, int32 Slot);

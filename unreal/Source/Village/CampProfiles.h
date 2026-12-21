@@ -6,10 +6,15 @@
 namespace CampProfiles
 {
 bool Practice();
+bool VisitTest();
+int32 LastLesson();
 bool Valid(const FString& Name);
 FString Folder(const FString& Name);
 TArray<FString> Names();
 bool Pose(const TSharedPtr<FJsonObject>& Row,FVector& P,double& Yaw,bool& Wood);
+bool Commit(const TSharedPtr<FJsonObject>& Data,const FString& Path,bool Backup);
+int64 Revision(const TSharedPtr<FJsonObject>& Row);
+bool CheckProfile(const TSharedPtr<FJsonObject>& Row,const FFamilyStory& Story,int32 Seat);
 
 struct FSave
 {
@@ -21,5 +26,17 @@ struct FSave
     bool Read(const FString& Path);
     bool Inspect(const FString& Name,FString& Message);
     bool Owner(const FString& Name) const;
+};
+
+// A visiting player has a single writer. Keep their home under the same
+// exclusive lock as solo play until the final return trip is on disk.
+struct FVisit
+{
+    TUniquePtr<FArchive> Lock;
+    FSave Home;
+    FString Path,Name;
+    bool FromHost=false;
+    bool Arrive(const FString& Requested,int32 Seat,const TSharedPtr<FJsonObject>& Players,FFamilyStory& Story);
+    bool Return(int32 Seat,const TSharedPtr<FJsonObject>& Row,const FFamilyStory& Story);
 };
 }

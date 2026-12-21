@@ -93,7 +93,7 @@ def check_wardrobe(save, events, count, backup=False, pairs=None):
     print(f'PASS {count} saved looks and {detail}', flush=True)
 
 
-def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False, pairs=None):
+def run(count, test, reload=False, join=None, outfits=False, rejoin=None, capture=False, pairs=None, preview=False):
     if pairs:
         if not test or pairs not in ('a','b'):
             raise SystemExit('Pair checks require an isolated test.')
@@ -106,6 +106,14 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
     folder = session_folder(ROOT/'Saved/Logs', test, join)
     children = []
     port = 17891 if test else 17791
+    if preview:
+        if shipping or test or count!=2 or join:
+            raise SystemExit('The visit preview needs two Development windows.')
+        port=17967
+        demo=('Willow','River')
+        folder_id='2026122197'
+        ready_profiles=all((ROOT/'Saved/Tests'/folder_id/'Worlds'/('camper-'+name.lower())/'world.json').is_file()
+                           for name in demo)
     try:
         print('Session', folder.name, 'world', test or 'campfire', flush=True)
         for slot in ([join] if join else range(1, count + 1)):
@@ -123,7 +131,11 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                         f'-UserDir={ROOT}', f'-CampSession={folder.name}', f'-CampSeat={slot}']
                 if suffix:
                     args.append(f'-CampReturn={suffix.split("-")[-1]}')
-            if slot == 1:
+            if preview:
+                args += [f'-CampTest={folder_id}','-ProfileProof','-JoinProof','-NoMessaging']
+                if ready_profiles:
+                    args.append('-CampPlayer='+demo[slot-1])
+            if slot == 1 or preview:
                 args.append(f'-port={port}')
             if test:
                 if outfits:
@@ -149,6 +161,8 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             children.append((slot,log,proc))
             if slot == 1:
                 ready = rf'IpNetDriver listening on port {port}\b' if test else 'CAMP_MENU ready'
+                if preview and ready_profiles:
+                    ready=rf'listening on port {port}\b'
                 wait_for(log, proc, ready)
         if test:
             locations = []
@@ -233,6 +247,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('count', type=int, choices=(2,4,8), default=4, nargs='?')
     parser.add_argument('--test', action='store_true')
+    parser.add_argument('--visit-preview', action='store_true', help='Test visits with separate six-day profiles')
     parser.add_argument('--join', type=int, choices=range(2,9))
     parser.add_argument('--outfits', action='store_true')
     parser.add_argument('--pairs', choices=('a','b'), help='Test each fitted set on alternating bodies')
@@ -275,4 +290,4 @@ if __name__ == '__main__':
                 raise RuntimeError('Recovered position mismatch')
             print('PASS backup recovery with original damaged bytes preserved')
     else:
-        run(opts.count,None,join=opts.join,outfits=opts.outfits,pairs=opts.pairs)
+        run(opts.count,None,join=opts.join,outfits=opts.outfits,pairs=opts.pairs,preview=opts.visit_preview)

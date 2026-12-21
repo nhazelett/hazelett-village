@@ -326,10 +326,27 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     }
     else if (Story.Finished)
     {
-        Title=TEXT("Good morning");
-        Info=Story.ReadyForCompany()?TEXT("Host or join a village from the main menu."):
-            Page->Practice?TEXT("Practice complete"):FString::Printf(
-                TEXT("You're free to explore. Play together opens after Day %d."),Plan.TutorialDays);
+        if (Camper.Slot>1 && !Story.Town.Find(Camper.Slot) && !HereInWood)
+        {
+            Title=TEXT("Your homestead stake");
+            Info=TEXT("Choose a place of your own beyond the village.");
+            const auto* Reason=Plan.ClearFor(P,Plan.Spacing*.5,Plan.Spacing*.5);
+            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Step in from the treeline."):
+                Reason?Reason:TEXT("F    Plant here and get a mailbox");
+        }
+        else if (Story.ReadyForCompany() && GetNetMode()!=NM_Standalone)
+        {
+            Title=Camper.Slot==1?TEXT("Your village is open"):TEXT("Visiting the village");
+            Info=Camper.Slot==1?TEXT("Friends can join from the main menu."):
+                TEXT("Your skills, bag and discoveries travel home with you.");
+        }
+        else
+        {
+            Title=TEXT("Good morning");
+            Info=Story.ReadyForCompany()?TEXT("Play together is open. Host or join from the main menu."):
+                Page->Practice?TEXT("Practice complete"):FString::Printf(
+                    TEXT("You're free to explore. Play together opens after Day %d."),Plan.TutorialDays);
+        }
         Ratio=1;
     }
     else if (Story.Phase==FFamilyStory::Sleep)
