@@ -106,9 +106,11 @@ def validate(data, filename, keys, lots=None):
             require(place=={'border':True}, 'ambiguous border')
             continue
         if 'lot' in place:
-            require('at_cm' not in place and place['lot'] in posted, 'invalid lot target '+key)
+            require('at_cm' not in place and 'area' not in place and place['lot'] in posted, 'invalid lot target '+key)
         else:
             require(len(place['at_cm'])==3 and all(isinstance(x,(int,float)) and abs(x)<100000 for x in place['at_cm']), key)
+            if 'area' in place:
+                require(place['area']=='whisperwood' and max(map(abs,place['at_cm']))<6000, 'invalid forest target '+key)
         require(0 < place['radius_cm'] <= 3000, key)
     require(data['bed'] in places, 'no bed')
     missions = data['missions']

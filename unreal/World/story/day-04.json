@@ -13,8 +13,8 @@
     "feathers": {"at_cm": [-201, 1008, 0], "radius_cm": 241},
     "lesson": {"at_cm": [-826, 1696, 0], "radius_cm": 500},
     "waystone": {"border": true},
-    "thornling": {"at_cm": [62526, -223, 0], "radius_cm": 590},
-    "homegate": {"at_cm": [60016, -118, 0], "radius_cm": 295},
+    "thornling": {"area": "whisperwood", "at_cm": [-3010, -223, 0], "radius_cm": 590},
+    "homegate": {"area": "whisperwood", "at_cm": [-5520, -118, 0], "radius_cm": 295},
     "band": {"lot": "band_house", "radius_cm": 439}
   },
   "lots": [{"id": "band_house", "stage": "roofed"}],

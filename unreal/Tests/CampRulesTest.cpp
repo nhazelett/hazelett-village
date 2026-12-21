@@ -5,6 +5,8 @@
 #include "../Source/Village/CampOpeningRules.h"
 #include "../Source/Village/CampSpeech.h"
 #include "../Source/Village/TrailRules.h"
+#include "../Source/Village/ValleySoil.h"
+#include "../Source/Village/ValleyForage.h"
 #include "../Source/Village/BladeRules.h"
 #include <cassert>
 #include <initializer_list>
@@ -110,6 +112,41 @@ int main()
             }
         }
         assert(!Safe(Local(Trail.Landing(true,0),false),false));
+        const auto& A=Vale::Land();
+        assert(Offset*.5>Vale::Extent*100.);
+        assert(!Playable({0,3500,93},false,-11300.,false));
+        assert(Playable({0,3500,93},false,-11300.,true));
+        assert(!Playable({0,3500,-70},false,-11300.,true));
+        assert(!Playable({Offset,0,93},false,-11300.,true));
+        assert(!Playable({8700,0,93},true,-11300.,true));
+        for(int I=0;I<=Vale::Count;++I)for(int J=0;J<=Vale::Count;++J)
+        {
+            Vale::XY P{Vale::Axis(I),Vale::Axis(J)};
+            if(Vale::InsideGlen(P,.01))assert(A.At(I,J).Z==0.f);
+        }
+        for(const auto& Bridge:Vale::Crossings)
+        {
+            const auto P=Bridge.Center;
+            const Point OnDeck{P.X*100,P.Y*100,Vale::FloorHeight(P)*100+92.};
+            assert(Playable(OnDeck,false,-11300.,true));
+            assert(!Playable(OnDeck,false,-11300.,false));
+            assert(!Vale::Arable(P,Vale::Ground(P),.54,.4));
+        }
+        int Plots=0,Finds=0;
+        for(double X=-800;X<=800;X+=25)for(double Y=-800;Y<=800;Y+=25)
+        {
+            const Vale::XY P{X,Y};
+            if(P.Box()<112.)continue;
+            if(Vale::Arable(P,Vale::Ground(P),.54,.65))++Plots;
+        }
+        assert(Plots>900);
+        ValeForage::Visit([&](const ValeForage::Find& Item){
+            assert(std::abs(Vale::Ground(Item.P)-Item.Z)<.006);
+            assert(!Vale::InsideGlen(Item.P));
+            ++Finds;
+        });
+        assert(Finds>=500);
+        std::printf("PASS valley boundary, bridge and garden heights, %d dry plots and %d trail finds\n",Plots,Finds);
         puts("PASS trail ownership guards, 15 distinct landings, area-local save round trip");
         constexpr double West=-10410.;
         constexpr Point Meadow={-10110.,1830.,92.};

@@ -1,12 +1,13 @@
 #pragma once
 #include "CampRules.h"
+#include "ValleyPaths.h"
 
-// Two closed play spaces in the same listen server. The saved position is
+// Two play spaces in the same listen server. The saved position is
 // always local to the named area, in the original game's metres and axes.
 namespace TrailRules
 {
     using CampRules::Point;
-    constexpr double Offset = 65536.;
+    constexpr double Offset = 327680.;
     constexpr double Cover = .26;
     constexpr double Crossing = 1.22;
     constexpr double Reveal = .34;
@@ -17,6 +18,16 @@ namespace TrailRules
     {
         const double Extent=Wood?6000.:2980.;
         return P.X>(Wood?-Extent:West) && P.X<Extent && P.Y>-Extent && P.Y<Extent && P.Z>=88 && P.Z<450;
+    }
+    inline bool Playable(Point P,bool Wood,double West,bool Open)
+    {
+        if(!Open || Wood)return Safe(P,Wood,West);
+        if(!(std::abs(P.X)<100*Vale::Extent && std::abs(P.Y)<100*Vale::Extent))return false;
+        const Vale::XY Here{P.X*.01,P.Y*.01};
+        // The glen remains flat. A swimmer, a hiker and a camper on a
+        // bridge can all save over the same stretch of river bed.
+        const double Above=P.Z-(Vale::InsideGlen(Here)?0.:100.*Vale::Ground(Here));
+        return Above>=82. && Above<4000.;
     }
     struct Route
     {

@@ -1,4 +1,5 @@
 #include "Story.h"
+#include "TrailRules.h"
 #include "CampRules.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
@@ -106,6 +107,13 @@ bool Point(const Json& Row,FStoryPlace& Place)
     else if (!Row->TryGetArrayField(TEXT("at_cm"),Coords) || Coords->Num()!=3 ||
         !(*Coords)[0]->TryGetNumber(Place.Point.X) || !(*Coords)[1]->TryGetNumber(Place.Point.Y) ||
         !(*Coords)[2]->TryGetNumber(Place.Point.Z) || Place.Point.ContainsNaN()) return false;
+    if (Row->HasField(TEXT("area")))
+    {
+        FString Area;
+        if (!Place.Lot.IsEmpty() || !Row->TryGetStringField(TEXT("area"),Area) ||
+            Area!=TEXT("whisperwood") || Place.Point.GetAbsMax()>=6000.) return false;
+        Place.Point.X+=TrailRules::Offset;
+    }
     if (!Row->TryGetNumberField(TEXT("radius_cm"),Radius) || Radius<=0 || Radius>3000) return false;
     Place.Radius=float(Radius);
     return true;

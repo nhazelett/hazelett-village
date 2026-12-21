@@ -78,7 +78,7 @@ def material(name, code, surface=True):
 score()
 # Match the winding trail and two glades in TrailRules.h, in engine centimetres.
 material('M_WhisperFloor', r"""
-float2 q=P.xy-float2(65536,0);
+float2 q=P.xy-float2(327680,0);
 float d=q.x+5200;
 float bend=smoothstep(1250,3000,d)*(-860)+smoothstep(3270,5740,d)*1820-smoothstep(6280,8940,d)*2150;
 float side=abs(q.y-bend);
