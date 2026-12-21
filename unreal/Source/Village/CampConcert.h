@@ -12,6 +12,7 @@ struct FCampTake
     bool Read(const FString& Name);
     double Length() const { return Rate ? double(Frames-1)/Rate : 0.; }
     void Apply(UPoseableMeshComponent& Model, double Seconds) const;
+    static void Stow(UPoseableMeshComponent& Model);
     FTransform At(int32 Joint, double Seconds) const;
     int32 Find(FName Name) const { return Joints.IndexOfByKey(Name); }
     int32 Count() const { return Joints.Num(); }
@@ -34,6 +35,8 @@ struct FCampPerformer
 struct FCampConcert
 {
     FCampPerformer Players[2];
+    FCampTake Seated[2];
+    void Listen(int32 Index,double Time);
     void Begin(ACampState& Owner);
     void Update(ACampState& Owner, float Dt,double Scene=-1);
     void ReturnToFire();

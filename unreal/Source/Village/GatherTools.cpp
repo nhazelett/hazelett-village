@@ -28,7 +28,11 @@ void ACamper::Swing_Implementation(FVector Target,bool Tree,float Scale,float He
     {
         auto Poses=MakeShared<FCampTake>();
         const FString Name=FString(Tree?TEXT("Chop"):TEXT("Mine"))+FString::FromInt(BodyId);
-        if (Poses->Read(Name) && FMath::Abs((Count*Frames-1)/Rate - Poses->Length())<.0001)
+        auto Load=[&](const FString& Key)
+        {
+            return Poses->Read(Key) && FMath::Abs((Count*Frames-1)/Rate-Poses->Length())<.0001;
+        };
+        if (Load(TEXT("Power")+Name) || Load(Name))
         {
             WorkPose=MoveTemp(Poses);
             StrokeBank=Bank;

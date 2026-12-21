@@ -54,10 +54,11 @@ private:
     TArray<UStaticMeshComponent*> Set;
     TArray<UPointLightComponent*> Lights;
     UPointLightComponent *Key=nullptr,*Glow=nullptr;
-    UStaticMeshComponent *Harness=nullptr,*Bunting=nullptr,*Pen=nullptr,*Book=nullptr;
+    UStaticMeshComponent *Harness=nullptr,*Pen=nullptr,*Book=nullptr;
     UStaticMeshComponent *OpenCart=nullptr,*DayHarness=nullptr;
     UAudioComponent* Road=nullptr;
-    void Frame(APlayerController& PC,double At);
+    void Frame(const ACampState& State,APlayerController& PC,double At);
+    bool HasSubjects(bool Campaign) const;
     void Sound(ACampState& State,double At);
     void Props(bool Visible);
     float Dialogue(ACampState& State,double At);

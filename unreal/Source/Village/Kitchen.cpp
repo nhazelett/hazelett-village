@@ -25,7 +25,7 @@ bool FKitchenRules::Load()
         RollSeconds<1 || RollSeconds>60 || Basket.IsEmpty() || Berries.Num()!=3 || Recipes.IsEmpty() ||
         Recipes.Num()>64 || !Draft || Apologies.IsEmpty() || Buyers.IsEmpty() || Comment.IsEmpty() ||
         Mystery.IsEmpty() || !FVillagePlan::Get().Inside(CartPark.At()) ||
-        Drums.At().Size2D()>FVillagePlan::Get().KeepClear) return false;
+        SupperTable.At().Size2D()>FVillagePlan::Get().KeepClear) return false;
     TSet<FString> Ids={Cooking::First(),Cooking::Unknown()},Fruit,Titles={Mystery};
     Food.Add(TEXT("Wild berries"));
     for (const auto& Crop:FFarmRules::Get().Crops) Food.Add(Crop.Name);

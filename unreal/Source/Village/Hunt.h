@@ -159,6 +159,13 @@ struct FHunt
 
 struct FHuntScene
 {
+    struct FAnimalView
+    {
+        FCampPerformer Model;
+        FCampTake Run;
+        bool Tried=false;
+    };
+    TMap<FString,FAnimalView> Herd;
     FCampPerformer Wren;
     FCampTake Rest,March[2];
     bool OnRoad=false;

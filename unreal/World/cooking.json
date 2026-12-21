@@ -2,7 +2,7 @@
   "format": 1,
   "simmer": 3, "bake": 4, "minutes": 20, "refill": 0.25, "mysteryRefill": 0.1,
   "saleSeconds": 48, "shelfSize": 8, "regrow": 45, "rollSeconds": 13,
-  "cartPark": {"x":-7970,"y":-1450}, "drums": {"x":147,"y":-272},
+  "cartPark": {"x":-7970,"y":-1450}, "supperTable": {"x":147,"y":-272},
   "buyers": ["Tobin", "Hazel", "Mayor Hale", "Clem", "Bramble", "Wren"],
   "basket": ["Potato", "Leek", "Carrot"],
   "draft": true,

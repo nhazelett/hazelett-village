@@ -17,7 +17,7 @@ PAGE=json.loads((WORLD/'story/day-06.json').read_bytes())
 MUD,POT,OVEN,BLANKET=[PAGE['targets'][k]['at_cm'][:2] for k in ('mud','pot','stove','blanket')]
 DOOR=door('kitchen')
 SPOTS=[(MUD[0]+x,MUD[1]+y,180) for x in (225,97) for y in (49,-65,169,-182)]
-Kitchen=namedtuple('Kitchen','checksum book shelf sold pot maximum energy fed ready action option food journal row playing lights')
+Kitchen=namedtuple('Kitchen','checksum book shelf sold pot maximum energy fed ready action option food journal row supper lights')
 SHARE,TASTE,PICK,BAKE,ADD,UNDO,SIMMER,EAT=range(1,9)
 
 
