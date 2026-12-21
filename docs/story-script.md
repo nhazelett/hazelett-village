@@ -118,7 +118,7 @@ Nine chapters, nine days. People find the fire and decide to stay. Ends with the
 
 - Morning: follow the smell to a cart-kitchen stuck in the mud and a huge, horned, gentle giant apologizing to it. Everyone pushes.
 - Missions: her food stand goes up as the first shop on the street, Hazel's vegetables go in the pot, and the first pie goes on the shelf with its maker's name on it.
-- Night: Mags feeds the whole village stew and keeps time on her pots. Four in the band. Meals now give the Well Fed glow, which matters in the Whisperwood tomorrow.
+- Night: Mags feeds the whole village stew while the trio plays. She plays no instrument (Nick, Dec 21). Meals now give the Well Fed glow, which matters in the Whisperwood tomorrow.
 - Hint: the Mayor, counting on his fingers: "One tent, one cart, one forge floor and one roof. I am writing to a friend."
 
 **Chapter 7: Forever homes** (Ezgi, and Tully slips in)
@@ -300,7 +300,7 @@ Rules for every mission:
 | 6.1 | Mags | Out of the mud | Everyone pushes the cart. More hands, faster. One player can still do it. | Mags arrives |
 | 6.2 | Mags | A proper stand | Bring 30 wood. Mags and Bramble raise it. | First shop on the street |
 | 6.3 | Mags | Into the pot | Bring 5 of Hazel's vegetables | Cooking |
-| 6.4 | Mags | The first pie | Bake a pie at her stove. It goes on the shelf with your name. | Living shops. Well Fed. Four in the band. |
+| 6.4 | Mags | The first pie | Bake a pie at her stove. It goes on the shelf with your name. | Living shops. Well Fed. Mags serves while the trio plays. |
 | 7.1 | Ezgi | Something to step on | Lay six path pieces from the road to her wagon | Ezgi arrives. Paths. |
 | 7.2 | Ezgi | Hazel's forever home | Pick one of three homes with Hazel. Each player brings one housewarming gift, anything at all. | First villager home. Tent comes down. |
 | 7.3 | Ezgi | Three more front doors | Pick a home each for Mags, Tobin and Wren | One new house each morning for three days |

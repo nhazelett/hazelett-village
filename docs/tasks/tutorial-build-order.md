@@ -141,6 +141,15 @@ Read [docs/farming.md](../farming.md) first (Nick decided it on Dec 20). T8 buil
 **Done when:** day 6 bot run passes at 1, 4 and 8. Eating the same dish twice gives stamina once. The discovery list survives a reload.
 **Try this, Nick:** put three different things in the pot and see what Mags calls it.
 
+### FX1 and S1. Fixes and the story pass (after T9, before H1)
+
+Nick played days 1 to 6 on Dec 21. Do these two before H1, in order:
+
+1. **[FX1](playtest-fixes-2026-12-21.md):** the bugs and character notes from his playtest.
+2. **[S1](story-pass.md):** a giver and a reason for every mission, the close-up when you talk to someone, choice pop-ups, job cards at the end of each lesson, villager buildings that are picked instead of built, leather cards and fewer signs. It reworks days 1 to 6.
+
+The S1 rules apply to every job after it, H1 and T10 to T14 included.
+
 ### H1. Decorating your home (after T9, before T10)
 
 Read [docs/home-decor.md](../home-decor.md). Build the first slice of it.
@@ -159,7 +168,7 @@ Read [docs/home-decor.md](../home-decor.md). Build the first slice of it.
 
 ### T10 to T14. Days 7 to 11
 
-Written in full when T9 merges, because each depends on how the earlier ones turned out.
+Written in full when T9 merges, because each depends on how the earlier ones turned out. They follow the [S1 rules](story-pass.md): every mission briefed by its giver with a reason, a job card at the end of each lesson, and villager homes picked, not built.
 
 - **T10 Day 7:** paths with a walking boost, Ezgi's three-choice homes, housewarming gifts on display.
 - **T11 Day 8:** Keen at the grindstone, the Old Stump as the first boss, +5 health for good, etched sword lines.
