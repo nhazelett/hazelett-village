@@ -238,6 +238,9 @@ void ACamper::TrailProof(float Dt)
                     State->Opening.At(State->StageTime()),Flags.IsEmpty()?TEXT("-"):*Flags,*Homes);
             }
             if (Op==TEXT("pet")) ServerPet();
+            if (Op==TEXT("closeview"))
+                UE_LOG(LogTemp,Display,TEXT("CLOSE_SAMPLE %d %d %d %d %d"),Slot,TrailCommand,
+                    State->Story.Forge.Petter,int(bStoryShot),ShotHidden.Num());
             if (Op==TEXT("forge"))
             {
                 const auto& Forge=State->Story.Forge;

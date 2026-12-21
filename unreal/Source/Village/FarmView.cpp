@@ -147,7 +147,7 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
     }
     else if (Lunch)
     {
-        At=Crow+FVector(-52,0,0);
+        At=Crow+FVector(-81,-14,0);
         Face=0.;
         Jaw=1.;
         Lean=-23;
@@ -206,7 +206,8 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
     if (Lunch)
     {
         const double U=FMath::SmoothStep(0.,R.ChewSeconds*.41,Now-F.Nibble);
-        const auto P=FMath::Lerp(Crow+FVector(0,0,150),Mouth,U);
+        // Lift clear of the straw head and sleeve before the hat falls.
+        const auto P=FMath::Lerp(Crow+FVector(0,0,150),Mouth,U)+FVector(-37,-12,31)*FMath::Sin(UE_PI*U);
         const auto Size=1.-.94*FMath::SmoothStep(.45*R.ChewSeconds,double(R.ChewSeconds),Now-F.Nibble);
         const auto Turn=FRotator(6*U,90+18*U,72*U);
         // Take a bite out of the brim. Keep its edge at the mouth as the crown shrinks.
@@ -434,25 +435,24 @@ void FGardenScene::Show(ACampState& State)
 void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
 {
     auto* PC=Cast<APlayerController>(GetController());
-    if (PC && !GardenHidden.IsEmpty())
+    if (PC && !ShotHidden.IsEmpty())
     {
-        for (auto Player:GardenHidden) if (Player.IsValid()) PC->HiddenActors.Remove(Player.Get());
-        GardenHidden.Reset();
+        for (auto Player:ShotHidden) if (Player.IsValid()) PC->HiddenActors.Remove(Player.Get());
+        ShotHidden.Reset();
     }
-    bGardenShot=false;
+    bStoryShot=false;
+    ShotCaption.Reset();
     Super::CalcCamera(DeltaSeconds,Out);
     const auto* State=GetWorld()->GetGameState<ACampState>();
-    if (!PC || !State || !State->Story.HasFarm() || State->Story.Day!=5 || bInWood || InOpening() || !IsLocallyControlled()) return;
+    if (!PC || !State || bInWood || InOpening() || !IsLocallyControlled()) return;
     const auto& S=State->Story;
-    const auto& F=S.Farm;
-    const auto& R=FFarmRules::Get();
     const double Now=State->StageTime();
     auto Shot=[&](double Start,double Length,FVector Eye,FVector Target,float Lens)
     {
-        if (Start<0 || Now<Start || Now-Start>=Length || Start<=GardenCut) return;
+        if (Start<0 || Now<Start || Now-Start>=Length || Start<=StoryCut) return;
         if (GetVelocity().Size2D()>24 || FitView || bJournal || bFence || HasBowOut())
         {
-            GardenCut=Start;
+            StoryCut=Start;
             return;
         }
         // Hide only on this camera. Other campers can still move, and
@@ -461,13 +461,26 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
         {
             if (PC->HiddenActors.Contains(*It)) continue;
             PC->HiddenActors.Add(*It);
-            GardenHidden.Add(*It);
+            ShotHidden.Add(*It);
         }
-        bGardenShot=true;
+        bStoryShot=true;
         Out.Location=Eye;
         Out.Rotation=(Target-Eye).Rotation();
         Out.FOV=Lens;
     };
+    // Only the player who stroked Soot gets the reaction shot. Cancel
+    // it on movement and never pull another player away from their work.
+    if (Slot && S.Forge.Petter==Slot && S.Forge.Purr>=0 && Now-S.Forge.Purr<2. && S.CanPetSoot(GetActorLocation()))
+    {
+        const auto At=S.Soot();
+        const auto Aim=FRotator(0,S.Sites.Find(TEXT("forge"))->Plot().Facing,0);
+        Shot(S.Forge.Purr,2.,At+Aim.RotateVector({114,-34,91}),At+FVector(0,0,62),52.f);
+        if (bStoryShot) ShotCaption=TEXT("Tobin     ")+FForgeRules::Get().Pet;
+        return;
+    }
+    if (S.Day!=5 || !S.HasFarm()) return;
+    const auto& F=S.Farm;
+    const auto& R=FFarmRules::Get();
     if (S.Phase==FFamilyStory::Morning && !S.Finished)
     {
         const double Age=Now-F.Arrived;
@@ -475,6 +488,7 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
         const double U=FMath::SmoothStep(.90*R.ScoutSeconds,1.29*R.ScoutSeconds,Age);
         Shot(F.Arrived,S.Page()->Fade,At+FVector(-124-8*U,-177-117*U,71+46*U),
             At+FVector(-6+44*U,22*U,49+38*U),56.f);
+        if (bStoryShot) ShotCaption=TEXT("Hazel     ")+S.Page()->Entrance;
     }
     else if (S.Phase==FFamilyStory::Night)
     {
@@ -494,7 +508,8 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
         if (S.Done(TEXT("dress_crow")) && !S.Done(TEXT("mend_hat")))
         {
             const double U=FMath::SmoothStep(.1,1.65,Now-F.Nibble);
-            Shot(F.Nibble,R.ChewSeconds,Crow+FVector(-127,-211,144-42*U),Crow+FVector(-19,0,122-34*U),61.f);
+            Shot(F.Nibble,R.ChewSeconds,Crow+FVector(-149,-240,151-42*U),Crow+FVector(-34,0,128-38*U),62.f);
+            if (bStoryShot) ShotCaption=TEXT("Hazel     ")+FStoryBook::Get().Task(TEXT("dress_crow"))->Line;
         }
         else if (F.Winner && F.Reveal>=0)
         {

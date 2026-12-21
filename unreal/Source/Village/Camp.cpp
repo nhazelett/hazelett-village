@@ -455,9 +455,17 @@ void ACampHUD::DrawHUD()
         else DrawSkills(*Viewer);
         return;
     }
-    if (Viewer->bGardenShot && Stage && Stage->Story.HasFarm())
+    if (Viewer->bStoryShot && Stage)
     {
-        DrawFarm(*Stage,*Viewer);
+        const auto& Caption=Viewer->ShotCaption;
+        if (!Caption.IsEmpty())
+        {
+            const float W=Canvas->SizeX,H=Canvas->SizeY,Z=FMath::Min(W/944.f,H/590.f);
+            float Width,Height;
+            GetTextSize(Caption,Width,Height,GEngine->GetSmallFont(),1.27f*Z);
+            DrawRect({.012f,.037f,.041f,.94f},(W-Width)*.5f-20*Z,H-64*Z,Width+40*Z,Height+19*Z);
+            DrawText(Caption,{1,.94f,.8f},(W-Width)*.5f,H-55*Z,GEngine->GetSmallFont(),1.27f*Z);
+        }
         return;
     }
     int Count=0,Together=0;

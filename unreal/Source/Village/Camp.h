@@ -139,9 +139,10 @@ class ACamper : public ACharacter
 public:
     ACamper();
     virtual void CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out) override;
-    double GardenCut=-1;
-    bool bGardenShot=false;
-    TArray<TWeakObjectPtr<AActor>> GardenHidden;
+    double StoryCut=-1;
+    bool bStoryShot=false;
+    FString ShotCaption;
+    TArray<TWeakObjectPtr<AActor>> ShotHidden;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void BeginPlay() override;

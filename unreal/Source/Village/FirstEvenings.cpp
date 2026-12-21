@@ -3,6 +3,7 @@
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 
 namespace
@@ -125,7 +126,7 @@ void FVillageScene::Show(ACampState& State)
                 CartPose.SetTranslation(Plan.Wagon);
             }
             if (Model(TEXT("OpenWagon"))) Cart=Piece(State,TEXT("OpenWagon"),CartPose);
-            if (Cart.IsValid()) Parts.Add(Cart);
+            if (Cart.IsValid()) Parts.Add(Cart.Get());
             if (Ox.Body)
             {
                 OxPose.SetScale3D(FVector(1.91/1.63));
@@ -141,10 +142,22 @@ void FVillageScene::Show(ACampState& State)
             {
                 // The Mayor's letter and the garden records use the same board.
                 const auto Board=Plan.Board;
+                const auto Facing=(Plan.Pile-Board).Rotation().Yaw;
+                const FTransform Pose(FRotator(0,Facing-90.,0),Board,FVector(1.13));
+                if (Night || Story.Phase==FFamilyStory::Dusk)
+                {
+                    auto* Light=NewObject<UPointLightComponent>(&State);
+                    Light->SetWorldLocation(Pose.TransformPosition({0,58,129}));
+                    Light->SetCastShadows(false);
+                    Light->SetAttenuationRadius(178);
+                    Light->SetLightColor(FLinearColor(1.f,.61f,.31f));
+                    Light->SetIntensity(435);
+                    Light->RegisterComponent();
+                    Parts.Add(Light);
+                }
                 if (Model(TEXT("PostedNotes")))
                 {
-                    const auto Facing=(Plan.Pile-Board).Rotation().Yaw;
-                    Parts.Add(Piece(State,TEXT("PostedNotes"),FTransform(FRotator(0,Facing-90.,0),Board)));
+                    Parts.Add(Piece(State,TEXT("PostedNotes"),Pose));
                 }
                 else
                 {

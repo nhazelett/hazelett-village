@@ -40,7 +40,9 @@ def read_board(g):
     assert farm(g,seat).action!=READ
     g.do(seat,f'look -10 {yaw}')
     assert farm(g,seat).action==READ
-    if seat==1: snap(g,yaw,-9)
+    if seat==1 and g.render:
+        snap(g,yaw+28,-9)
+        g.do(seat,f'look -10 {yaw}')
     step(g,seat,'use')
     board(g,seat,True)
     if seat!=1: board(g,1,False)

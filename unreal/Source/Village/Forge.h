@@ -56,6 +56,7 @@ struct FForgeState
     GENERATED_BODY()
     UPROPERTY() TArray<FSmithBag> Bags;
     UPROPERTY() double Purr=-1;
+    UPROPERTY(Transient) int32 Petter=0;
     UPROPERTY() double Ring=-1;
     FSmithBag& Open(int32 Seat);
     const FSmithBag& Bag(int32 Seat) const;

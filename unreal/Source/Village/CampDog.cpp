@@ -153,6 +153,7 @@ void ACampMode::Pet(ACamper* Pawn)
         if (ReadyAt.FindRef(Pawn->Slot)>Clock()) return;
         ReadyAt.Add(Pawn->Slot,Clock()+1.);
         Story.Forge.Purr=Now;
+        Story.Forge.Petter=Pawn->Slot;
         TownEvent(TEXT("soot_petted"),Pawn->Slot,Story.Soot());
         Pawn->ClientNote(TEXT("Tobin    ")+FForgeRules::Get().Pet);
         StorySync(TEXT("soot"));

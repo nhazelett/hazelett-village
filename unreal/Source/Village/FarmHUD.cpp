@@ -175,23 +175,6 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float Z=FMath::Min(W/944.f,H/590.f);
     const float X=W*.5f-448*Z,Y=H*.5f-272*Z;
-    if (Camper.bGardenShot && !Camper.bJournal)
-    {
-        // These are interruptible camera cues. Keep the live image clear
-        // and leave the normal instructions up as soon as you move.
-        FString Line;
-        if (S.Phase==FFamilyStory::Morning) Line=S.Page()->Entrance;
-        else if (!S.Done(TEXT("mend_hat"))) Line=FStoryBook::Get().Task(TEXT("dress_crow"))->Line;
-        if (!Line.IsEmpty())
-        {
-            const FString Caption=TEXT("Hazel     ")+Line;
-            float Width,Height;
-            GetTextSize(Caption,Width,Height,GEngine->GetSmallFont(),1.27f*Z);
-            DrawRect(Ink,(W-Width)*.5f-20*Z,H-64*Z,Width+40*Z,Height+19*Z);
-            DrawText(Caption,Cream,(W-Width)*.5f,H-55*Z,GEngine->GetSmallFont(),1.27f*Z);
-        }
-        return;
-    }
     if (Camper.bJournal)
     {
         DrawRect(FLinearColor(0,0,0,.56f),0,0,W,H);

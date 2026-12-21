@@ -40,7 +40,7 @@ struct FVillageScene
     FCampPerformer Mayor, Ox;
     FCampTake Hammer, Rest, Stage;
     float LastYaw=0;
-    TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
+    TArray<TWeakObjectPtr<class USceneComponent>> Parts;
     TWeakObjectPtr<class UStaticMeshComponent> Beam, Wall, Handle, Head, Cart;
     bool Tried=false;
     FVector LastAt=FVector::ZeroVector;
