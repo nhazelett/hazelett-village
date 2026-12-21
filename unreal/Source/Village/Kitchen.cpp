@@ -166,7 +166,9 @@ bool FVillageKitchen::Read(const TSharedPtr<FJsonObject>& Row,const FFamilyStory
         else
         {
             const auto* Def=R.Match(E.Ingredients);
-            if (E.Ingredients.Num()>3 || E.Finders.Num()!=1 ||
+            TSet<FString> Names;
+            for (const auto& Finder:E.Finders) Names.Add(Finder.ToLower());
+            if (E.Ingredients.Num()>3 || Names.Num()!=E.Finders.Num() ||
                 (Def?Def->Id!=E.Id || Def->Name!=E.Title:E.Id!=Cooking::Unknown() || E.Title!=R.Mystery)) return false;
         }
         Known.Add(E.Id);

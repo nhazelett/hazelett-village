@@ -59,6 +59,8 @@ struct FVillageSkills
     UPROPERTY() TArray<FString> Pending;
     UPROPERTY() int64 Trees=0;
     UPROPERTY() int64 Rocks=0;
+    // The family board records work in this village only.
+    int64 LocalTrees=0, LocalRocks=0;
     double WoodCarry=0, StoneCarry=0;
     FString Gate(const FString& Key) const;
     int32 Yield(bool Tree,int32 Base);

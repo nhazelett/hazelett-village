@@ -106,6 +106,9 @@ def prepare(folder, homecoming=None):
     for day in sorted((tools.parent/'World/story').glob('day-*.json')):
         shutil.copyfile(day, world/'story'/day.name)
     if development:
+        (folder/'Try-Visits.cmd').write_text(
+            '@echo off\ncd /d "%~dp0"\npython -B "%~dp0Village\\Tools\\play.py" 2 --visit-preview\n'
+            'if errorlevel 1 pause\n', encoding='ascii')
         (folder/'Try-Story.cmd').write_text(
             '@echo off\ncd /d "%~dp0"\nstart "" "Village\\Binaries\\Win64\\Village.exe" '
             '"/Engine/Maps/Entry?Slot=1" -game -NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 '

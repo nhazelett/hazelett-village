@@ -20,6 +20,8 @@ from test_welcome import go, WORLD
 
 
 class Profile(Battle):
+    visits=False
+
     def __init__(self, name, render=0):
         super().__init__(1,render,story=False)
         self.select(name)
@@ -31,7 +33,8 @@ class Profile(Battle):
 
     def destination(self,seat):
         assert seat==1
-        return [f'/Engine/Maps/Entry?Slot=1?Camper={self.name}','-ProfileProof'],False
+        flags=['-JoinProof'] if self.visits else []
+        return [f'/Engine/Maps/Entry?Slot=1?Camper={self.name}','-ProfileProof',*flags],False
 
 
 def rest(g,day):
@@ -100,18 +103,23 @@ def verify(g):
     assert timeline==[(v,m) for m in ids for v in
                       ('conversation_started','briefing_heard','mission_started','mission_done')]
     assert [e['target'] for e in g.actors('job_card_seen')]==cards
-    assert not g.actors('tutorial_completed') and not page(g).ready
+    assert len(g.actors('tutorial_completed'))==int(g.visits)
+    assert page(g).ready==int(g.visits)
     for p in g.logs:
         standalone(p.read_text(errors='replace'))
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
     book(g,len(cards))
     visit(g)
     print('PASS',len(missions),'briefings and missions in order,',len(cards),'cards exactly once and reread after restart')
-    print('PASS no listener, no early co-op unlock, one unchanged player identity through all six solo days')
+    if g.visits:
+        print('PASS isolated preview unlocked after the final sleep and stayed unlocked on restart')
+    else:
+        print('PASS no listener, no early co-op unlock, one unchanged player identity through all six solo days')
 
 
-def run(name,render):
+def run(name,render,visits=False):
     g=Profile(name,render)
+    g.visits=visits
     try:
         welcome.check(1,render,False,g)
         g.start()
@@ -131,6 +139,7 @@ def run(name,render):
         cook.soup(g)
         cook.discoveries(g)
         cook.pies(g)
+        assert not page(g).ready and not g.actors('tutorial_completed')
         rest(g,6)
         g.stop()
         g.start()
@@ -152,13 +161,15 @@ def run(name,render):
     finally:
         g.stop()
     g.check_logs()
+    return g.save
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('name',nargs='?',default='Willow')
     parser.add_argument('--render',type=int,choices=(0,1),default=0)
+    parser.add_argument('--visits',action='store_true',help='Use the isolated end-of-lessons test switch')
     args=parser.parse_args()
     start=time.monotonic()
-    run(args.name,args.render)
+    run(args.name,args.render,args.visits)
     print('PASS including 6 chapters and all cold launches,',round((time.monotonic()-start)/60,1),'minutes')

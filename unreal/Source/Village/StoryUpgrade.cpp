@@ -49,7 +49,13 @@ void Archive(FStoryMark& Mark,const FStoryTask& Step)
         for (int32 Seat=1;Seat<=8;++Seat)
             if (Mark.Roster & CampRules::Roster::Bit(Seat)) Mark.Briefing[Seat-1]=Step.Brief.Num()+1;
     }
-    if (Step.LastStep && Mark.Closed) Mark.Ending.Init(0,8);
+    if (Step.LastStep && Mark.Closed)
+    {
+        Mark.Ending.Init(0,8);
+        for (int32 Seat=1;Seat<=8;++Seat)
+            if (Mark.Roster & CampRules::Roster::Bit(Seat))
+                Mark.Ending[Seat-1]=Step.DoneLines.Num()+1+int32(Step.Card.Exists());
+    }
 }
 
 void OldChoice(FStoryMark& Mark,int32 Style)

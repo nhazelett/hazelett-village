@@ -192,7 +192,8 @@ void ACampMode::CountHarvest(ACamper& Worker,bool Tree)
 {
     auto& Counter=Tree?Trade.Trees:Trade.Rocks;
     const int64 Personal=Tree?++Worker.Skills.Trees:++Worker.Skills.Rocks;
-    const bool Best=Counter.Add(Worker.Slot,Personal);
+    const int64 Here=Tree?++Worker.Skills.LocalTrees:++Worker.Skills.LocalRocks;
+    const bool Best=Counter.Add(Worker.Slot,Here);
     if (auto* State=GetGameState<ACampState>())
     {
         State->Trade.Trees=Trade.Trees;

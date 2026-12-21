@@ -40,6 +40,14 @@ FString Encode(const Object& Doc)
     return FJsonSerializer::Serialize(Doc.ToSharedRef(), Writer) ? Text : FString();
 }
 }
+bool CampProfiles::Commit(const Object& Data,const FString& Path,bool Backup)
+{
+    auto& FS=IFileManager::Get();
+    const FString Temp=Path+TEXT(".tmp"), Text=Encode(Data);
+    return !Text.IsEmpty() && FFileHelper::SaveStringToFile(Text,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+        && (!Backup || FS.Copy(*(Path+TEXT(".bak")),*Path)==COPY_OK) && ReplaceWorld(FS,Temp,Path);
+}
+
 bool ACampMode::TestWorld(FString& Id)
 {
     if (!FParse::Value(FCommandLine::Get(),TEXT("CampTest="),Id) || Id.IsEmpty() || Id.Len()>16)
@@ -144,12 +152,18 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     if (bPrimaryValid || (!bNewerSave && Load(File+TEXT(".bak"))))
     {
         // Recheck the copy actually opened under the world lock.
-        if (bHosting && !Story.ReadyForCompany())
+        if (bHosting && (!Story.ReadyForCompany() || !Players->HasField(Key(1)) ||
+            !CampProfiles::CheckProfile(Players->GetObjectField(Key(1)),Story,1)))
         {
             bTitle=true;
             WorldLock.Reset();
             GetGameInstance<UCampInstance>()->Message=TEXT("Finish the tutorial before hosting.");
             return;
+        }
+        if (!HomeName.IsEmpty() && Players->HasField(Key(1)))
+        {
+            const auto Saved=Players->GetObjectField(Key(1))->GetStringField(TEXT("name"));
+            if (CampProfiles::Valid(Saved)) HomeName=Saved;
         }
         if (!HomeName.IsEmpty() && Story.Day==0) Story.Day=1;
         if (!bPrimaryValid && FS.FileExists(*File))
@@ -193,6 +207,17 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     StartStory();
     GetWorld()->SpawnActor<APlayerStart>(FVector(0,425,93),FRotator::ZeroRotator);
 }
+void ACampMode::PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& Id,FString& Error)
+{
+    Super::PreLogin(Options,Address,Id,Error);
+    // This milestone shares profiles on this PC. Remote machines cannot
+    // select a local family member's character through a network URL.
+    if (Error.IsEmpty() && !HomeName.IsEmpty() &&
+        (!bHosting || !bReady || !Story.ReadyForCompany() ||
+         (Address!=TEXT("127.0.0.1") && Address!=TEXT("::1") && !Address.StartsWith(TEXT("127.0.0.1:")))))
+        Error=TEXT("This village is not accepting visits.");
+}
+
 FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal)
 {
     const bool Local=PC->IsLocalPlayerController();
@@ -207,8 +232,14 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
         if (!CampRules::ValidSlot(Slot)) return TEXT("Invalid local slot");
     }
     FString Name=UGameplayStatics::ParseOption(Options,TEXT("Camper"));
-    if (!HomeName.IsEmpty() && !Local) return TEXT("Finish your own tutorial before visiting.");
-    if (!HomeName.IsEmpty())
+    const bool Visitor=!HomeName.IsEmpty() && !Local;
+    if (Visitor)
+    {
+        if (!bHosting || !Story.ReadyForCompany() || UGameplayStatics::HasOption(Options,TEXT("Slot")) ||
+            !CampProfiles::Valid(Name) || HomeName.Equals(Name,ESearchCase::IgnoreCase))
+            return TEXT("Choose a different player who has finished the tutorial.");
+    }
+    else if (!HomeName.IsEmpty())
     {
         Name=HomeName;
         Slot=1;
@@ -234,10 +265,25 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
                 }
             }
     }
+    // Empty seats may still own a home, growing crops or a pie on the shelf.
+    if (Visitor && !Slot)
+    {
+        for (int32 S=2;S<=CampRules::Capacity;++S)
+            if (!Players->HasField(Key(S)) && !Slots.FindKey(S)) { Slot=S; break; }
+        if (!Slot) return TEXT("This village already has eight residents.");
+    }
     Slot=CampRules::Allocate(Slot,[this](int32 S){return Slots.FindKey(S)!=nullptr;});
     if (!Slot) return TEXT("Local slot unavailable");
     FString Error=Super::InitNewPlayer(PC,Id,Options,Portal);
     if (!Error.IsEmpty()) return Error;
+    if (Visitor)
+    {
+        auto Visit=MakeShared<CampProfiles::FVisit>();
+        if (!Visit->Arrive(Name,Slot,Players,Story))
+            return TEXT("Finish your own tutorial and close your village before visiting.");
+        Name=Visit->Name;
+        Visits.Add(Slot,MoveTemp(Visit));
+    }
     Slots.Add(PC,Slot);
     FString Label=FString::Printf(TEXT("Player %d"),Slot);
     const Object* Old=nullptr;
@@ -333,6 +379,11 @@ void ACampMode::RestartPlayer(AController* PC)
         Capture(PC,Slot);
         StorySeats();
         Event(TEXT("player_joined"),Slot);
+        if (const auto* Visiting=Visits.Find(Slot))
+        {
+            VisitEvent(Slot,(*Visiting)->FromHost?TEXT("host"):TEXT("home"),true);
+            if (!Story.Town.Find(Slot)) Pawn->ClientNote(TEXT("You've got a homestead stake. Press F on open ground to plant it."));
+        }
         Save(TEXT("join"));
     }
 }
@@ -468,16 +519,21 @@ void ACampMode::Save(const FString& Reason)
     Root->SetObjectField(TEXT("trade"),Trade.Snapshot());
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
-    const FString Path=Dir/TEXT("world.json"), Temp=Path+TEXT(".tmp"), Data=Encode(Root);
-    auto& FS=IFileManager::Get();
-    if (Data.IsEmpty() || !FFileHelper::SaveStringToFile(Data,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        || (bPrimaryValid && FS.Copy(*(Path+TEXT(".bak")),*Path)!=COPY_OK) || !ReplaceWorld(FS,Temp,Path))
+    if (!HomeName.IsEmpty())
+        for (int32 Seat=1;Seat<=CampRules::Capacity;++Seat)
+        {
+            const Object* Row=nullptr;
+            if ((Seat==1 || Visits.Contains(Seat)) && Players->TryGetObjectField(Key(Seat),Row))
+                (*Row)->SetNumberField(TEXT("profile_revision"),double(CampProfiles::Revision(*Row)+1));
+        }
+    if (!CampProfiles::Commit(Root,Dir/TEXT("world.json"),bPrimaryValid))
     {
         CAMP_LOG(Error,TEXT("Camp save failed, check disk space and write access"));
         return;
     }
     bPrimaryValid=true;
     Event(TEXT("world_saved"),0,Reason);
+    SaveProfiles(Reason);
 }
 void ACampMode::StartPlay()
 {
@@ -524,6 +580,7 @@ void ACampMode::Logout(AController* PC)
         StorySeats();
         Event(TEXT("player_left"),Slot);
         Save(TEXT("leave"));
+        Visits.Remove(Slot);
     }
     Super::Logout(PC);
 }
@@ -531,6 +588,7 @@ void ACampMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     Save(TEXT("shutdown"));
     bReady=false;
+    Visits.Reset();
     WorldLock.Reset();
     Super::EndPlay(Reason);
 }

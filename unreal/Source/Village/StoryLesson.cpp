@@ -1,13 +1,15 @@
 #include "Camp.h"
+#include "CampProfiles.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 bool FFamilyStory::ReadyForCompany() const
 {
-    if (!Campaign() || !Finished || Phase!=Morning || Steps.IsEmpty() || Day<FVillagePlan::Get().TutorialDays) return false;
+    const int32 Last=CampProfiles::LastLesson();
+    if (!Campaign() || !Finished || Phase!=Morning || Steps.IsEmpty() || Day<Last) return false;
     const auto& Book=FStoryBook::Get();
-    for (int32 I=1;I<=FVillagePlan::Get().TutorialDays;++I)
+    for (int32 I=1;I<=Last;++I)
     {
         const auto* Chapter=Book.Days.Find(I);
         if (!Chapter || Chapter->Practice || Chapter->Steps.IsEmpty()) return false;
@@ -16,6 +18,7 @@ bool FFamilyStory::ReadyForCompany() const
             const auto* Mark=Find(Task.Key);
             if (!Mark || !Mark->Closed || Mark->Score(1)!=Mark->Need) return false;
             if (Task.FirstStep && Mark->Line(1)<=Task.Brief.Num()) return false;
+            if (Task.LastStep && Mark->End(1)<=Task.DoneLines.Num()+int32(Task.Card.Exists())) return false;
         }
     }
     bool Ending=false;

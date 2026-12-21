@@ -106,6 +106,12 @@ bool FVillageSkills::Restore(const TSharedPtr<FJsonObject>& Player)
          !(*Records)->TryGetNumberField(TEXT("rocks_mined"),Rocks) || Rocks<0 ||
          !(*Records)->TryGetNumberField(TEXT("wood_carry"),WoodCarry) || !(WoodCarry>=0 && WoodCarry<1) ||
          !(*Records)->TryGetNumberField(TEXT("stone_carry"),StoneCarry) || !(StoneCarry>=0 && StoneCarry<1))) return false;
+    LocalTrees=Trees;
+    LocalRocks=Rocks;
+    if (Records && (*Records)->HasField(TEXT("village_trees")) &&
+        (!(*Records)->TryGetNumberField(TEXT("village_trees"),LocalTrees) || LocalTrees<0)) return false;
+    if (Records && (*Records)->HasField(TEXT("village_rocks")) &&
+        (!(*Records)->TryGetNumberField(TEXT("village_rocks"),LocalRocks) || LocalRocks<0)) return false;
     Rows.Reset();
     const auto& Book=FSkillBook::Get();
     for (const auto& Skill:Book.Skills)
@@ -144,6 +150,8 @@ void FVillageSkills::Write(const TSharedPtr<FJsonObject>& Player) const
     auto Records=MakeShared<FJsonObject>();
     Records->SetNumberField(TEXT("trees_felled"),double(Trees));
     Records->SetNumberField(TEXT("rocks_mined"),double(Rocks));
+    if (LocalTrees!=Trees) Records->SetNumberField(TEXT("village_trees"),double(LocalTrees));
+    if (LocalRocks!=Rocks) Records->SetNumberField(TEXT("village_rocks"),double(LocalRocks));
     Records->SetNumberField(TEXT("wood_carry"),WoodCarry);
     Records->SetNumberField(TEXT("stone_carry"),StoneCarry);
     Player->SetObjectField(TEXT("records"),Records);
