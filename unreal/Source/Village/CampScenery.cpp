@@ -1,4 +1,5 @@
 #include "CampScenery.h"
+#include "ValleyPaths.h"
 #include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -56,7 +57,15 @@ bool Dress(UStaticMeshComponent& Part,const FString& Name,UMaterialInterface* Pa
     UStaticMesh* Asset=Model(Name);
     if (!Asset) return false;
     Part.SetStaticMesh(Asset);
-    if (auto* Albedo=Find<UTexture2D>(TEXT("T_")+Name))
+    FString Surface=Name;
+    if(Name.Len()==6 && (Name.StartsWith(TEXT("Roots")) || Name.StartsWith(TEXT("Crown"))) &&
+        Name[5]>='3' && Name[5]<='7')
+    {
+        // The new cuts use the original atlas on both sides of the saw line.
+        static const TCHAR* Trees[]={TEXT("oak"),TEXT("BirchSilver"),TEXT("BirchRiver"),TEXT("BirchGold"),TEXT("BirchCoppice")};
+        Surface=Trees[Name[5]-'3'];
+    }
+    if (auto* Albedo=Find<UTexture2D>(TEXT("T_")+Surface))
     {
         const bool Stone=Name.StartsWith(TEXT("rock_")) || Name==TEXT("boulder") ||
             Name==TEXT("IronVein") || Name==TEXT("HewnStone");
@@ -155,7 +164,23 @@ void Step(AActor& Owner,FVector P,float Speed,int32 Number,bool Landing)
     if (!Owner.GetWorld()->AllowAudioPlayback()) return;
     const double Trail=FMath::Abs(P.X-50*FMath::Sin(P.Y*.0038));
     const bool Packed=(P.Y>=100. && Trail<166.) || FVector2D(P.X*.98,P.Y*1.10).Size()<520.;
-    const FString SoundName=FString(Packed ? TEXT("earth_") : TEXT("grass_"))+FString::FromInt(1+(Number%4));
+    FString SoundName=FString(Packed ? TEXT("earth_") : TEXT("grass_"))+FString::FromInt(1+(Number%4));
+    const Vale::XY Position{P.X*.01,P.Y*.01};
+    if (Position.Box()>111. && Position.Box()<Vale::Extent && !Vale::InsideGlen(Position,1.))
+    {
+        const TCHAR* Surface=nullptr;
+        if ((Vale::OnBridge(Position) || Vale::OnPier(Position) || Vale::InMill(Position)) &&
+            FMath::Abs(P.Z*.01-Vale::FloorHeight(Position))<.69)
+            Surface=(Position-Vale::Crossings[Vale::Stone].Center).Box()<24.?TEXT("ValeStone"):TEXT("ValeDeck");
+        else if (Vale::Land().Sample(Position,&Vale::Vertex::Bank)<0. &&
+            P.Z*.01<Vale::Land().Sample(Position,&Vale::Vertex::WaterZ)+.28)
+            Surface=TEXT("ValeWade");
+        if (Surface)
+        {
+            const FString Cue=FString(Surface)+(Number%2?TEXT("A"):TEXT("B"));
+            if (Sound(Cue)) SoundName=Cue;
+        }
+    }
     const float Weight=Landing ? .64f : FMath::GetMappedRangeValueClamped(FVector2f(130,660),FVector2f(.22f,.41f),Speed);
     if (auto* Voice=At(Owner,SoundName,P,Weight,365,1030))
     {
