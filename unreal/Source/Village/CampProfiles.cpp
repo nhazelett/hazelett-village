@@ -1,5 +1,6 @@
 #include "CampProfiles.h"
 #include "CampRules.h"
+#include "Story.h"
 #include "TrailRules.h"
 #include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
@@ -221,7 +222,7 @@ bool FSave::Read(const FString& Path)
     double StoryVersion=0;
     if ((Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>4) ||
         (Candidate->TryGetObjectField(TEXT("story"),Lessons) &&
-        (*Lessons)->TryGetNumberField(TEXT("format"),StoryVersion) && StoryVersion>3))
+        (*Lessons)->TryGetNumberField(TEXT("format"),StoryVersion) && StoryVersion>StoryFormat))
     {
         bNewerSave=true;
         return false;

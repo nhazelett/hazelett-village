@@ -42,6 +42,8 @@ struct FLessonCard
 // A house has four looks at most. The oath has seven titles.
 constexpr int32 StoryPicks=8;
 constexpr int32 StoryLines=12;
+// Raise this whenever a saved story changes shape. The profile reader refuses anything newer.
+constexpr int32 StoryFormat=4;
 
 struct FStoryTask
 {

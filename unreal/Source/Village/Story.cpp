@@ -417,7 +417,7 @@ const TCHAR* FFamilyStory::PhaseName() const { return Phases[Phase]; }
 TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
 {
     Json Row=MakeShared<FJsonObject>();
-    Row->SetNumberField(TEXT("format"),Campaign()?4:1);
+    Row->SetNumberField(TEXT("format"),Campaign()?StoryFormat:1);
     Row->SetNumberField(TEXT("day"),Day);
     Row->SetStringField(TEXT("phase"),PhaseName());
     Row->SetNumberField(TEXT("beds"),Beds);
@@ -457,7 +457,7 @@ bool FFamilyStory::Restore(const Json& Root)
     FString Name;
     int32 Format=0;
     if (!Root->TryGetObjectField(TEXT("story"),Row) || !(*Row)->TryGetNumberField(TEXT("format"),Format) ||
-        Format<1 || Format>4 || !(*Row)->TryGetNumberField(TEXT("day"),Day) || !Page() ||
+        Format<1 || Format>StoryFormat || !(*Row)->TryGetNumberField(TEXT("day"),Day) || !Page() ||
         (Format>=2 && !Campaign()) ||
         !Text(*Row,TEXT("phase"),Name) || !(*Row)->TryGetBoolField(TEXT("finished"),Finished) ||
         !(*Row)->TryGetNumberField(TEXT("beds"),Beds) || Beds<0 || Beds>255 ||
@@ -466,7 +466,7 @@ bool FFamilyStory::Restore(const Json& Root)
     if (Phase>Sleep || (Finished && Phase!=Morning) || (Phase!=Night && Phase!=Sleep && Beds)) return false;
     int32 PriorDay=0;
     int32 NextIndex=0;
-    const bool Upgrade=Format<4 && Campaign();
+    const bool Upgrade=Format<StoryFormat && Campaign();
     TUniquePtr<FStoryBook> Old;
     if (Upgrade)
     {

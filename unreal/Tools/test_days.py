@@ -19,8 +19,8 @@ from test_welcome import WORLD, go, route
 
 OFFSET=327680
 LAST=json.loads((WORLD/'village.json').read_bytes())['tutorial_days']
-# One pick for each choice, counted from one.
-PICKS=dict(pick_hazel=1,pick_mags=2,pick_tobin=3,pick_wren=1,take_oath=2,pick_hall=2,enter_fair=1,pick_object=1)
+# One pick for each choice, counted from zero.
+PICKS=dict(pick_hazel=0,pick_mags=1,pick_tobin=2,pick_wren=0,take_oath=1,pick_hall=1,enter_fair=0,pick_object=0)
 
 
 def book(day):
