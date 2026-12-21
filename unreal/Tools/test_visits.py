@@ -5,6 +5,7 @@ supply existing test_solo outputs for repeat runs. Never open production saves.
 """
 import argparse
 import json
+import math
 from pathlib import Path
 import time
 
@@ -15,7 +16,6 @@ from test_skills import agree, harvest, saved
 from test_welcome import go, town, together
 from test_forge import forge
 from test_hunt import field, watch
-from test_story import until
 from test_solo import run
 
 NAMES=['Willow','River','Cedar','Maple','Aspen','Holly','Alder','Birch']
@@ -176,9 +176,24 @@ def check(paths,render):
         g.agree(0)
         together(g,homes=homes)
         equipment(g,swords)
-        assert all(not e['details']['stake'] for e in g.actors('joined_village')[len(paths)-1:])
+        # River planted a stake. The others must keep their unplaced stake
+        # across a disconnect and be able to choose a plot on a later visit.
+        arrivals=g.actors('joined_village')[len(paths)-1:]
+        assert len(arrivals)==len(paths)-1
+        assert {e['details']['name']:e['details']['stake'] for e in arrivals}=={
+            name:name!=guest for name in g.names[1:]}
+        for seat in range(3,len(paths)+1):
+            a=(seat-1)*math.pi/4
+            go(g,seat,(-2010*math.cos(a),2010*math.sin(a)),155)
+            g.do(seat,'key F down')
+            g.do(seat,'key F up')
+            time.sleep(.4)
+            homes=town(g).homes
+            assert len(homes)==seat,(seat,homes)
+            together(g,homes=homes)
+        assert len(g.actors('homestead_staked'))==len(paths)-1
         g.stop()
-        print('PASS all residents reclaimed their own seat after a cold restart in reverse order')
+        print('PASS reverse-order reconnect kept every seat, used stakes stayed placed, remaining visitors chose their own plots')
 
         # The visitor can host, earn more, and return with the newer copy.
         g.play([guest,host])
