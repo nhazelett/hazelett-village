@@ -71,6 +71,7 @@ public:
     void TickClearing(float Dt);
     TArray<UStaticMeshComponent*> Lanterns;
     void Plant();
+    TSharedPtr<struct FValleyScene> Valley;
     void Weather(float Dt);
     TSharedPtr<struct FClearingView> Clearing;
     TSharedPtr<struct FCampLandscape> Landscape;
