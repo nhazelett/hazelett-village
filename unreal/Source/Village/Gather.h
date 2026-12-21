@@ -64,6 +64,13 @@ struct FClearing
         const int32 Z=FMath::FloorToInt((-P.X+1600)/3200);
         return FMath::Abs(X)<=1 && FMath::Abs(Z)<=1 ? 3*(Z+1)+X+1 : INDEX_NONE;
     }
+    // The extension of the west meadows retains the original boundary
+    // sector numbers in events. Never index the 3x3 grid with INDEX_NONE.
+    static int32 MeadowCell(FVector P)
+    {
+        P.X=FMath::Max(P.X,-3200.);
+        return Cell(P);
+    }
     int32 Nearest(FVector P) const;
     uint32 LayoutId() const;
 };

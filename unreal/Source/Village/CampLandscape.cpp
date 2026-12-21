@@ -65,6 +65,7 @@ void Grove(AActor& Owner)
     FGroup* Loose=PlantBed(Owner,TEXT("Shingle"),2020);
     FGroup* Leaf=PlantBed(Owner,TEXT("LeafLitter"),2410);
     FGroup* Shrub=PlantBed(Owner,TEXT("bush_wild"),2850,true);
+    const auto& Land=FVillagePlan::Get();
     const auto& Hunting=FHuntRules::Get();
     const auto* Plot=FStoryBook::Get().Task(TEXT("set_bed"));
     auto TrailClearing=[&](const FVector& P)
@@ -79,13 +80,17 @@ void Grove(AActor& Owner)
         return false;
     };
     // The bend and two cart tracks follow the dirt shader, in centimetres.
-    for (int32 X=-34;X<=34;++X)
+    for (int32 I=0;I<=34-FMath::FloorToInt(Land.West/92.)+2;++I)
         for (int32 Y=-34;Y<=34;++Y)
         {
+            // Draw the old clearing first, then extend the verge west.
+            const int32 X=I<=68?I-34:34-I;
             const FVector P(X*92+R(-29,29),Y*92+R(-29,29),0);
             const double Track=FMath::Abs(P.X-50*FMath::Sin(P.Y*.0038));
             const double Road=FMath::Max(Track-166.,100.-P.Y);
-            const double Edge=FMath::Min(FVector2D(P.X*.98,P.Y*1.10).Size()-520.,Road);
+            const double Lane=P.X<0. && P.X>Land.Centre.X-Land.Reserve.X?
+                FMath::Abs(P.Y-Land.Centre.Y)-Land.Road*.5:DBL_MAX;
+            const double Edge=FMath::Min3(FVector2D(P.X*.98,P.Y*1.10).Size()-520.,Road,Lane);
             if (Edge<16+R(-34,41))
             {
                 if (R(0,1)<.22) Put(Loose,P,R(0,360),FVector(R(.61,1.29)));
@@ -94,8 +99,9 @@ void Grove(AActor& Owner)
             }
             const double Patch=FMath::Cos(P.X*.011+P.Y*.014)+FMath::Sin(P.X*.023-P.Y*.003);
             const bool InField=Plot && Plot->Place.Near(P);
-            const bool TrackBed=InField || TrailClearing(P);
-            const double Wild=InField?.012:1.;
+            const bool Village=Land.Inside(P);
+            const bool TrackBed=InField || Village || TrailClearing(P);
+            const double Wild=InField?.012:Village?.21:1.;
             const double H=(R(.68,1.19)+.154*Patch)*(InField?.017:TrackBed?.14:1.);
             // Consume every random value in the original order. Moving a
             // lesson must not reseed the surrounding trees and shrubs.
@@ -116,16 +122,36 @@ void Grove(AActor& Owner)
         const FVector Axis=North(A);
         const double Boundary=3000/FMath::Max(FMath::Abs(Axis.X),FMath::Abs(Axis.Y));
         const FVector At=Axis*(Boundary+R(8,490));
-        if (At.Y>0 && FMath::Abs(At.X)<240) continue;
+        if ((At.Y>0 && FMath::Abs(At.X)<240) || (At.X<=-2999 && FMath::Abs(At.Y)<3000)) continue;
         const double K=R(.82,1.68);
         if (I%7==0) Put(Oak,At,A,FVector(K*.67));
         else if (Fir) Put(Fir,At-FVector(0,0,35),A,FVector(K*.84));
         else Shape(Owner,TEXT("Cone"),At+FVector(0,0,380),{3.5,3.5,8},TEXT("235344"));
         Put(Bluff,Axis*(Boundary+R(75,252))-FVector(0,0,45),A,{R(1.6,3.1),R(1.2,2.1),R(1.2,2.6)});
     }
+    auto Thicket=[&](FVector At)
+    {
+        const double Height=R(.78,1.35),A=R(0.,360.);
+        if (Fir) Put(Fir,At-FVector(0,0,31),A,FVector(Height));
+        else Shape(Owner,TEXT("Cone"),At+FVector(0,0,380),{3.5,3.5,8},TEXT("235344"));
+        if (R(0,1)<.4) Put(Bluff,At-FVector(0,0,45),A,{R(1.5,2.6),R(1.1,2.1),R(1.2,2.1)});
+    };
+    for (double Y=-3200;Y<3300;Y+=180.) Thicket({Land.West-R(35,420),Y,0});
+    for (double X=Land.West;X< -2800;X+=190.)
+        for (double Side:{-1.,1.}) Thicket({X+R(-61,61),Side*R(3050,3460),0});
+    // Leave enough space for private plots and an uninterrupted view
+    // between the two clearings. Trees here are scenery, never collision.
+    for (double X=Land.Entrance()+450;X< -3240;X+=390.)
+        for (double Side:{-1.,1.})
+        {
+            const auto Point=FVector(X+R(-148,148),Land.Centre.Y+Side*R(654,1340),0);
+            Put(R(.0,1.)<.28?Oak:Fir,Point, R(0,360),FVector(R(.43,.79)));
+        }
     if (Model(TEXT("Skyline")))
     {
-        auto* Hills=Piece(Owner,TEXT("Skyline"),FTransform::Identity);
+        const auto Centre=FVector((Land.West+2990)*.5,0,0);
+        auto* Hills=Piece(Owner,TEXT("Skyline"),FTransform(FQuat::Identity,Centre,
+            FVector((2990.-Land.West)/5800.,1.,1.)));
         Hills->SetCastShadow(false);
     }
 }
@@ -160,11 +186,16 @@ struct FCampLandscape
 void ACampState::Plant()
 {
     using namespace CampScenery;
-    auto* Floor=Block(*this,TEXT("GlenFloor"),TEXT("Cube"),{0,0,-60},{104,104,1.2});
+    const auto& Plan=FVillagePlan::Get();
+    const auto Mid=FVector((2990.+Plan.West)*.5,0,0);
+    const double Width=2990.-Plan.West;
+    const auto Extent=FVector(Width*.01+44,104,1.2);
+    auto* Floor=Block(*this,TEXT("GlenFloor"),TEXT("Cube"),Mid-FVector(0,0,60),Extent);
     Floor->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
     for (int I=0;I<4;++I)
-        Block(*this,FName(*FString::Printf(TEXT("GlenEdge_%d"),I)),TEXT("Cube"),North(I*90)*2990+FVector(0,0,400),
-            I%2?FVector(60,.2,8):FVector(.2,60,8));
+        Block(*this,FName(*FString::Printf(TEXT("GlenEdge_%d"),I)),TEXT("Cube"),
+            Mid+North(I*90)*(I%2?2990:Width*.5)+FVector(0,0,400),
+            I%2?FVector(Width*.01+.2,.2,8):FVector(.2,60,8));
     Block(*this,TEXT("HearthStones"),TEXT("Cylinder"),{0,0,39},{1.81,1.81,.78});
     Block(*this,TEXT("MusicianSeatA"),TEXT("Cylinder"),{264,-100,66},{1.04,1.04,1.32});
     Block(*this,TEXT("MusicianSeatB"),TEXT("Cylinder"),{264,48,66},{1.04,1.04,1.32});
@@ -178,7 +209,7 @@ void ACampState::Plant()
         Floor->SetMaterial(0,Glen);
         Floor->SetHiddenInGame(false);
     }
-    else Shape(*this,TEXT("Cube"),{0,0,-60},{104,104,1.2},TEXT("719450"));
+    else Shape(*this,TEXT("Cube"),Mid-FVector(0,0,60),Extent,TEXT("719450"));
     auto* Sky=Shader(TEXT("M_ChapterSky"));
     if (!Sky) Sky=Shader(TEXT("M_LastLight"));
     if (Sky)
@@ -188,6 +219,7 @@ void ACampState::Plant()
         Landscape->SkyShell=Dome;
     }
     Grove(*this);
+    VillageLane(*this);
     for (const auto& Lamp:FVillagePlan::Get().Lamps)
     {
         const auto* Task=FStoryBook::Get().Task(Lamp.Key);

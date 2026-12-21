@@ -9,24 +9,24 @@ namespace
 {
 using Obj=TSharedPtr<FJsonObject>;
 using Seq=TArray<TSharedPtr<FJsonValue>>;
-bool XYZ(const Seq* A,FVector& P)
+bool XYZ(const Seq* A,FVector& P,bool Meadow=false)
 {
     return A && A->Num()==3 && (*A)[0]->TryGetNumber(P.X) && (*A)[1]->TryGetNumber(P.Y) &&
-        (*A)[2]->TryGetNumber(P.Z) && !P.ContainsNaN() && P.GetAbsMax()<6000;
+        (*A)[2]->TryGetNumber(P.Z) && !P.ContainsNaN() && (Meadow?(P.Z==0 && FVillagePlan::Get().OnGround(P,2980)):P.GetAbsMax()<6000);
 }
 bool Point(const Obj& Row,const TCHAR* Key,FVector& P)
 {
     const Seq* A=nullptr;
     return Row->TryGetArrayField(Key,A) && XYZ(A,P);
 }
-bool Path(const Obj& Row,const TCHAR* Key,TArray<FVector>& Out)
+bool Path(const Obj& Row,const TCHAR* Key,TArray<FVector>& Out,bool Meadow=false)
 {
     const Seq* A=nullptr;
     if (!Row->TryGetArrayField(Key,A) || A->Num()<2 || A->Num()>32) return false;
     for (const auto& V:*A)
     {
         const Seq* Coords=nullptr;
-        if (!V->TryGetArray(Coords) || !XYZ(Coords,Out.AddDefaulted_GetRef())) return false;
+        if (!V->TryGetArray(Coords) || !XYZ(Coords,Out.AddDefaulted_GetRef(),Meadow)) return false;
     }
     return true;
 }
@@ -72,7 +72,7 @@ bool FHuntRules::Load()
     if (!FFileHelper::LoadFileToString(Source,*(FPaths::ProjectDir()/TEXT("World/hunt.json"))) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source),Root) || !Root ||
         !Root->TryGetNumberField(TEXT("format"),Format) || Format!=1 ||
-        !Number(Root,TEXT("procession_s"),Procession,10) || !Path(Root,TEXT("walk_home_cm"),WalkHome) ||
+        !Number(Root,TEXT("procession_s"),Procession,60) || !Path(Root,TEXT("walk_home_cm"),WalkHome,true) ||
         !Word(Root,TEXT("welcome"),Welcome) || !Root->TryGetStringArrayField(TEXT("friends"),Friends) ||
         !Root->TryGetObjectField(TEXT("teaching"),T) || !Root->TryGetObjectField(TEXT("range"),R) ||
         !Root->TryGetObjectField(TEXT("bow"),B) || !Root->TryGetObjectField(TEXT("wildlife"),W) ||

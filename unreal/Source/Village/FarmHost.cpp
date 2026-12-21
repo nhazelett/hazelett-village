@@ -312,8 +312,8 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         const auto At=R.Ahead(Here,Facing,Side);
         if (!F.Space(At,Facing,Side,Id))
         {
-            Player.ClientNote(F.Beds.Num()>=R.BedLimit && !Id?TEXT("Pick up an empty bed first."):
-                TEXT("Try clear ground outside the village circle."));
+            const auto* Reason=FVillagePlan::Get().ClearFor(At,Side*R.Square*.5,Side*R.Square*.5,Facing);
+            Player.ClientNote(Reason?Reason:TEXT("Try clear ground away from other beds."));
             return;
         }
         if (!Bed)
@@ -351,7 +351,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
     else if (Action==Garden::Claim || Action==Garden::Donate)
     {
         const bool Claiming=Action==Garden::Claim;
-        const auto At=Claiming?Garden::Delivery(Story,Seat):FVillagePlan::Get().Pile;
+        const auto At=Claiming?Garden::Delivery(Story,Seat):FVillagePlan::Get().Basket;
         auto& From=Claiming?P.Delivery:Bag;
         auto& To=Claiming?Bag:Story.Hunt.Stock;
         if ((!Claiming && !Story.Done(TEXT("show_harvest"))) || !Nearby(At) || !From.Goods.IsValidIndex(Option)) return;

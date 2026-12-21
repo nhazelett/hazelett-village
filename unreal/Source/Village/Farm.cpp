@@ -51,8 +51,8 @@ bool FFarmRules::Load()
         if (Crop.Seeds) ++Starters;
     }
     for (const auto& Point:{Tent,SeedTable,Bunting,Road})
-        if (Point.At().GetAbsMax()>Border) return false;
-    for (const auto& Bush:Bushes) if (Bush.At().GetAbsMax()>Border) return false;
+        if (!FVillagePlan::Get().OnGround(Point.At(),Border)) return false;
+    for (const auto& Bush:Bushes) if (!FVillagePlan::Get().OnGround(Bush.At(),Border)) return false;
     return Starters>0;
 }
 
@@ -113,7 +113,7 @@ bool FGardenBed::Valid(double Day) const
 {
     const auto& R=FFarmRules::Get();
     if (!R.Size(Side) || Id<=0 || Owner<1 || Owner>8 || At.ContainsNaN() || At.Z!=0 ||
-        At.GetAbsMax()>R.Border || !FMath::IsFinite(Facing) || FMath::Abs(Facing)>180 ||
+        !FVillagePlan::Get().OnGround(At,R.Border) || !FMath::IsFinite(Facing) || FMath::Abs(Facing)>180 ||
         Bonus<0 || Bonus>1 || Planted<0 || Planted>Day || Plants<0 || Plants>Side*Side ||
         (Mystery && (Plants!=1 || (!Grown() && Crop!=-1))) ||
         (!Mystery && (Plants ? !R.Crops.IsValidIndex(Crop-1) : Crop!=0 || Watered))) return false;
@@ -162,8 +162,8 @@ bool FFamilyFarm::Space(FVector At,float Facing,int32 Side,int32 Moving) const
         const auto Local=FRotator(0,Facing,0).UnrotateVector(Centre-At);
         return (Local.GetAbs()-FVector(Half)).ComponentMax(FVector::ZeroVector).Size2D()<Radius;
     };
-    if ((!Moving && Beds.Num()>=R.BedLimit) || At.GetAbsMax()+Half*(FMath::Abs(Axis.X)+FMath::Abs(Axis.Y))>R.Border ||
-        Inside(FVector::ZeroVector,Plan.KeepClear) || Inside(Plan.Border,Plan.BorderReach) ||
+    if ((!Moving && Beds.Num()>=R.BedLimit) || !Plan.OnGround(At,R.Border,Half*(FMath::Abs(Axis.X)+FMath::Abs(Axis.Y))) ||
+        Plan.ClearFor(At,Half,Half,Facing) ||
         Inside(FStoryBook::Get().Task(TEXT("raise_crow"))->Place.Point,R.Clearance) ||
         Inside(R.Tent.At(),2*R.Square) || Inside(R.SeedTable.At(),R.Square)) return false;
     for (const auto& B:Beds)
@@ -267,7 +267,7 @@ bool FFamilyFarm::Read(const TSharedPtr<FJsonObject>& Row)
         for (const auto& Item:P.Delivery.Goods) if (!R.Index(Item.Item)) return false;
     }
     for (const auto& Patch:Patches)
-        if (Patch.At.ContainsNaN() || Patch.At.Z!=0 || Patch.At.GetAbsMax()>R.Border ||
+        if (Patch.At.ContainsNaN() || Patch.At.Z!=0 || !FVillagePlan::Get().OnGround(Patch.At,R.Border) ||
             !R.Size(Patch.Side) || Patch.Owner<1 || Patch.Owner>8 || Patch.Planted<0 || Patch.Planted>Day) return false;
     if (Winner)
     {

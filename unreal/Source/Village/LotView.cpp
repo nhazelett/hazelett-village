@@ -74,7 +74,7 @@ void FLotScene::Refresh(ACampState& State)
         for (const auto& Lot:Sites.Lots)
         {
             if (!FVillagePlan::Get().Lots.Contains(Lot.Id) ||
-                (Lot.Id==TEXT("band_house") && !Story.Done(TEXT("town_plan")))) continue;
+                (Lot.Id==TEXT("band_house") && Story.Day==2 && !Story.Done(TEXT("town_plan")))) continue;
             const bool Sign=&Lot==Sites.Sign();
             if (Lot.Stage || Lot.Plot().Repair || Sign) Build(State,Lot,Sign,Staff==Lot.Id);
         }

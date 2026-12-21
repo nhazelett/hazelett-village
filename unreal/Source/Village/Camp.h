@@ -115,6 +115,7 @@ private:
     void DrawBestiary(const ACampState& State,const class ACamper& Camper);
     void DrawSkills(const class ACamper& Camper);
     void DrawTrades(const class ACamper& Camper);
+    void DrawVillageMap(const ACampState& State,const class ACamper& Camper);
     void DrawStory(const ACampState& State,const class ACamper& Camper);
     void DrawFence(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);

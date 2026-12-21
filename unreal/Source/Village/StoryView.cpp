@@ -241,9 +241,9 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         }
         else if (Step->Key==TEXT("claim_home"))
         {
-            const double Gap=Plan.KeepClear-P.Size2D();
-            Hint=Gap>0?FString::Printf(TEXT("Go %.0f m farther from the fire"),FMath::CeilToDouble(Gap*.01)):
-                TEXT("F    Plant here and get a mailbox");
+            const auto* Reason=Plan.ClearFor(P,Plan.Spacing*.5,Plan.Spacing*.5);
+            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Step in from the treeline."):
+                Reason?Reason:TEXT("F    Plant here and get a mailbox");
         }
         else if (Step->Key==TEXT("band_post"))
         {

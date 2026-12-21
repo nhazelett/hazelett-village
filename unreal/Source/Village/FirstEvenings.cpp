@@ -63,6 +63,22 @@ void FVillageScene::Show(ACampState& State)
             M->SetMobility(EComponentMobility::Movable);
             return M;
         };
+        auto Lantern=[&](FVector P,float Radius,float Intensity)
+        {
+            auto* Light=NewObject<UPointLightComponent>(&State);
+            Light->SetWorldLocation(P);
+            Light->SetCastShadows(false);
+            Light->SetAttenuationRadius(Radius);
+            Light->SetLightColor(FLinearColor(1.f,.61f,.31f));
+            Light->SetIntensity(Intensity);
+            Light->RegisterComponent();
+            Parts.Add(Light);
+        };
+        const bool Lamps=Night || Story.Phase==FFamilyStory::Dusk;
+        if (Lamps)
+            for (const auto& Lot:Story.Sites.Lots)
+                if (Lot.Stage>=2 && (Lot.Id==TEXT("cabin") || Lot.Id==TEXT("cottage")))
+                    Lantern(Lot.Plot().Local(Lot.Plot().Depth*.5+92,0,168),315,510);
         const auto Bed=Story.Page()->Bed.Point;
         Block(Bed+FVector(0,0,4),{162,116,7},TEXT("326866"));
         Block(Bed+FVector(58,0,11),{29,81,10},TEXT("f8d39d"));
@@ -142,19 +158,9 @@ void FVillageScene::Show(ACampState& State)
             {
                 // The Mayor's letter and the garden records use the same board.
                 const auto Board=Plan.Board;
-                const auto Facing=(Plan.Pile-Board).Rotation().Yaw;
+                const auto Facing=(FVector(Plan.Entrance(),Plan.Centre.Y,0)-Board).Rotation().Yaw;
                 const FTransform Pose(FRotator(0,Facing-90.,0),Board,FVector(1.13));
-                if (Night || Story.Phase==FFamilyStory::Dusk)
-                {
-                    auto* Light=NewObject<UPointLightComponent>(&State);
-                    Light->SetWorldLocation(Pose.TransformPosition({0,58,129}));
-                    Light->SetCastShadows(false);
-                    Light->SetAttenuationRadius(178);
-                    Light->SetLightColor(FLinearColor(1.f,.61f,.31f));
-                    Light->SetIntensity(435);
-                    Light->RegisterComponent();
-                    Parts.Add(Light);
-                }
+                if (Lamps) Lantern(Pose.TransformPosition({0,58,129}),178,435);
                 if (Model(TEXT("PostedNotes")))
                 {
                     Parts.Add(Piece(State,TEXT("PostedNotes"),Pose));

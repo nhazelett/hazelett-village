@@ -39,6 +39,39 @@ const FVillagePlan& FVillagePlan::Get()
     return Plan;
 }
 
+bool FVillagePlan::Inside(const FVector& P,double Margin) const
+{
+    return FMath::Abs(P.X-Centre.X)<=Reserve.X+Margin && FMath::Abs(P.Y-Centre.Y)<=Reserve.Y+Margin;
+}
+
+bool FVillagePlan::OnGround(const FVector& P,double Edge,double Radius) const
+{
+    return !P.ContainsNaN() && P.X-Radius>=West+10. && P.X+Radius<=Edge && FMath::Abs(P.Y)+Radius<=Edge;
+}
+
+const TCHAR* FVillagePlan::ClearFor(const FVector& P,double HalfX,double HalfY,double Facing) const
+{
+    // Use the nearest point on each footprint, including the far end of
+    // a fence and the corners of a bed aimed diagonally across the verge.
+    const auto Turn=FRotator(0,Facing,0);
+    const auto Axis=Turn.Vector().GetAbs();
+    auto Crowds=[&](FVector At,double Radius)
+    {
+        const auto D=Turn.UnrotateVector(At-P).GetAbs();
+        return FMath::Square(FMath::Max(0.,D.X-HalfX))+FMath::Square(FMath::Max(0.,D.Y-HalfY))<=Radius*Radius;
+    };
+    if (Crowds(FVector::ZeroVector,KeepClear)) return TEXT("Leave the bonfire clearing open.");
+    if (Crowds(Border,BorderReach)) return TEXT("Leave the trail open.");
+    const auto D=(Centre-P).GetAbs();
+    if (D.X<=Reserve.X+HalfX*Axis.X+HalfY*Axis.Y && D.Y<=Reserve.Y+HalfX*Axis.Y+HalfY*Axis.X)
+    {
+        const auto Local=Turn.UnrotateVector(Centre-P).GetAbs();
+        if (Local.X<=HalfX+Reserve.X*Axis.X+Reserve.Y*Axis.Y && Local.Y<=HalfY+Reserve.X*Axis.Y+Reserve.Y*Axis.X)
+            return TEXT("The village keeps this land for its buildings.");
+    }
+    return nullptr;
+}
+
 bool FVillagePlan::Load()
 {
     FString Source;
@@ -58,8 +91,17 @@ bool FVillagePlan::Load()
         !(*Stock)->TryGetNumberField(TEXT("radius_cm"),Reach) || Reach<=0 || Reach>500 ||
         !Root->TryGetNumberField(TEXT("door_clearance_cm"),Clearance) || Clearance<0 || Clearance>500 ||
         !Root->TryGetArrayField(TEXT("lots"),Plans) || Plans->IsEmpty()) return false;
+    const Json *District=nullptr,*Food=nullptr;
+    if (!Root->TryGetObjectField(TEXT("district"),District) || !Coordinates(*District,Centre) ||
+        !(*District)->TryGetNumberField(TEXT("half_depth_cm"),Reserve.X) || Reserve.X<600 ||
+        !(*District)->TryGetNumberField(TEXT("half_width_cm"),Reserve.Y) || Reserve.Y<600 ||
+        !(*District)->TryGetNumberField(TEXT("road_width_cm"),Road) || Road<200 || Road>600 ||
+        !(*District)->TryGetNumberField(TEXT("west_edge_cm"),West) || West< -20000 ||
+        Centre.X-Reserve.X<West+300 || Entrance()>-3000 || Centre.Z!=0 ||
+        FMath::Abs(Centre.Y)+Reserve.Y>2790 || !Inside(Pile) ||
+        !Root->TryGetObjectField(TEXT("fire_basket"),Food) || !Coordinates(*Food,Basket)) return false;
     const Json *Post=nullptr,*Hale=nullptr,*Seat=nullptr,*Cart=nullptr,*Notice=nullptr;
-    const Array* Road=nullptr;
+    const Array* Lanterns=nullptr;
     if (!Root->TryGetNumberField(TEXT("keep_clear_cm"),KeepClear) || KeepClear<=0 ||
         !Root->TryGetNumberField(TEXT("stake_spacing_cm"),Spacing) || Spacing<=0 ||
         !Root->TryGetObjectField(TEXT("mayor"),Hale) || !Coordinates(*Hale,Mayor) ||
@@ -74,8 +116,9 @@ bool FVillagePlan::Load()
         !(*Post)->TryGetNumberField(TEXT("pair_cm_s"),Pair) || Pair<=Solo ||
         !(*Post)->TryGetNumberField(TEXT("grip_cm"),Grip) || Grip<=0 ||
         !(*Post)->TryGetNumberField(TEXT("porch_degrees"),Porch) ||
-        !Root->TryGetArrayField(TEXT("lamps"),Road) || Road->Num()!=4) return false;
-    for (const auto& Item:*Road)
+        !Root->TryGetArrayField(TEXT("lamps"),Lanterns) || Lanterns->Num()!=4) return false;
+    if (Basket.Size2D()>KeepClear || !Inside(Board) || !Inside(Wagon)) return false;
+    for (const auto& Item:*Lanterns)
     {
         const Json* Lamp=nullptr;
         FString Key;
@@ -102,6 +145,10 @@ bool FVillagePlan::Load()
         if (Plot.Kind==TEXT("ruin") && (!(*Row)->TryGetNumberField(TEXT("repair_units"),Plot.Repair) ||
             Plot.Repair!=4*Plot.Bundle)) return false;
         Plot.Door=Plot.Local(Plot.Depth*.5+Clearance,0,0);
+        for (double X:{-1.,1.})
+            for (double Y:{-1.,1.})
+                if (!Inside(Plot.Local(X*Plot.Depth*.5,Y*Plot.Width*.5,0))) return false;
+        if (!Inside(Plot.Door)) return false;
         Lots.Add(Plot.Id,Plot);
     }
     return true;

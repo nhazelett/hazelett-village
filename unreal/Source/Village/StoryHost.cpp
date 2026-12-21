@@ -35,7 +35,31 @@ void ACampMode::StartStory()
     {
         Story=FFamilyStory();
         Story.Day=Jump;
-        if (Jump>=4 && Story.Campaign()) Story.Sites.Lots.Add(FStoryBook::Get().PreviewForge());
+        // A direct playtest starts with the street reached on earlier days.
+        // It never awards past mission credit or touches a continuing town.
+        if (Story.Campaign())
+        {
+            const auto& Book=FStoryBook::Get();
+            for (int32 Day=1;Day<Jump;++Day)
+                if (const auto* Page=Book.Days.Find(Day); Page && !Page->Practice)
+                    for (const auto& Job:Page->Lots)
+                    {
+                        auto& Lots=Story.Sites.Lots;
+                        auto* Preview=Lots.FindByPredicate([&](const auto& L){ return L.Id==Job.Id; });
+                        if (!Preview)
+                        {
+                            Preview=&Lots.AddDefaulted_GetRef();
+                            Preview->Id=Job.Id;
+                        }
+                        if (Job.Id==TEXT("forge")) *Preview=Book.PreviewForge();
+                        else
+                        {
+                            Preview->Stage=FMath::Max3(Preview->Stage,Job.Stage,Job.Overnight);
+                            for (const auto& Step:Page->Steps)
+                                if (Step.Place.Lot==Job.Id) Preview->Stage=FMath::Max(Step.Stage,Preview->Stage);
+                        }
+                    }
+        }
         StoryEvent(TEXT("story_phase"),0,Story.PhaseName());
         Save(TEXT("jump"));
     }

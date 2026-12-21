@@ -5,11 +5,11 @@
   "fade_seconds": 1.5,
   "hint": "The roof is on. The shed needs a hand.",
   "entrance": "A second morning",
-  "night": "Rest together by the fire.",
+  "night": "Rest together by the blanket.",
   "bed": "blanket",
   "targets": {
     "blanket": {
-      "at_cm": [-230, 183, 0],
+      "at_cm": [-7300, 227, 0],
       "radius_cm": 825
     },
     "frame": {

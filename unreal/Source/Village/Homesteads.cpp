@@ -81,9 +81,14 @@ bool ACampMode::Claim(ACamper& Player)
     if (Town.Find(Player.Slot) || !PS || Player.bInWood) return false;
     auto At=Player.GetActorLocation();
     At.Z=0;
-    if (At.Size2D()<Plan.KeepClear)
+    if (!Plan.OnGround(At,2980,Plan.Spacing*.5))
     {
-        Player.ClientNote(TEXT("Keep this space clear for the village. Walk farther out."));
+        Player.ClientNote(TEXT("Leave room for your home inside the treeline."));
+        return false;
+    }
+    if (const auto* Reason=Plan.ClearFor(At,Plan.Spacing*.5,Plan.Spacing*.5))
+    {
+        Player.ClientNote(Reason);
         return false;
     }
     for (const auto& H:Town.Homes)

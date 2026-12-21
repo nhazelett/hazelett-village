@@ -45,6 +45,12 @@ static void Paint(UStaticMeshComponent& Mesh,const TCHAR* Color)
         Ink->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(FColor::FromHex(Color)));
 }
 
+void GroundShape(UStaticMeshComponent& Mesh,const TCHAR* Hue)
+{
+    Mesh.SetStaticMesh(Primitive(TEXT("Cube")));
+    Paint(Mesh,Hue);
+}
+
 bool Dress(UStaticMeshComponent& Part,const FString& Name,UMaterialInterface* Parent)
 {
     UStaticMesh* Asset=Model(Name);

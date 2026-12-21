@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import re
+import math
 
 STORY = Path(__file__).resolve().parents[1]/'World/story'
 KINDS = set('go talk gather deliver use do make together study defeat choose place'.split())
@@ -33,6 +34,16 @@ def village(plan):
     require(plan['keep_clear_cm']>0 and plan['stake_spacing_cm']>0, 'home clearance')
     require(plan['mayor']['walk_cm_s']>0 and 0<plan['mayor']['lean_degrees']<=45, 'mayor')
     require(len({p['step'] for p in plan['lamps']})==len(plan['lamps'])==4, 'road posts')
+    d=plan['district']
+    cx,cy,z=d['at_cm']
+    depth,width=d['half_depth_cm'],d['half_width_cm']
+    require(z==0 and 600<=depth and 600<=width and 200<=d['road_width_cm']<=600, 'street size')
+    require(-20000<=d['west_edge_cm']<=cx-depth-300 and abs(cy)+width<=2790,'street outside map')
+    require(13<(-cx-depth-200)/380<17,'lane should take about 15 seconds')
+    def inside(x,y,z=0):
+        return abs(x-cx)<=depth and abs(y-cy)<=width
+    require(all(inside(*plan[k]['at_cm']) for k in ('stockpile','wagon','board')), 'public site outside village')
+    require(math.hypot(*plan['fire_basket']['at_cm'])<plan['keep_clear_cm'], 'sharing basket stays at fire')
     for row in plan['lots']:
         key = row['id']
         require(identifier(key) and key not in lots and row['name'], 'lot ID')
@@ -40,6 +51,13 @@ def village(plan):
         require(len(row['at_cm'])==3 and all(abs(n)<100000 for n in row['at_cm']), key)
         require(-360<=row['facing']<=360 and len(row['footprint_cm'])==2 and
                 all(200<=n<=3000 for n in row['footprint_cm']), key)
+        x,y,_=row['at_cm']
+        a=math.radians(row['facing'])
+        ca,sa=math.cos(a),math.sin(a)
+        l,w=(v*.5 for v in row['footprint_cm'])
+        require(all(inside(x+i*ca-j*sa,y+i*sa+j*ca)
+                    for i,j in [(i,j) for i in (-l,l) for j in (-w,w)]+[(l+plan['door_clearance_cm'],0)]),
+                'entire building and door must fit in village '+key)
         if row['kind']=='ruin':
             require(row['repair_units']==4*row['bundle'], 'four repairs at '+key)
         lots[key] = row
@@ -191,7 +209,7 @@ def validate_hunt(data,day):
     require(day['targets'][steps['waystone']['target']]=={'border':True},'one entrance at the border')
     require(day['targets'][steps['watch_hare']['target']]['radius_cm']==500 and
             steps['watch_hare']['seconds']==3 and steps['clear_glade']['amount']==2,'study and clearing')
-    require(0<data['procession_s']<=10 and len(data['walk_home_cm'])>=2,'band leaves by the front door')
+    require(0<data['procession_s']<=60 and len(data['walk_home_cm'])>=2,'band leaves by the front door')
     post=data['teaching']
     require(post['hits']==3 and steps['spin_post']['amount']==post['hits']+2 and
             0<post['impact_s']<post['turn_s'] and 0<post['reach_cm']<=post['radius_cm'],'quintain')
@@ -242,7 +260,7 @@ def check_hunt(folder,day):
     print('PASS one border, personal runes, reachable medals, calm study, shots and protected friends, six rejections')
 
 
-def validate_farm(farm, day):
+def validate_farm(farm, day, west):
     steps = [step for mission in day['missions'] for step in mission['steps']]
     require([s['id'] for s in steps] == [
         'set_bed','sow_pouch','first_splash','raise_crow','dress_crow','mend_hat',
@@ -262,21 +280,23 @@ def validate_farm(farm, day):
     reach=farm['reach']
     require(all((farm['square']*s['side']/2+farm['clearance'])**2+(1.6*farm['square'])**2 < reach**2
                 for s in farm['sizes']), 'reachable after placement')
-    require(all(abs(q[k])<=farm['border'] for q in farm['bushes']+[farm[k] for k in
-                ('tent','road','bunting','seedTable')] for k in ('x','y')), 'field outside map')
+    require(all(west+10<=q['x']<=farm['border'] and abs(q['y'])<=farm['border']
+                for q in farm['bushes']+[farm[k] for k in ('tent','road','bunting','seedTable')]), 'field outside map')
     require(all(s.get('amount',1)==1 and not s.get('per_player') for s in steps),'garden step count')
 
 
 def check_farm(folder, day):
     farm = json.loads((folder/'farm.json').read_bytes())
-    validate_farm(farm,day)
+    district=json.loads((folder/'village.json').read_bytes())['district']
+    west=district['west_edge_cm']
+    validate_farm(farm,day,west)
     for section, i, field, value in [('sizes',1,'building',1),('crops',2,'id','potato'),
                                    ('crops',0,'days',0),('bushes',1,'x',40000),
                                    (None,0,'prizeGain',1),(None,0,'reach',90)]:
         bad=deepcopy(farm)
         (bad[section][i] if section else bad)[field]=value
         try:
-            validate_farm(bad,day)
+            validate_farm(bad,day,west)
         except ValueError:
             continue
         raise AssertionError('accepted invalid field data '+field)
@@ -309,7 +329,14 @@ def check(folder=STORY):
     require(files, 'no day files')
     plan = json.loads((folder.parent/'village.json').read_bytes())
     lots = village(plan)
-    print(f'PASS {len(lots)} lots, sizes, types and door placement')
+    for target in ('stockpile','board','wagon','cabin'):
+        other=deepcopy(plan)
+        item=other[target] if target in other else next(lot for lot in other['lots'] if lot['id']==target)
+        item['at_cm']=[0,0,0]
+        try: village(other)
+        except ValueError: continue
+        raise AssertionError('allowed building beside the fire '+target)
+    print(f'PASS {len(lots)} lots, full footprints and doors in village, bonfire clear, four invalid moves rejected')
     keys = set()
     for path in files:
         try:
