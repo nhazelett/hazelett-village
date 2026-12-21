@@ -22,9 +22,9 @@ void ACamper::GatherPress()
     const int I=GS->Field.Nearest(GetActorLocation());
     if (I!=INDEX_NONE)
     {
-        const FString Reason=Skills.Gate(GS->Field.Sites[I].Requirement);
-        if (!Reason.IsEmpty() || !GS->Story.ToolGate(GS->Field.Sites[I].Id,Slot).IsEmpty()) return;
-        Locked=GS->Field.Sites[I].Id;
+        const auto& Site=GS->Field.At(I);
+        if (!Skills.Gate(Site.Requirement).IsEmpty() || !GS->Story.ToolGate(Site.Id,Slot).IsEmpty()) return;
+        Locked=Site.Id;
         NextRequest=0;
         ApproachTime=0;
     }
@@ -43,14 +43,14 @@ void ACamper::GatherTick(float Dt)
     auto* PC=Cast<APlayerController>(GetController());
     if (Locked.IsEmpty()) return;
     const int I=GS?GS->Field.Find(Locked):INDEX_NONE;
-    if (!PC || FitView || PC->bShowMouseCursor || I==INDEX_NONE || !GS->Field.Sites[I].InReach(GetActorLocation()) ||
+    if (!PC || FitView || PC->bShowMouseCursor || I==INDEX_NONE || !GS->Field.At(I).InReach(GetActorLocation()) ||
         PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::A) ||
         PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::D) || GetCharacterMovement()->IsFalling())
     {
         Locked.Reset();
         return;
     }
-    const FGatherSite& Site=GS->Field.Sites[I];
+    const FGatherSite& Site=GS->Field.At(I);
     if (!Site.Loose() && NextRequest==0)
     {
         const FVector Offset=Site.Point-GetActorLocation();
@@ -91,7 +91,8 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     const auto& Map=FVillagePlan::Get();
     const auto Here=Local.GetActorLocation();
     const int Cell=FClearing::MeadowCell(Here);
-    if (!F.Areas.IsValidIndex(Cell)) return;
+    const bool Outside=F.bOpen && !Map.OnGround(Here,2990);
+    if (!Outside && !F.Areas.IsValidIndex(Cell)) return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const FLinearColor Ink(.039f,.017f,.009f,.94f),Gold=FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("ffd48a")));
     const float X=W-230;
@@ -99,7 +100,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     DrawRect(Gold,X,16,3,60);
     const bool Lane=Here.X>Map.Entrance() && Here.X< -Map.KeepClear &&
         FMath::Abs(Here.Y-Map.Centre.Y)<Map.Road*.5;
-    const FString Area=Map.Inside(Here)?TEXT("Market Street"):Lane?TEXT("Village Lane"):
+    const FString Area=Outside?TEXT("Open Valley"):Map.Inside(Here)?TEXT("Market Street"):Lane?TEXT("Village Lane"):
         FClearing::Cell(Here)==INDEX_NONE?TEXT("Open meadow"):F.Areas[Cell];
     DrawText(Area,Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
     DrawText(FString::Printf(TEXT("Wood   %d      Stone   %d"),F.Wood,F.Stone),FLinearColor::White,X+15,46,GEngine->GetSmallFont(),1.13f);
@@ -121,6 +122,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
         DrawRect(Ink,W*.5f-115,Top,230,32);
         DrawText(Talk,Gold,W*.5f-100,Top+7,GEngine->GetSmallFont(),1.12f);
     }
+    if (Local.Paddling()) return;
     if (State.Story.HasFarm() && Local.Locked.IsEmpty() && Local.GardenUse(State.Story,false).Action) return;
     const bool Cat=State.Story.CanPetSoot(Local.GetActorLocation());
     if (Cat || (State.Story.Day!=1 && State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation())))
@@ -133,7 +135,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
         return;
     }
     const int Index=Local.Locked.IsEmpty()?F.Nearest(Local.GetActorLocation()):F.Find(Local.Locked);
-    const FGatherSite* S=Index>=0?&F.Sites[Index]:nullptr;
+    const FGatherSite* S=Index>=0?&F.At(Index):nullptr;
     if (!S || S->Damage<0) return;
     FString Label;
     const bool Active=!Local.Locked.IsEmpty();
@@ -151,8 +153,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
             }
         }
         const bool Ore=State.Story.HasForge() && FForgeRules::Get().Outcrop.Contains(S->Id);
-        const TCHAR* Action=Ore?TEXT("Mine iron"):S->Tree()?TEXT("Chop pine"):S->Rock()?TEXT("Mine boulder"):
-            S->Wood()?TEXT("Pick up stick"):TEXT("Pick up stone");
+        const TCHAR* Action=Ore?TEXT("Mine iron"):S->Action();
         FString Gate=Local.Skills.Gate(S->Requirement);
         if (Gate.IsEmpty()) Gate=State.Story.ToolGate(S->Id,Local.Slot);
         Label=!Gate.IsEmpty()?Gate:Active?TEXT("E   Stop gathering"):FString::Printf(TEXT("E   /   Left click     %s"),Action);

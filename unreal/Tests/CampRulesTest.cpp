@@ -342,6 +342,17 @@ int main()
     assert(PineStrength(.5f)==3 && PineStrength(1.f)==4 && PineStrength(1.5f)==5);
     assert(StrikeSeconds<SwingCooldown && SwingCooldown<SwingInterval);
     assert(InReach(1,275.*275.) && !InReach(0,276.*276.) && !InReach(-1,0.));
+    assert(InReach(3,338.*338.,19.,104.) && !InReach(0,339.*339.,19.,104.));
+    assert(!InReach(1,276.*276.,0.,25.) && !InReach(-1,0.,0.,104.));
+    assert(!InReach(1,0.,135.,104.) && !InReach(1,0.,-135.,104.));
+    for(unsigned I:{0u,1u,255u,256u,47945u,65536u,0xffffffu})
+        for(int D=-1;D<=4;++D)for(unsigned A=0;A<32;++A)
+        {
+            const auto W=Wear::Pack(D,A,I);
+            assert(Wear::Index(W)==I && Wear::Damage(W)==D && Wear::Cut(W)==A);
+            assert((W&255u)==Wear::Pack(D,A));
+        }
+    std::puts("PASS oak reach, ledge limits and every cut angle through the network representation");
     assert(!Due(0,1210.,1200.,false) && !Due(-1,1199.,1200.,false));
     assert(!Due(-1,1200.,1200.,true) && Due(-1,1200.,1200.,false));
     std::puts("PASS harvest strength, strike timing, reach and occupied regrowth");

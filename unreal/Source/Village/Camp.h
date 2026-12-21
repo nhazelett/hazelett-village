@@ -48,6 +48,8 @@ public:
     double PerformanceDelta=0.;
     bool bHasTime=false;
     UPROPERTY(Replicated) double DuetEpoch=0;
+    UPROPERTY(Replicated) double ValleyEpoch=0;
+    double ValleySeconds() const {return FMath::Max(0.,StageTime()-ValleyEpoch);}
     FCampConcert Concert;
     UPROPERTY(Replicated) FCampOpening Opening;
     TSharedPtr<FCampChapter> Chapter;
@@ -149,7 +151,8 @@ class ACamper : public ACharacter
 {
     GENERATED_BODY()
 public:
-    ACamper();
+    ACamper(const FObjectInitializer& Initializer);
+    bool Paddling() const;
     virtual void CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out) override;
     double StoryCut=-1;
     bool bStoryShot=false;
@@ -162,6 +165,10 @@ public:
     virtual void UnPossessed() override;
     virtual void OnJumped_Implementation() override;
     UFUNCTION(NetMulticast,Reliable) void Swing(FVector Target,bool Tree,float Scale,float Height,double Start);
+    UFUNCTION(NetMulticast,Reliable) void Pour(FVector Target,double Start);
+    bool CanSpout(FVector& Point) const;
+    bool bWatering=false;
+    FVector PourTarget=FVector::ZeroVector;
     void AnimateTool(float Dt);
     void LendHands(float Dt);
     bool WorkshopCamera(FMinimalViewInfo& Out) const;
@@ -363,6 +370,7 @@ private:
     FString Locked;
     double NextRequest=0;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Implement;
+    void EquipTool(const TCHAR* Prop,bool Same);
 #if !UE_BUILD_SHIPPING
     void DogProof(float Dt);
     void GatherProof(float Dt);

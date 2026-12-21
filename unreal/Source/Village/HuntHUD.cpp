@@ -15,7 +15,7 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
     const auto& H=Story.Hunt;
     const auto& A=H.For(Camper.Slot);
     const auto& R=FHuntRules::Get();
-    if (A.Owner.IsEmpty() || Camper.Blade.Down()) return;
+    if (A.Owner.IsEmpty() || Camper.Blade.Down() || Camper.Paddling()) return;
     const auto Now=State.StageTime();
     const auto P=Camper.GetActorLocation();
     const float W=Canvas->SizeX,Y=Canvas->SizeY,S=FMath::Clamp(FMath::Min(W/1080.f,Y/655.f),.7f,1.34f);
@@ -100,7 +100,8 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
         else if (A.Bow && FStoryBook::Get().Task(TEXT("take_bow"))->Place.Near(P)) Caption=TEXT("C    Try Wren's Mark      /      Q    Bow");
         else if (A.Block && A.Roll && A.Hits==R.Hits && FStoryBook::Get().Task(TEXT("tool_heads"))->Place.Near(P))
             Caption=TEXT("C    Try Tobin's challenge");
-        else if (A.Bow && !Camper.AtMarker()) Caption=TEXT("Q   Bow      N   Sword name      J   Field journal");
+        else if (A.Bow && !Camper.AtMarker() && (!State.Field.bOpen || FVillagePlan::Get().OnGround(P,2990)))
+            Caption=TEXT("Q   Bow      N   Sword name      J   Field journal");
     }
     if (!Caption.IsEmpty()) Label(Caption,W*.5f,Y-101*S,Mint,1.04f);
 }

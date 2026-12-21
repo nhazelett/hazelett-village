@@ -162,7 +162,7 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
         Write(TEXT("T   Skills          K   Bestiary and supplies          J  /  Esc   Close board"),38,507,820,Gold,14,true,true);
         return;
     }
-    if (S.Phase==FFamilyStory::Sleep || PlayerOwner->bShowMouseCursor) return;
+    if (S.Phase==FFamilyStory::Sleep || PlayerOwner->bShowMouseCursor || Camper.Paddling()) return;
     const auto Here=Camper.GetActorLocation();
     const auto Use=Camper.GardenUse(S,true);
     const auto Help=Camper.GardenUse(S,false);
@@ -175,11 +175,11 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
     }
     else if (Use.Action==Garden::Place || Use.Action==Garden::Move)
     {
-        const auto Aim=R.Ahead(Here,Facing,Use.Option);
-        const bool Clear=F.Space(Aim,Facing,Use.Option,Use.Id);
+        const auto Aim=R.Ahead(Here,Facing,Use.Option,State.Field.bOpen);
+        const bool Clear=FMath::Abs(Here.Z-92.-Aim.Z)<125. && F.Space(State.Field,Aim,Facing,Use.Option,Use.Id);
         const auto Half=Use.Option*R.Square*.5;
         const auto* Reason=FVillagePlan::Get().ClearFor(Aim,Half,Half,Facing);
-        Top=Clear?Use.Hint:Reason?Reason:TEXT("Leave room for the other beds.");
+        Top=Clear?Use.Hint:Reason?Reason:State.Field.bOpen?TEXT("Try level, clear ground off the road."):TEXT("Leave room for the other beds.");
         Hint=Use.Id?TEXT("U   Cancel move"):TEXT("Z   Bed size     /     Building 5 and 15 unlock larger beds");
     }
     else if (Help.Action==Garden::Pick || Help.Action==Garden::Donate || Help.Action==Garden::Claim)

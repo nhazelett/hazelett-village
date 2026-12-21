@@ -1,5 +1,7 @@
 #include "Farm.h"
 #include "Story.h"
+#include "ValleyGrove.h"
+#include "ValleySoil.h"
 #include "JsonObjectConverter.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -75,11 +77,17 @@ float FFarmRules::Scale(int32 Grade) const
 }
 FString FFarmRules::Seed(int32 Crop) const { return Crops[Crop-1].Name+TEXT(" seeds"); }
 
-FVector FFarmRules::Ahead(FVector At,double Facing,int32 Side) const
+FVector FFarmRules::Bush(int32 Index) const
 {
-    At.Z=0;
+    return Bushes.IsValidIndex(Index)?Bushes[Index].At():FValleyGrove::Get().Berries[Index-Bushes.Num()];
+}
+
+FVector FFarmRules::Ahead(FVector At,double Facing,int32 Side,bool Open) const
+{
     // Keep the work visible beside the camper in the chase camera.
-    return At+FRotator(0,Facing,0).RotateVector({Side*Square*.5+Clearance,1.6*Square,0});
+    At+=FRotator(0,Facing,0).RotateVector({Side*Square*.5+Clearance,1.6*Square,0});
+    At.Z=Open?100.*Vale::Ground({At.X*.01,At.Y*.01}):0.;
+    return At;
 }
 
 void FGardenBed::Clear()
@@ -112,8 +120,10 @@ void FGardenBed::Ripen(int32 Kind,bool Prize,FRandomStream& Dice)
 bool FGardenBed::Valid(double Day) const
 {
     const auto& R=FFarmRules::Get();
-    if (!R.Size(Side) || Id<=0 || Owner<1 || Owner>8 || At.ContainsNaN() || At.Z!=0 ||
-        !FVillagePlan::Get().OnGround(At,R.Border) || !FMath::IsFinite(Facing) || FMath::Abs(Facing)>180 ||
+    if (!R.Size(Side) || Id<=0 || Owner<1 || Owner>8 || At.ContainsNaN() ||
+        !FMath::IsFinite(Facing) || FMath::Abs(Facing)>180 ||
+        !(FVillagePlan::Get().OnGround(At,R.Border)?At.Z==0:
+          Vale::Arable({At.X*.01,At.Y*.01},At.Z*.01,Extent()*.01,FMath::DegreesToRadians(double(Facing)))) ||
         Bonus<0 || Bonus>1 || Planted<0 || Planted>Day || Plants<0 || Plants>Side*Side ||
         (Mystery && (Plants!=1 || (!Grown() && Crop!=-1))) ||
         (!Mystery && (Plants ? !R.Crops.IsValidIndex(Crop-1) : Crop!=0 || Watered))) return false;
@@ -142,14 +152,31 @@ const FGardenBed* FFamilyFarm::Nearest(FVector Here,double Facing) const
     {
         const auto D=B.At-Here;
         const double Range=D.Size2D(), Dot=Look.Dot(D.GetSafeNormal2D());
-        if (Range>FFarmRules::Get().Reach || (Range>B.Extent() && Dot<.35)) continue;
+        if (Range>FFarmRules::Get().Reach || FMath::Abs(Here.Z-92.-B.At.Z)>125. ||
+            (Range>B.Extent() && Dot<.35)) continue;
         const double Score=Range*(1.75-Dot);
         if (Score<Best) { Result=&B; Best=Score; }
     }
     return Result;
 }
 
-bool FFamilyFarm::Space(FVector At,float Facing,int32 Side,int32 Moving) const
+bool FFamilyFarm::SetValley(bool Open)
+{
+    if(!Started())return true;
+    const auto& R=FFarmRules::Get();
+    if(!Open)
+    {
+        if(Picked.Num()!=R.Bushes.Num())return false;
+        for(const auto& B:Beds)if(!FVillagePlan::Get().OnGround(B.At,R.Border))return false;
+        for(const auto& Patch:Patches)if(!FVillagePlan::Get().OnGround(Patch.At,R.Border))return false;
+        return true;
+    }
+    const int32 Count=R.Bushes.Num()+FValleyGrove::Get().Berries.Num();
+    if(Picked.Num()==R.Bushes.Num())while(Picked.Num()<Count)Picked.Add(-1);
+    return Picked.Num()==Count;
+}
+
+bool FFamilyFarm::Space(const FClearing& Field,FVector At,float Facing,int32 Side,int32 Moving) const
 {
     const auto& R=FFarmRules::Get();
     const auto& Plan=FVillagePlan::Get();
@@ -162,7 +189,12 @@ bool FFamilyFarm::Space(FVector At,float Facing,int32 Side,int32 Moving) const
         const auto Local=FRotator(0,Facing,0).UnrotateVector(Centre-At);
         return (Local.GetAbs()-FVector(Half)).ComponentMax(FVector::ZeroVector).Size2D()<Radius;
     };
-    if ((!Moving && Beds.Num()>=R.BedLimit) || !Plan.OnGround(At,R.Border,Half*(FMath::Abs(Axis.X)+FMath::Abs(Axis.Y))) ||
+    if(!Plan.OnGround(At,R.Border,Half*(FMath::Abs(Axis.X)+FMath::Abs(Axis.Y))))
+    {
+        if(!Field.bOpen || !Vale::Arable({At.X*.01,At.Y*.01},At.Z*.01,Half*.01,FMath::DegreesToRadians(double(Facing))))return false;
+        for(const auto& Bush:FValleyGrove::Get().Berries)if(Inside(Bush,69.))return false;
+    }
+    if ((!Moving && Beds.Num()>=R.BedLimit) || (Field.bOpen && !Field.Room(At,Half,Facing)) ||
         Plan.ClearFor(At,Half,Half,Facing) ||
         Inside(FStoryBook::Get().Task(TEXT("raise_crow"))->Place.Point,R.Clearance) ||
         Inside(R.Tent.At(),2*R.Square) || Inside(R.SeedTable.At(),R.Square)) return false;
@@ -241,7 +273,8 @@ bool FFamilyFarm::Read(const TSharedPtr<FJsonObject>& Row)
         !FJsonObjectConverter::JsonObjectToUStruct((*Data).ToSharedRef(),this,0,CPF_Transient,true) ||
         Format!=1 || !Started() || Winner<0 || Winner>8 || Rotation<0 || Rotation>=R.Crops.Num() ||
         LastId<0 || LastId==MAX_int32 || Day<0 || Day>MAX_int32 || FreeStart<0 ||
-        Beds.Num()>R.BedLimit || Picked.Num()!=R.Bushes.Num() || Trophy<0 || Trophy>R.Crops.Num()) return false;
+        Beds.Num()>R.BedLimit || (Picked.Num()!=R.Bushes.Num() &&
+            Picked.Num()!=R.Bushes.Num()+FValleyGrove::Get().Berries.Num()) || Trophy<0 || Trophy>R.Crops.Num()) return false;
     for (int32 When:Picked) if (When<-1 || When>Day) return false;
     TSet<int32> Ids;
     for (const auto& B:Beds)
@@ -267,7 +300,8 @@ bool FFamilyFarm::Read(const TSharedPtr<FJsonObject>& Row)
         for (const auto& Item:P.Delivery.Goods) if (!R.Index(Item.Item)) return false;
     }
     for (const auto& Patch:Patches)
-        if (Patch.At.ContainsNaN() || Patch.At.Z!=0 || !FVillagePlan::Get().OnGround(Patch.At,R.Border) ||
+        if (Patch.At.ContainsNaN() || (FVillagePlan::Get().OnGround(Patch.At,R.Border)?Patch.At.Z!=0:
+            (Patch.At.GetAbsMax()>91000. || FMath::Abs(Patch.At.Z-100.*Vale::Ground({Patch.At.X*.01,Patch.At.Y*.01}))>.5)) ||
             !R.Size(Patch.Side) || Patch.Owner<1 || Patch.Owner>8 || Patch.Planted<0 || Patch.Planted>Day) return false;
     if (Winner)
     {
