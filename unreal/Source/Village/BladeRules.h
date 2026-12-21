@@ -163,8 +163,8 @@ namespace BladeRules
     constexpr Strike Spin{.72,.31,.55,.76,205,0,19};
     // The Old Stump is slower than a Thornling and hits much harder. The
     // colours mean the same thing: gold is blocked, red is rolled through.
-    constexpr Strike Stomp{.80,.34,.60,.90,200,150,14};
-    constexpr Strike Sweep{1.05,.36,.55,1.10,270,0,22};
+    constexpr Strike StumpStomp{.80,.34,.60,.90,200,150,14};
+    constexpr Strike StumpSweep{1.05,.36,.55,1.10,270,0,22};
     constexpr int StumpHealth=200, StumpFinish=60, StumpHeart=5;
     constexpr double StumpNotice=900., StumpReach=760.;
     constexpr double KeenGain=1.2, KeenSeconds=1200.;

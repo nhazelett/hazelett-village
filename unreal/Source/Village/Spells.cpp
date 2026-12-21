@@ -60,10 +60,10 @@ void ACamper::CastPress()
 void ACamper::ServerCast_Implementation(float Yaw)
 {
     if (FMath::IsFinite(Yaw))
-        if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->Cast(*this,FMath::UnwindDegrees(Yaw));
+        if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->CastSpell(*this,FMath::UnwindDegrees(Yaw));
 }
 
-void ACampMode::Cast(ACamper& Player,float Yaw)
+void ACampMode::CastSpell(ACamper& Player,float Yaw)
 {
     const int32 Seat=Player.Slot;
     auto* PC=Player.GetController();

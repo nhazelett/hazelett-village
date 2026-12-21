@@ -116,8 +116,8 @@ void ACampMode::LaterGift(ACamper& Player,const FStoryTask& Step,int32 Pick)
     else if (Step.Key==TEXT("take_oath"))
     {
         const auto* Trade=FVillageSkills::TradeOf(Choice);
-        if (!Trade) return;
-        Skills.Specialty=Trade;
+        if (!Craft) return;
+        Skills.Specialty=Craft;
         StoryEvent(TEXT("oath_taken"),Player.Slot,Choice,&Step,0,Pick);
         const auto* PS=Player.GetPlayerState();
         Player.ClientNote(FString::Printf(TEXT("%s the %s"),PS?*PS->GetPlayerName():TEXT("You are"),Skills.Title()));

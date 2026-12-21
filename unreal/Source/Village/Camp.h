@@ -475,7 +475,7 @@ public:
     void PostHit(ACamper& Player,double Now);
     bool StumpAwake() const;
     void StumpFelled(ACamper& Player);
-    void Cast(ACamper& Player,float Yaw);
+    void CastSpell(ACamper& Player,float Yaw);
     void CookInput(ACamper& Player,uint8 Action,int32 Option,const FString& Food);
     void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);

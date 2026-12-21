@@ -476,7 +476,7 @@ void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& T
     if (Amount) Data->SetNumberField(TEXT("amount"),Amount);
     if (Verb==TEXT("foe_attack"))
     {
-        const bool Spin=Amount==BladeRules::Spin.Damage || Amount==BladeRules::Sweep.Damage;
+        const bool Spin=Amount==BladeRules::Spin.Damage || Amount==BladeRules::StumpSweep.Damage;
         if (Source==TEXT("old_stump"))
             Data->SetStringField(TEXT("attack"),Spin?TEXT("stump_sweep"):TEXT("stump_stomp"));
         else Data->SetStringField(TEXT("attack"),Spin?TEXT("thornling_spin"):TEXT("thornling_lunge"));

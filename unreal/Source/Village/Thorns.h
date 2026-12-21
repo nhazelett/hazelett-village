@@ -69,7 +69,7 @@ struct FThorn
     UPROPERTY() bool Boss=false;
     const BladeRules::Strike& Strike() const
     {
-        return Boss?(Spin?BladeRules::Sweep:BladeRules::Stomp):Spin?BladeRules::Spin:BladeRules::Lunge;
+        return Boss?(Spin?BladeRules::StumpSweep:BladeRules::StumpStomp):Spin?BladeRules::Spin:BladeRules::Lunge;
     }
     int32 MaxLife() const { return Boss?BladeRules::StumpHealth:BladeRules::ThornHealth; }
     double Girth() const { return Boss?150.:88.; }

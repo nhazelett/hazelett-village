@@ -418,7 +418,7 @@ void ACamper::AdjustPace()
     }
     // Ezgi's first stones start the village paths.
     else if (State && !bInWood && State->Story.Done(TEXT("stones_c")) &&
-        FVillagePlan::Get().Inside(GetActorLocation())) Speed*=LaterDays::PathPace;
+        FVillagePlan::Get().Inside(GetActorLocation())) Speed*=float(LaterDays::PathPace);
     GetCharacterMovement()->MaxWalkSpeed=Speed;
 }
 void ACamper::ChoosePace()
