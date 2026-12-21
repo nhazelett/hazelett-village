@@ -1,4 +1,5 @@
 #include "Hunt.h"
+#include "BladeRules.h"
 #include "Story.h"
 #include "JsonObjectConverter.h"
 #include "Misc/FileHelper.h"
@@ -72,6 +73,8 @@ bool FHuntRules::Load()
     if (!FFileHelper::LoadFileToString(Source,*(FPaths::ProjectDir()/TEXT("World/hunt.json"))) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source),Root) || !Root ||
         !Root->TryGetNumberField(TEXT("format"),Format) || Format!=1 ||
+        !Number(Root,TEXT("roll_protection_s"),RollProtection,BladeRules::RollCooldown) ||
+        RollProtection<BladeRules::PerfectRoll ||
         !Number(Root,TEXT("procession_s"),Procession,60) || !Path(Root,TEXT("walk_home_cm"),WalkHome,true) ||
         !Word(Root,TEXT("welcome"),Welcome) || !Root->TryGetStringArrayField(TEXT("friends"),Friends) ||
         !Root->TryGetObjectField(TEXT("teaching"),T) || !Root->TryGetObjectField(TEXT("range"),R) ||

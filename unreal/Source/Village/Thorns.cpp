@@ -47,7 +47,8 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
     auto& Clock=Player->BladeClock;
     const FVector P=Player->GetActorLocation();
     const double Beat=Enemy.At+Hit.Contact();
-    const bool Safe=InRoll(Beat,Clock.NextRoll);
+    const auto& Rules=FHuntRules::Get();
+    const bool Safe=InRoll(Beat,Clock.NextRoll,Rules.Valid?Rules.RollProtection:RollSafe);
     const bool Timed=OnBeat(Beat,Clock.ParryUntil,Parry);
     const double Reach2=FMath::Square(Hit.Reach);
     const bool WouldHit=Safe && FVector::DistSquared2D(Clock.RollOrigin,Enemy.Point)<=Reach2;

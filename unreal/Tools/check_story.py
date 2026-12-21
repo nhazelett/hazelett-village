@@ -211,6 +211,7 @@ def validate_hunt(data,day):
             steps['watch_hare']['seconds']==3 and steps['clear_glade']['amount']==2,'study and clearing')
     require(0<data['procession_s']<=60 and len(data['walk_home_cm'])>=2,'band leaves by the front door')
     post=data['teaching']
+    require(.4<=data.get('roll_protection_s',0)<=.56,'roll protection must include perfect timing and end by cooldown')
     require(post['hits']==3 and steps['spin_post']['amount']==post['hits']+2 and
             0<post['impact_s']<post['turn_s'] and 0<post['reach_cm']<=post['radius_cm'],'quintain')
     require([t['id'] for t in data['trials']]==['post','mark'],'both challenges')
@@ -246,7 +247,8 @@ def check_hunt(folder,day):
     data=json.loads((folder/'hunt.json').read_bytes())
     validate_hunt(data,day)
     for path,value in [(('species',0,'shots'),2),(('species',-1,'shots'),1),(('friends',),['owl']),
-                       (('trials',1,'gold'),900),(('trials',0,'silver'),4),(('teaching','impact_s'),8)]:
+                       (('trials',1,'gold'),900),(('trials',0,'silver'),4),(('teaching','impact_s'),8),
+                       (('roll_protection_s',),.39),(('roll_protection_s',),.6)]:
         bad=deepcopy(data)
         parent=bad
         for k in path[:-1]:
@@ -257,7 +259,7 @@ def check_hunt(folder,day):
         except ValueError:
             continue
         raise AssertionError(path)
-    print('PASS one border, personal runes, reachable medals, calm study, shots and protected friends, six rejections')
+    print('PASS one border, personal runes, reachable medals, roll window, calm study, shots and protected friends, eight rejections')
 
 
 def validate_farm(farm, day, west):

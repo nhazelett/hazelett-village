@@ -194,8 +194,8 @@ void ACampMode::ResolvePost(ACamper& Player,ACampState& State,double Beat)
     const auto P=Player.GetActorLocation();
     const auto& Shield=Player.Blade;
     const bool Near=FVector::Dist2D(P,R.Post())<=R.Reach;
-    const bool Evade=InRoll(Beat,ClockData.NextRoll) &&
-        FVector::Dist2D(ClockData.RollOrigin,R.Post())<=R.Reach;
+    const bool Evade=InRoll(Beat,ClockData.NextRoll,R.RollProtection) &&
+        (Near || FVector::Dist2D(ClockData.RollOrigin,R.Post())<=R.Radius);
     const bool Block=Near && !Evade && ((Shield.Action==Guard && Shield.Start<=Beat) ||
         OnBeat(Beat,ClockData.ParryUntil,Parry));
     const auto* Mark=Story.Focus(Player.Slot);

@@ -75,12 +75,12 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
             const auto* Peer=Camper.HasAuthority()?nullptr:Camper.GetPlayerState();
             const double Left=R.Impact-Age-(Peer?BladeRules::ResponseLead(Peer->GetPingInMilliseconds()):0.);
             const float U=FMath::Clamp(float(1.-Left/R.Impact),0.f,1.f);
-            const bool Ready=Left<=BladeRules::RollSafe;
+            const bool Ready=Left<=R.RollProtection;
             const TCHAR* Cue=NeedBlock?TEXT("Hold right mouse to block"):
                 !Ready?TEXT("Watch the sack"):NeedRoll?TEXT("Tap Shift now!"):TEXT("Block or roll!");
             Label(Cue,W*.5f,Y-162*S,Ready || NeedBlock?Gold:Cream);
             DrawRect(Ink,W*.5f-105*S,Y-136*S,210*S,7*S);
-            const float Start=FMath::Max(0.f,1.f-float(BladeRules::RollSafe/R.Impact));
+            const float Start=FMath::Max(0.f,1.f-float(R.RollProtection/R.Impact));
             DrawRect(FLinearColor(.20f,.38f,.25f),W*.5f+(-105+210*Start)*S,Y-136*S,(1-Start)*210*S,7*S);
             DrawRect(Ready?Gold:Cream,W*.5f-105*S,Y-136*S,U*210*S,7*S);
         }
