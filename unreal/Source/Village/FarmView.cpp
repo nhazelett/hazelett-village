@@ -88,9 +88,32 @@ struct FFieldView
         for (int I=0;I<4;++I)
             Vegetable(Id+FString::FromInt(I),Crops[I],0,Pose.TransformPosition({(I%2-.5)*14,(I/2-.5)*14,8.}),I*67,.67);
     }
+    void Crate(const FString& Id,FVector P,const FPantry& Bag,bool Painted)
+    {
+        const auto Facing=(FVector::ZeroVector-P).Rotation().Yaw;
+        const FTransform Pose(FRotator(0,Facing-90.,0),P);
+        if (Painted) Part(Id,TEXT("DoorCrate"),Pose);
+        else
+        {
+            Shape(Id,P+FVector(0,0,17),{71,56,34},TEXT("8e562e"));
+            Shape(Id+TEXT("rim"),P+FVector(0,0,34),{76,61,6},TEXT("bc7b3c"));
+        }
+        int Shown=0;
+        for (const auto& Item:Bag.Goods)
+        {
+            const int Crop=FFarmRules::Get().Index(Item.Item);
+            if (!Crop) continue;
+            for (int I=0;I<Item.Count;++I)
+            {
+                const auto At=Pose.TransformPosition({(Shown%3-1)*21.,(Shown/3-.5)*22.,Painted?28.:36.});
+                Vegetable(Id+FString::FromInt(Shown),Crop,0,At,39*Shown,.79);
+                if (++Shown==6) return;
+            }
+        }
+    }
 };
 
-void Goat(FFieldView& View,double Now)
+void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
 {
     const auto& S=View.State.Story;
     const auto& F=S.Farm;
@@ -111,12 +134,7 @@ void Goat(FFieldView& View,double Now)
         Face=(Ribbon-R.Road.At()).Rotation().Yaw;
         Walk=U<1.;
         Lean=U<1.?0.:-25;
-        if (U>=1.)
-        {
-            Jaw=1;
-            View.Shape(TEXT("ribbon"),At+FRotator(0,Face,0).RotateVector({43,0,72}),{5,21,37},
-                TEXT("ec5344"),FRotator(0,Face,180+8*FMath::Sin(Now*11)),TEXT("Cone"));
-        }
+        if (U>=1.) Jaw=1.;
     }
     else if (Night)
     {
@@ -125,7 +143,7 @@ void Goat(FFieldView& View,double Now)
         Face=120;
         Curl=1.;
         Lean=22;
-        At.Z=-24;
+        if (!Billy.Body) At.Z=-24;
     }
     else if (Lunch)
     {
@@ -148,30 +166,52 @@ void Goat(FFieldView& View,double Now)
         Walk=.34;
         Face=90+FMath::RadiansToDegrees(U);
     }
-    At.Z+=Walk*4*FMath::Abs(FMath::Sin(18*Now));
+    if (!Billy.Body) At.Z+=Walk*4*FMath::Abs(FMath::Sin(18*Now));
     const FTransform Pose(FRotator(0,Face-90.,0),At,FVector(Scale));
-    View.Part(TEXT("goat"),TEXT("Buttons"),Pose,TEXT("f8ead6"),TEXT("Sphere"),{.23,.5,.33});
-    const auto Head=FTransform(FRotator(6*FMath::Sin(1.69*Now),Curl*67+12*FMath::Sin(1.33*Now),
-        Lean+4*FMath::Sin(2.7*Now)),{0,20.5,60})*Pose;
-    View.Part(TEXT("head"),TEXT("ButtonsHead"),Head,TEXT("fff6df"));
-    View.Part(TEXT("chin"),TEXT("ButtonsJaw"),FTransform(FRotator(0,0,Jaw*(12+10*FMath::Sin(19*Now))),
-        {0,4.4,-1.7})*Head,TEXT("f8efd3"),TEXT("Sphere"),FVector(.06));
-    View.Part(TEXT("tail"),TEXT("ButtonsTail"),FTransform(FRotator(19*FMath::Sin(8*Now),0,Curl*35),{0,-20.5,44})*Pose,
-        TEXT("fff0d2"),TEXT("Sphere"),FVector(.11));
-    for (int32 Side:{-1,1})
-        for (int32 End:{-1,1})
-        {
-            const auto Label=FString(End>0?TEXT("ButtonsFront"):TEXT("ButtonsBack"))+(Side>0?TEXT("R"):TEXT("L"));
-            const double Roll=End*(Walk*Side*36*FMath::Sin(18*Now)+Curl*74);
-            View.Part(Label,Label,FTransform(FRotator(0,0,Roll),{Side*6.,End>0?15.:-14.,36})*Pose,
-                TEXT("edd8b5"),TEXT("Cylinder"),{.09,.09,.38});
-        }
+    FVector Mouth;
+    if (Billy.Body)
+    {
+        // Four seconds idle, one each walking, running and chewing, then
+        // four seconds tucked up by the fire. Keep samples within each take.
+        const auto Time=Night?7.+FMath::Fmod(Now,4.):Jaw?6.+FMath::Fmod(Now,.98):
+            Walk>.5?5.+FMath::Fmod(3.19*Now,.98):Walk?4.+FMath::Fmod(1.46*Now,.98):FMath::Fmod(Now,3.98);
+        Billy.Body->SetWorldTransform(Pose);
+        Billy.Take.Apply(*Billy.Body,Time);
+        const auto Chin=Billy.Take.At(Billy.Take.Find(TEXT("Jaw")),Time);
+        Mouth=Pose.TransformPosition(Chin.TransformPosition({0,32.,50.}));
+    }
+    else
+    {
+        View.Part(TEXT("goat"),TEXT("Buttons"),Pose,TEXT("f8ead6"),TEXT("Sphere"),{.23,.5,.33});
+        const auto Head=FTransform(FRotator(6*FMath::Sin(1.69*Now),Curl*67+12*FMath::Sin(1.33*Now),
+            Lean+4*FMath::Sin(2.7*Now)),{0,20.5,60})*Pose;
+        View.Part(TEXT("head"),TEXT("ButtonsHead"),Head,TEXT("fff6df"));
+        View.Part(TEXT("chin"),TEXT("ButtonsJaw"),FTransform(FRotator(0,0,Jaw*(12+10*FMath::Sin(19*Now))),
+            {0,4.4,-1.7})*Head,TEXT("f8efd3"),TEXT("Sphere"),FVector(.06));
+        View.Part(TEXT("tail"),TEXT("ButtonsTail"),FTransform(FRotator(19*FMath::Sin(8*Now),0,Curl*35),{0,-20.5,44})*Pose,
+            TEXT("fff0d2"),TEXT("Sphere"),FVector(.11));
+        for (int32 Side:{-1,1})
+            for (int32 End:{-1,1})
+            {
+                const auto Label=FString(End>0?TEXT("ButtonsFront"):TEXT("ButtonsBack"))+(Side>0?TEXT("R"):TEXT("L"));
+                const double Roll=End*(Walk*Side*36*FMath::Sin(18*Now)+Curl*74);
+                View.Part(Label,Label,FTransform(FRotator(0,0,Roll),{Side*6.,End>0?15.:-14.,36})*Pose,
+                    TEXT("edd8b5"),TEXT("Cylinder"),{.09,.09,.38});
+            }
+        Mouth=Head.TransformPosition({0,16,0});
+    }
+    if (Entrance && Jaw)
+        View.Shape(TEXT("ribbon"),Mouth-FVector(0,0,16),{5,21,35},
+            TEXT("ec5344"),FRotator(0,Face,180+8*FMath::Sin(Now*11)),TEXT("Cone"));
     if (Lunch)
     {
         const double U=FMath::SmoothStep(0.,R.ChewSeconds*.41,Now-F.Nibble);
-        const auto P=FMath::Lerp(Crow+FVector(0,0,150),Head.TransformPosition({0,16,0}),U);
+        const auto P=FMath::Lerp(Crow+FVector(0,0,150),Mouth,U);
         const auto Size=1.-.94*FMath::SmoothStep(.45*R.ChewSeconds,double(R.ChewSeconds),Now-F.Nibble);
-        View.Part(TEXT("eaten"),TEXT("StrawHat"),FTransform(FRotator(69*U,34,16),P,FVector(Size)));
+        const auto Turn=FRotator(6*U,90+18*U,72*U);
+        // Take a bite out of the brim. Keep its edge at the mouth as the crown shrinks.
+        const auto Edge=Turn.RotateVector({0,29.*Size*U,0});
+        View.Part(TEXT("eaten"),Hat,FTransform(Turn,P-Edge,FVector(Size)));
     }
 }
 }
@@ -191,6 +231,9 @@ void FGardenScene::Show(ACampState& State)
     if (Fixtures.IsEmpty())
     {
         Hazel.Make(State,TEXT("VillageHazel"),Seed,180);
+        Buttons.Make(State,TEXT("ButtonsBilly"),Crow,154);
+        HasCrate=CampScenery::Model(TEXT("DoorCrate"))!=nullptr;
+        HasStrawHat=CampScenery::Model(TEXT("DaisyHat"))!=nullptr;
         auto Block=[&](FVector P,FVector Scale,const TCHAR* Hue,double Turn=0.,const TCHAR* Mesh=TEXT("Cube"))
         {
             Fixtures.Add(CampScenery::Shape(State,Mesh,P,Scale*.01,Hue,FRotator(0,0,Turn)));
@@ -247,18 +290,14 @@ void FGardenScene::Show(ACampState& State)
         }
     }
     if (S.Done(TEXT("show_harvest")))
-    {
-        const auto At=FVillagePlan::Get().Pile;
-        V.Shape(TEXT("box"),At+FVector(0,0,18),{67,65,36},TEXT("8e562e"));
-        V.Shape(TEXT("boxrim"),At+FVector(0,0,36),{72,70,7},TEXT("bc7b3c"));
-        V.Basket(TEXT("share"),FTransform(At+FVector(0,0,39)));
-    }
+        V.Crate(TEXT("share"),FVillagePlan::Get().Pile,S.Hunt.Stock,HasCrate);
+    const TCHAR* Hat=HasStrawHat?TEXT("DaisyHat"):TEXT("StrawHat");
     if (S.Done(TEXT("raise_crow")))
     {
         const FTransform Base(FRotator(0,90,0),Crow);
         V.Part(TEXT("friend"),TEXT("FieldFriend"),Base,TEXT("327580"),TEXT("Cylinder"),{.4,.4,1.5});
         if (!S.Done(TEXT("dress_crow")) || F.HatBack)
-            V.Part(TEXT("hat"),TEXT("StrawHat"),FTransform(FVector(0,0,150))*Base);
+            V.Part(TEXT("hat"),Hat,FTransform(FVector(0,0,150))*Base);
         else if (S.Done(TEXT("mend_hat")))
         {
             V.Shape(TEXT("patch"),Crow+FVector(0,0,156),{47,47,24},TEXT("c44932"),FRotator::ZeroRotator,TEXT("Cone"));
@@ -341,7 +380,7 @@ void FGardenScene::Show(ACampState& State)
                 {3,3,7},TEXT("77d4ed"),FRotator::ZeroRotator,TEXT("Sphere"));
         }
     }
-    Goat(V,Now);
+    Goat(V,Now,Buttons,Hat);
     if (S.Done(TEXT("show_harvest")))
         for (int J=0;J<R.Bushes.Num();++J)
         {
@@ -357,8 +396,7 @@ void FGardenScene::Show(ACampState& State)
         if (!F.People[J].Delivery.Goods.IsEmpty())
         {
             const auto P=Garden::Delivery(S,J+1);
-            V.Shape(TEXT("crate")+FString::FromInt(J),P+FVector(0,0,22),{62,61,44},TEXT("744330"));
-            V.Basket(TEXT("delivery")+FString::FromInt(J),FTransform(P+FVector(0,0,44)));
+            V.Crate(TEXT("delivery")+FString::FromInt(J),P,F.People[J].Delivery,HasCrate);
         }
     if (F.Trophy) V.Vegetable(TEXT("prize"),F.Trophy,Garden::Prize,Table+FVector(0,0,74),32,1.49);
     const auto* Shown=S.Find(TEXT("show_harvest"));

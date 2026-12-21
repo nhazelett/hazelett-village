@@ -180,7 +180,8 @@ struct FFamilyStory;
 struct FStoryTask;
 struct FGardenScene
 {
-    FCampPerformer Hazel;
+    FCampPerformer Hazel, Buttons;
+    bool HasCrate=false, HasStrawHat=false;
     TMap<FString,class UStaticMeshComponent*> Models;
     TArray<class UStaticMeshComponent*> Fixtures;
     void Show(class ACampState& State);

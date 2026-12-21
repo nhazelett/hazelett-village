@@ -67,14 +67,14 @@ class UStaticMeshComponent;
 
 struct FForgeScene
 {
-    FCampPerformer Tobin;
+    FCampPerformer Tobin, Soot;
     FCampTake Trio;
     UStaticMeshComponent *Bass=nullptr, *Cat=nullptr, *Head=nullptr, *Tail=nullptr, *Stone=nullptr;
     UStaticMeshComponent *Coal=nullptr, *Arm=nullptr, *Hammer=nullptr, *Shaft=nullptr, *Feather=nullptr;
     class UPointLightComponent* Heat=nullptr;
     TArray<UStaticMeshComponent*> Smoke, Sparks;
     TMap<FString,TArray<UStaticMeshComponent*>> Veins;
-    bool Ready=false, Playing=false;
+    bool Ready=false, Playing=false, PaintedOre=false;
     double LastRing=-1;
     void Show(ACampState& State);
 };
