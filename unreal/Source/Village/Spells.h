@@ -18,7 +18,7 @@ namespace Spells
     constexpr double Rest=4., Blink=500., Unseen=.7;
     const FSpell* Find(const FString& Id);
     int32 Index(const FString& Id);
-    const FSpell& Get(int32 Index);
+    const FSpell& Get(int32 N);
     double Cooldown(int64 Level);
 }
 

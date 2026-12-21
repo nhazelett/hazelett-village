@@ -43,7 +43,7 @@ int32 Spells::Index(const FString& Id)
     return INDEX_NONE;
 }
 
-const FSpell& Spells::Get(int32 Index) { return Book[FMath::Clamp(Index,0,Schools-1)]; }
+const FSpell& Spells::Get(int32 N) { return Book[FMath::Clamp(N,0,Schools-1)]; }
 
 double Spells::Cooldown(int64 Level)
 {

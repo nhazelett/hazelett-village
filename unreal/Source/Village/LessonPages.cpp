@@ -116,30 +116,30 @@ struct FLessonPaper : FPage
         Tri({X0,Y0-R},{X0+R,Y0},{X0-R,Y0},Dye(0xffe7ab,.45f));
     }
     // One simple picture for each thing that can be picked.
-    void Emblem(const FString& Id,double X,double Y,FLinearColor Hue)
+    void Emblem(const FString& Id,double PX,double PY,FLinearColor Hue)
     {
         const auto Wood=Dye(0x7a4a2b),Iron=Dye(0x707a80),Pale=Dye(0xfff0cd);
         auto Bar=[&](double A,double B,double C,double D,double Wide,FLinearColor Colour)
         {
             const FVector2D Way=FVector2D(C-A,D-B).GetSafeNormal()*Wide*.5,Out(-Way.Y,Way.X);
-            Tri({X+A+Out.X,Y+B+Out.Y},{X+C+Out.X,Y+D+Out.Y},{X+C-Out.X,Y+D-Out.Y},Colour);
-            Tri({X+A+Out.X,Y+B+Out.Y},{X+C-Out.X,Y+D-Out.Y},{X+A-Out.X,Y+B-Out.Y},Colour);
+            Tri({PX+A+Out.X,PY+B+Out.Y},{PX+C+Out.X,PY+D+Out.Y},{PX+C-Out.X,PY+D-Out.Y},Colour);
+            Tri({PX+A+Out.X,PY+B+Out.Y},{PX+C-Out.X,PY+D-Out.Y},{PX+A-Out.X,PY+B-Out.Y},Colour);
         };
-        Corner(X-47,Y-47,94,94,47,Hue.CopyWithNewOpacity(.24f));
+        Corner(PX-47,PY-47,94,94,47,Hue.CopyWithNewOpacity(.24f));
         if (Id==TEXT("farmer") || Id==TEXT("vegetable"))
         {
             for (int I=-1;I<=1;++I) Bar(0,-14,I*17,-41,8,Dye(0x5d8a3f));
-            Tri({X-17,Y-17},{X+17,Y-17},{X,Y+39},Dye(0xe08434));
-            Corner(X-17,Y-24,34,19,9,Dye(0xe08434));
+            Tri({PX-17,PY-17},{PX+17,PY-17},{PX,PY+39},Dye(0xe08434));
+            Corner(PX-17,PY-24,34,19,9,Dye(0xe08434));
         }
         else if (Id==TEXT("builder") || Id==TEXT("smith"))
         {
             if (Id==TEXT("smith"))
             {
-                Corner(X-35,Y+5,70,16,5,Iron);
-                Tri({X-57,Y+7},{X-33,Y+6},{X-33,Y+18},Iron);
-                Box(X-11,Y+19,22,13,Iron);
-                Corner(X-25,Y+30,50,11,4,Iron);
+                Corner(PX-35,PY+5,70,16,5,Iron);
+                Tri({PX-57,PY+7},{PX-33,PY+6},{PX-33,PY+18},Iron);
+                Box(PX-11,PY+19,22,13,Iron);
+                Corner(PX-25,PY+30,50,11,4,Iron);
             }
             const double L=Id==TEXT("smith")?-14:20;
             Bar(-23,L+10,14,L-33,9,Wood);
@@ -148,7 +148,7 @@ struct FLessonPaper : FPage
         else if (Id==TEXT("hunter"))
         {
             Bar(-30,33,31,-29,6,Wood);
-            Tri({X+42,Y-41},{X+17,Y-33},{X+35,Y-15},Iron);
+            Tri({PX+42,PY-41},{PX+17,PY-33},{PX+35,PY-15},Iron);
             Bar(-33,36,-39,16,7,Hue);
             Bar(-33,36,-14,40,7,Hue);
         }
@@ -160,27 +160,27 @@ struct FLessonPaper : FPage
         }
         else if (Id==TEXT("cook") || Id==TEXT("pie"))
         {
-            Tri({X-42,Y+7},{X+42,Y+7},{X+26,Y+31},Iron);
-            Tri({X-42,Y+7},{X+26,Y+31},{X-26,Y+31},Iron);
-            Corner(X-43,Y-15,86,23,11,Dye(0xd99a4b));
+            Tri({PX-42,PY+7},{PX+42,PY+7},{PX+26,PY+31},Iron);
+            Tri({PX-42,PY+7},{PX+26,PY+31},{PX-26,PY+31},Iron);
+            Corner(PX-43,PY-15,86,23,11,Dye(0xd99a4b));
             for (int I=-1;I<=1;++I) Bar(I*21-6,-11,I*21+6,3,5,Dye(0x9c4031));
             for (int I=-1;I<=1;++I) Bar(I*15,-24,I*15+5,-39,4,Pale);
         }
         else if (Id==TEXT("clothier"))
         {
-            Corner(X-28,Y-36,56,12,4,Wood);
-            Corner(X-28,Y+25,56,12,4,Wood);
-            Box(X-20,Y-24,40,49,Hue);
-            for (int I=0;I<4;++I) Box(X-20,Y-15+I*11,40,3,Pale);
+            Corner(PX-28,PY-36,56,12,4,Wood);
+            Corner(PX-28,PY+25,56,12,4,Wood);
+            Box(PX-20,PY-24,40,49,Hue);
+            for (int I=0;I<4;++I) Box(PX-20,PY-15+I*11,40,3,Pale);
             Bar(20,14,43,-29,4,Iron);
         }
         else if (Id==TEXT("post"))
-            for (int I=0;I<4;++I) Corner(X-37+I*10,Y-37+I*10,74-I*20,74-I*20,37-I*10,I%2?Pale:Hue);
+            for (int I=0;I<4;++I) Corner(PX-37+I*10,PY-37+I*10,74-I*20,74-I*20,37-I*10,I%2?Pale:Hue);
         else if (Id==TEXT("matchstick"))
         {
             Bar(-23,38,9,-13,6,Dye(0xe3bb80));
-            Tri({X-4,Y-11},{X+27,Y-13},{X+17,Y-45},Dye(0xf28a34));
-            Tri({X+4,Y-12},{X+20,Y-13},{X+15,Y-31},Dye(0xffdf77));
+            Tri({PX-4,PY-11},{PX+27,PY-13},{PX+17,PY-45},Dye(0xf28a34));
+            Tri({PX+4,PY-12},{PX+20,PY-13},{PX+15,PY-31},Dye(0xffdf77));
         }
         else if (Id==TEXT("whistle"))
         {
@@ -190,20 +190,20 @@ struct FLessonPaper : FPage
         }
         else if (Id==TEXT("seed"))
         {
-            Corner(X-20,Y-9,40,43,19,Dye(0x79553a));
+            Corner(PX-20,PY-9,40,43,19,Dye(0x79553a));
             Bar(-7,2,8,25,4,Dye(0xb58b5c));
             Bar(0,-7,1,-28,5,Hue);
-            Tri({X+1,Y-27},{X+25,Y-39},{X+13,Y-19},Hue);
-            Tri({X+1,Y-23},{X-22,Y-33},{X-11,Y-14},Hue);
+            Tri({PX+1,PY-27},{PX+25,PY-39},{PX+13,PY-19},Hue);
+            Tri({PX+1,PY-23},{PX-22,PY-33},{PX-11,PY-14},Hue);
         }
         else if (Id==TEXT("candle"))
         {
-            Corner(X-31,Y+27,62,11,5,Dye(0xc59543));
-            Box(X-12,Y-13,24,41,Pale);
+            Corner(PX-31,PY+27,62,11,5,Dye(0xc59543));
+            Box(PX-12,PY-13,24,41,Pale);
             Bar(0,-13,1,-21,3,Wood);
-            Tri({X-8,Y-19},{X+9,Y-19},{X+2,Y-44},Dye(0xf4c158));
+            Tri({PX-8,PY-19},{PX+9,PY-19},{PX+2,PY-44},Dye(0xf4c158));
         }
-        else Gem(X,Y,25,0xae4c23);
+        else Gem(PX,PY,25,0xae4c23);
     }
     void Cottage(double X0,double Y0,const FHouseLook& Look)
     {

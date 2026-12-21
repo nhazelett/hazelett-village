@@ -88,7 +88,7 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         for (int32 J=0;J<2;++J)
         {
             const FVector P=Step->Place.Point+FVector(J?27:-24,J?-37:34,Down?4:1);
-            View.Shape(FString::Printf(TEXT("stone%d%d-%d"),I,J,Down),P,Down?FVector(83,68,13):FVector(98,83,3),
+            View.Shape(FString::Printf(TEXT("stone%d%d-%d"),I,J,int(Down)),P,Down?FVector(83,68,13):FVector(98,83,3),
                 Down?J?TEXT("9ba29c"):TEXT("88918e"):TEXT("6a4c36"),FRotator(0,31*I+17*J,0),TEXT("Cylinder"));
         }
     }
@@ -222,7 +222,7 @@ void Festival(FScenePieces& View,const FFamilyStory& S,double T)
             const double U=J/8.;
             const FVector Next=P+FVector(FMath::Sin(T*1.1+J+I)*3,FMath::Lerp(-247.,247.,U),297-170*U*(1-U));
             View.Shape(FString::Printf(TEXT("cord%d%d"),I,J),(Last+Next)*.5,{FVector::Distance(Last,Next)+2,3,3},TEXT("4d3728"),(Next-Last).Rotation());
-            if (J<8) View.Shape(FString::Printf(TEXT("lamp%d%d%d"),I,J,Lit),Next-FVector(0,0,15),{21,21,26},
+            if (J<8) View.Shape(FString::Printf(TEXT("lamp%d%d%d"),I,J,int(Lit)),Next-FVector(0,0,15),{21,21,26},
                 Lit?TEXT("ffd98a"):Dyes[J%3],FRotator::ZeroRotator,TEXT("Sphere"));
             Last=Next;
         }
@@ -377,7 +377,7 @@ constexpr FFriend Friends[]={
     {TEXT("tailoring"),TEXT("f5f0e1"),TEXT("fffaf0"),TEXT("4d4140"),1.1},
 };
 
-void Pet(FScenePieces& View,const ACamper& Owner,FLaterScene::FPet& Pet,float Dt,double T)
+void Follow(FScenePieces& View,const ACamper& Owner,FLaterScene::FPet& Pet,float Dt,double T)
 {
     const FFriend* Kind=nullptr;
     for (const auto& Row:Friends) if (Owner.Skills.Specialty==Row.Trade) Kind=&Row;
@@ -438,7 +438,7 @@ void Sign(FScenePieces& View,const ACamper& Player,double T)
     }
 }
 
-void Cast(FScenePieces& View,const FCastMark& Mark,int32 Number,double Age)
+void Flash(FScenePieces& View,const FCastMark& Mark,int32 Number,double Age)
 {
     const FString Id=FString::Printf(TEXT("cast%d-"),Number);
     const FVector Way=(Mark.To-Mark.From).GetSafeNormal2D();
@@ -486,12 +486,12 @@ void FLaterScene::Show(ACampState& State,float Dt)
     const double T=State.StageTime();
     FScenePieces View{State,Models};
     Casts.RemoveAll([T](const FCastMark& Mark){ return T-Mark.Start>.75 || T<Mark.Start-1; });
-    for (int32 I=0;I<Casts.Num();++I) Cast(View,Casts[I],I,FMath::Max(0.,T-Casts[I].Start));
+    for (int32 I=0;I<Casts.Num();++I) Flash(View,Casts[I],I,FMath::Max(0.,T-Casts[I].Start));
     const bool Night=S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep;
     const ACamper* Viewer=nullptr;
     for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
     {
-        if (!It->Skills.Specialty.IsEmpty()) Pet(View,**It,Pets.FindOrAdd(It->Slot),Dt,T);
+        if (!It->Skills.Specialty.IsEmpty()) Follow(View,**It,Pets.FindOrAdd(It->Slot),Dt,T);
         if (Night && S.Day>=11) Sign(View,**It,T);
         if (It->IsLocallyControlled()) Viewer=*It;
     }

@@ -94,7 +94,8 @@ FString ACampMode::FairResult(ACamper& Player,const FString& Entry) const
         for (const auto& Tool:Story.Forge.Bag(Seat).Tools)
             if (Best.IsEmpty() || Tool.Quality==TEXT("masterwork") ||
                 (Tool.Quality==TEXT("fine") && Best!=TEXT("masterwork"))) Best=Tool.Quality;
-        return (Best.IsEmpty() || Best==TEXT("normal")?FString(TEXT("Honest")):Best)+TEXT(" work. Tobin nodded. Twice");
+        return Best==TEXT("masterwork")?TEXT("Masterwork. Tobin nodded. Twice"):
+            Best==TEXT("fine")?TEXT("Fine work. Tobin nodded. Once"):TEXT("Honest work. Tobin said so out loud");
     }
     const int32 Score=Story.Hunt.For(Seat).Post.Score;
     return Score?FString::Printf(TEXT("%d points at the Post"),Score):FString(TEXT("The Post lost. It always loses"));

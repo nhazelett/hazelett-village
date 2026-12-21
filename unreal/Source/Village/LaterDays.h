@@ -3,6 +3,7 @@
 #include "Spells.h"
 
 class ACampState;
+struct FFamilyStory;
 class UStaticMeshComponent;
 
 namespace LaterDays
@@ -14,7 +15,7 @@ namespace LaterDays
     FVector WrenSeat();
     // Ezgi, the Balloonist and Ambrose keep to one spot each.
     bool Visitor(const FString& Name);
-    FVector Spot(const FString& Name,const struct FFamilyStory& Story);
+    FVector Spot(const FString& Name,const FFamilyStory& Story);
 }
 
 // Days 7 to 11. Everything here is stand-in art made from plain shapes, on
