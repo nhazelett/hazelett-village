@@ -1,6 +1,8 @@
 #include "Camp.h"
 #if !UE_BUILD_SHIPPING
 #include "Homecoming.h"
+#include "JsonObjectConverter.h"
+#include "Serialization/JsonSerializer.h"
 #include "TrailRules.h"
 #include "SwordGrip.h"
 #include "AudioMixerBlueprintLibrary.h"
@@ -124,6 +126,63 @@ void ACamper::TrailProof(float Dt)
                     PC->SetControlRotation((Offset-FRotator(0,Yaw,0).RotateVector({0,Side,0})).Rotation());
                     if (Words.Num()==4 && Words[3]==TEXT("fire")) AttackPress();
                 }
+            }
+            if (Op==TEXT("garden")) GardenSize();
+            if (Op==TEXT("select")) GardenChoice();
+            if (Op==TEXT("movebed")) GardenMove();
+            if (Op==TEXT("packbed")) GardenPack();
+            if (Op==TEXT("requestbed") && Words.Num()==5)
+                ServerFarm(FCString::Atoi(*Words[2]),FCString::Atoi(*Words[3]),FCString::Atoi(*Words[4]));
+            if (Op==TEXT("plantings") && State->Story.HasFarm())
+            {
+                for (int32 Level:{1,30})
+                {
+                    FRandomStream Seed(12202026);
+                    int32 Prize=0,Fine=0,Total=0;
+                    for (int J=0;J<1000;++J)
+                    {
+                        FGardenBed B;
+                        B.Bonus=FSkillBook::Get().Bonus(Level);
+                        B.Plants=1;
+                        B.Ripen(1,false,Seed);
+                        Prize+=B.Best==Garden::Prize;
+                        Fine+=B.Best==Garden::Fine;
+                        Total+=B.Amount;
+                    }
+                    UE_LOG(LogTemp,Display,TEXT("GARDEN_DRAW %d %d %d %d %d %d"),Slot,TrailCommand,Level,Prize,Fine,Total);
+                }
+            }
+            if (Op==TEXT("farm"))
+            {
+                const auto& S=State->Story;
+                const auto& F=S.Farm;
+                const auto Use=GardenUse(S,false);
+                FString Plots;
+                for (const auto& B:F.Beds)
+                    Plots+=FString::Printf(TEXT(" %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"),B.Id,B.Owner,B.Side,B.Crop,B.Plants,
+                        int(B.Watered),B.Best,B.Amount,B.Grams,FMath::RoundToInt32(B.At.X),FMath::RoundToInt32(B.At.Y));
+                // Compare all replicated property values, including each
+                // owner's inbox and crate, independent of animation clocks.
+                auto Row=MakeShared<FJsonObject>();
+                F.Write(Row);
+                if (F.Started())
+                {
+                    const auto Root=Row->GetObjectField(TEXT("farm"));
+                    Root->RemoveField(TEXT("freeStart"));
+                    Root->SetNumberField(TEXT("day"),FMath::FloorToInt(F.Day));
+                }
+                int32 I=0;
+                for (const auto& A:S.Hunt.Players)
+                    Row->SetObjectField(FString::FromInt(++I),FJsonObjectConverter::UStructToJsonObject(A.Bag));
+                Row->SetObjectField(TEXT("stock"),FJsonObjectConverter::UStructToJsonObject(S.Hunt.Stock));
+                FString Snapshot;
+                FJsonSerializer::Serialize(Row,TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Snapshot));
+                int32 Visible=0;
+                for (const auto& Item:State->StoryScene.Garden.Models)
+                    if (Item.Key.StartsWith(TEXT("plot")) && Item.Key.Contains(TEXT("veg")) && Item.Value->IsVisible()) ++Visible;
+                UE_LOG(LogTemp,Display,TEXT("FARM_SAMPLE %d %d %u %d %d %d %d %d %d %d %d %d%s"),Slot,TrailCommand,
+                    FCrc::StrCrc32(*Snapshot),F.Winner,F.Trophy,int(F.HatBack),F.Patches.Num(),Visible,
+                    int(Use.Action),Use.Id,Use.Option,BedSide,*Plots);
             }
             if (Op==TEXT("hunt"))
             {

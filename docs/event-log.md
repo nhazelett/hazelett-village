@@ -79,6 +79,23 @@ Each event here names the acting camper. Positions are local to the area in the 
 | `animal_bolted`, `animal_hit`, `animal_studied` | Spawn or species ID | The reason for bolting (`sprint` or `arrow`), the hit number or the bestiary's first finder. The protected lesson counts as a hare for study. |
 | `creature_taken` | Species ID | Shared `meat`, `amount` and `material`, `fine` flag, coat `mark` and optional personal `trophy`. |
 
+## Hazel's field (v1)
+
+Beds use a stable `bed_N` target. Details give the numeric `bed`, the `owner` seat and the `size` of each side. A camper's action also gives their seat in `by`. The host writes these after accepting the action. Helpers earn their own XP and the owner keeps the crop.
+
+| Verb | Target | Details |
+| --- | --- | --- |
+| `bed_placed`, `bed_moved`, `bed_packed` | Bed | New position or last position before pickup. |
+| `crop_planted`, `bed_watered`, `crop_grown` | Bed | `crop` stays `mystery` until the reveal. Planting and growth include the plant count in `amount`. Growth gives the best `quality` and heaviest weight in `grams`. |
+| `crop_harvested` | Bed | Crop, grade, weight, total `amount`, `harvester` seat and `delivery` flag. True means the whole harvest went to the owner's crate. |
+| `record_set` | Bed | The grower's new best in grams for that crop. `item` is `family` if this also topped the board or `personal` otherwise. |
+| `land_healed` | `garden` | Original planter and patch location, once when fully green. |
+| `scarecrow_built`, `scarecrow_dressed` | `scarecrow` or gift | Builder or donor. Each donor leaves one item. |
+| `hat_eaten`, `hat_made`, `hat_returned` | `straw_hat` | Buttons, replacement and the following morning. |
+| `harvest_shown` | Crop ID | Camper bringing the sample to the stump table. |
+| `produce_collected`, `produce_shared` | Vegetable | `amount` taken from the delivery crate or given at the fire. |
+| `bush_picked`, `seeds_found` | `wild_berries` or seed name | Forager, position and `amount` going to their bag. |
+
 ## First evening
 
 | Verb | Target | Details |

@@ -108,7 +108,7 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         Path=Wardrobe;
     }
     if (!FPackageName::DoesPackageExist(Path)) return false;
-    const FString Track=Name==TEXT("VillageWren")?TEXT("VillageWalk0"):
+    const FString Track=(Name==TEXT("VillageWren") || Name==TEXT("VillageHazel"))?TEXT("VillageWalk0"):
         Name.StartsWith(TEXT("Village"))?TEXT("VillageWalk1"):
         Name==TEXT("Barnaby")?Model:Name;
     if (!Take.Read(Track)) return false;

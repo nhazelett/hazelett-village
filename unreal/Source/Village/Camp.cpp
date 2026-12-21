@@ -330,6 +330,10 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Two,IE_Pressed,this,&ACamper::PickTwo);
     Input->BindKey(EKeys::Three,IE_Pressed,this,&ACamper::PickThree);
     Input->BindKey(EKeys::Four,IE_Pressed,this,&ACamper::PickFour);
+    Input->BindKey(EKeys::Z,IE_Pressed,this,&ACamper::GardenSize);
+    Input->BindKey(EKeys::T,IE_Pressed,this,&ACamper::GardenChoice);
+    Input->BindKey(EKeys::U,IE_Pressed,this,&ACamper::GardenMove);
+    Input->BindKey(EKeys::Y,IE_Pressed,this,&ACamper::GardenPack);
     Input->BindKey(EKeys::B,IE_Pressed,this,&ACamper::FencePress);
     Input->BindKey(EKeys::G,IE_Pressed,this,&ACamper::VisitTeacher);
     Input->BindKey(EKeys::K,IE_Pressed,this,&ACamper::TurnPage);
@@ -445,9 +449,15 @@ void ACampHUD::DrawHUD()
     if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
     if (Viewer->bJournal && !Viewer->FitView)
     {
-        if (Viewer->TradePage<0 && Stage) DrawBestiary(*Stage,*Viewer);
+        if (Viewer->TradePage==ACamper::GardenPage && Stage) DrawFarm(*Stage,*Viewer);
+        else if (Viewer->TradePage<0 && Stage) DrawBestiary(*Stage,*Viewer);
         else if (Viewer->TradePage) DrawTrades(*Viewer);
         else DrawSkills(*Viewer);
+        return;
+    }
+    if (Viewer->bGardenShot && Stage && Stage->Story.HasFarm())
+    {
+        DrawFarm(*Stage,*Viewer);
         return;
     }
     int Count=0,Together=0;
@@ -489,6 +499,7 @@ void ACampHUD::DrawHUD()
         {
             DrawStory(*Stage,*Local);
             if (Stage->Story.HasHunt() && !Local->bFence) DrawHunt(*Stage,*Local);
+            if (Stage->Story.HasFarm() && !Local->bInWood && !Local->bFence) DrawFarm(*Stage,*Local);
             const float Zoom=FMath::Clamp(FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/665.f),.7f,1.24f);
             Y=(Local->bInWood?122.f:106.f)+105.f*Zoom+8.f;
         }
@@ -570,6 +581,7 @@ void ACampState::Tick(float Dt)
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->AdvanceOpening(*this);
     UpdateTrail(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->StoryTick(*this,Dt);
+    Dog.WithButtons=Story.Day==5 && (Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep);
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)

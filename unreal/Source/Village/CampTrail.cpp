@@ -23,7 +23,7 @@ void ACamper::Interact()
         Locked.Reset();
         ServerTrail(bInWood);
     }
-    else if (!bInWood) GatherPress();
+    else if (!bInWood && (!Locked.IsEmpty() || !GardenPress(false))) GatherPress();
 }
 
 void ACamper::ServerTrail_Implementation(bool FromWood)

@@ -66,6 +66,7 @@ void Grove(AActor& Owner)
     FGroup* Leaf=PlantBed(Owner,TEXT("LeafLitter"),2410);
     FGroup* Shrub=PlantBed(Owner,TEXT("bush_wild"),2850,true);
     const auto& Hunting=FHuntRules::Get();
+    const auto* Plot=FStoryBook::Get().Task(TEXT("set_bed"));
     auto TrailClearing=[&](const FVector& P)
     {
         if (!Hunting.Valid || !FStoryBook::Get().Days.Contains(4)) return false;
@@ -92,14 +93,16 @@ void Grove(AActor& Owner)
                 continue;
             }
             const double Patch=FMath::Cos(P.X*.011+P.Y*.014)+FMath::Sin(P.X*.023-P.Y*.003);
-            const bool TrackBed=TrailClearing(P);
-            const double H=(R(.68,1.19)+.154*Patch)*(TrackBed?.14:1.);
+            const bool InField=Plot && Plot->Place.Near(P);
+            const bool TrackBed=InField || TrailClearing(P);
+            const double Wild=InField?.012:1.;
+            const double H=(R(.68,1.19)+.154*Patch)*(InField?.017:TrackBed?.14:1.);
             // Consume every random value in the original order. Moving a
             // lesson must not reseed the surrounding trees and shrubs.
             Put(Grass,P,R(0,360),{R(1.03,1.44),R(.98,1.27),H*.91});
             if (Back && Edge>97.) Put(Back,P,R(0,360),{1.46,1.27,.746*H});
-            if (Patch>.45 && R(0,1)<.50) Put(Sorrel,P,R(0,360),FVector(R(.85,1.36)));
-            if (R(0,1)<.145) Put(Patch<.3?Daisy:Violet,P,R(0,360),FVector(R(.68,1.42)));
+            if (Patch>.45 && R(0,1)<.50) Put(Sorrel,P,R(0,360),FVector(R(.85,1.36)*Wild));
+            if (R(0,1)<.145) Put(Patch<.3?Daisy:Violet,P,R(0,360),FVector(R(.68,1.42)*Wild));
             if (Edge>125 && R(0,1)<.026) Put(Shrub,P,R(0,360),FVector(R(.73,1.35)*(TrackBed?.01:1.)));
             if (R(0,1)<.054) Put(Leaf,P,R(0,360),FVector(R(.78,1.25)));
         }

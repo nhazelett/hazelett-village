@@ -23,6 +23,7 @@ void FStoryScene::Refresh(ACampState& State)
         Hunting.Edge(State);
         OpeningDays.Show(State);
         if (Story.HasForge()) Smithy.Show(State);
+        if (Story.HasFarm()) Garden.Show(State);
         return;
     }
     FString Name=FString::FromInt(Day->Number)+Story.PhaseName()+(Mark?Mark->Key:TEXT(""));
@@ -104,6 +105,13 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const auto* Goal=Step ? &Step->Place : Rest ? &Page->Bed : nullptr;
     FStoryPlace Pile;
     int32 Load=Story.Sites.Load(Camper.Slot);
+    if (Step && Step->Day==5 && Story.HasFarm())
+    {
+        Pile=Step->Place;
+        Pile.Point=Garden::Target(Story,Camper.Slot,*Step);
+        if (Step->Target==TEXT("field") && Step->Key!=TEXT("set_bed")) Pile.Radius=FFarmRules::Get().Reach;
+        Goal=&Pile;
+    }
     if (Step && Step->Haul() && !Load)
     {
         Pile.Point=FVillagePlan::Get().Pile;
@@ -188,6 +196,12 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         {
             int32 Left=Mark->Remaining(Story.Present);
             Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue with the family");
+        }
+        else if (Step->Day==5 && Story.HasFarm())
+        {
+            const auto Use=Camper.GardenUse(Story,true);
+            Hint=Use.Hint;
+            if (Use.Action==Garden::Pull && Step->Key==TEXT("show_harvest")) Info=TEXT("Bring the big one too.");
         }
         else if (Step->Key==TEXT("spin_post"))
         {

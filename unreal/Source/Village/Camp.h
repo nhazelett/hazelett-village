@@ -110,6 +110,7 @@ private:
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
     void DrawOpening(double Seconds);
+    void DrawFarm(const ACampState& State,const class ACamper& Camper);
     void DrawHunt(const ACampState& State,const class ACamper& Camper);
     void DrawBestiary(const ACampState& State,const class ACamper& Camper);
     void DrawSkills(const class ACamper& Camper);
@@ -137,6 +138,10 @@ class ACamper : public ACharacter
     GENERATED_BODY()
 public:
     ACamper();
+    virtual void CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out) override;
+    double GardenCut=-1;
+    bool bGardenShot=false;
+    TArray<TWeakObjectPtr<AActor>> GardenHidden;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void BeginPlay() override;
@@ -172,6 +177,7 @@ public:
     UFUNCTION(NetMulticast,Reliable) void LevelUp(const FString& Skill,int64 Level,const FString& Name);
     bool bJournal=false;
     void Journal();
+    static constexpr int32 GardenPage=-1000;
     int32 TradePage=0;
     bool bFence=false;
     void TurnPage();
@@ -179,6 +185,15 @@ public:
     void VisitTeacher();
     TWeakObjectPtr<class UStaticMeshComponent> Bundle;
     void ShowBundle();
+    int32 BedSide=0, MovingBed=0, Selection=0;
+    FString SelectionKey;
+    FFarmUse GardenUse(const FFamilyStory& S,bool Lesson) const;
+    bool GardenPress(bool Lesson);
+    void GardenSize();
+    void GardenChoice();
+    void GardenMove();
+    void GardenPack();
+    UFUNCTION(Server,Reliable) void ServerFarm(uint8 Action,int32 Id,int32 Option);
     void StoryInput(int32 Choice=0,bool Press=true);
     void StoryDown() { StoryInput(); }
     void StoryUp() { StoryInput(0,false); }
@@ -393,6 +408,7 @@ public:
     void MentionUnlock(ACamper& Player);
     void StoryTick(ACampState& State,float Dt);
     void PostHit(ACamper& Player,double Now);
+    void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
     void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
@@ -408,6 +424,14 @@ private:
     TMap<int32,float> StudyTime;
     TMap<int32,double> StoryNext;
     void StartStory();
+    void FarmTick(ACampState& State);
+    void FarmMorning();
+    void FarmGrowth();
+    void FarmCredit(int32 Seat,const TCHAR* Key);
+    void Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option);
+    void FarmEvent(const TCHAR* Verb,int32 Seat,const FVector& At,const FGardenBed* Bed=nullptr,
+        const FString& Item={},int32 Count=0,bool Delivery=false);
+    TMap<int32,double> GardenNext;
     void StorySync(const FString& Reason);
     void StoryEvent(const FString& Verb,int32 Seat,const FString& Target,
         const FStoryTask* Step=nullptr,int32 Units=0,int32 Pick=0);

@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "sizes": [{"side":2,"building":1},{"side":3,"building":5},{"side":4,"building":15}],
+  "square": 54, "reach": 239, "border": 2950, "clearance": 43, "bedLimit": 80, "bagLimit": 36,
+  "healingDays": 3, "daySeconds": 600, "chewSeconds": 3.6,
+  "scoutSeconds": 2.4, "seedChance": 0.48, "seedsPerFind": 4,
+  "fine": 0.10, "fineGain": 0.41, "prize": 0.018, "prizeGain": 0.27,
+  "fineScale": 1.23, "prizeScale": 1.73, "variation": 0.19,
+  "seedTable": {"x":1990,"y":663}, "tent": {"x":1850,"y":850},
+  "bunting": {"x":590,"y":-419}, "road": {"x":1720,"y":-378},
+  "bushes": [{"x":1557,"y":424},{"x":2270,"y":510},{"x":2222,"y":-410},
+             {"x":-1680,"y":944},{"x":-1473,"y":-811},{"x":380,"y":1648}],
+  "crops": [
+    {"id":"cabbage","name":"Cabbage","plural":"cabbages","days":1,"amount":1,"grams":1380,"seeds":4},
+    {"id":"potato","name":"Potato","plural":"potatoes","days":1,"amount":2,"grams":225,"seeds":3},
+    {"id":"carrot","name":"Carrot","plural":"carrots","days":1,"amount":1,"grams":150,"seeds":4},
+    {"id":"turnip","name":"Turnip","plural":"turnips","days":1,"amount":1,"grams":416,"seeds":0},
+    {"id":"radish","name":"Radish","plural":"radishes","days":1,"amount":1,"grams":58,"seeds":0},
+    {"id":"beet","name":"Beet","plural":"beets","days":1,"amount":1,"grams":194,"seeds":0},
+    {"id":"leek","name":"Leek","plural":"leeks","days":1,"amount":1,"grams":316,"seeds":0},
+    {"id":"squash","name":"Squash","plural":"squash","days":1,"amount":1,"grams":1820,"seeds":0}
+  ]
+}

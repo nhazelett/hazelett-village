@@ -113,6 +113,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
         DrawRect(Ink,W*.5f-115,Top,230,32);
         DrawText(Talk,Gold,W*.5f-100,Top+7,GEngine->GetSmallFont(),1.12f);
     }
+    if (State.Story.HasFarm() && Local.Locked.IsEmpty() && Local.GardenUse(State.Story,false).Action) return;
     const bool Cat=State.Story.CanPetSoot(Local.GetActorLocation());
     if (Cat || (State.Story.Day!=1 && State.Baxter && Local.Locked.IsEmpty() && State.Dog.CanPet(State.StageTime(),Local.GetActorLocation())))
     {

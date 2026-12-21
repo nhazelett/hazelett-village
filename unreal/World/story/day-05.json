@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "day": 5,
+  "fade_seconds": 5.8,
+  "hint": "A goat has got loose in the bunting.",
+  "entrance": "BUTTONS. Not the bunting. We talked about this.",
+  "night": "Something smells incredible on the east road.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-340, 307, 0],
+      "radius_cm": 368
+    },
+    "field": {
+      "at_cm": [2080, 40, 0],
+      "radius_cm": 650
+    },
+    "crow": {
+      "at_cm": [1570, 124, 0],
+      "radius_cm": 222
+    },
+    "stump": {
+      "at_cm": [-318, -125, 0],
+      "radius_cm": 213
+    }
+  },
+  "lots": [
+    {"id": "cottage", "stage": "framed"}
+  ],
+  "missions": [
+    {
+      "id": "break_ground",
+      "name": "Break ground",
+      "giver": "Hazel",
+      "opens": "Garden beds",
+      "steps": [
+        {"id": "set_bed", "type": "place", "target": "field", "scope": "each", "text": "Place a bed on the grey earth by Hazel.", "line": "Off, Buttons. I asked for a garden bed, not a goat bed.", "draft": true}
+      ]
+    },
+    {
+      "id": "mystery_seeds",
+      "name": "Bramble's mystery seeds",
+      "giver": "Hazel",
+      "opens": "The watering can",
+      "steps": [
+        {"id": "sow_pouch", "type": "use", "target": "field", "scope": "each", "text": "Plant your seed from Bramble's pouch.", "line": "No label? Bramble, I have words for you.", "draft": true},
+        {"id": "first_splash", "type": "do", "target": "field", "scope": "each", "text": "Water the whole bed with one splash.", "line": "There you go, little one. Take your time.", "draft": true}
+      ]
+    },
+    {
+      "id": "keep_watch",
+      "name": "Keep the crows honest",
+      "giver": "Hazel",
+      "opens": "Hazel's seed table",
+      "steps": [
+        {"id": "raise_crow", "type": "make", "target": "crow", "scope": "shared", "text": "Build a scarecrow at the edge of the field.", "line": "Needs a little something. What have you got in there?", "draft": true},
+        {"id": "dress_crow", "type": "use", "target": "crow", "scope": "each", "text": "Hang something from your bag.", "line": "That was the last straw hat, Buttons.", "draft": true},
+        {"id": "mend_hat", "type": "make", "target": "crow", "scope": "shared", "text": "Make him another hat.", "line": "Nobody eat that one. That one goes on the table."}
+      ]
+    },
+    {
+      "id": "first_harvest",
+      "name": "First harvest",
+      "giver": "Hazel",
+      "opens": "Farming and forage bushes",
+      "steps": [
+        {"id": "pull_roots", "type": "do", "target": "field", "scope": "each", "text": "Pull the vegetables. Find the Prize!"},
+        {"id": "show_harvest", "type": "use", "target": "stump", "scope": "each", "text": "Bring the harvest to the stump by the fire.", "line": "Look at you. First vegetable in the valley. On the best table, too.", "draft": true}
+      ],
+      "last": true
+    }
+  ]
+}
