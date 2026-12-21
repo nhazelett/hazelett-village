@@ -29,5 +29,9 @@ Whisperwood shuffles these (`whisperwood.json` music.streams): every track once 
 | morning_over_hazelett_b.ogg | Morning Over Hazelett, take B | 5093ae61-17a2-466e-9908-a4c72bd900fa |
 | long_afternoon.ogg | Long Afternoon, take C | 5974ef65-4e0e-4983-be57-813aa5800f5b |
 | long_afternoon_b.ogg | Long Afternoon, take D | ce73deaa-9c02-4b5c-aa18-f8ae7b78acfd |
+| open_country.ogg | [Village - Adventure] Open Country, take A (Nick picked 2026-12-20) | 041aaf83-aac0-4eea-8694-49137d07a03c |
+| timber_and_stone.ogg | [Village - Adventure] Timber and Stone, take A (Nick picked both 2026-12-20) | 25374400-e5a9-4d6c-a0a1-461e2b5ca057 |
+| timber_and_stone_b.ogg | [Village - Adventure] Timber and Stone, take B | 4cb85f89-80d8-43f7-b503-2776fe5a3d35 |
+| over_the_next_hill.ogg | [Village - Adventure] Over the Next Hill, take B (Nick picked 2026-12-20) | 49c1a9dc-1b07-4aa7-9bc3-f6ca3b2ada90 |
 
 `game/world/sky/day_music.gd` + `game/world/data/valley_music.json`: plays only by day after the Mayor's morning, softly (-9 dB under the band, -20 LUFS files), shuffled with 20-45 s quiet gaps, no new song late in the day, 7 s fade out at dusk before the band gathers, first song a few seconds after dawn, dips 10 dB while someone talks or a scene plays, silent inside Whisperwood.
