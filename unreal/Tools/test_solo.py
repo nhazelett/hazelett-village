@@ -140,7 +140,17 @@ def run(name,render,visits=False):
         cook.discoveries(g)
         cook.pies(g)
         assert not page(g).ready and not g.actors('tutorial_completed')
+        assert all('VALLEY ready' not in p.read_text(errors='replace') for p in g.logs)
         rest(g,6)
+        # The gate changes on the final morning in the running solo world.
+        # A reload or a hosting request must never be needed to open it.
+        assert page(g).ready==int(visits)
+        live=g.children[1][1].read_text(errors='replace')
+        assert live.count('VALLEY ready')==int(visits)
+        assert len(g.actors('tutorial_completed'))==int(visits)
+        print('PASS final morning', 'opened' if visits else 'kept closed',
+              'the valley and visits together before a restart')
+        g.shot(1)
         g.stop()
         g.start()
         until(g,phase='morning',day=6,finished=1)

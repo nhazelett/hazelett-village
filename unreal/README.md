@@ -6,18 +6,28 @@ The first migration step covers the Campfire co-op rules and preservation of exi
 
 Build the VillageEditor Win64 Development target with Unreal Engine 5.9 and the components in `.vsconfig`. Set UE_59 to the engine installation folder if using a custom location. Open Village.uproject in game mode for the title screen. In a packaged Windows build, double-click Village.exe or Play-Campfire.cmd. The menu runs without Python or the editor. The separate multi-window and log scripts use Python 3.11 or newer.
 
-Enter an optional local name (up to 16 letters, numbers, hyphens or underscores). Host camp starts the world. Open a second copy and select Join on this PC. Use a distinct name for each guest to reclaim a free saved seat. Blank names use the next available slot and its existing label. Names are for local play only. Press Esc to resume or leave. The host saves on return to the menu and guests see a closure notice.
+Enter your own name (up to 16 letters, numbers, hyphens or underscores) and choose **Play solo**. **Switch player** cycles through saved names. Each player learns at their own pace in a separate village. Press F to listen, advance the conversation and take the job. Use G for another conversation and reopen job cards in the journal.
 
-- Open Play-2-Local.cmd or Play-4-Local.cmd to start a loopback host and guests. Each process has its own window and log. Close guests before closing the host. Join-Local.cmd requests slot 3 on a running local host and adds a separate guest log to that session. Each remaining player sees a five-second notice when a peer leaves or returns.
+After all eleven tutorial days, choose **Host my village** or **Join on this PC**. Each person needs a different completed profile. The host keeps the village, stockpile, gardens and records. Visitors bring their own equipment, skills and discoveries home. A first-time visitor can plant a homestead stake near the village with F. Press Esc to leave.
+
+- Play-2-Local.cmd and Play-4-Local.cmd open separate title windows. Join-Local.cmd opens another local player window. Each player selects their own name. Close guests first to finish the session.
 - Use WASD to jog, hold left Ctrl to walk, Shift to run, Space to jump, the mouse to orbit, V to inspect clothing and Esc for the menu.
-- At a nearby pine, boulder or loose resource, press E or left click to gather. Movement, jumping or another press cancels the next swing. Wood and stone go to the shared camp pile. A stump or broken boulder recovers after 20 minutes of active world time, loose resources after 10 minutes. The host waits for players to move clear before replacing a site.
+- Press E or left click near a tree or boulder. Walk away, jump or press again to stop. Wood and stone go to the shared stockpile. Trees and ordinary boulders return after 20 minutes of active play. Sticks and loose stones return after 10 minutes. The forge outcrop takes 45 seconds. Regrowth waits for a clear site.
 - With the private character pack, press Tab or Shift+Tab to cycle through the installed looks. P switches characters. H removes or returns the folded red handkerchief on Riverstone.
 - V opens and closes the wardrobe. Use the left and right arrows or press a number from 1 to 9, with 0 for the tenth look. Move the mouse to orbit and scroll to see the full figure, collar, waist, knees and boots. Press L to turn the wardrobe light off or on.
 - For family play, launch the packaged game. The editor can take several seconds to build a character the first time it encounters an uncooked mesh. The wardrobe reads nearby choices ahead of time and keeps the current outfit on screen while a new one loads. Quick taps select the last requested outfit. The host saves each change it accepts.
 - Wagon Arrival and Riverstone Overalls have their own shirts. The other eight fittings pair the cream linen shirt with each matching set of bottoms and boots. They are previews of those pieces.
 - The host validates each change and saves it to that player's seat. Older local players start in Wagon Arrival. The host stores stable names for the character, outfit, optional pocket cloth and matched pairs. A missing or mismatched pair uses the base outfit. Each accepted edit adds one version 1 `player_card_changed` entry to the host's event history.
 - Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
-- Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
+- Each player has a folder under Saved/Worlds. Existing Campfire saves keep their original folder. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
+
+## Beyond the tutorial
+
+The road past Wren opens when visits unlock. Follow the gold signposts back to camp. Use the bridges or swim across deep water. Hold M for the valley map outside the village, or Shift + M to see it from the village. Plain M in town shows the village plan.
+
+On level ground away from paths, water and structures, press Z to choose a garden bed size, then F to place it. Gather berries for a chance at seeds. Choose seeds with T and use E to plant, water and harvest. U moves a bed and Y packs an empty one. Packing an empty bed makes the spot available for regrowth.
+
+Six story days are currently playable. The Development build has two optional previews that use their own saves under Saved/Tests. **Try-Valley.cmd** opens a solo preview. **Try-Visits.cmd** opens two local windows. The preview accepts the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
 
 ## Playtest notes
 
