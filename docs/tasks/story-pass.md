@@ -19,8 +19,7 @@ This job reworks days 1 to 6, which are already built. It doesn't add a day. Do 
 ## How talking looks (Nick: "zoom in on their face, like a mini cut-scene")
 
 - Talking to a villager eases the camera to a close shot of the speaker's face and upper body, over the listener's shoulder. One line at a time. F, a click or Space shows the next line, and Esc skips the rest. When it's done the camera eases back. No more "talk and dash".
-- It's local. Only the player who is talking gets the close shot, and nobody else's game stops. Several players can hear the same briefing at once, each with their own camera.
-- Shared missions: the briefing plays for each player the first time they talk to the giver. A player can start the mission after the first player has heard it, and late joiners get the briefing when they first walk up.
+- The tutorial is solo (see [solo-tutorial.md](../solo-tutorial.md)), so the close shot only has one player to serve. After the tutorial, villager talk stays local to whoever is talking, and nobody else's camera moves.
 - Passing remarks (a villager reacting to a felled tree) stay as short lines over the head or in the corner, with no camera move.
 - The speaker turns to face the listener. If the speaker is carrying an instrument and not playing, it is away (see FX1).
 
@@ -38,7 +37,7 @@ Additions to the day files in `unreal/World/story/`. Old saves load with safe de
 - `mission.done`: an optional list of lines, played as a close-up when the mission ends.
 - `step.teach`: optional lines shown at the moment a step starts, as a passing remark from the giver.
 - `mission.job_card`: on the last mission of a teacher's day. `{ "title": "...", "lines": ["...", "..."], "closing": "..." }`.
-- `choose` steps take `options: [{ "id", "label", "picture" }]` and show the pop-up. With several players, everyone present taps one. When everyone has picked, the choice with the most picks wins, and a tie is settled by a coin flip that everyone sees. The pop-up says how many have picked, and a player who walks away is skipped.
+- `choose` steps take `options: [{ "id", "label", "picture" }]` and show the pop-up. In the solo tutorial the player's pick is final.
 - Villager building lots in `World/village.json` list three `looks`. While the art track is unfinished, each look is a block stand-in with a different roof shape, colour and trim. Stages advance by mission or overnight, never by deliveries.
 - The checker fails a day where any mission lacks a giver, a brief or a why, and a teacher's day with no job card.
 - Events: `briefing_heard` and `job_card_seen` (v1), listed in `docs/event-log.md`.
@@ -79,7 +78,7 @@ Night unchanged: Clem's wagon and "Two Old Friends". Add one line from Bramble b
 
 **Job card: Homes and doing things together**
 - Your homestead is yours: decorate it now, build on it later.
-- Some jobs go faster with more hands. Hold F together with other players.
+- Some jobs go faster with more hands. Hold F, and villagers or other players can join in.
 - The village grows as new people arrive. You pick how their homes look.
 - *Closing:* "Every town starts with someone deciding to stay."
 
@@ -163,8 +162,9 @@ Nick found cooking fun but too thin to count as a lesson. The new day keeps the 
 
 ## Done when
 
-- Days 1 to 6 play start to finish at 1, 4 and 8 peers with every mission briefed, every tracker line showing a why, every choice in a pop-up and every job card shown once per player. Each survives a reload mid-briefing and mid-mission.
-- A late joiner gets the current briefing on arrival, and their job cards for days already finished show in the journal.
+- Days 1 to 6 play start to finish solo with every mission briefed, every tracker line showing a why, every choice in a pop-up and every job card shown once per player. Each survives a reload mid-briefing and mid-mission.
+- Each day runs 15 to 20 minutes for one player (Nick, Dec 21: about 3 to 4 hours for the whole tutorial). Trim repeats to hit it, never lessons.
+- `together` steps are done with the teacher alongside (see solo-tutorial.md).
 - The checker rejects a mission with no brief or why.
 - The talk close-up works on host and guests without moving anyone else's camera.
 

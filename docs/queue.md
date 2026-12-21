@@ -31,6 +31,7 @@ Claude moves rows to **Done** when it merges.
 | Tutorial track in Unreal: skills, missions and days 1 to 11, one job at a time (T1 first) | Codex | [Build order](tasks/tutorial-build-order.md) |
 | Fixes from Nick's Dec 21 playtest: cutscene cameras, roll, Mayor's bench, instruments put away, no drum for Mags, Bramble's face, doe and boar, Godot swings (job FX1, after T9) | Codex | [Task](tasks/playtest-fixes-2026-12-21.md) |
 | Story pass on days 1 to 6: a giver and a reason for every mission, talk close-ups, choice pop-ups, job cards, villager buildings picked not built (job S1, after FX1) | Codex | [Task](tasks/story-pass.md) |
+| Play together after the tutorial: the tutorial is solo, joining opens after day 11, joiners bring their skills, tools and bag into the host's village (job J1, after S1) | Codex | [Design](solo-tutorial.md) · [Build order](tasks/tutorial-build-order.md) |
 | Decorating your home: decorate mode, first furniture and plushies (job H1 in the build order, after T9) | Codex | [Design](home-decor.md) · [Build order](tasks/tutorial-build-order.md) |
 | Farming, second pass: rain, automatic watering, ripening, orchards, beehives, greenhouse, seeds from every place (job F2 in the build order, after T14) | Codex | [Design](farming.md) · [Build order](tasks/tutorial-build-order.md) |
 | Opening script from the first fade-in: read and revise one scene at a time | Claude with Nick | [Current script and Nick's choices](concepts/hearth-market/opening-readthrough.md) |

@@ -14,7 +14,7 @@ Dec 19, 2026 · Fable · For Codex, in Unreal. Nick asked for this track on Dec 
 
 - One job, one branch, one small PR against `main`. Finish and merge a job before starting the next. If a job is too big for one PR, split it and keep the order.
 - Everything in Unreal, under `unreal/`. The Godot game is reference only.
-- Host owns all of it. It syncs to guests, saves, and comes back after a reload. Test with 4 and with 8 peers in isolated test worlds, the same way `Tools/test_gather.py` does.
+- **The tutorial is solo (Nick, Dec 21).** Read [solo-tutorial.md](../solo-tutorial.md). Story days and missions are tested with one player. Each story day runs 15 to 20 minutes, about 3 to 4 hours for all eleven. Systems that carry on after the tutorial (skills, bags, tools, farming, cooking, shop, decorating, the Whisperwood, challenges) stay host-owned and still sync, save and reload with 4 and 8 peers in isolated test worlds, the same way `Tools/test_gather.py` does.
 - Numbers, missions, recipes, creatures and XP tables are data under `unreal/World/`, not constants in code. Old saves load with safe defaults.
 - Every new event is versioned and listed in `docs/event-log.md`.
 - **Build each villager as their day comes up (Nick, Dec 19).** The job that adds a day also builds that day's villager and their animal for Unreal: Bramble and the Mayor with T5, Tobin and Soot with T6, Wren and Pip with T7, Hazel and Buttons with T8, Mags with T9, and so on. Rebuild them on the project's character build (one standard body per sex, height only, the shared skeleton, wardrobe pieces, faces and hair) following `art/character-workflow.md`. Do not drop the old Meshy models into the game: use them and the concept sheets in `docs/characters/` as the reference for the look, and rebuild so the character works with our bodies, clothes and animation. A named villager whose story needs a different body (Mags) is the one allowed exception. Nick approves or rejects each one in play.
@@ -148,7 +148,22 @@ Nick played days 1 to 6 on Dec 21. Do these two before H1, in order:
 1. **[FX1](playtest-fixes-2026-12-21.md):** the bugs and character notes from his playtest.
 2. **[S1](story-pass.md):** a giver and a reason for every mission, the close-up when you talk to someone, choice pop-ups, job cards at the end of each lesson, villager buildings that are picked instead of built, leather cards and fewer signs. It reworks days 1 to 6.
 
-The S1 rules apply to every job after it, H1 and T10 to T14 included.
+The S1 rules apply to every job after it, H1 and T10 to T14 included. Then J1 below: play together after the tutorial.
+
+### J1. Play together after the tutorial (after S1, before H1)
+
+Read [solo-tutorial.md](../solo-tutorial.md).
+
+- Finishing day 11 opens play together: host your village, or join another player's. Before that, joining is closed, and the menu says why.
+- A joiner lands in the host's village and brings their personal profile: look, skills and unlocks, bag, named tools and sword, first tastes and stamina, medals, journal and job cards. The host checks it on arrival (no values above the caps in data, no unknown items) and owns it while the joiner is there.
+- Personal progress earned in the host's village goes home with the player. The host keeps a copy for the next visit, and the newer one wins.
+- A joiner's bestiary finds and recipe discoveries are added to the host's books with the joiner's name. The host's village records, buildings, stockpile and story stay the host's.
+- A first-time joiner gets a homestead stake to place in the host's village.
+- Until day 11 exists, a test switch marks the tutorial finished so this can be built and tested now.
+- Events: `joined_village`, `profile_carried` (v1).
+
+**Done when:** two players each finish a test tutorial alone. One hosts, and the other joins with their own levels, sword and bag at 2, 4 and 8 players. Levels earned in the host's village are still there when the joiner goes home and hosts their own. A player who hasn't finished can't join. Everything survives a reload on both sides.
+**Try this, Nick:** finish the test tutorial in two copies, host in one, join with the other, and check that your sword's name came with you.
 
 ### H1. Decorating your home (after T9, before T10)
 
