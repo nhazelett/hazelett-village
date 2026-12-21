@@ -48,16 +48,24 @@ void Waymark(AActor& Owner,FVector Foot)
     Beam({0,0,222},{28,28,11},TEXT("ad7943"));
     Beam({0,0,244},{18,18,32},TEXT("f2af4f"));
     Beam({0,0,262},{31,31,7},TEXT("613d2a"));
-    auto* Glow=NewObject<UPointLightComponent>(&Owner);
-    Glow->SetMobility(EComponentMobility::Movable);
-    Glow->SetWorldLocation(Foot+FVector(0,0,240));
-    Glow->SetLightColor({1,.53f,.19f});
-    Glow->SetIntensity(820.f);
-    Glow->SetAttenuationRadius(396.f);
-    Glow->SetCastShadows(false);
-    Glow->RegisterComponent();
+    // A light inside the post cannot reach either outward-facing sign.
+    // Hang one small lamp over each face, including the way back at dusk.
+    Beam({0,0,269},{136,9,9},TEXT("704327"));
     for (int Side:{1,-1})
     {
+        const double Hook=Side*61.;
+        Beam({Hook,0,258},{4,5,18},TEXT("5c3827"));
+        Beam({Hook,0,246},{26,26,7},TEXT("89512f"));
+        Beam({Hook,0,232},{20,20,23},TEXT("ffd477"));
+        Beam({Hook,0,218},{25,25,6},TEXT("71422b"));
+        auto* Glow=NewObject<UPointLightComponent>(&Owner);
+        Glow->SetMobility(EComponentMobility::Movable);
+        Glow->SetWorldLocation(Foot+FVector(Hook+Side*15.,0,211));
+        Glow->SetLightColor({1,.68f,.33f});
+        Glow->SetIntensity(530.f);
+        Glow->SetAttenuationRadius(333.f);
+        Glow->SetCastShadows(false);
+        Glow->RegisterComponent();
         Beam({13.*Side,0,166},{9,194,53},TEXT("bc8242"));
         Beam({18.*Side,0,166},{2,187,45},TEXT("234742"));
         for (int End:{-1,1})
@@ -155,7 +163,7 @@ void ACampHUD::DrawVillageMap(const ACampState& State,const ACamper& Camper)
     const auto Spruce=Dye(0x19453c),Ink=Dye(0x313b2a),Sun=Dye(0xffd374),Cream=Dye(0xfff0c2);
     const auto Rust=Dye(0x9c4932),Sage=Dye(0x397057),Lake=Dye(0x1c696b);
     const auto Paper=Dye(0xffe7b3),Meadow=Dye(0xbcce90),Reserve=Dye(0xf1c78a);
-    P.Box(4,7,986,586,Dye(0x100c09,.6));
+    P.Box(4,7,986,586,Dye(0x100c09,.6f));
     P.Box(0,0,986,586,Dye(0x503124));
     P.Box(4,4,978,578,Dye(0xcb975a));
     P.Box(6,6,974,574,Paper);
@@ -182,7 +190,7 @@ void ACampHUD::DrawVillageMap(const ACampState& State,const ACamper& Camper)
         if (FMath::Abs(Y-Village.Y)<41 && X>Fire.X && X<NW.X) continue;
         if ((Y>Fire.Y+R && Y<Fire.Y+R+35 && FMath::Abs(X-Fire.X)<66) ||
             (Y<NW.Y && Y>NW.Y-31 && FMath::Abs(X-Village.X)<99)) continue;
-        P.Stroke({X,Y},{X+Random.FRandRange(4,17),Y-2},1.3,Dye(0x608e67,.26));
+        P.Stroke({X,Y},{X+Random.FRandRange(4,17),Y-2},1.3,Dye(0x608e67,.26f));
     }
     auto Pine=[&](double X,double Y,double D)
     {
