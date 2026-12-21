@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "CampProfiles.h"
+#include "LaterDays.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -97,6 +98,7 @@ FVector FFamilyStory::Teacher(const FString& Name) const
         if ((Day==4 && !Done(TEXT("take_sword"))) || Phase==Night) return R.Stage;
         return Plan.Lots[TEXT("forge")].Local(R.Smith.X,R.Smith.Y,R.Smith.Z);
     }
+    if (Name==TEXT("Wren") && Day>=8 && (Phase==Night || Phase==Sleep)) return LaterDays::WrenSeat();
     if (Name==TEXT("Wren"))
         return Day==4 && Done(TEXT("waystone"))?Plan.Border+FVector(116,-130,0):FHuntRules::Wren();
     if (Name==TEXT("Hazel"))
@@ -114,6 +116,7 @@ FVector FFamilyStory::Teacher(const FString& Name) const
         if (!Done(TEXT("push_cart"))) return Book.Task(TEXT("push_cart"))->Place.Point+FVector(52,-174,0);
         return Plan.Lots[TEXT("kitchen")].Local(218,-214,0);
     }
+    if (LaterDays::Visitor(Name)) return LaterDays::Spot(Name,*this)*FVector(1,1,0);
     if (Name==TEXT("Clem")) return FVector(264,-100,0);
     if (Day==1 && Done(TEXT("first_load")) && !Done(TEXT("lamp_a")))
         return Book.Task(TEXT("build_bed"))->Place.Point+FVector(114,-178,0);

@@ -65,7 +65,7 @@
         {"level": 15, "id": "hammer_heads", "name": "New grips, pommels and hammer heads"},
         {"level": 20, "id": "inlays", "name": "Gem inlays"},
         {"level": 25, "id": "restyle", "name": "Weapon restyling"},
-        {"level": 30, "id": "maker_mark", "name": "Long blades and a personal maker’s mark"}
+        {"level": 30, "id": "maker_mark", "name": "Long blades and a personal maker's mark"}
       ]
     },
     {
@@ -123,13 +123,13 @@
       "owner": "fen",
       "ceiling": "New patterns.",
       "unlocks": [
-        {"level": 1, "id": "mending", "name": "Starter tunics and mending", "draft": true},
-        {"level": 5, "id": "dyes", "name": "Dyeing a favourite shirt", "draft": true},
-        {"level": 10, "id": "kerchiefs", "name": "Patterned kerchiefs", "draft": true},
-        {"level": 15, "id": "edging", "name": "Decorative edging", "draft": true},
-        {"level": 20, "id": "coats", "name": "Festival coats", "draft": true},
-        {"level": 25, "id": "banners", "name": "Embroidered banners", "draft": true},
-        {"level": 30, "id": "band", "name": "Matching stage clothes", "draft": true}
+        {"level": 1, "id": "mending", "name": "Starter tunics and mending"},
+        {"level": 5, "id": "dyes", "name": "Dyeing a favourite shirt"},
+        {"level": 10, "id": "kerchiefs", "name": "Patterned kerchiefs"},
+        {"level": 15, "id": "edging", "name": "Decorative edging"},
+        {"level": 20, "id": "coats", "name": "Festival coats"},
+        {"level": 25, "id": "banners", "name": "Embroidered banners"},
+        {"level": 30, "id": "band", "name": "Matching stage clothes"}
       ]
     },
     {
@@ -205,49 +205,42 @@
     "creature_taken": {"skill": "hunting", "units": 2, "seconds": 24},
     "sword_hit": {"skill": "sword", "units": 1, "seconds": 12},
     "sword_parried": {"skill": "sword", "units": 1, "seconds": 12},
-    "perfect_dodge": {"skill": "sword", "units": 1, "seconds": 12}
+    "perfect_dodge": {"skill": "sword", "units": 1, "seconds": 12},
+    "spell_cast": {"skill": "magic", "units": 1, "seconds": 12}
   },
   "teachers": {
     "bramble": {
       "name": "Bramble",
-      "line": "Hear that? {item}. A fine bit of work for those hands.",
-      "draft": true,
+      "line": "{item}. I'll write you a tune about it. A short one.",
       "at_cm": [264, 48, 0]
     },
     "mort": {
       "name": "Mort",
-      "line": "{item}! Oh, we are going to need another shelf.",
-      "draft": true
+      "line": "{item}! Oh, we are going to need another shelf."
     },
     "tobin": {
       "name": "Tobin",
-      "line": "{item}. Got a spot on the bench for you. Don’t tell the cat.",
-      "draft": true
+      "line": "{item}. Got a spot on the bench for you. Don't tell the cat."
     },
     "wren": {
       "name": "Wren",
-      "line": "{item}. Your hands learned what your feet already knew.",
-      "draft": true
+      "line": "{item}. Good. The forest noticed too."
     },
     "hazel": {
       "name": "Hazel",
-      "line": "{item}! Wait till I tell the turnips.",
-      "draft": true
+      "line": "{item}! Wait till I tell the turnips."
     },
     "mags": {
       "name": "Mags",
-      "line": "{item}. Oh, love, I’ve been saving a place for you at the stove.",
-      "draft": true
+      "line": "{item}. Oh, love. I've been saving you a place at the stove."
     },
     "fen": {
       "name": "Fen",
-      "line": "{item}! Stand still a moment. I need to see the colour in this light.",
-      "draft": true
+      "line": "{item}! Stand still a moment. I need to see the colour in this light."
     },
     "ambrose": {
       "name": "Ambrose",
-      "line": "{item}. Did I teach you that? I ought to write it down.",
-      "draft": true
+      "line": "{item}. Did I teach you that? I should write it down. I won't."
     }
   },
   "workshop": {

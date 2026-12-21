@@ -82,6 +82,8 @@ bool Carry(const Object& From,const FFamilyStory& Source,int32 A,Object To,FFami
     if (!Skills.Restore(From) || !Previous.Restore(To)) return false;
     Skills.LocalTrees=Previous.LocalTrees;
     Skills.LocalRocks=Previous.LocalRocks;
+    const double Edge=FMath::Max(0.,Skills.KeenUntil-Source.Kitchen.Time);
+    Skills.KeenUntil=Edge>0?Dest.Kitchen.Time+Edge:0;
     To->RemoveField(TEXT("skills"));
     Skills.Write(To);
     To->SetStringField(TEXT("name"),Name);

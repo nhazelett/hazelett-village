@@ -4,7 +4,7 @@
   "fade_seconds": 2.5,
   "hint": "Talk to Bramble beside the fire.",
   "entrance": "The first evening",
-  "night": "Two old friends. Meet at the blanket to sleep.",
+  "night": "Two old friends, one fire. The Mayor's asleep in the wagon. Meet at the blanket when you're ready.",
   "bed": "blanket",
   "targets": {
     "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
@@ -25,11 +25,14 @@
       "name": "Fire's getting low",
       "giver": "Bramble",
       "opens": "Building, Mining and the journal",
-      "why": "The fire is all that's keeping the dark off this road.",
+      "why": "It's the only light left on this road, and it's nearly out.",
       "brief": [
         {"speaker": "Bramble", "line": "Well now. Didn't think anyone else knew this road."},
         {"speaker": "Bramble", "line": "That fire's about all I've got left, and it's going out."},
-        {"speaker": "Bramble", "line": "Pines over there. Cut a few, bring the wood back, and we'll have light till morning."}
+        {
+          "speaker": "Bramble",
+          "line": "There's pines just over there. Cut a few, bring the wood back, and we'll have light till morning."
+        }
       ],
       "done": [{"speaker": "Bramble", "line": "There. Haven't had company at this fire in a long while."}],
       "steps": [
@@ -39,22 +42,21 @@
           "type": "gather",
           "target": "pines",
           "scope": "shared",
-          "text": "Chop pines. Any ordinary tree will do.",
+          "text": "Chop pines for wood. Any of them will do.",
           "material": "wood",
           "amount": 10,
           "teach": ["Swing, step back, swing. Let the axe do the work."],
-          "line": "Getting the hang of that axe already."
+          "line": "You've done this before. Or you're a quick liar."
         },
         {
           "id": "feed_fire",
           "type": "deliver",
           "target": "fire",
           "scope": "shared",
-          "text": "Feed the fire two pieces of wood.",
+          "text": "Put two pieces of wood on the fire.",
           "material": "wood",
           "amount": 2,
-          "teach": ["Bring two logs close to the fire and tap F."],
-          "draft": true
+          "teach": ["Get up close and tap F. She's hungry, she won't bite."]
         }
       ]
     },
@@ -63,35 +65,34 @@
       "name": "A roof over your heads",
       "giver": "Bramble",
       "opens": "A shared cabin",
-      "why": "You'll need somewhere dry to sleep tonight.",
+      "why": "It'll be cold by midnight and you've got no roof.",
       "brief": [
         {"speaker": "Bramble", "line": "Somebody started a cabin up the path and never finished it."},
-        {"speaker": "Bramble", "line": "Bring the rest of the wood and we'll stand the walls up. Takes more than one pair of hands."}
+        {"speaker": "Bramble", "line": "Now we've got light to work by, and I can still hold up one end of a wall."},
+        {"speaker": "Bramble", "line": "Carry the wood up and we'll stand the walls. You'll sleep dry tonight."}
       ],
-      "done": [{"speaker": "Bramble", "line": "Crooked as my fingers, and it's yours."}],
+      "done": [{"speaker": "Bramble", "line": "Crooked as my fingers. And it's yours."}],
       "steps": [
         {
           "id": "first_load",
           "type": "deliver",
           "target": "walls",
           "scope": "shared",
-          "text": "Take the village path. Carry wood from the pile to the cabin.",
+          "text": "Carry wood from the pile to the cabin.",
           "amount": 4,
           "material": "wood",
           "stage": "framed",
-          "teach": ["At the woodpile, take a bundle with F. Walk it to the frame and press F again."],
-          "draft": true
+          "teach": ["Tap F at the woodpile and walk it up the path. Tap F again at the frame."]
         },
         {
           "id": "first_wall",
           "type": "together",
           "target": "walls",
           "scope": "shared",
-          "text": "Lift together at the cabin frame.",
+          "text": "Lift the wall with Bramble.",
           "seconds": 6,
           "stage": "roofed",
-          "teach": ["Grab hold with F. On three."],
-          "draft": true
+          "teach": ["Grab hold with F and don't let go. On three. I always forget three."]
         },
         {
           "id": "last_board",
@@ -102,8 +103,7 @@
           "material": "wood",
           "amount": 2,
           "stage": "finished",
-          "teach": ["A door first. Then the cold stays outside."],
-          "draft": true
+          "teach": ["Door goes on last. Then the cold stays outside where it belongs."]
         }
       ]
     },
@@ -112,31 +112,30 @@
       "name": "Greens by spring",
       "giver": "Bramble",
       "opens": "Garden bed and a mystery pouch",
-      "why": "Food that grows means you can stay.",
+      "why": "A roof is for tonight. A garden is for staying.",
       "brief": [
-        {"speaker": "Bramble", "line": "If you're stopping a while, you'll want something growing."},
-        {"speaker": "Bramble", "line": "Knock a bed together by the cabin. And take these. Kept 'em dry for years. What grows? Beats me."}
+        {"speaker": "Bramble", "line": "You could be gone by morning. Most folks are."},
+        {"speaker": "Bramble", "line": "But if you're stopping a while, you'll want something growing."},
+        {"speaker": "Bramble", "line": "Knock a bed together by the cabin. I've got something to go in it."}
       ],
-      "done": [{"speaker": "Bramble", "line": "Somebody who knows plants will turn up. They always do."}],
+      "done": [{"speaker": "Bramble", "line": "What grows? Beats me. Somebody who knows plants will turn up. They always do."}],
       "steps": [
         {
           "id": "build_bed",
           "type": "make",
           "target": "earth",
           "scope": "shared",
-          "text": "Knock together a little garden bed.",
-          "teach": ["Stand by the little fence. Tap F to fit the boards around the soil."],
-          "draft": true
+          "text": "Build a little garden bed by the cabin.",
+          "teach": ["Stand by the little fence and tap F. Four boards and some dirt. Even I can't get it wrong."]
         },
         {
           "id": "seed_pouch",
           "type": "talk",
           "target": "old_man",
           "scope": "each",
-          "text": "Get your seed pouch from Bramble.",
-          "line": "Don't let the pouch get wet. They've waited years for good ground.",
-          "draft": true,
-          "teach": ["Come here a moment. I've something for you."]
+          "text": "Get the seed pouch from Bramble.",
+          "line": "Kept 'em dry for years. No label. I meant to write one.",
+          "teach": ["Come here a minute. I've been carrying something for you. Didn't know it was you, mind."]
         }
       ]
     },
@@ -146,13 +145,14 @@
       "giver": "Bramble",
       "opens": "Two Old Friends",
       "last": true,
-      "why": "Lights on the road tell travellers someone's here.",
+      "why": "Nobody can find a village they can't see.",
       "brief": [
-        {"speaker": "Bramble", "line": "This road used to have lights. People found their way by 'em."},
-        {"speaker": "Bramble", "line": "Hang a lantern on each old post. Let's see if anybody's still out there."}
+        {"speaker": "Bramble", "line": "I wrote to an old friend a while back. Told her there was a fire here worth finding."},
+        {"speaker": "Bramble", "line": "Then the road lamps went out, one by one, and I let them."},
+        {"speaker": "Bramble", "line": "There's four posts. Hang a lantern on each. If she's still out there, she'll need them."}
       ],
       "done": [
-        {"speaker": "Bramble", "line": "Wrote a letter today. First one in years."},
+        {"speaker": "Bramble", "line": "Look at that. You can see the whole road."},
         {"speaker": "Bramble", "line": "...Hear that? Wheels."}
       ],
       "job_card": {
@@ -160,7 +160,7 @@
         "lines": [
           "Chop trees and break rocks for wood and stone. Every swing earns Building or Mining.",
           "Every 5 levels opens bigger trees, better rocks and new pieces to build with.",
-          "Later you'll build your own home, piece by piece, anywhere outside the village."
+          "After the tutorial you'll build your own home, piece by piece, out in the valley."
         ],
         "closing": "Gather what you need. Build what you dream."
       },
@@ -171,7 +171,7 @@
           "target": "lane_a",
           "scope": "shared",
           "text": "Hang a lantern at road post 1 of 4.",
-          "teach": ["Fireflies like a lantern. Always have."]
+          "teach": ["Hang it with F. Fireflies like a lantern. Always have."]
         },
         {"id": "lamp_b", "type": "place", "target": "lane_b", "scope": "shared", "text": "Hang a lantern at road post 2 of 4."},
         {"id": "lamp_c", "type": "place", "target": "lane_c", "scope": "shared", "text": "Hang a lantern at road post 3 of 4."},

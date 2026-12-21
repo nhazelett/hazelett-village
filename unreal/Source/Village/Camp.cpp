@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "LaterDays.h"
 #include "ValleyMovement.h"
 #include "CampStride.h"
 #include "CampScenery.h"
@@ -415,6 +416,9 @@ void ACamper::AdjustPace()
         const auto& Plan=FVillagePlan::Get();
         Speed=Town->Front && Town->Back?Plan.Pair:Plan.Solo;
     }
+    // Ezgi's first stones start the village paths.
+    else if (State && !bInWood && State->Story.Done(TEXT("stones_c")) &&
+        FVillagePlan::Get().Inside(GetActorLocation())) Speed*=LaterDays::PathPace;
     GetCharacterMovement()->MaxWalkSpeed=Speed;
 }
 void ACamper::ChoosePace()
@@ -500,7 +504,9 @@ void ACampHUD::DrawHUD()
         FVector2D Where;
         if (It->GetController()!=PlayerOwner && It->GetPlayerState() && PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,112),Where))
         {
-            const FString Label=FString::Printf(TEXT("%s  |  Lv %lld"),*It->GetPlayerState()->GetPlayerName(),It->Skills.Total());
+            FString Label=It->GetPlayerState()->GetPlayerName();
+            if (!It->Skills.Specialty.IsEmpty()) Label+=FString::Printf(TEXT("  the %s"),It->Skills.Title());
+            Label+=FString::Printf(TEXT("  |  Lv %lld"),It->Skills.Total());
             float W=0,H=0;
             GetTextSize(Label,W,H,GEngine->GetSmallFont(),1.f);
             // Anchor the bottom of the plate above the projected crown in small windows too.
@@ -611,6 +617,7 @@ void ACampState::Tick(float Dt)
     Dog.WithButtons=Story.Day==5 && (Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep);
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);
+    if (Story.Day>=7 && Story.Campaign() && !Opening.Active()) StoryScene.Later.Show(*this,Dt);
     if (Story.HasKitchen() && !Opening.Active()) StoryScene.Kitchen.Warmth(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)
         Thorns.Update(*this,*Host,StageTime(),Dt);

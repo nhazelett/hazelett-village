@@ -8,6 +8,7 @@ import json
 import time
 
 import test_cooking as cook
+import test_days as later
 import test_farm as farm
 import test_forge as smith
 import test_hunt as hunt
@@ -17,6 +18,9 @@ from test_skills import harvest, saved
 from test_story import agree, until, work
 from test_thorns import Battle
 from test_welcome import go, WORLD
+
+
+LAST=json.loads((WORLD/'village.json').read_bytes())['tutorial_days']
 
 
 class Profile(Battle):
@@ -37,6 +41,11 @@ class Profile(Battle):
         return [f'/Engine/Maps/Entry?Slot=1?Camper={self.name}','-ProfileProof',*flags],False
 
 
+def ends(g):
+    # The isolated visiting switch keeps its shorter, six-day set of lessons.
+    return 6 if g.visits else LAST
+
+
 def rest(g,day):
     agree(g,'-',day=day,phase='night')
     info=json.loads((WORLD/f'story/day-{day:02}.json').read_bytes())
@@ -44,10 +53,10 @@ def rest(g,day):
     go(g,1,target['at_cm'][:2],target['radius_cm']-24)
     work(g)
     until(g,phase='sleep')
-    if day<6:
+    if day<ends(g):
         until(g,phase='day',day=day+1,timeout=25)
     else:
-        until(g,day=6,phase='morning',finished=1)
+        until(g,day=ends(g),phase='morning',finished=1)
 
 
 def forge(g):
@@ -91,11 +100,11 @@ def verify(g):
     state=g.checkpoint()
     assert list(state['players'])==['local-1']
     assert state['players']['local-1']['name']==g.name
-    assert state['story']['finished'] and state['story']['day']==6
+    assert state['story']['finished'] and state['story']['day']==ends(g)
     assert state['story']['format']==3 and not state['story']['homes']
     assert not g.actors('homestead_staked') and not g.actors('mailbox_admired')
     assert all(e['v']==1 for e in g.events())
-    missions=[m for i in range(1,7) for m in json.loads((WORLD/f'story/day-{i:02}.json').read_bytes())['missions']]
+    missions=[m for i in range(1,ends(g)+1) for m in json.loads((WORLD/f'story/day-{i:02}.json').read_bytes())['missions']]
     ids=[m['id'] for m in missions]
     cards=[m['id'] for m in missions if 'job_card' in m]
     for verb in ('conversation_started','briefing_heard','mission_started','mission_done'):
@@ -105,8 +114,8 @@ def verify(g):
     assert timeline==[(v,m) for m in ids for v in
                       ('conversation_started','briefing_heard','mission_started','mission_done')]
     assert [e['target'] for e in g.actors('job_card_seen')]==cards
-    assert len(g.actors('tutorial_completed'))==int(g.visits)
-    assert page(g).ready==int(g.visits)
+    assert len(g.actors('tutorial_completed'))==1
+    assert page(g).ready==1
     for p in g.logs:
         standalone(p.read_text(errors='replace'))
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
@@ -116,7 +125,7 @@ def verify(g):
     if g.visits:
         print('PASS isolated preview unlocked after the final sleep and stayed unlocked on restart')
     else:
-        print('PASS no listener, no early co-op unlock, one unchanged player identity through all six solo days')
+        print('PASS no listener, co-op opened only after the last lesson, one unchanged player identity through all eleven solo days')
 
 
 def run(name,render,visits=False):
@@ -143,19 +152,22 @@ def run(name,render,visits=False):
         cook.pies(g)
         assert not page(g).ready and not g.actors('tutorial_completed')
         assert all('VALLEY ready' not in p.read_text(errors='replace') for p in g.logs)
-        rest(g,6)
+        for day in range(6,ends(g)):
+            rest(g,day)
+            assert not page(g).ready and not g.actors('tutorial_completed')
+            later.play(g,day+1)
+        rest(g,ends(g))
         # The gate changes on the final morning in the running solo world.
         # A reload or a hosting request must never be needed to open it.
-        assert page(g).ready==int(visits)
+        assert page(g).ready==1
         live=g.children[1][1].read_text(errors='replace')
-        assert live.count('VALLEY ready')==int(visits)
-        assert len(g.actors('tutorial_completed'))==int(visits)
-        print('PASS final morning', 'opened' if visits else 'kept closed',
-              'the valley and visits together before a restart')
+        assert live.count('VALLEY ready')==1
+        assert len(g.actors('tutorial_completed'))==1
+        print('PASS final morning opened the valley and visits together before a restart')
         g.shot(1)
         g.stop()
         g.start()
-        until(g,phase='morning',day=6,finished=1)
+        until(g,phase='morning',day=ends(g),finished=1)
         verify(g)
         g.stop()
         closed=g.save.read_bytes()
@@ -168,7 +180,7 @@ def run(name,render,visits=False):
         g.select(name)
         assert g.save.read_bytes()==closed
         g.start()
-        until(g,phase='morning',day=6,finished=1)
+        until(g,phase='morning',day=ends(g),finished=1)
         print('PASS another player started day one, restarted during speech and left the first village byte-identical')
     finally:
         g.stop()
@@ -184,4 +196,4 @@ if __name__=='__main__':
     args=parser.parse_args()
     start=time.monotonic()
     run(args.name,args.render,args.visits)
-    print('PASS including 6 chapters and all cold launches,',round((time.monotonic()-start)/60,1),'minutes')
+    print('PASS including',6 if args.visits else LAST,'chapters and all cold launches,',round((time.monotonic()-start)/60,1),'minutes')

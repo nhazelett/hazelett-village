@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "ValleyLife.h"
+#include "TrailRules.h"
 #include "CampScenery.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
@@ -158,10 +159,12 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const auto& Archer=Story.Hunt.For(Camper.Slot);
     const bool Glade=Step && Step->Key==TEXT("clear_glade");
     const bool Back=Step && Step->Key==TEXT("leave_glade");
-    const bool HereInWood=Story.HasHunt() && Camper.bInWood && !Glade;
+    // Steps with a mark of their own in the wood, from day 8 on.
+    const bool Deep=Step && Step->Day>=7 && Step->Place.Point.X>TrailRules::Offset*.5;
+    const bool HereInWood=Story.HasHunt() && Camper.bInWood && !Glade && !(Deep && Story.HasLesson(*Step));
     if (Story.HasHunt())
     {
-        if ((Glade || Back) && !Camper.bInWood) Goal=&FStoryBook::Get().Task(TEXT("waystone"))->Place;
+        if ((Glade || Back || Deep) && !Camper.bInWood) Goal=&FStoryBook::Get().Task(TEXT("waystone"))->Place;
         if (HereInWood) Goal=&FStoryBook::Get().Task(TEXT("leave_glade"))->Place;
         if (Archer.Contest || Archer.Drawn) Goal=nullptr;
     }
@@ -237,6 +240,19 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             else if (Back) Hint=TEXT("E    Return at the lamp");
             else Hint=FString::Printf(TEXT("Thornlings     %d / %d"),Mark->Score(Camper.Slot),Mark->Need);
         }
+        else if (Deep)
+        {
+            const auto& Stump=State.Pack.IsValidIndex(0)?State.Pack[0]:FThorn();
+            if (!Camper.bInWood) Hint=TEXT("E    Enter at the stone");
+            else if (Step->Kind==TEXT("defeat"))
+            {
+                Hint=TEXT("Gold  Block      Red  Roll");
+                if (Stump.Boss) Ratio=1.f-float(Stump.Life)/Stump.MaxLife();
+            }
+            else if (Step->Kind==TEXT("do")) Hint=TEXT("X    Do it on purpose");
+            else Hint=TEXT("F    Look closely");
+        }
+        else if (Step->Key==TEXT("sharpen") && !Mark->Score(1)) Hint=TEXT("Hold F at the grindstone");
         else if (Making)
         {
             if (EmptyIron)
@@ -284,7 +300,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                     Hint=TEXT("F    Pick up");
                 }
             }
-            else if (Step->Kind==TEXT("go")) Hint=TEXT("Follow the marker");
+            else if (Step->Kind==TEXT("go") || Step->Illustrated()) Hint=TEXT("Follow the marker");
             else if (Step->Kind==TEXT("study")) Hint=TEXT("Watch quietly");
             else if (Step->Kind==TEXT("gather")) Hint=Ore && !Goal?TEXT("Iron is growing back"):TEXT("E    Gather");
             else if (Step->Kind==TEXT("do")) Hint=TEXT("F    Work");
@@ -351,8 +367,9 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         }
         else
         {
-            Title=Open?TEXT("Beyond the village"):TEXT("Good morning");
-            Info=Open?TEXT("The valley is open. Host or join from the main menu."):
+            // Hale has no more introductions to make. This is his last word on it.
+            Title=Open?TEXT("Mayor Hale"):TEXT("Good morning");
+            Info=Open?TEXT("Well! I've run out of people to introduce you to. For now! What would you like to do?"):
                 Page->Practice?TEXT("Practice complete"):FString::Printf(
                     TEXT("Explore the village. The valley and visits open after Day %d."),Plan.TutorialDays);
         }

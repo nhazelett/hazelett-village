@@ -13,6 +13,7 @@ Keep Godot 4.6.1, its tests, original assets and existing saves intact while the
 ## Roles
 - **Nick** directs and playtests. He is not a coder and never reads GitHub. Anything he needs goes to him in chat, in plain language.
 - **Fable (Claude)** owns design, scope and milestone specs (`docs/`). Spec changes go through Fable.
+- **Claude writes everything the player reads** (Nick, December 21, 2026): dialogue, boards, cards, hints, item names and quest text. Codex marks a gap `"draft": true` with a plain description and Claude fills it. Don't reword finished lines. The checker rejects drafts in the eleven tutorial days.
 - **Codex** implements. One milestone at a time, as small pull requests against `main`.
 
 ## Reviews and merging · December 17, 2026

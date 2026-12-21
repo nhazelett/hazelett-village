@@ -70,7 +70,8 @@ void FVillageScene::Show(ACampState& State)
         const bool Lamps=Night || Story.Phase==FFamilyStory::Dusk;
         if (Lamps)
             for (const auto& Lot:Story.Sites.Lots)
-                if (Lot.Stage>=2 && (Lot.Id==TEXT("cabin") || Lot.Id==TEXT("cottage")))
+                if (Lot.Stage>=2 && (Lot.Id==TEXT("cabin") || Lot.Id==TEXT("cottage") ||
+                    (Lot.Stage==3 && (Lot.Id.EndsWith(TEXT("_home")) || Lot.Id==TEXT("town_hall")))))
                     Lantern(Lot.Plot().Local(Lot.Plot().Depth*.5+92,0,168),315,510);
         const auto Bed=Story.Page()->Bed.Point;
         Block(Bed+FVector(0,0,4),{162,116,7},TEXT("326866"));

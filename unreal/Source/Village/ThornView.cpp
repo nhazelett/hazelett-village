@@ -177,6 +177,9 @@ void ACampState::ShowThorns(float Dt)
         const double Hurt=1.-FMath::SmoothStep(.018,.226,Now-T.Hurt);
         const double Flash=Lunging?1.-FMath::SmoothStep(.014,.135,FMath::Abs(Time-Move.Contact())):0.;
         const double Frac=FMath::Clamp(double(Dt)*(Lunging?36.:19.),.0,1.);
+        // A nest that changes tenant moves across the wood. Never slide there.
+        if (FVector::DistSquared2D(T.Point,Art.Last)>360.*360.) Art.Last=T.Point;
+        const double Big=T.Boss?2.15:1.;
         const FVector RawDelta=T.Point-Art.Last;
         Art.Last+=RawDelta*Frac;
         const double Speed=(T.Phase==Chase || T.Phase==Retreat)?FMath::Clamp(RawDelta.Size2D()/27.,0.,1.):0.;
@@ -212,16 +215,16 @@ void ACampState::ShowThorns(float Dt)
         const double Jump=Lunging && !T.Spin?FMath::Sin(UE_DOUBLE_PI*Impact):0.;
         const double FlyHeight=48.*FMath::Sin(UE_DOUBLE_PI*Lunge.Impact)*Land+27.*Throw;
         const FRotator R(Roll+Hurt*(I?-14:14),Art.Yaw-90.+Twirl+Back*.7+74.*Throw,Tilt+Back*.89);
-        const FVector Pivot=FVector::UpVector*(Art.Sculpt?46.*(Jump+Land):0.);
+        const FVector Pivot=FVector::UpVector*(Art.Sculpt?46.*Big*(Jump+Land):0.);
         const FVector P=Art.Last-Dir*(21.*Windup+17.*Hurt+Back+32.*Throw)+
             FVector::UpVector.Cross(Dir)*(33.*Throw)+Pivot-R.RotateVector(Pivot)+
             FVector(0,0,Bob+Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce+FlyHeight);
         const double Fade=T.Life?1.:1.-FMath::SmoothStep(.13,1.,Finish);
-        const FVector Scale=(Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86))*Fade;
-        FTransform Body(R,P+FVector(0,0,Art.Sculpt?0:41),Scale);
+        const FVector Scale=(Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86))*Fade*Big;
+        FTransform Body(R,P+FVector(0,0,Art.Sculpt?0:41*Big),Scale);
         // Follow the visible body through the jump and catch. Keep the
         // health bar clear of the crown even during the tumble.
-        Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,133.+18.*Throw);
+        Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,133.*Big+18.*Throw);
         // Keep both sides of the hit still for the same beat, then let
         // the target tumble away. No AI clock or hit volume moves here.
         const double Release=Now-Art.Struck-Art.Pause;
@@ -247,7 +250,7 @@ void ACampState::ShowThorns(float Dt)
         Model->SetWorldTransform(Body);
         const FLinearColor GlowColor=T.Spin?FLinearColor(1,.032f,.011f):FLinearColor(1,.55f,.067f);
         const float Intensity=Wind?float(.48+1.59*Windup):Lunging?float(1.35+Flash*1.91):0.f;
-        Glow->SetWorldLocation(Body.GetLocation()+FVector(0,0,Art.Sculpt?82.:41.));
+        Glow->SetWorldLocation(Body.GetLocation()+FVector(0,0,(Art.Sculpt?82.:41.)*Big));
         Glow->SetLightColor(GlowColor);
         Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f);
         if (auto* Mat=Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0)))

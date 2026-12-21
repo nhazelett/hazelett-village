@@ -6,6 +6,7 @@
 #include "Forge.h"
 #include "Hunt.h"
 #include "Kitchen.h"
+#include "LaterDays.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
@@ -28,13 +29,19 @@ struct FLessonCard
     bool Exists() const { return !Title.IsEmpty(); }
 };
 
+// A house has four looks at most. The oath has seven titles.
+constexpr int32 StoryPicks=8;
+
 struct FStoryTask
 {
     FString Key, Kind, Target, Text, Material, Line;
     FString Mission, Giver, Name, Opens;
     FString Why, First;
     TArray<FSpokenLine> Brief, DoneLines;
-    TArray<FString> Teach, OptionIds, Pictures;
+    // Whoever says Line, when that is not the giver. Confirm is asked before
+    // a choice that lasts. Details are the smaller words under each option.
+    FString Voice, Confirm;
+    TArray<FString> Teach, OptionIds, Pictures, Details;
     FLessonCard Card;
     FStoryPlace Place;
     int32 Day=0, Number=0, Amount=1, PerPlayer=0;
@@ -64,6 +71,30 @@ struct FLessonView
     const FSpokenLine* Speech=nullptr;
     int32 Index=0, Count=0;
     bool Picking=false, Archive=false;
+};
+
+// The pictures on a choice page. The page and the mouse share this layout.
+struct FPickPage
+{
+    int32 Count=0, Across=1, Rows=1;
+    explicit FPickPage(int32 N):Count(N),Across(FMath::Clamp(N,1,4)),Rows(FMath::Max(1,(N+3)/4)) {}
+    static constexpr double Step=210, Wide=200, Tall=204, Top=96;
+    double Width() const { return Across*Step+58; }
+    double Height() const { return Top+Rows*(Tall+10)+52; }
+    FVector2D At(int32 I) const
+    {
+        const int32 Row=I/Across,Here=FMath::Min(Across,Count-Row*Across);
+        return {34+(I%Across)*Step+(Across-Here)*Step*.5,Top+Row*(Tall+10)};
+    }
+    int32 Over(double U,double V) const
+    {
+        for (int32 I=0;I<Count;++I)
+        {
+            const auto P=At(I);
+            if (U>=P.X && U<=P.X+Wide && V>=P.Y && V<=P.Y+Tall) return I;
+        }
+        return INDEX_NONE;
+    }
 };
 
 struct FStoryBook
@@ -172,6 +203,7 @@ struct FStoryScene
     FHuntScene Hunting;
     FGardenScene Garden;
     FKitchenScene Kitchen;
+    FLaterScene Later;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

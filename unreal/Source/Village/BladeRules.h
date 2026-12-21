@@ -114,9 +114,9 @@ namespace BladeRules
     constexpr int Health=100, Strength=100, BlockCost=6, HelpHealth=50;
     constexpr int PackSize=2, ThornHealth=35;
     constexpr double Reset=70., Regrow=190., Notice=1700., Leash=2010., SafeEnd=-4370.;
-    constexpr bool Vitals(double Life,double Energy,bool Wood,int MaxEnergy=Strength)
+    constexpr bool Vitals(double Life,double Energy,bool Wood,int MaxEnergy=Strength,int MaxLife=Health)
     {
-        return Life>=0 && Life<=Health && static_cast<int>(Life)==Life &&
+        return Life>=0 && Life<=MaxLife && static_cast<int>(Life)==Life &&
             (Wood || Life>0) && Energy>=0 && Energy<=MaxEnergy;
     }
     constexpr Action Select(int Last,double Pause,bool Holding,bool Sprint,int Response)
@@ -161,6 +161,13 @@ namespace BladeRules
     };
     constexpr Strike Lunge{.48,.28,.58,.56,140,135,10};
     constexpr Strike Spin{.72,.31,.55,.76,205,0,19};
+    // The Old Stump is slower than a Thornling and hits much harder. The
+    // colours mean the same thing: gold is blocked, red is rolled through.
+    constexpr Strike Stomp{.80,.34,.60,.90,200,150,14};
+    constexpr Strike Sweep{1.05,.36,.55,1.10,270,0,22};
+    constexpr int StumpHealth=200, StumpFinish=60, StumpHeart=5;
+    constexpr double StumpNotice=900., StumpReach=760.;
+    constexpr double KeenGain=1.2, KeenSeconds=1200.;
     // Local display only. The replicated clock trails the host and the
     // answer must travel back. Never accept a timestamp from the guest.
     constexpr double ResponseLead(double PingMs)

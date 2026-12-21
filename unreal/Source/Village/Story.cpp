@@ -22,7 +22,7 @@ bool Speech(const Json& Row,const TCHAR* Key,TArray<FSpokenLine>& Out)
     const Array* Lines=nullptr;
     if (!Row->TryGetArrayField(Key,Lines) || Lines->IsEmpty() || Lines->Num()>4) return false;
     static const TSet<FString> Cast={TEXT("Bramble"),TEXT("Mayor Hale"),TEXT("Clem"),TEXT("Tobin"),
-        TEXT("Wren"),TEXT("Hazel"),TEXT("Mags")};
+        TEXT("Wren"),TEXT("Hazel"),TEXT("Mags"),TEXT("Ezgi"),TEXT("The Balloonist"),TEXT("Ambrose")};
     for (const auto& Value:*Lines)
     {
         const Json* Words=nullptr;
@@ -58,14 +58,14 @@ bool Briefing(const Json& Mission,FStoryTask& Header)
 bool Choices(const Json& Row,FStoryTask& Step)
 {
     const Array* Options=nullptr;
-    if (!Row->TryGetArrayField(TEXT("options"),Options) || Step.Each || Options->Num()<2 || Options->Num()>4)
-        return false;
+    if (!Row->TryGetArrayField(TEXT("options"),Options) || Step.Each || Options->Num()<2 ||
+        Options->Num()>(Step.Place.Lot.IsEmpty()?StoryPicks:4)) return false;
     const auto* Lot=FVillagePlan::Get().Lots.Find(Step.Place.Lot);
     if (Lot && Options->Num()!=Lot->Looks.Num()) return false;
     for (const auto& Option:*Options)
     {
         const Json* Pick=nullptr;
-        FString Id,Label,Picture;
+        FString Id,Label,Picture,Detail;
         if (!Option->TryGetObject(Pick) || !Text(*Pick,TEXT("id"),Id) || Step.OptionIds.Contains(Id) ||
             !Text(*Pick,TEXT("label"),Label) || !Text(*Pick,TEXT("picture"),Picture)) return false;
         if (Lot)
@@ -81,6 +81,8 @@ bool Choices(const Json& Row,FStoryTask& Step)
         Step.OptionIds.Add(Id);
         Step.Options.Add(Label);
         Step.Pictures.Add(Picture);
+        if ((*Pick)->HasField(TEXT("detail")) && !Text(*Pick,TEXT("detail"),Detail)) return false;
+        Step.Details.Add(Detail);
     }
     return true;
 }
@@ -164,6 +166,12 @@ bool FStoryBook::Load()
     IFileManager::Get().FindFiles(Files,*(Folder/TEXT("day-*.json")),true,false);
     for (const auto& Name:Files) if (!ReadDay(Folder/Name)) return false;
     const auto* Lesson=Task(TEXT("spin_post"));
+    static const TPair<int32,const TCHAR*> Later[]={{7,TEXT("hazel_gift")},{7,TEXT("stones_c")},
+        {8,TEXT("fell_stump")},{8,TEXT("eat_well")},{8,TEXT("sharpen")},{8,TEXT("lucky_turnip")},
+        {9,TEXT("take_oath")},{10,TEXT("enter_fair")},{10,TEXT("sell_one")},
+        {11,TEXT("pick_object")},{11,TEXT("cast_first")}};
+    for (const auto& Step:Later)
+        if (Days.Contains(Step.Key) && (!Task(Step.Value) || Task(Step.Value)->Day!=Step.Key)) return false;
     if (Days.Contains(6))
     {
         const auto& R=FKitchenRules::Get();
@@ -302,6 +310,9 @@ bool FStoryBook::ReadDay(const FString& File)
                 (Step.Stage=FVillagePlan::Stage(Stage))<1)) return false;
             (*Row)->TryGetStringField(TEXT("material"),Step.Material);
             (*Row)->TryGetStringField(TEXT("line"),Step.Line);
+            Step.Voice=Step.Giver;
+            if (((*Row)->HasField(TEXT("voice")) && !Text(*Row,TEXT("voice"),Step.Voice)) ||
+                ((*Row)->HasField(TEXT("confirm")) && !Text(*Row,TEXT("confirm"),Step.Confirm))) return false;
             if ((*Row)->HasField(TEXT("teach")) && !Sentences(*Row,TEXT("teach"),Step.Teach,1,2)) return false;
             if (Step.Kind==TEXT("choose"))
             {
@@ -317,7 +328,7 @@ bool FStoryBook::ReadDay(const FString& File)
             Step.Seconds=float(Seconds);
             Step.Quiet=float(Quiet);
             if (Step.Amount<1 || Step.Amount>10 || Step.PerPlayer<0 || Step.PerPlayer>10 ||
-                (Step.Kind==TEXT("choose") && (Step.Options.Num()<2 || Step.Options.Num()>4)) ||
+                (Step.Kind==TEXT("choose") && (Step.Options.Num()<2 || Step.Options.Num()>StoryPicks)) ||
                 (Step.Kind==TEXT("together") && (Step.Each || !(Seconds>0 && Seconds<=60))) ||
                 (Step.Kind==TEXT("study") && (!(Seconds>0) || (Page.Practice && Quiet<=0))) ||
                 ((Step.Kind==TEXT("gather") || Step.Kind==TEXT("deliver")) && Step.Material.IsEmpty())) return false;

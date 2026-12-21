@@ -51,7 +51,14 @@
       "looks": [
         {"id": "rose", "label": "Rose Cottage", "picture": "gable", "wall": "e1c596", "roof": "a4493c", "trim": "6a4637"},
         {"id": "apple", "label": "Apple Loft", "picture": "loft", "wall": "dfca95", "roof": "5b7851", "trim": "643e28"},
-        {"id": "crooked", "label": "The Mayor's own design", "picture": "crooked", "wall": "e2b257", "roof": "486685", "trim": "683c2c"}
+        {
+          "id": "crooked",
+          "label": "The Mayor's own design",
+          "picture": "crooked",
+          "wall": "e2b257",
+          "roof": "486685",
+          "trim": "683c2c"
+        }
       ]
     },
     {
@@ -82,6 +89,99 @@
         {"id": "berry", "label": "Berry Fair", "picture": "double", "wall": "ebc697", "roof": "a6454a", "trim": "64372d"},
         {"id": "sage", "label": "Garden Kitchen", "picture": "loft", "wall": "d9bc8d", "roof": "567664", "trim": "6a4132"}
       ]
+    },
+    {
+      "id": "hazel_home",
+      "name": "Hazel's home",
+      "kind": "house",
+      "at_cm": [-6650, 1160, 0],
+      "facing": 180,
+      "footprint_cm": [320, 340],
+      "bundle": 2,
+      "looks": [
+        {"id": "greenhouse", "label": "Greenhouse Gable", "picture": "gable", "wall": "dfe0b4", "roof": "5f8a58", "trim": "6b4a30"},
+        {
+          "id": "two_porches",
+          "label": "Porch and Potting Shed",
+          "picture": "double",
+          "wall": "ecd5a0",
+          "roof": "9a6a3c",
+          "trim": "5a3c28"
+        },
+        {"id": "seed_loft", "label": "The Seed Loft", "picture": "loft", "wall": "d7c08c", "roof": "6d7f4a", "trim": "634026"}
+      ]
+    },
+    {
+      "id": "mags_home",
+      "name": "Mags' home",
+      "kind": "house",
+      "at_cm": [-7970, -1390, 0],
+      "facing": 0,
+      "footprint_cm": [320, 340],
+      "bundle": 2,
+      "looks": [
+        {"id": "big_kitchen", "label": "The Big Kitchen", "picture": "gable", "wall": "ecc79c", "roof": "9c4a3c", "trim": "6a3b2a"},
+        {"id": "two_ovens", "label": "Two Ovens", "picture": "double", "wall": "f0d6a6", "roof": "b0683a", "trim": "63402c"},
+        {"id": "window_seat", "label": "Window Seat", "picture": "loft", "wall": "e6c6a2", "roof": "5c6f86", "trim": "5b3a2c"}
+      ]
+    },
+    {
+      "id": "tobin_home",
+      "name": "Tobin's home",
+      "kind": "house",
+      "at_cm": [-7100, -790, 0],
+      "facing": 180,
+      "footprint_cm": [320, 340],
+      "bundle": 2,
+      "looks": [
+        {"id": "low_stone", "label": "Low and Solid", "picture": "gable", "wall": "9d9587", "roof": "4a4f57", "trim": "46342a"},
+        {
+          "id": "anvil_house",
+          "label": "The Second Chimney",
+          "picture": "double",
+          "wall": "a68f76",
+          "roof": "6d4436",
+          "trim": "44302a"
+        },
+        {"id": "cat_loft", "label": "The Cat's Loft", "picture": "loft", "wall": "ab9b84", "roof": "56604f", "trim": "493427"}
+      ]
+    },
+    {
+      "id": "wren_home",
+      "name": "Wren's home",
+      "kind": "house",
+      "at_cm": [-7160, 710, 0],
+      "facing": 180,
+      "footprint_cm": [320, 340],
+      "bundle": 2,
+      "looks": [
+        {"id": "quiet_corner", "label": "The Quiet Corner", "picture": "gable", "wall": "b79c74", "roof": "4c6350", "trim": "4b3828"},
+        {"id": "two_doors", "label": "Two Ways Out", "picture": "double", "wall": "c0a57c", "roof": "5b5a4a", "trim": "4a3527"},
+        {"id": "owl_perch", "label": "Pip's Perch", "picture": "loft", "wall": "ad9270", "roof": "43586a", "trim": "453226"}
+      ]
+    },
+    {
+      "id": "town_hall",
+      "name": "Town Hall",
+      "kind": "house",
+      "at_cm": [-8510, -1330, 0],
+      "facing": 90,
+      "footprint_cm": [420, 460],
+      "bundle": 2,
+      "looks": [
+        {"id": "bell_front", "label": "The Handshake", "picture": "gable", "wall": "ead2a0", "roof": "3f6276", "trim": "64402c"},
+        {"id": "open_arms", "label": "Open Arms", "picture": "double", "wall": "f0d9a8", "roof": "9e4438", "trim": "5c3829"},
+        {"id": "lookout", "label": "The Lookout", "picture": "loft", "wall": "e2c893", "roof": "5a7452", "trim": "613e2a"}
+      ]
+    },
+    {
+      "id": "pavilion",
+      "name": "Naming Pavilion",
+      "kind": "house",
+      "at_cm": [-6500, -640, 0],
+      "facing": 180,
+      "footprint_cm": [420, 420],
+      "bundle": 2
     }
   ]
 }

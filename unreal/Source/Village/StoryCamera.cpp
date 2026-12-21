@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "LaterDays.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -27,10 +28,8 @@ int32 Hover(const APlayerController& PC,int32 Count)
     PC.GetViewportSize(W,H);
     if (!PC.GetMousePosition(X,Y) || !W || !H) return INDEX_NONE;
     const float Scale=FMath::Min(W/1000.f,H/650.f);
-    const float U=(X-W*.5f)/Scale+Count*105,V=(Y-H*.5f)/Scale;
-    if (U<0 || U>=Count*210 || V<-85 || V>119 || FMath::Fmod(U,210.f)<5 || FMath::Fmod(U,210.f)>205)
-        return INDEX_NONE;
-    return int32(U/210);
+    const FPickPage Page(Count);
+    return Page.Over((X-W*.5)/Scale+Page.Width()*.5,(Y-H*.5)/Scale+Page.Height()*.5);
 }
 }
 
@@ -85,6 +84,8 @@ void ACamper::ClientTeacher_Implementation(const FString& Name,const FString& Wo
 FLessonView ACamper::LessonWindow(const FFamilyStory& S) const
 {
     const auto Page=S.Window(Slot,CardIndex);
+    // From day 7 a choice opens at the door it belongs to, not before.
+    if (Page.Picking && Page.Task->Day>=7 && !Page.Task->Place.Near(GetActorLocation())) return {};
     if (Page.Task || Chat.Brief.IsEmpty()) return Page;
     return {&Chat,&Chat.Brief[0],0,1};
 }
@@ -123,11 +124,22 @@ bool ACamper::LessonKey(FKey Key,bool Repeat)
     }
     else if (Page.Picking)
     {
+        const FPickPage Grid(Page.Count);
+        const bool Up=Key==EKeys::Up || Key==EKeys::W,Down=Key==EKeys::Down || Key==EKeys::S;
         if (Left || Right) DesignIndex=(DesignIndex+(Left?-1:1)+Page.Count)%Page.Count;
+        if (Up || Down) DesignIndex=FMath::Clamp(DesignIndex+(Up?-1:1)*Grid.Across,0,Page.Count-1);
+        if (Left || Right || Up || Down || Key==EKeys::Escape) SureOf=0;
         if (Accept)
         {
             const int32 Which=Click?Hover(*PC,Page.Count):DesignIndex;
-            if (Which>=0) LessonInput(false,Which+1);
+            if (Which<0) SureOf=0;
+            // A choice that lasts is asked twice. The first yes only holds it.
+            else if (!Page.Task->Confirm.IsEmpty() && SureOf!=Which+1)
+            {
+                DesignIndex=Which;
+                SureOf=Which+1;
+            }
+            else LessonInput(false,Which+1);
         }
     }
     else if (Accept || Key==EKeys::Escape) LessonInput(Key==EKeys::Escape);
@@ -148,7 +160,7 @@ void ACamper::LessonTick()
         {
             LessonCursor=FVector2D(X,Y);
             const int32 Index=Hover(*PC,Page.Count);
-            if (Index>=0) DesignIndex=Index;
+            if (Index>=0 && Index!=DesignIndex) { DesignIndex=Index; SureOf=0; }
         }
     }
     if (Pause!=InLesson)
@@ -175,6 +187,7 @@ void ACamper::LessonTick()
         {
             PC->SetInputMode(FInputModeGameOnly());
             DesignIndex=0;
+            SureOf=0;
         }
     }
 }
@@ -184,7 +197,8 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
     const auto Page=LessonWindow(State.Story);
     const FString Who=Page.Speech?Page.Speech->Speaker:FString();
     auto* CastMember=Speaker(State,Who);
-    const bool Speak=CastMember && CastMember->Body;
+    const bool Visitor=LaterDays::Visitor(Who);
+    const bool Speak=Visitor || (CastMember && CastMember->Body);
     if (Who!=LastVoice)
     {
         if (auto* Prior=Speaker(State,LastVoice); Prior && Prior->Body)
@@ -204,8 +218,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
     {
         const auto& Line=Page.Speech->Line;
         if (LastSpeech!=Line) { LastSpeech=Line; SaidAt=Now; }
-        auto& SpeakerMesh=*CastMember->Body;
-        const FVector At=SpeakerMesh.GetComponentLocation();
+        const FVector At=Visitor?LaterDays::Spot(Who,State.Story):CastMember->Body->GetComponentLocation();
         FVector Forward=(GetActorLocation()-At).GetSafeNormal2D();
         const bool Remote=FVector::Dist2D(At,GetActorLocation())>545.;
         if (Forward.IsNearlyZero() || Remote)
@@ -214,16 +227,24 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
             if (Who==TEXT("Tobin") || Who==TEXT("Mags")) Angle=85.f;
             if (Who==TEXT("Wren")) Angle=-92.f;
             if (Who==TEXT("Mayor Hale")) Angle=12.f;
+            if (Visitor) Angle=115.f;
             Forward=FRotator(0,Angle,0).Vector();
         }
         const FVector Right(-Forward.Y,Forward.X,0);
-        CastMember->Locate(At,Forward.Rotation().Yaw);
-        CastMember->Say(Line,Now-SaidAt);
-        if (Who==TEXT("Bramble") || Who==TEXT("Clem")) FCampTake::Stow(SpeakerMesh);
-        const double Scale=SpeakerMesh.GetComponentScale().Z;
-        FVector Head=SpeakerMesh.GetBoneLocationByName(TEXT("Head"),EBoneSpaces::WorldSpace);
-        if (Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)
-            Head=At+FVector(0,0,Scale*((Who==TEXT("Bramble") || Who==TEXT("Clem"))?120:155));
+        double Scale=1.;
+        FVector Head=At+FVector(0,0,157);
+        if (Visitor) State.StoryScene.Later.Face(Who,Forward.Rotation().Yaw,Now);
+        else
+        {
+            auto& SpeakerMesh=*CastMember->Body;
+            CastMember->Locate(At,Forward.Rotation().Yaw);
+            CastMember->Say(Line,Now-SaidAt);
+            if (Who==TEXT("Bramble") || Who==TEXT("Clem")) FCampTake::Stow(SpeakerMesh);
+            Scale=SpeakerMesh.GetComponentScale().Z;
+            Head=SpeakerMesh.GetBoneLocationByName(TEXT("Head"),EBoneSpaces::WorldSpace);
+            if (Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)
+                Head=At+FVector(0,0,Scale*((Who==TEXT("Bramble") || Who==TEXT("Clem"))?120:155));
+        }
         if (Who==TEXT("Mags")) Head.Z+=6;
         const FVector Aim=Head+FVector(0,0,-6*Scale)+Right*9*Scale;
         const FVector Eye=Head+(Forward*(Who==TEXT("Mags")?201.:174.)+Right*36+FVector(0,0,11))*Scale;

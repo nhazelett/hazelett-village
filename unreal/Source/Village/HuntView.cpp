@@ -213,7 +213,8 @@ void FHuntScene::Show(ACampState& State)
     const bool Night=S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep ||
         (S.Day==4 && S.Phase==FFamilyStory::Dusk);
     const bool Met=S.Find(TEXT("feather_map")) || S.Day>4;
-    const auto Stop=S.Day==4?S.Teacher(TEXT("Wren")):R.Wren(),Pole=R.Post();
+    const bool Seated=S.Day>=8 && Night;
+    const auto Stop=S.Day==4 || Seated?S.Teacher(TEXT("Wren")):R.Wren(),Pole=R.Post();
     auto Hall=FVillagePlan::Get().Lots.FindChecked(TEXT("band_house"));
     Hall.Facing+=FVillagePlan::Get().Porch*S.Town.Porch;
     const auto& Forge=FVillagePlan::Get().Lots.FindChecked(TEXT("forge"));
@@ -254,7 +255,7 @@ void FHuntScene::Show(ACampState& State)
     const auto* Guest=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
     const auto* Task=Guest?S.Focus(Guest->Slot):nullptr;
     const bool CatchingUp=Task && Task->Key==TEXT("take_bow");
-    const bool Roof=Night && !CatchingUp;
+    const bool Roof=Night && !CatchingUp && !Seated;
     const FVector Perch=Hall.Local(Hall.Depth*.5+34,0,359);
     if (Night && !Wood)
     {
@@ -280,7 +281,7 @@ void FHuntScene::Show(ACampState& State)
             const double Age=T-H.Arrival;
             const double U=1.;
             const FVector Here=Roof?Perch:Stop+FVector(0,105*(1.-U),0);
-            Wren.Locate(Here,Roof?Hall.Facing:-78.);
+            Wren.Locate(Here,Roof?Hall.Facing:Seated?18.f:-78.f);
             if (Roof && Rest.Length()>0) Rest.Apply(*Wren.Body,FMath::Fmod(T,Rest.Length()));
             else Wren.Take.Apply(*Wren.Body,U<1?FMath::Fmod(FMath::Max(0.,Age),1.):1.01+.07*FMath::Sin(T*2));
         }

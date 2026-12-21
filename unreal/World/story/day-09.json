@@ -1,0 +1,265 @@
+{
+  "format": 1,
+  "day": 9,
+  "fade_seconds": 4,
+  "hint": "The Mayor has a speech in his pocket. It's quite a long one.",
+  "entrance": "The Naming Ceremony",
+  "night": "The bell rings for the first time. The Mayor is on the bench. ON it. \"Friends! Tomorrow, we have a FESTIVAL!\"",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "garden": {"at_cm": [-6860, 1330, 0], "radius_cm": 300},
+    "pot": {"at_cm": [-7535, -830, 0], "radius_cm": 230},
+    "forge": {"at_cm": [-6970, -1075, 0], "radius_cm": 284},
+    "fire": {"at_cm": [0, 0, 0], "radius_cm": 276},
+    "pavilion": {"lot": "pavilion", "radius_cm": 300},
+    "naming": {"at_cm": [-6825, -640, 0], "radius_cm": 300},
+    "rope_a": {"at_cm": [-6780, -900, 0], "radius_cm": 230},
+    "rope_b": {"at_cm": [-6780, -380, 0], "radius_cm": 230},
+    "outcrop": {"at_cm": [-805, -1365, 0], "radius_cm": 413}
+  },
+  "lots": [{"id": "pavilion", "stage": "staked"}, {"id": "tobin_home", "stage": "finished"}, {"id": "wren_home", "stage": "roofed"}],
+  "missions": [
+    {
+      "id": "try_hand",
+      "name": "Try your hand",
+      "giver": "Mayor Hale",
+      "opens": "A feel for every job",
+      "why": "Tonight you choose what you're known for. Best to have a go at everything first!",
+      "brief": [
+        {
+          "speaker": "Mayor Hale",
+          "line": "There you are! The hero of the Old Stump! I've told everyone! I've told Baxter twice!"
+        },
+        {
+          "speaker": "Mayor Hale",
+          "line": "Tonight, we name you. Properly. In front of everybody. What you're good at, what you love, for good!"
+        },
+        {
+          "speaker": "Mayor Hale",
+          "line": "So today, have a go. Four friends, four little jobs. See which one your hands like best."
+        }
+      ],
+      "done": [{"speaker": "Mayor Hale", "line": "Marvellous! Don't tell me which one you liked. No, tell me. No! Tonight!"}],
+      "steps": [
+        {
+          "id": "try_garden",
+          "type": "use",
+          "target": "garden",
+          "scope": "shared",
+          "text": "Water Hazel's seedlings.",
+          "teach": ["Hazel first! One splash. She'll say you did it wrong. You didn't."],
+          "line": "Not bad. You talk to them too? ...You should talk to them.",
+          "voice": "Hazel"
+        },
+        {
+          "id": "try_pot",
+          "type": "use",
+          "target": "pot",
+          "scope": "shared",
+          "text": "Stir the big pot for Mags.",
+          "teach": ["Now Mags. Just a stir! She'll give you a taste. That's how she gets you."],
+          "line": "Slow and all the way down, love. Oh, you've got the wrist for it.",
+          "voice": "Mags"
+        },
+        {
+          "id": "try_anvil",
+          "type": "use",
+          "target": "forge",
+          "scope": "shared",
+          "text": "Give the anvil one good hit for Tobin.",
+          "teach": ["Tobin next. He's asked for one good hit. He was very clear about 'one'."],
+          "line": "Hm. ...Hm. That's a compliment. Go away.",
+          "voice": "Tobin"
+        },
+        {
+          "id": "try_fire",
+          "type": "use",
+          "target": "fire",
+          "scope": "shared",
+          "text": "Put a log on Bramble's fire.",
+          "teach": ["And back to the fire, where you started. Bramble's saved you a log."],
+          "line": "First night, I asked you for two of these. Look around. Look what you did with two.",
+          "voice": "Bramble"
+        }
+      ]
+    },
+    {
+      "id": "barn_raising",
+      "name": "Raise the pavilion",
+      "giver": "Mayor Hale",
+      "opens": "The Naming Pavilion",
+      "why": "Every name in this village gets said out loud, and it ought to have a roof over it.",
+      "brief": [
+        {
+          "speaker": "Mayor Hale",
+          "line": "A naming needs a place! Four posts, one roof, and everyone we know on the end of a rope!"
+        },
+        {
+          "speaker": "Mayor Hale",
+          "line": "Bring the beams from the woodpile. Then we all heave at once. It's called a barn-raising. There's no barn!"
+        }
+      ],
+      "done": [{"speaker": "Mayor Hale", "line": "It's UP! It's straight! It's the straightest thing I've ever stood under!"}],
+      "steps": [
+        {
+          "id": "beams",
+          "type": "deliver",
+          "target": "pavilion",
+          "scope": "shared",
+          "text": "Carry four beams to the pavilion.",
+          "teach": ["Tap F at the woodpile, then bring them here. Two trips!"],
+          "material": "wood",
+          "amount": 4,
+          "stage": "framed"
+        },
+        {
+          "id": "heave",
+          "type": "together",
+          "target": "pavilion",
+          "scope": "shared",
+          "text": "Heave the walls up with the whole village.",
+          "teach": ["Everyone's got a rope. Hold F. On my count! I haven't decided what number!"],
+          "seconds": 6,
+          "stage": "roofed",
+          "line": "HEAVE! Oh, look at us! Look at US!",
+          "voice": "Mayor Hale"
+        },
+        {
+          "id": "rope_a",
+          "type": "place",
+          "target": "rope_a",
+          "scope": "shared",
+          "text": "Tie off the first rope.",
+          "teach": ["A good knot here."]
+        },
+        {
+          "id": "rope_b",
+          "type": "place",
+          "target": "rope_b",
+          "scope": "shared",
+          "text": "Tie off the second rope.",
+          "teach": ["And here. Same knot. Or a different one!"]
+        },
+        {
+          "id": "roof_ribbon",
+          "type": "place",
+          "target": "pavilion",
+          "scope": "shared",
+          "text": "Hang the ribbon over the door.",
+          "teach": ["You do the last bit. It should be you."],
+          "stage": "finished"
+        }
+      ]
+    },
+    {
+      "id": "bell",
+      "name": "A bell worth ringing",
+      "giver": "Tobin",
+      "opens": "The village bell",
+      "why": "A village needs one sound that means come home.",
+      "brief": [
+        {"speaker": "Tobin", "line": "Mayor wants a bell. Said the word 'bell' nine times. I counted."},
+        {"speaker": "Tobin", "line": "Three iron. You know where. Then we get this fire hotter than it's ever been."},
+        {"speaker": "Tobin", "line": "I've wanted to make one since I was half this size. You can keep that to yourself too."}
+      ],
+      "done": [
+        {"speaker": "Tobin", "line": "Your thumb's in there for good now. Under the rim. Nobody'll see it."},
+        {"speaker": "Tobin", "line": "You'll know. That's the point."}
+      ],
+      "job_card": {
+        "title": "Things with your name on",
+        "lines": [
+          "What you make carries your name: tools, blades, pies, and now a bell.",
+          "Better Smithing gives better quality and opens new weapon parts.",
+          "The grindstone is always here. A Keen edge before a hard fight is never wasted."
+        ],
+        "closing": "Make it well. Somebody's going to ask who did."
+      },
+      "steps": [
+        {
+          "id": "bell_ore",
+          "type": "gather",
+          "target": "outcrop",
+          "scope": "shared",
+          "text": "Mine three iron for the bell.",
+          "teach": ["Striped rock. You remember."],
+          "material": "iron",
+          "amount": 3
+        },
+        {
+          "id": "bell_air",
+          "type": "together",
+          "target": "forge",
+          "scope": "shared",
+          "text": "Work the bellows. Hotter than ever.",
+          "teach": ["Hold F. More. MORE. ...The cat's fine. He likes it."],
+          "seconds": 6,
+          "line": "That's it. That's the colour. Don't breathe on it.",
+          "voice": "Tobin"
+        },
+        {
+          "id": "thumbprint",
+          "type": "use",
+          "target": "forge",
+          "scope": "shared",
+          "text": "Press your thumb into the mould.",
+          "teach": ["Clay's still soft. Thumb, there. Everybody who worked on it signs it."],
+          "line": "Hold still. ...Good. That's you, on that, for as long as there's a village.",
+          "voice": "Tobin"
+        }
+      ]
+    },
+    {
+      "id": "oath",
+      "name": "Take your oath",
+      "giver": "Mayor Hale",
+      "opens": "Your specialty, your title and a first pet",
+      "last": true,
+      "why": "Everyone here is something to somebody. Tonight we say what you are.",
+      "brief": [
+        {
+          "speaker": "Mayor Hale",
+          "line": "Everybody hush! Ahem. I had a speech. Baxter's heard it. He cried. He's a dog, but he did."
+        },
+        {"speaker": "Mayor Hale", "line": "I'll just say this. You walked up a dark road, and you lit it."},
+        {"speaker": "Mayor Hale", "line": "So! What shall we call you? Take your time. This one's for good."}
+      ],
+      "done": [
+        {
+          "speaker": "Mayor Hale",
+          "line": "Then by the powers vested in me, by me, I name you! It's on the board! It's in the BOOK!"
+        },
+        {"speaker": "Bramble", "line": "Didn't think anyone else knew this road. Glad it was you."}
+      ],
+      "job_card": {
+        "title": "Your specialty",
+        "lines": [
+          "Your title goes on your name tag, and your specialty learns faster than anyone's.",
+          "You can still do every other job, and level it as high as you like.",
+          "Your new friend is happy just being near you."
+        ],
+        "closing": "Say it like you mean it. Then go and mean it."
+      },
+      "steps": [
+        {
+          "id": "take_oath",
+          "type": "choose",
+          "target": "naming",
+          "scope": "shared",
+          "text": "Choose your specialty.",
+          "options": [
+            {"id": "farmer", "label": "Farmer", "picture": "6d9b4a", "detail": "Bigger harvests. A goose."},
+            {"id": "builder", "label": "Builder", "picture": "b98146", "detail": "More from every tree. A beaver."},
+            {"id": "hunter", "label": "Hunter", "picture": "4f7a68", "detail": "Knows every track. A hawk."},
+            {"id": "miner", "label": "Miner", "picture": "7f8494", "detail": "Every rock's a maybe. A ferret."},
+            {"id": "smith", "label": "Smith", "picture": "c2562f", "detail": "Your name on steel. A fire salamander."},
+            {"id": "cook", "label": "Cook", "picture": "d99a3a", "detail": "Feeds everybody. A cat."},
+            {"id": "clothier", "label": "Clothier", "picture": "a35a8a", "detail": "Dresses the village. A lamb."}
+          ],
+          "confirm": "This is for good. You can still do every job, but this is what they'll call you."
+        }
+      ]
+    }
+  ]
+}

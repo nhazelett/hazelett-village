@@ -115,6 +115,96 @@ struct FLessonPaper : FPage
         Quad({X0,Y0-R},{X0+R,Y0},{X0,Y0+R},{X0-R,Y0},Dye(Colour));
         Tri({X0,Y0-R},{X0+R,Y0},{X0-R,Y0},Dye(0xffe7ab,.45f));
     }
+    // One simple picture for each thing that can be picked.
+    void Emblem(const FString& Id,double X,double Y,FLinearColor Hue)
+    {
+        const auto Wood=Dye(0x7a4a2b),Iron=Dye(0x707a80),Pale=Dye(0xfff0cd);
+        auto Bar=[&](double A,double B,double C,double D,double Wide,FLinearColor Colour)
+        {
+            const FVector2D Way=FVector2D(C-A,D-B).GetSafeNormal()*Wide*.5,Out(-Way.Y,Way.X);
+            Tri({X+A+Out.X,Y+B+Out.Y},{X+C+Out.X,Y+D+Out.Y},{X+C-Out.X,Y+D-Out.Y},Colour);
+            Tri({X+A+Out.X,Y+B+Out.Y},{X+C-Out.X,Y+D-Out.Y},{X+A-Out.X,Y+B-Out.Y},Colour);
+        };
+        Corner(X-47,Y-47,94,94,47,Hue.CopyWithNewOpacity(.24f));
+        if (Id==TEXT("farmer") || Id==TEXT("vegetable"))
+        {
+            for (int I=-1;I<=1;++I) Bar(0,-14,I*17,-41,8,Dye(0x5d8a3f));
+            Tri({X-17,Y-17},{X+17,Y-17},{X,Y+39},Dye(0xe08434));
+            Corner(X-17,Y-24,34,19,9,Dye(0xe08434));
+        }
+        else if (Id==TEXT("builder") || Id==TEXT("smith"))
+        {
+            if (Id==TEXT("smith"))
+            {
+                Corner(X-35,Y+5,70,16,5,Iron);
+                Tri({X-57,Y+7},{X-33,Y+6},{X-33,Y+18},Iron);
+                Box(X-11,Y+19,22,13,Iron);
+                Corner(X-25,Y+30,50,11,4,Iron);
+            }
+            const double L=Id==TEXT("smith")?-14:20;
+            Bar(-23,L+10,14,L-33,9,Wood);
+            Bar(-1,L-47,27,L-23,20,Id==TEXT("smith")?Hue:Iron);
+        }
+        else if (Id==TEXT("hunter"))
+        {
+            Bar(-30,33,31,-29,6,Wood);
+            Tri({X+42,Y-41},{X+17,Y-33},{X+35,Y-15},Iron);
+            Bar(-33,36,-39,16,7,Hue);
+            Bar(-33,36,-14,40,7,Hue);
+        }
+        else if (Id==TEXT("miner") || Id==TEXT("blade"))
+        {
+            Bar(-25,37,17,-24,9,Wood);
+            Bar(-20,-31,15,-29,12,Iron);
+            Bar(13,-31,39,5,12,Iron);
+        }
+        else if (Id==TEXT("cook") || Id==TEXT("pie"))
+        {
+            Tri({X-42,Y+7},{X+42,Y+7},{X+26,Y+31},Iron);
+            Tri({X-42,Y+7},{X+26,Y+31},{X-26,Y+31},Iron);
+            Corner(X-43,Y-15,86,23,11,Dye(0xd99a4b));
+            for (int I=-1;I<=1;++I) Bar(I*21-6,-11,I*21+6,3,5,Dye(0x9c4031));
+            for (int I=-1;I<=1;++I) Bar(I*15,-24,I*15+5,-39,4,Pale);
+        }
+        else if (Id==TEXT("clothier"))
+        {
+            Corner(X-28,Y-36,56,12,4,Wood);
+            Corner(X-28,Y+25,56,12,4,Wood);
+            Box(X-20,Y-24,40,49,Hue);
+            for (int I=0;I<4;++I) Box(X-20,Y-15+I*11,40,3,Pale);
+            Bar(20,14,43,-29,4,Iron);
+        }
+        else if (Id==TEXT("post"))
+            for (int I=0;I<4;++I) Corner(X-37+I*10,Y-37+I*10,74-I*20,74-I*20,37-I*10,I%2?Pale:Hue);
+        else if (Id==TEXT("matchstick"))
+        {
+            Bar(-23,38,9,-13,6,Dye(0xe3bb80));
+            Tri({X-4,Y-11},{X+27,Y-13},{X+17,Y-45},Dye(0xf28a34));
+            Tri({X+4,Y-12},{X+20,Y-13},{X+15,Y-31},Dye(0xffdf77));
+        }
+        else if (Id==TEXT("whistle"))
+        {
+            Bar(-38,14,34,-15,18,Pale);
+            for (int I=0;I<3;++I) Bar(-14+I*16,5-I*6,-9+I*16,3-I*6,6,Wood);
+            Bar(-35,15,-42,35,4,Hue);
+        }
+        else if (Id==TEXT("seed"))
+        {
+            Corner(X-20,Y-9,40,43,19,Dye(0x79553a));
+            Bar(-7,2,8,25,4,Dye(0xb58b5c));
+            Bar(0,-7,1,-28,5,Hue);
+            Tri({X+1,Y-27},{X+25,Y-39},{X+13,Y-19},Hue);
+            Tri({X+1,Y-23},{X-22,Y-33},{X-11,Y-14},Hue);
+        }
+        else if (Id==TEXT("candle"))
+        {
+            Corner(X-31,Y+27,62,11,5,Dye(0xc59543));
+            Box(X-12,Y-13,24,41,Pale);
+            Bar(0,-13,1,-21,3,Wood);
+            Tri({X-8,Y-19},{X+9,Y-19},{X+2,Y-44},Dye(0xf4c158));
+        }
+        else Gem(X,Y,25,0xae4c23);
+    }
     void Cottage(double X0,double Y0,const FHouseLook& Look)
     {
         auto Paint=[](const FString& Hex){return FLinearColor::FromSRGBColor(FColor::FromHex(Hex));};
@@ -251,19 +341,23 @@ bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)
     if (View.Picking)
     {
         const auto* Lot=FVillagePlan::Get().Lots.Find(Task.Place.Lot);
-        const float Width=View.Count*210+58;
-        FLessonPaper Page(*Canvas,(W-Width*S)*.5f,H*.5f-181*S,S);
-        Page.Leather(Width,362,77);
+        const FPickPage Grid(View.Count);
+        const float Width=Grid.Width(),Tall=Grid.Height();
+        const bool Flags=Task.Key==TEXT("pick_ribbon"),Sure=Camper.SureOf>0 && Camper.SureOf==Camper.DesignIndex+1;
+        FLessonPaper Page(*Canvas,(W-Width*S)*.5f,(H-Tall*S)*.5f,S);
+        Page.Leather(Width,Tall,77);
         Page.Sprig(37,49,1);
         Page.Sprig(Width-37,49,-1);
         for (int I=0;I<View.Count;++I)
         {
-            const double X0=34+I*210;
+            const auto Spot=Grid.At(I);
+            const double X0=Spot.X,Y0=Spot.Y-96;
             const bool Pick=Camper.DesignIndex==I;
-            Page.Corner(X0,96,200,204,9,Dye(Pick?0x762918:0xbe9152));
-            Page.Corner(X0+3,99,194,198,7,Dye(Pick?0xffdf81:0xe4be80));
-            Page.Corner(X0+6,102,188,192,5,Dye(Pick?0xffefc6:0xf5dba8));
-            if (Lot) Page.Cottage(X0+100,222,Lot->Looks[I]);
+            Page.Corner(X0,Y0+96,200,204,9,Dye(Pick?0x762918:0xbe9152));
+            Page.Corner(X0+3,Y0+99,194,198,7,Dye(Pick?0xffdf81:0xe4be80));
+            Page.Corner(X0+6,Y0+102,188,192,5,Dye(Pick?0xffefc6:0xf5dba8));
+            if (Lot) Page.Cottage(X0+100,Y0+222,Lot->Looks[I]);
+            else if (!Flags) Page.Emblem(Task.OptionIds[I],X0+100,Y0+165,FLinearColor::FromSRGBColor(FColor::FromHex(Task.Pictures[I])));
             else
             {
                 const auto Colour=FLinearColor::FromSRGBColor(FColor::FromHex(Task.Pictures[I]));
@@ -273,18 +367,27 @@ bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)
                 Page.Box(X0+62,128,76,4,Dye(0xffe0a8,.63f));
                 Page.Gem(X0+100,168,13,0xffedc2);
             }
-            if (Pick) Page.Gem(X0+100,105,9,0xae4c23);
+            if (Pick) Page.Gem(X0+100,Y0+105,9,0xae4c23);
         }
         Page.Paint();
-        const FString Title=Lot?TEXT("Choose a look for the ")+Lot->Name:FString(TEXT("Choose your bunting"));
+        FString Title=Flags?FString(TEXT("Choose your bunting")):Task.Text;
+        Title.RemoveFromEnd(TEXT("."));
         Page.Print(Title,108,45,Width-216,26,Milk,true,false,true);
         for (int I=0;I<View.Count;++I)
         {
+            const auto Spot=Grid.At(I);
+            const bool Notes=Task.Details.IsValidIndex(I) && !Task.Details[I].IsEmpty();
             const auto Parts=Page.Wrap(Task.Options[I],178,17,true);
+            const double Name=Spot.Y+(Notes?127:168);
             for (int J=0;J<Parts.Num();++J)
-                Page.Print(Parts[J],45+I*210,264+J*20-10*(Parts.Num()-1),178,17,Ink,true,false,true);
+                Page.Print(Parts[J],Spot.X+11,Name+J*20-10*(Parts.Num()-1),178,17,Ink,true,false,true);
+            if (!Notes) continue;
+            const auto Small=Page.Wrap(Task.Details[I],176,14);
+            for (int J=0;J<Small.Num();++J)
+                Page.Print(Small[J],Spot.X+12,Name+22+J*17,176,14,Wine,false,false,true);
         }
-        Page.Print(TEXT("Click a picture   or   use the arrow keys and press F"),28,324,Width-56,16,Wine,false,true,true);
+        Page.Print(Sure?Task.Confirm:FString(TEXT("Click a picture   or   use the arrow keys and press F")),
+            28,Tall-38,Width-56,Sure?18:16,Wine,Sure,!Sure,true);
         return true;
     }
     const auto& Card=Task.Card;

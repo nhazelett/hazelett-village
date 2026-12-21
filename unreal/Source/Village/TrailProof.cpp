@@ -275,6 +275,7 @@ void ACamper::TrailProof(float Dt)
                 if (!LessonKey(Key) && Key==EKeys::F) StoryDown();
             }
             if (Op==TEXT("letgo")) StoryUp();
+            if (Op==TEXT("cast")) CastPress();
             if (Op==TEXT("claim") && Words.Num()==3) ServerStory(Words[2],0,true);
             if (Op==TEXT("captions"))
                 UE_LOG(LogTemp,Display,TEXT("CAPTION_SAMPLE %d %d %d %u %d"),Slot,TrailCommand,

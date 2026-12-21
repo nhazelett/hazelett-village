@@ -4,7 +4,7 @@
   "fade_seconds": 4,
   "hint": "Follow the smell along Village Lane.",
   "entrance": "Oh, petal, I'm sorry. I thought that puddle was shallow.",
-  "night": "One tent, one cart, one forge floor and one roof. I am writing to a friend.",
+  "night": "The Mayor counts on his fingers: \"One tent, one cart, one forge floor and one roof! I am writing to a friend!\"",
   "bed": "blanket",
   "targets": {
     "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
@@ -21,22 +21,22 @@
       "name": "Out of the mud",
       "giver": "Mags",
       "opens": "A kitchen on wheels",
-      "why": "A cook's stuck in the mud on the road into the village.",
+      "why": "Whatever's cooking in that cart, it's stuck in the mud.",
       "brief": [
-        {"speaker": "Mags", "line": "Oh! Hello, loves. Sorry about the noise. And the cart. And the wheel."},
-        {"speaker": "Mags", "line": "If you could give her a shove, I'll cook you something wonderful.", "draft": true}
+        {"speaker": "Mags", "line": "Oh! Hello, love. Sorry about the noise. And the cart. And the wheel."},
+        {"speaker": "Mags", "line": "I smelled fresh vegetables two hills back and took the short way. It wasn't."},
+        {"speaker": "Mags", "line": "If you could give her a shove, I'll cook you something wonderful."}
       ],
-      "done": [{"speaker": "Mags", "line": "Easy, old girl. Sorry about the wheel. And the other wheel."}],
+      "done": [{"speaker": "Mags", "line": "There she goes! Sorry about the wheel. And the other wheel."}],
       "steps": [
         {
           "id": "push_cart",
           "type": "together",
           "target": "mud",
           "scope": "shared",
-          "text": "Help Mags push the cart out of the rut.",
+          "text": "Help Mags push her cart out of the mud.",
           "seconds": 7,
-          "teach": ["Hold F and give her a shove. She's heavy but she's willing."],
-          "draft": true
+          "teach": ["Hold F and give her a shove. She's heavy, but she's willing. The cart, I mean."]
         }
       ]
     },
@@ -45,19 +45,20 @@
       "name": "A proper stand",
       "giver": "Mags",
       "opens": "The first shop",
-      "why": "Mags wants to stay a while, if the village will have her.",
+      "why": "Mags would stay, if somebody gave her somewhere to stay.",
       "brief": [
         {"speaker": "Mags", "line": "I've never had a proper stand. Always on the move."},
+        {"speaker": "Mags", "line": "That nice old man with the banjo says he'll build it before I've finished saying no."},
         {"speaker": "Mags", "line": "Would you pick how it looks? I couldn't choose to save my life."}
       ],
-      "done": [{"speaker": "Mags", "line": "My own stand. Look at that."}],
+      "done": [{"speaker": "Mags", "line": "My own stand. Look at that. Don't look at me, look at the stand."}],
       "steps": [
         {
           "id": "stall_3",
           "type": "choose",
           "target": "stall",
           "scope": "shared",
-          "text": "Pick a design for the village.",
+          "text": "Pick a look for Mags' stand.",
           "options": [
             {"id": "bluebell", "label": "Bluebell Market", "picture": "gable"},
             {"id": "berry", "label": "Berry Fair", "picture": "double"},
@@ -72,13 +73,13 @@
       "name": "Into the pot",
       "giver": "Mags",
       "opens": "Cooking and the recipe book",
-      "why": "A little from your bag can feed the whole village.",
+      "why": "Hazel's Prize fed everybody's eyes. Now let's feed the rest of them.",
       "brief": [
+        {"speaker": "Mags", "line": "When did anybody here last sit down to a hot meal? ...That's what I thought."},
         {"speaker": "Mags", "line": "A stew's only as good as what goes in."},
         {
           "speaker": "Mags",
-          "line": "Bring me one thing. Something you grew, something you caught, something you picked. There's room for yours, love. Right in the middle.",
-          "draft": true
+          "line": "Bring me one thing. Something you grew, caught or picked. There's room for yours, love. Right in the middle."
         }
       ],
       "done": [{"speaker": "Mags", "line": "Oh, hush. It's only soup. Have another bowl."}],
@@ -88,18 +89,17 @@
           "type": "use",
           "target": "pot",
           "scope": "each",
-          "text": "Choose one ingredient for the stew.",
-          "teach": ["Pick it from your bag, then F to add it."],
-          "line": "Every mix has a name. New ones go in the book with your name on."
+          "text": "Put one thing from your bag in the stew.",
+          "teach": ["Pick it from your bag, then tap F. No wrong answers, love. I've tasted most of them."],
+          "line": "Every mix gets a name. New ones go in the book, with yours beside it."
         },
         {
           "id": "taste_stew",
           "type": "do",
           "target": "pot",
           "scope": "each",
-          "text": "Take your first bowl at the big pot.",
-          "teach": ["Take a bowl from the pot. Watch your stamina when you eat."],
-          "draft": true
+          "text": "Eat your first bowl.",
+          "teach": ["Tap F and get it down you while it's hot. Watch your stamina."]
         }
       ]
     },
@@ -108,10 +108,13 @@
       "name": "Good food, strong hands",
       "giver": "Mags",
       "opens": "Recipe discovery",
-      "why": "Food makes you stronger, and a little stronger for good the first time you try a dish.",
+      "why": "You're off into that wood again sooner or later. Not on an empty stomach.",
       "brief": [
         {"speaker": "Mags", "line": "Feel that? That's Well Fed. Your stamina comes back quicker for a while."},
-        {"speaker": "Mags", "line": "And the first time you taste a new dish, it stays with you. A little more stamina, for good."},
+        {
+          "speaker": "Mags",
+          "line": "And the first time you taste a new dish, it stays with you. A little more stamina, for good."
+        },
         {
           "speaker": "Mags",
           "line": "So let's try some new ones. Cook me two things nobody's made yet. One, two or three ingredients, your choice."
@@ -125,9 +128,9 @@
           "target": "pot",
           "scope": "shared",
           "amount": 2,
-          "text": "Cook two new dishes with different ingredients.",
-          "teach": ["Mix things up. Even a mistake becomes Mystery Stew, and somebody likes Mystery Stew."],
-          "line": "Everything the village has discovered, and who found it."
+          "text": "Cook two dishes nobody has made yet.",
+          "teach": ["Mix things up. The worst you'll get is Mystery Stew, and somebody always likes Mystery Stew."],
+          "line": "In the book it goes. Look, there's your name."
         }
       ]
     },
@@ -137,24 +140,21 @@
       "giver": "Mags",
       "opens": "A shelf in Mags' shop",
       "last": true,
-      "why": "Mags' shelf needs pies, and the village wants to buy them.",
+      "why": "A shop with an empty shelf is just a wall.",
       "brief": [
-        {"speaker": "Mags", "line": "Last thing. A stand needs something on the shelf."},
-        {
-          "speaker": "Mags",
-          "line": "Pick berries from the meadow. Red, blue or gold. Taste them, then bake your own pie. Your name goes on it."
-        }
+        {"speaker": "Mags", "line": "Last thing. My stand needs something on the shelf, and I want the first one to be yours."},
+        {"speaker": "Mags", "line": "Pick berries from the meadow. Red, blue or gold. Taste them, then bake me a pie."}
       ],
       "done": [{"speaker": "Mags", "line": "There. Your name on the shelf. Big enough to read from the road."}],
       "job_card": {
         "title": "Cooking",
         "lines": [
-          "Cook with one, two or three ingredients. Every new mix is a discovery, recorded with your name.",
-          "Meals make you Well Fed, which means faster stamina and better trips into the wood. A first taste of each dish gives stamina for good.",
-          "Pies and dishes on Mags' shelf sell to villagers, with your name on them.",
-          "Ingredients come from every job: farms, the wood, the meadow, and later the river and the mine."
+          "Cook with one, two or three ingredients. Every new mix is a discovery with your name on it.",
+          "Meals make you Well Fed: stamina comes back faster. The first taste of each dish adds a little for good.",
+          "Pies and dishes on Mags' shelf sell to villagers.",
+          "Every job has something for the pot: the farm, the wood, the meadow, and later the river."
         ],
-        "closing": "Find good things out in the world, and bring your recipes to life."
+        "closing": "Nobody goes home hungry. Nobody."
       },
       "steps": [
         {
@@ -163,18 +163,16 @@
           "target": "meadow",
           "scope": "each",
           "text": "Pick red, blue or golden berries.",
-          "teach": ["Different berries, different pie."],
-          "line": "Give them a taste. That's how you know which pie.",
-          "draft": true
+          "teach": ["Different berries, different pie. Pick with F."],
+          "line": "Taste one. Go on. That's how you know which pie it wants to be."
         },
         {
           "id": "bake_pie",
           "type": "make",
           "target": "stove",
           "scope": "each",
-          "text": "Bake your pie at the brick oven.",
-          "teach": ["Take your berries to the brick oven. Stay close while the crust turns gold."],
-          "draft": true
+          "text": "Bake your pie in the brick oven.",
+          "teach": ["In the oven with F, and stay close. The smell is half of it."]
         }
       ]
     }

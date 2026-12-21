@@ -1,5 +1,6 @@
 #include "VillageSkills.h"
 #include "Camp.h"
+#include "Spells.h"
 #include "TrailRules.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
@@ -87,8 +88,56 @@ bool FSkillBook::Load()
     return true;
 }
 
+namespace
+{
+struct FOath { const TCHAR *Id, *Trade, *Title; };
+constexpr FOath Oaths[]={
+    {TEXT("farmer"),TEXT("farming"),TEXT("Farmer")},
+    {TEXT("builder"),TEXT("building"),TEXT("Builder")},
+    {TEXT("hunter"),TEXT("hunting"),TEXT("Hunter")},
+    {TEXT("miner"),TEXT("mining"),TEXT("Miner")},
+    {TEXT("smith"),TEXT("smithing"),TEXT("Smith")},
+    {TEXT("cook"),TEXT("cooking"),TEXT("Cook")},
+    {TEXT("clothier"),TEXT("tailoring"),TEXT("Clothier")},
+};
+}
+
+const TCHAR* FVillageSkills::TradeOf(const FString& Oath)
+{
+    for (const auto& Row:Oaths) if (Oath==Row.Id) return Row.Trade;
+    return nullptr;
+}
+
+const TCHAR* FVillageSkills::Title() const
+{
+    for (const auto& Row:Oaths) if (Specialty==Row.Trade) return Row.Title;
+    return TEXT("");
+}
+
+// Vitals load before the rest of the row, so the limit is read on its own.
+int32 FVillageSkills::HeartIn(const TSharedPtr<FJsonObject>& Player)
+{
+    double N=0;
+    if (!Player || !Player->TryGetNumberField(TEXT("bonus_health"),N)) return 0;
+    return N>=0 && N<=100 && N==FMath::FloorToDouble(N)?int32(N):0;
+}
+
 bool FVillageSkills::Restore(const TSharedPtr<FJsonObject>& Player)
 {
+    Heart=HeartIn(Player);
+    Hazels=0;
+    KeenUntil=0;
+    School.Reset();
+    if (Player && Player->HasField(TEXT("bonus_health")) &&
+        (!Player->HasTypedField<EJson::Number>(TEXT("bonus_health")) ||
+         Player->GetNumberField(TEXT("bonus_health"))!=Heart)) return false;
+    if (Player && Player->HasField(TEXT("hazels")) &&
+        (!Player->TryGetNumberField(TEXT("hazels"),Hazels) || Hazels<0)) return false;
+    if (Player && Player->HasField(TEXT("keen_until")) &&
+        (!Player->TryGetNumberField(TEXT("keen_until"),KeenUntil) || !(KeenUntil>=0 && KeenUntil<1.e12))) return false;
+    if (Player && Player->HasField(TEXT("school")) &&
+        (!Player->TryGetStringField(TEXT("school"),School) ||
+         (!School.IsEmpty() && !Spells::Find(School)))) return false;
     const TSharedPtr<FJsonObject>* Map=nullptr;
     if (Player && Player->HasField(TEXT("skills")) && !Player->TryGetObjectField(TEXT("skills"),Map)) return false;
     Specialty.Reset();
@@ -144,6 +193,10 @@ void FVillageSkills::Write(const TSharedPtr<FJsonObject>& Player) const
     }
     Player->SetObjectField(TEXT("skills"),Map);
     Player->SetStringField(TEXT("specialty"),Specialty);
+    Player->SetNumberField(TEXT("bonus_health"),Heart);
+    Player->SetNumberField(TEXT("hazels"),Hazels);
+    Player->SetNumberField(TEXT("keen_until"),KeenUntil);
+    Player->SetStringField(TEXT("school"),School);
     TArray<TSharedPtr<FJsonValue>> Queue;
     for (const auto& Item:Pending) Queue.Add(MakeShared<FJsonValueString>(Item));
     Player->SetArrayField(TEXT("pending_unlocks"),Queue);

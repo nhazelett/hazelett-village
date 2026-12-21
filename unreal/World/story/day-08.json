@@ -1,0 +1,182 @@
+{
+  "format": 1,
+  "day": 8,
+  "fade_seconds": 4,
+  "hint": "Wren is down off the roof, and she's looking at the wood.",
+  "entrance": "The Old Stump",
+  "night": "No speech tonight. All five of them play, and Wren has a seat by the fire. Somewhere behind the wagon, the Mayor is practising on Baxter.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "claws_a": {"area": "whisperwood", "at_cm": [-2300, -880, 0], "radius_cm": 310},
+    "claws_b": {"area": "whisperwood", "at_cm": [-1250, -700, 0], "radius_cm": 310},
+    "claws_c": {"area": "whisperwood", "at_cm": [-420, 40, 0], "radius_cm": 310},
+    "scout": {"at_cm": [-201, 1008, 0], "radius_cm": 295},
+    "pot": {"at_cm": [-7535, -830, 0], "radius_cm": 230},
+    "forge": {"at_cm": [-6970, -1075, 0], "radius_cm": 284},
+    "seeds": {"at_cm": [-6960, 1110, 0], "radius_cm": 260},
+    "old_stump": {"area": "whisperwood", "at_cm": [370, 960, 0], "radius_cm": 620},
+    "band": {"at_cm": [-8480, 193, 0], "radius_cm": 439}
+  },
+  "lots": [{"id": "mags_home", "stage": "finished"}, {"id": "tobin_home", "stage": "roofed"}, {"id": "wren_home", "stage": "framed"}],
+  "missions": [
+    {
+      "id": "big_tracks",
+      "name": "Something big",
+      "giver": "Wren",
+      "opens": "Boss tracks",
+      "why": "Whatever's in there made the Thornlings run toward us.",
+      "brief": [
+        {"speaker": "Wren", "line": "I haven't slept. Pip hasn't slept. Something was walking in there all night."},
+        {"speaker": "Wren", "line": "The Thornlings on the road weren't hunting. They were leaving."},
+        {"speaker": "Wren", "line": "There are marks on the trees, three sets, past the glade. Find them. Look, don't fight."}
+      ],
+      "done": [
+        {"speaker": "Wren", "line": "You saw how high the last one was."},
+        {"speaker": "Wren", "line": "That's the Old Stump. I've walked around it for years. I'm done walking around it."}
+      ],
+      "steps": [
+        {
+          "id": "claws_a",
+          "type": "use",
+          "target": "claws_a",
+          "scope": "shared",
+          "text": "Find the first claw marks in the Whisperwood.",
+          "teach": ["Past the glade, keep to the trail. Look at the bark."],
+          "line": "Knee high. Could be anything.",
+          "voice": "Wren"
+        },
+        {
+          "id": "claws_b",
+          "type": "use",
+          "target": "claws_b",
+          "scope": "shared",
+          "text": "Find the next marks, deeper in.",
+          "teach": ["Follow the trail. If it goes quiet, so do you."],
+          "line": "Shoulder high now. It isn't anything.",
+          "voice": "Wren"
+        },
+        {
+          "id": "claws_c",
+          "type": "use",
+          "target": "claws_c",
+          "scope": "shared",
+          "text": "Find the last marks.",
+          "teach": ["One more. Look up."],
+          "line": "That's over your head. Come back. Now, please.",
+          "voice": "Wren"
+        },
+        {
+          "id": "claws_report",
+          "type": "go",
+          "target": "scout",
+          "scope": "shared",
+          "text": "Go back out and tell Wren.",
+          "teach": ["The lamp's behind you. Walk, don't run."]
+        }
+      ]
+    },
+    {
+      "id": "village_way",
+      "name": "The village way",
+      "giver": "Wren",
+      "opens": "Keen blades",
+      "why": "Nobody beats that thing alone. You've got a village.",
+      "brief": [
+        {"speaker": "Wren", "line": "You could go straight back in. People do. That's why it's still there."},
+        {
+          "speaker": "Wren",
+          "line": "We do this the village way. Eat something from Mags. Get Tobin to put an edge on that sword."
+        },
+        {"speaker": "Wren", "line": "And Hazel wants to see you. She wouldn't say why. She had a turnip."}
+      ],
+      "done": [
+        {"speaker": "Wren", "line": "Fed. Sharp. And a turnip."},
+        {"speaker": "Wren", "line": "What does the turnip do? ...Nothing. She knows. Take it anyway."}
+      ],
+      "steps": [
+        {
+          "id": "eat_well",
+          "type": "use",
+          "target": "pot",
+          "scope": "shared",
+          "text": "Eat a good meal at Mags' pot.",
+          "teach": ["Tell her where you're going. You'll get seconds."],
+          "line": "All of it, love. And you bring that bowl back yourself. That's the rule.",
+          "voice": "Mags"
+        },
+        {
+          "id": "sharpen",
+          "type": "together",
+          "target": "forge",
+          "scope": "shared",
+          "text": "Sharpen your sword at Tobin's grindstone.",
+          "teach": ["He'll turn the wheel. You hold the blade. Keep F down."],
+          "seconds": 5,
+          "line": "There. That'll cut an argument in half. Come back with it.",
+          "voice": "Tobin"
+        },
+        {
+          "id": "lucky_turnip",
+          "type": "use",
+          "target": "seeds",
+          "scope": "shared",
+          "text": "See what Hazel wants.",
+          "teach": ["She's at the seed table. Act natural."],
+          "line": "It's a turnip. For luck. It doesn't do anything. Don't look at me like that.",
+          "voice": "Hazel"
+        }
+      ]
+    },
+    {
+      "id": "old_stump",
+      "name": "The Old Stump",
+      "giver": "Wren",
+      "opens": "+5 health for good",
+      "last": true,
+      "why": "Everyone at that fire is counting on the road being safe.",
+      "brief": [
+        {"speaker": "Wren", "line": "It's in the second clearing, asleep, pretending to be a stump. It's good at it."},
+        {
+          "speaker": "Wren",
+          "line": "When it glows gold, block. When it glows red, roll. It's slow, so it hits like it means it."
+        },
+        {"speaker": "Wren", "line": "If you go down, get up and try again. It'll wait. So will I."}
+      ],
+      "done": [
+        {"speaker": "Wren", "line": "...You did it. I had a whole thing ready for if you didn't."},
+        {"speaker": "Tobin", "line": "Give me the sword. There. 'Felled Old Stump, Whisperwood.' First line. Leave room."},
+        {"speaker": "Wren", "line": "Go on ahead to the fire. I'll come down tonight. Don't make it a thing."}
+      ],
+      "job_card": {
+        "title": "Getting ready",
+        "lines": [
+          "Eat before you go in: Well Fed brings stamina back faster. A Keen edge from the grindstone hits harder for a while.",
+          "Gold means block. Red means roll.",
+          "The first time you beat a boss, you gain 5 health for good, and your sword gets a line etched on it.",
+          "The Old Stump grows back. Most things in there do."
+        ],
+        "closing": "You walked in with a sword. You walked in with a village."
+      },
+      "steps": [
+        {
+          "id": "fell_stump",
+          "type": "defeat",
+          "target": "old_stump",
+          "scope": "shared",
+          "text": "Beat the Old Stump in the second clearing.",
+          "teach": ["Watch the colour. Gold, block it. Red, roll. Then hit it."],
+          "amount": 1
+        },
+        {
+          "id": "walk_home",
+          "type": "go",
+          "target": "band",
+          "scope": "shared",
+          "text": "Walk home. They kept the lamps lit.",
+          "teach": ["Listen. They've started without us."]
+        }
+      ]
+    }
+  ]
+}

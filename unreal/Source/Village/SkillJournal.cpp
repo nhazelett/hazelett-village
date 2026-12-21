@@ -85,6 +85,9 @@ void ACampHUD::DrawSkills(const ACamper& Camper)
     if (const auto* Stage=GetWorld()->GetGameState<ACampState>(); Stage && Stage->Story.Window(Camper.Slot,1).Count)
         Label(TEXT("L    Read your lesson cards"),415,23,1.15f,Gold,270);
     Label(FString::Printf(TEXT("Total level  %lld"),Camper.Skills.Total()),731,23,1.3f,Gold,155);
+    FString Known=Camper.Skills.Title();
+    if (Camper.Skills.Hazels) Known+=FString::Printf(TEXT("%s%d Hazels"),Known.IsEmpty()?TEXT(""):TEXT("     /     "),Camper.Skills.Hazels);
+    if (!Known.IsEmpty()) Label(Known,731,44,1.f,Ivory,155);
     Box(26,57,850,1,Gold*.45f);
     Box(451,76,1,409,Green*.18f);
     for (int32 I=0;I<Book.Skills.Num();++I)

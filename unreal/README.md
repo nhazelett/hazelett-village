@@ -29,7 +29,9 @@ The road past Wren opens when visits unlock. Follow the gold signposts back to c
 
 On level ground away from paths, water and structures, press Z to choose a garden bed size, then F to place it. Gather berries for a chance at seeds. Choose seeds with T and use E to plant, water and harvest. U moves a bed and Y packs an empty one. Packing an empty bed makes the spot available for regrowth.
 
-Six story days are currently playable. The Development build has two optional previews that use their own saves under Saved/Tests. **Try-Valley.cmd** opens a solo preview. **Try-Visits.cmd** opens two local windows. The preview accepts the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
+All eleven tutorial days are written and wired up. Days 7 to 11 use stand-in shapes for Ezgi, the Balloonist, Ambrose, the tortoise, the balloon, the Old Stump and the companions. In a Development package, run `python -B Tools/test_days.py` for days 7 to 11 (add `--first 9` to start later or `--render 1` for screenshots) and `python -B Tools/test_solo.py` for the whole tutorial on one save. The numbers for the first spells are in `Source/Village/Spells.cpp` and those for the Old Stump in `Source/Village/BladeRules.h`.
+
+The Development build has two optional previews that use their own saves under Saved/Tests. **Try-Valley.cmd** opens a solo preview. **Try-Visits.cmd** opens two local windows. The preview accepts the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
 
 ## Playtest notes
 

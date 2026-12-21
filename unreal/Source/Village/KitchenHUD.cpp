@@ -114,6 +114,13 @@ void ACampHUD::DrawKitchen(const ACampState& State,const ACamper& Camper)
         DrawRect(Ink,16,Y,228*Z,27*Z);
         DrawText(Fed,Honey,16+10*Z,Y+5*Z,GEngine->GetSmallFont(),Z);
     }
+    const int32 Edge=FMath::CeilToInt(Camper.Skills.KeenUntil-K.Time);
+    if (Edge>0)
+    {
+        const float Y=H-(Camper.bInWood?119:76)*Z-(Left>0?31*Z:0);
+        DrawRect(Ink,16,Y,228*Z,27*Z);
+        DrawText(FString::Printf(TEXT("Keen edge   %d:%02d"),Edge/60,Edge%60),Mint,16+10*Z,Y+5*Z,GEngine->GetSmallFont(),Z);
+    }
     if (Camper.bInWood || !S.Done(TEXT("stall_3"))) return;
     const auto& Lot=FVillagePlan::Get().Lots[TEXT("kitchen")];
     const auto& R=FKitchenRules::Get();

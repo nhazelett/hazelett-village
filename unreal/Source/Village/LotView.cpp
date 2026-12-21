@@ -125,8 +125,9 @@ void FLotScene::Refresh(ACampState& State)
 void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff)
 {
     auto Plot=Lot.Plot();
-    const bool Market=Lot.Id==TEXT("kitchen");
-    if (Market && !State.Story.Done(TEXT("push_cart"))) return;
+    // Four posts and a roof, open on every side.
+    const bool Market=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion");
+    if (Lot.Id==TEXT("kitchen") && !State.Story.Done(TEXT("push_cart"))) return;
     if (Lot.Id==TEXT("band_house")) Plot.Facing+=State.Story.Town.Porch*FVillagePlan::Get().Porch;
     const double Tilt=Lot.Id==TEXT("cottage")?State.Story.Town.Crooked*.001*FVillagePlan::Get().Lean:0.;
     const double D=Plot.Depth*.5,W=Plot.Width*.5;

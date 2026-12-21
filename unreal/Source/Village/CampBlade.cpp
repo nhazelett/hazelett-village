@@ -678,7 +678,7 @@ void ACamper::Recover(ACampMode& Host,ACamper* Helper)
         bCrossing=true;
         ClientTrailStart(false);
         bInWood=false;
-        Blade=FBladeState();
+        FreshBlade();
         GetController()->SetControlRotation(FRotator(-9,Yaw,0));
         ClientTrailEnd(false,GetActorLocation(),float(Yaw));
         GetWorldTimerManager().SetTimer(TrailTimer,FTimerDelegate::CreateWeakLambda(this,[this](){

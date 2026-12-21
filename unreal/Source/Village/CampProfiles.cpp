@@ -167,7 +167,8 @@ bool FSave::Read(const FString& Path)
         FVillageSkills Skills;
         if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
-            !Pose(*Row,P,Yaw,Wood,Store.Layout.bOpen) || !FBladeState().Restore(*Row,Wood,Story.Kitchen.For(Slot).MaxStamina()) || !Skills.Restore(*Row)) return false;
+            !Pose(*Row,P,Yaw,Wood,Store.Layout.bOpen) || !FBladeState().Restore(*Row,Wood,Story.Kitchen.For(Slot).MaxStamina(),
+                BladeRules::Health+FVillageSkills::HeartIn(*Row)) || !Skills.Restore(*Row)) return false;
         // Upgrade sleeping seats too, preserving unknown fields on the player.
         Skills.Write(*Row);
     }

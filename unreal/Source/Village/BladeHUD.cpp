@@ -48,7 +48,7 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
     DrawRect(Ink,16,H-78*S,224*S,60*S);
     DrawText(TEXT("Health"),Cream,27,H-70*S,Font,S);
     DrawText(TEXT("Stamina"),Cream,27,H-46*S,Font,S);
-    Bar(16+78*S,H-64*S,133*S,7*S,float(Blade.Life)/Health,Hurt?Cream:FLinearColor(.93f,.25f,.14f));
+    Bar(16+78*S,H-64*S,133*S,7*S,float(Blade.Life)/(Health+Local.Skills.Heart),Hurt?Cream:FLinearColor(.93f,.25f,.14f));
     Bar(16+78*S,H-40*S,133*S,6*S,Blade.Energy/State.Story.Kitchen.For(Local.Slot).MaxStamina(),Now-Blade.Denied<.38?Gold:Green);
 
     for (int I=0;I<State.Pack.Num();++I)
@@ -65,7 +65,8 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         const auto Color=TellNow?(T.Spin?Red:Gold):Cream;
         if (Selected || Now-T.Hurt<3.8 || TellNow || Distance<600)
         {
-            Bar(P.X-37*S,P.Y,74*S,4*S,float(T.Life)/ThornHealth,Color);
+            const float Span=T.Boss?93.f:37.f;
+            Bar(P.X-Span*S,P.Y,2*Span*S,(T.Boss?7:4)*S,float(T.Life)/T.MaxLife(),Color);
             if (Selected)
             {
                 const FVector2D D(P.X,P.Y+18*S);
@@ -106,7 +107,7 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         }
         else if (T.Phase==Stunned) Label(TEXT("Staggered"),P.X,P.Y-17*S,Green);
         else if (Selected || (Distance<1570 && T.Phase==Nest))
-            Label(TEXT("Thornling"),P.X,P.Y-17*S,Cream);
+            Label(T.Boss?TEXT("The Old Stump"):TEXT("Thornling"),P.X,P.Y-17*S,Cream);
     }
     const float X=.5f*W,Y=H-126*S;
     if (Blade.Down())

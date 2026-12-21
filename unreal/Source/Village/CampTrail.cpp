@@ -75,7 +75,7 @@ void ACamper::CrossTrail()
                 { Free=false; break; }
         if (!Free || !TeleportTo(Point,Facing)) continue;
         bInWood=Dest;
-        if (!Dest) Blade=FBladeState();
+        if (!Dest) FreshBlade();
         GetController()->SetControlRotation(FRotator(-9,Facing.Yaw,0));
         ForceNetUpdate();
         Host->RecordAction(this,Dest?TEXT("area_entered"):TEXT("area_left"));

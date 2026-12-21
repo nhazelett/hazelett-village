@@ -62,6 +62,16 @@ struct FVillageSkills
     // The family board records work in this village only.
     int64 LocalTrees=0, LocalRocks=0;
     double WoodCarry=0, StoneCarry=0;
+    // Earned once each and carried between villages. Heart is lasting health
+    // from first boss kills. School is the object picked from Ambrose's bench.
+    UPROPERTY() int32 Heart=0;
+    UPROPERTY() int32 Hazels=0;
+    UPROPERTY() FString School;
+    // Measured on the kitchen's play clock, like a meal.
+    UPROPERTY() double KeenUntil=0;
+    static int32 HeartIn(const TSharedPtr<FJsonObject>& Player);
+    static const TCHAR* TradeOf(const FString& Oath);
+    const TCHAR* Title() const;
     FString Gate(const FString& Key) const;
     int32 Yield(bool Tree,int32 Base);
     FString Waiting(const FVector& Here,const struct FFamilyStory& Story) const;
