@@ -426,7 +426,8 @@ void ACampHUD::ReportProof(const FString& Op)
     if (Op==TEXT("open")) Key(EKeys::F8);
     if (Op==TEXT("repeat")) Key(EKeys::F8,false,true);
     if (Op==TEXT("escape")) Key(EKeys::Escape);
-    if (Op==TEXT("name")) Key(EKeys::N);
+    if (Op==TEXT("name"))
+        if (auto* Player=PlayerOwner?Cast<ACamper>(PlayerOwner->GetPawn()):nullptr) Player->NameSword();
     if (Op==TEXT("space")) Key(EKeys::SpaceBar);
     if (Op==TEXT("enter")) Key(EKeys::Enter);
     if (Op==TEXT("startwalk")) Slate.ProcessKeyDownEvent(FKeyEvent(EKeys::W,{},0,false,0,0));

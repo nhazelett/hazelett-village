@@ -66,7 +66,6 @@ struct FVillagePlan
     FVector Mayor=FVector::ZeroVector, Bench=FVector::ZeroVector, Wagon=FVector::ZeroVector;
     FVector Board=FVector::ZeroVector;
     TArray<TPair<FString,float>> Lamps;
-    FString Letter;
 private:
     bool Load();
 };

@@ -27,6 +27,39 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
         DrawText(Text,Tint,X-L*.5f,Down,GEngine->GetSmallFont(),S*Size);
     };
     FString Caption;
+    const auto* Prey=A.Prey.IsEmpty()?nullptr:H.Animals.FindByPredicate([&](const auto& Animal){ return Animal.Id==A.Prey; });
+    if (Prey && !A.Drawn)
+    {
+        // Four corners round the animal, so it is clear which one you have.
+        const auto& Kind=Prey->Kind();
+        FVector2D Mid,Up;
+        const FVector Body=Prey->At(Now)+FVector(0,0,Kind.Height*.5);
+        if (PlayerOwner->ProjectWorldLocationToScreen(Body,Mid) &&
+            PlayerOwner->ProjectWorldLocationToScreen(Body+FVector(0,0,Kind.Height*.8),Up))
+        {
+            const float Half=FMath::Clamp(float((Up-Mid).Size()),17*S,130*S),Arm=Half*.42f;
+            for (int32 I:{-1,1}) for (int32 J:{-1,1})
+            {
+                const float X=Mid.X+I*Half,Z=Mid.Y+J*Half;
+                DrawLine(X,Z,X-I*Arm,Z,Ink,5*S);
+                DrawLine(X,Z,X,Z-J*Arm,Ink,5*S);
+                DrawLine(X,Z,X-I*Arm,Z,Gold,2.4f*S);
+                DrawLine(X,Z,X,Z-J*Arm,Gold,2.4f*S);
+            }
+        }
+        const FString Name=Kind.Name.ToLower();
+        const double Reach=FStoryBook::Get().Task(TEXT("watch_hare"))->Place.Radius;
+        if (Prey->Studied&CampRules::Roster::Bit(Camper.Slot))
+            Label(TEXT("You know the ")+Name+TEXT("    /    Tab   Let go"),W*.5f,Y-162*S,Mint);
+        else if (A.Subject.IsEmpty())
+            Label(Prey->Away?FString(TEXT("You startled it. Wait for it to settle.")):
+                FVector::Dist2D(Prey->At(Now),P)>Reach?TEXT("Walk closer to the ")+Name:
+                FString(TEXT("Hold still a moment")),W*.5f,Y-162*S,Cream);
+    }
+    else if (!A.Drawn && !Camper.UsingPost() && !(Camper.bInWood && Camper.Blade.Focus))
+        if (const auto* Seen=H.Ahead(P,float(Camper.GetControlRotation().Yaw),Camper.bInWood,Story);
+            Seen && !(Seen->Studied&CampRules::Roster::Bit(Camper.Slot)))
+            Label(TEXT("Tab    Lock on to the ")+Seen->Kind().Name.ToLower(),W*.5f,Y-162*S,Mint);
     if (!A.Subject.IsEmpty())
     {
         const auto* K=R.Kind(A.Subject==TEXT("lesson")?TEXT("hare"):A.Subject);
@@ -46,8 +79,8 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
                 DrawLine(X+X1*4*S,Mid+Z*4*S,X+X1*12*S,Mid+Z*12*S,J?Tint:Ink,(J?2:4)*S);
         }
         DrawRect(Tint,X-1,Mid-1,3,3);
-        Caption=A.Contest==2?TEXT("Aim at the moving bullseye    /    Click to shoot"):TEXT("Click   Shoot      Q   Put away      J   Field journal");
-        if (A.Contest==2)
+        Caption=A.Contest?TEXT("Aim at the moving bullseye    /    Click to shoot"):TEXT("Click   Shoot      Q   Put away      J   Field journal");
+        if (A.Contest)
         {
             FVector Bull;
             float Lift=0;
@@ -91,17 +124,16 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
         else if (NeedRoll) Label(TEXT("Strike, then tap Shift on the gold cue"),W*.5f,Y-162*S,Mint);
         else if (NeedBlock) Label(TEXT("Strike, then hold right mouse"),W*.5f,Y-162*S,Mint);
         else if (!A.Contest && A.Block && A.Roll && A.Hits==R.Hits)
-            Label(TEXT("Practice free    /    C at the forge for a challenge"),W*.5f,Y-162*S,Mint);
+            Label(TEXT("Practice as long as you like"),W*.5f,Y-162*S,Mint);
         else Label(TEXT("Strike the post"),W*.5f,Y-162*S,Mint);
     }
     else if (!Camper.bInWood)
     {
-        if (A.Contest==1) Caption=TEXT("Walk over to the post beside the forge.");
-        else if (A.Bow && FStoryBook::Get().Task(TEXT("take_bow"))->Place.Near(P)) Caption=TEXT("C    Try Wren's Mark      /      Q    Bow");
-        else if (A.Block && A.Roll && A.Hits==R.Hits && FStoryBook::Get().Task(TEXT("tool_heads"))->Place.Near(P))
-            Caption=TEXT("C    Try Tobin's challenge");
+        if (A.Bow && FStoryBook::Get().Task(TEXT("take_bow"))->Place.Near(P)) Caption=TEXT("C    Try Wren's Mark      /      Q    Bow");
+        else if (Story.Done(TEXT("spin_post")) && FStoryBook::Get().Task(TEXT("tool_heads"))->Place.Near(P))
+            Caption=TEXT("C    Rename your sword");
         else if (A.Bow && !Camper.AtMarker() && !Story.Campaign())
-            Caption=TEXT("Q   Bow      N   Sword name      J   Field journal");
+            Caption=TEXT("Q   Bow      J   Field journal");
     }
     if (!Caption.IsEmpty()) Label(Caption,W*.5f,Y-101*S,Mint,1.04f);
 }
@@ -145,7 +177,7 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
             Text(Entry.Finder.IsEmpty()?TEXT("-"):Entry.Finder,185,Down,145,Mint);
             Text(K.Shots?FString::FromInt(Entry.Taken):TEXT("Friend"),350,Down,82,Gold);
             const FString Notes=Entry.Taken>=R.Reveal?K.Place+TEXT("    /    ")+K.Meat+TEXT(", ")+K.Plain+TEXT(", ")+K.Special:
-                Known?K.Place:TEXT("Walk close and watch");
+                Known?K.Place:TEXT("Lock on and watch it");
             Text(Notes,446,Down,426,Cream);
         }
         Text(FString::Printf(TEXT("Take %d of a species to see its full list. Friends are always safe."),R.Reveal),28,474,812,Mint);
@@ -153,15 +185,10 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
     else
     {
         Text(A.Owner+TEXT("    /    ")+(A.Sword.IsEmpty()?TEXT("Iron sword"):A.Sword),28,73,429,Mint,1.28f);
-        Text(TEXT("N   Change the name after closing the journal"),475,73,381,Cream);
-        for (int I=0;I<2;++I)
-        {
-            const auto& Trial=R.Trial[I];
-            const auto& Best=I?A.Mark:A.Post;
-            Text(Trial.Name+FString::Printf(TEXT("     /     Best %d     %s"),Best.Score,FTrialRules::Ribbon(Best.Medal)),
-                28+I*432,113,401,Gold,1.25f);
-            Text(I?TEXT("C   Beside Wren on the trail"):TEXT("C   With Tobin at the forge"),28+I*432,143,409,Cream);
-        }
+        Text(TEXT("Change the name any time at Tobin's anvil"),475,73,381,Cream);
+        Text(R.Trial.Name+FString::Printf(TEXT("     /     Best %d     %s"),A.Mark.Score,FTrialRules::Ribbon(A.Mark.Medal)),
+            28,113,401,Gold,1.25f);
+        Text(TEXT("C   Beside Wren on the trail"),28,143,409,Cream);
         for (int I=0;I<2;++I)
         {
             const auto& List=I?A.Bag.Goods:H.Stock.Goods;
@@ -183,7 +210,7 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
         }
     }
     DrawRect(Mint*.45f,X+28*S,Top+500*S,846*S,S);
-    Text(Book?TEXT("K    Hunting bag and medals"):More?TEXT("K    More supplies and trophies"):TEXT("K    Browse unlocks"),28,513,432,Gold);
-    if (A.Bow) Text(TEXT("Q   Bow     N   Sword name"),417,513,235,Mint);
+    Text(Book?TEXT("K    Hunting bag and records"):More?TEXT("K    More supplies and trophies"):TEXT("K    Browse unlocks"),28,513,432,Gold);
+    if (A.Bow) Text(TEXT("Q   Bow"),417,513,235,Mint);
     Text(TEXT("J   /   Esc     Close journal"),663,513,211,Cream);
 }

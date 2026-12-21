@@ -290,14 +290,6 @@ void FHuntScene::Show(ACampState& State)
     double Yaw=Roof?Hall.Facing:-62.,Flight=0.;
     if (!Wood)
     {
-        if (!Met && S.Done(TEXT("spin_post")))
-        {
-            View.At(TEXT("map"),TEXT(""),Stop+FVector(0,0,63),FRotator(0,0,15),{.44,.37,.036},TEXT("ffe4a6"),TEXT("Cube"));
-            View.At(TEXT("marker"),TEXT(""),Stop+FVector(0,0,32),FRotator::ZeroRotator,{.16,.16,.64},TEXT("895e3a"),TEXT("Cylinder"));
-            for (int I=0;I<3;++I)
-                View.At(FString::Printf(TEXT("plume%d"),I),TEXT(""),Stop+FVector(6.*I,5,97),
-                    FRotator(-28+23*I,0,0),{.054,.086,.69},I==1?TEXT("4fc7c6"):TEXT("eeefcc"));
-        }
         if (Met && !Roof)
             View.At(TEXT("OwlPost"),TEXT(""),Stop+FVector(-67,26,66),FRotator::ZeroRotator,{.17,.17,1.32},TEXT("855131"),TEXT("Cylinder"));
         if (Met && !S.Done(TEXT("watch_hare")))
@@ -329,7 +321,7 @@ void FHuntScene::Show(ACampState& State)
             Flight=FMath::Sin(PI*U);
             Yaw=It->GetActorRotation().Yaw-9.;
         }
-        if (!Wood && A.Contest==2 && It->IsLocallyControlled())
+        if (!Wood && A.Contest && It->IsLocallyControlled())
         {
             FVector Centre;
             float Lift=0;

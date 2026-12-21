@@ -19,7 +19,17 @@ struct FStoryPlace
 
 struct FSpokenLine
 {
-    FString Speaker, Line;
+    FString Speaker, Line, Shot;
+};
+
+// A short film before a mission or after it. Marks hold each speaker's spot.
+// Anyone without one plays it from wherever they already are.
+struct FCutscene
+{
+    float View=0;
+    TMap<FString,FVector> Marks;
+    TArray<FSpokenLine> Lines;
+    bool Exists() const { return !Lines.IsEmpty(); }
 };
 
 struct FLessonCard
@@ -31,6 +41,7 @@ struct FLessonCard
 
 // A house has four looks at most. The oath has seven titles.
 constexpr int32 StoryPicks=8;
+constexpr int32 StoryLines=12;
 
 struct FStoryTask
 {
@@ -38,6 +49,7 @@ struct FStoryTask
     FString Mission, Giver, Name, Opens;
     FString Why, First;
     TArray<FSpokenLine> Brief, DoneLines;
+    FCutscene Scene, Finale;
     // Whoever says Line, when that is not the giver. Confirm is asked before
     // a choice that lasts. Details are the smaller words under each option.
     FString Voice, Confirm;
@@ -69,6 +81,7 @@ struct FLessonView
 {
     const FStoryTask* Task=nullptr;
     const FSpokenLine* Speech=nullptr;
+    const FCutscene* Scene=nullptr;
     int32 Index=0, Count=0;
     bool Picking=false, Archive=false;
 };
@@ -127,11 +140,15 @@ struct FStoryMark
     UPROPERTY() TArray<int32> Briefing;
     UPROPERTY() TArray<int32> Ending;
     UPROPERTY() TArray<int32> OldColours;
+    // The line of the film on screen. An open mark plays the opening, a
+    // closed one the finale. Zero means there is nothing left to watch.
+    UPROPERTY() int32 Scene=0;
     int32 Line(int32 Seat) const { return Briefing.IsValidIndex(Seat-1)?Briefing[Seat-1]:0; }
     int32 End(int32 Seat) const { return Ending.IsValidIndex(Seat-1)?Ending[Seat-1]:0; }
     int32 Index(int32 Seat) const { return Counts.Num()==1 ? 0 : Seat-1; }
     int32 Score(int32 Seat) const;
     bool Owed(int32 Seat) const;
+    void Rewritten(const FStoryTask& Step);
     int32 Remaining(int32 Present) const;
 };
 
@@ -160,6 +177,10 @@ struct FFamilyStory
     bool ReadyForCompany() const;
     const FStoryMark* Reading(int32 Seat,bool& Ending) const;
     const FStoryMark* Offer(int32 Seat) const;
+    const FStoryMark* Showing(int32 Seat) const;
+    const FCutscene* Film(const FStoryMark& Mark) const;
+    bool Busy(int32 Seat) const;
+    bool Music() const;
     const FHouseLook* Look(const FPlot& Plot) const;
     FVector Teacher(const FString& Name) const;
     const FStoryTask* Revisit(const FVector& Here) const;
@@ -192,6 +213,7 @@ struct FFamilyStory
     TSharedPtr<FJsonObject> Snapshot() const;
     bool Restore(const TSharedPtr<FJsonObject>& Root);
     bool UpgradeLessons();
+    bool AddNewSteps();
     bool RetireLandClaim(int32 Format);
 };
 

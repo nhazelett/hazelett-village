@@ -5,9 +5,9 @@
   "hint": "The Mayor has a speech in his pocket. It's quite a long one.",
   "entrance": "The Naming Ceremony",
   "night": "The bell rings for the first time. The Mayor is on the bench. ON it. \"Friends! Tomorrow, we have a FESTIVAL!\"",
-  "bed": "blanket",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "garden": {"at_cm": [-6860, 1330, 0], "radius_cm": 300},
     "pot": {"at_cm": [-7535, -830, 0], "radius_cm": 230},
     "forge": {"at_cm": [-6970, -1075, 0], "radius_cm": 284},

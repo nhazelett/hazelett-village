@@ -5,11 +5,15 @@
   "lesson_bolt_cm":[-1232,1410,0],
   "procession_s":34,
   "walk_home_cm":[[-8060,-188,0],[-5660,-190,0],[-530,-190,0],[-171,-267,0],[213,-279,0]],
-  "welcome": "A guest! Behind me! Wonderful!",
+  "welcome": "There's an OWL on your shoulder! Nobody MOVE! Oh, he likes you!",
   "teaching": {"hits":3,"radius_cm":417,"reach_cm":245,"turn_s":1.35,"impact_s":0.89,"clipped_stamina":6},
-  "trials": [
-    {"id":"post","name":"The Post","host":"Tobin","seconds":50,"rounds":5,"hit":1,"defence":2,"bronze":5,"silver":10,"gold":15},
-    {"id":"mark","name":"Wren's Mark","host":"Wren","seconds":32,"rounds":5,"hit":10,"time_bonus":1,"bronze":20,"silver":40,"gold":60}
+  "challenge": {"id":"mark","name":"Wren's Mark","host":"Wren","seconds":32,"rounds":5,"hit":10,"time_bonus":1,"bronze":20,"silver":40,"gold":60},
+  "sword_names": [
+    "Butter Knife", "Moonwhistle", "Old Faithful", "Thornbreaker", "Lanternlight", "Sir Pokes-a-Lot",
+    "Emberfang", "Nettlebane", "Grumble", "Firefly", "Dawnbringer", "Stump Remover",
+    "Hearthguard", "Big Dave", "Copperwind", "Soot's Claw", "Tuesday", "Briarsong",
+    "Gentle Reminder", "Last Word", "Kevin", "Ironheart", "Trouble", "Plan B",
+    "Wintermere", "Whisper", "The Good Scissors", "Valleykeeper", "Goat Friend", "Splinter"
   ],
   "range": {"on_s":3.5,"rise_s":0.28,"slide_cm":126,"target_cm":58,
             "marks_cm":[[-845,2112,103],[105,1992,135],[705,2034,127],[-645,2322,87],[397,2348,147]]},

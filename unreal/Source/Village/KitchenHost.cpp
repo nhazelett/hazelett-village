@@ -112,8 +112,7 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
     auto& P=K.People[Seat-1];
     const auto& R=FKitchenRules::Get();
     const auto* Mark=Story.Focus(Seat);
-    bool End=false;
-    if (Story.Reading(Seat,End) || (Mark && !Story.Working(Mark,Seat))) return;
+    if (Story.Busy(Seat) || (Mark && !Story.Working(Mark,Seat))) return;
     const auto Key=Mark && Mark->Owed(Seat)?Mark->Key:FString();
     const auto Here=Player.GetActorLocation();
     const auto& Pot=Lesson(TEXT("first_pot")).Place;

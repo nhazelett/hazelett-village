@@ -5,9 +5,9 @@
   "hint": "There's a balloon on the horizon, and the Mayor can't sit still.",
   "entrance": "The first festival",
   "night": "The whole ring is dancing. The fire leaps when you sit down. Fireflies follow you and nobody else. Far off, on a dark hillside, one small lit window. It's moving.",
-  "bed": "blanket",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "hall": {"lot": "town_hall", "radius_cm": 330},
     "fair": {"at_cm": [-8510, -1005, 0], "radius_cm": 330},
     "balloon": {"at_cm": [-5480, 560, 0], "radius_cm": 300},
@@ -83,7 +83,7 @@
       "done": [
         {
           "speaker": "Mayor Hale",
-          "line": "A RIBBON! For you! It's going on the board, and the Chronicle, and I may write to my mother!"
+          "line": "A RIBBON! For you! It's going on the board, and the Chronicle, and I'm wearing one too, so you don't feel silly!"
         }
       ],
       "job_card": {
@@ -111,7 +111,7 @@
             },
             {"id": "pie", "label": "Best pie", "picture": "b8493f", "detail": "Judged by Mags. Kindly."},
             {"id": "blade", "label": "Finest tool", "picture": "8b97a5", "detail": "Judged by Tobin. Not kindly."},
-            {"id": "post", "label": "Best at Tobin's Post", "picture": "c79a4b", "detail": "Your top score"}
+            {"id": "mark", "label": "Best shot", "picture": "c79a4b", "detail": "Your score at Wren's Mark"}
           ]
         }
       ]
@@ -122,10 +122,40 @@
       "giver": "The Balloonist",
       "opens": "Selling what you make",
       "why": "That balloon carries things you can't get anywhere else, and it won't stay long.",
+      "scene": {
+        "view": -90,
+        "at": {"Mayor Hale": [-5640, 440], "Bramble": [-5395, 430]},
+        "lines": [
+          {
+            "speaker": "The Balloonist",
+            "line": "Ahoy below! Is that a FESTIVAL? I saw bunting from four miles up! I never pass bunting!"
+          },
+          {"speaker": "Mayor Hale", "line": "It's coming DOWN! Mind the lanterns! Mind the PIES!"},
+          {
+            "speaker": "The Balloonist",
+            "line": "Perfect landing! Nobody say otherwise. How do you do? I'm the Balloonist."
+          },
+          {"speaker": "Bramble", "line": "Haven't you got a name?"},
+          {
+            "speaker": "The Balloonist",
+            "line": "I did, but the balloon got more famous than I was. I fly from town to town and trade. I've been over deserts, islands and one very angry goose."
+          },
+          {"speaker": "Mayor Hale", "line": "What do you trade in? We've got turnips! We've got SO many turnips!"},
+          {
+            "speaker": "The Balloonist",
+            "line": "One of a kind things. The world's full of stuff that comes by the dozen. I look for the piece somebody made with their own two hands."
+          },
+          {"speaker": "Mayor Hale", "line": "Then have I got somebody for YOU! They've been making things all WEEK!"},
+          {
+            "speaker": "The Balloonist",
+            "line": "Wonderful! Send them over. I can stay until the wind changes, and I brought a full purse."
+          }
+        ]
+      },
       "brief": [
         {
           "speaker": "The Balloonist",
-          "line": "Ahoy below! Is that a FESTIVAL? I saw bunting from four miles up. I never pass bunting."
+          "line": "So you're the one who's been making things all week! I've heard about nothing else since I landed."
         },
         {
           "speaker": "The Balloonist",

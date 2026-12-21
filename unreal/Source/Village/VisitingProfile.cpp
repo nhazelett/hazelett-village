@@ -189,10 +189,8 @@ bool CheckProfile(const Object& Row,const FFamilyStory& Story,int32 Seat)
         Queue.Add(Id);
     }
     const auto& Hunter=Story.Hunt.For(Seat);
-    const auto& Post=FHuntRules::Get().Trial[0];
-    const auto& Bow=FHuntRules::Get().Trial[1];
+    const auto& Bow=FHuntRules::Get().Trial;
     if (!SameName(Hunter.Owner,Name) || !Hunter.Bow || !KnownBag(Hunter.Bag) ||
-        Hunter.Post.Score>Post.Rounds*(Post.Hit+Post.Defence) ||
         Hunter.Mark.Score>Bow.Rounds*Bow.Hit+Bow.Seconds*Bow.TimeBonus) return false;
     const auto& Cook=Story.Kitchen.For(Seat);
     if (!Cook.Tastes.Contains(Cooking::First()) || !SameName(Cook.Name,Name)) return false;

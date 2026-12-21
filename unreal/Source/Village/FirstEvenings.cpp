@@ -73,9 +73,6 @@ void FVillageScene::Show(ACampState& State)
                 if (Lot.Stage>=2 && (Lot.Id==TEXT("cabin") || Lot.Id==TEXT("cottage") ||
                     (Lot.Stage==3 && (Lot.Id.EndsWith(TEXT("_home")) || Lot.Id==TEXT("town_hall")))))
                     Lantern(Lot.Plot().Local(Lot.Plot().Depth*.5+92,0,168),315,510);
-        const auto Bed=Story.Page()->Bed.Point;
-        Block(Bed+FVector(0,0,4),{162,116,7},TEXT("326866"));
-        Block(Bed+FVector(58,0,11),{29,81,10},TEXT("f8d39d"));
         if (Story.Done(TEXT("build_bed")) || Story.Day>1)
         {
             const auto Garden=Place(TEXT("build_bed"));
@@ -158,7 +155,7 @@ void FVillageScene::Show(ACampState& State)
                 Block(Plan.Bench+FVector(71*Side,0,21),{14,49,42},TEXT("593422"));
             if (Story.Done(TEXT("flag_d")) || Story.Day>2)
             {
-                // The Mayor's letter and the garden records use the same board.
+                // The Mayor's notes and the garden records use the same board.
                 const auto Board=Plan.Board;
                 const auto Facing=(FVector(Plan.Entrance(),Plan.Centre.Y,0)-Board).Rotation().Yaw;
                 const FTransform Pose(FRotator(0,Facing-90.,0),Board,FVector(1.13));

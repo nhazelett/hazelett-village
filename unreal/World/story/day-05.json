@@ -5,12 +5,13 @@
   "hint": "A goat is eating the bunting.",
   "entrance": "BUTTONS. Not the bunting. We talked about this.",
   "night": "Something smells incredible on the east road.",
-  "bed": "blanket",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "field": {"at_cm": [-6770, 2120, 0], "radius_cm": 650},
     "crow": {"at_cm": [-6130, 1230, 0], "radius_cm": 222},
-    "stump": {"at_cm": [-296, -484, 0], "radius_cm": 213}
+    "stump": {"at_cm": [-296, -484, 0], "radius_cm": 213},
+    "straw": {"at_cm": [-6300, 1530, 0], "radius_cm": 260}
   },
   "lots": [{"id": "cottage", "stage": "framed"}],
   "missions": [
@@ -20,12 +21,55 @@
       "giver": "Hazel",
       "opens": "Garden beds",
       "why": "Everyone here is living on what they carried in. That runs out.",
+      "scene": {
+        "view": -90,
+        "at": {"Hazel": [-6150, 1049], "Mayor Hale": [-6285, 1000], "Bramble": [-6010, 985]},
+        "lines": [
+          {
+            "speaker": "Mayor Hale",
+            "line": "There's a goat eating my bunting! Whose goat is this? What a WONDERFUL goat!"
+          },
+          {"speaker": "Hazel", "line": "I'm so sorry, that's Buttons. Buttons, drop it! I'm Hazel. I'm a farmer."},
+          {
+            "speaker": "Mayor Hale",
+            "line": "A FARMER! Bramble, did you hear that? She's a FARMER! I love farmers! I love food!"
+          },
+          {
+            "speaker": "Hazel",
+            "line": "I had a farm two valleys over, until the river moved and took the fields with it. I've been looking for new ground ever since."
+          },
+          {
+            "speaker": "Bramble",
+            "line": "You won't find it here. It's all gone grey. Nothing's come up out there in years."
+          },
+          {
+            "speaker": "Hazel",
+            "line": "I've grown pumpkins in gravel and beans on a barn roof. Ground like this just needs somebody to look after it."
+          },
+          {"speaker": "Mayor Hale", "line": "She could grow anything! I bet she could grow MEAT if it had seeds!"},
+          {"speaker": "Hazel", "line": "If somebody finds me the seeds, I'll try it."},
+          {
+            "speaker": "Bramble",
+            "line": "I've had these for awhile, would you like to try growing them? I've no idea what they are."
+          },
+          {
+            "speaker": "Hazel",
+            "line": "Mystery seeds? I'd love to! It's a big field, though. I'm going to need somebody to teach."
+          }
+        ]
+      },
       "brief": [
-        {"speaker": "Hazel", "line": "You must be the one who cleared the road. Good. I had a goat to get through."},
-        {"speaker": "Hazel", "line": "This valley's tired. Grey ground, no birds. But it'll grow if someone tends it."},
         {
           "speaker": "Hazel",
-          "line": "That little bed by the cabin's a fine start. Now let's feed a village. Put a big one down on the field."
+          "line": "There you are! The Mayor says you're a quick learner, and I've got a lot to teach you."
+        },
+        {
+          "speaker": "Hazel",
+          "line": "This ground's gone grey because nobody's grown anything in it. Once we start planting and watering, the life comes back into it."
+        },
+        {
+          "speaker": "Hazel",
+          "line": "Everything starts with a garden bed. Pick a spot on the field next to me and put one down."
         }
       ],
       "done": [{"speaker": "Hazel", "line": "Off, Buttons. I asked for a garden bed, not a goat bed."}],
@@ -45,20 +89,31 @@
       "name": "Bramble's mystery seeds",
       "giver": "Hazel",
       "opens": "The watering can",
-      "why": "Bramble's carried those seeds for years. Aren't you dying to know?",
+      "why": "Bramble's carried those seeds for years. Aren't you dying to know what they are?",
       "brief": [
-        {"speaker": "Hazel", "line": "Bramble says he gave you seeds. He won't tell me what kind. He says it's a surprise."},
-        {"speaker": "Hazel", "line": "He doesn't know. I can see it on his face."},
-        {"speaker": "Hazel", "line": "Plant them, give them a splash, and we'll all find out together."}
+        {
+          "speaker": "Hazel",
+          "line": "Here are the seeds Bramble gave me. I've looked at every one of them, and I can't tell what they are either."
+        },
+        {
+          "speaker": "Hazel",
+          "line": "The only way to find out is to grow them. Put one in each square, then give the whole bed some water."
+        },
+        {"speaker": "Hazel", "line": "I'll be right here if you get stuck. It's hard to get wrong, I promise."}
       ],
-      "done": [{"speaker": "Hazel", "line": "No label. Not even a guess. Bramble, I have words for you."}],
+      "done": [
+        {
+          "speaker": "Hazel",
+          "line": "That's how you plant a bed. Now we let it grow. Bramble keeps walking past pretending he isn't looking."
+        }
+      ],
       "steps": [
         {
           "id": "sow_pouch",
           "type": "use",
           "target": "field",
           "scope": "each",
-          "text": "Plant the seeds from Bramble's pouch.",
+          "text": "Plant Bramble's mystery seeds.",
           "teach": ["One seed to a square. They like their elbow room."],
           "line": "In you go. Whoever you are."
         },
@@ -78,21 +133,43 @@
       "name": "Keep the crows honest",
       "giver": "Hazel",
       "opens": "Hazel's seed table",
-      "why": "There hasn't been a seed in this valley for years, and the crows can count.",
+      "why": "If the crows eat those seeds, there's no harvest, and we'll never find out what Bramble was carrying.",
       "brief": [
-        {"speaker": "Hazel", "line": "Crows. Ten minutes. That's all it took."},
-        {"speaker": "Hazel", "line": "We need a scarecrow. A good one. They've seen the bad ones."},
-        {"speaker": "Hazel", "line": "You build him. Then give him something out of your bag, so he looks like somebody."}
+        {
+          "speaker": "Hazel",
+          "line": "We've got crows. They've been circling since we planted, and they'll dig up every seed if we let them."
+        },
+        {
+          "speaker": "Hazel",
+          "line": "A scarecrow will keep them away, but he has to look like a real person. They won't be scared of a shirt on a stick."
+        },
+        {
+          "speaker": "Hazel",
+          "line": "So first we need straw to stuff him with. There's plenty of long dry grass at the edge of the field."
+        },
+        {
+          "speaker": "Hazel",
+          "line": "Then give him something out of your bag, so he looks like somebody who lives here."
+        }
       ],
       "done": [{"speaker": "Hazel", "line": "Look at him. I'd be scared. Buttons, NO."}],
       "steps": [
+        {
+          "id": "cut_straw",
+          "type": "do",
+          "target": "straw",
+          "scope": "shared",
+          "text": "Cut three bundles of straw for the scarecrow.",
+          "amount": 3,
+          "teach": ["Tap F to cut the long dry grass. We need enough for his arms, his legs and his belly."]
+        },
         {
           "id": "raise_crow",
           "type": "make",
           "target": "crow",
           "scope": "shared",
-          "text": "Build a scarecrow at the edge of the field.",
-          "teach": ["Stand him where he can see the whole field. Tap F."],
+          "text": "Stuff the scarecrow and stand him by the field.",
+          "teach": ["Pack the straw in tight and stand him where he can see the whole field. Tap F."],
           "line": "Needs a little something. What have you got in there?"
         },
         {
@@ -110,7 +187,7 @@
           "target": "crow",
           "scope": "shared",
           "text": "Make him another hat.",
-          "teach": ["Straw and a few good knots. Quick, while the goat's chewing."]
+          "teach": ["There's some straw left over. Twist it up quick, while the goat's still chewing."]
         }
       ]
     },

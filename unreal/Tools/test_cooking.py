@@ -15,7 +15,7 @@ from test_welcome import WORLD, go, snap
 
 RULES=json.loads((WORLD/'cooking.json').read_bytes())
 PAGE=json.loads((WORLD/'story/day-06.json').read_bytes())
-MUD,POT,OVEN,BLANKET=[PAGE['targets'][k]['at_cm'][:2] for k in ('mud','pot','stove','blanket')]
+MUD,POT,OVEN,BLANKET=[PAGE['targets'][k]['at_cm'][:2] for k in ('mud','pot','stove',PAGE['bed'])]
 DOOR=door('kitchen')
 SPOTS=[(MUD[0]+x,MUD[1]+y,180) for x in (225,97) for y in (49,-65,169,-182)]
 Kitchen=namedtuple('Kitchen','checksum book shelf sold pot maximum energy fed ready action option food journal row supper lights')

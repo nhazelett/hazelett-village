@@ -22,7 +22,15 @@ bool ACamper::UsingPost() const
 bool ACamper::WithBlade() const { return bInWood?!HasBowOut():UsingPost(); }
 
 void ACamper::ToggleBow() { SendHunt(HuntAction::Equip); }
-void ACamper::DrawTrial() { SendHunt(HuntAction::Enter); }
+// C starts a round with Wren. At the anvil it changes the name on the blade.
+void ACamper::DrawTrial()
+{
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    const auto* Anvil=FStoryBook::Get().Task(TEXT("tool_heads"));
+    if (State && State->Story.HasHunt() && !bInWood && Anvil && Anvil->Place.Near(GetActorLocation()) &&
+        !State->Story.Hunt.For(Slot).Contest) NameSword();
+    else SendHunt(HuntAction::Enter);
+}
 void ACamper::SendHunt(uint8 Action,const FString& Name)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
@@ -61,14 +69,14 @@ void ACampMode::HuntShot(ACamper& Player,FRotator Aim,double Now)
         return Depth>0 && Depth<=Limit && (Offset-Depth*Direction).SizeSquared()<=FMath::Square(Radius) &&
             !GetWorld()->LineTraceTestByObjectType(A.ArrowFrom,Centre,FCollisionObjectQueryParams(ECC_WorldStatic));
     };
-    if (A.Contest==2)
+    if (A.Contest)
     {
         FVector Bull;
         float Lift=0;
         const int32 Index=A.Target(Now,Bull,Lift);
         if (Index>=0 && Lift>.5f && Hit(Bull,R.Ring,R.Range))
         {
-            const auto& Trial=R.Trial[1];
+            const auto& Trial=R.Trial;
             A.ArrowTo=Bull;
             A.LastTarget=Index;
             A.Points+=Trial.Hit;

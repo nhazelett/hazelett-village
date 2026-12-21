@@ -181,7 +181,10 @@ void ACamper::AimAtTarget(float Dt)
     double Near=2200.;
     const bool AimBow=HasBowOut();
     const auto& Story=State->Story;
-    const bool Watching=Story.HasHunt() && !AimBow && !bInWood && Story.Done(TEXT("feather_map")) && !Story.Done(TEXT("watch_hare"));
+    const auto& Hunter=Story.Hunt.For(Slot);
+    const auto* Prey=Hunter.Prey.IsEmpty()?nullptr:Story.Hunt.Animals.FindByPredicate(
+        [&](const auto& Animal){ return Animal.Id==Hunter.Prey; });
+    const bool Watching=Prey && !AimBow;
     StudyFrame=FMath::FInterpTo(StudyFrame,Watching?1.f:0.f,Dt,5.f);
     if (StudyFrame<.001f) StudyFrame=0;
     BowFrame=FMath::FInterpTo(BowFrame,AimBow?1.f:0.f,Dt,13.f);
@@ -192,6 +195,15 @@ void ACamper::AimAtTarget(float Dt)
     const float Frame=float(1.-FMath::SmoothStep(500.,1150.,Near));
     BattleFraming=FMath::FInterpTo(BattleFraming,Frame,Dt,5.f);
     if (BattleFraming<.001f) BattleFraming=0;
+    // Tab belongs to the nearest foe first, then to the wildlife.
+    if (Story.HasHunt() && !AimBow && Near>1900. && !UsingPost() && !Crossing() && PC->WasInputKeyJustPressed(EKeys::Tab))
+        SendHunt(HuntAction::Lock);
+    if (Watching && !Crossing())
+    {
+        const FVector Look=Prey->At(State->StageTime())-GetActorLocation();
+        const FRotator Held(-9.,Look.Rotation().Yaw+5.,0);
+        PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Held,Dt,5.5f));
+    }
     const double Age=State->StageTime()-FMath::Max(CatchAt,ContactAt);
     const auto Hit=bInWood && !bSteadyBlade && !Crossing()?
         Impact(Age,ContactAt>CatchAt,CatchKind,ContactMove):FImpactView{};

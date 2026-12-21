@@ -105,7 +105,10 @@ void ACamper::TrailProof(float Dt)
             if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers"))) BattleProof(Op);
             if (Op==TEXT("use")) Interact();
             if (Op==TEXT("bow")) ToggleBow();
-            if (Op==TEXT("trial")) DrawTrial();
+            if (Op==TEXT("trial")) SendHunt(HuntAction::Enter);
+            if (Op==TEXT("lock")) SendHunt(HuntAction::Lock);
+            if (Op==TEXT("name")) NameSword();
+            if (Op==TEXT("named") && Words.Num()==3) EndNaming(Words[2],true);
             if (Op==TEXT("etch") && Words.Num()==3) SendHunt(HuntAction::Rename,Words[2]);
             if (Op==TEXT("postblock") || Op==TEXT("postroll") || Op==TEXT("postclip") || Op==TEXT("postaway"))
             {
@@ -262,7 +265,7 @@ void ACamper::TrailProof(float Dt)
                 const auto* Step=Offer?FStoryBook::Get().Task(Offer->Key):nullptr;
                 const auto Pos=Step?S.Teacher(Step->Giver):FVector::ZeroVector;
                 UE_LOG(LogTemp,Display,TEXT("LESSON_SAMPLE %d %d %s %s %d %d %d %.3f %d %s %.1f %.1f %d %d"),
-                    Slot,TrailCommand,Page.Task?*Page.Task->Mission:TEXT("-"),Page.Speech?TEXT("speech"):
+                    Slot,TrailCommand,Page.Task?*Page.Task->Mission:TEXT("-"),Page.Scene?TEXT("scene"):Page.Speech?TEXT("speech"):
                     Page.Picking?TEXT("choice"):Page.Archive?TEXT("archive"):Page.Task?TEXT("card"):TEXT("none"),
                     Page.Index,Page.Count,DesignIndex,TalkBlend,int(InLesson),Step?*Step->Mission:TEXT("-"),
                     Pos.X,Pos.Y,int(Step && S.AtTeacher(Step->Giver,GetActorLocation())),int(S.ReadyForCompany()));

@@ -4,10 +4,10 @@
   "fade_seconds": 3,
   "hint": "There are sparks coming from the old forge.",
   "entrance": "Don't touch the cat",
-  "night": "An owl drops a feather in the Mayor's mailbox. There's a map scratched on it.",
-  "bed": "blanket",
+  "night": "There are three of them playing by the fire tonight. Soot has gone to sleep in the bass case.",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "forge": {"lot": "forge", "radius_cm": 284},
     "outcrop": {"at_cm": [-805, -1365, 0], "radius_cm": 413}
   },
@@ -19,14 +19,54 @@
       "giver": "Tobin",
       "opens": "The forge",
       "why": "Stone tools chip, and this is the only forge for miles.",
+      "scene": {
+        "view": 90,
+        "at": {"Tobin": [-6970, -860], "Mayor Hale": [-7100, -735], "Bramble": [-6845, -725]},
+        "lines": [
+          {
+            "speaker": "Mayor Hale",
+            "line": "Good morning! We saw sparks! Are you all right in there? Is that your cat?"
+          },
+          {
+            "speaker": "Tobin",
+            "line": "That's Soot. He's fine. I'm Tobin. My father ran this forge, and I learned to hold a hammer right where you're standing."
+          },
+          {"speaker": "Bramble", "line": "I always wondered whose it was. It's been cold as long as I've known it."},
+          {
+            "speaker": "Tobin",
+            "line": "We left when I was a boy. I've been working in the hill towns since then, fixing ploughs and pots at other people's forges."
+          },
+          {
+            "speaker": "Tobin",
+            "line": "A few nights ago I saw lamps on this road. I hadn't seen a light down here in years, so I packed up the cat and started walking."
+          },
+          {"speaker": "Mayor Hale", "line": "And what is it you do? Exactly?"},
+          {
+            "speaker": "Tobin",
+            "line": "I'm a blacksmith. Axes, picks, hinges, nails. If it's made of iron, I can make it, and if it's broken I can mend it."
+          },
+          {"speaker": "Mayor Hale", "line": "A BLACKSMITH! Well we need tools! You'll fit right in!"},
+          {
+            "speaker": "Tobin",
+            "line": "I'd like that. I want to get this place running again, but it's a big job for one man and a cat."
+          },
+          {"speaker": "Mayor Hale", "line": "Then you'll have help! We have the best help there is!"}
+        ]
+      },
       "brief": [
-        {"speaker": "Tobin", "line": "That's my next stone, Soot. I need it. Don't you start purring."},
-        {"speaker": "Tobin", "line": "This was my forge. Went cold when my people left. Then I saw lamps on the road."},
-        {"speaker": "Tobin", "line": "I'll lay the walls. You pick how they look. And stop looking at the cat, he likes it."}
+        {"speaker": "Tobin", "line": "That's my spot, Soot. I need it. Don't you start purring."},
+        {
+          "speaker": "Tobin",
+          "line": "Most of the walls have come down, but the chimney's sound and so is the anvil. We can work with that."
+        },
+        {
+          "speaker": "Tobin",
+          "line": "I'll lay the walls. You pick how they look. And stop looking at the cat, he likes it."
+        }
       ],
       "done": [{"speaker": "Tobin", "line": "Walls. Chimney. Cat. Good enough."}],
       "steps": [
-        {"id": "soot", "type": "talk", "target": "forge", "scope": "shared", "text": "Meet the smith and his cat."},
+        {"id": "soot", "type": "talk", "target": "forge", "scope": "shared", "text": "Talk to Tobin at the old forge."},
         {
           "id": "repair_4",
           "type": "choose",
@@ -54,7 +94,7 @@
           "line": "There's striped rock up the hill. That's iron. Bring me ten, and you'll make your own tools out of it."
         }
       ],
-      "done": [{"speaker": "Tobin", "line": "That'll do. Don't drop it on the cat."}],
+      "done": [{"speaker": "Tobin", "line": "That'll do."}],
       "steps": [
         {
           "id": "outcrop_ore",
@@ -77,14 +117,39 @@
       "last": true,
       "why": "Iron won't bend for a cold fire.",
       "brief": [
-        {"speaker": "Tobin", "line": "Last time this was lit, my father did the lighting. Keep that to yourself."},
+        {
+          "speaker": "Tobin",
+          "line": "Last time this was lit, my father did the lighting. I've been doing it myself for years. Let me teach you."
+        },
         {"speaker": "Tobin", "line": "Needs air, lots of it. Take the bellows."},
-        {"speaker": "Tobin", "line": "Then you make your own axe head and pick head. Your name goes on them, so mean it."}
+        {
+          "speaker": "Tobin",
+          "line": "Then you make your own axe head and pick head. Your name goes on them. Always personalize your tools. It makes a name for yourself. And it's something to be proud of."
+        }
       ],
       "done": [
         {"speaker": "Tobin", "line": "It's ugly. It's yours. Go on."},
-        {"speaker": "Tobin", "line": "What? The big case? That's a bass. I don't play."}
+        {
+          "speaker": "Tobin",
+          "line": "I heard the band playing. I play a little bit of bass. Think they'll mind if I join?"
+        }
       ],
+      "finale": {
+        "view": 180,
+        "at": {"Tobin": [202, 188]},
+        "lines": [
+          {"speaker": "Tobin", "line": "Evening. I could hear you two all the way up at the forge. You're good."},
+          {"speaker": "Clem", "line": "Well, thank you! Come and sit down. What's in the big case?"},
+          {"speaker": "Tobin", "line": "It's a bass. I play a little bit. I was wondering if you'd mind some company."},
+          {
+            "speaker": "Bramble",
+            "line": "There's always room in our band. Clem and I have been playing together for years, we'd be honored if you played along."
+          },
+          {"speaker": "Tobin", "line": "I might be rusty. It's been a long time since I had anyone to play with."},
+          {"speaker": "Clem", "line": "Then start slow, and we'll follow you."},
+          {"speaker": "Clem", "line": "Now THAT sounds like a band.", "shot": "music"}
+        ]
+      },
       "job_card": {
         "title": "Mining and smithing",
         "lines": [
@@ -102,7 +167,7 @@
           "scope": "shared",
           "text": "Work the bellows with Tobin.",
           "seconds": 10,
-          "teach": ["Hold F and lean on it. It'll cough first. So do I."]
+          "teach": ["Hold F and lean on it."]
         },
         {
           "id": "tool_heads",

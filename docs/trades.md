@@ -188,7 +188,7 @@ The hammer gets its own six. Each new weapon type brings six more, so there is a
 
 **Feats** are where a fighter shows off: Untouched, Old Stump with a level 1 sword, a full glade with no blocks.
 
-**Challenge.** The Post, with Tobin.
+**Challenge.** None at the practice dummy (Nick, December 21, 2026). It stays by the forge for practice swings.
 
 ---
 

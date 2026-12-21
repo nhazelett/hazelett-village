@@ -1,5 +1,7 @@
 # The tutorial: eleven days, one teacher a day
 
+> **Changed December 21, 2026.** The bible's *Tutorial story rulings* win over the tables below: no land claim, no letters or hints ahead of a newcomer, an introduction scene for each one, stone for the lanterns, straw for the scarecrow. The lines and steps in the game are in `unreal/World/story/`.
+
 Dec 19, 2026 · Fable, for Nick · Status: proposed, building may start.
 
 This fills in chapters 1 to 11 of the approved [story script](story-script.md). The order, the characters, the entrances, the nights and the mission names are unchanged. What is new is **what the family actually does in each mission**, so every one teaches a real piece of the game and none of them is "bring 20 of something". Where this page and the story script's mission table disagree about the doing, this page wins.
@@ -86,7 +88,7 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 | 2.3 | The Mayor builds a house | Hold his wall steady while he nails it. | He misses the nail, cheerfully, several times. Let go early and the wall leans, and stays leaning. His cottage is crooked for the rest of the game by exactly as much as the family let it. |
 | 2.4 | Hang the bunting | Hang bunting between four posts at the fire. | First `place`. Each player picks a colour for their stretch. |
 
-**Night:** the fire area has room. The Mayor falls asleep mid-sentence. **Hint:** the burnt letter.
+**Night:** the fire area has room. The Mayor falls asleep mid-sentence.
 
 ## Day 3: Tobin. Don't touch the cat
 
@@ -98,20 +100,20 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 | 3.2 | Something to hit | Mine 10 ore at the outcrop. | First swings of the pick. A plain lump falls out of one rock. Tobin: "Rock with a secret. Not my department. Hang on to it." Nothing more is made of it until Mort arrives. |
 | 3.3 | Wake the fire | Everyone works the bellows until the forge glows. More hands, faster. Then each player hammers out their own iron axe head and pick head. | `together`, then `each`. The glow climbs from red to white as more hands join. Each tool carries its maker's name. Tobin, looking at yours: "It's ugly. It's yours. Go on." |
 
-**Night:** the trio. The forge glows behind them and the anvil rings. **Opens:** Smithing, iron tools. **Hint:** the owl feather.
+**Night:** the trio. The forge glows behind them and the anvil rings. **Opens:** Smithing, iron tools.
 
 ## Day 4: Tobin, then Wren. Into the Whisperwood
 
-**Teaches:** fighting, then tracking. **New systems:** Sword skill, challenges and medals, the bestiary, the Whisperwood.
+**Teaches:** fighting, then tracking. **New systems:** Sword skill, Wren's Mark and its medals, locking on to animals, the bestiary, the Whisperwood.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 4.1 | Don't name it something stupid | Each player takes their sword at the fire, names it or not, and tries Tobin's practice post: three hits, one block, one roll. | The post spins. Hit it and the weighted arm comes round at you, so the lesson on blocking and dodging teaches itself. Afterwards the post stays up as Tobin's challenge, the first one in the game. |
-| 4.2 | Read the ground | Wren shows prints by the trail. Follow them to a hare and study it. Then she hands each player a bow. | Run at it and it is gone, and Wren just waits for you to try again. Nobody takes the hare. "We're not here to take. Only to know." It becomes the first page of the bestiary, with the finder's name. The bow comes with her rule: "You'll never run out of arrows. You can run out of reasons." |
+| 4.1 | Don't name it something stupid | Each player takes their sword at the fire. A pop-up asks for its name, with a list to pick from. Then they try Tobin's practice post: three hits, one block, one roll. | The post spins. Hit it and the weighted arm comes round at you, so the lesson on blocking and dodging teaches itself. Afterwards the post stays up for practice, with no medals. The sword can be renamed at Tobin's anvil. |
+| 4.2 | Read the ground | Wren shows prints by the trail. Follow them to a hare, lock on to it and study it. Then she hands each player a bow. | Run at it and it is gone, and Wren just waits for you to try again. Nobody takes the hare. "We're not here to take. Only to know." It becomes the first page of the bestiary, with the finder's name. The bow comes with her rule: "You'll never run out of arrows. You can run out of reasons." |
 | 4.3 | The edge of the wood | Walk the trail to the gate. Everyone puts a hand on the waystone. | It lights one rune per player. |
 | 4.4 | First steps in | Clear the first glade of Thornlings together and walk home. | The first real fight. The Whisperwood stays open from here on. |
 
-**Night:** the Band House is finished. Wren listens from its roof. **Opens:** Hunting, Sword, the Post challenge. **Hint:** seeds, a goat and opinions.
+**Night:** the Band House is finished. Wren listens from its roof. **Opens:** Hunting, Sword.
 
 ## Day 5: Hazel. Seeds, a goat and opinions
 
@@ -184,7 +186,7 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
 | 10.1 | Raise the Town Hall | The second barn-raising. | The family board goes up inside, already holding every record so far. |
-| 10.2 | Something to be proud of | Each player enters one thing: heaviest vegetable, best pie, finest blade, best score at the Post. | Judged on the real numbers the game has been keeping. Ribbons, and the Chronicle remembers. |
+| 10.2 | Something to be proud of | Each player enters one thing: heaviest vegetable, best pie, finest blade, best score at Wren's Mark. | Judged on the real numbers the game has been keeping. Ribbons, and the Chronicle remembers. |
 | 10.3 | The wish list | Sell the Balloonist one thing you made. | He reads the maker's tag out loud and pays more for a good one. |
 | 10.4 | String the lanterns | Hang lantern strings down the street. | Night falls on the last one. |
 

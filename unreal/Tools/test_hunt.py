@@ -1,6 +1,6 @@
 """Day four with real post contacts, bow aim, simulated keys and saved worlds."""
 import argparse
-from test_lessons import talk, finish
+from test_lessons import talk, finish, film
 from collections import namedtuple
 import json
 import math
@@ -14,7 +14,8 @@ from test_welcome import WORLD, go, snap
 
 DATA=json.loads((WORLD/'hunt.json').read_bytes())
 PAGE=json.loads((WORLD/'story/day-04.json').read_bytes())
-POST,WREN,LESSON,BED=(PAGE['targets'][k]['at_cm'][:2] for k in ['quintain','feathers','lesson','blanket'])
+POST,WREN,LESSON,BED=(PAGE['targets'][k]['at_cm'][:2] for k in ['quintain','feathers','lesson',PAGE['bed']])
+PAGE_STUDY=next(s['seconds'] for m in PAGE['missions'] for s in m['steps'] if s['id']=='watch_hare')
 GATE=EDGE['at_cm'][:2]
 Player=namedtuple('Player','owner name bow hits block roll contest rounds score post medal mark bow_medal goods drawn')
 Animal=namedtuple('Animal','finder taken studied wounds gone away fine coat')
@@ -86,7 +87,12 @@ def weapons(g,guest):
         go(g,seat,PAGE['targets']['fire']['at_cm'][:2],565)
         work(g,seat)
         if seat==guest:
-            g.do(seat,'etch Reed')
+            # The pop-up a camper sees the moment the sword is theirs.
+            g.do(seat,'name')
+            if seat<=g.render:
+                time.sleep(.4)
+                g.shot(seat)
+            g.do(seat,'named Reed')
     agree(g,'spin_post')
     g.do(guest,'claim spin_post')
     until(g,guest,score=0)
@@ -111,16 +117,10 @@ def weapons(g,guest):
             print('PASS early roll beyond practice radius still credited for player',seat)
         if seat==g.count:
             finish(g,'swords',card=True)
+            film(g,'prints')
         go(g,seat,(50+123*((seat-1)%4),-658+135*((seat-1)//4)),111)
         print('PASS post hits, clip, timed shield and timed roll for player',seat)
     agree(g,'feather_map')
-    go(g,guest,door('forge'),224)
-    g.do(guest,'trial')
-    watch(g,guest,lambda h:h.players[guest].contest==1)
-    for _ in range(DATA['trials'][0]['rounds']):
-        spin(g,guest,'block')
-    watch(g,guest,lambda h:h.players[guest].medal==3)
-    print("PASS Tobin's challenge, gold, player",guest)
 
 
 def follow(g,guest):
@@ -144,9 +144,14 @@ def follow(g,guest):
     watch(g,guest,lambda h:not h.animals['lesson'].away)
     go(g,guest,LESSON,315)
     face(g,guest,LESSON)
+    # Standing nearby is not studying. The hare has to be picked out first.
+    time.sleep(PAGE_STUDY+1)
+    until(g,guest,focus='watch_hare',score=0)
+    g.do(guest,'lock')
     g.shot(guest)
     agree(g,'take_bow')
     assert len(g.actors('animal_bolted'))==1
+    assert [e['target'] for e in g.actors('animal_locked')]==['lesson']
     print('PASS running straight at the hare spooked it. Walking and watching for three seconds earned its page')
     for seat in g.children:
         go(g,seat,WREN,220)
@@ -161,7 +166,7 @@ def follow(g,guest):
     g.do(guest,'aim lesson fire')
     assert not g.actors('animal_hit')
     g.do(guest,'trial')
-    watch(g,guest,lambda h:h.players[guest].contest==2)
+    watch(g,guest,lambda h:h.players[guest].contest==1)
     time.sleep(.59)
     for i in range(39):
         if g.render and not i:
@@ -172,7 +177,7 @@ def follow(g,guest):
         if not a.contest:
             break
         time.sleep(.61)
-    assert a.bow_medal and a.mark and a.rounds==DATA['trials'][1]['rounds'],a
+    assert a.bow_medal and a.mark and a.rounds==DATA['challenge']['rounds'],a
     print("PASS Wren's Mark used real moving targets, score",a.mark)
     go(g,guest,(702,-536),103)
     g.do(guest,'aim hare')
@@ -187,14 +192,14 @@ def follow(g,guest):
     time.sleep(.31)
     for seat in g.children:
         h=field(g,seat)
-        assert not h.trail and h.stock==f.stock and h.players[guest].medal==3 and h.players[guest].bow_medal==a.bow_medal
+        assert not h.trail and h.stock==f.stock and h.players[guest].bow_medal==a.bow_medal
     g.stop()
     before=saved(g)
     h=before['story']['hunt']
     person=h['players'][guest-1]
     assert person['owner']==before['players'][f'local-{guest}']['name'] and person['sword']=='Reed'
     assert before['players'][f'local-{guest}']['skills']['hunting']['xp']>0
-    assert person['post']['medal']==3 and person['mark']['medal']==a.bow_medal
+    assert person['mark']['medal']==a.bow_medal
     assert len(h['stock']['goods'])==2 and len(person['bag']['goods'])==a.goods+int('trophy' in g.actors('creature_taken')[0]['details'])
     g.start()
     agree(g,'waystone')
@@ -206,7 +211,7 @@ def follow(g,guest):
             for key in ['owner','name','bow','hits','block','roll','post','medal','mark','bow_medal','goods']:
                 assert getattr(p,key)==getattr(f.players[i],key),(key,p,f.players[i])
     assert g.checkpoint()['story']['hunt']['players'][guest-1]==person
-    print('PASS one arrow, shared meat and fur, any trophy in the personal bag, finder, sword name and both medals after a reload')
+    print('PASS one arrow, shared meat and fur, any trophy in the personal bag, finder, sword name and the medal after a reload')
     if g.render:
         for op in ['journal','page','page','journal']:
             g.do(1,op)
@@ -289,7 +294,7 @@ def forest(g):
     for seat in g.children:
         assert field(g,seat).trail and sample_lots(g,seat)[3]['band_house'][0]==3
     for action,count in [('sword_received',g.count),('bow_received',g.count),('mission_done',4),
-                         ('medal_earned',2),('briefing_heard',4),('job_card_seen',2),('day_ended',1),('area_entered',1),('area_left',1)]:
+                         ('medal_earned',1),('briefing_heard',4),('job_card_seen',2),('day_ended',1),('area_entered',1),('area_left',1)]:
         assert sum(e['game_day']==4 for e in g.actors(action))==count,action
     assert all(e['v']==1 for e in g.events())
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))

@@ -3,11 +3,11 @@
   "day": 4,
   "fade_seconds": 3,
   "hint": "Tobin's been up all night. He has something for you by the fire.",
-  "entrance": "The feather map",
-  "night": "A letter, slightly chewed: \"Got your letter. Bringing seeds, a goat, and opinions.\"",
-  "bed": "blanket",
+  "entrance": "A hunter on the trail",
+  "night": "The band has come down to the fire to play. Wren is up on the Band House roof, keeping an eye on the road.",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "fire": {"at_cm": [-170, -200, 0], "radius_cm": 610},
     "quintain": {"at_cm": [-6200, -1310, 0], "radius_cm": 253},
     "feathers": {"at_cm": [-201, 1008, 0], "radius_cm": 241},
@@ -23,21 +23,25 @@
       "id": "swords",
       "name": "Don't name it something stupid",
       "giver": "Tobin",
-      "opens": "The Post",
+      "opens": "Your first sword",
       "why": "The lights brought more than travellers. Something in the wood is coming out to look.",
       "brief": [
         {"speaker": "Tobin", "line": "Thornlings on the road last night. Bold ones. They don't like the lamps."},
         {"speaker": "Tobin", "line": "So I made you this. Don't lose it. Don't name it something stupid."},
-        {"speaker": "Tobin", "line": "Then go hit that post by the forge. It hits back. That's the lesson."}
+        {
+          "speaker": "Tobin",
+          "line": "Take a few practice shots on that dummy over there. Get used to the feel. You'll need it out in the wild."
+        }
       ],
-      "done": [{"speaker": "Tobin", "line": "You and that sack had quite a conversation."}],
+      "done": [{"speaker": "Tobin", "line": "You showed that dummy who is boss... Sadly, it doesn't fight back."}],
       "job_card": {
         "title": "The sword",
         "lines": [
           "Hit, block and roll. Higher Sword levels open new moves and combos.",
-          "Tobin's Post is a challenge. Beat your best for bronze, silver and gold."
+          "The practice dummy is always there. Swing at it whenever you want to try something out.",
+          "Bring a blade to Tobin's anvil if you ever want to change its name."
         ],
-        "closing": "Learn how it swings. Then learn how they do."
+        "closing": "Learn how you move first. Then learn how they do."
       },
       "steps": [
         {
@@ -45,15 +49,15 @@
           "type": "use",
           "target": "fire",
           "scope": "each",
-          "text": "Take your sword by the fire.",
-          "teach": ["It's by the fire. Tap F to pick it up. N if you must name it."]
+          "text": "Take your sword by the fire and give it a name.",
+          "teach": ["It's by the fire. Tap F to pick it up. Then it needs a name."]
         },
         {
           "id": "spin_post",
           "type": "do",
           "target": "quintain",
           "scope": "each",
-          "text": "Hit the post three times. Block and roll.",
+          "text": "Hit the practice dummy three times. Block and roll.",
           "amount": 5,
           "teach": ["Click to hit. Hold right click when the arm comes round. Tap Shift to roll under it."],
           "line": "Better. Roll into it, not away from it."
@@ -65,30 +69,87 @@
       "name": "Read the ground",
       "giver": "Wren",
       "opens": "Hunting and Wren's Mark",
-      "why": "You're about to walk into somebody else's home. Learn who lives there.",
+      "why": "If you can read tracks, you'll always find food, and nothing in the woods will sneak up on you.",
+      "scene": {
+        "view": -90,
+        "at": {"Wren": [-201, 1008], "Mayor Hale": [-335, 965], "Bramble": [-70, 955]},
+        "lines": [
+          {"speaker": "Mayor Hale", "line": "Hello there! Are you lost? Are you hungry? Is that an OWL?"},
+          {
+            "speaker": "Wren",
+            "line": "Good morning! I'm not lost, but thank you for asking. I'm Wren, and this is Pip. We live out in the woods."
+          },
+          {"speaker": "Mayor Hale", "line": "In the WOODS? On purpose?"},
+          {
+            "speaker": "Wren",
+            "line": "On purpose! I'm a hunter. My mother taught me to follow tracks before I could read, and I've been doing it ever since."
+          },
+          {"speaker": "Bramble", "line": "I've seen that owl. I never saw anybody with it."},
+          {
+            "speaker": "Wren",
+            "line": "That means I was doing it right. I've been watching your lamps go up, and it looked friendly down here, so I thought I'd come and say hello."
+          },
+          {
+            "speaker": "Wren",
+            "line": "I also wanted to warn you. The Thornlings have noticed the lights too, and they're coming closer to the road every night."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Tobin's been making swords! But none of us knows the first thing about those woods."
+          },
+          {
+            "speaker": "Wren",
+            "line": "I do, and I'd be happy to teach you. Once you know how animals live and move, the woods aren't nearly so frightening."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "You're staying for supper. Both of you! What does an owl eat? No, don't tell me!"
+          }
+        ]
+      },
       "brief": [
-        {"speaker": "Wren", "line": "You've been walking past prints all morning."},
-        {"speaker": "Wren", "line": "Follow these. Walk, don't run. Get close, stay still, and just watch."},
-        {"speaker": "Wren", "line": "We're not here to take. Only to know."}
+        {
+          "speaker": "Wren",
+          "line": "I'm so glad you came! The Mayor says you lit that whole road yourself. Come on, I'll teach you how a hunter looks at the ground."
+        },
+        {
+          "speaker": "Wren",
+          "line": "See these prints? They belong to a hare. They're fresh, so it can't have gone very far."
+        },
+        {
+          "speaker": "Wren",
+          "line": "We'll follow them slowly, because hares hear running feet long before they see you. When you spot it, pick it out and keep your eyes on it."
+        },
+        {
+          "speaker": "Wren",
+          "line": "We won't hurt this one. I want you to see how it moves and where it likes to sit. That's how you'll find the next one."
+        }
       ],
-      "done": [{"speaker": "Wren", "line": "You've got patience. Most don't."}],
+      "done": [
+        {
+          "speaker": "Wren",
+          "line": "You were very patient with it, and that's the hardest part to teach. I think you're going to be good at this."
+        }
+      ],
       "steps": [
         {
           "id": "feather_map",
           "type": "talk",
           "target": "feathers",
           "scope": "shared",
-          "text": "Follow the feather map to the trail."
+          "text": "Meet Wren at the start of the trail."
         },
         {
           "id": "watch_hare",
           "type": "study",
           "target": "lesson",
           "scope": "shared",
-          "text": "Follow the prints and get close to the hare.",
+          "text": "Follow the prints. Lock on to the hare and watch it.",
           "seconds": 3,
-          "teach": ["Slow. If it bolts, wait. It'll settle."],
-          "line": "There. Now it's in the book, with your name."
+          "teach": [
+            "Walk, don't run. When you're close to the hare, press Tab to lock on and stay with it. If it bolts, wait a little and it'll come back."
+          ],
+          "line": "There, you did it! That goes in the village bestiary now, with your name next to it."
         },
         {
           "id": "take_bow",
@@ -96,8 +157,10 @@
           "target": "feathers",
           "scope": "each",
           "text": "Go back to Wren for your bow.",
-          "teach": ["This one's yours. Q to draw it. Point, then click."],
-          "line": "You'll never run out of arrows. You can run out of reasons."
+          "teach": [
+            "I made this one for you. Press Q to take it out, point it where you want the arrow to go, then click."
+          ],
+          "line": "That quiver won't run dry, so take your time and practice. Just make sure we use everything you bring home."
         }
       ]
     },
@@ -106,21 +169,35 @@
       "name": "The edge of the wood",
       "giver": "Wren",
       "opens": "The Whisperwood",
-      "why": "The wood lets in who it knows. Right now that isn't you.",
+      "why": "The Whisperwood is no place to go without a bit of luck on your side.",
       "brief": [
-        {"speaker": "Wren", "line": "The trail ends at a stone. It's older than the trees."},
-        {"speaker": "Wren", "line": "Put a hand on it. It needs to know you."},
-        {"speaker": "Wren", "line": "It took a week with me. Pip says I talk too much."}
+        {
+          "speaker": "Wren",
+          "line": "This trail goes all the way to the Whisperwood. I want to show you the way in, but there's something you should do first."
+        },
+        {
+          "speaker": "Wren",
+          "line": "When you get to the end of the trail, there's a strange rock. Touch it, it's fine."
+        },
+        {
+          "speaker": "Wren",
+          "line": "Legends say it provides safety in your travels. I've woken up next to it plenty of times after dangerous hunts."
+        }
       ],
-      "done": [{"speaker": "Wren", "line": "Huh. Straight away. It likes you."}],
+      "done": [
+        {
+          "speaker": "Wren",
+          "line": "See how it lit up? It does that for me too. Now I'll feel a lot better about you going in there."
+        }
+      ],
       "steps": [
         {
           "id": "waystone",
           "type": "use",
           "target": "waystone",
           "scope": "each",
-          "text": "Touch the stone at the end of the road.",
-          "teach": ["Flat hand. Tap F. Wait for the light."]
+          "text": "Touch the strange rock at the end of the trail.",
+          "teach": ["Put your hand on it and tap F. It might feel a little warm."]
         }
       ]
     },
@@ -130,20 +207,35 @@
       "giver": "Wren",
       "opens": "A home for the band",
       "last": true,
-      "why": "They nest right by the road. Push them back and people can walk it at night.",
+      "why": "The Thornlings nest right beside the road. Clear them out and people can walk it safely at night.",
       "brief": [
-        {"speaker": "Wren", "line": "There's a glade just inside. That's where they nest."},
-        {"speaker": "Wren", "line": "Clear it. Watch for the wind-up, then roll. Then we walk home."}
+        {
+          "speaker": "Wren",
+          "line": "There's a clearing just past the rock, and that's where the Thornlings have been nesting. It's why they keep turning up on your road."
+        },
+        {
+          "speaker": "Wren",
+          "line": "You're ready for this. Before one of them jumps, it always leans back first. When you see that, roll out of the way, then hit it."
+        },
+        {
+          "speaker": "Wren",
+          "line": "Clear the two of them out and come straight back to the lamp. Then we'll walk home together."
+        }
       ],
-      "done": [{"speaker": "Wren", "line": "They'll be back. So will we."}],
+      "done": [
+        {
+          "speaker": "Wren",
+          "line": "You did so well in there! They'll creep back one day, they always do, but now you know how to handle them."
+        }
+      ],
       "job_card": {
         "title": "Hunting and tracking",
         "lines": [
-          "Study creatures to fill the village bestiary. Whoever studies one first gets their name on its page.",
+          "Lock on to a creature and watch it to add it to the village bestiary. Whoever studies one first gets their name on its page.",
           "Your bow never runs out of arrows. Hunting brings home meat, hides and feathers for every job.",
           "The Whisperwood stays open now. Go back whenever you like."
         ],
-        "closing": "Walk softly. The wood remembers."
+        "closing": "Take your time, watch closely, and you'll always bring something home."
       },
       "steps": [
         {
@@ -153,7 +245,7 @@
           "scope": "shared",
           "text": "Clear the Thornlings from the glade.",
           "amount": 2,
-          "teach": ["Don't swing at everything. Wait for the opening."]
+          "teach": ["Take it slow. Let them make the first move, and swing when they miss."]
         },
         {
           "id": "leave_glade",
@@ -162,7 +254,7 @@
           "scope": "shared",
           "text": "Walk back down the trail to the lamp.",
           "material": "return_trail",
-          "teach": ["That's enough for one day. Follow the light, and keep the sword out."]
+          "teach": ["That's enough for one day. Follow the light back, and keep your sword out until you reach me."]
         },
         {
           "id": "hear_the_trio",
@@ -171,7 +263,7 @@
           "scope": "shared",
           "text": "Follow the music home to the Band House.",
           "stage": "finished",
-          "teach": ["Hear that bass? That's the one who doesn't play."]
+          "teach": ["Do you hear that? The band's playing at the Band House. Let's go and listen."]
         }
       ]
     }

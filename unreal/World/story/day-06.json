@@ -4,10 +4,10 @@
   "fade_seconds": 4,
   "hint": "Follow the smell along Village Lane.",
   "entrance": "Oh, petal, I'm sorry. I thought that puddle was shallow.",
-  "night": "The Mayor counts on his fingers: \"One tent, one cart, one forge floor and one roof! I am writing to a friend!\"",
-  "bed": "blanket",
+  "night": "The Mayor counts on his fingers: \"One tent, one cart, one forge floor and one roof! That's where everybody's sleeping! We need HOUSES!\"",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "mud": {"at_cm": [-5140, -190, 0], "radius_cm": 327},
     "stall": {"lot": "kitchen", "radius_cm": 221},
     "pot": {"at_cm": [-7535, -830, 0], "radius_cm": 206},
@@ -22,9 +22,36 @@
       "giver": "Mags",
       "opens": "A kitchen on wheels",
       "why": "Whatever's cooking in that cart, it's stuck in the mud.",
+      "scene": {
+        "view": -90,
+        "at": {"Mags": [-5088, -364], "Mayor Hale": [-5230, -425], "Bramble": [-4950, -425]},
+        "lines": [
+          {"speaker": "Bramble", "line": "Easy now. That wheel's in up to the axle."},
+          {"speaker": "Mags", "line": "Oh, I know it is, love. I've been telling it so for an hour. I'm Mags. I cook."},
+          {"speaker": "Mayor Hale", "line": "You COOK? In THAT? Is that an OVEN on there?"},
+          {
+            "speaker": "Mags",
+            "line": "It is! I've been feeding people off this cart for twenty years. Market towns, harvest crews, anywhere there's hungry folk and a flat bit of ground."
+          },
+          {"speaker": "Bramble", "line": "What brings you out this way? There's no market here."},
+          {
+            "speaker": "Mags",
+            "line": "Vegetables! I caught the smell of fresh ones two hills back, and nobody's grown any round here in years. I had to see who was doing it."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "That's Hazel! We've got a farmer and a hunter, and not one of us can cook! Bramble burns WATER!"
+          },
+          {"speaker": "Bramble", "line": "I do. It's true."},
+          {
+            "speaker": "Mags",
+            "line": "Well, we can't have that. Get me out of this puddle and I'll make supper for the lot of you."
+          }
+        ]
+      },
       "brief": [
         {"speaker": "Mags", "line": "Oh! Hello, love. Sorry about the noise. And the cart. And the wheel."},
-        {"speaker": "Mags", "line": "I smelled fresh vegetables two hills back and took the short way. It wasn't."},
+        {"speaker": "Mags", "line": "I took the short way to save an hour. That was three hours ago."},
         {"speaker": "Mags", "line": "If you could give her a shove, I'll cook you something wonderful."}
       ],
       "done": [{"speaker": "Mags", "line": "There she goes! Sorry about the wheel. And the other wheel."}],

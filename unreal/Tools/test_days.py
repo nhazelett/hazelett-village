@@ -15,7 +15,7 @@ from test_skills import harvest
 from test_story import agree, until, work
 from test_thorns import Battle
 from test_trail import EDGE
-from test_welcome import WORLD, go
+from test_welcome import WORLD, go, route
 
 OFFSET=327680
 LAST=json.loads((WORLD/'village.json').read_bytes())['tutorial_days']
@@ -51,6 +51,20 @@ def stroll(g,point,reach):
         after=g.blade(1,op='sample')
         stuck=stuck+1 if math.dist((after.x,after.y),(b.x,b.y))<25 else 0
     raise AssertionError((point,b))
+
+
+def arrive(g,point,reach):
+    """Walk up to a door. The choice opens on the way and holds the camper still."""
+    for _ in range(28):
+        if page(g).kind=='choice':return
+        now=g.do(1,'sample')
+        here=now.x,now.y
+        if math.dist(here,point)<=reach:return
+        x,y=route(g,1,here,point,reach)
+        seconds=max(.12,min(1.4,math.dist(here,(x,y))/380))
+        g.do(1,f'walk {seconds} {math.degrees(math.atan2(y-now.y,x-now.x))}')
+        time.sleep(seconds+.19)
+    raise AssertionError((point,now))
 
 
 def wood(g):
@@ -142,7 +156,7 @@ def step(g,info,row):
         return
     else:
         village(g)
-        go(g,1,point,reach)
+        (arrive if kind=='choose' else go)(*((g,point,reach) if kind=='choose' else (g,1,point,reach)))
     if kind=='go':return
     if kind=='choose':
         count=len(row.get('options') or ())

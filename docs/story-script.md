@@ -101,7 +101,7 @@ Nine chapters, nine days. People find the fire and decide to stay. Ends with the
 **Chapter 4: Into the Whisperwood** (Wren and Pip)
 
 - Morning: Tobin hands every player a sword with their name etched on the blade. "Don't lose it. Don't name it something stupid." The weapon rack goes up beside the forge.
-- The feather map leads to the trail marker. Pip lands on a player's shoulder. Wren is suddenly standing behind everyone. The Mayor, delighted: "A guest! Behind me! Wonderful!"
+- Wren's introduction plays at the trail (December 21, 2026: newcomers get a scene and nobody writes ahead). Pip lands on a player's shoulder. Wren is suddenly standing behind everyone. The Mayor, delighted: "A guest! Behind me! Wonderful!"
 - Missions: a tracking lesson, lighting the Whisperwood waystone, and the first trip in to clear the first glade.
 - From this day on the Whisperwood is open. The family can go back in any day, between missions, as much as they like.
 - Night: the Band House is finished and the band walks out of its own front door for the first time. Wren does not come to the fire. She sits on the Band House roof and listens.

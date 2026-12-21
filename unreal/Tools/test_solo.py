@@ -101,7 +101,7 @@ def verify(g):
     assert list(state['players'])==['local-1']
     assert state['players']['local-1']['name']==g.name
     assert state['story']['finished'] and state['story']['day']==ends(g)
-    assert state['story']['format']==3 and not state['story']['homes']
+    assert state['story']['format']==4 and not state['story']['homes']
     assert not g.actors('homestead_staked') and not g.actors('mailbox_admired')
     assert all(e['v']==1 for e in g.events())
     missions=[m for i in range(1,ends(g)+1) for m in json.loads((WORLD/f'story/day-{i:02}.json').read_bytes())['missions']]
@@ -116,6 +116,9 @@ def verify(g):
     assert [e['target'] for e in g.actors('job_card_seen')]==cards
     assert len(g.actors('tutorial_completed'))==1
     assert page(g).ready==1
+    from test_lessons import scenes
+    told=[k[0] for k in scenes() if k[0] in ids]
+    assert [e['target'] for e in g.actors('scene_finished')]==told
     for p in g.logs:
         standalone(p.read_text(errors='replace'))
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))

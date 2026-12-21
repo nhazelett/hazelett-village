@@ -72,7 +72,7 @@ void ACampMode::HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FStrin
     if (!State || !bReady || !PC || !Seat || PC->GetPawn()!=&Player || Slots.FindRef(PC)!=Seat ||
         !Story.HasHunt() || Player.Blade.Down() || Player.Blade.Helping || Player.InOpening() || Player.Crossing() ||
         (Player.Paddling() && Action!=HuntAction::Rename) ||
-        Action<Equip || Action>HuntAction::Rename || Name.Len()>24 || Aim.ContainsNaN()) return;
+        Action<Equip || Action>HuntAction::Lock || Name.Len()>24 || Aim.ContainsNaN()) return;
     auto& A=Story.Hunt.Players[Seat-1];
     const auto& R=FHuntRules::Get();
     const double Now=State->StageTime();
@@ -94,10 +94,20 @@ void ACampMode::HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FStrin
         StorySync(TEXT("etch"));
         return;
     }
+    if (Action==HuntAction::Lock)
+    {
+        // The next animal in view, or nothing when this was the only one.
+        const auto* Next=Story.Hunt.Ahead(P,Aim.Yaw,Player.bInWood,Story,A.Prey);
+        if (!Next && A.Prey.IsEmpty()) return;
+        A.Prey=Next?Next->Id:FString();
+        if (Next) HuntEvent(TEXT("animal_locked"),Player,Next->Id,Next->At(Now));
+        StorySync({});
+        return;
+    }
     if (Action==Equip)
     {
         if (!A.Bow) return;
-        if (A.Contest==2) FinishTrial(Player);
+        if (A.Contest) FinishTrial(Player);
         A.Drawn=!A.Drawn;
         Player.LeaveFight();
         HuntEvent(TEXT("bow_equipped"),Player,TEXT("bow"),P,A.Drawn?TEXT("ready"):TEXT("away"));
@@ -107,21 +117,15 @@ void ACampMode::HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FStrin
         if (A.Contest) { FinishTrial(Player); return; }
         if (A.Pending) return; // No fresh scorecard in the middle of a return.
         if (Player.bInWood || !Player.GetCharacterMovement()->IsMovingOnGround()) return;
-        const auto& Book=FStoryBook::Get();
-        const bool Post=Book.Task(TEXT("tool_heads"))->Place.Near(P);
-        if (!(Post?A.Hits==R.Hits && A.Block && A.Roll : A.Bow && Book.Task(TEXT("take_bow"))->Place.Near(P)))
-        {
-            Player.ClientNote(TEXT("Meet Tobin at the forge or Wren by the prints after their lesson."));
-            return;
-        }
-        A.Contest=Post?1:2;
+        if (!A.Bow || !FStoryBook::Get().Task(TEXT("take_bow"))->Place.Near(P)) return;
+        A.Contest=true;
         A.Points=A.Rounds=0;
         A.Pending=false;
         A.LastTarget=-1;
         A.Start=Now;
-        A.Drawn=!Post;
+        A.Drawn=true;
         Player.LeaveFight();
-        const auto& Trial=R.Trial[A.Contest-1];
+        const auto& Trial=R.Trial;
         HuntEvent(TEXT("challenge_started"),Player,Trial.Id,P);
         Player.ClientNote(Trial.Host+TEXT("    /    ")+Trial.Name);
     }
@@ -132,8 +136,8 @@ void ACampMode::FinishTrial(ACamper& Player)
 {
     auto& A=Story.Hunt.Players[Player.Slot-1];
     if (!A.Contest) return;
-    const auto& Trial=FHuntRules::Get().Trial[A.Contest-1];
-    auto& Best=A.Contest==1?A.Post:A.Mark;
+    const auto& Trial=FHuntRules::Get().Trial;
+    auto& Best=A.Mark;
     const int32 Score=A.Points, Medal=Trial.Medal(Score);
     const auto* Ribbon=FTrialRules::Ribbon(Medal);
     HuntEvent(TEXT("challenge_ended"),Player,Trial.Id,Player.GetActorLocation(),Ribbon,Score);
@@ -146,7 +150,7 @@ void ACampMode::FinishTrial(ACamper& Player)
         HuntEvent(TEXT("record_set"),Player,Trial.Id,Player.GetActorLocation(),Ribbon,Score);
     }
     Player.ClientNote(FString::Printf(TEXT("%s    %d    %s    /    Best %d"),*Trial.Name,Score,Ribbon,Best.Score));
-    A.Contest=0;
+    A.Contest=false;
     StorySync(TEXT("challenge"));
 }
 
@@ -175,7 +179,6 @@ void ACampMode::PostHit(ACamper& Player,double Now)
     const auto* M=Story.Focus(Player.Slot);
     const bool Lesson=M && M->Key==TEXT("spin_post") && M->Owed(Player.Slot);
     A.Pending=true;
-    if (A.Contest==1) A.Points+=R.Trial[0].Hit;
     HuntEvent(TEXT("post_hit"),Player,TEXT("post"),Pole);
     AwardSkill(Player,TEXT("sword_hit"));
     if (Lesson && A.Hits<R.Hits)
@@ -208,7 +211,6 @@ void ACampMode::ResolvePost(ACamper& Player,ACampState& State,double Beat)
         State.Clash(P,Evade?Skip:Catch,Player.Slot,0);
         if (!Evade || InRoll(Beat,ClockData.NextRoll,PerfectRoll))
             AwardSkill(Player,Evade?TEXT("perfect_dodge"):TEXT("sword_parried"));
-        if (A.Contest==1) A.Points+=R.Trial[0].Defence;
         if (Credit)
         {
             if (Block) A.Block=true;
@@ -229,8 +231,7 @@ void ACampMode::ResolvePost(ACamper& Player,ACampState& State,double Beat)
             Evade?TEXT("Roll counted!"):TEXT("Block counted!"));
         StoryAdd(Player,*Task,1);
     }
-    if (A.Contest==1 && ++A.Rounds>=R.Trial[0].Rounds) FinishTrial(Player);
-    else StorySync({});
+    StorySync({});
 }
 
 void ACampMode::HuntTick(ACampState& State,float Dt)
@@ -292,14 +293,26 @@ void ACampMode::HuntTick(ACampState& State,float Dt)
         const int32 Seat=Player->Slot;
         auto& A=H.Players[Seat-1];
         if (A.Pending && Now>=H.Spin+R.Impact) ResolvePost(*Player,State,H.Spin+R.Impact);
-        if (A.Contest && (Player->Crossing() || Now>=A.Start+R.Trial[A.Contest-1].Seconds)) FinishTrial(*Player);
+        if (A.Contest && (Player->Crossing() || Now>=A.Start+R.Trial.Seconds)) FinishTrial(*Player);
         if (A.Drawn && (Player->Crossing() || Player->Blade.Down())) { A.Drawn=false; Dirty=true; }
         FWildlife* Nearest=nullptr;
         double Radius=Lesson->Place.Radius;
         const auto Bit=CampRules::Roster::Bit(Seat);
+        if (!A.Prey.IsEmpty())
+        {
+            const auto* Held=H.Find(A.Prey);
+            if (!Held || !H.Visible(*Held,Story) || Player->Crossing() || Player->Blade.Down() ||
+                Player->bInWood!=Held->Kind().Wood ||
+                FVector::Dist2D(Held->At(Now),Player->GetActorLocation())>FHunt::LetGo)
+            {
+                A.Prey.Empty();
+                Dirty=true;
+            }
+        }
+        // Only the animal you have locked on to. Standing near one teaches nothing.
         for (auto& Animal:H.Animals)
         {
-            if (A.Contest || Player->Crossing() || Player->Blade.Down() || !Animal.Calm(Now) ||
+            if (Animal.Id!=A.Prey || A.Contest || Player->Crossing() || Player->Blade.Down() || !Animal.Calm(Now) ||
                 !H.Visible(Animal,Story) || (Animal.Studied&Bit) || Player->bInWood!=Animal.Kind().Wood) continue;
             const double Range=FVector::Dist2D(Animal.At(Now),Player->GetActorLocation());
             if (Range<=Radius) { Nearest=&Animal; Radius=Range; }
@@ -320,6 +333,7 @@ void ACampMode::HuntTick(ACampState& State,float Dt)
         if (Page.Finder.IsEmpty()) Page.Finder=CamperName(*Player);
         Nearest->Studied|=Bit;
         A.Subject.Empty();
+        A.Prey.Empty();
         A.Watch=0.;
         AwardSkill(*Player,TEXT("animal_studied"));
         HuntEvent(TEXT("animal_studied"),*Player,Kind.Id,Nearest->At(Now),Page.Finder);

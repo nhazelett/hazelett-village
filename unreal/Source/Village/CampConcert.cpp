@@ -280,7 +280,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
     Elapsed+=Dt;
     const bool Solo=Scene<0 && Owner.Story.WaitingForWagon();
-    const bool Away=Solo && Owner.Story.Done(TEXT("first_load")) && !Owner.Story.Done(TEXT("lamp_a"));
+    const bool Away=Solo && Owner.Story.Done(TEXT("first_load")) && !Owner.Story.Done(TEXT("road_stone"));
     if (Scene<0 && Owner.Story.Day==1)
         Players[1].Locate(Owner.Story.Teacher(TEXT("Bramble")),Away?-142:194);
     Players[0].Body->SetVisibility(!Solo);
@@ -303,11 +303,11 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     else if (Players[1].Voice) Players[1].Voice->SetPitchMultiplier(1.f);
     const double Sample=Turn?CampRules::FirstPhrase+Since*1.17:Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
     const auto& Story=Owner.Story;
-    bool End=false;
     const auto* PC=Owner.GetWorld()->GetFirstPlayerController();
     const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
-    const bool Talk=Scene<0 && Local && (!Local->Chat.Brief.IsEmpty() || Story.Reading(Local->Slot,End));
-    const bool Rest=Talk || Away || (Scene<0 && Story.Campaign() && Story.Phase!=FFamilyStory::Night &&
+    const bool Music=Scene<0 && Story.Music();
+    const bool Talk=Scene<0 && !Music && Local && (!Local->Chat.Brief.IsEmpty() || Story.Busy(Local->Slot));
+    const bool Rest=Talk || Away || (Scene<0 && !Music && Story.Campaign() && Story.Phase!=FFamilyStory::Night &&
         Story.Phase!=FFamilyStory::Sleep && Story.Phase!=FFamilyStory::Dusk && !Solo);
     const bool Silent=Rest || Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));
     auto& Smith=Owner.StoryScene.Smithy;

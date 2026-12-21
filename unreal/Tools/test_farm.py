@@ -15,7 +15,7 @@ from test_lots import PLAN
 
 DATA=json.loads((WORLD/'farm.json').read_bytes())
 PAGE=json.loads((WORLD/'story/day-05.json').read_bytes())
-CROW,TABLE,BLANKET=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','stump','blanket'))
+CROW,TABLE,STRAW,BED=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','stump','straw',PAGE['bed']))
 Bed=namedtuple('Bed','id owner side crop plants wet grade amount grams x y')
 Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id option side plots')
 FIELD=PAGE['targets']['field']['at_cm'][:2]
@@ -162,7 +162,7 @@ def sow(g):
         work(g)
     for seat in range(2,g.count+1):
         work(g,seat)
-    agree(g,'raise_crow')
+    agree(g,'cut_straw')
     wet=sync(g,lambda f:all(b.wet for b in f.plots.values()))
     assert not wet.visible and len(g.actors('bed_watered'))==g.count
     for b in wet.plots.values():
@@ -174,6 +174,13 @@ def sow(g):
 def scarecrow(g):
     finish(g,'mystery_seeds')
     talk(g,'keep_watch')
+    aim(g,1,STRAW,185)
+    snap(g,face(g,1,STRAW),-14)
+    for bundle in range(3):
+        until(g,focus='cut_straw',score=bundle)
+        step(g,1)
+    agree(g,'raise_crow')
+    snap(g,face(g,1,STRAW),-14)
     for seat in g.children:
         aim(g,seat,CROW,205)
     snap(g,face(g,1,CROW),-11)
@@ -318,7 +325,7 @@ def next_morning(g):
     assert before.checksum==sync(g).checksum
     restart(g,'-','night')
     for seat in sorted(g.children):
-        go(g,seat,BLANKET,330)
+        go(g,seat,BED,PAGE['targets'][PAGE['bed']]['radius_cm']-24)
         work(g,seat)
         if seat<g.count:until(g,seat,beds=(1<<seat)-1)
     until(g,phase='sleep')

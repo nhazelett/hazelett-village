@@ -4,10 +4,10 @@
   "fade_seconds": 2.5,
   "hint": "Talk to Bramble beside the fire.",
   "entrance": "The first evening",
-  "night": "Two old friends, one fire. The Mayor's asleep in the wagon. Meet at the blanket when you're ready.",
-  "bed": "blanket",
+  "night": "Two old friends, one fire. The Mayor's asleep in the wagon. The cabin's dry, so sleep there when you're ready.",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "old_man": {"at_cm": [264, 48, 0], "radius_cm": 295},
     "pines": {"at_cm": [-530, 680, 0], "radius_cm": 286},
     "fire": {"at_cm": [0, 0, 0], "radius_cm": 276},
@@ -16,7 +16,8 @@
     "lane_a": {"at_cm": [324, -265, 0], "radius_cm": 230},
     "lane_b": {"at_cm": [352, 266, 0], "radius_cm": 204},
     "lane_c": {"at_cm": [-246, 677, 0], "radius_cm": 218},
-    "lane_d": {"at_cm": [265, 1440, 0], "radius_cm": 232}
+    "lane_d": {"at_cm": [265, 1440, 0], "radius_cm": 232},
+    "rocks": {"at_cm": [351, -546, 0], "radius_cm": 300}
   },
   "lots": [{"id": "cabin", "stage": "staked"}],
   "missions": [
@@ -36,7 +37,13 @@
       ],
       "done": [{"speaker": "Bramble", "line": "There. Haven't had company at this fire in a long while."}],
       "steps": [
-        {"id": "meet_bramble", "type": "talk", "target": "old_man", "scope": "shared", "text": "Talk to Bramble by the fire."},
+        {
+          "id": "meet_bramble",
+          "type": "talk",
+          "target": "old_man",
+          "scope": "shared",
+          "text": "Talk to Bramble by the fire."
+        },
         {
           "id": "ten_wood",
           "type": "gather",
@@ -64,14 +71,28 @@
       "id": "family_cabin",
       "name": "A roof over your heads",
       "giver": "Bramble",
-      "opens": "A shared cabin",
-      "why": "It'll be cold by midnight and you've got no roof.",
+      "opens": "A cabin to sleep in",
+      "why": "It'll be cold by midnight, and you shouldn't sleep on the ground.",
       "brief": [
-        {"speaker": "Bramble", "line": "Somebody started a cabin up the path and never finished it."},
-        {"speaker": "Bramble", "line": "Now we've got light to work by, and I can still hold up one end of a wall."},
-        {"speaker": "Bramble", "line": "Carry the wood up and we'll stand the walls. You'll sleep dry tonight."}
+        {
+          "speaker": "Bramble",
+          "line": "There's an old cabin up the path, or what's left of one. It doesn't belong to anybody. It's been empty as long as I've been coming here."
+        },
+        {
+          "speaker": "Bramble",
+          "line": "I say we put it back together for shelter. I can still hold up one end of a wall."
+        },
+        {
+          "speaker": "Bramble",
+          "line": "Bring some wood up from the pile and we'll get the walls standing. You'll sleep dry tonight."
+        }
       ],
-      "done": [{"speaker": "Bramble", "line": "Crooked as my fingers. And it's yours."}],
+      "done": [
+        {
+          "speaker": "Bramble",
+          "line": "It's a bit crooked, but it'll keep the rain off. Sleep in there tonight. It beats lying on the ground."
+        }
+      ],
       "steps": [
         {
           "id": "first_load",
@@ -109,16 +130,24 @@
     },
     {
       "id": "spring_bed",
-      "name": "Greens by spring",
+      "name": "A little garden",
       "giver": "Bramble",
-      "opens": "Garden bed and a mystery pouch",
+      "opens": "A garden bed",
       "why": "A roof is for tonight. A garden is for staying.",
       "brief": [
         {"speaker": "Bramble", "line": "You could be gone by morning. Most folks are."},
         {"speaker": "Bramble", "line": "But if you're stopping a while, you'll want something growing."},
-        {"speaker": "Bramble", "line": "Knock a bed together by the cabin. I've got something to go in it."}
+        {
+          "speaker": "Bramble",
+          "line": "Knock a bed together by the cabin. I've got some greens to put in it, and something else I want to show you."
+        }
       ],
-      "done": [{"speaker": "Bramble", "line": "What grows? Beats me. Somebody who knows plants will turn up. They always do."}],
+      "done": [
+        {
+          "speaker": "Bramble",
+          "line": "Somebody who knows plants will turn up sooner or later. Then we'll find out what these are."
+        }
+      ],
       "steps": [
         {
           "id": "build_bed",
@@ -133,9 +162,9 @@
           "type": "talk",
           "target": "old_man",
           "scope": "each",
-          "text": "Get the seed pouch from Bramble.",
-          "line": "Kept 'em dry for years. No label. I meant to write one.",
-          "teach": ["Come here a minute. I've been carrying something for you. Didn't know it was you, mind."]
+          "text": "See what Bramble has been carrying.",
+          "line": "Seeds. I've had them for years, and I've no idea what they grow. I'll hang on to them until we meet a proper farmer.",
+          "teach": ["Come here a minute. I've got something to show you."]
         }
       ]
     },
@@ -147,9 +176,19 @@
       "last": true,
       "why": "Nobody can find a village they can't see.",
       "brief": [
-        {"speaker": "Bramble", "line": "I wrote to an old friend a while back. Told her there was a fire here worth finding."},
-        {"speaker": "Bramble", "line": "Then the road lamps went out, one by one, and I let them."},
-        {"speaker": "Bramble", "line": "There's four posts. Hang a lantern on each. If she's still out there, she'll need them."}
+        {
+          "speaker": "Bramble",
+          "line": "My friend Clem is on her way here, and the Mayor's giving her a ride. They could be along any night now."
+        },
+        {
+          "speaker": "Bramble",
+          "line": "They won't find us in the dark. There are four lamp posts along the road, but they're loose, and a lantern would pull them right over."
+        },
+        {
+          "speaker": "Bramble",
+          "line": "So we need stone to pack in around the bottom. Break up some of those rocks past the fire and we'll set the posts properly."
+        },
+        {"speaker": "Bramble", "line": "Once a post stands up straight, you can hang a lantern on it."}
       ],
       "done": [
         {"speaker": "Bramble", "line": "Look at that. You can see the whole road."},
@@ -166,16 +205,57 @@
       },
       "steps": [
         {
+          "id": "road_stone",
+          "type": "gather",
+          "target": "rocks",
+          "scope": "shared",
+          "text": "Mine 8 stone from the grey rocks.",
+          "material": "stone",
+          "amount": 8,
+          "teach": [
+            "Swing at a rock the same way you swung at the pines. Your pick does the rest, and your Mining goes up."
+          ],
+          "line": "That's good solid stone."
+        },
+        {
           "id": "lamp_a",
-          "type": "place",
+          "type": "deliver",
           "target": "lane_a",
           "scope": "shared",
-          "text": "Hang a lantern at road post 1 of 4.",
-          "teach": ["Hang it with F. Fireflies like a lantern. Always have."]
+          "text": "Set road post 1 of 4 with stone and hang a lantern.",
+          "material": "stone",
+          "amount": 2,
+          "teach": [
+            "Tap F at the post. Two stones to hold it steady, then the lantern goes on. Fireflies like a lantern."
+          ]
         },
-        {"id": "lamp_b", "type": "place", "target": "lane_b", "scope": "shared", "text": "Hang a lantern at road post 2 of 4."},
-        {"id": "lamp_c", "type": "place", "target": "lane_c", "scope": "shared", "text": "Hang a lantern at road post 3 of 4."},
-        {"id": "lamp_d", "type": "place", "target": "lane_d", "scope": "shared", "text": "Hang a lantern at road post 4 of 4."}
+        {
+          "id": "lamp_b",
+          "type": "deliver",
+          "target": "lane_b",
+          "scope": "shared",
+          "text": "Set road post 2 of 4 with stone and hang a lantern.",
+          "material": "stone",
+          "amount": 2
+        },
+        {
+          "id": "lamp_c",
+          "type": "deliver",
+          "target": "lane_c",
+          "scope": "shared",
+          "text": "Set road post 3 of 4 with stone and hang a lantern.",
+          "material": "stone",
+          "amount": 2
+        },
+        {
+          "id": "lamp_d",
+          "type": "deliver",
+          "target": "lane_d",
+          "scope": "shared",
+          "text": "Set road post 4 of 4 with stone and hang a lantern.",
+          "material": "stone",
+          "amount": 2
+        }
       ]
     }
   ]

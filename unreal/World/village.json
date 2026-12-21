@@ -9,7 +9,7 @@
   "keep_clear_cm": 704,
   "stake_spacing_cm": 470,
   "post": {"solo_cm_s": 165, "pair_cm_s": 315, "grip_cm": 340, "porch_degrees": 27},
-  "mayor": {"at_cm": [-69, 412, 0], "walk_cm_s": 198, "lean_degrees": 12, "letter": "Need a forge. Don't touch the cat."},
+  "mayor": {"at_cm": [-69, 412, 0], "walk_cm_s": 198, "lean_degrees": 12},
   "board": {"at_cm": [-6230, 292, 0]},
   "bench": {"at_cm": [32, -358, 0]},
   "wagon": {"at_cm": [-8750, 879, 0]},

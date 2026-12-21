@@ -97,8 +97,8 @@ FString ACampMode::FairResult(ACamper& Player,const FString& Entry) const
         return Best==TEXT("masterwork")?TEXT("Masterwork. Tobin nodded. Twice"):
             Best==TEXT("fine")?TEXT("Fine work. Tobin nodded. Once"):TEXT("Honest work. Tobin said so out loud");
     }
-    const int32 Score=Story.Hunt.For(Seat).Post.Score;
-    return Score?FString::Printf(TEXT("%d points at the Post"),Score):FString(TEXT("The Post lost. It always loses"));
+    const int32 Score=Story.Hunt.For(Seat).Mark.Score;
+    return Score?FString::Printf(TEXT("%d points at Wren's Mark"),Score):FString(TEXT("Wren says the haystack never saw it coming"));
 }
 
 // What the finished step gives the player who did it. Every reward is written

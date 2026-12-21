@@ -4,10 +4,10 @@
   "fade_seconds": 3,
   "hint": "Mayor Hale is awake, and he has a plan.",
   "entrance": "The Mayor's welcome",
-  "night": "A letter for the Mayor, burnt at the edges: \"Need a forge. Don't touch the cat.\"",
-  "bed": "blanket",
+  "night": "The Mayor fell asleep on his bench with his hat on. Bramble and Clem are still playing by the fire.",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "music": {"lot": "band_house", "radius_cm": 247},
     "new_wall": {"lot": "cottage", "radius_cm": 255},
     "ribbons": {"at_cm": [196, 25, 0], "radius_cm": 314},
@@ -20,16 +20,19 @@
   "missions": [
     {
       "id": "music_home",
-      "name": "Somewhere for the music to sleep",
+      "name": "A home for the band",
       "giver": "Mayor Hale",
       "opens": "Band House frame",
-      "why": "The music brought everyone here, and it's sleeping in a wagon.",
+      "why": "Bramble and Clem keep their instruments in a wagon. One good rain would ruin them.",
       "brief": [
         {
           "speaker": "Mayor Hale",
           "line": "Good morning! I went to sleep in a wagon and woke up in a village! That's the best sleep I've ever had!"
         },
-        {"speaker": "Mayor Hale", "line": "First thing a town needs is somewhere for the music to sleep."},
+        {
+          "speaker": "Mayor Hale",
+          "line": "The first thing I want to build is a Band House! The instruments are sitting out in a wagon, and one good rain would ruin them."
+        },
         {"speaker": "Mayor Hale", "line": "Bramble and Clem can't agree what it should look like. So you decide!"}
       ],
       "done": [{"speaker": "Clem", "line": "Fine. It's a good choice. Don't tell him I said so."}],
@@ -96,11 +99,22 @@
       "last": true,
       "why": "A stranger should see this fire and know there's a party.",
       "brief": [
-        {"speaker": "Mayor Hale", "line": "That's two houses started before lunch! We should look like we meant it."},
+        {
+          "speaker": "Mayor Hale",
+          "line": "That's two houses started before lunch! This place will be blooming in no time!"
+        },
         {"speaker": "Mayor Hale", "line": "I packed forty feet of bunting in case of exactly this."},
-        {"speaker": "Mayor Hale", "line": "Pick your colour and help me string it round the fire."}
+        {
+          "speaker": "Mayor Hale",
+          "line": "Pick your colour and help me string it round the fire. We'll make this a place people love to come to, it's my favorite spot out here."
+        }
       ],
-      "done": [{"speaker": "Mayor Hale", "line": "By the powers vested in me, I hereby declare this bench..."}],
+      "done": [
+        {
+          "speaker": "Mayor Hale",
+          "line": "Look at it. This place is amazing, isn't it? Imagine all the nights under the stars we'll have here."
+        }
+      ],
       "job_card": {
         "title": "Homes and doing things together",
         "lines": [
@@ -132,9 +146,27 @@
           "text": "Tie the bunting to post 1 of 4.",
           "teach": ["Start at the post by the fire. A good knot at each one. Any knot! They're all good knots!"]
         },
-        {"id": "flag_b", "type": "place", "target": "pin_b", "scope": "shared", "text": "Tie the bunting to post 2 of 4."},
-        {"id": "flag_c", "type": "place", "target": "pin_c", "scope": "shared", "text": "Tie the bunting to post 3 of 4."},
-        {"id": "flag_d", "type": "place", "target": "pin_d", "scope": "shared", "text": "Tie the bunting to post 4 of 4."}
+        {
+          "id": "flag_b",
+          "type": "place",
+          "target": "pin_b",
+          "scope": "shared",
+          "text": "Tie the bunting to post 2 of 4."
+        },
+        {
+          "id": "flag_c",
+          "type": "place",
+          "target": "pin_c",
+          "scope": "shared",
+          "text": "Tie the bunting to post 3 of 4."
+        },
+        {
+          "id": "flag_d",
+          "type": "place",
+          "target": "pin_d",
+          "scope": "shared",
+          "text": "Tie the bunting to post 4 of 4."
+        }
       ]
     }
   ]

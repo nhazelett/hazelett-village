@@ -71,11 +71,10 @@ These are for the player who wants to show what they can do. They give titles an
 
 **Feats** are one-time badges, mostly for fighting and exploring. The first player in the family to earn each one gets a line in the Chronicle. Examples: Not a Leaf Stirred (study ten kinds of animal in one day). Untouched (beat the Old Stump without being hit). First In (first to set foot in a new region).
 
-**Challenges** are short repeatable tests with bronze, silver and gold medals, done with the normal controls. Three to start, all about the player's own hands:
+**Challenges** are short repeatable tests with bronze, silver and gold medals, done with the normal controls. Two to start, both about the player's own hands:
 
 | Villager | Challenge | Scored on |
 | --- | --- | --- |
-| Tobin | The Post: his spinning practice post | Hits, blocks and dodges without being clipped |
 | Wren | Wren's Mark: wooden cutouts slide and pop up between the trees of her glade; hit them with the bow | Targets hit, time |
 | Ambrose | On Purpose: hit his floating teacups with the right spell | Cups, time |
 

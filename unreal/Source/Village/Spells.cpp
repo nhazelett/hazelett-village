@@ -69,10 +69,9 @@ void ACampMode::CastSpell(ACamper& Player,float Yaw)
     auto* PC=Player.GetController();
     auto* State=GetGameState<ACampState>();
     const auto* Spell=Spells::Find(Player.Skills.School);
-    bool Ending=false;
     if (!bReady || !Spell || !State || !PC || Slots.FindRef(PC)!=Seat || PC->GetPawn()!=&Player ||
         Player.Crossing() || Player.InOpening() || Player.Blade.Down() || Player.Blade.Attacking() ||
-        Story.Phase==FFamilyStory::Sleep || Story.Reading(Seat,Ending) ||
+        Story.Phase==FFamilyStory::Sleep || Story.Busy(Seat) ||
         !Player.GetCharacterMovement()->IsMovingOnGround()) return;
     const double Now=Clock(),Stage=State->StageTime();
     if (Now<SpellNext.FindRef(Seat)) return;

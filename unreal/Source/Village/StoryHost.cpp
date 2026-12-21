@@ -183,6 +183,11 @@ void ACampMode::StoryBegin(const FStoryTask& Step)
     {
         if (Step.Brief.Num()) Mark.Briefing.Init(0,8);
         else StoryEvent(TEXT("mission_started"),0,Step.Mission,&Step);
+        if (Step.Scene.Exists())
+        {
+            Mark.Scene=1;
+            StoryEvent(TEXT("scene_started"),1,Step.Mission,&Step);
+        }
     }
 }
 
@@ -201,6 +206,11 @@ void ACampMode::StoryAdvance(int32 Seat)
     {
         Progress.Ending.Init(0,8);
         Progress.Ending[0]=1;
+        if (Step.Finale.Exists())
+        {
+            Progress.Scene=1;
+            StoryEvent(TEXT("scene_started"),1,Step.Mission,&Step);
+        }
     }
     Story.Hands=0;
     StudyTime.Reset();
@@ -340,8 +350,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const auto* Page=Story.Page();
     if (!Page || !CanWork(Player) || !(Story.Present & Bit(Seat))) return;
     const auto* Mark=Story.Focus(Seat);
-    bool End=false;
-    if (Story.Reading(Seat,End) || (Mark && !Story.Working(Mark,Seat))) return;
+    if (Story.Busy(Seat) || (Mark && !Story.Working(Mark,Seat))) return;
     if (Key==TEXT("tool_heads"))
     {
         if (!Player.bInWood && Story.HasForge() && ((Mark && Mark->Key==Key) || Story.Done(TEXT("tool_heads"))))
@@ -358,7 +367,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     }
     if (!Mark && Story.Phase==FFamilyStory::Night && Key==TEXT("bed") && Choice==0)
     {
-        if (!Page->Bed.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Come closer to the blanket.")); return; }
+        if (!Page->Bed.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Come closer to the cabin.")); return; }
         Story.Beds^=Bit(Seat);
         StoryEvent(TEXT("story_rest"),Seat,(Story.Beds&Bit(Seat))?TEXT("bed"):TEXT("awake"));
         if ((Story.Beds & Story.Present)==Story.Present) ChangePhase(FFamilyStory::Sleep);
@@ -381,7 +390,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
     // Mission credit for these actions requires a checked inventory or a real harvest.
-    if (Step->Day==5 || (Step->Day==6 && (Step->Each || Key==TEXT("new_dishes")))) return;
+    if ((Step->Day==5 && Key!=TEXT("cut_straw")) || (Step->Day==6 && (Step->Each || Key==TEXT("new_dishes")))) return;
     if (Key==TEXT("spin_post") || Key==TEXT("leave_glade") || Key==TEXT("cast_first")) return;
     if (Step->Illustrated())
     {
@@ -430,16 +439,11 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     if (!Page) return;
     using S=FFamilyStory;
     StoryTime+=Dt;
-    bool Closing=false;
-    if (Story.Campaign() && !Story.Reading(1,Closing)) VillageTick(Dt);
+    if (Story.Campaign() && !Story.Busy(1)) VillageTick(Dt);
     if (Story.Campaign() && Story.Day>=4) HuntTick(State,Dt);
     if (Story.Campaign() && Story.Day>=5) FarmTick(State);
     if (Story.HasFarm() && Story.Day>=6) KitchenTick(Dt);
-    if (Story.Campaign() && Story.Phase==S::Dusk)
-    {
-        bool End=false;
-        if (Story.Reading(1,End)) { StoryTime=0; return; }
-    }
+    if (Story.Campaign() && Story.Phase==S::Dusk && Story.Busy(1)) { StoryTime=0; return; }
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);

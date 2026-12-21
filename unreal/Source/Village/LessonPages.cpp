@@ -174,7 +174,7 @@ struct FLessonPaper : FPage
             for (int I=0;I<4;++I) Box(PX-20,PY-15+I*11,40,3,Pale);
             Bar(20,14,43,-29,4,Iron);
         }
-        else if (Id==TEXT("post"))
+        else if (Id==TEXT("mark"))
             for (int I=0;I<4;++I) Corner(PX-37+I*10,PY-37+I*10,74-I*20,74-I*20,37-I*10,I%2?Pale:Hue);
         else if (Id==TEXT("matchstick"))
         {
@@ -322,6 +322,8 @@ bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)
     const float W=Canvas->SizeX,H=Canvas->SizeY,S=FMath::Min(W/1000.f,H/650.f);
     if (View.Speech)
     {
+        if (View.Scene)
+            for (float Top:{0.f,H*.92f}) DrawRect(FLinearColor(.006f,.004f,.003f),0,Top,W,H*.08f+1);
         FLessonPaper Page(*Canvas,W*.5f-370*S,0,S);
         const auto Lines=Page.Wrap(View.Speech->Line,664,20);
         const float Height=122+Lines.Num()*25;

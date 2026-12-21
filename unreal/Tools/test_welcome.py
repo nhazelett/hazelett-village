@@ -199,10 +199,15 @@ def check(count, render, watch, continuing=None):
             # Leave space by the trellis for the other simulated campers.
             if seat>1:
                 go(g,seat,(x+314+seat*110,y-350 if seat%2 else y+110),159)
-        agree(g,'lamp_a')
+        agree(g,'road_stone')
         finish(g,'spring_bed')
         talk(g,'light_road')
         print(f'PASS {count} campers from fresh spawn, three trees, fire, shared wall, completed cabin, garden and individual pouches')
+        until(g,focus='road_stone')
+        for rock in ('stone-01','stone-02','stone-03','stone-04'):
+            if until(g).focus!='road_stone':break
+            go(g,partner,rock,213)
+            harvest(g,partner,rock,'rock_mined')
         for letter in 'abcd':
             until(g,focus='lamp_'+letter)
             go(g,1,'lane_'+letter,178)
@@ -214,7 +219,7 @@ def check(count, render, watch, continuing=None):
         agree(g,'-',day=1,phase='night')
         snap(g,-98)
         for seat in g.children:
-            go(g,seat,'blanket',324)
+            go(g,seat,'cabin_door',PAGES[0]['targets']['cabin_door']['radius_cm']-24)
             work(g,seat)
             if seat<count:
                 until(g,beds=(1<<seat)-1)

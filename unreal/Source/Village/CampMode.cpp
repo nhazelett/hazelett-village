@@ -640,7 +640,8 @@ void ACampMode::Logout(AController* PC)
         {
             auto& Player=Story.Hunt.Players[Slot-1];
             Player.Drawn=Player.Pending=false;
-            Player.Contest=0;
+            Player.Contest=false;
+            Player.Prey.Empty();
             Player.Watch=0;
         }
         StorySeats();

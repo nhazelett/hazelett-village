@@ -5,9 +5,9 @@
   "hint": "Wren is down off the roof, and she's looking at the wood.",
   "entrance": "The Old Stump",
   "night": "No speech tonight. All five of them play, and Wren has a seat by the fire. Somewhere behind the wagon, the Mayor is practising on Baxter.",
-  "bed": "blanket",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "claws_a": {"area": "whisperwood", "at_cm": [-2300, -880, 0], "radius_cm": 310},
     "claws_b": {"area": "whisperwood", "at_cm": [-1250, -700, 0], "radius_cm": 310},
     "claws_c": {"area": "whisperwood", "at_cm": [-420, 40, 0], "radius_cm": 310},

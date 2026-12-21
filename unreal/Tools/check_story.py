@@ -132,6 +132,8 @@ def validate(data, filename, keys, lots=None):
             require(2<=len(brief)<=4 and brief[0].get('speaker')==mission['giver'],mid+' brief')
             for sentence in brief+mission.get('done',[]):
                 require(sentence.get('speaker') in SPEAKERS and words(sentence.get('line')),mid+' dialogue')
+            for field in ('scene','finale'):
+                validate_scene(mission,field)
             last=all(later.get('giver')!=mission['giver'] for later in missions[number+1:])
             card=mission.get('job_card')
             require(last==bool(card),mid+' job_card')
@@ -191,6 +193,11 @@ def validate(data, filename, keys, lots=None):
     for job in data.get('lots',[]):
         if 'overnight' in job:
             require(job['overnight'] in STAGES and posted[job['id']]+1==STAGES.index(job['overnight']), 'overnight order')
+    if not practice:
+        opening=[m['scene'] for m in missions if 'scene' in m]
+        name=ARRIVALS.get(day)
+        require(len(opening)==int(name is not None), 'one introduction for each newcomer')
+        require(not name or any(line['speaker']==name for line in opening[0]['lines']), 'introduce '+str(name))
     for lot,n in repairs.items():
         require(n==lots[lot]['repair_units'], 'incomplete repair '+lot)
     if data['day']==2:
@@ -234,6 +241,26 @@ def validate_later(data, posted):
     if day==11:
         require([o['id'] for o in step['pick_object']['options']]=='matchstick whistle seed candle'.split() and
                 step['pick_object'].get('confirm'), 'four schools, asked twice')
+
+
+def validate_scene(mission, field):
+    """A newcomer's introduction, or the last evening of a job."""
+    scene = mission.get(field)
+    if scene is None:
+        return
+    mid = mission['id']+' '+field
+    require(set(scene)=={'view','at','lines'} and -360<=scene['view']<=360, mid+' shape')
+    require(scene['at'] and set(scene['at'])<=SPEAKERS and
+            all(len(p)==2 and max(map(abs,p))<20000 for p in scene['at'].values()), mid+' marks')
+    lines = scene['lines']
+    require(2<=len(lines)<=12, mid+' length')
+    for line in lines:
+        require(line.get('speaker') in SPEAKERS and words(line.get('line')), mid+' dialogue')
+        require(line.get('shot','wide') in ('wide','music'), mid+' shot')
+
+
+# Everyone who walks into the village for the first time is introduced.
+ARRIVALS = {3:'Tobin',4:'Wren',5:'Hazel',6:'Mags',7:'Ezgi',10:'The Balloonist',11:'Ambrose'}
 
 
 def negative_lessons(data,lots):
@@ -320,14 +347,13 @@ def validate_hunt(data,day):
     require(.4<=data.get('roll_protection_s',0)<=.56,'roll protection must include perfect timing and end by cooldown')
     require(post['hits']==3 and steps['spin_post']['amount']==post['hits']+2 and
             0<post['impact_s']<post['turn_s'] and 0<post['reach_cm']<=post['radius_cm'],'quintain')
-    require([t['id'] for t in data['trials']]==['post','mark'],'both challenges')
-    for t in data['trials']:
-        require(0<t['bronze']<t['silver']<t['gold'] and 0<t['rounds']<=20 and
-                0<t['seconds']<=180 and t['hit']>0,t['id'])
-    ring,mark=data['trials']
+    mark=data['challenge']
+    require(mark['id']=='mark' and 0<mark['bronze']<mark['silver']<mark['gold'] and 0<mark['rounds']<=20 and
+            0<mark['seconds']<=180 and mark['hit']>0,"Wren's Mark")
+    names=data['sword_names']
+    require(20<=len(names)==len(set(names)) and len(names)%5==0 and
+            all(re.fullmatch("[A-Za-z0-9 '-]{1,24}",n) and n==n.strip() for n in names),'sword names')
     targets=data['range']
-    require(ring['gold']<=ring['rounds']*(ring['hit']+ring['defence']) and
-            ring['rounds']*post['turn_s']<ring['seconds'],'post gold reachable')
     require(0<2*targets['rise_s']<targets['on_s'] and len(targets['marks_cm'])>=2,'moving target')
     left=mark['seconds']-(mark['rounds']-1)*targets['on_s']-targets['rise_s']
     require(left>0 and mark['rounds']*mark['hit']+int(left)*mark['time_bonus']>=mark['gold'],'mark gold reachable')
@@ -353,7 +379,7 @@ def check_hunt(folder,day):
     data=json.loads((folder/'hunt.json').read_bytes())
     validate_hunt(data,day)
     for path,value in [(('species',0,'shots'),2),(('species',-1,'shots'),1),(('friends',),['owl']),
-                       (('trials',1,'gold'),900),(('trials',0,'silver'),4),(('teaching','impact_s'),8),
+                       (('challenge','gold'),900),(('challenge','silver'),4),(('sword_names',0),'Bad/Name'),(('teaching','impact_s'),8),
                        (('roll_protection_s',),.39),(('roll_protection_s',),.6)]:
         bad=deepcopy(data)
         parent=bad
@@ -365,15 +391,15 @@ def check_hunt(folder,day):
         except ValueError:
             continue
         raise AssertionError(path)
-    print('PASS one border, personal runes, reachable medals, roll window, calm study, shots and protected friends, eight rejections')
+    print('PASS one border, personal runes, reachable medals, sword names, roll window, calm study, shots and protected friends, nine rejections')
 
 
 def validate_farm(farm, day, west):
     steps = [step for mission in day['missions'] for step in mission['steps']]
     require([s['id'] for s in steps] == [
-        'set_bed','sow_pouch','first_splash','raise_crow','dress_crow','mend_hat',
+        'set_bed','sow_pouch','first_splash','cut_straw','raise_crow','dress_crow','mend_hat',
         'pull_roots','show_harvest'], 'garden order')
-    require([s['id'] for s in steps if s['scope']=='shared']==['raise_crow','mend_hat'], 'garden ownership')
+    require([s['id'] for s in steps if s['scope']=='shared']==['cut_straw','raise_crow','mend_hat'], 'garden ownership')
     require(farm['format']==1 and [(s['side'],s['building']) for s in farm['sizes']]==[(2,1),(3,5),(4,15)],
             'garden sizes and Building gates')
     crops = farm['crops']
@@ -389,7 +415,7 @@ def validate_farm(farm, day, west):
                 for s in farm['sizes']), 'reachable after placement')
     require(all(west+10<=q['x']<=farm['border'] and abs(q['y'])<=farm['border']
                 for q in farm['bushes']+[farm[k] for k in ('tent','road','bunting','seedTable')]), 'field outside map')
-    require(all(s.get('amount',1)==1 and not s.get('per_player') for s in steps),'garden step count')
+    require(all(s.get('amount',1)==(3 if s['id']=='cut_straw' else 1) and not s.get('per_player') for s in steps),'garden step count')
 
 
 def check_farm(folder, day):
@@ -536,6 +562,9 @@ def check(folder=STORY):
             if data['day']==1:
                 camera_subjects(lots,data)
                 require(all(p['step'] in keys for p in plan['lamps']), 'missing road lantern')
+                road=[s for m in data['missions'] for s in m['steps'] if s.get('material')=='stone']
+                require(road[0]['type']=='gather' and road[0]['amount']==sum(s['amount'] for s in road[1:]) and
+                        len(road)==5, 'mine exactly what the four lanterns need')
             if data['day']==2:
                 negative_lessons(data,lots)
             if data['day']==3:

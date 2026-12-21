@@ -246,6 +246,12 @@ public:
     UFUNCTION(Server,Reliable) void ServerStory(const FString& Step,int32 Choice,bool Press);
     UFUNCTION(Server,Reliable) void ServerLesson(const FString& Step,int32 Cursor,bool End,bool Skip);
     bool LessonInput(bool Skip=false,int32 Pick=0);
+    UFUNCTION(Server,Reliable) void ServerScene(const FString& Step,int32 Cursor,bool Skip);
+    bool SceneCamera(ACampState& State,const FLessonView& Page,FMinimalViewInfo& View);
+    void HideForShot();
+    TArray<FString> SceneCast;
+    FString SceneLine;
+    double SceneAt=0;
     int32 CardIndex=0, DesignIndex=0;
     // A lasting choice waits here for its second yes.
     int32 SureOf=0;
@@ -331,6 +337,8 @@ private:
     void ToggleBow();
     void DrawTrial();
     void NameSword();
+    void EndNaming(const FString& Name,bool Keep);
+    bool bAskedName=false;
     void SendHunt(uint8 Action,const FString& Name={});
     UFUNCTION(Server,Reliable) void ServerHunt(uint8 Action,FRotator Aim,const FString& Name);
     TSharedPtr<class SEditableTextBox> SwordField;
@@ -480,6 +488,7 @@ public:
     void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
+    void SceneInput(ACamper& Player,const FString& Step,int32 Cursor,bool Skip);
     void LessonInput(ACamper& Player,const FString& Step,int32 Cursor,bool End,bool Skip);
     void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
     void RecordAction(ACamper* Pawn,const FString& Verb);

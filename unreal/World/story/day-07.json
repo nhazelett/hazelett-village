@@ -5,9 +5,9 @@
   "hint": "A pink and gold wagon has stopped at the edge of the mud.",
   "entrance": "Forever homes",
   "night": "There's a light in Hazel's window. And from the roof, to nobody in particular, Wren: \"Something big is moving in there.\"",
-  "bed": "blanket",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "showroom": {"at_cm": [-5530, -840, 0], "radius_cm": 300},
     "stone_a": {"at_cm": [-5560, -420, 0], "radius_cm": 210},
     "stone_b": {"at_cm": [-5540, -560, 0], "radius_cm": 210},
@@ -30,15 +30,42 @@
       "name": "Something to step on",
       "giver": "Ezgi",
       "opens": "Paths",
-      "why": "The Mayor's friend has come a very long way, and she's wearing the wrong shoes.",
+      "why": "She's come a very long way, and she's wearing the wrong shoes.",
+      "scene": {
+        "view": 90,
+        "at": {"Mayor Hale": [-5650, -790], "Bramble": [-5385, -780]},
+        "lines": [
+          {"speaker": "Mayor Hale", "line": "That is the PINKEST wagon I have ever seen! Hello! Are you lost?"},
+          {"speaker": "Ezgi", "line": "Lost? Darling, I've never been lost in my life. I'm Ezgi. I design homes."},
+          {"speaker": "Mayor Hale", "line": "HOMES? We need homes! We've got a hunter sleeping on a ROOF!"},
+          {"speaker": "Ezgi", "line": "ON it? Oh, that's awful. Oh, I love it. Tell me everything."},
+          {"speaker": "Bramble", "line": "How'd you hear about us? We're not on any map."},
+          {
+            "speaker": "Ezgi",
+            "line": "A baker told me. He said there's a whole village starting up around one little campfire, and nobody there has a proper front door."
+          },
+          {
+            "speaker": "Ezgi",
+            "line": "I've spent years doing houses for people who already have three of them. I'd like to do one for somebody who has none."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Then you've come to the right place! I'm Barnaby Hale, I'm the Mayor! Come down, come down!"
+          },
+          {
+            "speaker": "Ezgi",
+            "line": "Into THAT? In THESE? Sweetheart, somebody is going to have to put something down for me to step on."
+          }
+        ]
+      },
       "brief": [
         {
           "speaker": "Ezgi",
-          "line": "Darling! Is this it? Is this the village? Oh, it's PERFECT. Don't come any closer, you're covered in it."
+          "line": "There you are, darling! Don't come any closer, you're covered in it."
         },
         {
           "speaker": "Ezgi",
-          "line": "I'm Ezgi. The Mayor wrote. He used the word 'splendid' eleven times, so naturally I packed everything."
+          "line": "I brought my whole crew, forty rolls of wallpaper and a door knocker. What I did not bring is boots."
         },
         {
           "speaker": "Ezgi",

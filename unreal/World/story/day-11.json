@@ -5,9 +5,9 @@
   "hint": "There's a tortoise at the edge of the village. It has a chimney.",
   "entrance": "The tortoise at the edge of town",
   "night": "It shows on you now, whatever it is. Sparks, or paw prints, or petals, or a breeze with nobody in it. Bramble moves over to make room. He isn't surprised.",
-  "bed": "blanket",
+  "bed": "cabin_door",
   "targets": {
-    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "tower": {"at_cm": [-5990, -1080, 0], "radius_cm": 300},
     "bench": {"at_cm": [-5990, -1080, 0], "radius_cm": 300},
     "odd_place": {"area": "whisperwood", "at_cm": [1450, 830, 0], "radius_cm": 420},
@@ -20,13 +20,51 @@
       "name": "A cold stove",
       "giver": "Ambrose",
       "opens": "The tortoise tower",
-      "why": "A house walked in overnight. Somebody should say hello.",
+      "why": "A house walked in overnight, and everyone else is too nervous to knock.",
+      "scene": {
+        "view": 90,
+        "at": {"Mayor Hale": [-6135, -800], "Wren": [-5815, -790], "Bramble": [-6245, -705]},
+        "lines": [
+          {
+            "speaker": "Mayor Hale",
+            "line": "There's a house on that tortoise. That was NOT there last night. Nobody panic. I'm not panicking."
+          },
+          {
+            "speaker": "Wren",
+            "line": "I followed its tracks this morning. It walked right through the middle of the Whisperwood, and nothing in there went near it."
+          },
+          {"speaker": "Bramble", "line": "I saw a light moving around in that window. There was nobody holding it."},
+          {"speaker": "Mayor Hale", "line": "H-hello? We're friendly! Are YOU friendly?"},
+          {
+            "speaker": "Ambrose",
+            "line": "Oh! People! Yes, hello! Very friendly. I'm Ambrose Thistlewick. I'm a scholar. I study things that shouldn't happen, and then do."
+          },
+          {"speaker": "Mayor Hale", "line": "Do you mean MAGIC? Real magic? I thought that was only in stories."},
+          {
+            "speaker": "Ambrose",
+            "line": "I never say that word out loud. It gets shy. But yes, I've been looking for it for forty years, and I've seen it twice."
+          },
+          {
+            "speaker": "Ambrose",
+            "line": "Then three nights ago my kettle started humming, all by itself, and it wouldn't stop until I turned toward your lights."
+          },
+          {"speaker": "Wren", "line": "Is it dangerous? We've only just got everybody settled in."},
+          {
+            "speaker": "Ambrose",
+            "line": "Only to eyebrows. I won't touch a thing without asking, I promise. I'd just like to meet whoever lit those lamps."
+          },
+          {
+            "speaker": "Bramble",
+            "line": "That'd be our friend here. Go on and talk to him. We'll be right behind you. A little way behind you."
+          }
+        ]
+      },
       "brief": [
         {
           "speaker": "Ambrose",
-          "line": "Oh! Hello! Is this... I saw the lights. Forty years, and I saw the lights from two valleys over."
+          "line": "So it was you who lit the lamps! I walked toward them all night. Well, he did. I mostly held on."
         },
-        {"speaker": "Ambrose", "line": "Ambrose Thistlewick. How do you do. Mind the step, it's his foot."},
+        {"speaker": "Ambrose", "line": "Come up, come up. Mind the step, it's his foot."},
         {
           "speaker": "Ambrose",
           "line": "I'd offer you tea, but the stove's gone out. And I seem to have put the tortoise down somewhere. Have you seen a tortoise?"

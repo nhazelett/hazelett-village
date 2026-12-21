@@ -274,6 +274,32 @@ void FGardenScene::Show(ACampState& State)
     if (S.Done(TEXT("show_harvest")))
         V.Crate(TEXT("share"),FVillagePlan::Get().Basket,S.Hunt.Stock,HasCrate);
     const TCHAR* Hat=HasStrawHat?TEXT("DaisyHat"):TEXT("StrawHat");
+    // Long dry grass at the edge of the field, then three tied bundles.
+    const auto* Straw=FStoryBook::Get().Task(TEXT("cut_straw"));
+    if (Straw && S.Day==5 && !S.Done(TEXT("raise_crow")))
+    {
+        const auto* Work=S.Find(TEXT("cut_straw"));
+        const int32 Cut=Work?Work->Score(1):0;
+        for (int32 I=0;I<3;++I)
+        {
+            const double Turn=I*UE_TWO_PI/3+.4;
+            const auto P=Straw->Place.Point+FVector(FMath::Cos(Turn)*92,FMath::Sin(Turn)*92,0);
+            const auto Tag=TEXT("straw")+FString::FromInt(I);
+            if (I<Cut)
+            {
+                V.Shape(Tag+TEXT("sheaf"),P+FVector(0,0,15),{31,31,92},TEXT("dcb95f"),FRotator(90,57*I,0),TEXT("Cylinder"));
+                V.Shape(Tag+TEXT("tie"),P+FVector(0,0,15),{34,34,9},TEXT("8a5b30"),FRotator(90,57*I,0),TEXT("Cylinder"));
+                continue;
+            }
+            for (int32 J=0;J<11;++J)
+            {
+                const double Around=J*2.4,Reach=6.+J*2.7,High=74.+J%4*13;
+                const auto Foot=P+FVector(FMath::Cos(Around)*Reach,FMath::Sin(Around)*Reach,High*.5);
+                V.Shape(Tag+FString::FromInt(J),Foot,{7,7,High},J%3?TEXT("d3b159"):TEXT("e6cb7c"),
+                    FRotator(9*FMath::Cos(Around)+3*FMath::Sin(Now*1.3+J),0,9*FMath::Sin(Around)),TEXT("Cone"));
+            }
+        }
+    }
     if (S.Done(TEXT("raise_crow")))
     {
         const FTransform Base(FRotator(0,90,0),Crow);

@@ -348,7 +348,6 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::B,IE_Pressed,this,&ACamper::FencePress);
     Input->BindKey(EKeys::G,IE_Pressed,this,&ACamper::VisitTeacher);
     Input->BindKey(EKeys::K,IE_Pressed,this,&ACamper::TurnPage);
-    Input->BindKey(EKeys::N,IE_Pressed,this,&ACamper::NameSword);
     Input->BindKey(EKeys::Q,IE_Pressed,this,&ACamper::ToggleBow);
     Input->BindKey(EKeys::C,IE_Pressed,this,&ACamper::DrawTrial);
     Input->BindKey(EKeys::P,IE_Pressed,this,&ACamper::Recipes);

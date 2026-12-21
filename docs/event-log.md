@@ -78,7 +78,8 @@ Each event here names the acting camper. Positions are local to the area in the 
 | `pip_landed`, `rune_lit` | `feather_map`, `waystone` | First perch and each camper's own hand on the stone. |
 | `post_hit`, `post_return` | `post` | One return per camper per spin, with `result` of `clip`, `block`, `roll` or `miss`. |
 | `challenge_started`, `target_hit`, `challenge_ended` | `post` or `mark` | Each struck target carries the running count. Closing records rank and score. |
-| `record_set`, `medal_earned` | `post` or `mark` | Higher personal best and newly earned medal respectively. Rank in `result`, positive score in `amount`. |
+| `record_set`, `medal_earned` | `mark` | Wren's Mark. Saves from before December 21, 2026 may also hold `post`. Higher personal best and newly earned medal respectively. Rank in `result`, positive score in `amount`. |
+| `animal_locked` | Spawn ID | The camper picked an animal to watch. Only the animal they are locked on to can be studied. |
 | `animal_bolted`, `animal_hit`, `animal_studied` | Spawn or species ID | The reason for bolting (`sprint` or `arrow`), the hit number or the bestiary's first finder. The protected lesson counts as a hare for study. |
 | `creature_taken` | Species ID | Shared `meat`, `amount` and `material`, `fine` flag, coat `mark` and optional personal `trophy`. |
 
@@ -133,6 +134,7 @@ The host writes the cook's player ID in `actor` and repeats `target` in `details
 | `conversation_started` | Camper and mission ID | The camper opened the briefing at the `giver`. Resuming the same conversation after a save does not start it again. |
 | `briefing_heard` | Camper and mission ID | The briefing closed. `giver` identifies the speaker and `amount` counts lines reached, including the current line on a skip. Precedes the first `mission_started`. |
 | `mission_started` | Camper or world and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
+| `scene_started`, `scene_finished` | Camper and mission ID | A newcomer's introduction, or the scene that closes a job, began or ended. `amount` on the second is the line it ended on, so a skipped scene is lower than the full count. |
 | `job_card_seen` | Camper and mission ID | The camper closed the teacher's card for the first time. Includes the card `title` and `giver`. Reading it again in the journal has no effect. |
 | `tutorial_completed` | Camper and `village` | Morning after the last required tutorial day. The completed solo story opens hosting and joining. |
 | `preview_created` | World and `hazelett` | Development only. First use of a completed camper in My valley. Written once to the separate preview log. No source path or player name. |

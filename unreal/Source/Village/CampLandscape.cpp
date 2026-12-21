@@ -194,7 +194,7 @@ void Grove(ACampState& Owner)
 struct FRoadLamp
 {
     FString Step;
-    TArray<UStaticMeshComponent*> Dark;
+    TArray<UStaticMeshComponent*> Dark,Footing;
     UStaticMeshComponent* Lit=nullptr;
     bool Bare=false;
     UPointLightComponent* Glow=nullptr;
@@ -274,10 +274,14 @@ void ACampState::Plant()
         const auto P=Task->Place.Point;
         auto& L=Landscape->Lamps.AddDefaulted_GetRef();
         L.Step=Lamp.Key;
+        L.Bare=!Model(TEXT("lantern_post"));
+        // The old posts have worked loose. Stone at the foot sets them straight.
+        const FQuat Slant=FRotator(0,Lamp.Value,0).Quaternion()*
+            (L.Bare?FQuat::Identity:FRotator(-5,0,7).Quaternion());
         auto Timber=[&](FVector Offset,FVector Size,const TCHAR* Colour,double Pitch=0.)
         {
-            const auto R=FRotator(0,Lamp.Value,0);
-            auto* M=Shape(*this,TEXT("Cube"),P+R.RotateVector(Offset),Size*.01,Colour,FRotator(Pitch,Lamp.Value,0));
+            auto* M=Shape(*this,TEXT("Cube"),P+Slant.RotateVector(Offset),Size*.01,Colour,
+                (Slant*FRotator(Pitch,0,0).Quaternion()).Rotator());
             L.Dark.Add(M);
             Lanterns.Add(M);
         };
@@ -286,7 +290,14 @@ void ACampState::Plant()
         Timber({16,0,219},{45,11,10},TEXT("795734"),47);
         for (double Z:{23.,33.,201.,208.}) Timber({0,0,Z},{19,19,5},TEXT("ba8952"));
         Timber({0,0,247},{22,22,5},TEXT("b27946"));
-        L.Bare=!Model(TEXT("lantern_post"));
+        for (int I=0;I<7;++I)
+        {
+            const double Turn=I*UE_TWO_PI/7+Lamp.Value;
+            auto* Rock=Shape(*this,TEXT("Sphere"),P+FVector(FMath::Cos(Turn)*24,FMath::Sin(Turn)*24,6.+I%3*2),
+                {.25+.03*(I%3),.21,.19+.03*(I%2)},I%2?TEXT("8a8f92"):TEXT("73797d"),FRotator(8,51*I,0));
+            L.Footing.Add(Rock);
+            Lanterns.Add(Rock);
+        }
         const auto Centre=P+North(Lamp.Value)*37+FVector(0,0,216);
         L.Lit=!L.Bare?Piece(*this,TEXT("lantern_post"),FTransform(FRotator(0,Lamp.Value,0),P)):
             Shape(*this,TEXT("Sphere"),Centre,FVector(.38),TEXT("ffab29"));
@@ -575,6 +586,7 @@ void ACampState::Weather(float Dt)
         const bool Lit=Story.Day!=1 || Story.Done(*Lamp.Step);
         Lamp.Glow->SetVisibility(Lit);
         Lamp.Lit->SetVisibility(Lit);
+        for (auto* Rock:Lamp.Footing) Rock->SetVisibility(Lit);
         for (auto* Post:Lamp.Dark) Post->SetVisibility(!Lit || Lamp.Bare);
         const bool Dance=Lit && !Lamp.Lit->bHiddenInGame && Story.Campaign() && !bWoodView;
         for (int32 I=0;I<Lamp.Flies.Num();++I)
