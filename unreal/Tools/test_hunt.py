@@ -70,7 +70,8 @@ def spin(g,seat,outcome):
         time.sleep(.08)
     g.do(seat,'lower')
     returns=g.actors('post_return')[before:]
-    assert len(returns)==1 and returns[0]['actor']==f'local-{seat}' and returns[0]['details']['result']==outcome, (seat,outcome,returns,g.seen[seat])
+    result='roll' if outcome=='away' else outcome
+    assert len(returns)==1 and returns[0]['actor']==f'local-{seat}' and returns[0]['details']['result']==result, (seat,outcome,returns,g.seen[seat])
 
 
 def weapons(g,guest):
@@ -100,7 +101,12 @@ def weapons(g,guest):
                 assert field(g,peer).players[1].hits==1
             print('PASS host restart during the first post lesson, no progress from F or a forged request')
         spin(g,seat,'block')
-        spin(g,seat,'roll')
+        spin(g,seat,'away' if seat<=2 else 'roll')
+        assert field(g,seat).players[seat].roll
+        if seat<=2:
+            p=g.do(seat,'sample')
+            assert math.dist((p.x,p.y),POST)>DATA['teaching']['radius_cm'],p
+            print('PASS early roll beyond practice radius still credited for player',seat)
         go(g,seat,(50+123*((seat-1)%4),-658+135*((seat-1)//4)),111)
         print('PASS post hits, clip, timed shield and timed roll for player',seat)
     agree(g,'feather_map')

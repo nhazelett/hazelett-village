@@ -51,6 +51,12 @@ int main()
         assert(!OnBeat(Lunge.Contact(),.43+Parry,Parry));
         assert(!OnBeat(Lunge.Contact(),.66+Parry,Parry));
         assert(OnBeat(Spin.Contact(),.78+RollSafe,RollSafe));
+        // Late travel is safe even outside the more demanding counter window.
+        constexpr double roll=2.+RollCooldown;
+        assert(InRoll(2.503,roll) && InRoll(2.468,roll));
+        assert(!InRoll(2.503,roll,PerfectRoll) && InRoll(2.229,roll,PerfectRoll));
+        assert(!InRoll(1.99,roll) && !InRoll(2.56,roll) && !InRoll(.01,0.));
+        assert(Resolve(true,true,InRoll(2.51,roll),false,false,0)==Evaded);
         assert(ResponseLead(0.)==0. && ResponseLead(-1.)==0. && ResponseLead(900.)==.14);
         assert(!Accented(false,.235) && Accented(false,.235-ResponseLead(110.)));
         assert(Accented(true,.221) && !Accented(true,-.001));

@@ -513,7 +513,9 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
     const auto& Cook=State.Story.Kitchen.For(Slot);
     const float Maximum=Cook.MaxStamina();
     const float RecoverRate=Refill*(1.f+(Cook.FedUntil>State.Story.Kitchen.Time?Cook.Bonus:0.f));
-    if (!WithBlade() && !Blade.Down())
+    // A roll away from the post can cross the practice boundary before
+    // the sack returns. Finish it without erasing the host's roll clock.
+    if (!WithBlade() && !Blade.Down() && Blade.Action!=Dodge)
     {
         if (Blade.Action!=Ready || C.Pressed>=0 || C.HoldingGuard) LeaveFight();
         if (Blade.Energy<Maximum && Now>C.Regen)

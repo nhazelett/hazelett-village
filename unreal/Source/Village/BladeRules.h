@@ -107,7 +107,9 @@ namespace BladeRules
         return 107.*4.*U*(1.-U);
     }
     constexpr double Hold=.25, Buffer=.35, Parry=.20, Stagger=1.40, Counter=.8;
-    constexpr double RefillDelay=.8, Refill=30., RollSafe=.4, RollCooldown=.56;
+    // Protect the tuck, travel and landing. The final recovery frames are exposed.
+    constexpr double RefillDelay=.8, Refill=30., RollSafe=.55, RollCooldown=.56;
+    constexpr double PerfectRoll=.4;
     constexpr double HelpTime=2., RespawnTime=1.5, HelpReach=250.;
     constexpr int Health=100, Strength=100, BlockCost=6, HelpHealth=50;
     constexpr int PackSize=2, ThornHealth=35;
@@ -136,6 +138,11 @@ namespace BladeRules
     constexpr bool OnBeat(double Impact,double Until,double Length)
     {
         return Until>0 && Impact<=Until && Impact>=Until-Length;
+    }
+    constexpr bool InRoll(double Impact,double NextRoll,double Window=RollSafe)
+    {
+        const double Start=NextRoll-RollCooldown;
+        return NextRoll>0 && Impact>=Start && Impact<=Start+Window;
     }
     constexpr Outcome Resolve(bool InRange,bool Spin,bool Safe,bool Timed,bool Held,double Energy)
     {
