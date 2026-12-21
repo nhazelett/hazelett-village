@@ -33,7 +33,7 @@ struct FBladeState
     bool Attacking() const { return BladeRules::Swing(Action); }
     bool Down() const { return Life==0; }
     TSharedPtr<FJsonObject> Snapshot() const;
-    bool Restore(const TSharedPtr<FJsonObject>& Row,bool Wood);
+    bool Restore(const TSharedPtr<FJsonObject>& Row,bool Wood,int32 MaxEnergy=BladeRules::Strength);
 };
 
 // Input latches and scheduling are never accepted in network state or saves.

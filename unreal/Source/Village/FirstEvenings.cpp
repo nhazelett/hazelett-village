@@ -134,6 +134,7 @@ void FVillageScene::Show(ACampState& State)
                 Rest.Read(TEXT("VillageHale"));
                 Stage.Read(TEXT("Stage"));
             }
+            if (Story.Day==6 && Night && !Tally.Count()) Tally.Read(TEXT("VillageCount"));
             auto CartPose=Stage.At(Stage.Find(TEXT("Cart")),CampOpening::Dawn);
             auto OxPose=Stage.At(Stage.Find(TEXT("Ox")),CampOpening::Dawn);
             if (Town.Porch || Story.Day>=3)
@@ -257,6 +258,14 @@ void FVillageScene::Show(ACampState& State)
     {
         Mayor.Locate(Plan.Bench+FVector(-11,0,-3),0);
         Rest.Apply(*Mayor.Body,FMath::Fmod(T,7.));
+    }
+    else if (Story.Day==6 && Night)
+    {
+        Mayor.Locate(Plan.Mayor,-90);
+        const auto Start=Story.Kitchen.Evening;
+        const double Since=T-Start-Story.Page()->Fade;
+        if (Start>=0 && Since>=0 && Since<Tally.Length()) Tally.Apply(*Mayor.Body,Since);
+        else Mayor.Take.Apply(*Mayor.Body,FMath::Fmod(T,132./60));
     }
     else if (Nailing && Hammer.Count())
     {

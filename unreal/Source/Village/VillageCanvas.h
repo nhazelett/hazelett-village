@@ -1,6 +1,10 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "CanvasItem.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 
 namespace VillageInk
 {
@@ -18,6 +22,34 @@ struct FPage
     float X,Y,Z;
     FPage(float Left,float Top,float Scale) : X(Left),Y(Top),Z(Scale) {}
     Point Screen(Point P) const { return {X+P.X*Z,Y+P.Y*Z}; }
+    auto Writer(UCanvas& Canvas) const
+    {
+        auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+        return [this,&Canvas,Measure](FString Line,double Left,double Down,double Limit,FLinearColor Colour,
+            float Size=15,bool Bold=false,bool Center=false)
+        {
+            const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(8,FMath::RoundToInt(Size*.72f*Z)),
+                Bold?"Bold":"Regular");
+            auto Extent=Measure->Measure(Line,Font);
+            // Keep other players' long names from crossing into the next column.
+            if (Extent.X>Limit*Z)
+            {
+                const FString Full=Line;
+                int32 N=Full.Len();
+                do
+                {
+                    --N;
+                    if (N>0 && (uint32(Full[N-1])&0xfc00u)==0xd800u) --N;
+                    Line=Full.Left(N)+TEXT("...");
+                    Extent=Measure->Measure(Line,Font);
+                } while (N>0 && Extent.X>Limit*Z);
+            }
+            const double L=X+Left*Z+(Center?(Limit*Z-Extent.X)*.5:0.);
+            FCanvasTextItem Text(FVector2D(FMath::RoundToInt(L),FMath::RoundToInt(Y+Down*Z-Extent.Y*.5)),
+                FText::FromString(Line),Font,Colour);
+            Canvas.DrawItem(Text);
+        };
+    }
     void Tri(Point A,Point B,Point C,FLinearColor Ink)
     {
         auto& T=Art.AddDefaulted_GetRef();

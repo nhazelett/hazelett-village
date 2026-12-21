@@ -6,7 +6,7 @@
 void ACamper::TurnPage()
 {
     if (!bJournal) return;
-    if (TradePage==GardenPage) TradePage=0;
+    if (TradePage==GardenPage || TradePage==RecipePage) TradePage=0;
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (State && State->Story.HasHunt() && TradePage<=0)
     {

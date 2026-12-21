@@ -1,5 +1,5 @@
 #include "Camp.h"
-#include "CampScenery.h"
+#include "ScenePieces.h"
 #include "Camera/CameraTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
@@ -10,46 +10,8 @@
 
 namespace
 {
-// Reuse the same parts as a bed is planted and watered. Grown vegetables
-// and carried baskets are separate components, removed on harvest or delivery.
-struct FFieldView
+struct FFieldView : FScenePieces
 {
-    ACampState& State;
-    TMap<FString,UStaticMeshComponent*>& Models;
-    TSet<FString> Seen;
-    ~FFieldView()
-    {
-        for (auto It=Models.CreateIterator();It;++It)
-            if (!Seen.Contains(It.Key()))
-            {
-                It.Value()->DestroyComponent();
-                It.RemoveCurrent();
-            }
-    }
-    void Part(const FString& Id,const FString& Model,const FTransform& Pose,const TCHAR* Tint=TEXT("d68c38"),
-        const TCHAR* Form=TEXT("Sphere"),FVector Fallback=FVector(.27))
-    {
-        const auto Key=Id+TEXT("/")+Model+Tint;
-        Seen.Add(Key);
-        auto*& Piece=Models.FindOrAdd(Key);
-        if (!Piece)
-        {
-            Piece=CampScenery::Piece(State,Model,Pose,Form,Tint);
-            Piece->SetMobility(EComponentMobility::Movable);
-        }
-        if (!Model.IsEmpty() && Piece->GetStaticMesh() && Piece->GetStaticMesh()->GetFName()!=FName(Model))
-        {
-            auto P=Pose;
-            P.SetScale3D(Fallback*Pose.GetScale3D());
-            Piece->SetWorldTransform(P);
-        }
-        else if (!Piece->GetComponentTransform().Equals(Pose)) Piece->SetWorldTransform(Pose);
-    }
-    void Shape(const FString& Id,FVector P,FVector Size,const TCHAR* Hue,FRotator Turn=FRotator::ZeroRotator,
-        const TCHAR* Kind=TEXT("Cube"))
-    {
-        Part(Id,TEXT(""),FTransform(Turn,P,Size*.01),Hue,Kind);
-    }
     void Vegetable(const FString& Id,int32 Crop,int32 Grade,FVector P,double Yaw,double Scale=1.)
     {
         const auto& Rules=FFarmRules::Get();
@@ -228,7 +190,7 @@ void FGardenScene::Show(ACampState& State)
     const auto Crow=FStoryBook::Get().Task(TEXT("raise_crow"))->Place.Point;
     const auto Table=FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point;
     const bool First=S.Day==5 && S.Phase==FFamilyStory::Morning && !S.Finished;
-    const bool Night=S.Day==5 && (S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep || S.Phase==FFamilyStory::Dusk);
+    const bool Night=S.Day>=5 && (S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep || S.Phase==FFamilyStory::Dusk);
     if (Fixtures.IsEmpty())
     {
         Hazel.Make(State,TEXT("VillageHazel"),Seed,180);
@@ -254,7 +216,7 @@ void FGardenScene::Show(ACampState& State)
         Block(Table+FVector(0,0,34),{85,85,68},TEXT("6e4227"),0,TEXT("Cylinder"));
         Block(Table+FVector(0,0,70),{115,115,9},TEXT("b4783c"),0,TEXT("Cylinder"));
     }
-    FFieldView V{State,Models,{}};
+    FFieldView V{{State,Models,{}}};
     if (Hazel.Body)
     {
         const auto Stop=R.Bunting.At()+FVector(98,40,0);
@@ -476,6 +438,39 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
         const auto Aim=FRotator(0,S.Sites.Find(TEXT("forge"))->Plot().Facing,0);
         Shot(S.Forge.Purr,2.,At+Aim.RotateVector({114,-34,91}),At+FVector(0,0,62),52.f);
         if (bStoryShot) ShotCaption=TEXT("Tobin     ")+FForgeRules::Get().Pet;
+        return;
+    }
+    if (S.Day==6 && S.HasKitchen())
+    {
+        const auto& K=S.Kitchen;
+        if (S.Phase==FFamilyStory::Morning && !S.Finished)
+        {
+            const auto At=FStoryBook::Get().Task(TEXT("push_cart"))->Place.Point;
+            Shot(K.Arrived,S.Page()->Fade,At+FVector(-96,227,164),At+FVector(-82,-174,143),63);
+            if (bStoryShot) ShotCaption=TEXT("Mags     ")+S.Page()->Entrance;
+        }
+        else if (S.Phase==FFamilyStory::Night)
+        {
+            const auto At=FKitchenRules::Get().Drums.At();
+            Shot(K.Evening,S.Page()->Fade,At+FVector(-348,143,202),At+FVector(0,32,153),57);
+            if (bStoryShot) ShotCaption=TEXT("Mags     ")+FStoryBook::Get().Task(TEXT("taste_stew"))->Line;
+            // Leave the pair of shots together. Moving during the first
+            // one also declines the Mayor's close-up on this player's screen.
+            else if (K.Evening>=0 && StoryCut<K.Evening)
+            {
+                const auto& Town=State->StoryScene.OpeningDays;
+                const double Start=K.Evening+S.Page()->Fade;
+                const auto Mark=FVillagePlan::Get().Mayor;
+                if (Town.Mayor.Body)
+                    Shot(Start,Town.Tally.Length(),Mark+FVector(55,-152,153),Mark+FVector(0,-14,147),47);
+                if (bStoryShot)
+                {
+                    FString First,Last;
+                    if (!S.Page()->Night.Split(TEXT(". "),&First,&Last)) ShotCaption=S.Page()->Night;
+                    else ShotCaption=TEXT("Mayor Hale     ")+(Now-Start<S.Page()->Fade?First+TEXT("."):Last);
+                }
+            }
+        }
         return;
     }
     if (S.Day!=5 || !S.HasFarm()) return;

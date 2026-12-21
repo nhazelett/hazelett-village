@@ -127,6 +127,26 @@ void ACamper::TrailProof(float Dt)
                     if (Words.Num()==4 && Words[3]==TEXT("fire")) AttackPress();
                 }
             }
+            if (Op==TEXT("recipes")) Recipes();
+            if (Op==TEXT("askcook") && Words.Num()==5)
+                ServerCook(FCString::Atoi(*Words[2]),FCString::Atoi(*Words[3]),Words[4]);
+            if (Op==TEXT("kitchen"))
+            {
+                const auto& K=State->Story.Kitchen;
+                const auto& P=K.For(Slot);
+                const auto Use=CookUse(State->Story);
+                auto Row=MakeShared<FJsonObject>();
+                K.Write(Row);
+                if (K.Open()) Row->GetObjectField(TEXT("kitchen"))->RemoveField(TEXT("time"));
+                FString Snapshot;
+                FJsonSerializer::Serialize(Row,TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Snapshot));
+                const auto Name=Use.Food.IsEmpty()?FString(TEXT("-")):Use.Food.Replace(TEXT(" "),TEXT("_"));
+                const auto& V=State->StoryScene.Kitchen;
+                UE_LOG(LogTemp,Display,TEXT("COOK_SAMPLE %d %d %u %d %d %d %d %d %.2f %.2f %d %d %d %s %d %d %d %d"),
+                    Slot,TrailCommand,FCrc::StrCrc32(*Snapshot),K.Book.Num(),K.Shelf.Num(),P.Sold,P.Pot.Num(),
+                    P.MaxStamina(),Blade.Energy,P.FedUntil-K.Time,int(P.Ready>0),int(Use.Action),Use.Option,*Name,
+                    int(bJournal && TradePage==RecipePage),RecipeRow,int(V.Playing),V.Glow.Num());
+            }
             if (Op==TEXT("garden")) GardenSize();
             if (Op==TEXT("select")) GardenChoice();
             if (Op==TEXT("movebed")) GardenMove();
@@ -210,11 +230,14 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("journal")) Journal();
             if (Op==TEXT("page")) TurnPage();
             // Exercise actual key bindings as well as the direct interaction tests.
-            if (Op==TEXT("key") && Words.Num()==4 && (Words[2]==TEXT("F") || Words[2]==TEXT("R") || Words[2]==TEXT("M")) &&
+            if (Op==TEXT("key") && Words.Num()==4 && (Words[2]==TEXT("F") || Words[2]==TEXT("R") || Words[2]==TEXT("M") ||
+                Words[2]==TEXT("T") || Words[2]==TEXT("P") || Words[2]==TEXT("One") || Words[2]==TEXT("Two")) &&
                 (Words[3]==TEXT("down") || Words[3]==TEXT("up")))
             {
                 const bool Down=Words[3]==TEXT("down");
-                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Words[2]==TEXT("F")?EKeys::F:Words[2]==TEXT("M")?EKeys::M:EKeys::R,
+                PC->InputKey(FInputKeyEventArgs::CreateSimulated(Words[2]==TEXT("F")?EKeys::F:Words[2]==TEXT("M")?EKeys::M:
+                    Words[2]==TEXT("P")?EKeys::P:Words[2]==TEXT("T")?EKeys::T:
+                    Words[2]==TEXT("One")?EKeys::One:Words[2]==TEXT("Two")?EKeys::Two:EKeys::R,
                     Down?IE_Pressed:IE_Released,Down?1.f:0.f));
             }
             if (Op==TEXT("work")) StoryInput(Words.Num()==3?FCString::Atoi(*Words[2]):0);

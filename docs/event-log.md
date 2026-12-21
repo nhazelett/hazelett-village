@@ -96,6 +96,24 @@ Beds use a stable `bed_N` target. Details give the numeric `bed`, the `owner` se
 | `produce_collected`, `produce_shared` | Vegetable | `amount` taken from the delivery crate or given at the fire. |
 | `bush_picked`, `seeds_found` | `wild_berries` or seed name | Forager, position and `amount` going to their bag. |
 
+## Mags' kitchen (v1)
+
+The host writes the cook's player ID in `actor` and repeats `target` in `details.item`. Each completed action has one row. The cart and stand use the existing shared step, delivery and lot events. Recipe discovery, first taste and sale are separate actions. The party can learn a recipe once and each camper can taste it for the first time once.
+
+| Verb | Target | Details |
+| --- | --- | --- |
+| `stew_contributed` | Ingredient | `detail` identifies the ingredient and its source. |
+| `ingredient_chosen`, `ingredient_removed` | Ingredient | A choice includes the source label in `detail` and new count in `amount`. Undo removes the last choice. Ingredients are charged on starting the pot. |
+| `pot_started` | `pot` | `detail` lists ingredients in order and `amount` counts them. |
+| `recipe_discovered` | Dish ID | `detail` is the title. `amount` counts the original cooks. The shared stew uses actor `world` and records its contributors in the book. |
+| `dish_cooked` | Dish ID | `detail` is the cook's display name. `amount` counts ingredients. A take-away bowl is now available. |
+| `first_taste` | Dish ID | `detail` is the title. `amount` is the camper's new permanent stamina cap. |
+| `meal_eaten` | Dish ID | `detail` is the title. `amount` is the new Well Fed duration in seconds. |
+| `well_fed_ended` | `meal` | `detail` is `time` or `down`. |
+| `pie_fruit_picked`, `pie_started` | Fruit | The camper picked a berry or paid it into the oven. |
+| `pie_baked` | Fruit | `detail` is the maker's name. `amount` counts pies on the shelf. |
+| `pie_sold` | Fruit | `actor` is the baker. `detail` names the buyer. `amount` is this baker's total sales. |
+
 ## First evening
 
 | Verb | Target | Details |

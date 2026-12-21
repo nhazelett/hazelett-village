@@ -78,7 +78,7 @@ void ACampMode::StorySeats()
     if (Story.Day>=4 && Story.Campaign())
         for (auto& Step:Story.Steps)
             if (Step.Closed && Step.Counts.Num()>1 && (FStoryBook::Get().Task(Step.Key)->Day==4 ||
-                FStoryBook::Get().Task(Step.Key)->Day==5))
+                FStoryBook::Get().Task(Step.Key)->Day==5 || FStoryBook::Get().Task(Step.Key)->Day==6))
                 Step.Roster|=Story.Present;
     if (Story.Present && (Before & ~Story.Present) && !IsEngineExitRequested())
     {
@@ -140,6 +140,7 @@ void ACampMode::ChangePhase(uint8 Phase)
     Story.Phase=Phase;
     StoryTime=0;
     if (Phase==FFamilyStory::Dusk && Story.Day==1) StoryMovie(false);
+    if (Phase==FFamilyStory::Night && Story.Day==6) Story.Kitchen.Evening=Story.Hunt.Now;
     if (Phase==FFamilyStory::Night && Story.Day==5) Story.Farm.Goodnight=Story.Hunt.Now;
     if (Phase==FFamilyStory::Dusk && Story.Day==4) Story.Hunt.OutTheDoor=Story.Hunt.Now;
     if (Phase==FFamilyStory::Morning && Story.Day==2 && !Story.Finished) StoryMovie(true);
@@ -183,6 +184,14 @@ void ACampMode::StoryAdvance(int32 Seat)
         Story.Farm.Reveal=Story.Hunt.Now;
         FarmGrowth();
     }
+    if (Step.Key==TEXT("push_cart"))
+    {
+        Story.Kitchen.Rolled=Story.Kitchen.Time;
+        for (const auto& Job:Page->Lots)
+            if (Job.Id==Story.Posted())
+                LotEvent(*Story.Sites.Find(Job.Id),TEXT("builder_posted"),0,0,Job.Builder);
+    }
+    if (Step.Key==TEXT("first_pot")) SharePot();
     if (Step.Stage>=0) RaiseLot(Step.Place.Lot,Step.Stage,Seat);
     if (Step.LastStep) StoryEvent(TEXT("mission_done"),Seat,Step.Mission,&Step);
     if (N+1==Page->Steps.Num())
@@ -230,6 +239,7 @@ void ACampMode::StoryCredit(ACamper& Player,const FString& Kind,const FString& I
 void ACamper::StoryInput(int32 Choice,bool Press)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (Press && KitchenPress(Choice)) return;
     if (!State || !State->Story.Day || (Press && (FitView || bJournal || bFence || Crossing() || InOpening()))) return;
     const auto* Mark=State->Story.Focus(Slot);
     if (Press && !Choice && GardenPress(true)) return;
@@ -313,7 +323,8 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const FString& Kind=Step->Kind;
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
-    if (Step->Day==5) return; // Only verified actions in FarmInput can finish these.
+    // Mission credit for these actions requires a checked inventory or a real harvest.
+    if (Step->Day==5 || (Step->Day==6 && Step->Each)) return;
     if (Key==TEXT("spin_post") || Key==TEXT("leave_glade")) return;
     if (Key==TEXT("band_post")) { TakePost(Player,*Step,Choice); return; }
     if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
@@ -358,6 +369,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     if (Story.Campaign()) VillageTick(Dt);
     if (Story.Campaign() && Story.Day>=4) HuntTick(State,Dt);
     if (Story.Campaign() && Story.Day>=5) FarmTick(State);
+    if (Story.HasFarm() && Story.Day>=6) KitchenTick(Dt);
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);
@@ -431,6 +443,16 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
         {
             const int32 Millis=FMath::FloorToInt(StoryWork*1000);
             StoryWork-=Millis*.001f;
+            if (Step->Key==TEXT("push_cart"))
+            {
+                const auto* Mark=Story.Current();
+                const auto& Lines=FKitchenRules::Get().Apologies;
+                const int32 N=Lines.Num()*Mark->Score(1)/Mark->Need;
+                if (!Mark->Score(1) || N<Lines.Num()*(Mark->Score(1)+Millis)/Mark->Need)
+                    for (const auto& Pair:Slots)
+                        if (auto* P=Cast<ACamper>(Pair.Key->GetPawn()))
+                            P->ClientNote(TEXT("Mags    ")+(!Mark->Score(1)?Step->Line:Lines[N]));
+            }
             if (Step->Key==TEXT("steady_wall"))
             {
                 const auto* Mark=Story.Current();

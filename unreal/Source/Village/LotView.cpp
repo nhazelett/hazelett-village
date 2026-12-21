@@ -121,6 +121,7 @@ void FLotScene::Refresh(ACampState& State)
 void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff)
 {
     auto Plot=Lot.Plot();
+    if (Lot.Id==TEXT("kitchen") && (Lot.Stage==3 || !State.Story.Done(TEXT("push_cart")))) return;
     if (Lot.Id==TEXT("band_house")) Plot.Facing+=State.Story.Town.Porch*FVillagePlan::Get().Porch;
     const double Tilt=Lot.Id==TEXT("cottage")?State.Story.Town.Crooked*.001*FVillagePlan::Get().Lean:0.;
     const double D=Plot.Depth*.5,W=Plot.Width*.5;
@@ -216,7 +217,10 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     if (!FPackageName::DoesPackageExist(MeshName)) MeshName=TEXT("/Game/Settlers/river1/river1");
     if (!FPackageName::DoesPackageExist(MeshName) || !FPackageName::DoesPackageExist(TEXT("/Game/Settlers/M_Weave"))
         || (!Swing.Count() && !Swing.Read(TEXT("Mine1"))) || Swing.Find(TEXT("Instrument"))==INDEX_NONE) return;
-    auto* Model=LoadObject<USkeletalMesh>(nullptr,*(MeshName+TEXT(".river1")));
+    const FString Bramble=TEXT("/Game/Firelight/Villagers/VillageBramble/VillageBramble");
+    const auto Path=Lot.Id==TEXT("kitchen") && FPackageName::DoesPackageExist(Bramble)?
+        Bramble+TEXT(".VillageBramble"):MeshName+TEXT(".river1");
+    auto* Model=LoadObject<USkeletalMesh>(nullptr,*Path);
     auto* Mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
     if (!Model || !Mat) return;
     Body=NewObject<UPoseableMeshComponent>(&State);

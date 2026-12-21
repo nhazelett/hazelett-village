@@ -71,3 +71,7 @@ The family project's Character Studio 19 human Oren (roster 3), Swept, Form 06 a
 ## The field and the forge
 
 The new Buttons, seated Soot, noticeboard, garden crate, straw hat, iron outcrop and flat rock started with original Hazelett Village reference images made with OpenAI image generation. Nick supplied new textured models made from these references with [Meshy](https://www.meshy.ai/) on his paid plan. The game versions include a reduced goat, new animal rigs and motion, fitted board timbers and separate hat and ore states. The working models, paint, animation and references remain private.
+
+## Mags' kitchen
+
+The brick oven, kitchen cart, market stand and stew pot come from Nick's December 20 batch on his paid plan. Meshy, generated for Hazelett Village. [Meshy](https://www.meshy.ai/) supplied the textured starting models. The working versions have separate wheels, a rebuilt kettle frame and moving parts. Mags, her wardrobe and motion, pies, bowls, copper pots and spoons are original project work. The new spoon and pan rhythm was composed and synthesized for the existing Two Old Friends performance. The models, recordings and sources stay private.

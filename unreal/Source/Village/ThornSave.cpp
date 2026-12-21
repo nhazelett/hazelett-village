@@ -21,7 +21,7 @@ TSharedPtr<FJsonObject> FBladeState::Snapshot() const
     return Save;
 }
 
-bool FBladeState::Restore(const Json& Row,bool Wood)
+bool FBladeState::Restore(const Json& Row,bool Wood,int32 MaxEnergy)
 {
     *this=FBladeState();
     if (!Row->HasField(TEXT("vitals"))) return true;
@@ -29,7 +29,7 @@ bool FBladeState::Restore(const Json& Row,bool Wood)
     double H,S;
     if (!Row->TryGetObjectField(TEXT("vitals"),Data) || !ReadV1(*Data) ||
         !(*Data)->TryGetNumberField(TEXT("health"),H) ||
-        !(*Data)->TryGetNumberField(TEXT("stamina"),S) || !BladeRules::Vitals(H,S,Wood)) return false;
+        !(*Data)->TryGetNumberField(TEXT("stamina"),S) || !BladeRules::Vitals(H,S,Wood,MaxEnergy)) return false;
     Life=uint8(H);
     Energy=float(S);
     return true;

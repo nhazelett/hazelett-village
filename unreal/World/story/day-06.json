@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "day": 6,
+  "fade_seconds": 4,
+  "draft": true,
+  "hint": "Follow the smell along Village Lane.",
+  "entrance": "Oh, petal, I'm sorry. I thought that puddle was shallow.",
+  "night": "One tent, one cart, one forge floor and one roof. I am writing to a friend.",
+  "bed": "blanket",
+  "targets": {
+    "blanket": {
+      "at_cm": [-340, 307, 0],
+      "radius_cm": 368
+    },
+    "mud": {
+      "at_cm": [-5140, -190, 0],
+      "radius_cm": 327
+    },
+    "stall": {
+      "lot": "kitchen",
+      "radius_cm": 221
+    },
+    "pot": {
+      "at_cm": [-7535, -830, 0],
+      "radius_cm": 206
+    },
+    "meadow": {
+      "at_cm": [-8160, -2160, 0],
+      "radius_cm": 208
+    },
+    "stove": {
+      "at_cm": [-8380, -901, 0],
+      "radius_cm": 191
+    }
+  },
+  "lots": [
+    {"id": "kitchen", "stage": "staked", "builder": "bramble"},
+    {"id": "cottage", "stage": "roofed"}
+  ],
+  "missions": [
+    {
+      "id": "muddy_wheels",
+      "name": "Out of the mud",
+      "giver": "Mags",
+      "opens": "A kitchen on wheels",
+      "steps": [
+        {"id": "push_cart", "type": "together", "target": "mud", "scope": "shared", "text": "Help Mags push the cart out of the rut.", "seconds": 7, "line": "Easy, old girl. Sorry about the wheel. And the other wheel.", "draft": true}
+      ]
+    },
+    {
+      "id": "a_proper_stand",
+      "name": "A proper stand",
+      "giver": "Mags",
+      "opens": "The first shop",
+      "steps": [
+        {"id": "stall_1", "type": "deliver", "target": "stall", "scope": "shared", "text": "Carry 10 wood for the beams.", "material": "wood", "amount": 10, "stage": "framed"},
+        {"id": "stall_2", "type": "deliver", "target": "stall", "scope": "shared", "text": "Carry 10 wood for the roof.", "material": "wood", "amount": 10, "stage": "roofed"},
+        {"id": "stall_3", "type": "deliver", "target": "stall", "scope": "shared", "text": "Carry 10 wood for the pie shelf.", "material": "wood", "amount": 10, "stage": "finished"}
+      ]
+    },
+    {
+      "id": "into_the_pot",
+      "name": "Into the pot",
+      "giver": "Mags",
+      "opens": "Cooking and the recipe book",
+      "steps": [
+        {"id": "first_pot", "type": "use", "target": "pot", "scope": "each", "text": "Choose one ingredient for the stew.", "line": "There's room for yours, love. Right in the middle.", "draft": true},
+        {"id": "taste_stew", "type": "do", "target": "pot", "scope": "each", "text": "Take your first bowl at the big pot.", "line": "Oh, hush. It's only soup. Have another bowl.", "draft": true}
+      ]
+    },
+    {
+      "id": "first_pie",
+      "name": "The first pie",
+      "giver": "Mags",
+      "opens": "A shelf in Mags' shop",
+      "steps": [
+        {"id": "pie_berries", "type": "do", "target": "meadow", "scope": "each", "text": "Pick red, blue or golden berries.", "line": "Give them a taste. That's how you know which pie.", "draft": true},
+        {"id": "bake_pie", "type": "make", "target": "stove", "scope": "each", "text": "Bake your pie at the brick oven.", "line": "There. Your name on the shelf. Big enough to read from the road.", "draft": true}
+      ],
+      "last": true
+    }
+  ]
+}

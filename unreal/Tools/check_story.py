@@ -307,6 +307,69 @@ def check_farm(folder, day):
     print('PASS garden ownership, eight mysteries, starter packets, Building gates, growth, grades and XP')
 
 
+def validate_cooking(rules,day,plan,produce):
+    steps=[s for m in day['missions'] for s in m['steps']]
+    require(day.get('draft') and rules.get('draft') and all(s.get('draft') for s in steps if 'line' in s),
+            'mark new Mags lines as drafts')
+    require([s['id'] for s in steps]==['push_cart','stall_1','stall_2','stall_3','first_pot','taste_stew',
+                                      'pie_berries','bake_pie'],'cooking order')
+    require([(s['type'],s['scope']) for s in steps]==[('together','shared')]+[('deliver','shared')]*3+
+            [(kind,'each') for kind in ('use','do','do','make')], 'shared cart and stand, personal food')
+    require(all(s['material']=='wood' and s['amount']==10 for s in steps[1:4]) and
+            day['targets']['stall']['lot']=='kitchen' and
+            next(l for l in plan['lots'] if l['id']=='kitchen')['bundle']==10, 'three matching loads')
+    require(rules['format']==1 and 1<=rules['bake']<=6 and 1<=rules['simmer']<=6 and rules['minutes']==20 and
+            0<rules['mysteryRefill']<rules['refill']<=1 and 5<=rules['saleSeconds']<=600 and
+            8<=rules['shelfSize']<=16 and 1<=rules['regrow']<=600 and 1<=rules['rollSeconds']<=60,'cooking timers')
+    require(rules['buyers'] and all(rules['buyers']) and rules['apologies'] and all(rules['apologies'])
+            and rules['mystery'] and rules['comment'], 'missing customers or voice')
+    d=plan['district']
+    def street(x,y,z=0):
+        return abs(x-d['at_cm'][0])<=d['half_depth_cm'] and abs(y-d['at_cm'][1])<=d['half_width_cm']
+    require(street(**rules['cartPark']) and all(street(*day['targets'][k]['at_cm']) for k in ('pot','stove'))
+            and math.hypot(*rules['drums'].values())<plan['keep_clear_cm'], 'shop or band misplaced')
+    patches=rules['berries']
+    require(all(len({b[k] for b in patches})==len(patches)==3 for k in ('fruit','pie','model','colour')),
+            'three kinds of fruit and pie')
+    for b in patches:
+        require(re.fullmatch('[0-9a-fA-F]{6}',b['colour']) and not street(**b['at']) and
+                d['west_edge_cm']<b['at']['x']<2900 and abs(b['at']['y'])<2900,'invalid fruit')
+    require(3<=len(set(rules['basket']))==len(rules['basket']) and set(rules['basket'])<=produce,'starter basket')
+    ids={'first_stew','mystery'}
+    names={rules['mystery']}
+    orders=set()
+    food=produce|{b['fruit'] for b in patches}
+    for recipe in rules['recipes']:
+        items=tuple(sorted(recipe['ingredients']))
+        require(identifier(recipe['id']) and recipe['id'] not in ids and recipe['name'] and recipe['name'] not in names,
+                'recipe name')
+        require(1<=len(items)<=3 and set(items)<=food and items not in orders,'unreachable or duplicate recipe')
+        ids.add(recipe['id'])
+        names.add(recipe['name'])
+        orders.add(items)
+    require({len(x) for x in orders}=={1,2,3} and all((b['fruit'],) in orders for b in patches),'recipe variety')
+
+
+def check_cooking(folder,day,plan):
+    read=lambda name:json.loads((folder/(name+'.json')).read_bytes())
+    rules=read('cooking')
+    food={'Wild berries'}|{c['name'] for c in read('farm')['crops']}|{a['meat'] for a in read('hunt')['species'] if a.get('meat')}
+    validate_cooking(rules,day,plan,food)
+    for section,i,field,value in [(None,0,'shelfSize',7),(None,0,'minutes',2),('berries',1,'fruit',rules['berries'][0]['fruit']),
+                                  ('recipes',2,'id','mystery'),('recipes',0,'ingredients',['Water']),
+                                  ('recipes',1,'ingredients',['Leek']*4),('recipes',2,'ingredients',['Carrot','Potato'])]:
+        broken=deepcopy(rules)
+        (broken[section][i] if section else broken)[field]=value
+        try:
+            validate_cooking(broken,day,plan,food)
+        except ValueError:
+            continue
+        raise AssertionError('accepted bad cooking data '+field)
+    xp=read('skills')['actions']
+    require(all(xp[k]['skill']=='cooking' and xp[k]['units']>0 for k in ('dish_cooked','pie_baked')),'cooking XP')
+    print('PASS cart, shop, one to three ingredient recipes, three pies, timers, Cooking XP and seven bad data cases')
+
+
 def check_player_language(world):
     # Older event keys such as family_best are part of the v1 save/log contract.
     # Look for terms that address the players as relatives, including board titles.
@@ -350,6 +413,8 @@ def check(folder=STORY):
                 check_hunt(folder.parent,data)
             if data['day']==5:
                 check_farm(folder.parent,data)
+            if data['day']==6:
+                check_cooking(folder.parent,data,plan)
             if data['day']==90:
                 require(data.get('test_only') and kinds==KINDS and len(data['missions'])==3, 'practice coverage')
                 negative(data)

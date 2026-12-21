@@ -17,6 +17,8 @@ int main()
         using namespace BladeRules;
         assert(Vitals(0,0,true) && !Vitals(0,0,false) && !Vitals(1.5,1,true));
         assert(!Vitals(101,52,true) && !Vitals(17,-1,true) && !Vitals(90,101,true));
+        assert(Vitals(100,101,false,101) && Vitals(90,105,true,105));
+        assert(!Vitals(100,101.25,false,101) && !Vitals(90,105,true,104));
         int Chain=Ready;
         for (int I=Light1; I<=Light4; ++I)
         {

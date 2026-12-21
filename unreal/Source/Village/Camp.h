@@ -110,6 +110,7 @@ private:
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
     void DrawOpening(double Seconds);
+    void DrawKitchen(const ACampState& State,const class ACamper& Camper);
     void DrawFarm(const ACampState& State,const class ACamper& Camper);
     void DrawHunt(const ACampState& State,const class ACamper& Camper);
     void DrawBestiary(const ACampState& State,const class ACamper& Camper);
@@ -180,7 +181,13 @@ public:
     bool bJournal=false;
     void Journal();
     static constexpr int32 GardenPage=-1000;
+    static constexpr int32 RecipePage=-1001;
+    int32 RecipeRow=0;
     int32 TradePage=0;
+    FKitchenUse CookUse(const FFamilyStory& S,int32 Key=0) const;
+    bool KitchenPress(int32 Key);
+    void Recipes();
+    UFUNCTION(Server,Reliable) void ServerCook(uint8 Action,int32 Option,const FString& Food);
     bool bFence=false;
     void TurnPage();
     void FencePress();
@@ -410,6 +417,7 @@ public:
     void MentionUnlock(ACamper& Player);
     void StoryTick(ACampState& State,float Dt);
     void PostHit(ACamper& Player,double Now);
+    void CookInput(ACamper& Player,uint8 Action,int32 Option,const FString& Food);
     void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
@@ -426,10 +434,16 @@ private:
     TMap<int32,float> StudyTime;
     TMap<int32,double> StoryNext;
     void StartStory();
+    TMap<int32,double> CookNext;
+    void KitchenTick(float Dt);
+    void SharePot();
+    void EatDish(ACamper& Player,const FRecipeEntry& Dish);
+    void CookEvent(const TCHAR* Verb,int32 Seat,const FString& Food,const FVector& Where,
+        const FString& Detail={},int32 Amount=0);
     void FarmTick(ACampState& State);
     void FarmMorning();
     void FarmGrowth();
-    void FarmCredit(int32 Seat,const TCHAR* Key);
+    void PersonalStep(int32 Seat,const TCHAR* Key);
     void Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option);
     void FarmEvent(const TCHAR* Verb,int32 Seat,const FVector& At,const FGardenBed* Bed=nullptr,
         const FString& Item={},int32 Count=0,bool Delivery=false);

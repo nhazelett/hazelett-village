@@ -108,7 +108,8 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         Path=Wardrobe;
     }
     if (!FPackageName::DoesPackageExist(Path)) return false;
-    const FString Track=(Name==TEXT("VillageWren") || Name==TEXT("VillageHazel"))?TEXT("VillageWalk0"):
+    const FString Track=Name==TEXT("VillageMags")?Name:
+        (Name==TEXT("VillageWren") || Name==TEXT("VillageHazel"))?TEXT("VillageWalk0"):
         Name.StartsWith(TEXT("Village"))?TEXT("VillageWalk1"):
         Name==TEXT("Barnaby")?Model:Name;
     if (!Take.Read(Track)) return false;
@@ -219,7 +220,7 @@ void FCampConcert::ReturnToFire()
 
 namespace
 {
-void StartTrio(ACampState& Owner,FCampPerformer* Duo,UAudioComponent& Bass,double Sample)
+void StartBand(ACampState& Owner,FCampPerformer* Duo,UAudioComponent& Bass,UAudioComponent* Pans,double Sample)
 {
     // A same-frame Play() is not a same-sample start. Each spatial voice
     // decodes its own first buffer, especially after seeking a saved game.
@@ -236,7 +237,8 @@ void StartTrio(ACampState& Owner,FCampPerformer* Duo,UAudioComponent& Bass,doubl
         else Clock=nullptr;
     }
     Bass.SetVolumeMultiplier(.4f);
-    for (auto* Voice:{Duo[0].Voice,Duo[1].Voice,&Bass})
+    if (Pans) Pans->SetVolumeMultiplier(.56f);
+    for (auto* Voice:{Duo[0].Voice,Duo[1].Voice,&Bass,Pans})
     {
         if (!Voice) continue;
         if (Clock) Voice->PlayQuantized(&Owner,Clock,Beat,{},float(Sample));
@@ -252,6 +254,8 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     Elapsed+=Dt;
     const bool Solo=Scene<0 && Owner.Story.WaitingForWagon();
     Players[0].Body->SetVisibility(!Solo);
+    const bool Building=Scene<0 && Owner.Story.Posted()==TEXT("kitchen");
+    if (Scene<0) Players[1].Body->SetVisibility(!Building);
     const auto Stamp=Owner.Story.Town.Flourish;
     const double Since=Owner.StageTime()-Stamp;
     const bool Turn=Solo && Stamp>=0 && Since>=0 && Since<1.22;
@@ -260,7 +264,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
         if (Players[0].Voice) Players[0].Voice->SetVolumeMultiplier(Solo?0.f:1.f);
         if (Players[1].Voice)
         {
-            Players[1].Voice->SetVolumeMultiplier(Turn?1.f:Solo?.67f:1.f);
+            Players[1].Voice->SetVolumeMultiplier(Building?0.f:Turn?1.f:Solo?.67f:1.f);
             Players[1].Voice->SetPitchMultiplier(Turn?1.17f:1.f);
         }
         if (Turn!=bFlourish) Started=-1;
@@ -272,6 +276,10 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     auto& Smith=Owner.StoryScene.Smithy;
     auto* Bass=Smith.Tobin.Voice;
     const bool Trio=Smith.Playing && Scene<0 && !Silent;
+    auto& Stage=Owner.StoryScene.Kitchen;
+    const bool Four=Trio && Stage.Playing;
+    auto* Pans=Stage.Mags.Voice;
+    if (Pans && !Four && Pans->IsPlaying()) Pans->Stop();
     if (Bass && !Trio && Bass->IsPlaying()) Bass->Stop();
     if (Silent)
     {
@@ -286,7 +294,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     const double Drift=Started<0 ? 0. : FMath::UnwindDegrees((Sample-SoundAt-Now+Started)*360./CampRules::SongLength);
     // Seek every voice together on a late join or a clock correction. Continuous
     // playback and the animation both wrap at the original PCM sample count.
-    const bool Seek=Started<0 || (Trio && Bass && !Bass->IsPlaying()) || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
+    const bool Seek=Started<0 || (Four && Pans && !Pans->IsPlaying()) || (Trio && Bass && !Bass->IsPlaying()) || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
     for (auto& Player:Players)
     {
         if (Scene<0) Player.Take.Apply(*Player.Body,Sample);
@@ -301,7 +309,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     }
     if (Seek)
     {
-        if (Trio && Bass) StartTrio(Owner,Players,*Bass,Sample);
+        if (Trio && Bass) StartBand(Owner,Players,*Bass,Four?Pans:nullptr,Sample);
         Started=Now;
         SoundAt=Sample;
     }

@@ -87,6 +87,7 @@ bool ACampMode::Load(const FString& Path)
     if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3 && Version!=4) ||
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
         !Candidate->TryGetObjectField(TEXT("players"),Rows) || (*Rows)->Values.Num()>8) return false;
+    if (!Story.Restore(Candidate)) return false;
     for (const auto& Pair : (*Rows)->Values)
     {
         const Object* Row=nullptr;
@@ -98,7 +99,7 @@ bool ACampMode::Load(const FString& Path)
         FVillageSkills Skills;
         if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
-            !Pose(*Row,P,Yaw,Wood) || !FBladeState().Restore(*Row,Wood) || !Skills.Restore(*Row)) return false;
+            !Pose(*Row,P,Yaw,Wood) || !FBladeState().Restore(*Row,Wood,Story.Kitchen.For(Slot).MaxStamina()) || !Skills.Restore(*Row)) return false;
         // Upgrade sleeping seats too, preserving unknown fields on the player.
         Skills.Write(*Row);
     }
@@ -112,7 +113,7 @@ bool ACampMode::Load(const FString& Path)
     FCampDog Check;
     if (Candidate->HasField(TEXT("baxter")) &&
         (!Candidate->TryGetObjectField(TEXT("baxter"),DogData) || !Check.Restore(*DogData,0.))) return false;
-    if (!Story.Restore(Candidate) || !Trade.Restore(Candidate)) return false;
+    if (!Trade.Restore(Candidate)) return false;
     const Object* Gathering=nullptr;
     if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
@@ -324,7 +325,7 @@ void ACampMode::RestartPlayer(AController* PC)
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
         Pawn->bInWood=Wood;
-        if (Old) Pawn->Blade.Restore(*Old,Wood);
+        if (Old) Pawn->Blade.Restore(*Old,Wood,Story.Kitchen.For(Slot).MaxStamina());
         Pawn->Skills.Restore(Old?*Old:nullptr);
         Pawn->SetSlot(Slot,ReadLook(Old,Slot));
         // The world-start notification travels on the game-state channel.

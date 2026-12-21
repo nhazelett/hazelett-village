@@ -108,7 +108,8 @@ void ACampHUD::DrawSkills(const ACamper& Camper)
     if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->Story.HasForge())
     {
         const auto& Bag=State->Story.Forge.Bag(Camper.Slot);
-        Label(FString::Printf(TEXT("Geodes    %d"),Bag.Geodes),493,515,1.07f,Ivory);
+        Label(FString::Printf(TEXT("Geodes    %d"),Bag.Geodes),459,515,1.07f,Ivory,89);
+        if (State->Story.HasKitchen()) Label(TEXT("P   Recipes"),564,515,1.07f,Gold,108);
         float X=28;
         for (const auto& T:Bag.Tools)
         {

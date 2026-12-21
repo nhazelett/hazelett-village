@@ -49,7 +49,7 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
     DrawText(TEXT("Health"),Cream,27,H-70*S,Font,S);
     DrawText(TEXT("Stamina"),Cream,27,H-46*S,Font,S);
     Bar(16+78*S,H-64*S,133*S,7*S,float(Blade.Life)/Health,Hurt?Cream:FLinearColor(.93f,.25f,.14f));
-    Bar(16+78*S,H-40*S,133*S,6*S,Blade.Energy/Strength,Now-Blade.Denied<.38?Gold:Green);
+    Bar(16+78*S,H-40*S,133*S,6*S,Blade.Energy/State.Story.Kitchen.For(Local.Slot).MaxStamina(),Now-Blade.Denied<.38?Gold:Green);
 
     for (int I=0;I<State.Pack.Num();++I)
     {
