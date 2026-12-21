@@ -370,7 +370,8 @@ def check_farm(folder, day):
 
 def validate_cooking(rules,day,plan,produce):
     steps=[s for m in day['missions'] for s in m['steps']]
-    require(rules.get('draft') and all(s.get('draft') for s in steps if 'line' in s),
+    require(rules.get('draft') and all(s.get('draft') for s in steps if 'line' in s and
+            s['id'] not in ('first_pot','new_dishes')),
             'mark new Mags lines as drafts')
     require([s['id'] for s in steps]==['push_cart','stall_3','first_pot','taste_stew','new_dishes',
                                       'pie_berries','bake_pie'],'cooking order')

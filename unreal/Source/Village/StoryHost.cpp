@@ -75,7 +75,7 @@ void ACampMode::StorySeats()
         if (IsValid(Pair.Key->GetPawn())) Story.Present|=Bit(Pair.Value);
     if (Story.Current()) Story.Steps.Last().Roster|=Story.Present;
     // A brand new guest still needs their own weapons and rune.
-    if (Story.Day>=4 && Story.Campaign())
+    if (Story.Day>=4 && Story.Campaign() && !Story.Finished)
         for (auto& Step:Story.Steps)
             if (Step.Closed && Step.Counts.Num()>1 && (FStoryBook::Get().Task(Step.Key)->Day==4 ||
                 FStoryBook::Get().Task(Step.Key)->Day==5 || FStoryBook::Get().Task(Step.Key)->Day==6))
@@ -120,6 +120,10 @@ void ACampMode::StoryEvent(const FString& Verb,int32 Seat,const FString& Target,
         Data->SetStringField(TEXT("type"),Step->Kind);
         Data->SetStringField(TEXT("target"),Step->Target);
         Data->SetStringField(TEXT("scope"),Step->Each?TEXT("each"):TEXT("shared"));
+        if (!Step->Brief.IsEmpty()) Data->SetStringField(TEXT("giver"),Step->Giver);
+        if (Verb==TEXT("conversation_started") || Verb==TEXT("briefing_heard"))
+            Site.Point=Story.Teacher(Step->Giver);
+        if (Verb==TEXT("job_card_seen")) Data->SetStringField(TEXT("title"),Step->Card.Title);
         if (Verb==TEXT("mission_done")) Data->SetStringField(TEXT("opens"),Step->Opens);
         if (const auto* Mark=Story.Find(Step->Key))
         {
@@ -139,7 +143,6 @@ void ACampMode::ChangePhase(uint8 Phase)
 {
     Story.Phase=Phase;
     StoryTime=0;
-    if (Phase==FFamilyStory::Dusk && Story.Day==1) StoryMovie(false);
     if (Phase==FFamilyStory::Night && Story.Day==6) Story.Kitchen.Evening=Story.Hunt.Now;
     if (Phase==FFamilyStory::Night && Story.Day==5) Story.Farm.Goodnight=Story.Hunt.Now;
     if (Phase==FFamilyStory::Dusk && Story.Day==4) Story.Hunt.OutTheDoor=Story.Hunt.Now;
@@ -158,7 +161,11 @@ void ACampMode::StoryBegin(const FStoryTask& Step)
     Mark.Need=Step.Required(FPlatformMath::CountBits64(uint64(Story.Present)));
     Mark.Counts.Init(0,Step.Each?8:1);
     if (!Step.Options.IsEmpty()) Mark.Picks.Init(0,Mark.Counts.Num());
-    if (Step.FirstStep) StoryEvent(TEXT("mission_started"),0,Step.Mission,&Step);
+    if (Step.FirstStep)
+    {
+        if (Step.Brief.Num()) Mark.Briefing.Init(0,8);
+        else StoryEvent(TEXT("mission_started"),0,Step.Mission,&Step);
+    }
 }
 
 void ACampMode::StoryAdvance(int32 Seat)
@@ -170,7 +177,13 @@ void ACampMode::StoryAdvance(int32 Seat)
     const int32 N=Page->Steps.IndexOfByPredicate([&](const auto& Row){ return Row.Key==Progress.Key; });
     if (N==INDEX_NONE) return;
     const auto& Step=Page->Steps[N];
+    if (!Story.HasLesson(Step)) return;
     Progress.Closed=true;
+    if (Step.LastStep && !Page->Practice)
+    {
+        Progress.Ending.Init(0,8);
+        Progress.Ending[0]=1;
+    }
     Story.Hands=0;
     StudyTime.Reset();
     StoryWork=0;
@@ -205,12 +218,13 @@ void ACampMode::StoryAdvance(int32 Seat)
 void ACampMode::StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int32 Pick)
 {
     auto* Mark=Story.Steps.FindByPredicate([&](const auto& Row){return Row.Key==Step.Key;});
-    if (!Mark || !Mark->Owed(Player.Slot) || Units<=0) return;
+    if (!Mark || !Mark->Owed(Player.Slot) || Units<=0 || !Story.HasLesson(Step)) return;
     const int32 Index=Mark->Index(Player.Slot);
     int32& Score=Mark->Counts[Index];
     const int32 Delta=FMath::Min(Units,Mark->Need-Score);
     Score+=Delta;
     if (Mark->Picks.IsValidIndex(Index)) Mark->Picks[Index]=Pick;
+    if (Story.Campaign()) BuildForLesson(Step,Score,Mark->Need);
     const bool Done=Score==Mark->Need;
     const bool Hold=Step.Kind==TEXT("together");
     if (!Hold || Done)
@@ -232,15 +246,17 @@ void ACampMode::StoryCredit(ACamper& Player,const FString& Kind,const FString& I
             Player.ClientNote(Step->Giver+TEXT("    ")+Step->Line);
         StorySync({});
     }
-    if (Step && Step->Kind==Kind && (Step->Material.IsEmpty()?Step->Target:Step->Material)==Item)
+    if (Step && Story.Working(Mark,Player.Slot) && Step->Kind==Kind && (Step->Material.IsEmpty()?Step->Target:Step->Material)==Item)
         StoryAdd(Player,*Step,Amount);
 }
 
 void ACamper::StoryInput(int32 Choice,bool Press)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
-    if (Press && KitchenPress(Choice)) return;
+    if (Press && bJournal && KitchenPress(Choice)) return;
     if (!State || !State->Story.Day || (Press && (FitView || bJournal || bFence || Crossing() || InOpening()))) return;
+    if (Press && LessonInput(false,Choice)) return;
+    if (Press && KitchenPress(Choice)) return;
     const auto* Mark=State->Story.Focus(Slot);
     if (Press && !Choice && GardenPress(true)) return;
     const auto* Forge=FStoryBook::Get().Task(TEXT("tool_heads"));
@@ -293,6 +309,8 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const auto* Page=Story.Page();
     if (!Page || !CanWork(Player) || !(Story.Present & Bit(Seat))) return;
     const auto* Mark=Story.Focus(Seat);
+    bool End=false;
+    if (Story.Reading(Seat,End) || (Mark && !Story.Working(Mark,Seat))) return;
     if (Key==TEXT("tool_heads"))
     {
         if (!Player.bInWood && Story.HasForge() && ((Mark && Mark->Key==Key) || Story.Done(TEXT("tool_heads"))))
@@ -324,13 +342,20 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
     // Mission credit for these actions requires a checked inventory or a real harvest.
-    if (Step->Day==5 || (Step->Day==6 && Step->Each)) return;
+    if (Step->Day==5 || (Step->Day==6 && (Step->Each || Key==TEXT("new_dishes")))) return;
     if (Key==TEXT("spin_post") || Key==TEXT("leave_glade")) return;
-    if (Key==TEXT("band_post")) { TakePost(Player,*Step,Choice); return; }
+    if (Step->Illustrated())
+    {
+        if (!Player.IsLocallyControlled() || !Step->Options.IsValidIndex(Choice-1)) return;
+        StoryAdd(Player,*Step,1,Choice);
+        return;
+    }
     if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
     if (Step->Haul()) { Haul(Player,*Mark,*Step); return; }
     if (Key==TEXT("claim_home")) { if (Claim(Player)) StoryAdd(Player,*Step,1); return; }
-    if (!Step->Place.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Move closer to the gold flag.")); return; }
+    const bool Pouch=Key==TEXT("seed_pouch") && Story.Campaign();
+    if (!(Pouch?Story.AtTeacher(Step->Giver,Player.GetActorLocation()):Step->Place.Near(Player.GetActorLocation())))
+    { Player.ClientNote(TEXT("Move closer to the gold flag.")); return; }
     StoryNext.Add(Seat,Clock()+.12);
     if (Kind==TEXT("together"))
     {
@@ -366,10 +391,16 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     if (!Page) return;
     using S=FFamilyStory;
     StoryTime+=Dt;
-    if (Story.Campaign()) VillageTick(Dt);
+    bool Closing=false;
+    if (Story.Campaign() && !Story.Reading(1,Closing)) VillageTick(Dt);
     if (Story.Campaign() && Story.Day>=4) HuntTick(State,Dt);
     if (Story.Campaign() && Story.Day>=5) FarmTick(State);
     if (Story.HasFarm() && Story.Day>=6) KitchenTick(Dt);
+    if (Story.Campaign() && Story.Phase==S::Dusk)
+    {
+        bool End=false;
+        if (Story.Reading(1,End)) { StoryTime=0; return; }
+    }
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);
@@ -409,7 +440,8 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
         }
         const auto* Mark=Story.Focus(Seat);
         const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
-        const bool Near=Step && Mark->Owed(Seat) && Step->Place.Near(Player->GetActorLocation()) && CanWork(*Player);
+        const bool Near=Step && Mark->Owed(Seat) && Step->Place.Near(Player->GetActorLocation()) &&
+            CanWork(*Player) && Story.Working(Mark,Seat);
         if (Story.Hands & Bit(Seat))
         {
             if (!Near || Step->Kind!=TEXT("together")) StoryRelease(Seat);
@@ -451,16 +483,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
                 if (!Mark->Score(1) || N<Lines.Num()*(Mark->Score(1)+Millis)/Mark->Need)
                     for (const auto& Pair:Slots)
                         if (auto* P=Cast<ACamper>(Pair.Key->GetPawn()))
-                            P->ClientNote(TEXT("Mags    ")+(!Mark->Score(1)?Step->Line:Lines[N]));
-            }
-            if (Step->Key==TEXT("steady_wall"))
-            {
-                const auto* Mark=Story.Current();
-                const int32 Taps=4*Mark->Score(1)/Mark->Need;
-                if (4*(Mark->Score(1)+Millis)/Mark->Need>Taps && Taps<3)
-                {
-                    Lead->ClientNote(Step->Giver+TEXT("    ")+Step->Line);
-                }
+                            P->ClientNote(TEXT("Mags    ")+Lines[N]);
             }
             StoryAdd(*Lead,*Step,Millis);
         }

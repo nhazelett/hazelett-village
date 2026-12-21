@@ -24,7 +24,7 @@
       "why": "A cook's stuck in the mud on the road into the village.",
       "brief": [
         {"speaker": "Mags", "line": "Oh! Hello, loves. Sorry about the noise. And the cart. And the wheel."},
-        {"speaker": "Mags", "line": "If you could all give her a shove, I'll cook you something wonderful."}
+        {"speaker": "Mags", "line": "If you could give her a shove, I'll cook you something wonderful.", "draft": true}
       ],
       "done": [{"speaker": "Mags", "line": "Easy, old girl. Sorry about the wheel. And the other wheel."}],
       "steps": [
@@ -35,7 +35,8 @@
           "scope": "shared",
           "text": "Help Mags push the cart out of the rut.",
           "seconds": 7,
-          "teach": ["Hold F together. She's heavy but she's willing."]
+          "teach": ["Hold F and give her a shove. She's heavy but she's willing."],
+          "draft": true
         }
       ]
     },
@@ -56,7 +57,7 @@
           "type": "choose",
           "target": "stall",
           "scope": "shared",
-          "text": "Choose a design together.",
+          "text": "Pick a design for the village.",
           "options": [
             {"id": "bluebell", "label": "Bluebell Market", "picture": "gable"},
             {"id": "berry", "label": "Berry Fair", "picture": "double"},
@@ -71,12 +72,13 @@
       "name": "Into the pot",
       "giver": "Mags",
       "opens": "Cooking and the recipe book",
-      "why": "Everyone's food goes in, and the village eats together.",
+      "why": "A little from your bag can feed the whole village.",
       "brief": [
         {"speaker": "Mags", "line": "A stew's only as good as what goes in."},
         {
           "speaker": "Mags",
-          "line": "Bring me one thing each. Something you grew, something you caught, something you picked. There's room for yours, love. Right in the middle."
+          "line": "Bring me one thing. Something you grew, something you caught, something you picked. There's room for yours, love. Right in the middle.",
+          "draft": true
         }
       ],
       "done": [{"speaker": "Mags", "line": "Oh, hush. It's only soup. Have another bowl."}],
@@ -87,7 +89,8 @@
           "target": "pot",
           "scope": "each",
           "text": "Choose one ingredient for the stew.",
-          "teach": ["Pick it from your bag, then F to add it."]
+          "teach": ["Pick it from your bag, then F to add it."],
+          "line": "Every mix has a name. New ones go in the book with your name on."
         },
         {
           "id": "taste_stew",
@@ -123,7 +126,8 @@
           "scope": "shared",
           "amount": 2,
           "text": "Cook two new dishes with different ingredients.",
-          "teach": ["Mix things up. Even a mistake becomes Mystery Stew, and somebody likes Mystery Stew."]
+          "teach": ["Mix things up. Even a mistake becomes Mystery Stew, and somebody likes Mystery Stew."],
+          "line": "Everything the village has discovered, and who found it."
         }
       ]
     },
@@ -159,7 +163,9 @@
           "target": "meadow",
           "scope": "each",
           "text": "Pick red, blue or golden berries.",
-          "teach": ["Different berries, different pie."]
+          "teach": ["Different berries, different pie."],
+          "line": "Give them a taste. That's how you know which pie.",
+          "draft": true
         },
         {
           "id": "bake_pie",

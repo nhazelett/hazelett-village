@@ -1,5 +1,6 @@
 """Day four with real post contacts, bow aim, simulated keys and saved worlds."""
 import argparse
+from test_lessons import talk, finish
 from collections import namedtuple
 import json
 import math
@@ -76,6 +77,7 @@ def spin(g,seat,outcome):
 
 def weapons(g,guest):
     agree(g,'take_sword',day=4)
+    talk(g,'swords')
     g.do(guest,'bow')
     g.do(guest,'claim spin_post')
     g.do(guest,'tap')
@@ -107,6 +109,8 @@ def weapons(g,guest):
             p=g.do(seat,'sample')
             assert math.dist((p.x,p.y),POST)>DATA['teaching']['radius_cm'],p
             print('PASS early roll beyond practice radius still credited for player',seat)
+        if seat==g.count:
+            finish(g,'swords',card=True)
         go(g,seat,(50+123*((seat-1)%4),-658+135*((seat-1)//4)),111)
         print('PASS post hits, clip, timed shield and timed roll for player',seat)
     agree(g,'feather_map')
@@ -123,9 +127,9 @@ def follow(g,guest):
     go(g,guest,WREN,196)
     face(g,guest,WREN)
     g.shot(guest)
-    work(g,guest)
+    talk(g,'prints')
     agree(g,'watch_hare')
-    assert field(g,guest).perch==guest
+    assert field(g,guest).perch==1
     g.shot(guest)
     # Walk to the path between the boulders before sprinting at the hare.
     go(g,guest,(-245,1460),80)
@@ -150,6 +154,8 @@ def follow(g,guest):
         if seat!=guest:
             go(g,seat,(50+seat*131,1200),100)
     agree(g,'waystone')
+    finish(g,'prints')
+    talk(g,'light_the_path')
     g.do(guest,'bow')
     watch(g,guest,lambda h:h.players[guest].drawn)
     g.do(guest,'aim lesson fire')
@@ -241,6 +247,9 @@ def forest(g):
             go(g,seat,(-623-110*seat,2083),99)
     agree(g,'clear_glade')
     assert len(g.actors('rune_lit'))==g.count
+    assert not field(g,1).trail
+    finish(g,'light_the_path')
+    talk(g,'glade')
     for seat in g.children:
         assert field(g,seat).trail
     go(g,1,GATE,221)
@@ -257,6 +266,8 @@ def forest(g):
     g.do(1,'use',lambda s:s.loading)
     agree(g,'hear_the_trio')
     go(g,1,door('band_house'),332)
+    until(g,phase='dusk')
+    finish(g,'glade',card=True)
     if g.render:
         face(g,1,door('band_house'))
         g.shot(1)
@@ -278,7 +289,7 @@ def forest(g):
     for seat in g.children:
         assert field(g,seat).trail and sample_lots(g,seat)[3]['band_house'][0]==3
     for action,count in [('sword_received',g.count),('bow_received',g.count),('mission_done',4),
-                         ('medal_earned',2),('day_ended',1),('area_entered',1),('area_left',1)]:
+                         ('medal_earned',2),('briefing_heard',4),('job_card_seen',2),('day_ended',1),('area_entered',1),('area_left',1)]:
         assert len(g.actors(action))==count,action
     assert all(e['v']==1 for e in g.events())
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))

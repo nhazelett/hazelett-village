@@ -15,7 +15,7 @@ void FStoryBook::UseOldPages()
             if (Step.Key==TEXT("cottage_look") || Step.Key==TEXT("new_dishes")) continue;
             if (Step.Key==TEXT("steady_wall")) Step.Seconds=7;
             if (Step.Key==TEXT("pick_ribbon")) Step.Each=true;
-            else if (Step.Vote())
+            else if (Step.Illustrated())
             {
                 Step.Options.Reset();
                 if (Step.Key==TEXT("band_post")) Step.Kind=TEXT("do");
@@ -57,8 +57,6 @@ void OldChoice(FStoryMark& Mark,int32 Style)
     Mark.Need=1;
     Mark.Counts={int32(Mark.Closed)};
     Mark.Picks={Mark.Closed?Style:0};
-    Mark.Votes.Init(0,8);
-    if (!Mark.Closed) Mark.Invited=Mark.Roster;
 }
 }
 
@@ -112,11 +110,12 @@ bool FFamilyStory::UpgradeLessons()
             int32 Favourite=0,Most=0;
             for (int32 Pick:Personal)
             {
-                const int32 Count=Personal.Count(Pick);
+                int32 Count=0;
+                for (const int32 Other:Personal) if (Other==Pick) ++Count;
                 if (Pick && Count>Most) { Most=Count; Favourite=Pick; }
             }
             OldChoice(Mark,Favourite);
-            Mark.Votes=Personal;
+            Mark.OldColours=Personal;
         }
         const auto* Step=Book.Task(Mark.Key);
         if (!Step) return false;

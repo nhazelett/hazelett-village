@@ -363,6 +363,7 @@ const FStoryMark* FFamilyStory::Current() const
 
 const FStoryMark* FFamilyStory::Focus(int32 Seat) const
 {
+    if (Finished && Campaign()) return nullptr;
     for (const auto& Mark:Steps)
         if (Mark.Closed && Mark.Counts.Num()>1 && Mark.Owed(Seat)) return &Mark;
     return Current();
@@ -390,13 +391,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
         Item->SetArrayField(TEXT("picks"),Numbers(Mark.Picks));
         if (Mark.Briefing.Num()) Item->SetArrayField(TEXT("briefing"),Numbers(Mark.Briefing));
         if (Mark.Ending.Num()) Item->SetArrayField(TEXT("ending"),Numbers(Mark.Ending));
-        if (Mark.Votes.Num())
-        {
-            Item->SetArrayField(TEXT("votes"),Numbers(Mark.Votes));
-            Item->SetNumberField(TEXT("invited"),Mark.Invited);
-            Item->SetNumberField(TEXT("nearby"),Mark.Nearby);
-            Item->SetBoolField(TEXT("tie"),Mark.Tie);
-        }
+        if (Mark.OldColours.Num()) Item->SetArrayField(TEXT("old_colours"),Numbers(Mark.OldColours));
         History.Add(MakeShared<FJsonValueObject>(Item));
     }
     Sites.Write(Row);
@@ -464,18 +459,15 @@ bool FFamilyStory::Restore(const Json& Root)
         if (Format==2)
         {
             if (Step->FirstStep!=(*Item)->HasField(TEXT("briefing")) ||
-                (Step->LastStep && Mark.Closed)!=(*Item)->HasField(TEXT("ending")) ||
-                Step->Vote()!=(*Item)->HasField(TEXT("votes"))) return false;
+                (Step->LastStep && Mark.Closed)!=(*Item)->HasField(TEXT("ending"))) return false;
             if (Step->FirstStep && !ReadNumbers(*Item,TEXT("briefing"),8,Step->Brief.Num()+1,Mark.Briefing)) return false;
             if (Step->LastStep && Mark.Closed && !ReadNumbers(*Item,TEXT("ending"),8,
                 Step->DoneLines.Num()+1+int32(Step->Card.Exists()),Mark.Ending)) return false;
-            if (Step->Vote() && (!ReadNumbers(*Item,TEXT("votes"),8,Step->Options.Num(),Mark.Votes) ||
-                !(*Item)->TryGetNumberField(TEXT("invited"),Mark.Invited) || (Mark.Invited & ~Mark.Roster) ||
-                !(*Item)->TryGetNumberField(TEXT("nearby"),Mark.Nearby) || (Mark.Nearby & ~Mark.Invited) ||
-                !(*Item)->TryGetBoolField(TEXT("tie"),Mark.Tie) || (!Mark.Closed && Mark.Tie))) return false;
+            if ((*Item)->HasField(TEXT("old_colours")) && (Mark.Key!=TEXT("pick_ribbon") ||
+                !ReadNumbers(*Item,TEXT("old_colours"),8,Step->Options.Num(),Mark.OldColours))) return false;
             const auto* First=Step->FirstStep?&Mark:Find(Step->First);
             if (!First || (!First->Briefing.Contains(Step->Brief.Num()+1) &&
-                (!Step->FirstStep || Mark.Closed || Mark.Voted() ||
+                (!Step->FirstStep || Mark.Closed ||
                 Mark.Counts.ContainsByPredicate([](int32 Count){ return Count!=0; })))) return false;
         }
         Steps.Add(MoveTemp(Mark));

@@ -35,7 +35,7 @@
           "type": "choose",
           "target": "forge",
           "scope": "shared",
-          "text": "Choose a design together.",
+          "text": "Pick a design for the village.",
           "options": [
             {"id": "slate", "label": "Slate and Stone", "picture": "gable"},
             {"id": "copper", "label": "Copper Works", "picture": "double"},
@@ -64,7 +64,8 @@
           "text": "Mine iron at the striped outcrop.",
           "material": "iron",
           "amount": 10,
-          "teach": ["Hit the stripes, not the plain stone."]
+          "teach": ["Hit the stripes, not the plain stone."],
+          "line": "Rock with a secret. Not my department. Hang on to it."
         }
       ]
     },
@@ -74,12 +75,12 @@
       "giver": "Tobin",
       "opens": "Smithing and iron tools",
       "last": true,
-      "why": "The forge needs everyone on the bellows to get hot enough.",
+      "why": "The forge needs air to get hot enough to shape iron.",
       "brief": [
-        {"speaker": "Tobin", "line": "Cold forge. Needs air, lots of it. Everyone on the bellows."},
-        {"speaker": "Tobin", "line": "Then you each make your own axe head and pick head. Your name goes on them."}
+        {"speaker": "Tobin", "line": "Cold forge. Needs air, lots of it. Take the bellows.", "draft": true},
+        {"speaker": "Tobin", "line": "Then you make your own axe head and pick head. Your name goes on them.", "draft": true}
       ],
-      "done": [{"speaker": "Tobin", "line": "It's ugly. It's yours. Go on."}],
+      "done": [{"speaker": "Tobin", "line": "It's ugly. It's yours. Go on."}, {"speaker": "Tobin", "line": "I don't play."}],
       "job_card": {
         "title": "Mining and smithing",
         "lines": [
@@ -95,7 +96,7 @@
           "type": "together",
           "target": "forge",
           "scope": "shared",
-          "text": "Pump the bellows. Lend a hand!",
+          "text": "Hold F to work the bellows.",
           "seconds": 10,
           "teach": ["Hold F and lean into it. More hands, more heat."]
         },
@@ -106,7 +107,9 @@
           "scope": "each",
           "text": "Make your axe head and pick head.",
           "amount": 2,
-          "teach": ["Pick it, then hold F. Steady. It's not a race."]
+          "teach": ["Pick it, then hold F. Steady. It's not a race."],
+          "line": "Good. One more head, then try the other tool.",
+          "draft": true
         }
       ]
     }

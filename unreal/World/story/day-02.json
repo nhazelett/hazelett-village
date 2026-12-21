@@ -71,7 +71,7 @@
           "type": "choose",
           "target": "music",
           "scope": "shared",
-          "text": "Choose a design together.",
+          "text": "Pick a design for the village.",
           "options": [
             {"id": "fiddle", "label": "Fiddle Hall", "picture": "gable"},
             {"id": "harmony", "label": "Twin Peaks", "picture": "double"},
@@ -98,7 +98,7 @@
           "type": "choose",
           "target": "new_wall",
           "scope": "shared",
-          "text": "Choose a design together.",
+          "text": "Pick a design for the village.",
           "options": [
             {"id": "rose", "label": "Rose Cottage", "picture": "gable"},
             {"id": "apple", "label": "Apple Loft", "picture": "loft"},

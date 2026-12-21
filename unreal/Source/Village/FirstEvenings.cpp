@@ -209,7 +209,8 @@ void FVillageScene::Show(ACampState& State)
             const TCHAR* Corners[]={TEXT("flag_a"),TEXT("flag_b"),TEXT("flag_c"),TEXT("flag_d")};
             const TCHAR* Cloth[]={TEXT("ffd064"),TEXT("e55966"),TEXT("429db6"),TEXT("80b851")};
             TArray<int32> Picks;
-            for (int32 Pick:Dyes->Picks) if (Pick>=1 && Pick<=4) Picks.Add(Pick-1);
+            for (int32 Pick:Dyes->OldColours.Num()?Dyes->OldColours:Dyes->Picks)
+                if (Pick>=1 && Pick<=4) Picks.Add(Pick-1);
             for (int32 I=0;I<4;++I)
             {
                 const auto Post=Place(Corners[I]);

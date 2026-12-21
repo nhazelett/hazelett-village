@@ -208,6 +208,7 @@ void ACamper::Tick(float DeltaSeconds)
     const bool Audience=IsLocallyControlled() && InOpening();
     if (IsLocallyControlled())
     {
+        LessonTick();
         TrailTick(DeltaSeconds);
         const auto* State=GetWorld()->GetGameState<ACampState>();
         if (bInWood || BattleFraming>0 || BowFrame>0 || StudyFrame>0 || (State && State->Story.HasHunt()))
@@ -448,6 +449,7 @@ void ACampHUD::DrawHUD()
     const auto* Viewer=Cast<ACamper>(PlayerOwner->GetPawn());
     if (!Viewer) return;
     if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
+    if (Stage && DrawLesson(*Stage,*Viewer)) return;
     if (Viewer->bJournal && !Viewer->FitView)
     {
         if (Viewer->TradePage==ACamper::RecipePage && Stage) DrawKitchen(*Stage,*Viewer);
@@ -518,14 +520,15 @@ void ACampHUD::DrawHUD()
             if (Stage->Story.HasHunt() && !Local->bFence) DrawHunt(*Stage,*Local);
             if (Stage->Story.HasFarm() && !Local->bInWood && !Local->bFence) DrawFarm(*Stage,*Local);
             const float Zoom=FMath::Clamp(FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/665.f),.7f,1.24f);
-            Y=(Local->bInWood?122.f:106.f)+105.f*Zoom+8.f;
+            Y=(Local->bInWood?122.f:Stage->Story.Campaign()?61.f:106.f)+
+                (Stage->Story.Campaign()?285.f:105.f)*Zoom+8.f;
         }
         for (const auto& Notice: Notices)
         {
             const float Alpha=FMath::Clamp(float((Notice.Until-FPlatformTime::Seconds())*2.),0.f,1.f);
             FLinearColor Color=FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Notice.Slot-1]));
             Color.A=Alpha;
-            DrawRect(FLinearColor(.02f,.035f,.04f,.92f*Alpha),16,Y,232,30);
+            DrawRect(FLinearColor(.04f,.019f,.008f,.92f*Alpha),16,Y,232,30);
             DrawRect(Color,16,Y,4,30);
             DrawText(FString::Printf(TEXT("Player %d %s"),Notice.Slot,
                 Notice.bReturned ? TEXT("returned") : TEXT("left")),FLinearColor(1,1,1,Alpha),28,Y+7);
@@ -538,10 +541,19 @@ void ACampHUD::DrawHUD()
             float W,H;
             GetTextSize(Note.Line,W,H,GEngine->GetSmallFont(),1.f);
             const float Scale=FMath::Clamp((Canvas->SizeX-56.f)/FMath::Max(1.f,W),.1f,1.f);
-            DrawRect(FLinearColor(.02f,.035f,.04f,.92f*A),16,Y,W*Scale+24,30);
+            DrawRect(FLinearColor(.04f,.019f,.008f,.92f*A),16,Y,W*Scale+24,30);
             DrawText(Note.Line,Ink,28,Y+7,GEngine->GetSmallFont(),Scale);
             Y+=34;
         }
+    }
+    if (Stage && Stage->Story.Campaign() && !Viewer->FitView)
+    {
+        const FString Nav=Stage->Story.Finished?
+            FString::Printf(TEXT("%s    %d / 8     M   Map     J   Journal"),GetNetMode()==NM_Client?TEXT("Guest"):TEXT("Village"),Count):
+            FString(TEXT("M   Map      J   Journal      Esc   Menu"));
+        DrawRect(FLinearColor(.031f,.013f,.006f,.91f),16,16,272,33);
+        DrawText(Nav,FLinearColor(1,.84f,.55f),28,24);
+        return;
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,284,54);
     DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   M  map"),FLinearColor(1,.77f,.42f),28,24);

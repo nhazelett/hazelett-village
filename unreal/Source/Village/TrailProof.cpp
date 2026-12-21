@@ -247,6 +247,26 @@ void ACamper::TrailProof(float Dt)
                     Down?IE_Pressed:IE_Released,Down?1.f:0.f));
             }
             if (Op==TEXT("work")) StoryInput(Words.Num()==3?FCString::Atoi(*Words[2]):0);
+            if (Op==TEXT("lesson"))
+            {
+                const auto& S=State->Story;
+                const auto Page=S.Window(Slot,CardIndex);
+                const auto* Offer=S.Offer(Slot);
+                const auto* Step=Offer?FStoryBook::Get().Task(Offer->Key):nullptr;
+                const auto Pos=Step?S.Teacher(Step->Giver):FVector::ZeroVector;
+                UE_LOG(LogTemp,Display,TEXT("LESSON_SAMPLE %d %d %s %s %d %d %d %.3f %d %s %.1f %.1f %d %d"),
+                    Slot,TrailCommand,Page.Task?*Page.Task->Mission:TEXT("-"),Page.Speech?TEXT("speech"):
+                    Page.Picking?TEXT("choice"):Page.Archive?TEXT("archive"):Page.Task?TEXT("card"):TEXT("none"),
+                    Page.Index,Page.Count,DesignIndex,TalkBlend,int(InLesson),Step?*Step->Mission:TEXT("-"),
+                    Pos.X,Pos.Y,int(Step && S.AtTeacher(Step->Giver,GetActorLocation())),int(S.ReadyForCompany()));
+            }
+            if (Op==TEXT("read") && Words.Num()==3)
+            {
+                const FKey Key=Words[2]==TEXT("space")?EKeys::SpaceBar:Words[2]==TEXT("click")?EKeys::LeftMouseButton:
+                    Words[2]==TEXT("esc")?EKeys::Escape:Words[2]==TEXT("right")?EKeys::Right:
+                    Words[2]==TEXT("left")?EKeys::Left:Words[2]==TEXT("cards")?EKeys::L:EKeys::F;
+                if (!LessonKey(Key) && Key==EKeys::F) StoryDown();
+            }
             if (Op==TEXT("letgo")) StoryUp();
             if (Op==TEXT("claim") && Words.Num()==3) ServerStory(Words[2],0,true);
             if (Op==TEXT("captions"))

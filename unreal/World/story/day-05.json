@@ -23,7 +23,7 @@
       "brief": [
         {"speaker": "Hazel", "line": "BUTTONS. Not the bunting. We talked about this."},
         {"speaker": "Hazel", "line": "This valley's tired. Grey ground, no birds. But it'll grow if someone tends it."},
-        {"speaker": "Hazel", "line": "Each of you put a bed down on the field. I'll show you the rest."}
+        {"speaker": "Hazel", "line": "Put a bed down on the field. I'll show you the rest.", "draft": true}
       ],
       "done": [{"speaker": "Hazel", "line": "Off, Buttons. I asked for a garden bed, not a goat bed."}],
       "steps": [
@@ -55,7 +55,9 @@
           "target": "field",
           "scope": "each",
           "text": "Plant your seed from Bramble's pouch.",
-          "teach": ["One seed per square."]
+          "teach": ["One seed per square."],
+          "line": "No label? Bramble, I have words for you.",
+          "draft": true
         },
         {
           "id": "first_splash",
@@ -63,7 +65,9 @@
           "target": "field",
           "scope": "each",
           "text": "Water the whole bed with one splash.",
-          "teach": ["One splash covers the bed. Don't drown it."]
+          "teach": ["One splash covers the bed. Don't drown it."],
+          "line": "There you go, little one. Take your time.",
+          "draft": true
         }
       ]
     },
@@ -75,7 +79,7 @@
       "why": "Crows will take the lot if nobody's watching.",
       "brief": [
         {"speaker": "Hazel", "line": "Crows found us. They always do."},
-        {"speaker": "Hazel", "line": "We need a scarecrow. Everyone give him something from your bag. Anything at all."}
+        {"speaker": "Hazel", "line": "We need a scarecrow. Give him something from your bag. Anything at all.", "draft": true}
       ],
       "done": [{"speaker": "Hazel", "line": "That was the last straw hat, Buttons."}],
       "steps": [
@@ -86,7 +90,8 @@
           "scope": "shared",
           "text": "Build a scarecrow at the edge of the field.",
           "teach": ["Put the frame up over there, where he can see the whole field."],
-          "draft": true
+          "draft": true,
+          "line": "Needs a little something. What have you got in there?"
         },
         {
           "id": "dress_crow",
@@ -95,7 +100,8 @@
           "scope": "each",
           "text": "Hang something from your bag.",
           "teach": ["Give him something to wear. The crows know a bare stick when they see one."],
-          "draft": true
+          "draft": true,
+          "line": "That was the last straw hat, Buttons."
         },
         {
           "id": "mend_hat",

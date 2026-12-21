@@ -7,8 +7,9 @@ import time
 
 from test_forge import press
 from test_lots import door, sample_lots
-from test_skills import harvest, ranks, saved
-from test_story import agree, until, work
+from test_skills import ranks, saved
+from test_lessons import talk, finish, pick
+from test_story import agree, until
 from test_thorns import Battle
 from test_welcome import WORLD, go, snap
 
@@ -53,6 +54,7 @@ def photo(g,where,pitch=-13):
 
 def build(g):
     agree(g,'push_cart',day=6,phase='day')
+    talk(g,'muddy_wheels')
     for seat in g.children:
         go(g,seat,MUD,302)
     photo(g,MUD)
@@ -63,43 +65,23 @@ def build(g):
     start=time.monotonic()
     press(g,g.children)
     until(g,hands=sum(1<<(s-1) for s in g.children))
-    until(g,focus='stall_1',hands=0)
+    until(g,focus='stall_3',hands=0)
     elapsed=time.monotonic()-start
     press(g,g.children,False)
     assert 6.6/len(g.children)<=elapsed<7.5/len(g.children)+1.5,elapsed
     photo(g,(MUD[0]-500,MUD[1]))
     print('PASS',g.count,'campers pushed the cart together in',round(elapsed,2),'seconds',flush=True)
-    lumber(g)
+    finish(g,'muddy_wheels')
+    start=until(g,focus='stall_3')
+    talk(g,'a_proper_stand')
+    pick(g,1)
+    finish(g,'a_proper_stand')
+    assert sample_lots(g,1)[3]['kitchen'][:3]==(1,0,0)
+    talk(g,'into_the_pot')
+    agree(g,'first_pot',wood=start.wood,stone=start.stone)
+    assert sample_lots(g,1)[3]['kitchen'][:3]==(2,0,0)
+    photo(g,(DOOR[0],DOOR[1]-264))
 
-
-def lumber(g):
-    # The regular party can bring lumber from earlier days. A direct
-    # start can get all thirty wood from the trees outside the village.
-    carrier=g.count
-    felled=saved(g)['gathering']['sites']
-    for i in (16,15,14,13,12,11,10,8,7,5,4,3,17,18,19,20,2):
-        if until(g,focus='stall_1').wood>=30:
-            break
-        key=f'pine-{i:03d}'
-        if key in felled and 'regrow_at' in felled[key]:
-            continue
-        go(g,carrier,key,216)
-        harvest(g,carrier,key,'tree_felled')
-    wood=until(g,focus='stall_1').wood
-    assert wood>=30,wood
-    for i in range(3):
-        go(g,carrier,'pile',242)
-        work(g,carrier)
-        assert sample_lots(g,carrier)[2]==10
-        go(g,carrier,DOOR,196)
-        work(g,carrier)
-        until(g,focus=['stall_2','stall_3','first_pot'][i],wood=wood-10*(i+1))
-        photo(g,(DOOR[0],DOOR[1]-264))
-        carrier=1
-    for seat in g.children:
-        lot=sample_lots(g,seat)[3]['kitchen']
-        assert lot[:3]==(3,30,0),lot
-    print('PASS',g.count,'three loads paid for the beams, roof and shelf in the village',flush=True)
 
 def market_change(old,new):
     """A real sale can come due while the last guest is reconnecting."""
@@ -163,6 +145,9 @@ def soup(g):
         if seat<count:
             assert kitchen(g,seat).action!=SHARE
     agree(g,'taste_stew')
+    for seat in g.children:
+        assert sample_lots(g,seat)[3]['kitchen'][:3]==(3,0,0)
+    print('PASS an unfunded stand grows in three stages from the design and cooking lessons')
     g.do(count,'askcook 2 0 -')
     assert kitchen(g,count).maximum==100
     sync(g,lambda k:k.action==TASTE)
@@ -180,7 +165,8 @@ def tasting(g):
     assert recipe['title']==' & '.join(dict.fromkeys(recipe['ingredients']))+' Stew'
     for seat in g.children:
         tap(g,seat)
-    agree(g,'pie_berries')
+    agree(g,'new_dishes')
+    finish(g,'into_the_pot')
     after=sync(g,lambda x:x.maximum==101 and x.energy==101 and x.fed>0)
     assert all(1180<x.fed<=1200 for x in after),after
     if g.render:
@@ -190,6 +176,26 @@ def tasting(g):
         tap(g,1,'P')
     assert len(g.actors('first_taste'))==count
     print('PASS',count,'names and ingredients survived restart before supper, each ate once for 101 stamina and 20 minutes Well Fed',flush=True)
+
+
+def discoveries(g):
+    talk(g,'strong_hands')
+    go(g,1,POT,175)
+    for i,(food,known) in enumerate([('Leek',2),('Leek',2),('Carrot',3)]):
+        add(g,1,food)
+        tap(g,1,'One')
+        assert kitchen(g).ready
+        sync(g,lambda k:k.book==known and k.pot==k.ready==0)
+        if i<2:
+            until(g,focus='new_dishes',score=1)
+            if i==0:
+                doc=reload(g,'new_dishes')
+                assert doc['book'][1]['iD']=='green_broth'
+    agree(g,'pie_berries')
+    finish(g,'strong_hands')
+    assert kitchen(g).maximum==101
+    print('PASS two distinct discoveries, duplicate bowl did not advance the lesson and tasting still required for stamina')
+    talk(g,'first_pie')
 
 
 def pies(g):
@@ -218,6 +224,7 @@ def pies(g):
     assert len(g.actors('pie_started'))==count
     photo(g,OVEN)
     sync(g,lambda k:k.shelf==count and not k.ready)
+    finish(g,'first_pie',card=True)
     agree(g,'-',phase='night')
     if g.render:
         start=time.monotonic()
@@ -240,6 +247,19 @@ def pies(g):
     assert all(b['cooking']['xp']>0 or b['cooking']['level']>1 for row in books.values() for b in row.values())
     print('PASS',count,'fruit picked once, pies and makers in the same shelf order on every peer after night and restart, Cooking XP',flush=True)
 
+def add(g,seat,food):
+    for _ in range(30):
+        k=kitchen(g,seat)
+        assert k.action==ADD,k
+        if k.food==food and k.option==0:
+            break
+        tap(g,seat,'T')
+    else:
+        raise AssertionError(food)
+    tap(g,seat)
+    assert kitchen(g,seat).pot==k.pot+1,kitchen(g,seat)
+
+
 def recipes(g):
     seat=g.count
     go(g,seat,POT,173)
@@ -249,21 +269,9 @@ def recipes(g):
         time.sleep(.17)
     assert cook().pot==0 and not cook().ready and cook().maximum==101
 
-    def add(food):
-        for _ in range(30):
-            k=cook()
-            assert k.action==ADD,k
-            if k.food==food and k.option==0:
-                break
-            tap(g,seat,'T')
-        else:
-            raise AssertionError(food)
-        tap(g,seat)
-        assert cook().pot==k.pot+1,cook()
-
     def simmer(items,row,maximum,restart=False):
         for item in items:
-            add(item)
+            add(g,seat,item)
         if len(items)==3:
             g.do(seat,'askcook 5 0 Leek')
             time.sleep(.18)
@@ -293,30 +301,33 @@ def recipes(g):
         tap(g,seat,'P')
         assert not cook().journal
 
-    add('Leek')
+    add(g,seat,'Leek')
     tap(g,seat,'Two')
     assert cook().pot==0
-    simmer(['Potato','Carrot','Leek'],1,102,True)
-    simmer(['Potato'],2,103)
-    simmer(['Leek','Potato'],3,104)
-    simmer(['Leek','Leek','Leek'],4,105)
-    simmer(['Leek','Potato','Carrot'],1,105)
+    simmer(['Potato','Carrot','Leek'],3,102,True)
+    simmer(['Potato'],4,103)
+    simmer(['Leek','Potato'],5,104)
+    simmer(['Leek','Leek','Leek'],6,105)
+    simmer(['Leek','Potato','Carrot'],3,105)
     print('PASS',g.count,'host checked stock, undo, four-item rejection, timed cooking through restart, P/T/F book, one to three ingredients and Mystery Stew',flush=True)
     sync(g,lambda k:k.shelf<g.count,timeout=55)
     doc=reload(g,'-','night')
     cookname=doc['people'][seat-1]['name']
-    ids=['first_stew','garden','potato_soup','blanket','mystery']
+    tasted=['first_stew','garden','potato_soup','blanket','mystery']
+    ids=['first_stew','green_broth','sun_soup',*tasted[1:]]
     assert [e['iD'] for e in doc['book']]==ids
-    for entry in doc['book'][1:]:
+    for entry in doc['book'][1:3]:
+        assert entry['finders']==[doc['people'][0]['name']]
+    for entry in doc['book'][3:]:
         assert entry['finders']==[cookname]
     for i,k in enumerate(sync(g)):
-        expected=ids if i+1==seat else ids[:1]
+        expected=tasted if i+1==seat else tasted[:1]
         assert doc['people'][i]['tastes']==expected
         assert k.maximum==100+len(expected) and k.energy==k.maximum and k.fed>0
-    assert len(g.actors('dish_cooked'))==5
+    assert len(g.actors('dish_cooked'))==8
     assert len(g.actors('meal_eaten'))==g.count+5
     assert len(g.actors('first_taste'))==g.count+4
-    assert len(g.actors('recipe_discovered'))==5
+    assert len(g.actors('recipe_discovered'))==7
     sales=g.actors('pie_sold')
     first=g.actors('pie_baked')[0]
     for j,event in enumerate(sales):
@@ -326,7 +337,7 @@ def recipes(g):
     assert 0<len(sales)==g.count-len(doc['shelf'])
     assert sales[0]['details']['detail']==RULES['buyers'][0] and sales[0]['actor']==first['actor']
     assert sum(p['sold'] for p in doc['people'])==len(sales)
-    print('PASS',g.count,'peers after reload, five discoveries, all makers, same chowder twice in different orders gave one permanent point, sale credited to first baker',flush=True)
+    print('PASS',g.count,'peers after reload, seven discoveries, all makers, same chowder twice in different orders gave one permanent point, sale credited to first baker',flush=True)
 
 def check(count,render):
     g=Battle(count,render,story=False)
@@ -335,6 +346,7 @@ def check(count,render):
         g.start(['-StoryDay=6'])
         build(g)
         soup(g)
+        discoveries(g)
         pies(g)
         recipes(g)
     finally:

@@ -93,7 +93,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     const int Cell=FClearing::MeadowCell(Here);
     if (!F.Areas.IsValidIndex(Cell)) return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
-    const FLinearColor Ink(.012f,.032f,.027f,.91f),Gold=FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("ffd48a")));
+    const FLinearColor Ink(.039f,.017f,.009f,.94f),Gold=FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("ffd48a")));
     const float X=W-230;
     DrawRect(Ink,X,16,214,60);
     DrawRect(Gold,X,16,3,60);

@@ -43,7 +43,7 @@ struct FStoryTask
     bool Haul() const { return Kind==TEXT("deliver") && !Place.Lot.IsEmpty(); }
     bool Each=false, Last=false, FirstStep=false, LastStep=false;
     TArray<FString> Options;
-    bool Vote() const { return !OptionIds.IsEmpty(); }
+    bool Illustrated() const { return !OptionIds.IsEmpty(); }
     int32 Required(int32 Seats) const;
 };
 
@@ -56,6 +56,14 @@ struct FStoryDay
     FStoryPlace Bed;
     TArray<FPosting> Lots;
     TArray<FStoryTask> Steps;
+};
+
+struct FLessonView
+{
+    const FStoryTask* Task=nullptr;
+    const FSpokenLine* Speech=nullptr;
+    int32 Index=0, Count=0;
+    bool Picking=false, Archive=false;
 };
 
 struct FStoryBook
@@ -87,14 +95,9 @@ struct FStoryMark
     // screen. N+1 finishes a talk or opens a card. N+2 closes that card.
     UPROPERTY() TArray<int32> Briefing;
     UPROPERTY() TArray<int32> Ending;
-    UPROPERTY() TArray<int32> Votes;
-    UPROPERTY() int32 Invited=0;
-    UPROPERTY() int32 Nearby=0;
-    UPROPERTY() bool Tie=false;
+    UPROPERTY() TArray<int32> OldColours;
     int32 Line(int32 Seat) const { return Briefing.IsValidIndex(Seat-1)?Briefing[Seat-1]:0; }
     int32 End(int32 Seat) const { return Ending.IsValidIndex(Seat-1)?Ending[Seat-1]:0; }
-    int32 Vote(int32 Seat) const { return Votes.IsValidIndex(Seat-1)?Votes[Seat-1]:0; }
-    int32 Voted() const;
     int32 Index(int32 Seat) const { return Counts.Num()==1 ? 0 : Seat-1; }
     int32 Score(int32 Seat) const;
     bool Owed(int32 Seat) const;
@@ -122,11 +125,14 @@ struct FFamilyStory
     // In-flight materials returned once when upgrading a pre-choice save.
     int32 ReturnWood=0, ReturnStone=0;
     bool HasLesson(const FStoryTask& Task,int32 Seat=0) const;
+    bool Working(const FStoryMark* Mark,int32 Seat) const;
+    bool ReadyForCompany() const;
     const FStoryMark* Reading(int32 Seat,bool& Ending) const;
     const FStoryMark* Offer(int32 Seat) const;
     const FHouseLook* Look(const FPlot& Plot) const;
     FVector Teacher(const FString& Name) const;
     bool AtTeacher(const FString& Name,const FVector& P) const;
+    FLessonView Window(int32 Seat,int32 Archive=0) const;
     bool HasKitchen() const { return Day>=6 && Kitchen.Open() && HasFarm(); }
     bool HasFarm() const { return Day>=5 && Farm.Started() && HasHunt(); }
     bool HasHunt() const { return Day>=4 && Hunt.Players.Num()==8 && Campaign(); }
@@ -136,7 +142,7 @@ struct FFamilyStory
         const auto* Stone=Find(TEXT("waystone"));
         const auto* Glade=FStoryBook::Get().Task(TEXT("clear_glade"));
         return Day>=4 && (!Stone ? Day>4 : Stone->Closed && !Stone->Owed(Seat) &&
-            Glade && HasLesson(*Glade,Seat));
+            Glade && HasLesson(*Glade));
     }
     bool HasForge() const;
     FVector Soot() const;

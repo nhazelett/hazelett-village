@@ -42,7 +42,8 @@
           "text": "Chop pines. Any ordinary tree will do.",
           "material": "wood",
           "amount": 10,
-          "teach": ["Swing, step back, swing. Let the axe do the work."]
+          "teach": ["Swing, step back, swing. Let the axe do the work."],
+          "line": "Getting the hang of that axe already."
         },
         {
           "id": "feed_fire",
@@ -89,7 +90,8 @@
           "text": "Lift together at the cabin frame.",
           "seconds": 6,
           "stage": "roofed",
-          "teach": ["Everyone grab hold. On three."]
+          "teach": ["Grab hold with F. On three."],
+          "draft": true
         },
         {
           "id": "last_board",
@@ -134,7 +136,7 @@
           "text": "Get your seed pouch from Bramble.",
           "line": "Don't let the pouch get wet. They've waited years for good ground.",
           "draft": true,
-          "teach": ["Come here a moment. I've something for each of you."]
+          "teach": ["Come here a moment. I've something for you."]
         }
       ]
     },
@@ -149,7 +151,10 @@
         {"speaker": "Bramble", "line": "This road used to have lights. People found their way by 'em."},
         {"speaker": "Bramble", "line": "Hang a lantern on each old post. Let's see if anybody's still out there."}
       ],
-      "done": [{"speaker": "Bramble", "line": "...Hear that? Wheels."}],
+      "done": [
+        {"speaker": "Bramble", "line": "Wrote a letter today. First one in years."},
+        {"speaker": "Bramble", "line": "...Hear that? Wheels."}
+      ],
       "job_card": {
         "title": "Building and gathering",
         "lines": [

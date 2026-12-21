@@ -8,6 +8,7 @@ import time
 
 from play import ROOT
 from test_homecoming import check_words
+from test_lessons import talk, finish, pick, book
 from test_lots import PLAN, door, sample_lots
 from test_skills import harvest
 from test_story import Trail, agree, saved, until, work
@@ -157,9 +158,8 @@ def check(count, render, watch):
         assert not g.do(1,'sample').take
         go(g,1,(118,169),105)
         snap(g,-42)
-        g.do(1,'key F down')
+        talk(g,'first_fire')
         until(g,focus='ten_wood')
-        g.do(1,'key F up')
         for tree in ('clearing-pine-west','pine-003','clearing-pine-east'):
             go(g,partner,tree,213)
             harvest(g,partner,tree,'tree_felled')
@@ -167,6 +167,8 @@ def check(count, render, watch):
         go(g,partner,'fire',221)
         work(g,partner)
         until(g,focus='first_load')
+        finish(g,'first_fire')
+        talk(g,'family_cabin')
         for step in ['first_load','first_load','last_board']:
             go(g,partner,'pile',227)
             work(g,partner)
@@ -182,19 +184,24 @@ def check(count, render, watch):
                 snap(g,180)
                 until(g,focus='last_board')
         until(g,focus='build_bed')
+        finish(g,'family_cabin')
+        talk(g,'spring_bed')
         go(g,1,'earth')
         work(g)
         until(g,focus='seed_pouch')
         for seat in g.children:
-            go(g,seat,'old_man',264)
+            x,y=POINTS['earth']
+            go(g,seat,(x+114,y-178),244)
             g.do(seat,'key F down')
             g.do(seat,'key F up')
             if seat!=count:
                 until(g,seat,score=1)
-            # Leave room beside the banjo for the next guest.
+            # Leave space by the trellis for the other simulated campers.
             if seat>1:
-                go(g,seat,(463+seat*106,-216 if seat%2 else 152),159)
+                go(g,seat,(x+314+seat*110,y-350 if seat%2 else y+110),159)
         agree(g,'lamp_a')
+        finish(g,'spring_bed')
+        talk(g,'light_road')
         print(f'PASS {count} campers from fresh spawn, three trees, fire, shared wall, completed cabin, garden and individual pouches')
         for letter in 'abcd':
             until(g,focus='lamp_'+letter)
@@ -202,6 +209,7 @@ def check(count, render, watch):
             if letter=='d':
                 snap(g,80)
             work(g)
+        finish(g,'light_road',card=True)
         movie(g,1,False,watch)
         agree(g,'-',day=1,phase='night')
         snap(g,-98)
@@ -212,6 +220,8 @@ def check(count, render, watch):
                 until(g,beds=(1<<seat)-1)
         movie(g,2,True,watch)
         agree(g,'claim_home',day=2)
+        talk(g,'own_place')
+        go(g,partner,(-310,296),76)
         work(g,partner)
         until(g,partner,score=0)
         assert not town(g).homes
@@ -238,31 +248,16 @@ def check(count, render, watch):
             go(g,seat,'tailgate',238)
         work(g)
         until(g,focus='band_post')
-        px,py=POINTS['pile']
-        go(g,1,(px-110,py-78),72)
-        work(g)
-        together(g,front=1,back=0)
-        assert town(g).pace==PLAN['post']['solo_cm_s']
-        if count>1:
-            go(g,partner,(px-97,py+83),74)
-            work(g,partner)
-            together(g,front=1,back=partner)
-            actor=g.do(partner,'sample')
-            x,y=door('band_house')
-            seconds=(math.dist((actor.x,actor.y),(x,y))-119)/PLAN['post']['pair_cm_s']
-            yaw=math.degrees(math.atan2(y-actor.y,x-actor.x))
-            for seat in (1,partner):
-                assert town(g,seat).pace==PLAN['post']['pair_cm_s']
-                g.send(seat,f'walk {seconds} {yaw}')
-            time.sleep(seconds+.24)
-            together(g,front=1,back=partner)
-            work(g,partner)
-        else:
-            go(g,1,'music',204,PLAN['post']['solo_cm_s'])
-            work(g,1,2)
+        finish(g,'own_place')
+        talk(g,'music_home')
+        pick(g,1)
+        finish(g,'music_home')
+        talk(g,'first_nail')
+        pick(g,0)
         until(g,focus='steady_wall')
-        together(g,porch=-1)
-        print(f'PASS all {count} names and stakes survive restart, checked carry speed and road end down first')
+        together(g,porch=1,front=0,back=0)
+        assert not any(e['verb']=='post_taken' for e in g.events())
+        print(f'PASS all {count} names and stakes after reload, Band House and cottage chosen without carrying posts')
         go(g,1,'new_wall',216)
         g.do(1,'key F down')
         until(g,hands=1)
@@ -275,41 +270,41 @@ def check(count, render, watch):
         snap(g,40)
         work(g)
         until(g,focus='pick_ribbon')
-        for seat in g.children:
-            go(g,seat,'ribbons',264)
-            work(g,seat,1+(seat-1)%4)
-            if seat!=count:
-                until(g,seat,score=1)
-            if seat>1:
-                go(g,seat,(410+seat*155,-301 if seat%2 else 338),171)
-        dye='12341234'[:count].ljust(8,'0')
+        finish(g,'first_nail')
+        talk(g,'flags')
+        pick(g,2,4)
+        dye='3'
         together(g,dye=dye)
         for letter in 'abcd':
             until(g,focus='flag_'+letter)
             go(g,1,'pin_'+letter,166)
             work(g)
+        finish(g,'flags',card=True)
         agree(g,'-',day=2,phase='night')
+        book(g,2)
         snap(g,-43,-5)
         end=time.monotonic()+110
         while town(g).inspected!=count:
             assert time.monotonic()<end
             time.sleep(.5)
-        together(g,inspected=count,lean=slipped,dye=dye,porch=-1)
+        together(g,inspected=count,lean=slipped,dye=dye,porch=1)
         g.stop()
         state=saved(g)['story']
         assert state['day']==2 and state['phase']=='night' and state['lean']==slipped
         g.start()
         agree(g,'-',day=2,phase='night')
-        together(g,inspected=count,lean=slipped,dye=dye,homes=initial.homes,porch=-1)
+        together(g,inspected=count,lean=slipped,dye=dye,homes=initial.homes,porch=1)
         for seat in g.children:
             lots=sample_lots(g,seat)[3]
             assert {k:r[0] for k,r in lots.items()}=={'cabin':3,'band_house':1,'cottage':1}
         events=g.events()
         for v,n in [('mission_started',8),('mission_done',8),('day_ended',2),('opening_started',2),
-                    ('homestead_staked',count),('mailbox_admired',count),('wall_slipped',1),('porch_set',1)]:
+                    ('homestead_staked',count),('mailbox_admired',count),('wall_slipped',1),('briefing_heard',8),('job_card_seen',2)]:
             assert sum(e['verb']==v and e['v']==1 for e in events)==n,v
-        for key in ('seed_pouch','pick_ribbon','claim_home'):
+        for key in ('seed_pouch','claim_home'):
             assert sum(e['verb']=='step_done' and e['target']==key for e in events)==count
+        for key in ('band_post','cottage_look','pick_ribbon'):
+            assert sum(e['verb']=='step_done' and e['target']==key and 'choice' in e['details'] for e in events)==1
         assert not any(e['verb']=='world_loaded' and e['details']['source']!='primary' for e in events)
         print(f'PASS {count} real peers through second night, eight missions, {count} mailbox visits, lean {slipped}/1000, colours {dye}, reload and event counts')
         if render:

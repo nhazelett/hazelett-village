@@ -2,7 +2,7 @@
   "format": 1,
   "day": 4,
   "fade_seconds": 3,
-  "hint": "Tobin has something for each of you.",
+  "hint": "Tobin has something for you by the fire.",
   "entrance": "The feather map",
   "night": "Got your letter. Bringing seeds, a goat, and opinions.",
   "bed": "blanket",
@@ -27,7 +27,7 @@
       "why": "Thornlings have been creeping onto the road, and you'll need to stand your ground.",
       "brief": [
         {"speaker": "Tobin", "line": "Thornlings have been coming out of the wood. Bold ones. Up to the road."},
-        {"speaker": "Tobin", "line": "So you each get one of these. Don't lose it. Don't name it something stupid."},
+        {"speaker": "Tobin", "line": "So you get one of these. Don't lose it. Don't name it something stupid.", "draft": true},
         {"speaker": "Tobin", "line": "Then the post. It hits back."}
       ],
       "done": [{"speaker": "Tobin", "line": "You and that sack had quite a conversation."}],
@@ -56,7 +56,8 @@
           "scope": "each",
           "text": "Hit the post three times. Block and roll.",
           "amount": 5,
-          "teach": ["Click to strike. Hold right to block when the arm comes round. Tap Shift to roll through it."]
+          "teach": ["Click to strike. Hold right to block when the arm comes round. Tap Shift to roll through it."],
+          "line": "Better. Roll into it, not away."
         }
       ]
     },
@@ -81,7 +82,8 @@
           "scope": "shared",
           "text": "Follow the prints. Walk up to the hare.",
           "seconds": 3,
-          "teach": ["Slow. If it bolts, wait. It'll settle."]
+          "teach": ["Slow. If it bolts, wait. It'll settle."],
+          "line": "There. Now it's in the book, with your name."
         },
         {
           "id": "take_bow",
@@ -89,7 +91,9 @@
           "target": "feathers",
           "scope": "each",
           "text": "Go back to Wren for your bow.",
-          "teach": ["You'll never run out of arrows. You can run out of reasons."]
+          "teach": ["Take the bow from me. Q to draw it, then point and click to shoot."],
+          "line": "You'll never run out of arrows. You can run out of reasons.",
+          "draft": true
         }
       ]
     },
@@ -101,7 +105,7 @@
       "why": "The waystone only opens the wood to people it knows.",
       "brief": [
         {"speaker": "Wren", "line": "The trail ends at a stone. Old as the trees."},
-        {"speaker": "Wren", "line": "Each of you puts a hand on it. It needs to know you."}
+        {"speaker": "Wren", "line": "Put a hand on it. It needs to know you.", "draft": true}
       ],
       "done": [{"speaker": "Wren", "line": "Now you're ready."}],
       "steps": [
@@ -111,7 +115,7 @@
           "target": "waystone",
           "scope": "each",
           "text": "Touch the stone at the end of the road.",
-          "teach": ["Wait for every rune to shine. The stone remembers each of you."],
+          "teach": ["Place a hand on the stone. Wait for your rune to shine."],
           "draft": true
         }
       ]
@@ -125,7 +129,7 @@
       "why": "Push the Thornlings back so the road stays safe.",
       "brief": [
         {"speaker": "Wren", "line": "There's a glade just inside where they nest."},
-        {"speaker": "Wren", "line": "Clear it together. Watch for the wind-up, then roll. Then we walk home."}
+        {"speaker": "Wren", "line": "Clear it. Watch for the wind-up, then roll. Then we walk home.", "draft": true}
       ],
       "done": [{"speaker": "Wren", "line": "They'll be back. So will we."}],
       "job_card": {

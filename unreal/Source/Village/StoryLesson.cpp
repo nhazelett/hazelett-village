@@ -1,0 +1,220 @@
+#include "Camp.h"
+#include "Engine/World.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
+bool FFamilyStory::ReadyForCompany() const
+{
+    if (!Campaign() || !Finished || Phase!=Morning || Steps.IsEmpty()) return false;
+    const auto& Book=FStoryBook::Get();
+    for (const auto& Pair:Book.Days)
+    {
+        const auto& Chapter=Pair.Value;
+        if (Chapter.Practice) continue;
+        if (Day<Chapter.Number || Chapter.Steps.IsEmpty() || !Done(*Chapter.Steps.Last().Key)) return false;
+    }
+    return true;
+}
+
+bool FFamilyStory::HasLesson(const FStoryTask& Task,int32 Seat) const
+{
+    if (Task.Brief.IsEmpty() || Finished) return true;
+    const auto* Mark=Find(Task.First);
+    if (!Mark) return Day>Task.Day;
+    return Seat?Mark->Line(Seat)>Task.Brief.Num():Mark->Briefing.Contains(Task.Brief.Num()+1);
+}
+
+bool FFamilyStory::Working(const FStoryMark* Mark,int32 Seat) const
+{
+    if (!Mark) return false;
+    const auto* Task=FStoryBook::Get().Task(Mark->Key);
+    bool End=false;
+    return Task && HasLesson(*Task) && !Reading(Seat,End);
+}
+
+const FStoryMark* FFamilyStory::Reading(int32 Seat,bool& Ending) const
+{
+    Ending=false;
+    if (!Campaign() || !CampRules::ValidSlot(Seat)) return nullptr;
+    for (const auto& Mark:Steps)
+    {
+        if (Mark.Line(Seat)>0 && Mark.Line(Seat)<=FStoryBook::Get().Task(Mark.Key)->Brief.Num()) return &Mark;
+        if (Mark.End(Seat)>0)
+        {
+            const auto* Task=FStoryBook::Get().Task(Mark.Key);
+            if (Mark.End(Seat)<=Task->DoneLines.Num()+int32(Task->Card.Exists()))
+            {
+                Ending=true;
+                return &Mark;
+            }
+        }
+    }
+    return nullptr;
+}
+
+const FStoryMark* FFamilyStory::Offer(int32 Seat) const
+{
+    if (!Campaign() || Finished || Seat!=1) return nullptr;
+    const auto* Mark=Focus(Seat);
+    const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
+    return Step && !HasLesson(*Step,Seat)?Find(Step->First):nullptr;
+}
+
+const FHouseLook* FFamilyStory::Look(const FPlot& Plot) const
+{
+    if (!Campaign() || Plot.Looks.IsEmpty()) return nullptr;
+    for (const auto& Mark:Steps)
+        if (Mark.Closed && Mark.Picks.Num() && Plot.Looks.IsValidIndex(Mark.Picks[0]-1) &&
+            FStoryBook::Get().Task(Mark.Key)->Place.Lot==Plot.Id) return &Plot.Looks[Mark.Picks[0]-1];
+    return nullptr;
+}
+
+FVector FFamilyStory::Teacher(const FString& Name) const
+{
+    const auto& Plan=FVillagePlan::Get();
+    const auto& Book=FStoryBook::Get();
+    if (Name==TEXT("Mayor Hale"))
+    {
+        if (Current() && Current()->Key==TEXT("steady_wall"))
+        {
+            const auto& Lot=Plan.Lots[TEXT("cottage")];
+            return Lot.Local(Lot.Depth*.5+112,112,0);
+        }
+        return Town.Homes.IsEmpty()?Plan.Mayor:Town.Mayor;
+    }
+    if (Name==TEXT("Tobin"))
+    {
+        const auto& R=FForgeRules::Get();
+        if ((Day==4 && !Done(TEXT("take_sword"))) || Phase==Night) return R.Stage;
+        return Plan.Lots[TEXT("forge")].Local(R.Smith.X,R.Smith.Y,R.Smith.Z);
+    }
+    if (Name==TEXT("Wren"))
+        return Done(TEXT("waystone"))?Plan.Border+FVector(116,-130,0):FHuntRules::Wren();
+    if (Name==TEXT("Hazel"))
+        return Book.Task(TEXT("raise_crow"))->Place.Point+FVector(-20,-181,0);
+    if (Name==TEXT("Mags"))
+    {
+        if (!Done(TEXT("push_cart"))) return Book.Task(TEXT("push_cart"))->Place.Point+FVector(52,-174,0);
+        return Plan.Lots[TEXT("kitchen")].Local(218,-214,0);
+    }
+    if (Name==TEXT("Clem")) return FVector(264,-100,0);
+    if (Day==1 && Done(TEXT("first_load")) && !Done(TEXT("lamp_a")))
+        return Book.Task(TEXT("build_bed"))->Place.Point+FVector(114,-178,0);
+    return Book.Task(TEXT("meet_bramble"))->Place.Point;
+}
+
+bool FFamilyStory::AtTeacher(const FString& Name,const FVector& P) const
+{
+    if (Name==TEXT("Mags") && Done(TEXT("push_cart")) && !Done(TEXT("stall_3")) &&
+        Kitchen.Time-Kitchen.Rolled<FKitchenRules::Get().RollSeconds) return false;
+    return FVector::Dist2D(P,Teacher(Name))<=295.;
+}
+
+bool ACamper::LessonInput(bool Skip,int32 Pick)
+{
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State || !State->Story.Campaign() || InOpening() || Crossing()) return false;
+    const auto& S=State->Story;
+    bool Ending=false;
+    if (const auto* Page=S.Reading(Slot,Ending))
+    {
+        if (!Pick) ServerLesson(Page->Key,Ending?Page->End(Slot):Page->Line(Slot),Ending,Skip);
+        return true;
+    }
+    const auto* Offer=S.Offer(Slot);
+    const auto* Focus=S.Focus(Slot);
+    if (Offer)
+    {
+        const auto& Task=*FStoryBook::Get().Task(Offer->Key);
+        if (S.AtTeacher(Task.Giver,GetActorLocation()))
+        {
+            if (!Skip && !Pick) ServerLesson(Offer->Key,0,false,false);
+            return true;
+        }
+        if (!S.HasLesson(Task)) return false;
+    }
+    if (Focus && FStoryBook::Get().Task(Focus->Key)->Illustrated())
+    {
+        if (Pick>0) ServerStory(Focus->Key,Pick,true);
+        return true;
+    }
+    return false;
+}
+
+void ACamper::ServerLesson_Implementation(const FString& Key,int32 Cursor,bool End,bool Skip)
+{
+    if (Key.Len()<=192 && Cursor>=0 && Cursor<=5)
+        if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->LessonInput(*this,Key,Cursor,End,Skip);
+}
+
+void ACampMode::LessonInput(ACamper& Player,const FString& Key,int32 Cursor,bool End,bool Skip)
+{
+    const int32 Seat=Player.Slot;
+    auto* PC=Player.GetController();
+    if (!bReady || !Story.Campaign() || !PC || !CampRules::ValidSlot(Seat) || Slots.FindRef(PC)!=Seat ||
+        PC->GetPawn()!=&Player || !(Story.Present & CampRules::Roster::Bit(Seat)) ||
+        Player.Crossing() || Player.InOpening() || Player.Blade.Down()) return;
+    bool Ending=false;
+    const auto* Page=Story.Reading(Seat,Ending);
+    if (!Page) Page=Story.Offer(Seat);
+    if (!Page || End!=Ending || Page->Key!=Key || (End?Page->End(Seat):Page->Line(Seat))!=Cursor) return;
+    const auto& Task=*FStoryBook::Get().Task(Key);
+    auto& Mark=Story.Steps[Page-Story.Steps.GetData()];
+    if (End)
+    {
+        if (Cursor<=Task.DoneLines.Num()) Mark.Ending[Seat-1]=Skip?Task.DoneLines.Num()+1:Cursor+1;
+        else
+        {
+            if (!Task.Card.Exists()) return;
+            ++Mark.Ending[Seat-1];
+            StoryEvent(TEXT("job_card_seen"),Seat,Task.Mission,&Task);
+            if (Task.Day==1 && Story.Phase==FFamilyStory::Dusk && Player.IsLocallyControlled()) StoryMovie(false);
+        }
+    }
+    else if (!Cursor)
+    {
+        if (Skip || Player.bInWood || !Story.AtTeacher(Task.Giver,Player.GetActorLocation()) ||
+            !Player.GetCharacterMovement()->IsMovingOnGround()) return;
+        StoryRelease(Seat);
+        Mark.Briefing[Seat-1]=1;
+        StoryEvent(TEXT("conversation_started"),Seat,Task.Mission,&Task);
+    }
+    else
+    {
+        const bool Started=Story.HasLesson(Task);
+        const int32 Next=Skip?Task.Brief.Num()+1:Cursor+1;
+        Mark.Briefing[Seat-1]=Next;
+        if (Next>Task.Brief.Num())
+        {
+            StoryEvent(TEXT("briefing_heard"),Seat,Task.Mission,&Task,Skip?Cursor:Task.Brief.Num());
+            if (!Started) StoryEvent(TEXT("mission_started"),Seat,Task.Mission,&Task);
+            if (!Started && Key==TEXT("first_pot")) RaiseLot(TEXT("kitchen"),2,0);
+            if (!Mark.Closed && Task.Kind==TEXT("talk") && Task.FirstStep &&
+                (Task.Day!=4 || HunterGift(Player,Task)))
+            {
+                StoryAdd(Player,Task,1);
+                return;
+            }
+        }
+    }
+    StorySync(TEXT("conversation"));
+}
+
+void ACampMode::BuildForLesson(const FStoryTask& Step,int32 Score,int32 Need)
+{
+    if (Step.Key==TEXT("outcrop_ore"))
+    {
+        for (auto& Lot:Story.Sites.Lots)
+            if (Lot.Id==TEXT("forge"))
+                while (Lot.Quarters<4*Score/Need)
+                {
+                    ++Lot.Quarters;
+                    ++Lot.VillageWork;
+                    if (Lot.Quarters==4) Lot.Stage=3;
+                    LotEvent(Lot,TEXT("lot_stage"),0);
+                }
+    }
+    if (Step.Key==TEXT("band_post")) Story.Town.Porch=1;
+    if (Step.Key==TEXT("cottage_look") && Story.Find(Step.Key)->Picks[0]==3) Story.Town.Crooked=780;
+    if (Step.Key==TEXT("first_pot")) RaiseLot(TEXT("kitchen"),3,0);
+}

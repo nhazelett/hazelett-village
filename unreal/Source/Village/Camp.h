@@ -118,6 +118,9 @@ private:
     void DrawTrades(const class ACamper& Camper);
     void DrawVillageMap(const ACampState& State,const class ACamper& Camper);
     void DrawStory(const ACampState& State,const class ACamper& Camper);
+    bool DrawLesson(const ACampState& State,const class ACamper& Camper);
+    void DrawQuest(const FString& Head,const FString& Title,const FString& Why,const FString& Info,
+        const FString& Hint,const FString& Toward,const FString& Teaching,float Ratio,float Top);
     void DrawFence(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
@@ -211,6 +214,18 @@ public:
     void PickThree() { StoryInput(3); }
     void PickFour() { StoryInput(4); }
     UFUNCTION(Server,Reliable) void ServerStory(const FString& Step,int32 Choice,bool Press);
+    UFUNCTION(Server,Reliable) void ServerLesson(const FString& Step,int32 Cursor,bool End,bool Skip);
+    bool LessonInput(bool Skip=false,int32 Pick=0);
+    int32 CardIndex=0, DesignIndex=0;
+    FVector2D LessonCursor=FVector2D(-1,-1);
+    bool LessonKey(FKey Key,bool Repeat=false);
+    void LessonTick();
+    bool LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View);
+    bool InLesson=false;
+    float TalkBlend=0;
+    FVector TalkEye=FVector::ZeroVector, TalkTarget=FVector::ZeroVector;
+    FString LastSpeech,LastVoice;
+    double SaidAt=0;
     UFUNCTION(Server,Reliable) void ServerVisitTeacher();
     UFUNCTION(Server,Reliable) void ServerSavedNote();
     UFUNCTION(Server,Reliable) void ServerFence(const FCampFence& Request,bool Take);
@@ -421,6 +436,7 @@ public:
     void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
+    void LessonInput(ACamper& Player,const FString& Step,int32 Cursor,bool End,bool Skip);
     void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
     void RecordAction(ACamper* Pawn,const FString& Verb);
     void BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,
@@ -452,6 +468,7 @@ private:
     void StoryEvent(const FString& Verb,int32 Seat,const FString& Target,
         const FStoryTask* Step=nullptr,int32 Units=0,int32 Pick=0);
     void StoryBegin(const FStoryTask& Step);
+    void BuildForLesson(const FStoryTask& Step,int32 Score,int32 Need);
     void StoryAdvance(int32 Seat);
     void StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int32 Pick=0);
     void StorySeats();

@@ -23,6 +23,7 @@ FKitchenUse ACamper::CookUse(const FFamilyStory& S,int32 Key) const
     const auto& P=K.For(Slot);
     const auto Here=GetActorLocation();
     const auto* Mark=S.Focus(Slot);
+    if (Mark && !S.Working(Mark,Slot)) return {};
     const auto Step=Mark && Mark->Owed(Slot)?Mark->Key:FString();
     const int32 Picked=SelectionKey==Step?Selection:0;
     auto EatFrom=[&](int32 Index)->FKitchenUse
@@ -37,7 +38,7 @@ FKitchenUse ACamper::CookUse(const FFamilyStory& S,int32 Key) const
     const bool Pot=Book.Task(TEXT("first_pot"))->Place.Near(Here);
     const bool Oven=Book.Task(TEXT("bake_pie"))->Place.Near(Here);
     const auto* Baked=S.Find(TEXT("bake_pie"));
-    const bool Free=Baked && Baked->Score(Slot);
+    const bool Free=S.Finished || (Baked && Baked->Score(Slot));
     const int32 I=BushAt(Here);
     if (P.Ready)
     {
@@ -67,15 +68,16 @@ FKitchenUse ACamper::CookUse(const FFamilyStory& S,int32 Key) const
         if (!Supper || K.Time<K.Supper) return {None,0,{},TEXT("The stew is simmering...")};
         return {Taste,0,{},TEXT("F   Taste ")+Supper->Title};
     }
-    if (!Free && Step!=TEXT("first_pot")) return {};
-    if (Free && Key==1 && P.Pot.Num()) return {Simmer,0,{},TEXT("1   Simmer")};
-    if (Free && Key==2 && P.Pot.Num()) return {Undo,0,{},TEXT("2   Undo")};
+    const bool Mix=Free || Step==TEXT("new_dishes");
+    if (!Mix && Step!=TEXT("first_pot")) return {};
+    if (Mix && Key==1 && P.Pot.Num()) return {Simmer,0,{},TEXT("1   Simmer")};
+    if (Mix && Key==2 && P.Pot.Num()) return {Undo,0,{},TEXT("2   Undo")};
     if (Key) return {};
     if (P.Pot.Num()>=3) return {None,0,{},TEXT("1   Simmer       2   Undo")};
     const auto Items=K.Choices(S.Hunt,Slot);
     if (Items.IsEmpty()) return {};
     const auto& Pick=Items[Picked%Items.Num()];
-    return {Free?Add:Contribute,Pick.Source,Pick.Food,TEXT("T   Choose      F   Add ")+Pick.Label()};
+    return {Mix?Add:Contribute,Pick.Source,Pick.Food,TEXT("T   Choose      F   Add ")+Pick.Label()};
 }
 
 bool ACamper::KitchenPress(int32 Key)
