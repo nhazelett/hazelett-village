@@ -106,6 +106,11 @@ def prepare(folder, homecoming=None):
     for day in sorted((tools.parent/'World/story').glob('day-*.json')):
         shutil.copyfile(day, world/'story'/day.name)
     if development:
+        (folder/'Try-My-Valley.cmd').write_text(
+            '@echo off\ncd /d "%~dp0"\n'
+            'start "" "Village\\Binaries\\Win64\\Village.exe" -game -windowed -ResX=1280 -ResY=720 '
+            '-NoSteam -NoMessaging -MULTIHOME=127.0.0.1 -port=17968 '
+            '-CampTest=2026122198 -ProfileProof -JoinProof -ValleyFrom=Story\n', encoding='ascii')
         (folder/'Try-Valley.cmd').write_text(
             '@echo off\ncd /d "%~dp0"\n'
             'set "village="\n'

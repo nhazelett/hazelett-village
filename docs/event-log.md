@@ -135,6 +135,7 @@ The host writes the cook's player ID in `actor` and repeats `target` in `details
 | `mission_started` | Camper or world and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
 | `job_card_seen` | Camper and mission ID | The camper closed the teacher's card for the first time. Includes the card `title` and `giver`. Reading it again in the journal has no effect. |
 | `tutorial_completed` | Camper and `village` | Morning after the last required tutorial day. The completed solo story opens hosting and joining. |
+| `preview_created` | World and `hazelett` | Development only. First use of a completed camper in My valley. Written once to the separate preview log. No source path or player name. |
 | `story_action` | Working camper and current step ID | Partial `amount` and resulting `progress` toward `need`. Work records carry the `mission`, `step`, `type`, `target`, `scope` and any material or choice. |
 | `story_held`, `story_released` | Camper and co-op step ID | Start or interruption of shared work. Progress is in worker milliseconds. Finishing the step releases all hands. |
 | `step_done` | Completing camper and step ID | Work fields as above. Once per shared step or once per eligible camper on a personal step. `catch_up` is true for a returning player's outstanding personal work. |

@@ -7,6 +7,9 @@ namespace CampProfiles
 {
 bool Practice();
 bool VisitTest();
+bool MyValley();
+void LogPreview(const FString& Dir,int32 Day);
+bool SelectPreview(const FString& Name,FString& Message,bool Start);
 int32 LastLesson();
 bool Valid(const FString& Name);
 FString Folder(const FString& Name);

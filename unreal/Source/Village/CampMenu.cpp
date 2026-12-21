@@ -134,7 +134,9 @@ void ACampHUD::BeginPlay()
             Game->bUsedLocalSeat=true;
             NameField->SetText(FText::FromString(Camper));
             GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this,[this,Seat](){
-                StartCamp(Seat==1);
+                if (CampProfiles::MyValley() && Seat==1 && FParse::Param(FCommandLine::Get(),TEXT("PreviewSolo")))
+                    StartSolo();
+                else StartCamp(Seat==1);
             }));
         }
     }
@@ -159,6 +161,25 @@ void ACampHUD::BeginPlay()
             FTimerHandle Handle;
             GetWorldTimerManager().SetTimer(Handle,FTimerDelegate::CreateWeakLambda(this,Action),Delay,false);
         };
+        if (CampProfiles::MyValley())
+        {
+            if (bTitle && !Game->bProofStarted)
+            {
+                Game->bProofStarted=true;
+                const auto First=NameField->GetText().ToString();
+                if (SavedPlayers.Num()>1)
+                {
+                    NextPlayer();
+                    const auto Other=NameField->GetText().ToString();
+                    for (int32 I=1;I<SavedPlayers.Num();++I) NextPlayer();
+                    if (First==Other || First!=NameField->GetText().ToString())
+                        CAMP_LOG(Error,TEXT("CAMP_FAIL preview player selection"));
+                }
+                CAMP_LOG(Display,TEXT("MY_VALLEY selected choices=%d ready=%d"),SavedPlayers.Num(),int(CanVisit));
+                Later(1.f,[](){ FScreenshotRequest::RequestScreenshot(TEXT("MyValley"),true,true); });
+            }
+            return;
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("ProfileProof")))
         {
             if (bTitle && !Game->bProofStarted)
@@ -280,23 +301,27 @@ void ACampHUD::ShowPanel(bool bTitle)
             [SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(Primary?Leather:Cream)
                 .Font(FCoreStyle::GetDefaultFontStyle("Bold",13))]];
     };
-    Text(TEXT("C A M P F I R E     /     L O C A L"),10,Gold,true);
-    Text(bTitle?TEXT("Hazelett Village"):TEXT("Camp menu"),24,Cream,true);
+    const bool Preview=CampProfiles::MyValley();
+    Text(Preview?TEXT("D A Y   6     /     P R E V I E W"):TEXT("C A M P F I R E     /     L O C A L"),10,Gold,true);
+    Text(bTitle?(Preview?TEXT("My valley"):TEXT("Hazelett Village")):TEXT("Camp menu"),24,Cream,true);
     if (bTitle)
     {
         SavedPlayers=CampProfiles::Practice()?TArray<FString>():CampProfiles::Names();
-        if (Game->Nickname.IsEmpty() && SavedPlayers.Num()==1) Game->Nickname=SavedPlayers[0];
-        Text(TEXT("Player name"),12,Cream);
+        if (Game->Nickname.IsEmpty() && (SavedPlayers.Num()==1 || (Preview && SavedPlayers.Num())))
+            Game->Nickname=SavedPlayers[0];
+        Text(Preview?TEXT("Your camper"):TEXT("Player name"),12,Cream);
         Stack->AddSlot().AutoHeight().Padding(0,0,0,10)
         [SAssignNew(NameField,SEditableTextBox).Text(FText::FromString(Game->Nickname))
-            .HintText(FText::FromString(TEXT("Type your own name"))).Padding(FMargin(10,8))
+            .HintText(FText::FromString(Preview?TEXT("No saved campers yet"):TEXT("Type your own name")))
+            .IsReadOnly(Preview).Padding(FMargin(10,8))
             .OnTextChanged_UObject(this,&ACampHUD::ProfileChanged)
             .Font(FCoreStyle::GetDefaultFontStyle("Regular",14))];
-        if (SavedPlayers.Num()) Button(TEXT("Switch player"),FOnClicked::CreateUObject(this,&ACampHUD::NextPlayer));
-        Button(TEXT("Play solo"),FOnClicked::CreateUObject(this,&ACampHUD::StartSolo),true);
+        if (SavedPlayers.Num()>(Preview?1:0)) Button(TEXT("Switch player"),FOnClicked::CreateUObject(this,&ACampHUD::NextPlayer));
+        Button(Preview?TEXT("Explore solo"):TEXT("Play solo"),FOnClicked::CreateUObject(this,&ACampHUD::StartSolo),true,Preview);
         Button(TEXT("Host my village"),FOnClicked::CreateUObject(this,&ACampHUD::StartCamp,true),false,true);
         Button(TEXT("Join on this PC"),FOnClicked::CreateUObject(this,&ACampHUD::StartCamp,false),false,true);
         Button(TEXT("Quit game"),FOnClicked::CreateUObject(this,&ACampHUD::Quit));
+        if (Preview) Text(TEXT("Open My valley again for a second player."),10,Cream);
         Stack->AddSlot().AutoHeight().Padding(0,8,0,0)
         [SAssignNew(StatusLine,STextBlock).Text(FText::FromString(Game->Message))
             .WrapTextAt(280).ColorAndOpacity(Gold).Font(FCoreStyle::GetDefaultFontStyle("Regular",11))];
@@ -306,6 +331,7 @@ void ACampHUD::ShowPanel(bool bTitle)
     else
     {
         Text(TEXT("The world keeps running."),12,Cream);
+        if (Preview) Text(TEXT("Preview progress stays in My valley."),11,Gold,true);
         const auto* State=GetWorld()->GetGameState<ACampState>();
         const auto* Local=Cast<ACamper>(PlayerOwner->GetPawn());
         const bool Watching=Local && Local->InOpening();
@@ -394,8 +420,12 @@ void ACampHUD::ProfileChanged(const FText& Text)
     if (!StatusLine) return;
     const auto Name=Text.ToString().TrimStartAndEnd();
     FString Message;
-    CanVisit=CampProfiles::Practice() || CampProfiles::FSave().Inspect(Name,Message);
-    if (Name.IsEmpty()) Message=TEXT("Every player has a village of their own. Finish the tutorial solo to unlock visits.");
+    if (CampProfiles::MyValley()) CanVisit=CampProfiles::SelectPreview(Name,Message,false);
+    else
+    {
+        CanVisit=CampProfiles::Practice() || CampProfiles::FSave().Inspect(Name,Message);
+        if (Name.IsEmpty()) Message=TEXT("Every player has a village of their own. Finish the tutorial solo to unlock visits.");
+    }
     StatusLine->SetText(FText::FromString(Message));
 }
 
@@ -405,7 +435,9 @@ FReply ACampHUD::NextPlayer()
     const int32 Next=1+SavedPlayers.IndexOfByPredicate([&](const auto& Saved){
         return Saved.Equals(Name,ESearchCase::IgnoreCase);
     });
-    NameField->SetText(SavedPlayers.IsValidIndex(Next)?FText::FromString(SavedPlayers[Next]):FText::GetEmpty());
+    if (CampProfiles::MyValley() && SavedPlayers.Num())
+        NameField->SetText(FText::FromString(SavedPlayers[Next%SavedPlayers.Num()]));
+    else NameField->SetText(SavedPlayers.IsValidIndex(Next)?FText::FromString(SavedPlayers[Next]):FText::GetEmpty());
     return FReply::Handled();
 }
 
@@ -424,8 +456,12 @@ FReply ACampHUD::OpenLocal(bool bHost,bool Solo)
     auto* Game=GetGameInstance<UCampInstance>();
     const FString Name=NameField->GetText().ToString().TrimStartAndEnd();
     FString Message;
-    if (!CampProfiles::Valid(Name) || (!Solo && !CampProfiles::Practice() && !CampProfiles::FSave().Inspect(Name,Message)))
+    const bool Preview=CampProfiles::MyValley();
+    const bool Allowed=Preview?CampProfiles::SelectPreview(Name,Message,true):
+        CampProfiles::Valid(Name) && (Solo || CampProfiles::Practice() || CampProfiles::FSave().Inspect(Name,Message));
+    if (!Allowed)
     {
+        if (Preview) CAMP_LOG(Display,TEXT("MY_VALLEY locked"));
         StatusLine->SetText(FText::FromString(Message.IsEmpty()?TEXT("Use 1 to 16 letters, numbers, - or _."):Message));
         return FReply::Handled();
     }
