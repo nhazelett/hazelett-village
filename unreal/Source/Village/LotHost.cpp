@@ -4,7 +4,7 @@ FString FFamilyStory::Posted() const
 {
     if (Phase==Daytime && Page())
         for (const auto& Job:Page()->Lots)
-            if (!Job.Builder.IsEmpty())
+            if (!Job.Builder.IsEmpty() && (Job.Id!=TEXT("kitchen") || Done(TEXT("push_cart"))))
                 if (const auto* Lot=Sites.Find(Job.Id); Lot && Lot->Stage<3) return Job.Id;
     return {};
 }

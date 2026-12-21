@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "simmer": 3, "bake": 4, "minutes": 20, "refill": 0.25, "mysteryRefill": 0.1,
+  "saleSeconds": 48, "shelfSize": 8, "regrow": 45, "rollSeconds": 13,
+  "cartPark": {"x":-7970,"y":-1450}, "drums": {"x":147,"y":-272},
+  "buyers": ["Tobin", "Hazel", "Mayor Hale", "Clem", "Bramble", "Wren"],
+  "basket": ["Potato", "Leek", "Carrot"],
+  "draft": true,
+  "apologies": [
+    "I'm sorry, petal. Next time we'll take the bridge.",
+    "Mind your spoons. Sorry, spoons.",
+    "Oh, you lovely thing. I owe you four new wheels."
+  ],
+  "mystery": "Mystery Stew",
+  "comment": "Well. That one's a mystery, even to me. Pass the bread.",
+  "berries": [
+    {"at":{"x":-8160,"y":-2160},"fruit":"Brambleberry","pie":"Brambleberry Lattice","model":"HearthPie","colour":"cf3349"},
+    {"at":{"x":-8610,"y":-2170},"fruit":"Bilberry","pie":"Blue Hill Pie","model":"BilberryPie","colour":"5751c4"},
+    {"at":{"x":-7710,"y":-2150},"fruit":"Cloudberry","pie":"Sunshine Pie","model":"HoneyPie","colour":"ffa32b"}
+  ],
+  "recipes": [
+    {"id":"potato_soup","name":"Velvet Potato Soup","ingredients":["Potato"]},
+    {"id":"green_broth","name":"Leek Broth","ingredients":["Leek"]},
+    {"id":"sun_soup","name":"Sunrise Soup","ingredients":["Carrot"]},
+    {"id":"two_roots","name":"Two Roots Mash","ingredients":["Potato","Carrot"]},
+    {"id":"blanket","name":"Blanket Soup","ingredients":["Potato","Leek"]},
+    {"id":"garden","name":"Hazel's Garden Chowder","ingredients":["Potato","Carrot","Leek"]},
+    {"id":"bubble","name":"Bubble and Squeak","ingredients":["Potato","Cabbage"]},
+    {"id":"turnip","name":"Roasted Turnip Soup","ingredients":["Turnip","Leek"]},
+    {"id":"ruby","name":"Ruby Potage","ingredients":["Beet","Potato"]},
+    {"id":"pink","name":"Pink Pepper Broth","ingredients":["Radish","Carrot"]},
+    {"id":"harvest","name":"Harvest Bisque","ingredients":["Squash","Carrot"]},
+    {"id":"damson","name":"Bramble Preserve","ingredients":["Brambleberry"]},
+    {"id":"jelly","name":"Midnight Jelly","ingredients":["Bilberry"]},
+    {"id":"glow","name":"Sunrise Jam","ingredients":["Cloudberry"]},
+    {"id":"orchard","name":"Three-Coloured Compote","ingredients":["Bilberry","Cloudberry","Brambleberry"]},
+    {"id":"berry","name":"Hedgerow Jam","ingredients":["Wild berries"]},
+    {"id":"hare","name":"Bramble's Hotpot","ingredients":["Hare meat","Carrot","Potato"]},
+    {"id":"fowl","name":"Meadow Hen Soup","ingredients":["Fowl","Leek"]},
+    {"id":"game","name":"Woodland Stew","ingredients":["Venison","Carrot"]},
+    {"id":"roast","name":"Hunter's Roast","ingredients":["Boar meat","Potato"]},
+    {"id":"fern","name":"Fern Stew","ingredients":["Hopper","Leek"]},
+    {"id":"grove","name":"Greenwood Hotpot","ingredients":["Forest venison","Potato"]}
+  ]
+}

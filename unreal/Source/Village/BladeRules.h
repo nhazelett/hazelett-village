@@ -112,10 +112,10 @@ namespace BladeRules
     constexpr int Health=100, Strength=100, BlockCost=6, HelpHealth=50;
     constexpr int PackSize=2, ThornHealth=35;
     constexpr double Reset=70., Regrow=190., Notice=1700., Leash=2010., SafeEnd=-4370.;
-    constexpr bool Vitals(double Life,double Energy,bool Wood)
+    constexpr bool Vitals(double Life,double Energy,bool Wood,int MaxEnergy=Strength)
     {
         return Life>=0 && Life<=Health && static_cast<int>(Life)==Life &&
-            (Wood || Life>0) && Energy>=0 && Energy<=Strength;
+            (Wood || Life>0) && Energy>=0 && Energy<=MaxEnergy;
     }
     constexpr Action Select(int Last,double Pause,bool Holding,bool Sprint,int Response)
     {

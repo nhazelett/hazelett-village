@@ -129,6 +129,11 @@ void ACamper::GardenChoice()
     if (bJournal)
     {
         const auto* State=GetWorld()->GetGameState<ACampState>();
+        if (State && State->Story.HasKitchen() && TradePage==RecipePage)
+        {
+            RecipeRow=(RecipeRow+1)%FMath::Max(1,State->Story.Kitchen.Book.Num());
+            return;
+        }
         if (State && State->Story.HasFarm()) TradePage=TradePage==GardenPage?0:GardenPage;
         return;
     }

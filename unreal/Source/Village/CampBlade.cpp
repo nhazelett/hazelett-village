@@ -510,11 +510,14 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
     using namespace BladeRules;
     if (Crossing()) return;
     auto& C=BladeClock;
+    const auto& Cook=State.Story.Kitchen.For(Slot);
+    const float Maximum=Cook.MaxStamina();
+    const float RecoverRate=Refill*(1.f+(Cook.FedUntil>State.Story.Kitchen.Time?Cook.Bonus:0.f));
     if (!WithBlade() && !Blade.Down())
     {
         if (Blade.Action!=Ready || C.Pressed>=0 || C.HoldingGuard) LeaveFight();
-        if (Blade.Energy<Strength && Now>C.Regen)
-            Blade.Energy=FMath::Min(float(Strength),Blade.Energy+Dt*float(Refill));
+        if (Blade.Energy<Maximum && Now>C.Regen)
+            Blade.Energy=FMath::Min(Maximum,Blade.Energy+Dt*RecoverRate);
         return;
     }
     if (Blade.Down())
@@ -531,8 +534,8 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
         Blade.Waiting=false;
         ForceNetUpdate();
     }
-    if (Blade.Energy<Strength && Now>C.Regen)
-        Blade.Energy=FMath::Min(float(Strength),Blade.Energy+Dt*float(Refill));
+    if (Blade.Energy<Maximum && Now>C.Regen)
+        Blade.Energy=FMath::Min(Maximum,Blade.Energy+Dt*RecoverRate);
     if (Blade.Helping)
     {
         auto* Other=FindFriend(Blade.Helping);

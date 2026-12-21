@@ -194,6 +194,8 @@
     "tree_felled": {"skill": "building", "units": 4, "seconds": 48},
     "rock_mined": {"skill": "mining", "units": 4, "seconds": 48},
     "tool_forged": {"skill": "smithing", "units": 1, "seconds": 12},
+    "dish_cooked": {"skill": "cooking", "units": 1, "seconds": 12},
+    "pie_baked": {"skill": "cooking", "units": 2, "seconds": 24},
     "crop_planted": {"skill": "farming", "units": 2, "seconds": 24},
     "bed_watered": {"skill": "farming", "units": 1, "seconds": 12},
     "crop_harvested": {"skill": "farming", "units": 2, "seconds": 24},

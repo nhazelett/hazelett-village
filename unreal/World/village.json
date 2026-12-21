@@ -24,6 +24,7 @@
     {"id":"old_shed", "name":"Old shed", "kind":"ruin", "at_cm":[-7890,991,0], "facing":-90, "footprint_cm":[345,364], "bundle":1, "repair_units":4},
     {"id":"band_house", "name":"Band House", "kind":"house", "at_cm":[-8790,209,0], "facing":-3, "footprint_cm":[391,425], "bundle":2},
     {"id":"cottage", "name":"Mayor's cottage", "kind":"house", "at_cm":[-8770,-836,0], "facing":87, "footprint_cm":[319,347], "bundle":2},
-    {"id":"forge", "name":"Forge", "kind":"ruin", "at_cm":[-6970,-1400,0], "facing":90, "footprint_cm":[420,460], "bundle":10, "repair_units":40}
+    {"id":"forge", "name":"Forge", "kind":"ruin", "at_cm":[-6970,-1400,0], "facing":90, "footprint_cm":[420,460], "bundle":10, "repair_units":40},
+    {"id":"kitchen", "name":"Mags' stand", "kind":"house", "at_cm":[-7970,-970,0], "facing":90, "footprint_cm":[295,403], "bundle":10}
   ]
 }

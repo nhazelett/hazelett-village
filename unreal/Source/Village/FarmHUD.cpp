@@ -117,32 +117,8 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
         DrawRect(FLinearColor(0,0,0,.56f),0,0,W,H);
         FNoticeboard Surface(X,Y,Z);
         Surface.Paint(*Canvas);
-        auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
         const auto Brown=Dye(0x412717),Pine=Dye(0x224f3f),Rust=Dye(0x823619);
-        auto Write=[&](FString Line,double Left,double Down,double Limit,FLinearColor Colour,
-            float Size=15,bool Bold=false,bool Center=false)
-        {
-            const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(8,FMath::RoundToInt(Size*.72f*Z)),
-                Bold?"Bold":"Regular");
-            auto Extent=Measure->Measure(Line,Font);
-            // Keep other players' long names from crossing into the next column.
-            if (Extent.X>Limit*Z)
-            {
-                const FString Full=Line;
-                int32 N=Full.Len();
-                do
-                {
-                    --N;
-                    if (N>0 && (uint32(Full[N-1])&0xfc00u)==0xd800u) --N;
-                    Line=Full.Left(N)+TEXT("...");
-                    Extent=Measure->Measure(Line,Font);
-                } while (N>0 && Extent.X>Limit*Z);
-            }
-            const double L=X+Left*Z+(Center?(Limit*Z-Extent.X)*.5:0.);
-            FCanvasTextItem Text(FVector2D(FMath::RoundToInt(L),FMath::RoundToInt(Y+Down*Z-Extent.Y*.5)),
-                FText::FromString(Line),Font,Colour);
-            Canvas->DrawItem(Text);
-        };
+        auto Write=Surface.Writer(*Canvas);
         Write(TEXT("HAZELETT  VILLAGE"),36,39,192,Cream,14,true,true);
         Write(TEXT("The Garden Board"),320,31,256,Cream,24,true,true);
         Write(FString::Printf(TEXT("Farming   /   Level %lld"),Camper.Skills.Level(TEXT("farming"))),664,39,195,Cream,15,true,true);

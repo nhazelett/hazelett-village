@@ -88,6 +88,18 @@ bool FStoryBook::Load()
     IFileManager::Get().FindFiles(Files,*(Folder/TEXT("day-*.json")),true,false);
     for (const auto& Name:Files) if (!ReadDay(Folder/Name)) return false;
     const auto* Lesson=Task(TEXT("spin_post"));
+    if (Days.Contains(6))
+    {
+        const auto& R=FKitchenRules::Get();
+        if (!R.Valid || !Days.Contains(5)) return false;
+        for (const auto* Key:{TEXT("push_cart"),TEXT("stall_1"),TEXT("stall_2"),TEXT("stall_3"),
+            TEXT("first_pot"),TEXT("taste_stew"),TEXT("pie_berries"),TEXT("bake_pie")})
+            if (!Task(Key) || Task(Key)->Day!=6) return false;
+        const auto& Map=FVillagePlan::Get();
+        if (!Map.Lots.Contains(TEXT("kitchen")) || !Map.Inside(Task(TEXT("first_pot"))->Place.Point) ||
+            !Map.Inside(Task(TEXT("bake_pie"))->Place.Point) ||
+            !Task(TEXT("pie_berries"))->Place.Near(R.Berries[0].At.At())) return false;
+    }
     if (Days.Contains(5))
     {
         if (!FFarmRules::Get().Valid) return false;
@@ -307,6 +319,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
     Forge.Write(Row);
     Hunt.Write(Row);
     Farm.Write(Row);
+    Kitchen.Write(Row);
     Row->SetArrayField(TEXT("progress"),History);
     return Row;
 }
@@ -359,6 +372,7 @@ bool FFamilyStory::Restore(const Json& Root)
     if (Find(TEXT("take_sword")) && !HasHunt()) return false;
     if (!Farm.Read(*Row) || (Find(TEXT("set_bed")) && !HasFarm()) ||
         (Farm.Started() && !HasFarm())) return false;
+    if (!Kitchen.Read(*Row,*this)) return false;
     if (HasFarm())
     {
         if (Done(TEXT("mend_hat"))!=(Farm.Winner>0) || (Done(TEXT("show_harvest")) && !Farm.Trophy)) return false;

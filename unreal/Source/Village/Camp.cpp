@@ -340,6 +340,7 @@ void ACamper::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::N,IE_Pressed,this,&ACamper::NameSword);
     Input->BindKey(EKeys::Q,IE_Pressed,this,&ACamper::ToggleBow);
     Input->BindKey(EKeys::C,IE_Pressed,this,&ACamper::DrawTrial);
+    Input->BindKey(EKeys::P,IE_Pressed,this,&ACamper::Recipes);
     Input->BindKey(EKeys::J,IE_Pressed,this,&ACamper::Journal);
     Input->BindKey(EKeys::E,IE_Pressed,this,&ACamper::Interact);
     Input->BindKey(EKeys::E,IE_Released,this,&ACamper::ReleaseHelp);
@@ -449,7 +450,8 @@ void ACampHUD::DrawHUD()
     if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
     if (Viewer->bJournal && !Viewer->FitView)
     {
-        if (Viewer->TradePage==ACamper::GardenPage && Stage) DrawFarm(*Stage,*Viewer);
+        if (Viewer->TradePage==ACamper::RecipePage && Stage) DrawKitchen(*Stage,*Viewer);
+        else if (Viewer->TradePage==ACamper::GardenPage && Stage) DrawFarm(*Stage,*Viewer);
         else if (Viewer->TradePage<0 && Stage) DrawBestiary(*Stage,*Viewer);
         else if (Viewer->TradePage) DrawTrades(*Viewer);
         else DrawSkills(*Viewer);
@@ -512,6 +514,7 @@ void ACampHUD::DrawHUD()
         if (Stage && Stage->Story.Day && !Local->FitView && !Local->InOpening())
         {
             DrawStory(*Stage,*Local);
+            if (Stage->Story.HasKitchen() && !Local->bFence) DrawKitchen(*Stage,*Local);
             if (Stage->Story.HasHunt() && !Local->bFence) DrawHunt(*Stage,*Local);
             if (Stage->Story.HasFarm() && !Local->bInWood && !Local->bFence) DrawFarm(*Stage,*Local);
             const float Zoom=FMath::Clamp(FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/665.f),.7f,1.24f);
@@ -598,6 +601,7 @@ void ACampState::Tick(float Dt)
     Dog.WithButtons=Story.Day==5 && (Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep);
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);
+    if (Story.HasKitchen() && !Opening.Active()) StoryScene.Kitchen.Warmth(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)
         Thorns.Update(*this,*Host,StageTime(),Dt);
     if (bWoodView || Glade) ShowThorns(Dt);

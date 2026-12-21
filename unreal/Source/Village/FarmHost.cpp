@@ -65,7 +65,7 @@ void ACampMode::FarmEvent(const TCHAR* Verb,int32 Seat,const FVector& At,const F
 
 // Helping someone who went home must count for that bed's owner, even
 // without a pawn. The actor and their XP still belong to the helper.
-void ACampMode::FarmCredit(int32 Seat,const TCHAR* Key)
+void ACampMode::PersonalStep(int32 Seat,const TCHAR* Key)
 {
     auto* Mark=Story.Steps.FindByPredicate([&](const auto& M){return M.Key==Key;});
     if (!Mark || !Mark->Owed(Seat)) return;
@@ -209,7 +209,7 @@ void ACampMode::Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option)
         RestoreLand(F,Bed);
         FarmEvent(TEXT("crop_planted"),Seat,Bed.At,&Bed,{},Bed.Plants);
         AwardSkill(Player,TEXT("crop_planted"));
-        if (Lesson) FarmCredit(OwnerSeat,TEXT("sow_pouch"));
+        if (Lesson) PersonalStep(OwnerSeat,TEXT("sow_pouch"));
     }
     else if (Action==Garden::Water || Action==Garden::Pull)
     {
@@ -232,7 +232,7 @@ void ACampMode::Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option)
             F.Splash=Story.Hunt.Now;
             F.WetId=Bed.Id;
             FarmEvent(TEXT("bed_watered"),Seat,Bed.At,&Bed);
-            if (Lesson) { FarmCredit(OwnerSeat,TEXT("first_splash")); Say(TEXT("first_splash")); }
+            if (Lesson) { PersonalStep(OwnerSeat,TEXT("first_splash")); Say(TEXT("first_splash")); }
             FarmGrowth();
         }
         else
@@ -263,7 +263,7 @@ void ACampMode::Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option)
             {
                 Person.Harvest=Bed.Crop;
                 Person.Quality=Bed.Best;
-                FarmCredit(OwnerSeat,TEXT("pull_roots"));
+                PersonalStep(OwnerSeat,TEXT("pull_roots"));
             }
             Bed.Clear();
         }
@@ -333,7 +333,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
             P.FirstBed=Bed->Id;
             if (F.LastId==1) F.Jump=Story.Hunt.Now;
             Player.ClientNote(TEXT("Hazel    ")+Step->Line);
-            FarmCredit(Seat,TEXT("set_bed"));
+            PersonalStep(Seat,TEXT("set_bed"));
         }
     }
     else if (Action==Garden::Pack)
@@ -419,7 +419,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
             Player.ClientNote(TEXT("Hazel    ")+Step->Line);
         }
         else return;
-        FarmCredit(Seat,*Step->Key);
+        PersonalStep(Seat,*Step->Key);
     }
     StorySync(TEXT("farm"));
 }

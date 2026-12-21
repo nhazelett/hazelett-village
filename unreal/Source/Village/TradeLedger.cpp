@@ -83,6 +83,9 @@ FString FVillageSkills::Waiting(const FVector& Here,const FFamilyStory& Story) c
         if (!Teacher) continue;
         auto At=Teacher->At;
         if (Skill->Owner==TEXT("wren") && Story.HasHunt() && Story.Done(TEXT("feather_map"))) At=FHuntRules::Wren();
+        if (Skill->Owner==TEXT("mags") && Story.HasKitchen() && Story.Done(TEXT("stall_3")))
+            At=Story.Phase==FFamilyStory::Night?FKitchenRules::Get().Drums.At():
+                FVillagePlan::Get().Lots[TEXT("kitchen")].Local(218,-214,0);
         if (Skill->Owner==TEXT("tobin") && Story.HasForge())
         {
             const auto& Rules=FForgeRules::Get();
