@@ -158,6 +158,24 @@ def check(count):
         check_state(g, writer, open=1, focus=1, length=0)
         key(g, writer, 'escape')
         check_state(g, writer, move=1, cursor=0)
+        if count == 1:
+            from test_lessons import page, start
+            start(g, 'swords')
+            check_state(g, 1, open=0, menu=0, cursor=1, move=0)
+            key(g, 1, 'open')
+            check_state(g, 1, open=1, focus=1)
+            key(g, 1, 'type')
+            key(g, 1, 'space')
+            key(g, 1, 'escape')
+            check_state(g, 1, open=0, menu=0, cursor=1, move=0)
+            page(g, kind='speech', mission='swords', line=0)
+            key(g, 1, 'space')
+            page(g, kind='speech', line=1)
+            key(g, 1, 'escape')
+            check_state(g, 1, menu=0, move=1, cursor=0)
+            assert [e['target'] for e in g.events() if e['verb']=='briefing_heard'] == ['swords']
+            receipt(g, writer, 1)
+            print('PASS F8 and typing kept the same line, Space continued and Esc skipped without pausing')
         g.stop()
         assert hashes() == originals and len(originals) == 8
         for path in [g.save, g.path/'events.jsonl', *g.logs]:

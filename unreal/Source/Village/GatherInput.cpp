@@ -93,7 +93,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     const int Cell=FClearing::MeadowCell(Here);
     if (!F.Areas.IsValidIndex(Cell)) return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
-    const FLinearColor Ink(.012f,.032f,.027f,.91f),Gold=FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("ffd48a")));
+    const FLinearColor Ink(.039f,.017f,.009f,.94f),Gold=FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("ffd48a")));
     const float X=W-230;
     DrawRect(Ink,X,16,214,60);
     DrawRect(Gold,X,16,3,60);
@@ -111,10 +111,12 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
         DrawText(FString::Printf(TEXT("Iron   %d      Geodes   %d"),F.Iron,Bag.Geodes),Gold,X+15,78,GEngine->GetSmallFont(),1.08f);
     }
     if (Local.bFence || Local.AtMarker() || Local.HasBowOut() || Local.UsingPost()) return;
-    const FString Teacher=Local.Skills.Waiting(Local.GetActorLocation(),State.Story);
+    const FString Key=Local.Skills.Waiting(Local.GetActorLocation(),State.Story);
+    const auto* Friend=Key.IsEmpty()?State.Story.Revisit(Local.GetActorLocation()):nullptr;
+    const FString Teacher=Friend?Friend->Giver:Key.IsEmpty()?FString():FSkillBook::Get().Workshop.Teachers[Key].Name;
     if (!Teacher.IsEmpty())
     {
-        const FString Talk=TEXT("G   Talk to ")+FSkillBook::Get().Workshop.Teachers[Teacher].Name;
+        const FString Talk=TEXT("G   Talk to ")+Teacher;
         const float Top=State.Story.HasHunt()?H-197:H-111;
         DrawRect(Ink,W*.5f-115,Top,230,32);
         DrawText(Talk,Gold,W*.5f-100,Top+7,GEngine->GetSmallFont(),1.12f);

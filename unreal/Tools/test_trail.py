@@ -51,7 +51,7 @@ class Trail:
         deadline=time.monotonic()+2
         while True:
             try:
-                rows=(self.path/'events.jsonl').read_bytes().splitlines()
+                rows=(self.save.parent/'events.jsonl').read_bytes().splitlines()
                 break
             except PermissionError:
                 if time.monotonic()>=deadline:
@@ -62,6 +62,10 @@ class Trail:
     def signal(self, seat):
         return self.path/f'trail-{seat}.txt'
 
+    def destination(self, seat):
+        url = '/Engine/Maps/Entry?listen' if seat == 1 else f'127.0.0.1:{PORT}'
+        return [url+f'?Slot={seat}'],seat==1
+
     def launch(self, seat, extras=()):
         cmd = launch_prefix()
         if Path(cmd[0]) == SHIPPING:
@@ -71,8 +75,8 @@ class Trail:
         self.seen.pop(seat, None)
         log = self.path / f'trail-{len(self.logs)+1}-{seat}.log'
         self.logs.append(log)
-        url = '/Engine/Maps/Entry?listen' if seat == 1 else f'127.0.0.1:{PORT}'
-        cmd += [url+f'?Slot={seat}', '-game', '-NoLiveCoding', '-NoSteam', '-NoSplash',
+        travel,listen = self.destination(seat)
+        cmd += [*travel, '-game', '-NoLiveCoding', '-NoSteam', '-NoSplash',
                 '-NoMessaging', '-unattended', '-MULTIHOME=127.0.0.1', f'-CampTest={self.path.name}',
                 '-FORCELOGFLUSH', f'-abslog={log}', '-TrailPeers', '-ExecCmds=t.MaxFPS 45',
                 *extras]
@@ -87,9 +91,9 @@ class Trail:
             cmd.extend(['-nullrhi', '-nosound', '-NoZenAutoLaunch', '-DDC=CampTest', '-DDC-ForceMemoryCache'])
         proc = subprocess.Popen(cmd, cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self.children[seat] = proc, log
-        if seat == 1:
+        if listen:
             wait_for(log, proc, f'listening on port {PORT}', 120)
-        if seat <= self.render or self.count > 4:
+        if seat <= self.render or self.count > 4 or (seat==1 and not listen):
             self.wait(seat, self.ready, 100)
 
     def ready(self, sample):

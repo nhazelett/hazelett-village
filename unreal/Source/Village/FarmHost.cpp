@@ -68,9 +68,10 @@ void ACampMode::FarmEvent(const TCHAR* Verb,int32 Seat,const FVector& At,const F
 void ACampMode::PersonalStep(int32 Seat,const TCHAR* Key)
 {
     auto* Mark=Story.Steps.FindByPredicate([&](const auto& M){return M.Key==Key;});
-    if (!Mark || !Mark->Owed(Seat)) return;
+    if (!Mark || !Mark->Owed(Seat) || !Story.Working(Mark,Seat)) return;
     const auto* Step=FStoryBook::Get().Task(Key);
     Mark->Counts[Mark->Index(Seat)]=1;
+    BuildForLesson(*Step,1,1);
     StoryEvent(TEXT("step_done"),Seat,Mark->Key,Step,1);
     if (!Mark->Closed) StoryAdvance(Seat);
 }
@@ -154,9 +155,6 @@ void ACampMode::FarmTick(ACampState& State)
     {
         F.Reveal=-1;
         StorySync({});
-        const auto& Line=FStoryBook::Get().Task(TEXT("mend_hat"))->Line;
-        for (const auto& Pair:Slots)
-            if (auto* P=Cast<ACamper>(Pair.Key->GetPawn())) P->ClientNote(TEXT("Hazel    ")+Line);
     }
 }
 
@@ -176,7 +174,8 @@ void ACampMode::Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option)
     const bool Lesson=Bed.Mystery || (Bed.Id==Person.FirstBed && !Person.Harvest);
     auto Say=[&](const TCHAR* Key)
     {
-        Player.ClientNote(TEXT("Hazel    ")+FStoryBook::Get().Task(Key)->Line);
+        const auto& Line=FStoryBook::Get().Task(Key)->Line;
+        if (!Line.IsEmpty()) Player.ClientNote(TEXT("Hazel    ")+Line);
     };
     if (Action==Garden::Sow)
     {
@@ -286,6 +285,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
     auto& P=F.People[Seat-1];
     auto& Bag=Story.Hunt.Players[Seat-1].Bag;
     const auto* Mark=Story.Focus(Seat);
+    if (Mark && !Story.Working(Mark,Seat)) return;
     const auto* Step=Mark && Mark->Owed(Seat) ? FStoryBook::Get().Task(Mark->Key) : nullptr;
     const auto Here=Player.GetActorLocation();
     auto Nearby=[&](FVector At){return FVector::Dist2D(At,Here)<=R.Reach;};
@@ -332,7 +332,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         {
             P.FirstBed=Bed->Id;
             if (F.LastId==1) F.Jump=Story.Hunt.Now;
-            Player.ClientNote(TEXT("Hazel    ")+Step->Line);
+            if (!Step->Line.IsEmpty()) Player.ClientNote(TEXT("Hazel    ")+Step->Line);
             PersonalStep(Seat,TEXT("set_bed"));
         }
     }
@@ -390,7 +390,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         if (Action==Garden::Raise && Step->Key==TEXT("raise_crow"))
         {
             FarmEvent(TEXT("scarecrow_built"),Seat,Step->Place.Point,nullptr,TEXT("scarecrow"));
-            Player.ClientNote(TEXT("Hazel    ")+Step->Line);
+            if (!Step->Line.IsEmpty()) Player.ClientNote(TEXT("Hazel    ")+Step->Line);
         }
         else if (Action==Garden::Dress && Step->Key==TEXT("dress_crow"))
         {
@@ -416,7 +416,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
             if (!F.People[F.Winner-1].Harvest) { Player.ClientNote(TEXT("Bring the big one too.")); return; }
             F.Trophy=F.People[F.Winner-1].Harvest;
             FarmEvent(TEXT("harvest_shown"),Seat,Step->Place.Point,nullptr,R.Crops[P.Harvest-1].Id);
-            Player.ClientNote(TEXT("Hazel    ")+Step->Line);
+            if (!Step->Line.IsEmpty()) Player.ClientNote(TEXT("Hazel    ")+Step->Line);
         }
         else return;
         PersonalStep(Seat,*Step->Key);

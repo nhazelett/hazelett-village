@@ -112,15 +112,18 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
     auto& P=K.People[Seat-1];
     const auto& R=FKitchenRules::Get();
     const auto* Mark=Story.Focus(Seat);
+    bool End=false;
+    if (Story.Reading(Seat,End) || (Mark && !Story.Working(Mark,Seat))) return;
     const auto Key=Mark && Mark->Owed(Seat)?Mark->Key:FString();
     const auto Here=Player.GetActorLocation();
     const auto& Pot=Lesson(TEXT("first_pot")).Place;
     const auto& Oven=Lesson(TEXT("bake_pie")).Place;
     const bool BakingLesson=Key==TEXT("bake_pie");
     const auto* Pie=Story.Find(TEXT("bake_pie"));
-    const bool Learned=Pie && Pie->Score(Seat);
+    const bool Learned=Story.Finished || (Pie && Pie->Score(Seat));
+    const bool Mix=Learned || Key==TEXT("new_dishes");
     CookNext.Add(Seat,Clock()+.12);
-    auto Say=[&]() { Player.ClientNote(TEXT("Mags    ")+Lesson(*Key).Line); };
+    auto Say=[&]() { if (!Lesson(*Key).Line.IsEmpty()) Player.ClientNote(TEXT("Mags    ")+Lesson(*Key).Line); };
     if (Action==Cooking::Eat)
     {
         const auto* Entry=K.Recipe(Food);
@@ -131,7 +134,7 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
     else if (Action==Cooking::Contribute || Action==Cooking::Add)
     {
         const bool Shared=Action==Cooking::Contribute;
-        if (!Pot.Near(Here) || (Shared ? Key!=TEXT("first_pot") : !Learned || P.Pot.Num()>=3)) return;
+        if (!Pot.Near(Here) || (Shared ? Key!=TEXT("first_pot") : !Mix || P.Pot.Num()>=3)) return;
         const FPotItem Pick{Food,Option};
         if (!K.Choices(Story.Hunt,Seat).Contains(Pick)) return;
         if (Shared)
@@ -182,12 +185,12 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
         P.Ready=K.Time+R.Bake;
         CookEvent(TEXT("pie_started"),Seat,Food,Oven.Point);
     }
-    else if (Action==Cooking::Undo && Learned && Pot.Near(Here) && P.Pot.Num())
+    else if (Action==Cooking::Undo && Mix && Pot.Near(Here) && P.Pot.Num())
     {
         CookEvent(TEXT("ingredient_removed"),Seat,P.Pot.Last().Food,Pot.Point);
         P.Pot.Pop();
     }
-    else if (Action==Cooking::Simmer && Learned && Pot.Near(Here) && P.Pot.Num())
+    else if (Action==Cooking::Simmer && Mix && Pot.Near(Here) && P.Pot.Num())
     {
         if (!Pay(Story,Seat,P.Pot))
         {
@@ -261,9 +264,7 @@ void ACampMode::KitchenTick(float Dt)
             Pie.Maker=Name;
             if (!K.Sale) K.Sale=K.Time+R.SaleSeconds;
             CookEvent(TEXT("pie_baked"),Seat,Pie.Fruit,Stall,Name,K.Shelf.Num());
-            const auto* Step=Story.Find(TEXT("bake_pie"));
-            Player->ClientNote(Step && Step->Owed(Seat)?TEXT("Mags    ")+Lesson(TEXT("bake_pie")).Line:
-                R.Patch(Pie.Fruit)->Pie+TEXT("    /    ")+Name);
+            Player->ClientNote(R.Patch(Pie.Fruit)->Pie+TEXT("    /    ")+Name);
             P.Baking.Reset();
             AwardSkill(*Player,TEXT("pie_baked"));
             PersonalStep(Seat,TEXT("bake_pie"));
@@ -275,7 +276,8 @@ void ACampMode::KitchenTick(float Dt)
             const FString Id=Match?Match->Id:Cooking::Unknown();
             const FString Title=Match?Match->Name:R.Mystery;
             const auto& At=Lesson(TEXT("first_pot")).Place.Point;
-            if (!K.Recipe(Id))
+            const bool Fresh=!K.Recipe(Id);
+            if (Fresh)
             {
                 auto& Discovery=K.Book.AddDefaulted_GetRef();
                 Discovery.Id=Id;
@@ -286,9 +288,14 @@ void ACampMode::KitchenTick(float Dt)
             }
             P.Meals.Store(Id,1,false,Name,TEXT("pot"));
             CookEvent(TEXT("dish_cooked"),Seat,Id,At,Name,Items.Num());
-            Player->ClientNote(Match?Title+TEXT("    /    P   Recipe book"):TEXT("Mags    ")+R.Comment);
+            const auto* LessonMark=Story.Focus(Seat);
+            const bool Teaching=LessonMark && LessonMark->Key==TEXT("new_dishes");
+            if (Teaching && !Fresh) Player->ClientNote(TEXT("Already in the book. Try a different mix."));
+            else Player->ClientNote(Match?Title+TEXT("    /    P   Recipe book"):TEXT("Mags    ")+R.Comment);
             P.Pot.Reset();
+            P.Ready=0;
             AwardSkill(*Player,TEXT("dish_cooked"));
+            if (Teaching && Fresh) StoryAdd(*Player,Lesson(TEXT("new_dishes")),1);
         }
         P.Ready=0;
         Changed=true;

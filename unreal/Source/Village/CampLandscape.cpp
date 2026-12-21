@@ -89,7 +89,7 @@ void Grove(AActor& Owner)
             const double Track=FMath::Abs(P.X-50*FMath::Sin(P.Y*.0038));
             const double Road=FMath::Max(Track-166.,100.-P.Y);
             const double Lane=P.X<0. && P.X>Land.Centre.X-Land.Reserve.X?
-                FMath::Abs(P.Y-Land.Centre.Y)-Land.Road*.5:DBL_MAX;
+                FMath::Abs(P.Y-Land.LaneY(P.X))-Land.Road*.5:DBL_MAX;
             const double Edge=FMath::Min3(FVector2D(P.X*.98,P.Y*1.10).Size()-520.,Road,Lane);
             if (Edge<16+R(-34,41))
             {
@@ -204,7 +204,8 @@ void ACampState::Plant()
             Block(*this,FName(*Lamp.Key),TEXT("Cylinder"),Task->Place.Point+FVector(0,0,125),{.418,.418,2.5});
     if (!Visible(*this)) return;
     Landscape=MakeShared<FCampLandscape>();
-    if (auto* Glen=Shader(TEXT("M_Glen")))
+    auto* Lane=Shader(TEXT("M_GlenLane"));
+    if (auto* Glen=Lane?Lane:Shader(TEXT("M_Glen")))
     {
         Floor->SetMaterial(0,Glen);
         Floor->SetHiddenInGame(false);
@@ -219,7 +220,7 @@ void ACampState::Plant()
         Landscape->SkyShell=Dome;
     }
     Grove(*this);
-    VillageLane(*this);
+    VillageLane(*this,Lane!=nullptr);
     for (const auto& Lamp:FVillagePlan::Get().Lamps)
     {
         const auto* Task=FStoryBook::Get().Task(Lamp.Key);
@@ -307,7 +308,8 @@ void ACampState::Plant()
     Mist->SetFogDensity(.12f);
     Mist->SetFogHeightFalloff(.109f);
     Mist->SetStartDistance(786.f);
-    Mist->SetFogCutoffDistance(17450.f);
+    // Keep the entire treeline in the mist when looking down the village lane.
+    Mist->SetFogCutoffDistance(19600.f);
     Mist->SetFogMaxOpacity(.587f);
     Mist->RegisterComponent();
     Landscape->Sun=Sun;

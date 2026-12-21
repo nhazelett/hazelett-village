@@ -1,5 +1,6 @@
 """Day five through the packaged game's real inputs and loopback clients."""
 import argparse
+from test_lessons import talk, finish
 from collections import namedtuple
 import json
 import math
@@ -122,6 +123,7 @@ def sow(g):
     g.do(guest,'claim set_bed')
     request(g,guest,PLACE,0,DATA['sizes'][1]['side'])
     assert not farm(g).plots
+    talk(g,'break_ground')
     for seat in g.children:
         x,y,yaw=SPOTS[seat-1]
         go(g,seat,(x,y),60)
@@ -135,6 +137,10 @@ def sow(g):
         if seat==1:
             snap(g,yaw,-21)
     agree(g,'sow_pouch')
+    finish(g,'break_ground')
+    talk(g,'mystery_seeds')
+    b=s.plots[1]
+    aim(g,1,(b.x,b.y),190)
     if g.count>1:
         for op in (SOW,MOVE,PACK):
             request(g,guest,op,1)
@@ -166,6 +172,8 @@ def sow(g):
     print('PASS',g.count,'owned beds, rejected direct step, size and foreign ownership requests, mystery pouch, cold restart and one splash per bed',flush=True)
 
 def scarecrow(g):
+    finish(g,'mystery_seeds')
+    talk(g,'keep_watch')
     for seat in g.children:
         aim(g,seat,CROW,205)
     snap(g,face(g,1,CROW),-11)
@@ -188,6 +196,8 @@ def scarecrow(g):
     time.sleep(DATA['chewSeconds'])
     work(g)
     agree(g,'pull_roots')
+    finish(g,'keep_watch')
+    talk(g,'first_harvest')
     ripe=sync(g,lambda f:f.winner!=0)
     assert {b.id for b in ripe.plots.values() if b.grade==2}=={ripe.winner}
     assert len({b.crop for b in ripe.plots.values()})==g.count
@@ -244,13 +254,17 @@ def harvest(g):
         assert record['farm']['people'][seat-1]['best'][b.crop-1]==b.grams
         found=produce(record,seat)
         assert len(found)==1 and found[0]['count']==b.amount and found[0]['item']==DATA['crops'][b.crop-1]['name']
-    assert len(g.actors('crop_harvested'))==len(g.actors('record_set'))==g.count
-    assert all(e['details']['item']=='village' for e in g.actors('record_set'))
+    # Earlier chapters also record trees, mining and the two challenges.
+    records=[e for e in g.actors('record_set') if e['game_day']==5]
+    assert len(g.actors('crop_harvested'))==len(records)==g.count
+    assert all(e['details']['item']=='village' for e in records)
+    assert {e['target'] for e in records}=={e['target'] for e in g.actors('crop_harvested')}
     assert not any(v['item'] in NAMES for v in record['hunt']['stock']['goods'])
     print('PASS',g.count,'records and personal harvests. Offline helpers and crate checked when playing together.',flush=True)
     for seat in sorted(g.children):
         yaw=aim(g,seat,TABLE,199)
         work(g,seat)
+    finish(g,'first_harvest',card=True)
     agree(g,'-',phase='night')
     if g.render:
         g.shot(1)
@@ -271,6 +285,8 @@ def harvest(g):
     assert all(p['farming']['xp']>0 or p['farming']['level']>1 for p in readings[1].values())
     assert len(g.actors('scarecrow_dressed'))==g.count and len(g.actors('harvest_shown'))==g.count
     assert len([e for e in g.actors('mission_done') if e['game_day']==5])==4
+    assert sum(e['game_day']==5 for e in g.actors('job_card_seen'))==1
+    assert sum(e['game_day']==5 for e in g.actors('briefing_heard'))==4
     assert len([e for e in g.actors('day_ended') if e['game_day']==5])==1
     assert all(e['v']==1 for e in g.events())
     print('PASS',g.count,'everyone saw the Prize on the stump, journal records and Farming XP after night reload',flush=True)

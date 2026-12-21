@@ -102,7 +102,8 @@ bool FVillagePlan::Load()
         !Root->TryGetObjectField(TEXT("fire_basket"),Food) || !Coordinates(*Food,Basket)) return false;
     const Json *Post=nullptr,*Hale=nullptr,*Seat=nullptr,*Cart=nullptr,*Notice=nullptr;
     const Array* Lanterns=nullptr;
-    if (!Root->TryGetNumberField(TEXT("keep_clear_cm"),KeepClear) || KeepClear<=0 ||
+    if (!Root->TryGetNumberField(TEXT("tutorial_days"),TutorialDays) || TutorialDays<1 || TutorialDays>89 ||
+        !Root->TryGetNumberField(TEXT("keep_clear_cm"),KeepClear) || KeepClear<=0 ||
         !Root->TryGetNumberField(TEXT("stake_spacing_cm"),Spacing) || Spacing<=0 ||
         !Root->TryGetObjectField(TEXT("mayor"),Hale) || !Coordinates(*Hale,Mayor) ||
         !(*Hale)->TryGetNumberField(TEXT("walk_cm_s"),Walk) || Walk<=0 ||
@@ -144,6 +145,31 @@ bool FVillagePlan::Load()
             !(*Row)->TryGetNumberField(TEXT("bundle"),Plot.Bundle) || Plot.Bundle<1 || Plot.Bundle>10) return false;
         if (Plot.Kind==TEXT("ruin") && (!(*Row)->TryGetNumberField(TEXT("repair_units"),Plot.Repair) ||
             Plot.Repair!=4*Plot.Bundle)) return false;
+        if ((*Row)->HasField(TEXT("looks")))
+        {
+            const Array* Looks=nullptr;
+            if (!(*Row)->TryGetArrayField(TEXT("looks"),Looks) || Looks->Num()!=3) return false;
+            TSet<FString> Ids,Shapes;
+            for (const auto& Choice:*Looks)
+            {
+                const Json* Style=nullptr;
+                FHouseLook L;
+                auto Paint=[&](const TCHAR* Channel,FString& Hex){
+                    if (!(*Style)->TryGetStringField(Channel,Hex) || Hex.Len()!=6) return false;
+                    for (TCHAR C:Hex) if (!FChar::IsHexDigit(C)) return false;
+                    return true;
+                };
+                if (!Choice->TryGetObject(Style) || !(*Style)->TryGetStringField(TEXT("id"),L.Id) ||
+                    L.Id.IsEmpty() || Ids.Contains(L.Id) || !(*Style)->TryGetStringField(TEXT("label"),L.Label) ||
+                    L.Label.IsEmpty() || !(*Style)->TryGetStringField(TEXT("picture"),L.Shape) ||
+                    Shapes.Contains(L.Shape) || (L.Shape!=TEXT("gable") && L.Shape!=TEXT("double") &&
+                    L.Shape!=TEXT("loft") && L.Shape!=TEXT("crooked")) || !Paint(TEXT("wall"),L.Wall) ||
+                    !Paint(TEXT("roof"),L.Roof) || !Paint(TEXT("trim"),L.Trim)) return false;
+                Ids.Add(L.Id);
+                Shapes.Add(L.Shape);
+                Plot.Looks.Add(MoveTemp(L));
+            }
+        }
         Plot.Door=Plot.Local(Plot.Depth*.5+Clearance,0,0);
         for (double X:{-1.,1.})
             for (double Y:{-1.,1.})
@@ -183,6 +209,7 @@ void FWorkSites::Write(const Json& Row) const
         Item->SetStringField(TEXT("id"),Lot.Id);
         Item->SetStringField(TEXT("stage"),FVillagePlan::Name(Lot.Stage));
         Item->SetNumberField(TEXT("quarters"),Lot.Quarters);
+        if (Lot.VillageWork) Item->SetNumberField(TEXT("village_work"),Lot.VillageWork);
         Item->SetNumberField(TEXT("wood"),Lot.Wood);
         Item->SetNumberField(TEXT("stone"),Lot.Stone);
         Item->SetNumberField(TEXT("contributors"),Lot.Contributors);
@@ -213,7 +240,10 @@ bool FWorkSites::Read(const Json& Row)
             !(*Data)->TryGetNumberField(TEXT("contributors"),Lot.Contributors) ||
             Lot.Contributors<0 || Lot.Contributors>255) return false;
         const int32 Repair=Lot.Plot().Repair;
-        if (Repair ? (Lot.Quarters*Lot.Plot().Bundle!=Lot.Wood+Lot.Stone ||
+        if ((*Data)->HasField(TEXT("village_work")) && (!Repair || Row->GetNumberField(TEXT("format"))<2 ||
+            !(*Data)->TryGetNumberField(TEXT("village_work"),Lot.VillageWork) ||
+            Lot.VillageWork<0 || Lot.VillageWork>Lot.Quarters)) return false;
+        if (Repair ? ((Lot.Quarters-Lot.VillageWork)*Lot.Plot().Bundle!=Lot.Wood+Lot.Stone ||
             Lot.Stage!=(Lot.Quarters==4?3:0)) : Lot.Quarters!=0) return false;
         Lots.Add(Lot);
     }

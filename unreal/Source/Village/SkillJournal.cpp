@@ -55,6 +55,7 @@ void ACamper::Journal()
 {
     if (!bJournal && (FitView || InOpening() || Crossing() || Blade.Down())) return;
     TradePage=0;
+    CardIndex=0;
     bFence=false;
     bJournal=!bJournal;
 }
@@ -81,6 +82,8 @@ void ACampHUD::DrawSkills(const ACamper& Camper)
     Box(0,0,904,550,Pine);
     Box(0,0,904,3,Gold);
     Label(TEXT("FIELD JOURNAL     /     SKILLS"),27,18,1.62f,Ivory);
+    if (const auto* Stage=GetWorld()->GetGameState<ACampState>(); Stage && Stage->Story.Window(Camper.Slot,1).Count)
+        Label(TEXT("L    Read your lesson cards"),415,23,1.15f,Gold,270);
     Label(FString::Printf(TEXT("Total level  %lld"),Camper.Skills.Total()),731,23,1.3f,Gold,155);
     Box(26,57,850,1,Gold*.45f);
     Box(451,76,1,409,Green*.18f);

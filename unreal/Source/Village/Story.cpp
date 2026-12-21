@@ -13,7 +13,75 @@ const TCHAR* Phases[]={TEXT("morning"),TEXT("day"),TEXT("dusk"),TEXT("night"),TE
 
 bool Text(const Json& Row,const TCHAR* Key,FString& Out)
 {
-    return Row->TryGetStringField(Key,Out) && !Out.IsEmpty() && Out.Len()<=192;
+    return Row->TryGetStringField(Key,Out) && !Out.TrimStartAndEnd().IsEmpty() && Out.Len()<=192;
+}
+
+bool Speech(const Json& Row,const TCHAR* Key,TArray<FSpokenLine>& Out)
+{
+    const Array* Lines=nullptr;
+    if (!Row->TryGetArrayField(Key,Lines) || Lines->IsEmpty() || Lines->Num()>4) return false;
+    static const TSet<FString> Cast={TEXT("Bramble"),TEXT("Mayor Hale"),TEXT("Clem"),TEXT("Tobin"),
+        TEXT("Wren"),TEXT("Hazel"),TEXT("Mags")};
+    for (const auto& Value:*Lines)
+    {
+        const Json* Words=nullptr;
+        auto& Line=Out.AddDefaulted_GetRef();
+        if (!Value->TryGetObject(Words) || !Text(*Words,TEXT("speaker"),Line.Speaker) ||
+            !Cast.Contains(Line.Speaker) || !Text(*Words,TEXT("line"),Line.Line)) return false;
+    }
+    return true;
+}
+
+bool Sentences(const Json& Row,const TCHAR* Field,TArray<FString>& Out,int32 Min,int32 Max)
+{
+    if (!Row->TryGetStringArrayField(Field,Out) || Out.Num()<Min || Out.Num()>Max) return false;
+    for (const FString& Line:Out) if (Line.TrimStartAndEnd().IsEmpty() || Line.Len()>192) return false;
+    return true;
+}
+
+bool Briefing(const Json& Mission,FStoryTask& Header)
+{
+    if (!Text(Mission,TEXT("why"),Header.Why) || !Speech(Mission,TEXT("brief"),Header.Brief) ||
+        Header.Brief.Num()<2 || Header.Brief[0].Speaker!=Header.Giver ||
+        (Mission->HasField(TEXT("done")) && !Speech(Mission,TEXT("done"),Header.DoneLines))) return false;
+    if (Mission->HasField(TEXT("job_card")))
+    {
+        const Json* Card=nullptr;
+        if (!Mission->TryGetObjectField(TEXT("job_card"),Card) || !Text(*Card,TEXT("title"),Header.Card.Title) ||
+            !Text(*Card,TEXT("closing"),Header.Card.Closing) ||
+            !Sentences(*Card,TEXT("lines"),Header.Card.Lines,2,4)) return false;
+    }
+    return true;
+}
+
+bool Choices(const Json& Row,FStoryTask& Step)
+{
+    const Array* Options=nullptr;
+    if (!Row->TryGetArrayField(TEXT("options"),Options) || Step.Each || Options->Num()<2 || Options->Num()>4)
+        return false;
+    const auto* Lot=FVillagePlan::Get().Lots.Find(Step.Place.Lot);
+    if (Lot && Options->Num()!=Lot->Looks.Num()) return false;
+    for (const auto& Option:*Options)
+    {
+        const Json* Pick=nullptr;
+        FString Id,Label,Picture;
+        if (!Option->TryGetObject(Pick) || !Text(*Pick,TEXT("id"),Id) || Step.OptionIds.Contains(Id) ||
+            !Text(*Pick,TEXT("label"),Label) || !Text(*Pick,TEXT("picture"),Picture)) return false;
+        if (Lot)
+        {
+            const auto& Look=Lot->Looks[Step.Options.Num()];
+            if (Look.Id!=Id || Look.Label!=Label || Look.Shape!=Picture) return false;
+        }
+        else
+        {
+            if (Picture.Len()!=6) return false;
+            for (TCHAR C:Picture) if (!FChar::IsHexDigit(C)) return false;
+        }
+        Step.OptionIds.Add(Id);
+        Step.Options.Add(Label);
+        Step.Pictures.Add(Picture);
+    }
+    return true;
 }
 
 bool Point(const Json& Row,FStoryPlace& Place)
@@ -92,8 +160,8 @@ bool FStoryBook::Load()
     {
         const auto& R=FKitchenRules::Get();
         if (!R.Valid || !Days.Contains(5)) return false;
-        for (const auto* Key:{TEXT("push_cart"),TEXT("stall_1"),TEXT("stall_2"),TEXT("stall_3"),
-            TEXT("first_pot"),TEXT("taste_stew"),TEXT("pie_berries"),TEXT("bake_pie")})
+        for (const auto* Key:{TEXT("push_cart"),TEXT("stall_3"),TEXT("first_pot"),TEXT("taste_stew"),
+            TEXT("new_dishes"),TEXT("pie_berries"),TEXT("bake_pie")})
             if (!Task(Key) || Task(Key)->Day!=6) return false;
         const auto& Map=FVillagePlan::Get();
         if (!Map.Lots.Contains(TEXT("kitchen")) || !Map.Inside(Task(TEXT("first_pot"))->Place.Point) ||
@@ -112,20 +180,13 @@ bool FStoryBook::Load()
             Task(TEXT("take_bow")) && Task(TEXT("watch_hare")) && Task(TEXT("waystone"))));
 }
 
-// In a practice launch no one has made the four deliveries. Build the preview
-// from the same bill of materials and keep the contributor mask empty.
+// A direct launch previews the villagers' work without spending player stock.
 FLotState FStoryBook::PreviewForge() const
 {
     FLotState Lot;
     Lot.Id=TEXT("forge");
     Lot.Stage=3;
-    if (const auto* Day=Days.Find(3))
-        for (const auto& Step:Day->Steps)
-            if (Step.Haul() && Step.Place.Lot==Lot.Id)
-            {
-                ++Lot.Quarters;
-                (Step.Material==TEXT("wood")?Lot.Wood:Lot.Stone)+=Step.Amount;
-            }
+    Lot.VillageWork=Lot.Quarters=4;
     return Lot;
 }
 
@@ -189,7 +250,7 @@ bool FStoryBook::ReadDay(const FString& File)
     Page.Bed=Places[Bed];
     static const TSet<FString> Kinds={TEXT("go"),TEXT("talk"),TEXT("gather"),TEXT("deliver"),
         TEXT("use"),TEXT("do"),TEXT("make"),TEXT("together"),TEXT("study"),TEXT("defeat"),TEXT("choose"),TEXT("place")};
-    TSet<FString> Seen;
+    TSet<FString> Seen,Teachers,Cards;
     for (int32 N=0;N<Missions->Num();++N)
     {
         const Json* Mission=nullptr;
@@ -202,6 +263,12 @@ bool FStoryBook::ReadDay(const FString& File)
             !Text(*Mission,TEXT("opens"),Header.Opens) || !(*Mission)->TryGetArrayField(TEXT("steps"),Steps) ||
             Steps->IsEmpty() || Seen.Contains(Header.Mission)) return false;
         Seen.Add(Header.Mission);
+        if (!Page.Practice)
+        {
+            if (!Briefing(*Mission,Header) || Cards.Contains(Header.Giver)) return false;
+            Teachers.Add(Header.Giver);
+            if (Header.Card.Exists()) Cards.Add(Header.Giver);
+        }
         (*Mission)->TryGetBoolField(TEXT("last"),Header.Last);
         if (Header.Last!=(N+1==Missions->Num())) return false;
         for (int32 I=0;I<Steps->Num();++I)
@@ -217,6 +284,8 @@ bool FStoryBook::ReadDay(const FString& File)
                 !Text(*Row,TEXT("scope"),Scope) || (Scope!=TEXT("shared") && Scope!=TEXT("each")) ||
                 !Text(*Row,TEXT("target"),Step.Target) || !Places.Contains(Step.Target)) return false;
             Seen.Add(Step.Key);
+            if (Step.FirstStep) Header.First=Step.Key;
+            Step.First=Header.First;
             Step.Each=Scope==TEXT("each");
             Step.Place=Places[Step.Target];
             FString Stage;
@@ -225,7 +294,13 @@ bool FStoryBook::ReadDay(const FString& File)
                 (Step.Stage=FVillagePlan::Stage(Stage))<1)) return false;
             (*Row)->TryGetStringField(TEXT("material"),Step.Material);
             (*Row)->TryGetStringField(TEXT("line"),Step.Line);
-            (*Row)->TryGetStringArrayField(TEXT("options"),Step.Options);
+            if ((*Row)->HasField(TEXT("teach")) && !Sentences(*Row,TEXT("teach"),Step.Teach,1,2)) return false;
+            if (Step.Kind==TEXT("choose"))
+            {
+                if (Page.Practice) (*Row)->TryGetStringArrayField(TEXT("options"),Step.Options);
+                else if (!Choices(*Row,Step)) return false;
+            }
+            else if ((*Row)->HasField(TEXT("options"))) return false;
             (*Row)->TryGetNumberField(TEXT("amount"),Step.Amount);
             (*Row)->TryGetNumberField(TEXT("per_player"),Step.PerPlayer);
             double Seconds=0,Quiet=0;
@@ -242,6 +317,7 @@ bool FStoryBook::ReadDay(const FString& File)
             Page.Steps.Add(MoveTemp(Step));
         }
     }
+    if (Cards.Num()!=Teachers.Num()) return false;
     Days.Add(Page.Number,MoveTemp(Page));
     return true;
 }
@@ -287,6 +363,7 @@ const FStoryMark* FFamilyStory::Current() const
 
 const FStoryMark* FFamilyStory::Focus(int32 Seat) const
 {
+    if (Finished && Campaign()) return nullptr;
     for (const auto& Mark:Steps)
         if (Mark.Closed && Mark.Counts.Num()>1 && Mark.Owed(Seat)) return &Mark;
     return Current();
@@ -297,7 +374,7 @@ const TCHAR* FFamilyStory::PhaseName() const { return Phases[Phase]; }
 TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
 {
     Json Row=MakeShared<FJsonObject>();
-    Row->SetNumberField(TEXT("format"),1);
+    Row->SetNumberField(TEXT("format"),Campaign()?2:1);
     Row->SetNumberField(TEXT("day"),Day);
     Row->SetStringField(TEXT("phase"),PhaseName());
     Row->SetNumberField(TEXT("beds"),Beds);
@@ -312,6 +389,9 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
         Item->SetBoolField(TEXT("closed"),Mark.Closed);
         Item->SetArrayField(TEXT("counts"),Numbers(Mark.Counts));
         Item->SetArrayField(TEXT("picks"),Numbers(Mark.Picks));
+        if (Mark.Briefing.Num()) Item->SetArrayField(TEXT("briefing"),Numbers(Mark.Briefing));
+        if (Mark.Ending.Num()) Item->SetArrayField(TEXT("ending"),Numbers(Mark.Ending));
+        if (Mark.OldColours.Num()) Item->SetArrayField(TEXT("old_colours"),Numbers(Mark.OldColours));
         History.Add(MakeShared<FJsonValueObject>(Item));
     }
     Sites.Write(Row);
@@ -333,7 +413,8 @@ bool FFamilyStory::Restore(const Json& Root)
     FString Name;
     int32 Format=0;
     if (!Root->TryGetObjectField(TEXT("story"),Row) || !(*Row)->TryGetNumberField(TEXT("format"),Format) ||
-        Format!=1 || !(*Row)->TryGetNumberField(TEXT("day"),Day) || !Page() ||
+        (Format!=1 && Format!=2) || !(*Row)->TryGetNumberField(TEXT("day"),Day) || !Page() ||
+        (Format==2 && !Campaign()) ||
         !Text(*Row,TEXT("phase"),Name) || !(*Row)->TryGetBoolField(TEXT("finished"),Finished) ||
         !(*Row)->TryGetNumberField(TEXT("beds"),Beds) || Beds<0 || Beds>255 ||
         !(*Row)->TryGetArrayField(TEXT("progress"),History)) return false;
@@ -341,6 +422,14 @@ bool FFamilyStory::Restore(const Json& Root)
     if (Phase>Sleep || (Finished && Phase!=Morning) || (Phase!=Night && Phase!=Sleep && Beds)) return false;
     int32 PriorDay=0;
     int32 NextIndex=0;
+    const bool Upgrade=Format==1 && Campaign();
+    TUniquePtr<FStoryBook> Old;
+    if (Upgrade)
+    {
+        Old=MakeUnique<FStoryBook>(FStoryBook::Get());
+        Old->UseOldPages();
+    }
+    const auto& Book=Upgrade?*Old:FStoryBook::Get();
     for (const auto& Value:*History)
     {
         const Json* Item=nullptr;
@@ -349,16 +438,17 @@ bool FFamilyStory::Restore(const Json& Root)
             !(*Item)->TryGetNumberField(TEXT("need"),Mark.Need) || Mark.Need<1 ||
             !(*Item)->TryGetNumberField(TEXT("roster"),Mark.Roster) || Mark.Roster<1 || Mark.Roster>255 ||
             !(*Item)->TryGetBoolField(TEXT("closed"),Mark.Closed) || Current()) return false;
-        const auto* Step=FStoryBook::Get().Task(Mark.Key);
+        const auto* Step=Book.Task(Mark.Key);
         if (!Step || Step->Day>Day || Mark.Need>Step->Required(8) ||
             !ReadNumbers(*Item,TEXT("counts"),Step->Each?8:1,Mark.Need,Mark.Counts) ||
             !ReadNumbers(*Item,TEXT("picks"),Step->Options.IsEmpty()?0:Mark.Counts.Num(),Step->Options.Num(),Mark.Picks) ||
             (!Mark.Closed && (Phase!=Daytime || Step->Day!=Day))) return false;
-        const auto& DayData=FStoryBook::Get().Days[Step->Day];
+        const auto& DayData=Book.Days[Step->Day];
+        if (DayData.Practice!=Page()->Practice) return false;
         if (PriorDay!=Step->Day)
         {
             if (PriorDay && (PriorDay+1!=Step->Day ||
-                NextIndex!=FStoryBook::Get().Days[PriorDay].Steps.Num())) return false;
+                NextIndex!=Book.Days[PriorDay].Steps.Num())) return false;
             NextIndex=0;
             PriorDay=Step->Day;
         }
@@ -366,6 +456,20 @@ bool FFamilyStory::Restore(const Json& Root)
         if (Mark.Closed && !Mark.Counts.Contains(Mark.Need)) return false;
         for (int32 I=0;I<Mark.Picks.Num();++I)
             if ((Mark.Picks[I]>0)!=(Mark.Counts[I]>0)) return false;
+        if (Format==2)
+        {
+            if (Step->FirstStep!=(*Item)->HasField(TEXT("briefing")) ||
+                (Step->LastStep && Mark.Closed)!=(*Item)->HasField(TEXT("ending"))) return false;
+            if (Step->FirstStep && !ReadNumbers(*Item,TEXT("briefing"),8,Step->Brief.Num()+1,Mark.Briefing)) return false;
+            if (Step->LastStep && Mark.Closed && !ReadNumbers(*Item,TEXT("ending"),8,
+                Step->DoneLines.Num()+1+int32(Step->Card.Exists()),Mark.Ending)) return false;
+            if ((*Item)->HasField(TEXT("old_colours")) && (Mark.Key!=TEXT("pick_ribbon") ||
+                !ReadNumbers(*Item,TEXT("old_colours"),8,Step->Options.Num(),Mark.OldColours))) return false;
+            const auto* First=Step->FirstStep?&Mark:Find(Step->First);
+            if (!First || (!First->Briefing.Contains(Step->Brief.Num()+1) &&
+                (!Step->FirstStep || Mark.Closed ||
+                Mark.Counts.ContainsByPredicate([](int32 Count){ return Count!=0; })))) return false;
+        }
         Steps.Add(MoveTemp(Mark));
     }
     if (!Sites.Read(*Row) || !Town.Read(*Row) || !Forge.Read(*Row) || !Hunt.Read(*Row)) return false;
@@ -411,7 +515,7 @@ bool FFamilyStory::Restore(const Json& Root)
     TMap<FString,FIntPoint> Paid;
     for (const auto& Progress:Steps)
     {
-        const auto* Step=FStoryBook::Get().Task(Progress.Key);
+        const auto* Step=Book.Task(Progress.Key);
         if (!Step->Haul()) continue;
         const auto* Lot=Sites.Find(Step->Place.Lot);
         if (!Lot) return false;
@@ -423,23 +527,38 @@ bool FFamilyStory::Restore(const Json& Root)
 #if !UE_BUILD_SHIPPING
         if (Lot.Id==TEXT("forge") && !Lot.Contributors && Day>=4 && Campaign() && !Paid.Contains(Lot.Id))
         {
-            const auto Example=FStoryBook::Get().PreviewForge();
-            if (Lot.Stage==Example.Stage && Lot.Wood==Example.Wood && Lot.Stone==Example.Stone) continue;
+            if (Lot.Stage==3 && ((Lot.Wood==20 && Lot.Stone==20) ||
+                (Lot.VillageWork==4 && !Lot.Wood && !Lot.Stone))) continue;
         }
 #endif
-        const auto Total=Paid.FindRef(Lot.Id,FIntPoint(0,0));
+        auto Total=Paid.FindRef(Lot.Id,FIntPoint(0,0));
+        // Old contributions remain part of an upgrade. Only the actual former
+        // batches can predate a town-funded repair. They cannot be paid out.
+        if (Format==2 && Lot.Id==TEXT("forge") && Find(TEXT("repair_4")))
+        {
+            const int32 OldWork=Lot.Quarters-Lot.VillageWork;
+            Total=FIntPoint(10*(OldWork/2),10*((OldWork+1)/2));
+        }
+        if (Format==2 && Lot.Id==TEXT("kitchen") && Find(TEXT("stall_3")) &&
+            Lot.Wood<=30 && Lot.Wood<=10*Lot.Stage+9) Total.X=Lot.Wood;
         if (Total.X!=Lot.Wood || Total.Y!=Lot.Stone || (Total.X+Total.Y>0)!=(Lot.Contributors!=0)) return false;
     }
     if (Sites.InTransit())
     {
-        const auto* Step=Current()?FStoryBook::Get().Task(Current()->Key):nullptr;
+        const auto* Step=Current()?Book.Task(Current()->Key):nullptr;
         if (!Step || !Step->Haul() || Sites.InTransit()+Current()->Score(1)>Current()->Need) return false;
         const auto& Plot=Sites.Find(Step->Place.Lot)->Plot();
         for (int32 Load:Sites.Loads)
             if (Load>Plot.Bundle || (Plot.Repair && Load && Load!=Plot.Bundle)) return false;
     }
-    if (Phase==Daytime) return Current()!=nullptr;
-    if (Phase==Morning && !Finished)
-        return Steps.IsEmpty() || (PriorDay+1==Day && NextIndex==FStoryBook::Get().Days[PriorDay].Steps.Num());
-    return PriorDay==Day && NextIndex==Page()->Steps.Num();
+    if (Phase==Daytime)
+    {
+        if (!Current()) return false;
+    }
+    else if (Phase==Morning && !Finished)
+    {
+        if (!Steps.IsEmpty() && (PriorDay+1!=Day || NextIndex!=Book.Days[PriorDay].Steps.Num())) return false;
+    }
+    else if (PriorDay!=Day || NextIndex!=Book.Days[Day].Steps.Num()) return false;
+    return !Upgrade || UpgradeLessons();
 }

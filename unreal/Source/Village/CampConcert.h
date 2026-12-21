@@ -30,12 +30,14 @@ struct FCampPerformer
     FCampTake Take;
     bool Make(ACampState& Owner, const FString& Name, FVector At, float Facing, const TCHAR* Part=nullptr);
     void Locate(FVector At, float Facing);
+    void Say(const FString& Words,double Seconds);
 };
 
 struct FCampConcert
 {
     FCampPerformer Players[2];
     FCampTake Seated[2];
+    FCampTake Standing,Lift;
     void Listen(int32 Index,double Time);
     void Begin(ACampState& Owner);
     void Update(ACampState& Owner, float Dt,double Scene=-1);

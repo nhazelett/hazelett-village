@@ -172,6 +172,8 @@ bool FVillageKitchen::Read(const TSharedPtr<FJsonObject>& Row,const FFamilyStory
         Known.Add(E.Id);
     }
     if (Known.Contains(Cooking::First())!=bool(Supper)) return false;
+    if (const auto* Mark=S.Find(TEXT("new_dishes")); Mark && !S.Find(TEXT("pie_berries")) &&
+        Mark->Score(1)!=Book.Num()-1) return false;
     for (int32 I=1;I<=8;++I)
     {
         const auto& P=For(I);
@@ -181,8 +183,10 @@ bool FVillageKitchen::Read(const TSharedPtr<FJsonObject>& Row,const FFamilyStory
             P.FedUntil<0 || P.FedUntil>Time+120.*R.Minutes || P.Bonus<0 || P.Bonus>R.Refill*2 ||
             ((P.FedUntil>0)!=(P.Bonus>0)) || (P.TrailFood && !P.FedUntil) ||
             P.Sold<0 || P.LastSale.Len()>192 || ((P.Sold>0)==P.LastSale.IsEmpty()) ||
-            ((!P.Fruit.Goods.IsEmpty() || !P.Baking.IsEmpty()) && !Did(TEXT("pie_berries"))) ||
-            ((P.Pot.Num() || P.Meals.Goods.Num() || P.Sold || P.Tastes.Num()>1) && !Did(TEXT("bake_pie"))) ||
+            ((!P.Fruit.Goods.IsEmpty() || !P.Baking.IsEmpty()) && !Did(TEXT("pie_berries")) && !S.Finished) ||
+            (P.Sold && !Did(TEXT("bake_pie")) && !S.Finished) ||
+            ((P.Pot.Num() || P.Meals.Goods.Num() || P.Tastes.Num()>1) && !S.Finished && !Did(TEXT("bake_pie")) &&
+                (!Did(TEXT("taste_stew")) || !S.Find(TEXT("new_dishes")))) ||
             Did(TEXT("first_pot"))!=!P.FirstItem.IsEmpty() ||
             (!P.FirstItem.IsEmpty() && (P.Name.IsEmpty() || !R.Food.Contains(P.FirstItem))) ||
             (P.Ready && P.Baking.IsEmpty() && P.Pot.IsEmpty()) ||

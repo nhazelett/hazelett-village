@@ -3,6 +3,7 @@
 #include "CampScenery.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -62,7 +63,10 @@ void FLotScene::Refresh(ACampState& State)
     const auto Staff=Story.Posted();
     FString Key=Staff+FString::FromInt(Story.Town.Porch)+TEXT("/")+FString::FromInt(Story.Town.Crooked);
     for (const auto& Lot:Sites.Lots)
+    {
         Key+=FString::Printf(TEXT("/%s%d%d"),*Lot.Id,Lot.Stage,Lot.Quarters);
+        if (const auto* Look=Story.Look(Lot.Plot())) Key+=Look->Id;
+    }
     if (Story.Done(TEXT("town_plan"))) Key+=TEXT("/plan");
     if (Shown!=Key)
     {
@@ -75,8 +79,9 @@ void FLotScene::Refresh(ACampState& State)
         {
             if (!FVillagePlan::Get().Lots.Contains(Lot.Id) ||
                 (Lot.Id==TEXT("band_house") && Story.Day==2 && !Story.Done(TEXT("town_plan")))) continue;
-            const bool Sign=&Lot==Sites.Sign();
-            if (Lot.Stage || Lot.Plot().Repair || Sign) Build(State,Lot,Sign,Staff==Lot.Id);
+            const bool Sign=!Story.Campaign() && &Lot==Sites.Sign();
+            if (Lot.Stage || Lot.Plot().Repair || Sign || Staff==Lot.Id || Story.Look(Lot.Plot()))
+                Build(State,Lot,Sign,Staff==Lot.Id);
         }
     }
     // The shoulder camera can fall inside the cottage while aiming out
@@ -98,7 +103,7 @@ void FLotScene::Refresh(ACampState& State)
                 const auto From=Turn.UnrotateVector(Eye-Plot.Centre);
                 const auto To=Turn.UnrotateVector(Chest-Plot.Centre);
                 const FVector Margin(Plot.Depth*.5+19,Plot.Width*.5+19,0);
-                const FBox Bounds(-Margin,Margin+FVector(0,0,365));
+                const FBox Bounds(-Margin,Margin+FVector(0,0,450));
                 if (Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From))
                     Obscuring.Add(FName(*Lot.Id));
             }
@@ -122,22 +127,44 @@ void FLotScene::Refresh(ACampState& State)
 void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff)
 {
     auto Plot=Lot.Plot();
-    if (Lot.Id==TEXT("kitchen") && (Lot.Stage==3 || !State.Story.Done(TEXT("push_cart")))) return;
+    const bool Market=Lot.Id==TEXT("kitchen");
+    if (Market && !State.Story.Done(TEXT("push_cart"))) return;
     if (Lot.Id==TEXT("band_house")) Plot.Facing+=State.Story.Town.Porch*FVillagePlan::Get().Porch;
     const double Tilt=Lot.Id==TEXT("cottage")?State.Story.Town.Crooked*.001*FVillagePlan::Get().Lean:0.;
     const double D=Plot.Depth*.5,W=Plot.Width*.5;
+    // Batch the stationary timbers by paint. Each batch still belongs to
+    // one building, so the camera can hide just that building while aiming.
+    TMap<FString,UInstancedStaticMeshComponent*> Kits;
     auto Block=[&](double X,double Y,double Z,double A,double B,double C,const TCHAR* Hue,double Roll=0.)
     {
+        auto*& Part=Kits.FindOrAdd(FString(Hue));
+        if (!Part)
+        {
+            Part=NewObject<UInstancedStaticMeshComponent>(&State);
+            Part->SetCollisionProfileName(TEXT("NoCollision"));
+            Part->SetGenerateOverlapEvents(false);
+            Part->SetCanEverAffectNavigation(false);
+            CampScenery::GroundShape(*Part,Hue);
+            Part->ComponentTags.Add(FName(*Lot.Id));
+            Part->RegisterComponent();
+            Parts.Add(Part);
+        }
         const auto P=FRotator(0,0,Tilt).RotateVector({X,Y,Z});
-        auto* Part=CampScenery::Shape(State,TEXT("Cube"),Plot.Local(P.X,P.Y,P.Z),
-            FVector(A,B,C)*.01,Hue,FRotator(0,Plot.Facing,Roll+Tilt));
-        Part->ComponentTags.Add(FName(*Lot.Id));
-        Parts.Add(Part);
-        return Part;
+        Part->AddInstance(FTransform(FRotator(0,Plot.Facing,Roll+Tilt),Plot.Local(P.X,P.Y,P.Z),FVector(A,B,C)*.01));
     };
     const TCHAR *Oak=TEXT("815033"),*Birch=TEXT("dcaa6d"),*Slate=TEXT("526871"),*Eave=TEXT("703f2b");
     const bool Ruin=Plot.Repair>0;
     const TCHAR* Shingle=TEXT("426467");
+    const auto* Design=State.Story.Look(Plot);
+    if (Design)
+    {
+        Birch=*Design->Wall;
+        Shingle=*Design->Roof;
+        Eave=*Design->Trim;
+    }
+    const bool Loft=Design && Design->Shape==TEXT("loft");
+    const bool Double=Design && Design->Shape==TEXT("double");
+    const bool Crooked=Design && Design->Shape==TEXT("crooked");
     if (const auto* Vote=State.Story.Find(TEXT("pick_shingles")); Vote && Lot.Id==TEXT("cabin"))
     {
         int32 SlateVotes=0;
@@ -149,8 +176,7 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
         Block(D+20,-W*.33,55,10,10,110,Oak);
         Block(D+20,-W*.33,100,11,94,34,Birch);
     }
-    if (Lot.Stage || Ruin)
-        Block(0,0,9,2*D+10,2*W+10,18,Ruin?Slate:Oak);
+    if (Lot.Stage || Ruin) Block(0,0,9,2*D+10,2*W+10,18,Ruin?Slate:Oak);
     for (int32 Side:{-1,1})
     {
         const int32 N=Side<0?1:2;
@@ -167,6 +193,15 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
             Block(Side*D,0,49,3,W*2,3,Birch);
             continue;
         }
+        // Leave the stall open so the pie shelf and its makers remain visible.
+        if (Market)
+        {
+            Block(0,Side*W,240,D*2+24,17,16,Eave);
+            Block(Side*D,0,241,17,W*2+10,17,Eave);
+            Block(D,Side*W,75,20,20,29,Birch);
+            Block(-D,Side*W*.5,53,15,W,75,Oak);
+            continue;
+        }
         const bool Wall=Lot.Stage || Lot.Quarters>=N;
         const bool Front=Lot.Stage || Lot.Quarters>=N+2;
         Block(0,Side*W,30,2*D,14,24,Wall?Oak:Slate);
@@ -176,7 +211,20 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
             Block(0,Side*W,239,D*2+20,20,16,Eave);
             Block(0,Side*W,120,16,16,218,Oak);
             Block(-D,Side*W*.5,128,12,W,215,Birch);
-            Block(0,Side*W,Lot.Stage==1?79:129,D*2,12,Lot.Stage==1?81:213,TEXT("b87649"));
+            Block(0,Side*W,Lot.Stage==1?79:129,D*2,12,Lot.Stage==1?81:213,Birch);
+            if (Lot.Stage>=2)
+            {
+                for (int I:{-1,1})
+                {
+                    const double X=D*.5*I;
+                    Block(X,Side*(W+7),151,81,9,90,Eave);
+                    for (int Pane:{-1,1})
+                        Block(X+Pane*18,Side*(W+12),151,29,5,73,TEXT("e4a455"));
+                    Block(X,Side*(W+15),156,75,5,6,Oak);
+                    Block(X,Side*(W+13),105,98,27,9,Oak);
+                }
+                Block(0,Side*(W+7),41,2*D,11,9,Eave);
+            }
         }
         if (Front)
         {
@@ -187,29 +235,109 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
             if (Lot.Stage!=1)
             {
                 Block(D,Y,175,13,W-53,99,Birch);
-                Block(D+9,Y,156,8,74,75,Oak);
+                Block(D+9,Y,156,8,79,84,Eave);
                 for (int32 I:{-1,1})
-                    Block(D+14,Y+I*17,156,5,28,62,Lot.Stage==3?TEXT("ffbe5e"):Slate);
+                {
+                    Block(D+14,Y+I*17,156,5,28,67,Lot.Stage==3?TEXT("ffbe5e"):TEXT("ae916d"));
+                    Block(D+11,Y+I*48,156,8,15,81,Shingle);
+                    Block(D+17,Y+I*48,181,5,14,6,Oak);
+                }
+                Block(D+17,Y,161,7,72,6,Oak);
+                Block(D+15,Y,113,32,105,9,Eave);
+                Block(D+11,Y,199,17,91,8,Oak);
+                Block(D+10,Y,45,12,W-63,9,Eave);
+                if (Lot.Stage==3 && !Ruin)
+                {
+                    Block(D+27,Y,119,17,75,11,Oak);
+                    for (int I=-2;I<=2;++I)
+                    {
+                        const int Z=129+(I%2)*4;
+                        Block(D+26,Y+I*14,Z,13,13,14,TEXT("64794c"),I*14);
+                        Block(D+27,Y+I*14,Z+8,8,8,9,I%2?TEXT("ffdda3"):TEXT("bc5f50"),I*26);
+                    }
+                }
             }
         }
-        if (Lot.Stage>=2)
+    }
+    if (Lot.Stage>=2)
+    {
+        // Shape the roof to the chosen card and the actual width of the lot.
+        // The two gables meet in a valley. A loft has a raised knee wall.
+        const double Base=Market?287.:244.;
+        const double Lift=Loft?76.:0.;
+        const double Eaves=Base+Lift;
+        for (int Side:{-1,1})
         {
-            Block(0,Side*(W+32)*.5,295,2*D+81,(W+33)*1.105,20,Shingle,Side*25.);
-            Block(0,Side*(W+32),237,D*2+86,13,17,Eave);
-            for (int32 I=0;I<5;++I)
-                Block(Side*D,0,253+I*20,13,(W+10)*(2.-I*.4),22,Oak);
+            if (Eaves>244.)
+            {
+                const double Z=(Eaves+244.)*.5;
+                Block(Side*D,0,Z,16,W*2,Eaves-244.,Birch);
+                Block(0,Side*W,Z,D*2,16,Eaves-244.,Birch);
+                for (int J:{-1,1}) Block(Side*D,Side*W*J,Z,21,21,Eaves-238.,Eave);
+            }
+            Block(0,Side*W,Eaves,2*D+48,17,17,Eave);
+            Block(Side*(D+6),0,Eaves,18,2*W,14,Eave);
+            if (Market)
+                for (int I=-5;I<=5;++I)
+                    Block(Side*(D+13),I*W/5.5,237,14,2*W/11.,I%2?29:36,I%2?Shingle:Birch);
+        }
+        for (int I=0;I<(Double?2:1);++I)
+        {
+            const double Span=Double?W*.5:W;
+            const double Centre=Double?Span*(2*I-1):0.;
+            const double Peak=Centre+(Crooked?W*.28:0.);
+            const double Rise=Double?90.+24.*I:Loft?89.:W*.64;
+            const double Ridge=Eaves+Rise;
+            for (int Side:{-1,1})
+            {
+                const bool Outer=!Double || (I==0)==(Side<0);
+                const double Run=Span+Side*(Centre-Peak);
+                const double Angle=FMath::RadiansToDegrees(FMath::Atan2(Rise,Run));
+                const double Extra=Outer?29.:0.;
+                const double Pitch=Rise/Run;
+                const double Length=(Run+Extra)*FMath::Sqrt(1.+Pitch*Pitch);
+                const double Mid=Peak+Side*(Run+Extra)*.5,Z=Ridge-(Run+Extra)*Pitch*.5;
+                Block(0,Mid,Z+3,2*D+67,Length+3,17,Shingle,Side*Angle);
+                for (int End:{-1,1})
+                {
+                    Block(End*(D+34),Mid,Z,11,Length+10,23,Eave,Side*Angle);
+                    Block(End*(D+40),Mid,Z+2,4,Length+8,5,Birch,Side*Angle);
+                }
+                if (Outer) Block(0,Peak+Side*(Run+Extra),Eaves-Extra*Pitch,2*D+78,13,18,Eave);
+                for (int Band=1;Band<5;++Band)
+                {
+                    const double Offset=(Run+Extra)*Band/5.;
+                    Block(0,Peak+Side*Offset,Ridge+14-Offset*Pitch,2*D+64,5,9,Shingle,Side*Angle);
+                }
+                for (int Strip=0;Strip<10;++Strip)
+                {
+                    const double U=Strip*.1;
+                    Block(Side*D,FMath::Lerp(Centre,Peak,U),Eaves+(U+.05)*Rise,14,
+                        2*Span*(1.-U),Rise*.1+1,Birch);
+                }
+                Block(Side*(D+9),Peak,Eaves+Rise*.46,10,13,Rise*.93,Eave);
+            }
+            Block(0,Peak,Ridge+12,2*D+81,21,17,Eave);
+            const double Pane=Loft?Eaves-40:Eaves+Rise*.33;
+            Block(D+17,Peak,Pane,8,42,42,Eave,45);
+            Block(D+22,Peak,Pane,5,29,29,TEXT("ffcc78"),45);
+            for (int Angle:{0,90}) Block(D+26,Peak,Pane,4,5,40,Oak,Angle);
+        }
+        if (!Ruin && !Market)
+        {
+            Block(-D*.58,W*.52,Eaves+85,45,51,181,Slate);
+            Block(-D*.58,W*.52,Eaves+167,56,64,15,TEXT("40515a"));
         }
     }
-    if (Lot.Stage==3)
+    if (Lot.Stage==3 && !Market)
     {
-        Block(D,0,118,15,96,211,TEXT("34716f"));
+        Block(D,0,118,15,99,211,Eave);
+        for (int I=-2;I<=2;++I) Block(D+6,I*18,118,8,17,203,Shingle);
+        for (int I:{-1,1}) Block(D+11,-19,122+I*71,9,44,8,Eave);
+        Block(D+12,0,220,24,126,12,Eave);
         Block(D+13,31,114,12,10,10,TEXT("e9ac47"));
-        Block(D+24,0,10,61,126,19,Birch);
-        if (Lot.Id!=TEXT("forge")) // The smith already has a working chimney.
-        {
-            Block(-D*.58,W*.52,316,45,51,159,Slate);
-            Block(-D*.58,W*.52,389,56,64,15,TEXT("40515a"));
-        }
+        Block(D+24,0,10,61,126,19,Oak);
+        Block(D+50,0,5,42,151,10,Slate);
     }
     if (!Staff) return;
     Block(D+53,W*.74,38,54,84,76,Oak);
@@ -231,8 +359,10 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     for (int32 I=0;I<Model->GetMaterials().Num();++I) Body->SetMaterial(I,Mat);
     Body->SetWorldLocationAndRotation(Plot.Local(D+152,W*.74,0),FRotator(0,Plot.Facing+90,0));
     Body->RegisterComponent();
-    Handle=Block(0,0,0,82,5,5,Oak);
-    Head=Block(0,0,0,14,17,33,Slate);
+    Handle=CampScenery::Shape(State,TEXT("Cube"),Plot.Centre,{.82,.05,.05},Oak);
+    Head=CampScenery::Shape(State,TEXT("Cube"),Plot.Centre,{.14,.17,.33},Slate);
+    Parts.Add(Handle);
+    Parts.Add(Head);
     Handle->SetMobility(EComponentMobility::Movable);
     Head->SetMobility(EComponentMobility::Movable);
     CAMP_LOG(Display,TEXT("LOT builder at %s with %d joints"),*Lot.Id,Swing.Count());

@@ -20,11 +20,22 @@ def identifier(value):
 
 
 STAGES = ['staked','framed','roofed','finished']
+SPEAKERS = {'Bramble','Clem','Mayor Hale','Tobin','Wren','Hazel','Mags'}
+ROOFS = {'gable','double','loft','crooked'}
+
+
+def words(s):
+    return isinstance(s,str) and s.strip() and len(s)<=192
+
+
+def colour(s):
+    return isinstance(s,str) and re.fullmatch('[0-9a-fA-F]{6}',s)
 
 
 def village(plan):
     lots = {}
     require(plan['format']==1 and 0<=plan['door_clearance_cm']<=500, 'village format')
+    require(plan.get('tutorial_days')==11, 'finish day eleven to host or visit')
     require(0<plan['stockpile']['radius_cm']<=500 and len(plan['stockpile']['at_cm'])==3, 'stockpile')
     post = plan['post']
     require(0<post['solo_cm_s']<post['pair_cm_s'] and post['grip_cm']>0, 'post speeds')
@@ -60,6 +71,11 @@ def village(plan):
                 'entire building and door must fit in village '+key)
         if row['kind']=='ruin':
             require(row['repair_units']==4*row['bundle'], 'four repairs at '+key)
+        if key in ('band_house','cottage','forge','kitchen'):
+            looks=row.get('looks',[])
+            require(len({p['id'] for p in looks})==len({p['picture'] for p in looks})==len(looks)==3
+                    and all(identifier(p['id']) and words(p['label']) and p['picture'] in ROOFS
+                            and all(colour(p[c]) for c in ('wall','roof','trim')) for p in looks), 'three looks at '+key)
         lots[key] = row
     require(lots, 'no village lots')
     return lots
@@ -81,7 +97,7 @@ def validate(data, filename, keys, lots=None):
             staff += 1
             require(identifier(job['builder']) and staff<=1, 'builder assignment')
         if lots[key]['kind']=='ruin':
-            require(not posted[key] and 'overnight' not in job, 'ruins need deliveries')
+            require(not posted[key] and 'overnight' not in job, 'ruins start at the foundations')
     repairs = {}
     places = data['targets']
     for key, place in places.items():
@@ -100,11 +116,25 @@ def validate(data, filename, keys, lots=None):
             'mark the last mission once, at the end')
     kinds = set()
     each = False
-    for mission in missions:
+    practice=data.get('test_only')
+    for number,mission in enumerate(missions):
         mid = mission['id']
         require(identifier(mid) and mid not in keys, f'duplicate or invalid mission {mid}')
         keys.add(mid)
-        require(mission['name'] and mission['giver'] and mission['opens'] and mission['steps'], mid)
+        require(mission['name'] and words(mission.get('giver')) and mission['opens'] and mission['steps'], mid+' giver')
+        if not practice:
+            require(mission['giver'] in SPEAKERS,mid+' giver')
+            require(words(mission.get('why')),mid+' why')
+            brief=mission.get('brief',[])
+            require(2<=len(brief)<=4 and brief[0].get('speaker')==mission['giver'],mid+' brief')
+            for sentence in brief+mission.get('done',[]):
+                require(sentence.get('speaker') in SPEAKERS and words(sentence.get('line')),mid+' dialogue')
+            last=all(later.get('giver')!=mission['giver'] for later in missions[number+1:])
+            card=mission.get('job_card')
+            require(last==bool(card),mid+' job_card')
+            if last:
+                require(words(card.get('title')) and words(card.get('closing')) and
+                        2<=len(card.get('lines',[]))<=4 and all(map(words,card['lines'])),mid+' job_card')
         for step in mission['steps']:
             key, kind = step['id'],step['type']
             require(identifier(key) and key not in keys, f'duplicate or invalid step {key}')
@@ -113,6 +143,9 @@ def validate(data, filename, keys, lots=None):
             kinds.add(kind)
             require(step.get('target') in places, f'missing target for {key}')
             require(step['scope'] in ('each','shared') and step['text'], key)
+            if 'teach' in step:
+                require(isinstance(step['teach'],list) and 1<=len(step['teach'])<=2 and
+                        all(map(words,step['teach'])),key+' teaching')
             each |= step['scope']=='each'
             for field,minimum in (('amount',1), ('per_player',0)):
                 amount = step.get(field,minimum)
@@ -125,6 +158,7 @@ def validate(data, filename, keys, lots=None):
                         STAGES.index(step['stage'])==posted[lot]+1, 'stage order at '+key)
                 posted[lot]+=1
             if lot and kind=='deliver':
+                require(practice or not lots[lot].get('looks'), 'villagers build their own '+lot)
                 require(step['scope']=='shared' and step['material'] in ('wood','stone'), key)
                 if lots[lot]['kind']=='ruin':
                     require(not step.get('per_player') and step.get('amount',1)%lots[lot]['bundle']==0, key)
@@ -134,7 +168,17 @@ def validate(data, filename, keys, lots=None):
             if kind == 'study':
                 require(step['seconds']>0 and (not data.get('test_only') or step['quiet_cm_s']>0), key)
             if kind == 'choose':
-                require(2 <= len(set(step['options']))==len(step['options']) <= 4 and all(step['options']), key)
+                options=step['options']
+                if practice:
+                    require(2<=len(set(options))==len(options)<=4 and all(options),key)
+                else:
+                    require(step['scope']=='shared' and 2<=len({o['id'] for o in options})==len(options)<=4 and
+                            all(identifier(o['id']) and words(o['label']) for o in options),key+' options')
+                    if lot:
+                        require(options==[{k:v[k] for k in ('id','label','picture')} for v in lots[lot]['looks']],
+                                key+' building previews')
+                    else:
+                        require(all(colour(o.get('picture')) for o in options),key+' swatch')
             else:
                 require('options' not in step, key)
     for job in data.get('lots',[]):
@@ -144,6 +188,22 @@ def validate(data, filename, keys, lots=None):
         require(n==lots[lot]['repair_units'], 'incomplete repair '+lot)
     require(each, 'one personal step per day')
     return kinds
+
+
+def negative_lessons(data,lots):
+    for field in ('giver','why','brief','job_card','picture'):
+        bad=deepcopy(data)
+        if field=='picture':
+            del bad['missions'][1]['steps'][0]['options'][0][field]
+        else:
+            del bad['missions'][-1 if field=='job_card' else 0][field]
+        try:
+            validate(bad,'day-02.json',set(),lots)
+        except ValueError as exc:
+            require((field if field!='picture' else 'previews') in str(exc),str(exc))
+        else:
+            raise AssertionError('missing '+field)
+    print('PASS rejects absent giver, why, briefing, last card and picture')
 
 
 def negative(data):
@@ -311,15 +371,15 @@ def check_farm(folder, day):
 
 def validate_cooking(rules,day,plan,produce):
     steps=[s for m in day['missions'] for s in m['steps']]
-    require(day.get('draft') and rules.get('draft') and all(s.get('draft') for s in steps if 'line' in s),
+    require(rules.get('draft') and all(s.get('draft') for s in steps if 'line' in s and
+            s['id'] not in ('first_pot','new_dishes')),
             'mark new Mags lines as drafts')
-    require([s['id'] for s in steps]==['push_cart','stall_1','stall_2','stall_3','first_pot','taste_stew',
+    require([s['id'] for s in steps]==['push_cart','stall_3','first_pot','taste_stew','new_dishes',
                                       'pie_berries','bake_pie'],'cooking order')
-    require([(s['type'],s['scope']) for s in steps]==[('together','shared')]+[('deliver','shared')]*3+
-            [(kind,'each') for kind in ('use','do','do','make')], 'shared cart and stand, personal food')
-    require(all(s['material']=='wood' and s['amount']==10 for s in steps[1:4]) and
-            day['targets']['stall']['lot']=='kitchen' and
-            next(l for l in plan['lots'] if l['id']=='kitchen')['bundle']==10, 'three matching loads')
+    require([(s['type'],s['scope']) for s in steps]==[('together','shared'),('choose','shared'),('use','each'),
+            ('do','each'),('make','shared'),('do','each'),('make','each')], 'shared cart and stand, personal food')
+    require(steps[4]['amount']==2 and day['targets']['stall']['lot']=='kitchen' and
+            steps[4]['target']==steps[2]['target'], 'two real recipe discoveries at the pot')
     require(rules['format']==1 and 1<=rules['bake']<=6 and 1<=rules['simmer']<=6 and rules['minutes']==20 and
             0<rules['mysteryRefill']<rules['refill']<=1 and 5<=rules['saleSeconds']<=600 and
             8<=rules['shelfSize']<=16 and 1<=rules['regrow']<=600 and 1<=rules['rollSeconds']<=60,'cooking timers')
@@ -431,6 +491,8 @@ def check(folder=STORY):
             if data['day']==1:
                 camera_subjects(lots,data)
                 require(all(p['step'] in keys for p in plan['lamps']), 'missing road lantern')
+            if data['day']==2:
+                negative_lessons(data,lots)
             if data['day']==3:
                 check_forge(folder.parent,data)
             if data['day']==4:

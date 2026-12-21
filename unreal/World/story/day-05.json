@@ -7,34 +7,34 @@
   "night": "Something smells incredible on the east road.",
   "bed": "blanket",
   "targets": {
-    "blanket": {
-      "at_cm": [-340, 307, 0],
-      "radius_cm": 368
-    },
-    "field": {
-      "at_cm": [-6770, 2120, 0],
-      "radius_cm": 650
-    },
-    "crow": {
-      "at_cm": [-6130, 1230, 0],
-      "radius_cm": 222
-    },
-    "stump": {
-      "at_cm": [-296, -484, 0],
-      "radius_cm": 213
-    }
+    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "field": {"at_cm": [-6770, 2120, 0], "radius_cm": 650},
+    "crow": {"at_cm": [-6130, 1230, 0], "radius_cm": 222},
+    "stump": {"at_cm": [-296, -484, 0], "radius_cm": 213}
   },
-  "lots": [
-    {"id": "cottage", "stage": "framed"}
-  ],
+  "lots": [{"id": "cottage", "stage": "framed"}],
   "missions": [
     {
       "id": "break_ground",
       "name": "Break ground",
       "giver": "Hazel",
       "opens": "Garden beds",
+      "why": "Food you grow yourself means nobody goes hungry.",
+      "brief": [
+        {"speaker": "Hazel", "line": "BUTTONS. Not the bunting. We talked about this."},
+        {"speaker": "Hazel", "line": "This valley's tired. Grey ground, no birds. But it'll grow if someone tends it."},
+        {"speaker": "Hazel", "line": "Put a bed down on the field. I'll show you the rest.", "draft": true}
+      ],
+      "done": [{"speaker": "Hazel", "line": "Off, Buttons. I asked for a garden bed, not a goat bed."}],
       "steps": [
-        {"id": "set_bed", "type": "place", "target": "field", "scope": "each", "text": "Place a bed on the grey earth by Hazel.", "line": "Off, Buttons. I asked for a garden bed, not a goat bed.", "draft": true}
+        {
+          "id": "set_bed",
+          "type": "place",
+          "target": "field",
+          "scope": "each",
+          "text": "Place a bed on the grey earth by Hazel.",
+          "teach": ["Where the square turns green, tap F. No digging. I'm not a monster."]
+        }
       ]
     },
     {
@@ -42,9 +42,33 @@
       "name": "Bramble's mystery seeds",
       "giver": "Hazel",
       "opens": "The watering can",
+      "why": "Let's find out what Bramble's been carrying around for years.",
+      "brief": [
+        {"speaker": "Hazel", "line": "Bramble says you've got seeds with no label."},
+        {"speaker": "Hazel", "line": "Plant them, give them a splash, and we'll all find out together."}
+      ],
+      "done": [{"speaker": "Hazel", "line": "No label? Bramble, I have words for you."}],
       "steps": [
-        {"id": "sow_pouch", "type": "use", "target": "field", "scope": "each", "text": "Plant your seed from Bramble's pouch.", "line": "No label? Bramble, I have words for you.", "draft": true},
-        {"id": "first_splash", "type": "do", "target": "field", "scope": "each", "text": "Water the whole bed with one splash.", "line": "There you go, little one. Take your time.", "draft": true}
+        {
+          "id": "sow_pouch",
+          "type": "use",
+          "target": "field",
+          "scope": "each",
+          "text": "Plant your seed from Bramble's pouch.",
+          "teach": ["One seed per square."],
+          "line": "No label? Bramble, I have words for you.",
+          "draft": true
+        },
+        {
+          "id": "first_splash",
+          "type": "do",
+          "target": "field",
+          "scope": "each",
+          "text": "Water the whole bed with one splash.",
+          "teach": ["One splash covers the bed. Don't drown it."],
+          "line": "There you go, little one. Take your time.",
+          "draft": true
+        }
       ]
     },
     {
@@ -52,10 +76,42 @@
       "name": "Keep the crows honest",
       "giver": "Hazel",
       "opens": "Hazel's seed table",
+      "why": "Crows will take the lot if nobody's watching.",
+      "brief": [
+        {"speaker": "Hazel", "line": "Crows found us. They always do."},
+        {"speaker": "Hazel", "line": "We need a scarecrow. Give him something from your bag. Anything at all.", "draft": true}
+      ],
+      "done": [{"speaker": "Hazel", "line": "That was the last straw hat, Buttons."}],
       "steps": [
-        {"id": "raise_crow", "type": "make", "target": "crow", "scope": "shared", "text": "Build a scarecrow at the edge of the field.", "line": "Needs a little something. What have you got in there?", "draft": true},
-        {"id": "dress_crow", "type": "use", "target": "crow", "scope": "each", "text": "Hang something from your bag.", "line": "That was the last straw hat, Buttons.", "draft": true},
-        {"id": "mend_hat", "type": "make", "target": "crow", "scope": "shared", "text": "Make him another hat.", "line": "Nobody eat that one. That one goes on the table."}
+        {
+          "id": "raise_crow",
+          "type": "make",
+          "target": "crow",
+          "scope": "shared",
+          "text": "Build a scarecrow at the edge of the field.",
+          "teach": ["Put the frame up over there, where he can see the whole field."],
+          "draft": true,
+          "line": "Needs a little something. What have you got in there?"
+        },
+        {
+          "id": "dress_crow",
+          "type": "use",
+          "target": "crow",
+          "scope": "each",
+          "text": "Hang something from your bag.",
+          "teach": ["Give him something to wear. The crows know a bare stick when they see one."],
+          "draft": true,
+          "line": "That was the last straw hat, Buttons."
+        },
+        {
+          "id": "mend_hat",
+          "type": "make",
+          "target": "crow",
+          "scope": "shared",
+          "text": "Make him another hat.",
+          "teach": ["Straw, a few good knots and he'll have a new hat."],
+          "draft": true
+        }
       ]
     },
     {
@@ -63,11 +119,46 @@
       "name": "First harvest",
       "giver": "Hazel",
       "opens": "Farming and forage bushes",
-      "steps": [
-        {"id": "pull_roots", "type": "do", "target": "field", "scope": "each", "text": "Pull the vegetables. Find the Prize!"},
-        {"id": "show_harvest", "type": "use", "target": "stump", "scope": "each", "text": "Bring the harvest to the stump by the fire.", "line": "Look at you. First vegetable in the valley. On the best table, too.", "draft": true}
+      "last": true,
+      "why": "The first food grown in this valley in years.",
+      "brief": [
+        {"speaker": "Hazel", "line": "They're up. Already!"},
+        {
+          "speaker": "Hazel",
+          "line": "Pull them, and look for the big one. Then everything goes to the fire, where the village can see it."
+        }
       ],
-      "last": true
+      "done": [{"speaker": "Hazel", "line": "Nobody eat that one. That one goes on the table."}],
+      "job_card": {
+        "title": "Farming",
+        "draft": true,
+        "lines": [
+          "Plant beds at your homestead or on the field. Crops grow overnight, and some take a few days.",
+          "Building unlocks bigger beds. Farming improves your harvest and your chances of a Prize crop.",
+          "Farming heals tired grey land, and life comes back to it."
+        ],
+        "closing": "Plant something. Watch the valley wake up."
+      },
+      "steps": [
+        {
+          "id": "pull_roots",
+          "type": "do",
+          "target": "field",
+          "scope": "each",
+          "text": "Pull the vegetables. Find the Prize!",
+          "teach": ["Go back to your bed. Pull up what's ready and see whose crop takes the prize."],
+          "draft": true
+        },
+        {
+          "id": "show_harvest",
+          "type": "use",
+          "target": "stump",
+          "scope": "each",
+          "text": "Bring the harvest to the stump by the fire.",
+          "teach": ["Bring your crop to the stump at the fire. I want everybody to see it."],
+          "draft": true
+        }
+      ]
     }
   ]
 }

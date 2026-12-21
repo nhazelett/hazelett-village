@@ -17,6 +17,11 @@ def seed(g):
     steps=[]
     for m in PAGE['missions']:
         for s in m['steps']:
+            if s['id']=='repair_4':
+                # Old fully paid workshop, before the village began doing the work.
+                steps.extend(dict(step=f'repair_{i}',need=10,counts=[10],
+                                  roster=(1<<g.count)-1,closed=True,picks=[]) for i in range(1,5))
+                continue
             need=int(1000*s['seconds']) if 'seconds' in s else s.get('amount',1)
             shared=s['scope']=='shared'
             steps.append(dict(step=s['id'],need=need,counts=[need] if shared else [0]*8,

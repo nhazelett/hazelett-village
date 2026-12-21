@@ -405,8 +405,10 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
     bStoryShot=false;
     ShotCaption.Reset();
     Super::CalcCamera(DeltaSeconds,Out);
-    const auto* State=GetWorld()->GetGameState<ACampState>();
+    auto* State=GetWorld()->GetGameState<ACampState>();
     if (!PC || !State || bInWood || InOpening() || !IsLocallyControlled()) return;
+    if (LessonCamera(*State,DeltaSeconds,Out)) return;
+    if (WorkshopCamera(Out)) return;
     const auto& S=State->Story;
     const double Now=State->StageTime();
     auto Shot=[&](double Start,double Length,FVector Eye,FVector Target,float Lens)
@@ -453,7 +455,8 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
         {
             const auto At=FKitchenRules::Get().SupperTable.At();
             Shot(K.Evening,S.Page()->Fade,At+FVector(-348,143,202),At+FVector(0,32,153),57);
-            if (bStoryShot) ShotCaption=TEXT("Mags     ")+FStoryBook::Get().Task(TEXT("taste_stew"))->Line;
+            const auto& Lines=FStoryBook::Get().Task(TEXT("taste_stew"))->DoneLines;
+            if (bStoryShot && Lines.Num()) ShotCaption=TEXT("Mags     ")+Lines[0].Line;
             // Leave the pair of shots together. Moving during the first
             // one also declines the Mayor's close-up on this player's screen.
             else if (K.Evening>=0 && StoryCut<K.Evening)

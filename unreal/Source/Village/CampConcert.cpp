@@ -219,6 +219,8 @@ void FCampConcert::Begin(ACampState& Owner)
     }
     Seated[0].Read(TEXT("BenchClem"));
     Seated[1].Read(TEXT("BenchBramble"));
+    Standing.Read(TEXT("VillageWalk1"));
+    Lift.Read(TEXT("HelpCabin"));
     bReady=true;
 }
 
@@ -278,6 +280,9 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
     Elapsed+=Dt;
     const bool Solo=Scene<0 && Owner.Story.WaitingForWagon();
+    const bool Away=Solo && Owner.Story.Done(TEXT("first_load")) && !Owner.Story.Done(TEXT("lamp_a"));
+    if (Scene<0 && Owner.Story.Day==1)
+        Players[1].Locate(Owner.Story.Teacher(TEXT("Bramble")),Away?-142:194);
     Players[0].Body->SetVisibility(!Solo);
     const bool Building=Scene<0 && Owner.Story.Posted()==TEXT("kitchen");
     if (Scene<0) Players[1].Body->SetVisibility(!Building);
@@ -298,8 +303,12 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     else if (Players[1].Voice) Players[1].Voice->SetPitchMultiplier(1.f);
     const double Sample=Turn?CampRules::FirstPhrase+Since*1.17:Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
     const auto& Story=Owner.Story;
-    const bool Rest=Scene<0 && Story.Campaign() && Story.Phase!=FFamilyStory::Night &&
-        Story.Phase!=FFamilyStory::Sleep && Story.Phase!=FFamilyStory::Dusk && !Solo;
+    bool End=false;
+    const auto* PC=Owner.GetWorld()->GetFirstPlayerController();
+    const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
+    const bool Talk=Scene<0 && Local && (!Local->Chat.Brief.IsEmpty() || Story.Reading(Local->Slot,End));
+    const bool Rest=Talk || Away || (Scene<0 && Story.Campaign() && Story.Phase!=FFamilyStory::Night &&
+        Story.Phase!=FFamilyStory::Sleep && Story.Phase!=FFamilyStory::Dusk && !Solo);
     const bool Silent=Rest || Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));
     auto& Smith=Owner.StoryScene.Smithy;
     auto* Bass=Smith.Tobin.Voice;
@@ -308,6 +317,20 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     if (Silent)
     {
         if (Rest) for (int32 I=0;I<2;++I) Listen(I,Owner.StageTime());
+        if (Away && Standing.Count())
+        {
+            Standing.Apply(*Players[1].Body,FMath::Fmod(Owner.StageTime(),132./60));
+            if (const auto* Mark=Story.Current(); Mark && Mark->Key==TEXT("first_wall") && !Talk)
+            {
+                const auto& Lot=FVillagePlan::Get().Lots[TEXT("cabin")];
+                const double Up=double(Mark->Score(1))/Mark->Need;
+                const auto Rail=Lot.WallLift(Up).TransformPosition({11.5,-74,151});
+                const auto Feet=Rail+FRotator(0,Lot.Facing,0).RotateVector({46.2,0,-Rail.Z});
+                Players[1].Locate(Feet,Lot.Facing+180);
+                if (Lift.Length()>0.) Lift.Apply(*Players[1].Body,Up*Lift.Length());
+            }
+            FCampTake::Stow(*Players[1].Body);
+        }
         if (Started>=0)
             for (auto& Player:Players) if (Player.Voice) Player.Voice->Stop();
         Started=-1;

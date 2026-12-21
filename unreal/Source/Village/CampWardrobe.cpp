@@ -485,7 +485,7 @@ void ACampHUD::DrawWardrobe(const ACamper& Local)
     const int32 Current=PairNumber(Id);
     const bool Waiting=Local.PendingOutfit.IsValid() && FPlatformTime::Seconds()-Local.PendingSince>.12;
     const FLinearColor Paper(1,.89f,.68f), Gold(1,.64f,.24f);
-    const FLinearColor Dark(.012f,.024f,.027f,.93f);
+    const FLinearColor Dark(.034f,.015f,.009f,.93f);
     const auto Accent=FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Local.Slot-1]));
     auto* Font=GEngine->GetSmallFont();
     const auto Label=[this,Font](const FString& Text,float X,float Y,float Width,FLinearColor Ink,float Scale=1.f)

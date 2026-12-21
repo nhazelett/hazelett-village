@@ -1,5 +1,6 @@
 """Take the new lane at walking speed and test all three personal building tools."""
 import argparse
+from test_lessons import finish, talk
 import json
 import math
 import time
@@ -39,6 +40,8 @@ def check(count,render):
     try:
         g.start(['-StoryDay=2'])
         agree(g,'claim_home',day=2)
+        talk(g,'own_place')
+        if seat==1:go(g,seat,(-200,Y),38)
         def refuse():
             work(g,seat)
             g.do(seat,'place')  # bypass the local fence preview
@@ -109,6 +112,8 @@ def garden(count):
     try:
         g.start(['-StoryDay=5'])
         agree(g,'set_bed',day=5)
+        talk(g,'break_ground')
+        go(g,1,(X,Y) if seat!=1 else (-200,Y),48)
         for i in g.children:
             assert {k:v[0] for k,v in sample_lots(g,i)[3].items()}==dict(cabin=3,band_house=3,cottage=2,forge=3)
         for i in {seat,1}:
@@ -130,6 +135,12 @@ def garden(count):
         request(g,seat,PLACE,0,4)
         before=sync(g,lambda f:len(f.plots)==1)
         assert before.plots[1].owner==seat and before.plots[1].side==4
+        if count==1:
+            here=g.do(1,'walk .3 180')
+            time.sleep(.48)
+            stayed=g.do(1,'sample')
+            assert math.hypot(stayed.x-here.x,stayed.y-here.y)<4
+            finish(g,'break_ground')
         go(g,seat,(ENTRY-750,Y),134)
         request(g,seat,MOVE,1)
         assert sync(g).checksum==before.checksum

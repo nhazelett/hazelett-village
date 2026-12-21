@@ -16,10 +16,26 @@ struct FStoryPlace
     bool Near(const FVector& P) const { return FVector::Dist2D(P,Point)<=Radius; }
 };
 
+struct FSpokenLine
+{
+    FString Speaker, Line;
+};
+
+struct FLessonCard
+{
+    FString Title, Closing;
+    TArray<FString> Lines;
+    bool Exists() const { return !Title.IsEmpty(); }
+};
+
 struct FStoryTask
 {
     FString Key, Kind, Target, Text, Material, Line;
     FString Mission, Giver, Name, Opens;
+    FString Why, First;
+    TArray<FSpokenLine> Brief, DoneLines;
+    TArray<FString> Teach, OptionIds, Pictures;
+    FLessonCard Card;
     FStoryPlace Place;
     int32 Day=0, Number=0, Amount=1, PerPlayer=0;
     float Seconds=0, Quiet=0;
@@ -27,6 +43,7 @@ struct FStoryTask
     bool Haul() const { return Kind==TEXT("deliver") && !Place.Lot.IsEmpty(); }
     bool Each=false, Last=false, FirstStep=false, LastStep=false;
     TArray<FString> Options;
+    bool Illustrated() const { return !OptionIds.IsEmpty(); }
     int32 Required(int32 Seats) const;
 };
 
@@ -41,11 +58,20 @@ struct FStoryDay
     TArray<FStoryTask> Steps;
 };
 
+struct FLessonView
+{
+    const FStoryTask* Task=nullptr;
+    const FSpokenLine* Speech=nullptr;
+    int32 Index=0, Count=0;
+    bool Picking=false, Archive=false;
+};
+
 struct FStoryBook
 {
     static const FStoryBook& Get();
     bool Valid=false;
     FLotState PreviewForge() const;
+    void UseOldPages();
     TMap<int32,FStoryDay> Days;
     const FStoryTask* Task(const FString& Key) const;
 private:
@@ -65,6 +91,13 @@ struct FStoryMark
     UPROPERTY() bool Closed=false;
     UPROPERTY() TArray<int32> Counts;
     UPROPERTY() TArray<int32> Picks;
+    // First and last marks only. Zero is unstarted, 1..N is the line on
+    // screen. N+1 finishes a talk or opens a card. N+2 closes that card.
+    UPROPERTY() TArray<int32> Briefing;
+    UPROPERTY() TArray<int32> Ending;
+    UPROPERTY() TArray<int32> OldColours;
+    int32 Line(int32 Seat) const { return Briefing.IsValidIndex(Seat-1)?Briefing[Seat-1]:0; }
+    int32 End(int32 Seat) const { return Ending.IsValidIndex(Seat-1)?Ending[Seat-1]:0; }
     int32 Index(int32 Seat) const { return Counts.Num()==1 ? 0 : Seat-1; }
     int32 Score(int32 Seat) const;
     bool Owed(int32 Seat) const;
@@ -89,6 +122,18 @@ struct FFamilyStory
     UPROPERTY() FHunt Hunt;
     UPROPERTY() FFamilyFarm Farm;
     UPROPERTY() FVillageKitchen Kitchen;
+    // In-flight materials returned once when upgrading a pre-choice save.
+    int32 ReturnWood=0, ReturnStone=0;
+    bool HasLesson(const FStoryTask& Task,int32 Seat=0) const;
+    bool Working(const FStoryMark* Mark,int32 Seat) const;
+    bool ReadyForCompany() const;
+    const FStoryMark* Reading(int32 Seat,bool& Ending) const;
+    const FStoryMark* Offer(int32 Seat) const;
+    const FHouseLook* Look(const FPlot& Plot) const;
+    FVector Teacher(const FString& Name) const;
+    const FStoryTask* Revisit(const FVector& Here) const;
+    bool AtTeacher(const FString& Name,const FVector& P) const;
+    FLessonView Window(int32 Seat,int32 Archive=0) const;
     bool HasKitchen() const { return Day>=6 && Kitchen.Open() && HasFarm(); }
     bool HasFarm() const { return Day>=5 && Farm.Started() && HasHunt(); }
     bool HasHunt() const { return Day>=4 && Hunt.Players.Num()==8 && Campaign(); }
@@ -96,7 +141,9 @@ struct FFamilyStory
     {
         if (!Campaign()) return true;
         const auto* Stone=Find(TEXT("waystone"));
-        return Day>=4 && (!Stone ? Day>4 : Stone->Closed && !Stone->Owed(Seat));
+        const auto* Glade=FStoryBook::Get().Task(TEXT("clear_glade"));
+        return Day>=4 && (!Stone ? Day>4 : Stone->Closed && !Stone->Owed(Seat) &&
+            Glade && HasLesson(*Glade));
     }
     bool HasForge() const;
     FVector Soot() const;
@@ -113,6 +160,7 @@ struct FFamilyStory
     const TCHAR* PhaseName() const;
     TSharedPtr<FJsonObject> Snapshot() const;
     bool Restore(const TSharedPtr<FJsonObject>& Root);
+    bool UpgradeLessons();
 };
 
 struct FStoryScene

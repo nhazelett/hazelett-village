@@ -109,6 +109,11 @@ private:
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
+    TArray<FString> SavedPlayers;
+    bool CanVisit=false;
+    void ProfileChanged(const FText& Name);
+    FReply NextPlayer();
+    FReply StartSolo();
     void DrawOpening(double Seconds);
     void DrawKitchen(const ACampState& State,const class ACamper& Camper);
     void DrawFarm(const ACampState& State,const class ACamper& Camper);
@@ -118,6 +123,9 @@ private:
     void DrawTrades(const class ACamper& Camper);
     void DrawVillageMap(const ACampState& State,const class ACamper& Camper);
     void DrawStory(const ACampState& State,const class ACamper& Camper);
+    bool DrawLesson(const ACampState& State,const class ACamper& Camper);
+    void DrawQuest(const FString& Head,const FString& Title,const FString& Why,const FString& Info,
+        const FString& Hint,const FString& Toward,const FString& Teaching,float Ratio,float Top);
     void DrawFence(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
@@ -127,7 +135,7 @@ private:
     void ShowPanel(bool bTitle);
     void HidePanel();
     FReply StartCamp(bool bHost);
-    FReply OpenLocal(bool bHost,int32 Seat);
+    FReply OpenLocal(bool bHost,bool Solo);
     FReply ReturnHome();
     FReply Resume();
     FReply StoryControl(bool Replay);
@@ -153,6 +161,14 @@ public:
     virtual void OnJumped_Implementation() override;
     UFUNCTION(NetMulticast,Reliable) void Swing(FVector Target,bool Tree,float Scale,float Height,double Start);
     void AnimateTool(float Dt);
+    void LendHands(float Dt);
+    bool WorkshopCamera(FMinimalViewInfo& Out) const;
+    TSharedPtr<FCampTake> HelpPose;
+    FString HelpClip;
+    float HelpBlend=0;
+    double HelpFrame=0;
+    FTransform HelpStand=FTransform::Identity;
+    FVector HelpEye=FVector::ZeroVector, HelpFocus=FVector::ZeroVector;
     void ToolFrame(const FCampTake& Pose,FTransform Handle,float Weight);
     double StrokeAt=-100;
     float StrokeAlpha=0;
@@ -211,6 +227,21 @@ public:
     void PickThree() { StoryInput(3); }
     void PickFour() { StoryInput(4); }
     UFUNCTION(Server,Reliable) void ServerStory(const FString& Step,int32 Choice,bool Press);
+    UFUNCTION(Server,Reliable) void ServerLesson(const FString& Step,int32 Cursor,bool End,bool Skip);
+    bool LessonInput(bool Skip=false,int32 Pick=0);
+    int32 CardIndex=0, DesignIndex=0;
+    FStoryTask Chat;
+    FLessonView LessonWindow(const FFamilyStory& S) const;
+    UFUNCTION(Client,Reliable) void ClientTeacher(const FString& Speaker,const FString& Words);
+    FVector2D LessonCursor=FVector2D(-1,-1);
+    bool LessonKey(FKey Key,bool Repeat=false);
+    void LessonTick();
+    bool LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View);
+    bool InLesson=false;
+    float TalkBlend=0;
+    FVector TalkEye=FVector::ZeroVector, TalkTarget=FVector::ZeroVector;
+    FString LastSpeech,LastVoice;
+    double SaidAt=0;
     UFUNCTION(Server,Reliable) void ServerVisitTeacher();
     UFUNCTION(Server,Reliable) void ServerSavedNote();
     UFUNCTION(Server,Reliable) void ServerFence(const FCampFence& Request,bool Take);
@@ -421,6 +452,7 @@ public:
     void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
+    void LessonInput(ACamper& Player,const FString& Step,int32 Cursor,bool End,bool Skip);
     void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
     void RecordAction(ACamper* Pawn,const FString& Verb);
     void BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,
@@ -452,6 +484,7 @@ private:
     void StoryEvent(const FString& Verb,int32 Seat,const FString& Target,
         const FStoryTask* Step=nullptr,int32 Units=0,int32 Pick=0);
     void StoryBegin(const FStoryTask& Step);
+    void BuildForLesson(const FStoryTask& Step,int32 Score,int32 Need);
     void StoryAdvance(int32 Seat);
     void StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int32 Pick=0);
     void StorySeats();
@@ -492,7 +525,8 @@ private:
     TMap<AController*, int32> Slots;
     TSharedPtr<FJsonObject> Root;
     TSharedPtr<FJsonObject> Players;
-    FString Dir;
+    FString Dir,HomeName;
+    bool bHosting=false;
     FTimerHandle SaveTimer;
     void AutoSave();
     void Capture(AController* PC, int32 Slot);

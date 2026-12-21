@@ -7,35 +7,41 @@
   "night": "A bass at the fire. A feather in the mail.",
   "bed": "blanket",
   "targets": {
-    "blanket": {
-      "at_cm": [-340, 307, 0],
-      "radius_cm": 368
-    },
-    "forge": {
-      "lot": "forge",
-      "radius_cm": 284
-    },
-    "outcrop": {
-      "at_cm": [-805, -1365, 0],
-      "radius_cm": 413
-    }
+    "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
+    "forge": {"lot": "forge", "radius_cm": 284},
+    "outcrop": {"at_cm": [-805, -1365, 0], "radius_cm": 413}
   },
-  "lots": [
-    {"id": "forge", "stage": "staked"},
-    {"id": "band_house", "stage": "roofed"}
-  ],
+  "lots": [{"id": "forge", "stage": "staked"}, {"id": "band_house", "stage": "roofed"}],
   "missions": [
     {
       "id": "chimney",
       "name": "Four walls and a chimney",
       "giver": "Tobin",
       "opens": "The forge",
+      "why": "A village without a forge has no tools.",
+      "brief": [
+        {"speaker": "Tobin", "line": "That's my next stone, Soot. I need it. Don't you start purring."},
+        {"speaker": "Tobin", "line": "This was my forge. Went cold when my people left."},
+        {
+          "speaker": "Tobin",
+          "line": "Stone axes won't last you a week out here. Pick how the walls go back up. I'll lay them while you fetch iron."
+        }
+      ],
+      "done": [{"speaker": "Tobin", "line": "Walls. Chimney. Cat. Good enough."}],
       "steps": [
-        {"id": "soot", "type": "talk", "target": "forge", "scope": "shared", "text": "Meet the smith and his cat.", "line": "That's my next stone, Soot. I need it. Don't you start purring.", "draft": true},
-        {"id": "repair_1", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 stone to Tobin.", "material": "stone", "amount": 10},
-        {"id": "repair_2", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 wood to Tobin.", "material": "wood", "amount": 10},
-        {"id": "repair_3", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 stone to Tobin.", "material": "stone", "amount": 10},
-        {"id": "repair_4", "type": "deliver", "target": "forge", "scope": "shared", "text": "Bring 10 wood to Tobin.", "material": "wood", "amount": 10}
+        {"id": "soot", "type": "talk", "target": "forge", "scope": "shared", "text": "Meet the smith and his cat."},
+        {
+          "id": "repair_4",
+          "type": "choose",
+          "target": "forge",
+          "scope": "shared",
+          "text": "Pick a design for the village.",
+          "options": [
+            {"id": "slate", "label": "Slate and Stone", "picture": "gable"},
+            {"id": "copper", "label": "Copper Works", "picture": "double"},
+            {"id": "kiln", "label": "The Kiln", "picture": "loft"}
+          ]
+        }
       ]
     },
     {
@@ -43,8 +49,24 @@
       "name": "Something to hit",
       "giver": "Tobin",
       "opens": "Iron ore",
+      "why": "Iron makes tools that cut the big trees and break the hard rocks.",
+      "brief": [
+        {"speaker": "Tobin", "line": "A forge with nothing to hit is just a warm room."},
+        {"speaker": "Tobin", "line": "Striped rock up the hill. That's iron. Bring me ten, and you'll make your own tools out of it."}
+      ],
+      "done": [{"speaker": "Tobin", "line": "That'll do. Don't drop it on the cat."}],
       "steps": [
-        {"id": "outcrop_ore", "type": "gather", "target": "outcrop", "scope": "shared", "text": "Mine iron at the striped outcrop.", "material": "iron", "amount": 10, "line": "Rock with a secret. Not my department. Hang on to it."}
+        {
+          "id": "outcrop_ore",
+          "type": "gather",
+          "target": "outcrop",
+          "scope": "shared",
+          "text": "Mine iron at the striped outcrop.",
+          "material": "iron",
+          "amount": 10,
+          "teach": ["Hit the stripes, not the plain stone."],
+          "line": "Rock with a secret. Not my department. Hang on to it."
+        }
       ]
     },
     {
@@ -52,11 +74,44 @@
       "name": "Wake the fire",
       "giver": "Tobin",
       "opens": "Smithing and iron tools",
-      "steps": [
-        {"id": "bellows", "type": "together", "target": "forge", "scope": "shared", "text": "Pump the bellows. Lend a hand!", "seconds": 10},
-        {"id": "tool_heads", "type": "make", "target": "forge", "scope": "each", "text": "Make your axe head and pick head.", "amount": 2, "line": "It's ugly. It's yours. Go on."}
+      "last": true,
+      "why": "The forge needs air to get hot enough to shape iron.",
+      "brief": [
+        {"speaker": "Tobin", "line": "Cold forge. Needs air, lots of it. Take the bellows.", "draft": true},
+        {"speaker": "Tobin", "line": "Then you make your own axe head and pick head. Your name goes on them.", "draft": true}
       ],
-      "last": true
+      "done": [{"speaker": "Tobin", "line": "It's ugly. It's yours. Go on."}, {"speaker": "Tobin", "line": "I don't play."}],
+      "job_card": {
+        "title": "Mining and smithing",
+        "lines": [
+          "Iron, and later better ores, come from rocks you can break once your Mining is high enough.",
+          "At the forge you make tools, weapon parts and fittings. Each one carries your name and a quality.",
+          "Better tools open tougher trees and rocks. Rare finds come from any rock, so keep swinging."
+        ],
+        "closing": "Everything strong in this village started as a rock somebody hit."
+      },
+      "steps": [
+        {
+          "id": "bellows",
+          "type": "together",
+          "target": "forge",
+          "scope": "shared",
+          "text": "Hold F to work the bellows.",
+          "seconds": 10,
+          "teach": ["Hold F and lean into it. More hands, more heat."]
+        },
+        {
+          "id": "tool_heads",
+          "type": "make",
+          "target": "forge",
+          "scope": "each",
+          "text": "Make your axe head and pick head.",
+          "amount": 2,
+          "teach": ["Pick it, then hold F. Steady. It's not a race."],
+          "line": "Good. One more head, then try the other tool.",
+          "draft": true
+        }
+      ]
     }
   ]
 }

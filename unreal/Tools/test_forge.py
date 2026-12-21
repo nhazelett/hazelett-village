@@ -3,6 +3,7 @@ import argparse
 import json
 import time
 
+from test_lessons import talk, pick, finish, book as journal
 from test_lots import door, sample_lots
 from test_skills import harvest, ranks
 from test_story import Trail, agree, saved, until, work
@@ -64,43 +65,37 @@ def check(count,render):
             for seat in range(1,render+1):
                 check_pet_view(g,seat,1,seat==1)
             g.shot(1)
-        work(g)
-        until(g,focus='repair_1')
-        # A forged request cannot start a tool early. Ordinary rocks pay for the ruin.
+        talk(g,'chimney')
+        until(g,focus='repair_4')
         g.do(1,'claim tool_heads')
+        work(g,1,9)
+        until(g,focus='repair_4')
+        pick(g,1)
+        finish(g,'chimney')
+        # The design costs nothing, and the next mission waits for Tobin.
+        agree(g,'outcrop_ore',wood=0,stone=0)
+        talk(g,'iron')
         for key in ('stone-01','stone-02','stone-03','stone-06','stone-05'):
             go(g,guest,key,218)
             harvest(g,guest,key,'rock_mined')
-        assert until(g,focus='repair_1').stone>=20
-        for key in ('pine-015','pine-014','pine-013','pine-012','pine-011','pine-010'):
-            if until(g,focus='repair_1').wood>=20:
-                break
-            go(g,guest,key,216)
-            harvest(g,guest,key,'tree_felled')
-        assert until(g,focus='repair_1').wood>=20
-        if render:
-            check_pet_view(g,1,1,False)
-        print(f'PASS {count} peers, Soot accepts a nearby pet, campers gathered the repair bill')
-        for i in range(4):
-            carrier=guest if i%2 else 1
-            go(g,carrier,'pile',245)
-            work(g,carrier)
-            assert sample_lots(g,carrier)[2]==10
-            go(g,carrier,DOOR,238)
-            work(g,carrier)
-            until(g,focus=f'repair_{i+2}' if i<3 else 'outcrop_ore')
-            for seat in g.children:
-                lot=sample_lots(g,seat)[3]['forge']
-                assert lot[-1]==i+1 and lot[0]==(3 if i==3 else 0),lot
-            snap(g,-92)
-        assert lot[1:3]==(20,20)
-        print('PASS 20 stone and 20 wood in four distinct quarters, paid once')
+        before=until(g,focus='outcrop_ore',score=0)
+        assert before.stone>=20
+        if render:check_pet_view(g,1,1,False)
+        print(f'PASS {count} peers, Soot accepts a nearby pet, only striped rocks count for iron')
         ore=RULES['outcrop']
         for key in ore[:2]:
             go(g,guest,key,206)
             snap(g,-113,-25)
             harvest(g,guest,key,'rock_mined')
-        agree(g,'bellows')
+        mined=sum(e['details']['amount'] for e in g.events() if e['verb']=='rock_mined' and e['target'] in ore[:2])
+        assert mined>0
+        agree(g,'bellows',wood=0,stone=before.stone+mined)
+        for seat in g.children:
+            lot=sample_lots(g,seat)[3]['forge']
+            assert lot[-1]==4 and lot[:3]==(3,0,0),lot
+        finish(g,'iron')
+        talk(g,'wake_fire')
+        print('PASS four town-built quarters while mining, nobody paid stone or wood')
         iron,_,_,bags=forge(g)
         assert iron>=count*2 and bags[guest-1][0]>0
         for seat in g.children:
@@ -133,8 +128,8 @@ def check(count,render):
         print(f'PASS {count} peers restarted with the guest bag and {before[2]} ms of pick work, no premature debit')
         for turn in (0,1):
             for seat in g.children:
-                pick=1+(seat+1+turn)%2
-                work(g,seat,pick)
+                choice=1+(seat+1+turn)%2
+                work(g,seat,choice)
             press(g,g.children)
             snap(g,-92,-12)
             if turn==0:
@@ -145,7 +140,10 @@ def check(count,render):
                 work(g,guest,2 if guest==2 else 1)
                 assert forge(g,guest)[3][guest-1][1]==0
             else:
+                until(g,phase='dusk')
+                finish(g,'wake_fire',card=True)
                 agree(g,'-',day=3,phase='night')
+                journal(g,1)
                 press(g,g.children,False)
         last=forge(g)
         assert last[0]==iron-count*2
@@ -176,7 +174,7 @@ def check(count,render):
         for book in ranks(g).values():
             assert book[guest]['mining']['level']>1 and all(p['smithing']['xp']>0 for p in book.values())
         events=g.events()
-        for action,n in [('mission_done',3),('day_ended',1),('lot_delivery',4),('iron_mined',2),
+        for action,n in [('mission_done',3),('day_ended',1),('lot_delivery',0),('briefing_heard',3),('job_card_seen',1),('iron_mined',2),
                          ('soot_petted',1),('tool_forged',count*2),('hammer_paused',1)]:
             assert sum(e['v']==1 and e['verb']==action for e in events)==n,action
         assert all(e['details']['source']=='primary' for e in events if e['verb']=='world_loaded')

@@ -41,7 +41,7 @@ struct FVillageScene
     FCampTake Hammer, Rest, Seated, Stage, Tally;
     float LastYaw=0;
     TArray<TWeakObjectPtr<class USceneComponent>> Parts;
-    TWeakObjectPtr<class UStaticMeshComponent> Beam, Wall, Handle, Head, Cart;
+    TWeakObjectPtr<class UStaticMeshComponent> Wall, Rail, Handle, Head, Cart;
     bool Tried=false;
     FVector LastAt=FVector::ZeroVector;
     void Show(ACampState& State);

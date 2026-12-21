@@ -33,9 +33,9 @@ void FForgeScene::Show(ACampState& State)
         const TCHAR* Slate=TEXT("363949");
         const TCHAR* Copper=TEXT("cf6437");
         const TCHAR* Oak=TEXT("784630");
-        Block(-106,-79,183,{83,74,354},Slate);
-        Block(-106,-79,354,{99,91,20},Copper);
-        Block(-106,-79,373,{79,75,22},Slate);
+        Block(-106,-79,214,{83,74,416},Slate);
+        Block(-106,-79,416,{99,91,20},Copper);
+        Block(-106,-79,435,{79,75,22},Slate);
         // Coal bed with the bellows on one side and anvil on the other.
         Block(244,164,36,{63,92,72},Slate);
         for (int S:{-1,1}) Block(244,164+44*S,81,{64,10,19},Copper);
@@ -43,6 +43,7 @@ void FForgeScene::Show(ACampState& State)
         Block(265,78,47,{53,58,10},Oak);
         Block(264,77,59,{45,43,24},TEXT("a74925"));
         Arm=Mobile(Block(267,75,72,{55,69,9},Oak));
+        Grip=Mobile(Block(286,35,87,{9,136,9},TEXT("572f1b")));
         if (Model(TEXT("Ashgrove")))
             Piece(State,TEXT("Ashgrove"),FTransform(FRotator(0,Plot.Facing,0),Plot.Local(278,-93,0)));
         else
@@ -61,9 +62,16 @@ void FForgeScene::Show(ACampState& State)
         Heat->SetAttenuationRadius(477);
         Heat->SetCastShadows(false);
         Heat->RegisterComponent();
+        if (auto* Vapor=Shader(TEXT("M_HearthWisp")))
+            for (int32 I=0;I<11;++I)
+            {
+                auto* Wisp=Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,FVector(.4),TEXT("b39d8d"),FRotator::ZeroRotator,false));
+                Wisp->SetCastShadow(false);
+                Wisp->CreateDynamicMaterialInstance(0,Vapor);
+                Smoke.Add(Wisp);
+            }
         for (int32 I=0;I<6;++I)
         {
-            Smoke.Add(Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,FVector(.4),TEXT("b39d8d"),FRotator::ZeroRotator,false)));
             Sparks.Add(Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,{.04,.04,.095},TEXT("ffcf60"),FRotator::ZeroRotator,false)));
         }
         Stone=Mobile(Block(0,0,0,{57,61,40},TEXT("777986")));
@@ -78,6 +86,7 @@ void FForgeScene::Show(ACampState& State)
         if (Tobin.Body)
         {
             Tobin.Body->SetWorldScale3D(FVector(.83));
+            Bellows.Read(TEXT("HelpBellows"));
             if (Trio.Read(TEXT("VillageTrio")))
                 Bass=Mobile(Piece(State,TEXT("VillageUpright"),FTransform::Identity));
         }
@@ -128,16 +137,27 @@ void FForgeScene::Show(ACampState& State)
     const double Hot=Pump?double(Pump->Score(1))/Pump->Need:0.;
     const bool Pumping=Pump && !Pump->Closed && Story.Hands;
     const double Push=Pumping?.5+.5*FMath::Cos(T*7):0;
-    Arm->SetWorldLocationAndRotation(Plot.Local(267,75,76-15*Push),FRotator(0,Plot.Facing,8-15*Push));
+    const FTransform Lever(FRotator(0,Plot.Facing,8-15*Push),Plot.Local(267,75,76-15*Push));
+    Arm->SetWorldLocationAndRotation(Lever.GetLocation(),Lever.GetRotation());
+    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,-40,11}),Lever.GetRotation());
     const auto Glow=FLinearColor(1,.065+.87*Hot,.012+.75*Hot);
     Heat->SetLightColor(Glow);
     Heat->SetIntensity((210.+Hot*1130.)*(1.+.07*FMath::Sin(T*14.)));
     if (auto* Mat=Cast<UMaterialInstanceDynamic>(Coal->GetMaterial(0))) Mat->SetVectorParameterValue(TEXT("Color"),Glow);
     for (int32 I=0;I<Smoke.Num();++I)
     {
-        const auto U=FMath::Frac(T*.23+I/double(Smoke.Num()));
-        Smoke[I]->SetWorldLocation(Plot.Local(-106+U*U*113,-79+17*FMath::Sin(T+I),397+U*169));
-        Smoke[I]->SetWorldScale3D(FVector((.26+.48*U)*FMath::Min(1.,(1.-U)*6)));
+        const auto U=FMath::Frac(T*.21+I/double(Smoke.Num()));
+        const auto Drift=U*FMath::Sin(T*1.7-6.*U);
+        Smoke[I]->SetWorldLocation(Plot.Local(-106+U*U*145+22*Drift,-79+25*Drift,444+U*208));
+        Smoke[I]->SetWorldScale3D(FVector(.47+1.09*U,.46+U,.71+.74*U));
+        if (auto* Mat=Cast<UMaterialInstanceDynamic>(Smoke[I]->GetMaterial(0)))
+        {
+            Mat->SetScalarParameterValue(TEXT("Density"),Hot*.27*FMath::SmoothStep(0.,.07,U)*(1.-U));
+            Mat->SetVectorParameterValue(TEXT("Tint"),Night?FLinearColor(.11f,.11f,.13f):FLinearColor(.41f,.35f,.30f));
+        }
+    }
+    for (int32 I=0;I<Sparks.Num();++I)
+    {
         const auto V=FMath::Frac(T*1.1+I*.17);
         Sparks[I]->SetWorldLocation(Plot.Local(244+15*FMath::Cos(I+V*4),164+24*FMath::Sin(I+V*6),87+(60+64*Hot)*V));
     }
@@ -172,6 +192,12 @@ void FForgeScene::Show(ACampState& State)
     {
         Playing=false;
         const auto P=Plot.Local(Rules.Smith.X,Rules.Smith.Y,Rules.Smith.Z);
+        if (Pump && !Pump->Closed && Story.Working(Pump,1) && Bellows.Length()>0.)
+        {
+            Tobin.Locate(Plot.Local(286+48.4*.83,75,0),Plot.Facing+180);
+            Bellows.Apply(*Tobin.Body,Push*Bellows.Length());
+            return;
+        }
         if (Story.Day==4 && !Story.Done(TEXT("take_sword"))) Tobin.Locate(Rules.Stage,Rules.Facing);
         else Tobin.Locate(P,Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0));
         Tobin.Take.Apply(*Tobin.Body,FMath::Fmod(T,132./60));

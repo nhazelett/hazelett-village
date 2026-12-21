@@ -102,7 +102,6 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
     const int32 Bit=CampRules::Roster::Bit(Camper.Slot);
     const bool Rest=Story.Phase==FFamilyStory::Night;
-    const bool Last=Step && Step->Last;
     const auto* Goal=Step ? &Step->Place : Rest ? &Page->Bed : nullptr;
     FStoryPlace Pile;
     int32 Load=Story.Sites.Load(Camper.Slot);
@@ -122,14 +121,10 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const auto& Town=Story.Town;
     const auto& Plan=FVillagePlan::Get();
     if (Step && Step->Key==TEXT("claim_home")) Goal=nullptr;
-    if (Step && Step->Key==TEXT("band_post") && !Town.Carrying(Camper.Slot))
+    if (Step && Step->Key==TEXT("seed_pouch"))
     {
-        Pile.Point=Plan.Pile;
-        Pile.Radius=Plan.Reach;
-        const int32 Holder=Town.Front?Town.Front:Town.Back;
-        if (Holder)
-            for (TActorIterator<ACamper> It(GetWorld());It;++It)
-                if (It->Slot==Holder) { Pile.Point=It->GetActorLocation(); Pile.Radius=Plan.Grip; }
+        Pile.Point=Story.Teacher(Step->Giver);
+        Pile.Radius=295;
         Goal=&Pile;
     }
     const FVector P=Camper.GetActorLocation();
@@ -138,20 +133,9 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const bool Making=Step && Step==Forge && Mark->Owed(Camper.Slot);
     const bool EmptyIron=Making && State.Field.Iron<(Bag.Recipe()?Bag.Recipe()->Iron:1);
     const bool Ore=EmptyIron || (Step && Step->Material==TEXT("iron"));
-    // On the forest side of the lane show the whole bill. Turning the
-    // flag around after the first pine would send campers on seven walks.
-    const bool Kitchen=Step && Step->Haul() && Step->Place.Lot==TEXT("kitchen");
-    int32 Needed=0;
-    if (Kitchen)
-    {
-        for (const auto& Task:Page->Steps)
-            if (Task.Place.Lot==Step->Place.Lot && Task.Material==Step->Material) Needed+=Task.Amount;
-        if (const auto* Stand=Story.Sites.Find(Step->Place.Lot)) Needed-=Stand->Wood;
-    }
-    const bool More=Kitchen && P.X>Plan.Entrance() && State.Field.Wood+Story.Sites.InTransit()<Needed;
-    const bool Supply=Step && Step->Haul() && !Load && (More || (!Story.Sites.InTransit() &&
+    const bool Supply=Step && Step->Haul() && !Load && !Story.Sites.InTransit() &&
         (Step->Material==TEXT("wood")?State.Field.Wood:State.Field.Stone)<
-        (Plan.Lots[Step->Place.Lot].Repair?Plan.Lots[Step->Place.Lot].Bundle:1)));
+        (Plan.Lots[Step->Place.Lot].Repair?Plan.Lots[Step->Place.Lot].Bundle:1);
     if (Step && (Step->Kind==TEXT("gather") || Supply || EmptyIron))
     {
         double Best=DBL_MAX;
@@ -181,12 +165,18 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         if (HereInWood) Goal=&FStoryBook::Get().Task(TEXT("leave_glade"))->Place;
         if (Archer.Contest || Archer.Drawn) Goal=nullptr;
     }
+    if (Step && !Story.HasLesson(*Step))
+    {
+        Pile.Point=Story.Teacher(Step->Giver);
+        Pile.Radius=295;
+        Goal=&Pile;
+    }
     const bool Near=Goal && Goal->Near(P);
     const bool Waiting=Step && !Mark->Owed(Camper.Slot);
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float Scale=FMath::Clamp(FMath::Min(W/1050.f,H/665.f),.7f,1.24f);
-    const float Y=Camper.bInWood?122.f:106.f;
-    const FLinearColor Paper(.012f,.037f,.041f,.94f),Gold(1,.69f,.28f),Cream(1,.94f,.8f),Mint(.48f,.9f,.7f);
+    const float Y=Camper.bInWood?122.f:Page->Practice?106.f:61.f;
+    const FLinearColor Paper(.045f,.018f,.009f,.96f),Gold(1,.69f,.28f),Cream(1,.94f,.8f),Mint(.63f,.91f,.69f);
     auto Text=[&](const FString& Line,float X,float Down,float Size,FLinearColor Tint,float Span)
     {
         float TW,TH;
@@ -209,13 +199,16 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             int32 Left=Mark->Remaining(Story.Present);
             Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue");
         }
-        else if (Step->Day==6 && Step->Each && Story.HasKitchen())
+        else if (Step->Day==6 && (Step->Each || Step->Key==TEXT("new_dishes")) && Story.HasKitchen())
         {
             const auto Use=Camper.CookUse(Story);
             Hint=Near && !Use.Hint.IsEmpty()?Use.Hint:
                 Step->Key==TEXT("first_pot")?TEXT("T   Choose    F   Add to the pot"):
                 Step->Key==TEXT("taste_stew")?TEXT("F   Taste your stew"):
+                Step->Key==TEXT("new_dishes")?TEXT("T   Choose     F   Add     1   Simmer"):
                 Step->Key==TEXT("pie_berries")?TEXT("F   Pick from any of the bushes"):TEXT("F   Bake at the oven");
+            if (Step->Key==TEXT("new_dishes"))
+                Info=FString::Printf(TEXT("New dishes     %d / 2     P    Recipes"),Mark->Score(1));
         }
         else if (Step->Day==5 && Story.HasFarm())
         {
@@ -265,25 +258,13 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Step in from the treeline."):
                 Reason?Reason:TEXT("F    Plant here and get a mailbox");
         }
-        else if (Step->Key==TEXT("band_post"))
-        {
-            const bool Pair=Town.Front && Town.Back;
-            if (Town.Carrying(Camper.Slot))
-            {
-                Info=Pair?TEXT("Walk together. First end down wins."):TEXT("Take the post to the Band House.");
-                Hint=Near?(Pair?TEXT("F    Lower your end"):TEXT("1    Fire end      2    Road end")):
-                    (Town.Front==Camper.Slot?TEXT("Fire end     /     F   Let go"):TEXT("Road end    /    F   Let go"));
-            }
-            else Hint=Pair?TEXT("Both ends are taken"):Town.Front || Town.Back?
-                TEXT("F    Lend a hand at the other end"):TEXT("F    Lift one end");
-        }
         else if (!Step->Options.IsEmpty())
         {
             for (int32 I=0;I<Step->Options.Num();++I)
                 Hint+=FString::Printf(TEXT("%d  %s    "),I+1,*Step->Options[I]);
         }
         else if (Step->Kind==TEXT("together"))
-            Hint=FString::Printf(TEXT("Hold F    /    %d helping     %d%%"),FPlatformMath::CountBits64(uint64(Story.Hands)),int32(100*Ratio));
+            Hint=FString::Printf(TEXT("Hold F       %d%%"),int32(100*Ratio));
         else
         {
             if (Step->Haul())
@@ -297,11 +278,6 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                 }
                 else if (Mark->Score(1)+Story.Sites.InTransit(Story.Present)>=Mark->Need)
                     Hint=TEXT("Supplies on the way");
-                else if (Kitchen && Supply)
-                {
-                    Info=TEXT("Wood for all of Mags' stand");
-                    Hint=FString::Printf(TEXT("E    Chop     %d / %d wood"),Stock+Story.Sites.InTransit(),Needed);
-                }
                 else if (Stock+Story.Sites.InTransit(~Story.Present)<(Plot.Repair?Plot.Bundle:1))
                 {
                     Info=TEXT("Gather ")+Step->Material+TEXT(" for ")+Plot.Name;
@@ -319,8 +295,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             else if (Step->Kind==TEXT("gather")) Hint=Ore && !Goal?TEXT("Iron is growing back"):TEXT("E    Gather");
             else if (Step->Kind==TEXT("do")) Hint=TEXT("F    Work");
             else Hint=TEXT("F    ")+Step->Kind.Left(1).ToUpper()+Step->Kind.Mid(1);
-            if (Step->Each) Hint+=TEXT("    /    Each of you");
-            if (Mark->Need>1 && !(Kitchen && Supply)) Hint+=FString::Printf(TEXT("    %d / %d"),Mark->Score(Camper.Slot),Mark->Need);
+            if (Mark->Need>1) Hint+=FString::Printf(TEXT("    %d / %d"),Mark->Score(Camper.Slot),Mark->Need);
         }
     }
     else if (Rest || Story.Phase==FFamilyStory::Dusk)
@@ -344,20 +319,23 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         {
             const int32 Count=FPlatformMath::CountBits64(uint64(Story.Present));
             const int32 Ready=FPlatformMath::CountBits64(uint64(Story.Present&Story.Beds));
-            Hint=FString::Printf(TEXT("F    %s    /    %d of %d resting"),(Story.Beds&Bit)?TEXT("Get up"):TEXT("Sleep"),Ready,Count);
+            Hint=Count==1?FString(TEXT("F    Sleep at the blanket")):
+                FString::Printf(TEXT("F    %s    /    %d of %d resting"),(Story.Beds&Bit)?TEXT("Get up"):TEXT("Sleep"),Ready,Count);
             Ratio=Ready/float(FMath::Max(1,Count));
         }
     }
     else if (Story.Finished)
     {
         Title=TEXT("Good morning");
-        Info=Page->Practice?TEXT("Practice complete"):TEXT("You're free to explore");
+        Info=Story.ReadyForCompany()?TEXT("Host or join a village from the main menu."):
+            Page->Practice?TEXT("Practice complete"):FString::Printf(
+                TEXT("You're free to explore. Play together opens after Day %d."),Plan.TutorialDays);
         Ratio=1;
     }
     else if (Story.Phase==FFamilyStory::Sleep)
     {
         Title=TEXT("Good night");
-        Info=TEXT("Everyone is tucked in");
+        Info=TEXT("Rest until the morning.");
         DrawRect(FLinearColor(.01f,.015f,.02f,.82f),0,0,W,H);
     }
     if (HereInWood && !Back) { Info=TEXT("Your next stop is back in the village."); Hint=TEXT("E    Return at the lamp"); }
@@ -371,31 +349,26 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         Hint=FString::Printf(TEXT("Bronze %d    Silver %d    Gold %d"),Trial.Bronze,Trial.Silver,Trial.Gold);
         Ratio=Archer.Rounds/float(Trial.Rounds);
     }
-    DrawRect(Paper,16,Y,312*Scale,105*Scale);
-    DrawRect(Gold,16,Y,3*Scale,105*Scale);
-    Text(Head,14,8,.96f,Gold,252);
-    Text(Title,14,28,1.22f,Cream,282);
-    const int32 Break=Story.Day==6 && Rest && !Step && Info.Len()>48?
-        Info.Find(TEXT(" "),ESearchCase::CaseSensitive,ESearchDir::FromStart,Info.Len()/2-4):INDEX_NONE;
-    if (Break>=0)
+    const bool Offered=Step && !Story.HasLesson(*Step);
+    if (Offered)
     {
-        Text(Info.Left(Break),14,48,.98f,Cream,282);
-        Text(Info.Mid(Break+1),14,63,.98f,Cream,282);
+        if (Step->Key==TEXT("stall_3") && Story.Kitchen.Time-Story.Kitchen.Rolled<FKitchenRules::Get().RollSeconds)
+            Info=TEXT("Follow Mags and the cart to the village.");
+        else Info=TEXT("Talk to ")+Step->Giver+TEXT(".");
+        Hint=Story.AtTeacher(Step->Giver,P)?TEXT("F    Listen"):TEXT("Follow the gold pennant");
+        Ratio=0;
     }
-    else Text(Info,14,52,1.05f,Cream,282);
-    Text(Hint,14,Break>=0?81:77,1.f,Mint,232);
-    if (Last && !Archer.Contest)
+    FString Toward;
+    if (Goal && !Waiting)
     {
-        // Draw a crescent without relying on a particular font.
-        for (int32 I=-8;I<=8;++I)
-        {
-            const float A=FMath::Sqrt(float(64-I*I));
-            const float B=FMath::Sqrt(FMath::Max(0.f,float(49-(I+3)*(I+3))));
-            const float Edge=B>0?FMath::Min(A,4-B):A;
-            DrawRect(Gold,16+(290-A)*Scale,Y+(16+I)*Scale,(Edge+A)*Scale,Scale+1);
-        }
+        const FVector Delta=Goal->Point-P;
+        const float Turn=FRotator::NormalizeAxis(Delta.Rotation().Yaw-PlayerOwner->GetControlRotation().Yaw);
+        const TCHAR* Way=FMath::Abs(Turn)<26?TEXT(""):Turn>0?TEXT(" >"):TEXT(" <");
+        Toward=Near?TEXT("Here"):FString::Printf(TEXT("%.0f m%s"),Delta.Size2D()*.01,Way);
     }
-    DrawRect(Mint,16,Y+103*Scale,312*Scale*Ratio,2*Scale);
+    const bool Show=Step && !Offered && !Archer.Contest && (!HereInWood || Back);
+    const FString Teach=Show && !Step->Teach.IsEmpty()?FString::Join(Step->Teach,TEXT(" ")):FString();
+    DrawQuest(Head,Title,Show?Step->Why:FString(),Info,Hint,Toward,Teach,Ratio,Y);
     if (Story.HasForge() && Forge && Forge->Place.Near(P) && (Making || Story.Done(*Forge->Key)) &&
         Bag.Tools.Num()<FForgeRules::Get().Recipes.Num())
     {
@@ -413,18 +386,6 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             const auto Label=FString::Printf(TEXT("%d    %s     /     "),I,*Recipe.Name);
             const auto Cost=FString::Printf(TEXT("%d iron    %.1f s"),Recipe.Iron,Recipe.Millis*.001);
             Text(Label+(Tool?Tool->Quality:Cost),Left+14,Top+I*23,1.08f,Tool?Mint:I==Bag.Choice?Gold:Cream,282);
-        }
-    }
-    if (const auto* Sign=Story.Sites.Sign(); Sign && (Sign->Id!=TEXT("kitchen") || Story.Done(TEXT("push_cart"))) && (Sign->Id!=TEXT("band_house") || Story.Done(TEXT("town_plan"))))
-    {
-        const auto& Plot=Sign->Plot();
-        FVector2D Screen;
-        const auto At=Plot.Local(Plot.Depth*.5+20,-Plot.Width*.33,100);
-        if (!Camper.bInWood && FVector::Dist2D(P,At)<1600 &&
-            PlayerOwner->ProjectWorldLocationToScreen(At,Screen) && (Screen.Y>Y+125*Scale || Screen.X>400*Scale))
-        {
-            DrawRect(Paper,Screen.X-57*Scale,Screen.Y-10*Scale,114*Scale,22*Scale);
-            DrawText(TEXT("Coming soon"),Gold,Screen.X-44*Scale,Screen.Y-8*Scale,GEngine->GetSmallFont(),Scale);
         }
     }
     if (!Camper.bInWood)
@@ -451,12 +412,8 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     }
     if (Goal && !Waiting)
     {
-        const FVector Delta=Goal->Point-P;
-        const float Turn=FRotator::NormalizeAxis(Delta.Rotation().Yaw-PlayerOwner->GetControlRotation().Yaw);
-        const TCHAR* Way=FMath::Abs(Turn)<26?TEXT(""):Turn>0?TEXT(" >"):TEXT(" <");
-        Text(Near?TEXT("Here"):FString::Printf(TEXT("%.0f m%s"),Delta.Size2D()*.01,Way),251,77,1.f,Gold,49);
         FVector2D Screen;
-        const double Height=Goal==&Pile ? 108. : !Goal->Lot.IsEmpty() ? 197. : 162.;
+        const double Height=Offered?237.:Goal==&Pile ? 108. : !Goal->Lot.IsEmpty() ? 197. : 162.;
         if (PlayerOwner->ProjectWorldLocationToScreen(Goal->Point+FVector(0,0,Height),Screen) &&
             Screen.X>0 && Screen.X<W && Screen.Y>0 && Screen.Y<H)
         {

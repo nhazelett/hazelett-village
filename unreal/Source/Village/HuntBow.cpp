@@ -4,6 +4,7 @@
 
 bool ACamper::HasBowOut() const
 {
+    if (HelpBlend>0) return false;
     const auto* S=GetWorld()?GetWorld()->GetGameState<ACampState>():nullptr;
     return S && S->Story.HasHunt() && S->Story.Hunt.For(Slot).Drawn;
 }

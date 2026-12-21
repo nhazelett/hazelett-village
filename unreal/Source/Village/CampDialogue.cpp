@@ -163,6 +163,13 @@ void PoseMouth(FCampPerformer& Player,CampSpeech::Shape Cue,float Smile)
 }
 }
 
+void FCampPerformer::Say(const FString& Words,double Seconds)
+{
+    const double Length=FMath::Max(1.2,Words.Len()*.057);
+    PoseMouth(*this,Words.IsEmpty() || Seconds>=Length?CampSpeech::Shape{}:
+        CampSpeech::At(*Words,FMath::Clamp(Seconds/Length,0.,1.)),Words.IsEmpty()?0.f:.17f);
+}
+
 float FCampChapter::Dialogue(ACampState& State,double T)
 {
     using CampSpeech::Shape;

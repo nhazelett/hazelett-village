@@ -12,7 +12,7 @@ void ACampMode::Mine(ACamper& Player,FGatherSite& Site)
     const bool Ore=Story.HasForge() && Rules.Outcrop.Contains(Site.Id);
     const auto* Lesson=Story.Current();
     // One demonstration for the family. Every other rock uses the miner's own dry spell.
-    const bool First=Ore && Lesson && Lesson->Key==TEXT("outcrop_ore") && Lesson->Score(Seat)==0;
+    const bool First=Ore && Lesson && Story.Working(Lesson,Seat) && Lesson->Key==TEXT("outcrop_ore") && Lesson->Score(Seat)==0;
     if (Bag.Geodes<MAX_int32 && (++Bag.Missed>=Rules.Guarantee || First || FMath::FRand()<Rules.Chance+Bonus*Rules.Bonus))
     {
         Bag.Missed=0;

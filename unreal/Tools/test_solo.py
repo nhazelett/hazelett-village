@@ -1,0 +1,164 @@
+"""Play from the first fire through the last available lesson on one named save.
+
+There is no listener, day jump, starter inventory or injected mission progress.
+The only redirection is from Saved/Worlds to Saved/Tests/<run>/Worlds.
+"""
+import argparse
+import json
+import time
+
+import test_cooking as cook
+import test_farm as farm
+import test_forge as smith
+import test_hunt as hunt
+import test_welcome as welcome
+from test_lessons import book, finish, page, pick, talk, visit
+from test_skills import harvest, saved
+from test_story import agree, until, work
+from test_thorns import Battle
+from test_welcome import go, WORLD
+
+
+class Profile(Battle):
+    def __init__(self, name, render=0):
+        super().__init__(1,render,story=False)
+        self.select(name)
+
+    def select(self,name):
+        assert not self.children and name.isalnum() and len(name)<=16
+        self.name=name
+        self.save=self.path/'Worlds'/('camper-'+name.lower())/'world.json'
+
+    def destination(self,seat):
+        assert seat==1
+        return [f'/Engine/Maps/Entry?Slot=1?Camper={self.name}','-ProfileProof'],False
+
+
+def rest(g,day):
+    agree(g,'-',day=day,phase='night')
+    info=json.loads((WORLD/f'story/day-{day:02}.json').read_bytes())
+    target=info['targets'][info['bed']]
+    go(g,1,target['at_cm'][:2],target['radius_cm']-24)
+    work(g)
+    until(g,phase='sleep')
+    if day<6:
+        until(g,phase='day',day=day+1,timeout=25)
+    else:
+        until(g,day=6,phase='morning',finished=1)
+
+
+def forge(g):
+    agree(g,'soot',day=3)
+    talk(g,'chimney',restart=True)
+    pick(g,2)
+    finish(g,'chimney')
+    talk(g,'iron')
+    for rock in smith.RULES['outcrop'][:2]:
+        go(g,1,rock,206)
+        harvest(g,1,rock,'rock_mined')
+    agree(g,'bellows')
+    finish(g,'iron')
+    talk(g,'wake_fire')
+    go(g,1,smith.DOOR,249)
+    smith.press(g,[1])
+    until(g,hands=1)
+    until(g,focus='tool_heads',timeout=17)
+    smith.press(g,[1],False)
+    for i in (1,2):
+        work(g,1,i)
+        smith.press(g,[1])
+        if i==1:until(g,score=1)
+        else:until(g,phase='dusk')
+        smith.press(g,[1],False)
+    finish(g,'wake_fire',card=True)
+    agree(g,'-',day=3,phase='night')
+    assert len(smith.forge(g)[3][0][4])==2
+    print('PASS continued through Tobin from the first two nights with both tools')
+
+
+def standalone(text):
+    # Unreal Trace has a separate local diagnostics port in Development.
+    loads=[s for s in text.splitlines() if 'LogLoad: LoadMap:' in s]
+    assert any('?Slot=1?Camper=' in s for s in loads)
+    assert all('?listen' not in s.lower() for s in loads)
+    assert not any('listening on port' in s and 'LogTrace:' not in s for s in text.splitlines())
+
+
+def verify(g):
+    state=g.checkpoint()
+    assert list(state['players'])==['local-1']
+    assert state['players']['local-1']['name']==g.name
+    assert state['story']['finished'] and state['story']['day']==6
+    assert all(e['v']==1 for e in g.events())
+    missions=[m for i in range(1,7) for m in json.loads((WORLD/f'story/day-{i:02}.json').read_bytes())['missions']]
+    ids=[m['id'] for m in missions]
+    cards=[m['id'] for m in missions if 'job_card' in m]
+    for verb in ('conversation_started','briefing_heard','mission_started','mission_done'):
+        assert [e['target'] for e in g.actors(verb)]==ids,verb
+    timeline=[(e['verb'],e['target']) for e in g.events() if e['verb'] in
+              ('conversation_started','briefing_heard','mission_started','mission_done')]
+    assert timeline==[(v,m) for m in ids for v in
+                      ('conversation_started','briefing_heard','mission_started','mission_done')]
+    assert [e['target'] for e in g.actors('job_card_seen')]==cards
+    assert not g.actors('tutorial_completed') and not page(g).ready
+    for p in g.logs:
+        standalone(p.read_text(errors='replace'))
+    assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
+    book(g,len(cards))
+    visit(g)
+    print('PASS',len(missions),'briefings and missions in order,',len(cards),'cards exactly once and reread after restart')
+    print('PASS no listener, no early co-op unlock, one unchanged player identity through all six solo days')
+
+
+def run(name,render):
+    g=Profile(name,render)
+    try:
+        welcome.check(1,render,False,g)
+        g.start()
+        rest(g,2)
+        forge(g)
+        rest(g,3)
+        hunt.weapons(g,1)
+        hunt.follow(g,1)
+        hunt.forest(g)
+        rest(g,4)
+        farm.sow(g)
+        farm.scarecrow(g)
+        farm.harvest(g)
+        farm.next_morning(g)
+        until(g,day=6,phase='day')
+        cook.build(g)
+        cook.soup(g)
+        cook.discoveries(g)
+        cook.pies(g)
+        rest(g,6)
+        g.stop()
+        g.start()
+        until(g,phase='morning',day=6,finished=1)
+        verify(g)
+        g.stop()
+        closed=g.save.read_bytes()
+        g.select('Rowan' if name!='Rowan' else 'Heather')
+        g.start()
+        agree(g,'meet_bramble',day=1,phase='day',wood=0)
+        talk(g,'first_fire',restart=True)
+        g.stop()
+        assert saved(g)['story']['day']==1
+        g.select(name)
+        assert g.save.read_bytes()==closed
+        g.start()
+        until(g,phase='morning',day=6,finished=1)
+        print('PASS another player started day one, restarted during speech and left the first village byte-identical')
+    finally:
+        g.stop()
+    g.check_logs()
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('name',nargs='?',default='Willow')
+    parser.add_argument('--render',type=int,choices=(0,1),default=0)
+    args=parser.parse_args()
+    start=time.monotonic()
+    run(args.name,args.render)
+    print('PASS including 6 chapters and all cold launches,',round((time.monotonic()-start)/60,1),'minutes')

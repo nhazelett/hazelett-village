@@ -78,11 +78,14 @@ FString FVillageSkills::Waiting(const FVector& Here,const FFamilyStory& Story) c
     for (const auto& Key:Pending)
     {
         const FSkillDefinition* Skill=nullptr;
-        if (!Book.Unlock(Key,Skill)) continue;
+        if (!Book.Unlock(Key,Skill) || !Gate(Key).IsEmpty()) continue;
         const auto* Teacher=Book.Workshop.Teachers.Find(Skill->Owner);
         if (!Teacher) continue;
         auto At=Teacher->At;
-        if (Skill->Owner==TEXT("wren") && Story.HasHunt() && Story.Done(TEXT("feather_map"))) At=FHuntRules::Wren();
+        if (Skill->Owner==TEXT("bramble") && Story.Campaign()) At=Story.Teacher(Teacher->Name);
+        if (Skill->Owner==TEXT("hazel") && Story.HasFarm()) At=Story.Teacher(Teacher->Name);
+        if (Skill->Owner==TEXT("wren") && Story.HasHunt() && Story.Done(TEXT("feather_map")) &&
+            Story.Phase!=FFamilyStory::Night) At=Story.Teacher(Teacher->Name);
         if (Skill->Owner==TEXT("mags") && Story.HasKitchen() && Story.Done(TEXT("stall_3")))
             At=Story.Phase==FFamilyStory::Night?FKitchenRules::Get().SupperTable.At():
                 FVillagePlan::Get().Lots[TEXT("kitchen")].Local(218,-214,0);
@@ -99,7 +102,8 @@ FString FVillageSkills::Waiting(const FVector& Here,const FFamilyStory& Story) c
 
 void ACamper::VisitTeacher()
 {
-    if (!InOpening() && !Crossing() && !bInWood && !FitView && !bJournal) ServerVisitTeacher();
+    if (!InOpening() && !Crossing() && !bInWood && !FitView && !bJournal && !InLesson &&
+        !bTakingNote && Chat.Brief.IsEmpty() && !UsingPost() && !HasBowOut()) ServerVisitTeacher();
 }
 
 void ACamper::ServerVisitTeacher_Implementation()
@@ -111,16 +115,31 @@ void ACamper::ServerVisitTeacher_Implementation()
 void ACampMode::MentionUnlock(ACamper& Player)
 {
     if (!bReady || !Player.GetController() || Slots.FindRef(Player.GetController())!=Player.Slot) return;
+    if (Story.Window(Player.Slot).Task) return;
     const auto& Book=FSkillBook::Get();
     const auto Speaker=Player.Skills.Waiting(Player.GetActorLocation(),Story);
-    if (Speaker.IsEmpty()) return;
+    if (Speaker.IsEmpty())
+    {
+        const auto* Visit=Story.Revisit(Player.GetActorLocation());
+        if (!Visit) return;
+        Player.ClientTeacher(Visit->Giver,Visit->Card.Closing);
+        FGatherSite Site;
+        Site.Id=Visit->Mission;
+        Site.Point=Story.Teacher(Visit->Giver);
+        auto Details=MakeShared<FJsonObject>();
+        Details->SetStringField(TEXT("giver"),Visit->Giver);
+        Event(TEXT("villager_spoken"),Player.Slot,TEXT(""),&Site,Details);
+        return;
+    }
     const auto& Teacher=Book.Workshop.Teachers[Speaker];
     for (int32 I=0;I<Player.Skills.Pending.Num();++I)
     {
         const FSkillDefinition* Def=nullptr;
         const auto* Item=Book.Unlock(Player.Skills.Pending[I],Def);
         if (!Item || Def->Owner!=Speaker || !Player.Skills.Gate(Item->Id).IsEmpty()) continue;
-        Player.ClientNote(Teacher.Name+TEXT("   ")+Teacher.Line.Replace(TEXT("{item}"),*Item->Name));
+        const auto Words=Teacher.Line.Replace(TEXT("{item}"),*Item->Name);
+        if (Story.Campaign()) Player.ClientTeacher(Teacher.Name,Words);
+        else Player.ClientNote(Teacher.Name+TEXT("   ")+Words);
         Player.Skills.Pending.RemoveAt(I);
         Player.ForceNetUpdate();
         FGatherSite Site;

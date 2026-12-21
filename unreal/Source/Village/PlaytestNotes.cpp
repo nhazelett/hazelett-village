@@ -290,6 +290,19 @@ public:
             if (!Event.IsRepeat()) Save();
             return true;
         }
+        if (!Panel && !Capture.IsValid())
+            if (auto* Local=Cast<ACamper>(Owner->GetPawn())) return Local->LessonKey(Key,Event.IsRepeat());
+        return false;
+    }
+
+    bool HandleMouseButtonDownEvent(FSlateApplication& App,const FPointerEvent& Event) override
+    {
+        if (!Owner.IsValid() || !View.IsValid() || Panel || Capture.IsValid()) return false;
+#if WITH_EDITOR
+        auto Widget=View->GetGameViewportWidget();
+        if (GIsEditor && (!Widget || (!Widget->HasKeyboardFocus() && !Widget->HasFocusedDescendants()))) return false;
+#endif
+        if (auto* Local=Cast<ACamper>(Owner->GetPawn())) return Local->LessonKey(Event.GetEffectingButton());
         return false;
     }
 };

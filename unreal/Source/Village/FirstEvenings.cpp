@@ -1,6 +1,5 @@
 #include "Camp.h"
 #include "CampScenery.h"
-#include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -14,12 +13,6 @@ FVector Place(const TCHAR* Name)
     return Step?Step->Place.Point:FVector::ZeroVector;
 }
 
-FVector Carrier(ACampState& State,int32 Seat)
-{
-    for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
-        if (Seat && It->Slot==Seat) return It->GetActorLocation()+FVector(0,0,31);
-    return FVillagePlan::Get().Pile+FVector(0,0,67);
-}
 }
 
 void FVillageScene::HideCast(bool Hide)
@@ -107,12 +100,12 @@ void FVillageScene::Show(ACampState& State)
         }
         if (Step==TEXT("first_wall") || Nailing)
             Wall=Mobile({14,233,196},TEXT("b87344"));
+        if (Step==TEXT("first_wall") || Nailing) Rail=Mobile({9,222,9},TEXT("65371e"));
         if (Nailing)
         {
             Handle=Mobile({82,5,5},TEXT("8b543b"));
             Head=Mobile({17,20,32},TEXT("4e6370"));
         }
-        if (Step==TEXT("band_post")) Beam=Mobile({219,21,21},TEXT("d19752"));
         for (const auto& H:Town.Homes)
         {
             const FRotator R(0,H.Facing,0);
@@ -207,9 +200,10 @@ void FVillageScene::Show(ACampState& State)
         if (Dyes)
         {
             const TCHAR* Corners[]={TEXT("flag_a"),TEXT("flag_b"),TEXT("flag_c"),TEXT("flag_d")};
-            const TCHAR* Cloth[]={TEXT("ffd064"),TEXT("e55966"),TEXT("429db6"),TEXT("80b851")};
+            const auto& Cloth=FStoryBook::Get().Task(TEXT("pick_ribbon"))->Pictures;
             TArray<int32> Picks;
-            for (int32 Pick:Dyes->Picks) if (Pick>=1 && Pick<=4) Picks.Add(Pick-1);
+            for (int32 Pick:Dyes->OldColours.Num()?Dyes->OldColours:Dyes->Picks)
+                if (Cloth.IsValidIndex(Pick-1)) Picks.Add(Pick-1);
             for (int32 I=0;I<4;++I)
             {
                 const auto Post=Place(Corners[I]);
@@ -223,7 +217,7 @@ void FVillageScene::Show(ACampState& State)
                     const double U=(J+1.)/12.;
                     const auto At=FMath::Lerp(A,B,U)-FVector(0,0,117*U*(1-U));
                     Block((At+Last)*.5,{(At-Last).Size()+1,2,2},TEXT("ffdc90"),(At-Last).Rotation());
-                    const auto* Hue=Cloth[Picks[((12*I+J)*Picks.Num())/48]];
+                    const auto* Hue=*Cloth[Picks[((12*I+J)*Picks.Num())/48]];
                     const auto Centre=(At+Last)*.5;
                     const FRotator Fold(0,Along.Yaw,180+(J%3-1)*8);
                     Parts.Add(Shape(State,TEXT("Cone"),Centre-FVector(0,0,17),{.31,.028,.36},Hue,Fold,false));
@@ -237,22 +231,11 @@ void FVillageScene::Show(ACampState& State)
         const auto& Lot=Plan.Lots.FindChecked(FStoryBook::Get().Task(Step)->Place.Lot);
         const double Angle=Nailing?Plan.Lean*Town.Crooked*.001:0.;
         const double Up=Nailing?1.:double(Mark->Score(1))/Mark->Need;
-        const FRotator R(90*(Up-1.),Lot.Facing,Angle);
-        Wall->SetWorldLocationAndRotation(Lot.Local(Lot.Depth*.5,0,12)+R.RotateVector({0,0,99}),R);
-    }
-    if (Beam.IsValid())
-    {
-        const auto A=Carrier(State,Town.Front),B=Carrier(State,Town.Back);
-        if (Town.Front && Town.Back)
-        {
-            Beam->SetWorldScale3D({(FVector::Distance(A,B)+89)*.01,.21,.21});
-            Beam->SetWorldLocationAndRotation((A+B)*.5,(B-A).Rotation());
-        }
-        else
-        {
-            Beam->SetWorldScale3D({2.19,.21,.21});
-            Beam->SetWorldLocationAndRotation(Town.Back?B:A,FRotator(0,-32,0));
-        }
+        auto Hinge=Lot.WallLift(Up);
+        if (Nailing) Hinge.SetRotation(FRotator(0,Lot.Facing,Angle).Quaternion());
+        Wall->SetWorldLocationAndRotation(Hinge.TransformPosition({0,0,99}),Hinge.GetRotation());
+        if (Rail.IsValid())
+            Rail->SetWorldLocationAndRotation(Hinge.TransformPosition({11.5,0,Nailing?121.:151.}),Hinge.GetRotation());
     }
     if (Ox.Body && Ox.Take.Length()>0) Ox.Take.Apply(*Ox.Body,FMath::Fmod(T,Ox.Take.Length()));
     if (!Mayor.Body) return;

@@ -6,7 +6,7 @@
 
 namespace
 {
-const FLinearColor Ink(.012f,.037f,.041f,.94f),Gold(1,.69f,.28f),Cream(1,.94f,.8f),Mint(.48f,.9f,.7f);
+const FLinearColor Ink(.043f,.018f,.009f,.94f),Gold(1,.69f,.28f),Cream(1,.94f,.8f),Mint(1,.84f,.55f);
 }
 
 void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)

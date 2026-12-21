@@ -105,7 +105,7 @@ void ACampHUD::DrawKitchen(const ACampState& State,const ACamper& Camper)
     if (S.Phase==FFamilyStory::Sleep || PlayerOwner->bShowMouseCursor) return;
     const auto Here=Camper.GetActorLocation();
     const float Z=FMath::Min(1.29f,FMath::Min(W/960.f,H/590.f));
-    const auto Ink=Dye(0x132e2c,.96f),Honey=Dye(0xffce77),Milk=Dye(0xfff0d2),Mint=Dye(0x9de6c7);
+    const auto Ink=Dye(0x3b2119,.96f),Honey=Dye(0xffce77),Milk=Dye(0xfff0d2),Mint=Dye(0xffdf9d);
     const int32 Left=FMath::CeilToInt(P.FedUntil-K.Time);
     if (Left>0)
     {

@@ -32,6 +32,10 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     const double Angle=U>0?(Forward*-1).Rotation().Yaw:0;
     const auto Pose=FTransform(FRotator(0,Angle,-6*(1-Ratio)),At);
     V.Part(TEXT("cart"),TEXT("KitchenCart"),Pose,TEXT("734126"),TEXT("Cube"),{2.96,1.89,1.36});
+    V.Shape(TEXT("pushbar"),Pose.TransformPosition({162,0,108}),{9,172,9},TEXT("764629"),Pose.Rotator());
+    for (int Sgn:{-1,1})
+        V.Shape(TEXT("bracket")+FString::FromInt(Sgn),Pose.TransformPosition({143,70.*Sgn,108}),
+            {39,9,9},TEXT("542d21"),Pose.Rotator());
     double Distance=143*Ratio;
     for (int N=0;N<12 && Progress>0;++N)
         Distance+=FVector::Dist2D(Drive(Progress*N/12.),Drive(Progress*(N+1)/12.));
@@ -58,7 +62,7 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     }
     if (Cook.Body && U<1 && !S.Done(TEXT("stall_3")))
     {
-        const auto Point=At-Forward*211+FVector(0,0,-At.Z);
+        const auto Point=At-Forward*211+FVector(0,0,-At.Z)+Pose.GetUnitAxis(EAxis::Y)*(-48.);
         Cook.Locate(Point,Forward.Rotation().Yaw);
         const double Cycle=FMath::Fmod(V.State.StageTime()*(U>0?1.86:1.24),1.);
         Cook.Take.Apply(*Cook.Body,U>0 || S.Hands?178.+Cycle:178.);
@@ -107,7 +111,7 @@ void Stall(FScenePieces& V,const FPlot& Lot,const FVector& Stove,const FVector& 
     {
         V.Part(Name,Name,FTransform(Turn,At,FVector(Size)),TEXT("985332"),TEXT("Cube"),{1.65,1.3,2.});
     };
-    Fixture(TEXT("HarvestStall"),Lot.Centre,1.);
+    // LotView has already raised the chosen stall around this shelf.
     Fixture(TEXT("BreadOven"),Stove,1.14);
     Fixture(TEXT("SoupKettle"),Pot,.71);
     Fixture(TEXT("KettleFrame"),Pot,.71);
