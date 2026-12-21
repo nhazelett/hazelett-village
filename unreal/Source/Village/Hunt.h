@@ -34,6 +34,7 @@ struct FHuntRules
     TArray<FWildKind> Kinds;
     TArray<FVector> Marks, Prints, WalkHome;
     double Procession=0;
+    double RollProtection=0;
     FVector RunTo=FVector::ZeroVector;
     int32 Hits=0, ClipCost=0, Reveal=0;
     double Radius=0, Reach=0, Turn=0, Impact=0, Dwell=0, Rise=0, Slide=0, Ring=0;

@@ -47,7 +47,8 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
     auto& Clock=Player->BladeClock;
     const FVector P=Player->GetActorLocation();
     const double Beat=Enemy.At+Hit.Contact();
-    const bool Safe=OnBeat(Beat,Clock.NextRoll-RollCooldown+RollSafe,RollSafe);
+    const auto& Rules=FHuntRules::Get();
+    const bool Safe=InRoll(Beat,Clock.NextRoll,Rules.Valid?Rules.RollProtection:RollSafe);
     const bool Timed=OnBeat(Beat,Clock.ParryUntil,Parry);
     const double Reach2=FMath::Square(Hit.Reach);
     const bool WouldHit=Safe && FVector::DistSquared2D(Clock.RollOrigin,Enemy.Point)<=Reach2;
@@ -80,12 +81,13 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
         State.Clash(P,Catch,Player->Slot,0);
         break;
     case Evaded:
+        State.Clash(P,Skip,Player->Slot,0);
+        if (!InRoll(Beat,Clock.NextRoll,PerfectRoll)) break;
         Blade.CounterUntil=Now+Counter;
         Blade.Response=ReturnCut;
         Host.BattleEvent(TEXT("perfect_dodge"),Player,Id,P);
         Host.AwardSkill(*Player,TEXT("perfect_dodge"));
         Host.Save(TEXT("defence"));
-        State.Clash(P,Skip,Player->Slot,0);
         break;
     case BladeRules::Hit:
         Blade.Life=uint8(FMath::Max(0,int(Blade.Life)-Hit.Damage));

@@ -2,6 +2,7 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 
 namespace
 {
@@ -61,18 +62,36 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
             }
         }
     }
-    else if (Camper.UsingPost())
+    else if (Camper.UsingPost() || A.Pending)
     {
         const double Age=Now-H.Spin;
+        const auto* Lesson=Story.Focus(Camper.Slot);
+        const bool Learning=Lesson && Lesson->Key==TEXT("spin_post") && !A.Contest;
+        const bool NeedRoll=Learning && A.Block && !A.Roll;
+        const bool NeedBlock=Learning && !A.Block;
         Caption=TEXT("Click   Strike     /     Hold right   Block     /     Tap Shift   Roll");
         if (A.Pending && Age<R.Impact)
         {
-            const float U=FMath::Clamp(float(Age/R.Impact),0.f,1.f);
-            Label(U<.54f?TEXT("Here it comes"):TEXT("Block or roll!"),W*.5f,Y-162*S,U<.54f?Cream:Gold);
+            const auto* Peer=Camper.HasAuthority()?nullptr:Camper.GetPlayerState();
+            const double Left=R.Impact-Age-(Peer?BladeRules::ResponseLead(Peer->GetPingInMilliseconds()):0.);
+            const float U=FMath::Clamp(float(1.-Left/R.Impact),0.f,1.f);
+            const bool Ready=Left<=R.RollProtection;
+            const TCHAR* Cue=NeedBlock?TEXT("Hold right mouse to block"):
+                !Ready?TEXT("Watch the sack"):NeedRoll?TEXT("Tap Shift now!"):TEXT("Block or roll!");
+            Label(Cue,W*.5f,Y-162*S,Ready || NeedBlock?Gold:Cream);
             DrawRect(Ink,W*.5f-105*S,Y-136*S,210*S,7*S);
-            DrawRect(Gold,W*.5f-105*S,Y-136*S,U*210*S,7*S);
+            const float Start=FMath::Max(0.f,1.f-float(R.RollProtection/R.Impact));
+            DrawRect(FLinearColor(.20f,.38f,.25f),W*.5f+(-105+210*Start)*S,Y-136*S,(1-Start)*210*S,7*S);
+            DrawRect(Ready?Gold:Cream,W*.5f-105*S,Y-136*S,U*210*S,7*S);
         }
         else if (Age<R.Turn) Label(TEXT("Let it turn"),W*.5f,Y-162*S,Cream);
+        else if (Learning && !Lesson->Owed(Camper.Slot)) Label(TEXT("Lesson complete"),W*.5f,Y-162*S,Mint);
+        else if (Learning && FVector::Dist2D(P,R.Post())>BladeRules::Moves[BladeRules::Light1].Range)
+            Label(TEXT("Step closer to the shield"),W*.5f,Y-162*S,Cream);
+        else if (NeedRoll) Label(TEXT("Strike, then tap Shift on the gold cue"),W*.5f,Y-162*S,Mint);
+        else if (NeedBlock) Label(TEXT("Strike, then hold right mouse"),W*.5f,Y-162*S,Mint);
+        else if (!A.Contest && A.Block && A.Roll && A.Hits==R.Hits)
+            Label(TEXT("Practice free    /    C at the forge for a challenge"),W*.5f,Y-162*S,Mint);
         else Label(TEXT("Strike the post"),W*.5f,Y-162*S,Mint);
     }
     else if (!Camper.bInWood)

@@ -43,10 +43,16 @@ void ACamper::TrailProof(float Dt)
     {
         const auto& H=State->Story.Hunt;
         const double Left=H.Spin+FHuntRules::Get().Impact-State->StageTime();
-        if (H.For(Slot).Pending && Left<.245 && Left>0)
+        if (H.For(Slot).Pending && Left<(ProofReaction==5?.525:.245) && Left>0)
         {
             if (ProofReaction==3) RaiseShield();
-            else { BeginRun(); EndRun(); }
+            else
+            {
+                if (ProofReaction==5)
+                    PC->SetControlRotation((GetActorLocation()-FHuntRules::Post()).Rotation());
+                BeginRun();
+                EndRun();
+            }
             ProofReaction=0;
         }
     }
@@ -98,9 +104,9 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("bow")) ToggleBow();
             if (Op==TEXT("trial")) DrawTrial();
             if (Op==TEXT("etch") && Words.Num()==3) SendHunt(HuntAction::Rename,Words[2]);
-            if (Op==TEXT("postblock") || Op==TEXT("postroll") || Op==TEXT("postclip"))
+            if (Op==TEXT("postblock") || Op==TEXT("postroll") || Op==TEXT("postclip") || Op==TEXT("postaway"))
             {
-                ProofReaction=Op==TEXT("postblock")?3:Op==TEXT("postroll")?4:0;
+                ProofReaction=Op==TEXT("postblock")?3:Op==TEXT("postroll")?4:Op==TEXT("postaway")?5:0;
                 AttackPress();
                 AttackRelease();
             }

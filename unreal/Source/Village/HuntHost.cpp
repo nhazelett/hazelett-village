@@ -194,8 +194,8 @@ void ACampMode::ResolvePost(ACamper& Player,ACampState& State,double Beat)
     const auto P=Player.GetActorLocation();
     const auto& Shield=Player.Blade;
     const bool Near=FVector::Dist2D(P,R.Post())<=R.Reach;
-    const bool Evade=OnBeat(Beat,ClockData.NextRoll-RollCooldown+RollSafe,RollSafe) &&
-        FVector::Dist2D(ClockData.RollOrigin,R.Post())<=R.Reach;
+    const bool Evade=InRoll(Beat,ClockData.NextRoll,R.RollProtection) &&
+        (Near || FVector::Dist2D(ClockData.RollOrigin,R.Post())<=R.Radius);
     const bool Block=Near && !Evade && ((Shield.Action==Guard && Shield.Start<=Beat) ||
         OnBeat(Beat,ClockData.ParryUntil,Parry));
     const auto* Mark=Story.Focus(Player.Slot);
@@ -205,7 +205,8 @@ void ACampMode::ResolvePost(ACamper& Player,ACampState& State,double Beat)
     if (Block || Evade)
     {
         State.Clash(P,Evade?Skip:Catch,Player.Slot,0);
-        AwardSkill(Player,Evade?TEXT("perfect_dodge"):TEXT("sword_parried"));
+        if (!Evade || InRoll(Beat,ClockData.NextRoll,PerfectRoll))
+            AwardSkill(Player,Evade?TEXT("perfect_dodge"):TEXT("sword_parried"));
         if (A.Contest==1) A.Points+=R.Trial[0].Defence;
         if (Credit)
         {
@@ -223,7 +224,8 @@ void ACampMode::ResolvePost(ACamper& Player,ACampState& State,double Beat)
         Evade?TEXT("roll"):Block?TEXT("block"):Near?TEXT("clip"):TEXT("miss"));
     if (Credit)
     {
-        if (A.Hits==R.Hits && A.Roll && A.Block) Player.ClientNote(Task->Giver+TEXT("    ")+Task->Line);
+        Player.ClientNote(A.Hits==R.Hits && A.Roll && A.Block ? Task->Giver+TEXT("    ")+Task->Line :
+            Evade?TEXT("Roll counted!"):TEXT("Block counted!"));
         StoryAdd(Player,*Task,1);
     }
     if (A.Contest==1 && ++A.Rounds>=R.Trial[0].Rounds) FinishTrial(Player);
