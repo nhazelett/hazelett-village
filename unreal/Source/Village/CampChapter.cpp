@@ -57,9 +57,10 @@ bool FCampChapter::Begin(ACampState& State)
     if (!State.Concert.Players[0].Body || !State.Concert.Players[1].Body || !State.Baxter ||
         !Stage.Read(TEXT("Stage")) || (!Clem.Read(TEXT("ClemEntrance")) && !Clem.Read(TEXT("ClemIntro"))) || !Bramble.Read(TEXT("BrambleIntro")) ||
         !Walking.Read(TEXT("OxWalk")) || Stage.Length()<FCampOpening::Length ||
-        Clem.Length()<FCampOpening::Length || Bramble.Length()<FCampOpening::Length) return false;
+        Clem.Length()<FCampOpening::Length || Bramble.Length()<FCampOpening::Length ||
+        !HasSubjects(State.Story.Campaign())) return false;
     for (const auto* Name:{TEXT("Cart"),TEXT("Harness"),TEXT("Ox"),TEXT("Intervals"),TEXT("Clem"),
-        TEXT("Hale"),TEXT("Book"),TEXT("Ribbon"),TEXT("Expression"),TEXT("Speech")})
+        TEXT("Hale"),TEXT("Book"),TEXT("Expression"),TEXT("Speech")})
         if (Stage.Find(Name)<0) return false;
     if (!Cart.Make(State,TEXT("Wagon"),FVector::ZeroVector,0) ||
         !Mayor.Make(State,TEXT("Barnaby"),FVector::ZeroVector,0) ||
@@ -80,7 +81,6 @@ bool FCampChapter::Begin(ACampState& State)
         OpenCart=Add(TEXT("OpenWagon"));
         DayHarness=Add(TEXT("TiedBack"));
     }
-    Bunting=Add(TEXT("Bunting"));
     // The original take still supplies the writing hand's movement.
     if (Stage.Find(TEXT("Turnip"))>=0 && Model(TEXT("LedgerPen")))
         Pen=Add(TEXT("LedgerPen"));
@@ -174,6 +174,9 @@ void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
     Players[0].Body->SetWorldTransform(Entrance);
     Clem.Apply(*Players[0].Body,T);
     Bramble.Apply(*Players[1].Body,T);
+    if (T<25.68) State.Concert.Listen(1,T);
+    else if (T>=CampOpening::Dawn)
+        for (int32 I=0;I<2;++I) State.Concert.Listen(I,T);
     const double Step=Parked ? 29.*Progress(T,54.08,54.5)*(1.-Progress(T,55.25,55.94)) : 0.;
     auto Rise=Pose(TEXT("Hale"));
     Rise.AddToTranslation(FVector(0,0,Step));
@@ -186,9 +189,6 @@ void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
         Eyes->SetVectorParameterValue(TEXT("Expression"),FLinearColor(Face.X,Face.Y,Face.Z));
         Eyes->SetScalarParameterValue(TEXT("Speaking"),Speaking<0 ? Pose(TEXT("Speech")).GetLocation().X*.01 : Speaking);
     }
-    auto Ribbon=Pose(TEXT("Ribbon"));
-    Ribbon.AddToTranslation(FVector(0,0,Step));
-    Bunting->SetWorldTransform(Ribbon);
     const bool Writing=T>=92.17 && T<98.1;
     if (Pen) Pen->SetVisibility(Writing);
     Book->SetVisibility(Writing);
@@ -235,6 +235,9 @@ void FCampChapter::Show(ACampState& State,APlayerController& PC,double At,float 
         FormerView=PC.GetViewTarget();
         PC.SetViewTarget(Camera);
         Props(true);
+        // A resumed film or late join can arrive before the street has had
+        // its first ordinary gameplay frame. Build the saved lots for them too.
+        if (State.Story.Campaign()) State.StoryScene.Refresh(State);
         State.StoryScene.OpeningDays.HideCast(true);
         auto& Smithy=State.StoryScene.Smithy;
         if (Smithy.Tobin.Body) Smithy.Tobin.Body->SetVisibility(false);
@@ -252,7 +255,7 @@ void FCampChapter::Show(ACampState& State,APlayerController& PC,double At,float 
     }
     Time=At;
     Actors(State,At,Dt,LastTime<0 || FMath::Abs(At-LastTime)>.3);
-    Frame(PC,At);
+    Frame(State,PC,At);
     Sound(State,At);
     LastTime=At;
 }

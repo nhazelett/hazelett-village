@@ -329,7 +329,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         Info=Page->Night;
         if (Story.Day==6)
         {
-            Title=Rest?TEXT("Stew and four musicians"):TEXT("Supper around the fire");
+            Title=Rest?TEXT("A place at the table"):TEXT("Supper around the fire");
             if (Rest) Head+=TEXT("    /    MAYOR HALE");
             Info=Rest?Page->Night:TEXT("Bring a spoon. Mags brought two.");
         }

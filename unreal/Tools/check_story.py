@@ -329,7 +329,7 @@ def validate_cooking(rules,day,plan,produce):
     def street(x,y,z=0):
         return abs(x-d['at_cm'][0])<=d['half_depth_cm'] and abs(y-d['at_cm'][1])<=d['half_width_cm']
     require(street(**rules['cartPark']) and all(street(*day['targets'][k]['at_cm']) for k in ('pot','stove'))
-            and math.hypot(*rules['drums'].values())<plan['keep_clear_cm'], 'shop or band misplaced')
+            and math.hypot(*rules['supperTable'].values())<plan['keep_clear_cm'], 'shop or table misplaced')
     patches=rules['berries']
     require(all(len({b[k] for b in patches})==len(patches)==3 for k in ('fruit','pie','model','colour')),
             'three kinds of fruit and pie')
@@ -388,6 +388,27 @@ def check_player_language(world):
     print('PASS shared records, prompts and story text leave player relationships open')
 
 
+def camera_subjects(lots,day):
+    shots=(Path(__file__).resolve().parents[1]/'Source/Village/CampShots.cpp').read_text(encoding='utf-8')
+    shots=shots.split('const FAngle Views[]={',1)[1].split('};',1)[0]
+    subjects=re.findall(r'(LotShot|StepShot)\(TEXT\("([^"]+)"\)\)',shots)
+    spots={s['id'] for m in day['missions'] for s in m['steps']
+           if 'at_cm' in day['targets'].get(s.get('target'),{})}
+    def validate_shots(plots,points):
+        require(subjects.count(('LotShot','cabin'))==2 and ('StepShot','build_bed') in subjects,
+                'missing Homecoming cutaway')
+        for kind,name in subjects:
+            require(name in (plots if kind=='LotShot' else points),f'unknown camera subject {name}')
+    validate_shots(lots,spots)
+    for plots,points in ((set(lots)-{'cabin'},spots),(lots,spots-{'build_bed'})):
+        try:
+            validate_shots(plots,points)
+        except ValueError:
+            continue
+        raise AssertionError('camera accepted a missing subject')
+    print('PASS both cabin shots and the garden use named subjects, two missing targets rejected')
+
+
 def check(folder=STORY):
     check_player_language(folder.parent)
     files = sorted(folder.glob('day-*.json'))
@@ -408,6 +429,7 @@ def check(folder=STORY):
             data = json.loads(path.read_bytes())
             kinds = validate(data,path.name,keys,lots)
             if data['day']==1:
+                camera_subjects(lots,data)
                 require(all(p['step'] in keys for p in plan['lamps']), 'missing road lantern')
             if data['day']==3:
                 check_forge(folder.parent,data)

@@ -113,6 +113,7 @@ void FLotScene::Refresh(ACampState& State)
     if (!Body.IsValid()) return;
     const double T=.7*15+FMath::Fmod(State.StageTime()*.78,.68);
     Swing.Apply(*Body.Get(),T);
+    FCampTake::Stow(*Body.Get());
     const auto Tool=Swing.At(Swing.Find(TEXT("Instrument")),T)*Body->GetComponentTransform();
     Handle->SetWorldLocationAndRotation(Tool.TransformPosition({40,0,0}),Tool.GetRotation());
     Head->SetWorldLocationAndRotation(Tool.TransformPosition({76,0,0}),Tool.GetRotation());

@@ -38,7 +38,7 @@ struct FVillageScene
 {
     FString Shown;
     FCampPerformer Mayor, Ox;
-    FCampTake Hammer, Rest, Stage, Tally;
+    FCampTake Hammer, Rest, Seated, Stage, Tally;
     float LastYaw=0;
     TArray<TWeakObjectPtr<class USceneComponent>> Parts;
     TWeakObjectPtr<class UStaticMeshComponent> Beam, Wall, Handle, Head, Cart;

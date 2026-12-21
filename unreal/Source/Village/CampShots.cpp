@@ -1,4 +1,5 @@
 #include "CampOpening.h"
+#include "Camp.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -6,6 +7,15 @@
 
 namespace
 {
+struct FSubject
+{
+    const TCHAR* Role=nullptr;
+    const TCHAR* Lot=nullptr;
+    const TCHAR* Step=nullptr;
+    FSubject(const TCHAR* Actor=nullptr) : Role(Actor) {}
+};
+FSubject LotShot(const TCHAR* Name) { FSubject S; S.Lot=Name; return S; }
+FSubject StepShot(const TCHAR* Name) { FSubject S; S.Step=Name; return S; }
 struct FAngle
 {
     double Start;
@@ -13,7 +23,7 @@ struct FAngle
     double Lens;
     FVector EyeTravel=FVector::ZeroVector,Follow=FVector::ZeroVector;
     // A moving shot uses horizontal coordinates relative to its subject.
-    const TCHAR* FollowRole=nullptr;
+    FSubject Subject{};
 };
 const FAngle Views[]={
     {0,{25,-38,105},{264,49,116},43,{31,54,12},{0,0,8}},
@@ -23,7 +33,7 @@ const FAngle Views[]={
     {8.96,{121,236,148},{261,50,127},34,{12,-16,5}},
     {9.95,{534,320,128},{96,719,165},56,{24,-32,-19},{58,-19,-67}},
     {11.17,{282,411,142},{155,694,135},41,{-103,53,14},{6,0,3}},
-    {14.61,{314,445,239},{-759,-213,166},50,{-113,3,33},{78,41,-29}},
+    {14.61,{314,445,239},{-759,-213,166},50,{-113,3,33},{78,41,-29},LotShot(TEXT("cabin"))},
     {17.23,{91,263,129},{261,48,118},39,{-13,-13,5}},
     {19.47,{152,431,124},{163,691,137},38,{43,22,11}},
     {22.15,{324,-123,129},{-3,0,104},53,{-18,270,-31},{0,0,5},TEXT("Clem")},
@@ -49,8 +59,8 @@ const FAngle Views[]={
     {72.09,{-232,-76,138},{0,145,133},37,{34,31,17}},
     {76.38,{-252,55,155},{-1,145,142},36,{32,-51,-9}},
     {79.21,{-332,23,76},{-123,127,66},37,{21,19,-13}},
-    {81.5,{83,442,315},{-828,-190,147},56,{-86,-16,-18},{82,32,-47}},
-    {84.21,{-257,76,139},{-521,-44,39},38,{-39,39,7},{0,4,2}},
+    {81.5,{83,442,315},{-828,-190,147},56,{-86,-16,-18},{82,32,-47},LotShot(TEXT("cabin"))},
+    {83.46,{-257,76,139},{-521,-44,39},38,{-39,39,7},{0,4,2},StepShot(TEXT("build_bed"))},
     {87.66,{-103,353,227},{-232,717,215},46,{-99,69,-30},{29,36,-14}},
     {90.11,{-274,-77,141},{-2,146,133},36,{44,36,11}},
     {92.17,{-163,14,192},{-33,118,129},38,{21,4,-11},{0,0,-9}},
@@ -69,7 +79,19 @@ const FAngle Views[]={
 };
 }
 
-void FCampChapter::Frame(APlayerController& PC,double At)
+bool FCampChapter::HasSubjects(bool Campaign) const
+{
+    for (const auto& V:Views)
+    {
+        const auto& S=V.Subject;
+        if (S.Role && Stage.Find(S.Role)<0) return false;
+        if (Campaign && S.Lot && !FVillagePlan::Get().Lots.Contains(S.Lot)) return false;
+        if (Campaign && S.Step && !FStoryBook::Get().Task(S.Step)) return false;
+    }
+    return true;
+}
+
+void FCampChapter::Frame(const ACampState& State,APlayerController& PC,double At)
 {
     int32 I=0;
     while (I+2<UE_ARRAY_COUNT(Views) && At>=Views[I+1].Start) ++I;
@@ -78,14 +100,33 @@ void FCampChapter::Frame(APlayerController& PC,double At)
     const double A=(At-V.Start)/Duration;
     const double Blend=FMath::Lerp(A,FMath::SmoothStep(0.,1.,A),.52);
     FVector Offset=FVector::ZeroVector;
-    if (V.FollowRole)
+    if (V.Subject.Role)
     {
-        Offset=Stage.At(Stage.Find(V.FollowRole),At).GetLocation();
+        Offset=Stage.At(Stage.Find(V.Subject.Role),At).GetLocation();
         Offset.Z=0;
     }
     FVector Origin=Offset+V.Eye+V.EyeTravel*Blend;
     CloseToFire=Origin.Size2D()<151.;
     FVector Look=Offset+V.Target+V.Follow*Blend;
+    // In the standalone wagon review the set is beside the fire. In the
+    // story, use the actual street and the garden that the players made.
+    if (State.Story.Campaign())
+    {
+        if (V.Subject.Lot)
+        {
+            const auto& Plot=FVillagePlan::Get().Lots.FindChecked(V.Subject.Lot);
+            const bool Evening=V.Start<CampOpening::Dawn;
+            Origin=Evening?Plot.Local(1090-88*Blend,665-127*Blend,425-44*Blend):
+                Plot.Local(941-39*Blend,-381+103*Blend,335-21*Blend);
+            Look=Plot.Local(38,Evening?149.-48*Blend:0.,160.);
+        }
+        else if (V.Subject.Step)
+        {
+            const auto Here=FStoryBook::Get().Task(V.Subject.Step)->Place.Point;
+            Origin=Here+FVector(219-78*Blend,-352+21*Blend,235-39*Blend);
+            Look=Here+FVector(0,0,41);
+        }
+    }
     if (V.Start==9.95)
         Look.Z+=18.*(1.-FMath::SmoothStep(10.37,10.84,At));
     if (V.Start==53.37)

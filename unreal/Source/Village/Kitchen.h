@@ -47,7 +47,7 @@ struct FKitchenRules
     UPROPERTY() float Regrow=0;
     UPROPERTY() float RollSeconds=0;
     UPROPERTY() FFieldPoint CartPark;
-    UPROPERTY() FFieldPoint Drums;
+    UPROPERTY() FFieldPoint SupperTable;
     UPROPERTY() TArray<FString> Buyers;
     UPROPERTY() TArray<FString> Basket;
     UPROPERTY() TArray<FString> Apologies;
@@ -150,7 +150,7 @@ struct FKitchenUse
 struct FKitchenScene
 {
     FCampPerformer Mags;
-    bool Playing=false,Loaded=false;
+    bool Supper=false,Loaded=false;
     double Last=-1,Received=0;
     TMap<int32,class UPointLightComponent*> Glow;
     TArray<class UTextRenderComponent*> Tags;

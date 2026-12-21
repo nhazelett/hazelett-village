@@ -86,7 +86,13 @@ void FVillageScene::Show(ACampState& State)
         {
             const auto Garden=Place(TEXT("build_bed"));
             if (Model(TEXT("garden_bed")))
+            {
                 Parts.Add(Piece(State,TEXT("garden_bed"),FTransform(FRotator(0,6,0),Garden,FVector(1.4))));
+                if (Model(TEXT("VegRows")))
+                    Parts.Add(Piece(State,TEXT("VegRows"),FTransform(FRotator(0,6,0),Garden+FVector(0,0,40),FVector(1.31))));
+                if (Model(TEXT("Picket")))
+                    Parts.Add(Piece(State,TEXT("Picket"),FTransform(FRotator(0,5,0),Garden+FVector(0,146,0),FVector(.77))));
+            }
             else
             {
                 Block(Garden+FVector(0,0,18),{182,96,36},TEXT("ab7245"));
@@ -132,6 +138,7 @@ void FVillageScene::Show(ACampState& State)
                 Ox.Make(State,TEXT("Ox"),Plan.Wagon,100);
                 Hammer.Read(TEXT("Mine1"));
                 Rest.Read(TEXT("VillageHale"));
+                Seated.Read(TEXT("BenchHale"));
                 Stage.Read(TEXT("Stage"));
             }
             if (Story.Day==6 && Night && !Tally.Count()) Tally.Read(TEXT("VillageCount"));
@@ -254,10 +261,15 @@ void FVillageScene::Show(ACampState& State)
         Mayor.Body->SetWorldTransform(Stage.At(Stage.Find(TEXT("Hale")),CampOpening::Dawn));
         Rest.Apply(*Mayor.Body,FMath::Fmod(T,7.));
     }
-    else if (Nap && Rest.Count())
+    else if (Nap && Seated.Length()>0)
     {
-        Mayor.Locate(Plan.Bench+FVector(-11,0,-3),0);
-        Rest.Apply(*Mayor.Body,FMath::Fmod(T,7.));
+        Mayor.Locate(Plan.Bench,90);
+        Seated.Apply(*Mayor.Body,FMath::Fmod(T,Seated.Length()));
+    }
+    else if (Nap)
+    {
+        Mayor.Locate(Plan.Bench+FVector(128,0,0),110);
+        Mayor.Take.Apply(*Mayor.Body,FMath::Fmod(T,132./60));
     }
     else if (Story.Day==6 && Night)
     {

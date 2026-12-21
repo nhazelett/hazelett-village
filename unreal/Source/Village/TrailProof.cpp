@@ -151,7 +151,7 @@ void ACamper::TrailProof(float Dt)
                 UE_LOG(LogTemp,Display,TEXT("COOK_SAMPLE %d %d %u %d %d %d %d %d %.2f %.2f %d %d %d %s %d %d %d %d"),
                     Slot,TrailCommand,FCrc::StrCrc32(*Snapshot),K.Book.Num(),K.Shelf.Num(),P.Sold,P.Pot.Num(),
                     P.MaxStamina(),Blade.Energy,P.FedUntil-K.Time,int(P.Ready>0),int(Use.Action),Use.Option,*Name,
-                    int(bJournal && TradePage==RecipePage),RecipeRow,int(V.Playing),V.Glow.Num());
+                    int(bJournal && TradePage==RecipePage),RecipeRow,int(V.Supper),V.Glow.Num());
             }
             if (Op==TEXT("garden")) GardenSize();
             if (Op==TEXT("select")) GardenChoice();

@@ -451,7 +451,7 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
         }
         else if (S.Phase==FFamilyStory::Night)
         {
-            const auto At=FKitchenRules::Get().Drums.At();
+            const auto At=FKitchenRules::Get().SupperTable.At();
             Shot(K.Evening,S.Page()->Fade,At+FVector(-348,143,202),At+FVector(0,32,153),57);
             if (bStoryShot) ShotCaption=TEXT("Mags     ")+FStoryBook::Get().Task(TEXT("taste_stew"))->Line;
             // Leave the pair of shots together. Moving during the first

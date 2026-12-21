@@ -1,5 +1,6 @@
 """Run the actual Unreal clients on isolated saves. Never read or write a player's world."""
 import argparse
+import io
 import json
 import math
 import re
@@ -65,12 +66,19 @@ def play(path,count,phase,frames=None):
             wait_for(log,proc,'GATHER_FRAMES requested',150)
             recording=path/'Harvest.wav'
             for _ in range(80):
-                if recording.is_file() and recording.stat().st_size>44100*9*4:
+                # Windows can report the final size while the mixer still owns the file.
+                try:
+                    audio=recording.read_bytes()
+                except (FileNotFoundError,PermissionError):
+                    audio=b''
+                if len(audio)>44100*9*4:
                     break
                 time.sleep(.125)
+            else:
+                raise AssertionError('Harvest recording did not finish')
             assert len(list(frames.glob('*.png')))==300
             import wave
-            with wave.open(str(recording)) as track:
+            with wave.open(io.BytesIO(audio)) as track:
                 seconds=track.getnframes()/track.getframerate()
                 assert 9.8<seconds<10.2 and any(track.readframes(track.getnframes()))
             text=log.read_text(errors='replace')

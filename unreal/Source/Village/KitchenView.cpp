@@ -65,15 +65,16 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     }
 }
 
-void PlayPans(FScenePieces& V,FCampPerformer& Cook)
+void ServeSupper(FScenePieces& V,FCampPerformer& Cook)
 {
-    const double T=V.State.MusicTime();
-    const auto Point=FKitchenRules::Get().Drums.At();
+    const auto Point=FKitchenRules::Get().SupperTable.At();
     const auto Face=(-Point).Rotation().Yaw;
     if (Cook.Body)
     {
         Cook.Locate(Point,Face);
-        Cook.Take.Apply(*Cook.Body,T);
+        Cook.Take.Apply(*Cook.Body,171.+FMath::Fmod(V.State.StageTime(),4.));
+        V.Part(TEXT("supperPie"),TEXT("HearthPie"),FTransform(FQuat::Identity,FVector(0,38.4,106),FVector(1.31))*
+            Cook.Body->GetComponentTransform());
     }
     const auto Root=FTransform(FRotator(0,Face-90,0),Point,FVector(1.27));
     auto Table=[&](const FString& Id,FVector At,FVector Size,const TCHAR* Colour)
@@ -85,12 +86,9 @@ void PlayPans(FScenePieces& V,FCampPerformer& Cook)
     {
         const auto Id=FString::FromInt(S);
         Table(Id+TEXT("leg"),{42.*S,63,34},{9,42,68},TEXT("663726"));
-        V.Part(Id+TEXT("pan"),TEXT("CopperPot"),FTransform(FQuat::Identity,FVector(27.*S,62.6,71.7),FVector(.81))*Root);
-        if (Cook.Body)
-        {
-            const auto Grip=Cook.Take.Find(S>0?TEXT("Instrument"):TEXT("Bow"));
-            V.Part(Id+TEXT("beat"),TEXT("WoodenSpoon"),Cook.Take.At(Grip,T)*Root);
-        }
+        for (int32 I=0;I<2;++I)
+            V.Part(Id+TEXT("bowl")+FString::FromInt(I),TEXT("BrothCup"),
+                FTransform(FQuat::Identity,FVector((17.+I*26)*S,63,71.5),FVector(.86))*Root);
     }
     const auto Bench=FVillagePlan::Get().Bench;
     for (int J=-2;J<=2;++J)
@@ -200,7 +198,7 @@ void FKitchenScene::Show(ACampState& State)
     if (!Loaded)
     {
         Loaded=true;
-        Mags.Make(State,TEXT("VillageMags"),R.Drums.At(),0,TEXT("VillageDrum"));
+        Mags.Make(State,TEXT("VillageMags"),R.SupperTable.At(),0);
         if (Mags.Body) Mags.Body->SetWorldScale3D(FVector(1.27));
     }
     const double Now=State.StageTime();
@@ -208,8 +206,8 @@ void FKitchenScene::Show(ACampState& State)
     const double Clock=K.Time+FMath::Clamp(Now-Received,0.,.3);
     FScenePieces V{State,Models,{}};
     KitchenCart(V,Mags,Clock);
-    Playing=S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep;
-    if (Playing) PlayPans(V,Mags);
+    Supper=S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep;
+    if (Supper) ServeSupper(V,Mags);
     else if (Mags.Body && (S.Done(TEXT("stall_3")) || (K.Rolled>=0 && Clock-K.Rolled>=R.RollSeconds)))
     {
         const bool Raising=!S.Done(TEXT("stall_3"));

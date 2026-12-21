@@ -100,6 +100,39 @@ void Coat(FProps& View,const FWildlife& Animal,const FTransform& Pose)
                 FVector(1.,1.11,.73)*(.01*Size*Pose.GetScale3D().X),Pale?TEXT("f7d7a2"):TEXT("492c27"));
         }
 }
+bool DeerOrBoar(ACampState& State,FProps& View,FHuntScene::FAnimalView& Rig,const FWildlife& Animal,
+    const FVector& Here,double Yaw,double Now,bool Moving)
+{
+    const bool Doe=Animal.Id==TEXT("doe");
+    const double Scale=Animal.Kind().Height/(Doe?148.:89.);
+    if (!Rig.Tried)
+    {
+        Rig.Tried=true;
+        const FString Name=Doe?TEXT("MeadowDoe"):TEXT("MeadowBoar");
+        if (Rig.Run.Read(Name+TEXT("Run")) && Rig.Model.Make(State,Name,Here,Yaw))
+            Rig.Model.Body->SetWorldScale3D(FVector(Scale));
+    }
+    auto* Body=Rig.Model.Body;
+    if (!Body) return false;
+    if (!Body->IsVisible()) Body->SetVisibility(true);
+    Rig.Model.Locate(Here,Yaw);
+    const auto& Clip=Moving?Rig.Run:Rig.Model.Take;
+    const auto Seconds=FMath::Fmod(FMath::Max(0.,Moving?Now-Animal.Changed:Now),Clip.Length());
+    Clip.Apply(*Body,Seconds);
+    // These sample points follow the skinned flanks. The number and shade
+    // still come from the host's field-guide mark, including on respawn.
+    const bool Pale=Animal.Mark<=4;
+    for (int32 I=0;I<2*(1+(Animal.Mark-1)%4);++I)
+    {
+        const auto Anchor=Clip.Find(FName(*FString::Printf(TEXT("Dapple%d"),I)));
+        if (Anchor<0) continue;
+        const auto Spot=Body->GetComponentTransform().TransformPosition(Clip.At(Anchor,Seconds).GetLocation());
+        const FString Key=Animal.Id+FString::Printf(TEXT("-%c%d"),Pale?'a':'b',I);
+        View.At(Key,TEXT(""),Spot,Body->GetComponentRotation(),FVector(.5,1.,.78)*Scale*(Doe?.061:.079),
+            Pale?TEXT("f7d7a2"):TEXT("492c27"));
+    }
+    return true;
+}
 void Tracks(FProps& View,FString Key,FVector From,FVector To,double Size)
 {
     const auto R=(To-From).Rotation();
@@ -339,7 +372,12 @@ void FHuntScene::Show(ACampState& State)
     for (const auto& Animal:H.Animals)
     {
         const auto& Kind=Animal.Kind();
-        if (!H.Visible(Animal,S) || Kind.Wood!=Wood || Kind.Id==TEXT("owl")) continue;
+        if (!H.Visible(Animal,S) || Kind.Wood!=Wood || Kind.Id==TEXT("owl"))
+        {
+            if (const auto* Rig=Herd.Find(Animal.Id); Rig && Rig->Model.Body && Rig->Model.Body->IsVisible())
+                Rig->Model.Body->SetVisibility(false);
+            continue;
+        }
         const auto& Key=Animal.Id;
         const auto Here=Animal.At(T);
         auto Trail=Animal.Escape()-Animal.Home();
@@ -349,17 +387,22 @@ void FHuntScene::Show(ACampState& State)
         auto Face=Trail.Rotation();
         if (!Animal.Away) Face.Yaw+=180.;
         const auto Id=Kind.Id;
-        const bool Bunny=Kind.Id==TEXT("hare") || Kind.Id==TEXT("fernhopper");
-        const FString Mesh=Bunny?TEXT("Leveret"):Id==TEXT("pheasant")?TEXT("Pheasant"):
-            Id==TEXT("doe")?TEXT("Doe"):Id==TEXT("stag")?TEXT("Stag"):Id==TEXT("mossdeer")?TEXT("Mossdeer"):
-            Id==TEXT("fox_kit")?TEXT("Kit"):TEXT("Bristle");
-        const auto Scale=Kind.Height/(Bunny?54.:Id==TEXT("wood_boar")?89.:Kind.Height);
-        const FVector P=Here+FVector(0,0,Bounce);
-        Face.Yaw+=180.;
-        Face.Pitch=Moving?8.*FMath::Sin(Phase):.68*FMath::Sin(4*T);
-        const FVector BodyScale(Scale,Scale,Scale*(Moving?1.:1.+.012*FMath::Sin(4.*T)));
-        View.At(Key,Mesh,P,Face,BodyScale);
-        if (!Animal.Lesson() && Kind.Shots) Coat(View,Animal,FTransform(Face,P,BodyScale));
+        const bool Rigged=(Id==TEXT("doe") || Id==TEXT("boar") || Id==TEXT("wood_boar")) &&
+            DeerOrBoar(State,View,Herd.FindOrAdd(Key),Animal,Here,Face.Yaw,T,Moving);
+        const FVector P=Here+FVector(0,0,Rigged?0.:Bounce);
+        if (!Rigged)
+        {
+            const bool Bunny=Kind.Id==TEXT("hare") || Kind.Id==TEXT("fernhopper");
+            const FString Mesh=Bunny?TEXT("Leveret"):Id==TEXT("pheasant")?TEXT("Pheasant"):
+                Id==TEXT("doe")?TEXT("Doe"):Id==TEXT("stag")?TEXT("Stag"):Id==TEXT("mossdeer")?TEXT("Mossdeer"):
+                Id==TEXT("fox_kit")?TEXT("Kit"):TEXT("Bristle");
+            const auto Scale=Kind.Height/(Bunny?54.:Id==TEXT("wood_boar")?89.:Kind.Height);
+            Face.Yaw+=180.;
+            Face.Pitch=Moving?8.*FMath::Sin(Phase):.68*FMath::Sin(4*T);
+            const FVector BodyScale(Scale,Scale,Scale*(Moving?1.:1.+.012*FMath::Sin(4.*T)));
+            View.At(Key,Mesh,P,Face,BodyScale);
+            if (!Animal.Lesson() && Kind.Shots) Coat(View,Animal,FTransform(Face,P,BodyScale));
+        }
         if (Id==TEXT("fernhopper"))
             for (int32 Side:{-1,1}) View.At(Key+FString::FromInt(Side),TEXT(""),P+Face.RotateVector({-11,Side*6.,47}),
                 FRotator(24,Face.Yaw,20*Side),{.072,.123,.36},TEXT("75a847"));
