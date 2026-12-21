@@ -88,14 +88,20 @@ void ACamper::ServerGather_Implementation(const FString& Id)
 void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
 {
     const auto& F=State.Field;
-    const int Cell=FClearing::Cell(Local.GetActorLocation());
+    const auto& Map=FVillagePlan::Get();
+    const auto Here=Local.GetActorLocation();
+    const int Cell=FClearing::MeadowCell(Here);
     if (!F.Areas.IsValidIndex(Cell)) return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const FLinearColor Ink(.012f,.032f,.027f,.91f),Gold=FLinearColor::FromSRGBColor(FColor::FromHex(TEXT("ffd48a")));
     const float X=W-230;
     DrawRect(Ink,X,16,214,60);
     DrawRect(Gold,X,16,3,60);
-    DrawText(F.Areas[Cell],Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
+    const bool Lane=Here.X>Map.Entrance() && Here.X< -Map.KeepClear &&
+        FMath::Abs(Here.Y-Map.Centre.Y)<Map.Road*.5;
+    const FString Area=Map.Inside(Here)?TEXT("Market Street"):Lane?TEXT("Village Lane"):
+        FClearing::Cell(Here)==INDEX_NONE?TEXT("Open meadow"):F.Areas[Cell];
+    DrawText(Area,Gold,X+15,22,GEngine->GetSmallFont(),1.04f);
     DrawText(FString::Printf(TEXT("Wood   %d      Stone   %d"),F.Wood,F.Stone),FLinearColor::White,X+15,46,GEngine->GetSmallFont(),1.13f);
     if (State.Story.HasForge())
     {

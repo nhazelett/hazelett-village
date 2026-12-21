@@ -2,8 +2,8 @@
   "format": 1,
   "prints_cm":[[-289,1040,0],[-337,1260,0],[-367,1468,0],[-504,1560,0],[-658,1635,0],[-823,1696,0]],
   "lesson_bolt_cm":[-1232,1410,0],
-  "procession_s":7.6,
-  "walk_home_cm":[[-491,492,0],[43,428,0],[304,304,0]],
+  "procession_s":34,
+  "walk_home_cm":[[-8060,-188,0],[-5660,-190,0],[-530,-190,0],[-171,-267,0],[213,-279,0]],
   "welcome": "A guest! Behind me! Wonderful!",
   "teaching": {"hits":3,"radius_cm":417,"reach_cm":245,"turn_s":1.35,"impact_s":0.89,"clipped_stamina":6},
   "trials": [

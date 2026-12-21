@@ -6,9 +6,9 @@
   "scoutSeconds": 2.4, "seedChance": 0.48, "seedsPerFind": 4,
   "fine": 0.10, "fineGain": 0.41, "prize": 0.018, "prizeGain": 0.27,
   "fineScale": 1.23, "prizeScale": 1.73, "variation": 0.19,
-  "seedTable": {"x":1990,"y":663}, "tent": {"x":1850,"y":850},
-  "bunting": {"x":590,"y":-419}, "road": {"x":1720,"y":-378},
-  "bushes": [{"x":1557,"y":424},{"x":2270,"y":510},{"x":2222,"y":-410},
+  "seedTable": {"x":-6960,"y":1110}, "tent": {"x":-7350,"y":1110},
+  "bunting": {"x":-7530,"y":-301}, "road": {"x":-6360,"y":-283},
+  "bushes": [{"x":-5950,"y":2170},{"x":-7540,"y":2380},{"x":-6920,"y":2780},
              {"x":-1680,"y":944},{"x":-1473,"y":-811},{"x":380,"y":1648}],
   "crops": [
     {"id":"cabbage","name":"Cabbage","plural":"cabbages","days":1,"amount":1,"grams":1380,"seeds":4},

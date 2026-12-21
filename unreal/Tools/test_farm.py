@@ -17,7 +17,9 @@ PAGE=json.loads((WORLD/'story/day-05.json').read_bytes())
 CROW,TABLE,BLANKET=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','stump','blanket'))
 Bed=namedtuple('Bed','id owner side crop plants wet grade amount grams x y')
 Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id option side plots')
-SPOTS=[(1960,y,0) for y in (-242,-88,98,252)]+[(1675,y,0) for y in (-357,-172,191,366)]
+FIELD=PAGE['targets']['field']['at_cm'][:2]
+SPOTS=[(FIELD[0]+x,FIELD[1]-86+y,0)
+       for x,rows in [(-120,(-282,-128,58,212)),(-405,(-357,-172,191,366))] for y in rows]
 PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK,READ=range(1,15)
 
 
@@ -49,7 +51,7 @@ def read_board(g):
     step(g,seat,'journal')
     board(g,seat,False)
     assert before.checksum==sync(g).checksum
-    print('PASS',g.count,'camp board after reload, turn away disables E, reading is local and preserves crops',flush=True)
+    print('PASS',g.count,'village board after reload, turn away disables E, reading is local and preserves crops',flush=True)
 
 
 def farm(g,seat=1):

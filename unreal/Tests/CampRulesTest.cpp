@@ -103,6 +103,14 @@ int main()
         }
         assert(!Safe(Local(Trail.Landing(true,0),false),false));
         puts("PASS trail ownership guards, 15 distinct landings, area-local save round trip");
+        constexpr double West=-10410.;
+        constexpr Point Meadow={-10110.,1830.,92.};
+        assert(Safe(Meadow,false,West) && !Safe(Meadow,true,West));
+        assert(Safe(CampRules::ToEngine(CampRules::ToSave(Meadow)),false,West));
+        assert(!Safe({West,0,92},false,West) && !Safe({West-300,0,92},false,West));
+        assert(!Safe({0,2980,92},false,West) && !Safe({2980,0,92},false,West));
+        assert(!Safe({0,-2980,92},false,West) && !Safe({West+125,0,0},false,West));
+        puts("PASS meadow extends west only, with the same ground and forest bounds");
     }
     {
         using CampSpeech::At;

@@ -2,7 +2,7 @@
   "format": 1,
   "day": 2,
   "fade_seconds": 3,
-  "hint": "Choose an open spot beyond the village.",
+  "hint": "Choose open land outside the fire and the village.",
   "entrance": "The Mayor's welcome",
   "night": "A singalong and a letter with burnt edges.",
   "bed": "blanket",
@@ -59,7 +59,7 @@
       "giver": "Mayor Hale",
       "opens": "A stake and a mailbox each",
       "steps": [
-        {"id": "claim_home", "type": "place", "target": "village", "scope": "each", "text": "Plant your stake beyond the village."},
+        {"id": "claim_home", "type": "place", "target": "village", "scope": "each", "text": "Stake a home outside the fire and the village."},
         {"id": "town_plan", "type": "talk", "target": "tailgate", "scope": "shared", "text": "Unroll the plan at the wagon.", "line": "First thing a town needs is somewhere for the music to sleep."}
       ]
     },

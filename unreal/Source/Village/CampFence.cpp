@@ -35,7 +35,7 @@ bool FCampFence::Valid() const
 {
     const auto& Rules=FSkillBook::Get().Workshop;
     const auto P=Point();
-    return FMath::Max(FMath::Abs(P.X),FMath::Abs(P.Y))<=Rules.Edge && P.Size2D()>=Rules.Ring;
+    return FVillagePlan::Get().OnGround(P,Rules.Edge) && P.Size2D()>=Rules.Ring;
 }
 
 FString FCampFence::Id() const
@@ -80,7 +80,8 @@ FString CheckFence(const ACamper& Player,const FCampFence& Site,const FTradeLedg
     }
     // Fences placed before the trail moved can still be loaded and reclaimed.
     const auto& Map=FVillagePlan::Get();
-    if (FVector::Dist2D(P,Map.Border)<=Map.BorderReach+Rules.Span*.5) return TEXT("Leave the trail open.");
+    if (!Map.OnGround(P,2980,Rules.Span*.5+8.)) return TEXT("Leave room by the treeline.");
+    if (const auto* Reason=Map.ClearFor(P,FMath::Abs(Half.X)+7,FMath::Abs(Half.Y)+7)) return Reason;
     if (Index!=INDEX_NONE || Trades.Fences.Num()>=Rules.Limit) return TEXT("No room for a fence here.");
     if (Field.Wood<Rules.Wood) return FString::Printf(TEXT("Gather %d wood first."),Rules.Wood);
     if (const auto* State=Player.GetWorld()->GetGameState<ACampState>())
@@ -169,7 +170,7 @@ void ACampMode::Fence(ACamper& Player,const FCampFence& Request,bool Take)
     auto Info=MakeShared<FJsonObject>();
     Info->SetStringField(TEXT("piece"),TEXT("fence"));
     Info->SetObjectField(TEXT("object"),Take?MakeShared<FJsonObject>():Piece.Snapshot());
-    Info->SetNumberField(TEXT("sector"),Store.Layout.Sectors[FClearing::Cell(Site.Point)]);
+    Info->SetNumberField(TEXT("sector"),Store.Layout.Sectors[FClearing::MeadowCell(Site.Point)]);
     auto Price=MakeShared<FJsonObject>();
     Price->SetNumberField(TEXT("wood"),Piece.Paid);
     Info->SetObjectField(TEXT("paid"),Price);

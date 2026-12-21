@@ -48,7 +48,7 @@ def together(g, **fields):
 def route(g, seat, start, end, reach):
     """Plan ordinary movement around colliders. Replan after every real input."""
     import heapq
-    solids = [(0,0,143), (264,48,105), (264,-100,105), (*POINTS['pile'],86)]
+    solids = [(0,0,143), (264,48,105), (264,-100,105), (*PLAN['fire_basket']['at_cm'][:2],86)]
     for key in ('lane_a','lane_b','lane_c','lane_d'):
         solids.append((*POINTS[key],73))
     for other in g.children:
@@ -67,7 +67,7 @@ def route(g, seat, start, end, reach):
                 boxes.setdefault((i,j),[]).append((x,y,r*r))
     def free(p):
         a,b=p
-        return max(abs(a),abs(b))<2880 and all((a-x)**2+(b-y)**2>=r for x,y,r in boxes.get((a//300,b//300),()))
+        return PLAN['district']['west_edge_cm']+80<a<2880 and abs(b)<2880 and all((a-x)**2+(b-y)**2>=r for x,y,r in boxes.get((a//300,b//300),()))
     def visible(p):
         n=math.ceil(math.dist(p,start)/22)
         return all(free((start[0]+(p[0]-start[0])*i/n,start[1]+(p[1]-start[1])*i/n)) for i in range(2,n+1))
@@ -238,18 +238,23 @@ def check(count, render, watch):
             go(g,seat,'tailgate',238)
         work(g)
         until(g,focus='band_post')
-        go(g,1,(-157,338),73)
+        px,py=POINTS['pile']
+        go(g,1,(px-110,py-78),72)
         work(g)
         together(g,front=1,back=0)
         assert town(g).pace==PLAN['post']['solo_cm_s']
         if count>1:
-            go(g,partner,(-128,483),78)
+            go(g,partner,(px-97,py+83),74)
             work(g,partner)
             together(g,front=1,back=partner)
+            actor=g.do(partner,'sample')
+            x,y=door('band_house')
+            seconds=(math.dist((actor.x,actor.y),(x,y))-119)/PLAN['post']['pair_cm_s']
+            yaw=math.degrees(math.atan2(y-actor.y,x-actor.x))
             for seat in (1,partner):
                 assert town(g,seat).pace==PLAN['post']['pair_cm_s']
-                g.send(seat,'walk 1.70 153')
-            time.sleep(1.94)
+                g.send(seat,f'walk {seconds} {yaw}')
+            time.sleep(seconds+.24)
             together(g,front=1,back=partner)
             work(g,partner)
         else:

@@ -256,10 +256,11 @@ def forest(g):
         g.shot(1)
         time.sleep(1.65)
         g.shot(1)
+    until(g,phase='night',timeout=DATA['procession_s']+12)
     agree(g,'-',phase='night')
     if g.render:
         go(g,1,(-301,407),95)
-        yaw=face(g,1,(-939,892))
+        yaw=face(g,1,door('band_house'))
         snap(g,yaw,4)
         go(g,1,(-417,-189),155)
         snap(g,31,-3)

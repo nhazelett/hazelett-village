@@ -55,8 +55,9 @@ def compare(g, sign, posted, loads, **lots):
 
 
 def seed(g):
-    g.seed([(-236,133,-150),(-242,375,-150),(151,297,-130),(0,560,-140),(119,530,180),
-            (220,450,180),(-381,560,-120),(-118,523,-120)])
+    px,py,_=PLAN['stockpile']['at_cm']
+    g.seed([(px+dx,py+dy,yaw) for dx,dy,yaw in [(106,-32,95),(-123,102,-74),(106,134,-77),
+            (-80,-218,0),(239,-215,0),(-293,-188,100),(-80,324,-60),(103,340,50)]])
     world = saved(g)
     world.update(schema_version=4,gathering=dict(play_seconds=12,stockpile=dict(wood=6,stone=2),sites={}))
     g.save.write_text(json.dumps(world))
@@ -109,7 +110,7 @@ def check(count, render):
         g.shot(1)
         print(f'PASS {count} saw wood from two players, framing by mission, builder off at night, roof on waking')
         for index in range(1,5):
-            walk(g,2,pile[0]-166,pile[1]+42)
+            walk(g,2,pile[0]-166,pile[1]+42,90)
             work(g,2)
             compare(g,'-','old_shed',{2:1},cabin=roof,
                     old_shed=(0,min(2,index-1),max(0,index-3),2 if index>1 else 0,index-1))

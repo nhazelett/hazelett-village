@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "VillageCanvas.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
@@ -10,74 +11,10 @@ namespace
 {
 // Draw the wood, metalwork and paper in one canvas batch. All letters and
 // names stay live so a new record can arrive while the page is open.
-FLinearColor Dye(uint32 RGB,float Opacity=1)
+using VillageInk::Dye;
+struct FNoticeboard : VillageInk::FPage
 {
-    auto C=FLinearColor::FromSRGBColor(FColor(uint8(RGB>>16),uint8(RGB>>8),uint8(RGB)));
-    C.A=Opacity;
-    return C;
-}
-
-struct FNoticeboard
-{
-    using Point=FVector2D;
-    TArray<FCanvasUVTri> Art;
-    float X,Y,Z;
-    Point Screen(Point P) const { return {X+P.X*Z,Y+P.Y*Z}; }
-    void Tri(Point A,Point B,Point C,FLinearColor Ink)
-    {
-        auto& T=Art.AddDefaulted_GetRef();
-        T.V0_Pos=Screen(A); T.V1_Pos=Screen(B); T.V2_Pos=Screen(C);
-        T.V0_Color=T.V1_Color=T.V2_Color=Ink;
-    }
-    void Quad(Point A,Point B,Point C,Point D,FLinearColor Ink)
-    {
-        Tri(A,B,C,Ink); Tri(A,C,D,Ink);
-    }
-    void Box(double L,double T,double W,double H,FLinearColor C)
-    {
-        Quad({L,T},{L+W,T},{L+W,T+H},{L,T+H},C);
-    }
-    void Stroke(Point A,Point B,double R,FLinearColor C)
-    {
-        const auto V=B-A;
-        const auto D=Point(-V.Y,V.X).GetSafeNormal()*R*.5;
-        Quad(A-D,B-D,B+D,A+D,C);
-    }
-    void Oval(double L,double T,double W,double H,FLinearColor C)
-    {
-        Point Last(L+W,T);
-        for (int I=1;I<=12;++I)
-        {
-            const double U=I*UE_DOUBLE_PI/6;
-            const Point P(L+W*FMath::Cos(U),T+H*FMath::Sin(U));
-            Tri({L,T},Last,P,C);
-            Last=P;
-        }
-    }
-    void Pin(double L,double T,uint32 C)
-    {
-        Oval(L+2,T+4,6,5,Dye(0x341b0d,.29f));
-        Oval(L,T+1,5.8,5.8,Dye(0x552a19));
-        Oval(L,T,5.3,5.3,Dye(C));
-        Oval(L-1.2,T-1.9,2,1.4,Dye(0xfff3c2,.84f));
-    }
-    void Sprig(double L,double T,int Side)
-    {
-        const auto Stem=Dye(0xf7cf83);
-        Stroke({L,T},{L+Side*55,T-7},1.8,Stem);
-        for (int I=0;I<4;++I)
-        {
-            const Point Foot(L+Side*(8+I*11),T-1.4*I);
-            for (int S:{-1,1})
-            {
-                const Point Tip=Foot+Point(Side*12,S*(12-I));
-                const Point Mid=(Foot+Tip)*.5,V(2.7*Side,-3.6*S);
-                Tri(Foot,Mid-V,Tip,Dye(0xdca456));
-                Tri(Foot,Mid+V,Tip,Stem);
-            }
-        }
-        Oval(L+Side*57,T-7,3,3,Stem);
-    }
+    using FPage::FPage;
     void Paper(double L,double T,double H,int S,uint32 C,uint32 PinColour)
     {
         constexpr double W=398;
@@ -178,7 +115,7 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
     if (Camper.bJournal)
     {
         DrawRect(FLinearColor(0,0,0,.56f),0,0,W,H);
-        FNoticeboard Surface{{},X,Y,Z};
+        FNoticeboard Surface(X,Y,Z);
         Surface.Paint(*Canvas);
         auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
         const auto Brown=Dye(0x412717),Pine=Dye(0x224f3f),Rust=Dye(0x823619);
@@ -264,7 +201,9 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
     {
         const auto Aim=R.Ahead(Here,Facing,Use.Option);
         const bool Clear=F.Space(Aim,Facing,Use.Option,Use.Id);
-        Top=Clear?Use.Hint:TEXT("Leave room for the village and other beds");
+        const auto Half=Use.Option*R.Square*.5;
+        const auto* Reason=FVillagePlan::Get().ClearFor(Aim,Half,Half,Facing);
+        Top=Clear?Use.Hint:Reason?Reason:TEXT("Leave room for the other beds.");
         Hint=Use.Id?TEXT("U   Cancel move"):TEXT("Z   Bed size     /     Building 5 and 15 unlock larger beds");
     }
     else if (Help.Action==Garden::Pick || Help.Action==Garden::Donate || Help.Action==Garden::Claim)

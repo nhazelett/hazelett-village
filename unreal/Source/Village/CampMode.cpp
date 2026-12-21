@@ -50,7 +50,7 @@ bool Pose(const Object& Row,FVector& P,double& Yaw,bool& Wood)
         (Area!=TEXT("village") && Area!=TEXT("whisperwood")))) return false;
     Wood=Area==TEXT("whisperwood");
     const auto Saved=CampRules::ToEngine({X,Y,Z});
-    if (!TrailRules::Safe(Saved,Wood)) return false;
+    if (!TrailRules::Safe(Saved,Wood,FVillagePlan::Get().West+10.)) return false;
     const auto Converted=TrailRules::World(Saved,Wood);
     P=FVector(Converted.X,Converted.Y,Converted.Z);
     return !P.ContainsNaN();
@@ -352,7 +352,7 @@ void ACampMode::Capture(AController* PC,int32 Slot)
     const Object* Previous=nullptr;
     Object Row=Players->TryGetObjectField(Key(Slot),Previous) ? *Previous : MakeShared<FJsonObject>();
     Pawn->Skills.Write(Row);
-    if (!TrailRules::Safe(Local,Pawn->bInWood)) return;
+    if (!TrailRules::Safe(Local,Pawn->bInWood,FVillagePlan::Get().West+10.)) return;
     Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
     Row->SetNumberField(TEXT("slot"),Slot);
     Row->SetStringField(TEXT("color"),CampRules::Colors[Slot-1]);

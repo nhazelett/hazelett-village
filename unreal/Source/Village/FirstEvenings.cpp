@@ -142,7 +142,7 @@ void FVillageScene::Show(ACampState& State)
             {
                 // The Mayor's letter and the garden records use the same board.
                 const auto Board=Plan.Board;
-                const auto Facing=(Plan.Pile-Board).Rotation().Yaw;
+                const auto Facing=(FVector(Plan.Entrance(),Plan.Centre.Y,0)-Board).Rotation().Yaw;
                 const FTransform Pose(FRotator(0,Facing-90.,0),Board,FVector(1.13));
                 if (Night || Story.Phase==FFamilyStory::Dusk)
                 {

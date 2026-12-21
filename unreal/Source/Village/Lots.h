@@ -36,6 +36,14 @@ struct FVillagePlan
         const auto& Plan=Get();
         return {{Plan.Border.X,Plan.Border.Y,0.},Plan.BorderReach};
     }
+    // The fire remains at the origin. The street follows the negative X
+    // axis into a separate reserve. Only the western boundary has moved.
+    FVector Centre=FVector::ZeroVector, Reserve=FVector::ZeroVector, Basket=FVector::ZeroVector;
+    double West=-2990., Road=0;
+    double Entrance() const { return Centre.X+Reserve.X; }
+    bool Inside(const FVector& P,double Margin=0) const;
+    bool OnGround(const FVector& P,double Edge,double Radius=0) const;
+    const TCHAR* ClearFor(const FVector& P,double HalfX,double HalfY,double Facing=0.) const;
     FVector Pile=FVector::ZeroVector;
     float Reach=0, KeepClear=0, Spacing=0, Solo=0, Pair=0, Grip=0, Porch=0, Lean=0, Walk=0;
     FVector Mayor=FVector::ZeroVector, Bench=FVector::ZeroVector, Wagon=FVector::ZeroVector;

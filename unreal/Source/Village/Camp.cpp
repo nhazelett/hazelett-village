@@ -455,6 +455,12 @@ void ACampHUD::DrawHUD()
         else DrawSkills(*Viewer);
         return;
     }
+    if (Stage && !Viewer->bInWood && !Viewer->FitView && !PlayerOwner->bShowMouseCursor &&
+        PlayerOwner->IsInputKeyDown(EKeys::M))
+    {
+        DrawVillageMap(*Stage,*Viewer);
+        return;
+    }
     if (Viewer->bStoryShot && Stage)
     {
         const auto& Caption=Viewer->ShotCaption;
@@ -535,7 +541,7 @@ void ACampHUD::DrawHUD()
         }
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,284,54);
-    DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   CAMPFIRE"),FLinearColor(1,.77f,.42f),28,24);
+    DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   M  map"),FLinearColor(1,.77f,.42f),28,24);
     DrawText(FString::Printf(TEXT("%s   %d / 8   |   %s   |   J journal   |   Esc"),
         GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count,
         Viewer->bInWood?TEXT("Ctrl lock"):TEXT("V view")),FLinearColor::White,28,45);

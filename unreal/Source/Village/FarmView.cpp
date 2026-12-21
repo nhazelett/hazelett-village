@@ -291,7 +291,7 @@ void FGardenScene::Show(ACampState& State)
         }
     }
     if (S.Done(TEXT("show_harvest")))
-        V.Crate(TEXT("share"),FVillagePlan::Get().Pile,S.Hunt.Stock,HasCrate);
+        V.Crate(TEXT("share"),FVillagePlan::Get().Basket,S.Hunt.Stock,HasCrate);
     const TCHAR* Hat=HasStrawHat?TEXT("DaisyHat"):TEXT("StrawHat");
     if (S.Done(TEXT("raise_crow")))
     {

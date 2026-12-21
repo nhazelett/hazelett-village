@@ -28,7 +28,7 @@
       "radius_cm": 275
     },
     "earth": {
-      "at_cm": [-518, -47, 0],
+      "at_cm": [-6255, 824, 0],
       "radius_cm": 204
     },
     "lane_a": {
@@ -69,7 +69,7 @@
       "giver": "Bramble",
       "opens": "A shared cabin",
       "steps": [
-        {"id": "first_load", "type": "deliver", "target": "walls", "scope": "shared", "text": "Carry wood to the cabin.", "amount": 4, "material": "wood", "stage": "framed"},
+        {"id": "first_load", "type": "deliver", "target": "walls", "scope": "shared", "text": "Take the village path. Carry wood from the pile to the cabin.", "amount": 4, "material": "wood", "stage": "framed"},
         {"id": "first_wall", "type": "together", "target": "walls", "scope": "shared", "text": "Lift together at the cabin frame.", "seconds": 6, "stage": "roofed"},
         {"id": "last_board", "type": "deliver", "target": "walls", "scope": "shared", "text": "Fit the door and the last boards.", "material": "wood", "amount": 2, "stage": "finished"}
       ]

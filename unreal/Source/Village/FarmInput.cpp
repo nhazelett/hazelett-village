@@ -66,7 +66,7 @@ FFarmUse ACamper::GardenUse(const FFamilyStory& S,bool Lesson) const
     if (S.Phase!=FFamilyStory::Sleep && Near(Plan.Board) &&
         GetControlRotation().Vector().GetSafeNormal2D().Dot((Plan.Board-Here).GetSafeNormal2D())>.87)
         return {Garden::ReadBoard,0,0,TEXT("E   Read the garden board")};
-    const auto Bin=Plan.Pile;
+    const auto Bin=Plan.Basket;
     // A camper petting Baxter or chopping beside the hearth should never
     // give away a vegetable by mistake. Look at the shared crate to offer it.
     if (S.Done(TEXT("show_harvest")) && Near(Bin) &&
