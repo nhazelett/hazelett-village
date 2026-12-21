@@ -31,6 +31,14 @@ On level ground away from paths, water and structures, press Z to choose a garde
 
 Six story days are currently playable. The Development build has two optional previews that use their own saves under Saved/Tests. **Try-Valley.cmd** opens a solo preview. **Try-Visits.cmd** opens two local windows. The preview accepts the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
 
+### Try your own camper
+
+In Development, finish all six available days in **Play the story** and save. Open **My valley** (`Try-My-Valley.cmd`) and choose your camper. **Explore solo** opens the valley without a listener. To play together, choose **Host my village**, open My valley in another window on the same PC, switch to another finished camper and choose **Join on this PC**. Use a different camper in each window.
+
+Browsing reads the saved names. Starting a preview makes a separate copy of that camper’s village under `Saved/Tests/2026122198`. The next time you play, the preview continues from that copy. Progress stays in the preview. Your regular story keeps its own day 11 unlock.
+
+`Tools/test_my_valley.py` exercises these buttons with two separate test folders. Pass one `--world` per completed test_solo save. Add `--negative` to check unfinished or invalid campers and a newer preview that must remain untouched.
+
 ## Playtest notes
 
 Press **F8** during play or from a menu. Check the captured frame, type a note and choose Blocker, Important, Normal or Polish. Enter starts a new line. **Ctrl+Enter** or **Save note** keeps the report. **Esc** or **F8** discards it. The other players can keep playing, including during combat. Your character lets go of held actions.
