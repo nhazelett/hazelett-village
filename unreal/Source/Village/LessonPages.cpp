@@ -187,7 +187,7 @@ void ACampHUD::DrawQuest(const FString& Head,const FString& Title,const FString&
 bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)
 {
     using namespace VillageInk;
-    const auto View=State.Story.Window(Camper.Slot,Camper.CardIndex);
+    const auto View=Camper.LessonWindow(State.Story);
     if (!View.Task) return false;
     const auto& Task=*View.Task;
     const float W=Canvas->SizeX,H=Canvas->SizeY,S=FMath::Min(W/1000.f,H/650.f);

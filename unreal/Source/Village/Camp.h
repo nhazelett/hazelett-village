@@ -161,6 +161,14 @@ public:
     virtual void OnJumped_Implementation() override;
     UFUNCTION(NetMulticast,Reliable) void Swing(FVector Target,bool Tree,float Scale,float Height,double Start);
     void AnimateTool(float Dt);
+    void LendHands(float Dt);
+    bool WorkshopCamera(FMinimalViewInfo& Out) const;
+    TSharedPtr<FCampTake> HelpPose;
+    FString HelpClip;
+    float HelpBlend=0;
+    double HelpFrame=0;
+    FTransform HelpStand=FTransform::Identity;
+    FVector HelpEye=FVector::ZeroVector, HelpFocus=FVector::ZeroVector;
     void ToolFrame(const FCampTake& Pose,FTransform Handle,float Weight);
     double StrokeAt=-100;
     float StrokeAlpha=0;
@@ -222,6 +230,9 @@ public:
     UFUNCTION(Server,Reliable) void ServerLesson(const FString& Step,int32 Cursor,bool End,bool Skip);
     bool LessonInput(bool Skip=false,int32 Pick=0);
     int32 CardIndex=0, DesignIndex=0;
+    FStoryTask Chat;
+    FLessonView LessonWindow(const FFamilyStory& S) const;
+    UFUNCTION(Client,Reliable) void ClientTeacher(const FString& Speaker,const FString& Words);
     FVector2D LessonCursor=FVector2D(-1,-1);
     bool LessonKey(FKey Key,bool Repeat=false);
     void LessonTick();

@@ -131,6 +131,7 @@ struct FFamilyStory
     const FStoryMark* Offer(int32 Seat) const;
     const FHouseLook* Look(const FPlot& Plot) const;
     FVector Teacher(const FString& Name) const;
+    const FStoryTask* Revisit(const FVector& Here) const;
     bool AtTeacher(const FString& Name,const FVector& P) const;
     FLessonView Window(int32 Seat,int32 Archive=0) const;
     bool HasKitchen() const { return Day>=6 && Kitchen.Open() && HasFarm(); }

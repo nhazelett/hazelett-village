@@ -108,7 +108,7 @@ void ACamper::AnimateTool(float Dt)
 
 void ACamper::ToolFrame(const FCampTake& Take,FTransform Pose,float Weight)
 {
-    if (!Implement || &Take!=WorkPose.Get() || StrokeAt<0) return;
+    if (!Implement || &Take!=WorkPose.Get() || StrokeAt<0 || HelpBlend>0) return;
     const double Reveal=FMath::SmoothStep(.65f,.945f,Weight);
     Implement->SetVisibility(Reveal>.02);
     // Grow the shaft about the left hand, never around the butt of the tool.

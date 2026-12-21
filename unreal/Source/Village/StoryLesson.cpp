@@ -95,9 +95,17 @@ FVector FFamilyStory::Teacher(const FString& Name) const
         return Plan.Lots[TEXT("forge")].Local(R.Smith.X,R.Smith.Y,R.Smith.Z);
     }
     if (Name==TEXT("Wren"))
-        return Done(TEXT("waystone"))?Plan.Border+FVector(116,-130,0):FHuntRules::Wren();
+        return Day==4 && Done(TEXT("waystone"))?Plan.Border+FVector(116,-130,0):FHuntRules::Wren();
     if (Name==TEXT("Hazel"))
+    {
+        if (Done(TEXT("show_harvest")))
+        {
+            if (Phase==Night || Phase==Dusk || Phase==Sleep)
+                return Book.Task(TEXT("show_harvest"))->Place.Point+FVector(-84,-52,0);
+            return FFarmRules::Get().SeedTable.At()+FVector(-84,57,0);
+        }
         return Book.Task(TEXT("raise_crow"))->Place.Point+FVector(-20,-181,0);
+    }
     if (Name==TEXT("Mags"))
     {
         if (!Done(TEXT("push_cart"))) return Book.Task(TEXT("push_cart"))->Place.Point+FVector(52,-174,0);
@@ -107,6 +115,21 @@ FVector FFamilyStory::Teacher(const FString& Name) const
     if (Day==1 && Done(TEXT("first_load")) && !Done(TEXT("lamp_a")))
         return Book.Task(TEXT("build_bed"))->Place.Point+FVector(114,-178,0);
     return Book.Task(TEXT("meet_bramble"))->Place.Point;
+}
+
+const FStoryTask* FFamilyStory::Revisit(const FVector& Here) const
+{
+    if (!Finished || !Campaign()) return nullptr;
+    const FStoryTask* Nearest=nullptr;
+    double Range=FSkillBook::Get().Workshop.Talk;
+    for (int32 I=Steps.Num()-1;I>=0;--I)
+    {
+        const auto* Task=FStoryBook::Get().Task(Steps[I].Key);
+        if (!Steps[I].Closed || !Task || !Task->LastStep || Task->Card.Closing.IsEmpty()) continue;
+        const double Dist=FVector::Dist2D(Teacher(Task->Giver),Here);
+        if (Dist<Range) { Nearest=Task; Range=Dist; }
+    }
+    return Nearest;
 }
 
 bool FFamilyStory::AtTeacher(const FString& Name,const FVector& P) const

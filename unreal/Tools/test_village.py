@@ -1,6 +1,6 @@
 """Take the new lane at walking speed and test all three personal building tools."""
 import argparse
-from test_lessons import talk
+from test_lessons import finish, talk
 import json
 import math
 import time
@@ -135,6 +135,12 @@ def garden(count):
         request(g,seat,PLACE,0,4)
         before=sync(g,lambda f:len(f.plots)==1)
         assert before.plots[1].owner==seat and before.plots[1].side==4
+        if count==1:
+            here=g.do(1,'walk .3 180')
+            time.sleep(.48)
+            stayed=g.do(1,'sample')
+            assert math.hypot(stayed.x-here.x,stayed.y-here.y)<4
+            finish(g,'break_ground')
         go(g,seat,(ENTRY-750,Y),134)
         request(g,seat,MOVE,1)
         assert sync(g).checksum==before.checksum

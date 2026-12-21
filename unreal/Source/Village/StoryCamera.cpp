@@ -75,6 +75,20 @@ FLessonView FFamilyStory::Window(int32 Seat,int32 Archive) const
     return View;
 }
 
+void ACamper::ClientTeacher_Implementation(const FString& Name,const FString& Words)
+{
+    // Friendly visits do not advance a mission or put the village into a shared cutscene.
+    Chat.Mission=TEXT("visit");
+    Chat.Brief={{Name,Words}};
+}
+
+FLessonView ACamper::LessonWindow(const FFamilyStory& S) const
+{
+    const auto Page=S.Window(Slot,CardIndex);
+    if (Page.Task || Chat.Brief.IsEmpty()) return Page;
+    return {&Chat,&Chat.Brief[0],0,1};
+}
+
 bool ACamper::LessonKey(FKey Key,bool Repeat)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
@@ -82,7 +96,7 @@ bool ACamper::LessonKey(FKey Key,bool Repeat)
     if (!State || !PC || !IsLocallyControlled() || InOpening() || Crossing() || bTakingNote || FitView ||
         !State->Story.Campaign() || (PC->bShowMouseCursor && !InLesson)) return false;
     const auto& S=State->Story;
-    const auto Page=S.Window(Slot,CardIndex);
+    const auto Page=LessonWindow(S);
     if (!Page.Task)
     {
         if (bJournal && Key==EKeys::L)
@@ -97,7 +111,11 @@ bool ACamper::LessonKey(FKey Key,bool Repeat)
     const bool Right=Key==EKeys::Right || Key==EKeys::D;
     const bool Click=Key==EKeys::LeftMouseButton;
     const bool Accept=Key==EKeys::F || Key==EKeys::SpaceBar || Key==EKeys::Enter || Click;
-    if (Page.Archive)
+    if (Page.Task==&Chat)
+    {
+        if (Accept || Key==EKeys::Escape) Chat.Brief.Reset();
+    }
+    else if (Page.Archive)
     {
         if (Left || Right) CardIndex=(Page.Index+(Left?-1:1)+Page.Count)%Page.Count+1;
         else if (Key==EKeys::J) Journal();
@@ -121,7 +139,7 @@ void ACamper::LessonTick()
     auto* PC=Cast<APlayerController>(GetController());
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!PC || !State || bTakingNote) return;
-    const auto Page=State->Story.Window(Slot,CardIndex);
+    const auto Page=LessonWindow(State->Story);
     const bool Pause=Page.Task && !InOpening() && !Crossing();
     if (Page.Picking)
     {
@@ -163,7 +181,7 @@ void ACamper::LessonTick()
 
 bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
 {
-    const auto Page=State.Story.Window(Slot);
+    const auto Page=LessonWindow(State.Story);
     const FString Who=Page.Speech?Page.Speech->Speaker:FString();
     auto* CastMember=Speaker(State,Who);
     const bool Speak=CastMember && CastMember->Body;

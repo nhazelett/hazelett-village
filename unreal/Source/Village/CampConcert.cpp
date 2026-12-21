@@ -306,7 +306,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     bool End=false;
     const auto* PC=Owner.GetWorld()->GetFirstPlayerController();
     const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
-    const bool Talk=Scene<0 && Local && Story.Reading(Local->Slot,End);
+    const bool Talk=Scene<0 && Local && (!Local->Chat.Brief.IsEmpty() || Story.Reading(Local->Slot,End));
     const bool Rest=Talk || Away || (Scene<0 && Story.Campaign() && Story.Phase!=FFamilyStory::Night &&
         Story.Phase!=FFamilyStory::Sleep && Story.Phase!=FFamilyStory::Dusk && !Solo);
     const bool Silent=Rest || Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));

@@ -237,12 +237,12 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("page")) TurnPage();
             // Exercise actual key bindings as well as the direct interaction tests.
             if (Op==TEXT("key") && Words.Num()==4 && (Words[2]==TEXT("F") || Words[2]==TEXT("R") || Words[2]==TEXT("M") ||
-                Words[2]==TEXT("T") || Words[2]==TEXT("P") || Words[2]==TEXT("One") || Words[2]==TEXT("Two")) &&
+                Words[2]==TEXT("T") || Words[2]==TEXT("P") || Words[2]==TEXT("G") || Words[2]==TEXT("One") || Words[2]==TEXT("Two")) &&
                 (Words[3]==TEXT("down") || Words[3]==TEXT("up")))
             {
                 const bool Down=Words[3]==TEXT("down");
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Words[2]==TEXT("F")?EKeys::F:Words[2]==TEXT("M")?EKeys::M:
-                    Words[2]==TEXT("P")?EKeys::P:Words[2]==TEXT("T")?EKeys::T:
+                    Words[2]==TEXT("P")?EKeys::P:Words[2]==TEXT("T")?EKeys::T:Words[2]==TEXT("G")?EKeys::G:
                     Words[2]==TEXT("One")?EKeys::One:Words[2]==TEXT("Two")?EKeys::Two:EKeys::R,
                     Down?IE_Pressed:IE_Released,Down?1.f:0.f));
             }
@@ -250,7 +250,7 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("lesson"))
             {
                 const auto& S=State->Story;
-                const auto Page=S.Window(Slot,CardIndex);
+                const auto Page=LessonWindow(S);
                 const auto* Offer=S.Offer(Slot);
                 const auto* Step=Offer?FStoryBook::Get().Task(Offer->Key):nullptr;
                 const auto Pos=Step?S.Teacher(Step->Giver):FVector::ZeroVector;

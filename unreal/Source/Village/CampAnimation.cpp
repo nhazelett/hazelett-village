@@ -247,6 +247,13 @@ struct FCampPose final : FAnimInstanceProxy
             Work=Owner->WorkPose;
             StrokeTime=Owner->StrokeTime+Owner->StrokeOffset;
             StrokeWeight=Owner->StrokeAlpha;
+            if (Owner->HelpBlend>0)
+            {
+                Work=Owner->HelpPose;
+                StrokeTime=Owner->HelpFrame;
+                StrokeWeight=FMath::SmoothStep(0.f,1.f,Owner->HelpBlend);
+                Battle.Equipped=Battle.Archery=false;
+            }
             const float Phase = FMath::Fmod(Owner->GetGameTimeSinceCreation()+.13f*(Owner->GetUniqueID()%23),3.57f);
             Blink = 1.f-FMath::SmoothStep(.013f,.091f,FMath::Abs(Phase-2.95f));
             const FVector Velocity = Owner->GetVelocity();

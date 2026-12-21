@@ -308,7 +308,8 @@ void ACampState::Plant()
     Mist->SetFogDensity(.12f);
     Mist->SetFogHeightFalloff(.109f);
     Mist->SetStartDistance(786.f);
-    Mist->SetFogCutoffDistance(17450.f);
+    // Keep the entire treeline in the mist when looking down the village lane.
+    Mist->SetFogCutoffDistance(19600.f);
     Mist->SetFogMaxOpacity(.587f);
     Mist->RegisterComponent();
     Landscape->Sun=Sun;

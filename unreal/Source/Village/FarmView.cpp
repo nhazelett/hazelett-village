@@ -408,6 +408,7 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (!PC || !State || bInWood || InOpening() || !IsLocallyControlled()) return;
     if (LessonCamera(*State,DeltaSeconds,Out)) return;
+    if (WorkshopCamera(Out)) return;
     const auto& S=State->Story;
     const double Now=State->StageTime();
     auto Shot=[&](double Start,double Length,FVector Eye,FVector Target,float Lens)

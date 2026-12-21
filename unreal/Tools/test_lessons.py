@@ -29,6 +29,23 @@ def press(g,key='f',seat=1):
     time.sleep(.09)
 
 
+def visit(g,seat=1,other=None):
+    from test_welcome import go
+    go(g,seat,'old_man',184)
+    g.do(seat,'key G down')
+    g.do(seat,'key G up')
+    page(g,seat,kind='speech',mission='visit',blocked=1)
+    if seat<=g.render:
+        page(g,seat,zoom=1)
+        g.shot(seat)
+    if other:
+        assert page(g,other).kind=='none'
+        assert page(g,other).zoom==0 and not page(g,other).blocked
+    press(g,'esc',seat)
+    page(g,seat,kind='none',blocked=0,zoom=0)
+    print('PASS close-up and return for player',seat,'while visiting Bramble')
+
+
 def show(g,kind,wait=.55):
     if g.render:
         time.sleep(wait)

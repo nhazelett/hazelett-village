@@ -481,8 +481,9 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
             {
                 const auto* Mark=Story.Current();
                 const auto& Lines=FKitchenRules::Get().Apologies;
-                const int32 N=Lines.Num()*Mark->Score(1)/Mark->Need;
-                if (!Mark->Score(1) || N<Lines.Num()*(Mark->Score(1)+Millis)/Mark->Need)
+                const int32 Prior=Lines.Num()*Mark->Score(1)/Mark->Need;
+                const int32 N=FMath::Min(Lines.Num()-1,Lines.Num()*(Mark->Score(1)+Millis)/Mark->Need);
+                if (Lines.IsValidIndex(N) && (!Mark->Score(1) || N>Prior))
                     for (const auto& Pair:Slots)
                         if (auto* P=Cast<ACamper>(Pair.Key->GetPawn()))
                             P->ClientNote(TEXT("Mags    ")+Lines[N]);

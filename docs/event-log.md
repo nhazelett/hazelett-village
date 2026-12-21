@@ -50,6 +50,7 @@ Readers should tolerate additional detail fields and skip unfamiliar verbs. A ch
 | --- | --- | --- |
 | `unlock_earned` | Camper who crossed a threshold and stable unlock ID | The new integer `level` and `skill` ID. Queues this camper's next visit with the teacher. |
 | `unlock_mentioned` | Visiting camper and teacher ID | The `unlock` ID just discussed. The host removes that one pending line. |
+| `villager_spoken` | Visiting camper and completed lesson ID | The player talked to the `giver` again. This opens a local conversation and awards no further progress. |
 | `record_set` | Last worker on a tree or rock, targeting `trees_felled` or `rocks_mined` | New `personal` count and `family_total`. Boolean `family_best` is true only when this camper raised the family best. |
 | `skill_level_up` | Camper who earned the level and stable skill ID | `level` is the new level. One event per level crossed, at the camper's position in the current area. Rejoining and reloading never replay it. Ordinary XP gains have no event. |
 

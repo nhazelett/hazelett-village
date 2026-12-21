@@ -218,6 +218,7 @@ void ACamper::Tick(float DeltaSeconds)
     if (Audience || Crossing() || bInWood || bFence || HasBowOut() || UsingPost()) Locked.Reset();
     else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
+    LendHands(DeltaSeconds);
     DressBlade();
     VisitBaxter(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
@@ -548,7 +549,7 @@ void ACampHUD::DrawHUD()
     }
     if (Stage && Stage->Story.Campaign() && !Viewer->FitView)
     {
-        const FString Nav=Stage->Story.Finished?
+        const FString Nav=Stage->Story.Finished && GetNetMode()!=NM_Standalone?
             FString::Printf(TEXT("%s    %d / 8     M   Map     J   Journal"),GetNetMode()==NM_Client?TEXT("Guest"):TEXT("Village"),Count):
             FString(TEXT("M   Map      J   Journal      Esc   Menu"));
         DrawRect(FLinearColor(.031f,.013f,.006f,.91f),16,16,272,33);

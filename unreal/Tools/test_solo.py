@@ -12,7 +12,7 @@ import test_farm as farm
 import test_forge as smith
 import test_hunt as hunt
 import test_welcome as welcome
-from test_lessons import book, finish, page, pick, talk
+from test_lessons import book, finish, page, pick, talk, visit
 from test_skills import harvest, saved
 from test_story import agree, until, work
 from test_thorns import Battle
@@ -93,14 +93,19 @@ def verify(g):
     missions=[m for i in range(1,7) for m in json.loads((WORLD/f'story/day-{i:02}.json').read_bytes())['missions']]
     ids=[m['id'] for m in missions]
     cards=[m['id'] for m in missions if 'job_card' in m]
-    for verb in ('briefing_heard','mission_started','mission_done'):
+    for verb in ('conversation_started','briefing_heard','mission_started','mission_done'):
         assert [e['target'] for e in g.actors(verb)]==ids,verb
+    timeline=[(e['verb'],e['target']) for e in g.events() if e['verb'] in
+              ('conversation_started','briefing_heard','mission_started','mission_done')]
+    assert timeline==[(v,m) for m in ids for v in
+                      ('conversation_started','briefing_heard','mission_started','mission_done')]
     assert [e['target'] for e in g.actors('job_card_seen')]==cards
     assert not g.actors('tutorial_completed') and not page(g).ready
     for p in g.logs:
         standalone(p.read_text(errors='replace'))
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
     book(g,len(cards))
+    visit(g)
     print('PASS',len(missions),'briefings and missions in order,',len(cards),'cards exactly once and reread after restart')
     print('PASS no listener, no early co-op unlock, one unchanged player identity through all six solo days')
 
