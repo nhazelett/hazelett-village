@@ -74,6 +74,8 @@ struct FFarmRules
     UPROPERTY() FFieldPoint Tent;
     UPROPERTY() FFieldPoint Bunting;
     UPROPERTY() FFieldPoint Road;
+    // Hazel's place by the bonfire, every evening after her first one.
+    UPROPERTY() FFieldPoint Fireside;
     UPROPERTY() TArray<FFieldPoint> Bushes;
     bool Valid=false;
     static const FFarmRules& Get();
@@ -157,7 +159,6 @@ struct FFamilyFarm
     UPROPERTY() TArray<FGreenPatch> Patches;
     UPROPERTY() TArray<int32> Picked;
     UPROPERTY(Transient) double Arrived=-1;
-    UPROPERTY(Transient) double Jump=-1;
     UPROPERTY(Transient) double Nibble=-1;
     UPROPERTY(Transient) double Reveal=-1;
     UPROPERTY(Transient) double Goodnight=-1;
@@ -166,6 +167,8 @@ struct FFamilyFarm
     const FGardenBed* Nearest(FVector Here,double Facing) const;
     bool Space(const struct FClearing& Field,FVector At,float Facing,int32 Side,int32 Moving=0) const;
     bool SetValley(bool Open);
+    // Hazel's own bed for a camper's first lesson, already built.
+    const FGardenBed* Prepare(const struct FClearing& Field,int32 Seat);
     int32 Record(int32 Crop) const;
     int32 Room(const FPantry& Bag) const;
     void Write(const TSharedPtr<FJsonObject>& Row) const;
@@ -192,5 +195,7 @@ namespace Garden
 {
     TArray<FBagItem> Gifts(const FFamilyStory& S,int32 Seat);
     FVector Delivery(const FFamilyStory& S,int32 Seat);
+    bool AtDisplay(const FFamilyStory& S);
+    FVector Evening(const FFamilyStory& S);
     FVector Target(const FFamilyStory& S,int32 Seat,const FStoryTask& Task);
 }

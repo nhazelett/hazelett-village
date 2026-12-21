@@ -36,7 +36,7 @@
         "at": {"Mayor Hale": [-5650, -790], "Bramble": [-5385, -780]},
         "lines": [
           {"speaker": "Mayor Hale", "line": "That is the PINKEST wagon I have ever seen! Hello! Are you lost?"},
-          {"speaker": "Ezgi", "line": "Lost? Darling, I've never been lost in my life. I'm Ezgi. I design homes."},
+          {"speaker": "Ezgi", "line": "Lost? I've never been lost in my life. I'm Ezgi. I design homes."},
           {"speaker": "Mayor Hale", "line": "HOMES? We need homes! We've got a hunter sleeping on a ROOF!"},
           {"speaker": "Ezgi", "line": "ON it? Oh, that's awful. Oh, I love it. Tell me everything."},
           {"speaker": "Bramble", "line": "How'd you hear about us? We're not on any map."},
@@ -54,14 +54,14 @@
           },
           {
             "speaker": "Ezgi",
-            "line": "Into THAT? In THESE? Sweetheart, somebody is going to have to put something down for me to step on."
+            "line": "Into THAT? In THESE? Somebody is going to have to put something down for me to step on."
           }
         ]
       },
       "brief": [
         {
           "speaker": "Ezgi",
-          "line": "There you are, darling! Don't come any closer, you're covered in it."
+          "line": "There you are! Don't come any closer, you're covered in it."
         },
         {
           "speaker": "Ezgi",
@@ -69,7 +69,7 @@
         },
         {
           "speaker": "Ezgi",
-          "line": "I'll come down the moment there's something to come down ON. Six stones, sweetheart. I have them right here."
+          "line": "I'll come down the moment there's something to come down ON. Put some stones down, please. I have them right here."
         }
       ],
       "done": [
@@ -92,7 +92,7 @@
           "target": "stone_a",
           "scope": "shared",
           "text": "Lay the first two stones by the road.",
-          "teach": ["Flat side up, darling. Tap F. I'll be here. Cheering."],
+          "teach": ["Flat side up. Tap F. I'll be here. Cheering."],
           "line": "Ooh, that's sturdy. You have wonderful taste in rocks.",
           "voice": "Ezgi"
         },
@@ -123,7 +123,7 @@
       "name": "Hazel's forever home",
       "giver": "Ezgi",
       "opens": "Homes for the villagers",
-      "why": "Hazel has fed this whole village from a tent. A tent, darling.",
+      "why": "Hazel has fed this whole village from a tent. A tent!",
       "brief": [
         {"speaker": "Ezgi", "line": "Now. Business. Who here is sleeping somewhere silly?"},
         {"speaker": "Ezgi", "line": "Hazel. In a tent. With a goat. She says she doesn't mind. She's allowed to be wrong."},
@@ -133,8 +133,8 @@
         }
       ],
       "done": [
-        {"speaker": "Hazel", "line": "It's got a proper door. I haven't had a proper door in... Buttons. Not the door. BUTTONS."},
-        {"speaker": "Ezgi", "line": "Look at her face. That's it. That's the whole job."}
+        {"speaker": "Hazel", "line": "It's got a proper door. I haven't had a proper door in... forever."},
+        {"speaker": "Ezgi", "line": "Look at your face. Don't you LOVE it?! That's the whole job."}
       ],
       "steps": [
         {

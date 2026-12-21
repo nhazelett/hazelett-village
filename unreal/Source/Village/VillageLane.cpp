@@ -263,12 +263,14 @@ void ACampHUD::DrawVillageMap(const ACampState& State,const ACamper& Camper)
     }
     Symbol(At(Plan.Board),TEXT("Noticeboard"),Lake);
     Symbol(At(Plan.Pile),TEXT("Woodpile"),Lake);
-    if (const auto* Field=FStoryBook::Get().Task(TEXT("set_bed")))
+    if (const auto* Field=FStoryBook::Get().Task(TEXT("sow_pouch")))
     {
         const auto A=At(Field->Place.Point);
         for (int I=-2;I<=2;++I) P.Stroke(A+V(-22.,6.*I),A+V(22.,6.*I),4,Rust);
         Symbol(A,TEXT("Open field"),Lake);
     }
+    if (S.Done(TEXT("mend_hat")))
+        if (const auto* Stand=FStoryBook::Get().Task(TEXT("show_harvest"))) Symbol(At(Stand->Place.Point),TEXT("Hazel's display"),Lake);
     if (const auto* Post=FStoryBook::Get().Task(TEXT("spin_post"))) Symbol(At(Post->Place.Point),TEXT("Practice post"),Lake);
     for (const auto& Bed:S.Farm.Beds)
     {

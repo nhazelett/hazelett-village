@@ -43,7 +43,7 @@ struct FLessonCard
 constexpr int32 StoryPicks=8;
 constexpr int32 StoryLines=12;
 // Raise this whenever a saved story changes shape. The profile reader refuses anything newer.
-constexpr int32 StoryFormat=4;
+constexpr int32 StoryFormat=5;
 
 struct FStoryTask
 {
@@ -216,6 +216,7 @@ struct FFamilyStory
     bool Restore(const TSharedPtr<FJsonObject>& Root);
     bool UpgradeLessons();
     bool AddNewSteps();
+    bool RetireBedLesson(bool Talks);
     bool RetireLandClaim(int32 Format);
 };
 

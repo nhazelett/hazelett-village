@@ -110,8 +110,8 @@ Nine chapters, nine days. People find the fire and decide to stay. Ends with the
 **Chapter 5: Seeds, a goat and opinions** (Hazel and Buttons)
 
 - Morning: Buttons the goat sprints in first and eats the bunting. Hazel, right behind: "BUTTONS. Not the bunting. We talked about this."
-- Hazel pitches a tent at the field edge and puts the family to work: plow, plant Bramble's seed pouch, scarecrow, first harvest.
-- Night: Hazel sets the first vegetable of the valley on the stump table like a trophy. Buttons curls up against Baxter. Baxter allows it.
+- Hazel pitches a tent at the field edge and puts the village to work. Her garden bed is already built, so the player plants Bramble's mystery seeds and waters them, then the scarecrow and the first harvest.
+- Night: The first vegetable of the valley sits on Hazel's display in the village like a trophy. Buttons curls up against Baxter. Baxter allows it.
 - Hint: "Something smells incredible on the east road."
 
 **Chapter 6: Something smells incredible** (Mags)

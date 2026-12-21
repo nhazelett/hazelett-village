@@ -37,7 +37,7 @@ def check(path):
             agree(g,expected,day=2)
             latest=g.checkpoint()
             story=latest['story']
-            assert story['format']==4 and story['homes']==old['homes']
+            assert story['format']==5 and story['homes']==old['homes']
             assert story['lots']==old['lots'] and story['porch']==old['porch']
             assert latest['gathering']['stockpile']==world['gathering']['stockpile']
             assert all(s['step'] not in ('claim_home','town_plan') for s in story['progress'])

@@ -70,7 +70,7 @@ void Grove(ACampState& Owner)
     FGroup* Shrub=PlantBed(Owner,TEXT("bush_wild"),2850,true);
     const auto& Land=FVillagePlan::Get();
     const auto& Hunting=FHuntRules::Get();
-    const auto* Plot=FStoryBook::Get().Task(TEXT("set_bed"));
+    const auto* Plot=FStoryBook::Get().Task(TEXT("sow_pouch"));
     auto TrailClearing=[&](const FVector& P)
     {
         if (!Hunting.Valid || !FStoryBook::Get().Days.Contains(4)) return false;

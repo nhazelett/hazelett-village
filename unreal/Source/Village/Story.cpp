@@ -211,7 +211,7 @@ bool FStoryBook::Load()
     if (Days.Contains(5))
     {
         if (!FFarmRules::Get().Valid) return false;
-        for (const auto* Key:{TEXT("set_bed"),TEXT("sow_pouch"),TEXT("first_splash"),TEXT("cut_straw"),TEXT("raise_crow"),
+        for (const auto* Key:{TEXT("sow_pouch"),TEXT("first_splash"),TEXT("cut_straw"),TEXT("raise_crow"),
             TEXT("dress_crow"),TEXT("mend_hat"),TEXT("pull_roots"),TEXT("show_harvest")})
             if (!Task(Key) || Task(Key)->Day!=5) return false;
     }
@@ -528,7 +528,7 @@ bool FFamilyStory::Restore(const Json& Root)
     }
     if (!Sites.Read(*Row) || !Town.Read(*Row) || !Forge.Read(*Row) || !Hunt.Read(*Row)) return false;
     if (Find(TEXT("take_sword")) && !HasHunt()) return false;
-    if (!Farm.Read(*Row) || (Find(TEXT("set_bed")) && !HasFarm()) ||
+    if (!Farm.Read(*Row) || ((Find(TEXT("set_bed")) || Find(TEXT("sow_pouch"))) && !HasFarm()) ||
         (Farm.Started() && !HasFarm())) return false;
     if (!Kitchen.Read(*Row,*this)) return false;
     if (HasFarm())
@@ -539,7 +539,8 @@ bool FFamilyStory::Restore(const Json& Root)
             const auto& Person=Farm.People[Seat-1];
             const auto* Bed=Farm.Find(Person.FirstBed);
             auto Did=[&](const TCHAR* Key) { const auto* M=Find(Key); return M && M->Score(Seat)>0; };
-            if (Did(TEXT("set_bed"))!=bool(Person.FirstBed) ||
+            // Only an older save had a camper build this bed themselves.
+            if ((Find(TEXT("set_bed")) && Did(TEXT("set_bed"))!=bool(Person.FirstBed)) ||
                 Did(TEXT("sow_pouch"))!=bool(Person.Harvest || (Bed && Bed->Mystery)) ||
                 Did(TEXT("first_splash"))!=bool(Person.Harvest || (Bed && Bed->Mystery && Bed->Watered)) ||
                 Did(TEXT("dress_crow"))!=bool(Person.Gift.Count) ||
@@ -611,5 +612,6 @@ bool FFamilyStory::Restore(const Json& Root)
         if (!Steps.IsEmpty() && (PriorDay+1!=Day || NextIndex!=Book.Days[PriorDay].Steps.Num())) return false;
     }
     else if (PriorDay!=Day || NextIndex!=Book.Days[Day].Steps.Num()) return false;
-    return !Upgrade || ((Format>=3 || RetireLandClaim(Format)) && AddNewSteps());
+    return !Upgrade || (RetireBedLesson(Format>=2) &&
+        (Format>=3 || RetireLandClaim(Format)) && (Format>=4 || AddNewSteps()));
 }

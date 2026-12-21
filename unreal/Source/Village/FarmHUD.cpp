@@ -198,7 +198,7 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
         Hint=Help.Hint;
         if (Help.Action==Use.Action && Help.Id==Use.Id) Hint.Reset();
         if (!Hint.Len() && B->Watered && !B->Grown()) Hint=B->Mystery?TEXT("Finish the scarecrow."):TEXT("Come back tomorrow.");
-        if (B->Owner==Camper.Slot && !B->Plants && Person.Harvest) Hint+=TEXT("    U   Move    Y   Pack");
+        if (B->Owner==Camper.Slot && !B->Plants && S.Done(TEXT("show_harvest"))) Hint+=TEXT("    U   Move    Y   Pack");
     }
     else if (!Use.Action && S.Done(TEXT("show_harvest")) &&
         (Person.Delivery.Goods.Num() || (S.Day==5 && FVector::Dist2D(Here,R.SeedTable.At())<1250)))

@@ -10,17 +10,17 @@
     "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "field": {"at_cm": [-6770, 2120, 0], "radius_cm": 650},
     "crow": {"at_cm": [-6130, 1230, 0], "radius_cm": 222},
-    "stump": {"at_cm": [-296, -484, 0], "radius_cm": 213},
+    "display": {"at_cm": [-6960, 215, 0], "radius_cm": 213},
     "straw": {"at_cm": [-6300, 1530, 0], "radius_cm": 260}
   },
   "lots": [{"id": "cottage", "stage": "framed"}],
   "missions": [
     {
-      "id": "break_ground",
-      "name": "Break ground",
+      "id": "mystery_seeds",
+      "name": "Bramble's mystery seeds",
       "giver": "Hazel",
-      "opens": "Garden beds",
-      "why": "Everyone here is living on what they carried in. That runs out.",
+      "opens": "The watering can",
+      "why": "Everyone here is living on what they carried in, and that runs out. And aren't you dying to know what those seeds are?",
       "scene": {
         "view": -90,
         "at": {"Hazel": [-6150, 1049], "Mayor Hale": [-6285, 1000], "Bramble": [-6010, 985]},
@@ -54,7 +54,7 @@
           },
           {
             "speaker": "Hazel",
-            "line": "Mystery seeds? I'd love to! It's a big field, though. I'm going to need somebody to teach."
+            "line": "Mystery seeds? I'd love to! It's a big field, though. I'm going to need a second set of hands."
           }
         ]
       },
@@ -69,37 +69,12 @@
         },
         {
           "speaker": "Hazel",
-          "line": "Everything starts with a garden bed. Pick a spot on the field next to me and put one down."
-        }
-      ],
-      "done": [{"speaker": "Hazel", "line": "Off, Buttons. I asked for a garden bed, not a goat bed."}],
-      "steps": [
-        {
-          "id": "set_bed",
-          "type": "place",
-          "target": "field",
-          "scope": "each",
-          "text": "Place a garden bed on the grey earth by Hazel.",
-          "teach": ["When the square turns green, tap F. No digging. I'm not a monster."]
-        }
-      ]
-    },
-    {
-      "id": "mystery_seeds",
-      "name": "Bramble's mystery seeds",
-      "giver": "Hazel",
-      "opens": "The watering can",
-      "why": "Bramble's carried those seeds for years. Aren't you dying to know what they are?",
-      "brief": [
-        {
-          "speaker": "Hazel",
-          "line": "Here are the seeds Bramble gave me. I've looked at every one of them, and I can't tell what they are either."
+          "line": "I've already built you a garden bed, so all you have to do is plant Bramble's seeds and water them. Never mind Buttons. He thinks I built it for him."
         },
         {
           "speaker": "Hazel",
-          "line": "The only way to find out is to grow them. Put one in each square, then give the whole bed some water."
-        },
-        {"speaker": "Hazel", "line": "I'll be right here if you get stuck. It's hard to get wrong, I promise."}
+          "line": "I've looked at every one of those seeds and I can't tell what they are either. The only way to find out is to grow them."
+        }
       ],
       "done": [
         {
@@ -202,13 +177,21 @@
         {"speaker": "Hazel", "line": "They're up. Already! I've never seen ground do that."},
         {
           "speaker": "Hazel",
-          "line": "Pull them, and look for the big one. Then everything goes to the fire, where the village can see it."
+          "line": "Pull them, and look for the big one. I've put up a display in the village, so bring it all over there when you're done."
         }
       ],
-      "done": [{"speaker": "Hazel", "line": "Nobody eat that one. That one goes on the table."}],
+      "done": [
+        {"speaker": "Hazel", "line": "Look at that! Now everybody who walks past can see what we're growing."},
+        {
+          "speaker": "Hazel",
+          "line": "That's how the shops are going to work here. Whatever you grow or make goes out on a display. Food, clothes, weapons, all of it. Someday this village is going to be full of them."
+        },
+        {"speaker": "Hazel", "line": "Nobody eat the big one, though. That one stays right there."}
+      ],
       "job_card": {
         "title": "Farming",
         "lines": [
+          "I built this bed for you. Out in your own build area, you'll build the beds yourself, then plant and water them just like today.",
           "Put beds on level ground, away from paths and water. Crops grow overnight. Some take a few days.",
           "Building unlocks bigger beds. Farming grows bigger harvests and more Prize crops.",
           "Farming heals tired grey land, and life comes back to it."
@@ -227,10 +210,10 @@
         {
           "id": "show_harvest",
           "type": "use",
-          "target": "stump",
+          "target": "display",
           "scope": "each",
-          "text": "Take the harvest to the stump by the fire.",
-          "teach": ["On the stump. Middle. Turn it a bit. No, the other way. Perfect."]
+          "text": "Put the harvest on Hazel's display in the village.",
+          "teach": ["Put the big one in the middle. Turn it a bit. No, the other way. Perfect."]
         }
       ]
     }

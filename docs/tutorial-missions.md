@@ -117,16 +117,17 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 
 ## Day 5: Hazel. Seeds, a goat and opinions
 
-**Teaches:** farming. **New systems:** garden plots, watering, Fine and Prize plants.
+**Teaches:** farming. **New systems:** planting, watering, Fine and Prize plants, village displays.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 5.1 | Break ground | Put down a garden plot at Hazel's field edge. | No hoeing. The plot drops in wherever the player wants it. Buttons immediately stands in it. |
-| 5.2 | Bramble's mystery seeds | Each player plants one seed from the day 1 pouch and waters it. | Nobody knows what they are, including Hazel, who has opinions about that. |
-| 5.3 | Keep the crows honest | Build a scarecrow. Each player gives it one thing from their bag, anything at all. Buttons eats the hat. Give it another hat. | The scarecrow wears what the family gave it for the rest of the game. |
-| 5.4 | First harvest | The mystery seeds are up (in story days they grow when the scarecrow is finished). Pull them and carry them to the fire. | Each seed came up as something different, and exactly one is a Prize, visibly bigger. Hazel stops talking. Then: "Nobody eat that one. That one goes on the table." The grey ground around the plot has started to turn green. |
+| 5.1 | Bramble's mystery seeds | Hazel's garden bed is already built. Each player plants the seeds Bramble gave her and waters the bed. | Nobody knows what they are, including Hazel. Buttons stands in the bed and thinks it was built for him. |
+| 5.2 | Keep the crows honest | Cut straw and build a scarecrow. Each player gives it one thing from their bag, anything at all. Buttons eats the hat. Give it another hat. | The scarecrow wears what the players gave it for the rest of the game. |
+| 5.3 | First harvest | The mystery seeds are up (in story days they grow when the scarecrow is finished). Pull them and put them on the display Hazel has set up in the village. | Each seed came up as something different, and exactly one is a Prize, visibly bigger. Hazel explains that the shops will work the same way: whatever you grow or make goes out on a display. The grey ground around the bed has started to turn green. |
 
-**Night:** the Prize vegetable on the stump table like a trophy. **Opens:** Farming for everyone, forage bushes. **Hint:** something smells incredible.
+Players build their own beds after this, out in their own build area. The job card says so.
+
+**Night:** the Prize vegetable on the village display like a trophy. **Opens:** Farming for everyone, forage bushes. **Hint:** something smells incredible.
 
 ## Day 6: Mags. Something smells incredible
 

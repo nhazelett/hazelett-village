@@ -134,6 +134,24 @@ void ACampMode::FarmTick(ACampState& State)
         F.Arrived=State.StageTime();
         StorySync({});
     }
+    // Hazel's beds are built before anybody gets there. A camper who missed
+    // the lesson finds one waiting when they come back.
+    const auto* Lesson=Story.Find(TEXT("sow_pouch"));
+    bool Ready=false;
+    for (const auto& Pair:Slots)
+    {
+        const int32 Seat=Pair.Value;
+        const auto* Player=Pair.Key?Cast<ACamper>(Pair.Key->GetPawn()):nullptr;
+        if (!Player || !F.People.IsValidIndex(Seat-1) || F.People[Seat-1].FirstBed ||
+            !((Story.Day==5 && !Story.Finished) || (Lesson && Lesson->Owed(Seat)))) continue;
+        if (const auto* Bed=F.Prepare(Store.Layout,Seat))
+        {
+            F.People[Seat-1].Name=NameFor(*Player);
+            FarmEvent(TEXT("bed_ready"),Seat,Bed->At,Bed);
+            Ready=true;
+        }
+    }
+    if (Ready) StorySync(TEXT("garden_bed"));
     // Only completed campaigns run in free time. Each story sleep has
     // already counted its morning, even if the next page ships later.
     if (Story.Finished && F.FreeStart)
@@ -289,19 +307,18 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
     const auto Here=Player.GetActorLocation();
     auto Nearby=[&](FVector At){return FVector::Dist2D(At,Here)<=R.Reach && FMath::Abs(Here.Z-92.-At.Z)<125.;};
     const float Facing=FRotator::NormalizeAxis(Player.GetControlRotation().Yaw);
-    const bool Open=Story.Done(TEXT("mend_hat"));
+    const bool Open=Story.Done(TEXT("show_harvest"));
     auto* Bed=F.Beds.FindByPredicate([Id](const auto& B){return B.Id==Id;});
     GardenNext.Add(Seat,Clock()+.12);
     if (Action==Garden::Place || Action==Garden::Move)
     {
-        const bool First=Step && Step->Key==TEXT("set_bed");
-        if (Action==Garden::Move && (!Bed || Bed->Owner!=Seat)) return;
-        if (Action==Garden::Place && (Id || (!First && (!Open || (!P.FirstBed && !Story.Finished))) ||
-            F.LastId>=MAX_int32-1)) return;
+        // Building beds comes after Hazel's lesson.
+        if (!Open || (Action==Garden::Move && (!Bed || Bed->Owner!=Seat))) return;
+        if (Action==Garden::Place && (Id || (!P.FirstBed && !Story.Finished) || F.LastId>=MAX_int32-1)) return;
         // Keep a first bed available for returning and brand new campers.
         int32 Reserve=0;
         if (!Story.Finished) for (const auto& Grower:F.People) if (!Grower.FirstBed) ++Reserve;
-        if (!First && !Bed && F.Beds.Num()+Reserve>=R.BedLimit)
+        if (!Bed && F.Beds.Num()+Reserve>=R.BedLimit)
         {
             Player.ClientNote(TEXT("Pick up an empty bed first."));
             return;
@@ -329,13 +346,6 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         Bed->Facing=Facing;
         if (Bed->Plants) RestoreLand(F,*Bed);
         FarmEvent(Id ? TEXT("bed_moved") : TEXT("bed_placed"),Seat,At,Bed);
-        if (First && !Id)
-        {
-            P.FirstBed=Bed->Id;
-            if (F.LastId==1) F.Jump=Story.Hunt.Now;
-            if (!Step->Line.IsEmpty()) Player.ClientNote(TEXT("Hazel    ")+Step->Line);
-            PersonalStep(Seat,TEXT("set_bed"));
-        }
     }
     else if (Action==Garden::Pack)
     {

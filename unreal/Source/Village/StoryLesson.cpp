@@ -134,8 +134,8 @@ FVector FFamilyStory::Teacher(const FString& Name) const
     {
         if (Done(TEXT("show_harvest")))
         {
-            if (Phase==Night || Phase==Dusk || Phase==Sleep)
-                return Book.Task(TEXT("show_harvest"))->Place.Point+FVector(-84,-52,0);
+            if (Garden::AtDisplay(*this) || Phase==Night || Phase==Dusk || Phase==Sleep)
+                return Garden::Evening(*this);
             return FFarmRules::Get().SeedTable.At()+FVector(-84,57,0);
         }
         return Book.Task(TEXT("raise_crow"))->Place.Point+FVector(-20,-181,0);

@@ -15,7 +15,7 @@ from test_lots import PLAN
 
 DATA=json.loads((WORLD/'farm.json').read_bytes())
 PAGE=json.loads((WORLD/'story/day-05.json').read_bytes())
-CROW,TABLE,STRAW,BED=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','stump','straw',PAGE['bed']))
+CROW,TABLE,STRAW,BED=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','display','straw',PAGE['bed']))
 Bed=namedtuple('Bed','id owner side crop plants wet grade amount grams x y')
 Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id option side plots')
 FIELD=PAGE['targets']['field']['at_cm'][:2]
@@ -117,27 +117,21 @@ def restart(g,key,phase='day',same=True):
 
 
 def sow(g):
-    agree(g,'set_bed',day=5)
+    agree(g,'sow_pouch',day=5)
     roll(g)
     guest=min(2,g.count)
-    g.do(guest,'claim set_bed')
-    request(g,guest,PLACE,0,DATA['sizes'][1]['side'])
-    assert not farm(g).plots
-    talk(g,'break_ground')
-    for seat in g.children:
-        x,y,yaw=SPOTS[seat-1]
-        go(g,seat,(x,y),60)
-        g.do(seat,f'look -22 {yaw}')
-        time.sleep(.23)
-        if seat==1:
-            snap(g,yaw,-18)
-        work(g,seat)
-        s=sync(g,lambda a:len(a.plots)==seat)
-        assert s.plots[seat].owner==seat and s.plots[seat].side==2
-        if seat==1:
-            snap(g,yaw,-21)
-    agree(g,'sow_pouch')
-    finish(g,'break_ground')
+    # Hazel has a two by two bed ready for each camper. Building more waits
+    # until the lesson is over.
+    s=sync(g,lambda a:len(a.plots)==g.count)
+    assert {b.owner for b in s.plots.values()}==set(g.children)
+    assert all(b.side==2 and not b.plants for b in s.plots.values())
+    places=[(b.x,b.y) for b in s.plots.values()]
+    assert all(math.dist(p,q)>=160 for i,p in enumerate(places) for q in places[:i]),places
+    assert len(g.actors('bed_ready'))==g.count and not g.actors('bed_placed')
+    own=next(b.id for b in s.plots.values() if b.owner==guest)
+    for op,bed,option in ((PLACE,0,2),(PLACE,0,DATA['sizes'][1]['side']),(MOVE,own,0),(PACK,own,0)):
+        request(g,guest,op,bed,option)
+    assert s.checksum==sync(g).checksum
     talk(g,'mystery_seeds')
     b=s.plots[1]
     aim(g,1,(b.x,b.y),190)
@@ -146,6 +140,10 @@ def sow(g):
             request(g,guest,op,1)
         assert s.checksum==sync(g).checksum
     for seat in g.children:
+        b=next(b for b in s.plots.values() if b.owner==seat)
+        yaw=aim(g,seat,(b.x,b.y),190)
+        if seat==1:
+            snap(g,yaw,-18)
         work(g,seat)
     agree(g,'first_splash')
     now=restart(g,'first_splash')
@@ -169,9 +167,15 @@ def sow(g):
         assert b._replace(wet=0)==now.plots[b.id]
     if g.count>1:
         assert saved(g)['story']['farm']['people'][0]['feed'][-1].endswith('watered your mystery seed.')
-    print('PASS',g.count,'owned beds, rejected direct step, size and foreign ownership requests, mystery pouch, cold restart and one splash per bed',flush=True)
+    print('PASS',g.count,'beds ready before the lesson, early building, moving and foreign requests refused, mystery pouch, cold restart and one splash per bed',flush=True)
 
 def scarecrow(g):
+    if g.count==1:
+        # Hazel is still talking, so nobody wanders off.
+        here=g.do(1,'walk .3 180')
+        time.sleep(.48)
+        stayed=g.do(1,'sample')
+        assert math.hypot(stayed.x-here.x,stayed.y-here.y)<4
     finish(g,'mystery_seeds')
     talk(g,'keep_watch')
     aim(g,1,STRAW,185)
@@ -291,12 +295,12 @@ def harvest(g):
     assert all(p==readings[1] for p in readings.values())
     assert all(p['farming']['xp']>0 or p['farming']['level']>1 for p in readings[1].values())
     assert len(g.actors('scarecrow_dressed'))==g.count and len(g.actors('harvest_shown'))==g.count
-    assert len([e for e in g.actors('mission_done') if e['game_day']==5])==4
+    assert len([e for e in g.actors('mission_done') if e['game_day']==5])==3
     assert sum(e['game_day']==5 for e in g.actors('job_card_seen'))==1
-    assert sum(e['game_day']==5 for e in g.actors('briefing_heard'))==4
+    assert sum(e['game_day']==5 for e in g.actors('briefing_heard'))==3
     assert len([e for e in g.actors('day_ended') if e['game_day']==5])==1
     assert all(e['v']==1 for e in g.events())
-    print('PASS',g.count,'everyone saw the Prize on the stump, journal records and Farming XP after night reload',flush=True)
+    print('PASS',g.count,'everyone saw the Prize on the village display, journal records and Farming XP after night reload',flush=True)
 
 
 NAMES={c['name'] for c in DATA['crops']}

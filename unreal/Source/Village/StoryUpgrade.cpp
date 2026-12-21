@@ -5,6 +5,18 @@
 // and score shapes before changing anything, including a load still in hand.
 void FStoryBook::UseOldPages(int32 Format)
 {
+    // Players used to build their first garden bed before planting it.
+    if (auto* Page=Days.Find(5))
+    {
+        FStoryTask Bed;
+        Bed.Key=Bed.First=TEXT("set_bed");
+        Bed.Day=5;
+        Bed.FirstStep=Bed.LastStep=Bed.Each=true;
+        Bed.Brief.SetNum(3);
+        Bed.DoneLines.SetNum(1);
+        Page->Steps.Insert(MoveTemp(Bed),0);
+    }
+    if (Format>=4) return;
     // Every earlier campaign went straight to the lamps and the scarecrow.
     for (const auto* Key:{TEXT("road_stone"),TEXT("cut_straw")})
     {
@@ -71,6 +83,32 @@ void FStoryBook::UseOldPages(int32 Format)
         }
         Page.Steps=MoveTemp(Old);
     }
+}
+
+// Hazel builds that first bed now. One already on the field stays there, and
+// anyone still looking for a spot goes straight to the seeds.
+bool FFamilyStory::RetireBedLesson(bool Talks)
+{
+    const int32 N=Steps.IndexOfByPredicate([](const auto& Mark){ return Mark.Key==TEXT("set_bed"); });
+    if (N==INDEX_NONE) return true;
+    const auto* Task=FStoryBook::Get().Task(TEXT("sow_pouch"));
+    if (!Task) return false;
+    if (Steps.IsValidIndex(N+1))
+    {
+        // They have met Hazel. Don't introduce her twice.
+        Steps[N+1].Scene=0;
+        Steps.RemoveAt(N);
+        return true;
+    }
+    FStoryMark Mark;
+    Mark.Key=Task->Key;
+    Mark.Roster=Steps[N].Roster;
+    Mark.Need=Task->Required(1);
+    Mark.Counts.Init(0,8);
+    Mark.Briefing.Init(0,8);
+    Mark.Scene=Talks && Steps[N].Scene;
+    Steps[N]=MoveTemp(Mark);
+    return true;
 }
 
 bool FFamilyStory::RetireLandClaim(int32 Format)

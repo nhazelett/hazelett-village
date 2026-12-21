@@ -372,6 +372,8 @@ These win over any older line in this bible, `docs/story-script.md` or a task fi
 - **Bramble keeps the mystery seeds** until Hazel arrives, then offers them to her. She teaches the player to plant them.
 - **Tobin joins the band on day 3.** He asks, and Bramble and Clem welcome him.
 - **The practice post is only for practice.** It has no score, timer or medals.
+- **Hazel's bed is already built.** On day 5 the player only plants and waters. Building garden beds comes after the tutorial lesson, out in the player's own build area.
+- **Goods go on display in the village.** Hazel puts up the first display and the day 5 harvest goes on it, not by the bonfire. It shows how the shops work. The village fills up with displays over time: food, crops, clothes, weapons and more.
 - **Naming.** A pop-up asks for a name the first time a sword is received, with a long list of ready-made names. Weapons are renamed at the anvil.
 - **Studying animals.** Lock on to an animal first, then watch it.
 - **Open:** exactly when the regular clock returns (draft: after chapter 11).

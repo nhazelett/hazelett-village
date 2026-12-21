@@ -89,6 +89,7 @@ Beds use a stable `bed_N` target. Details give the numeric `bed`, the `owner` se
 
 | Verb | Target | Details |
 | --- | --- | --- |
+| `bed_ready` | Bed | Hazel's bed waiting for a camper's first lesson, since story format 5. Earlier stories logged that camper's own `bed_placed`. |
 | `bed_placed`, `bed_moved`, `bed_packed` | Bed | New position or last position before pickup. |
 | `crop_planted`, `bed_watered`, `crop_grown` | Bed | `crop` stays `mystery` until the reveal. Planting and growth include the plant count in `amount`. Growth gives the best `quality` and heaviest weight in `grams`. |
 | `crop_harvested` | Bed | Crop, grade, weight, total `amount`, `harvester` seat and `delivery` flag. True means the whole harvest went to the owner's crate. |
@@ -96,7 +97,7 @@ Beds use a stable `bed_N` target. Details give the numeric `bed`, the `owner` se
 | `land_healed` | `garden` | Original planter and patch location, once when fully green. |
 | `scarecrow_built`, `scarecrow_dressed` | `scarecrow` or gift | Builder or donor. Each donor leaves one item. |
 | `hat_eaten`, `hat_made`, `hat_returned` | `straw_hat` | Buttons, replacement and the following morning. |
-| `harvest_shown` | Crop ID | Camper bringing the sample to the stump table. |
+| `harvest_shown` | Crop ID | Camper putting the sample on the village display. Before story format 5 it went on the stump by the bonfire. |
 | `produce_collected`, `produce_shared` | Vegetable | `amount` taken from the delivery crate or given at the fire. |
 | `bush_picked`, `seeds_found` | `wild_berries` or seed name | Forager, position and `amount` going to their bag. |
 

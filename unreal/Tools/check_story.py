@@ -397,7 +397,7 @@ def check_hunt(folder,day):
 def validate_farm(farm, day, west):
     steps = [step for mission in day['missions'] for step in mission['steps']]
     require([s['id'] for s in steps] == [
-        'set_bed','sow_pouch','first_splash','cut_straw','raise_crow','dress_crow','mend_hat',
+        'sow_pouch','first_splash','cut_straw','raise_crow','dress_crow','mend_hat',
         'pull_roots','show_harvest'], 'garden order')
     require([s['id'] for s in steps if s['scope']=='shared']==['cut_straw','raise_crow','mend_hat'], 'garden ownership')
     require(farm['format']==1 and [(s['side'],s['building']) for s in farm['sizes']]==[(2,1),(3,5),(4,15)],

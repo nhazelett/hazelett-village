@@ -28,12 +28,9 @@ FFarmUse ACamper::GardenUse(const FFamilyStory& S,bool Lesson) const
     const auto* Bed=F.Nearest(Here,GetControlRotation().Yaw);
     if (Lesson)
     {
-        if (BedSide || Key==TEXT("set_bed"))
-        {
-            const int32 Size=BedSide?BedSide:R.Sizes[0].Side;
-            return {MovingBed?Garden::Move:Garden::Place,MovingBed,Size,
-                FString::Printf(TEXT("F   %s %d x %d bed"),MovingBed?TEXT("Move"):TEXT("Place"),Size,Size)};
-        }
+        if (BedSide)
+            return {MovingBed?Garden::Move:Garden::Place,MovingBed,BedSide,
+                FString::Printf(TEXT("F   %s %d x %d bed"),MovingBed?TEXT("Move"):TEXT("Place"),BedSide,BedSide)};
         if (Key==TEXT("sow_pouch")) return {Garden::Sow,P.FirstBed,0,TEXT("F   Plant your mystery seed")};
         if (Key==TEXT("first_splash")) return {Garden::Water,P.FirstBed,0,TEXT("F   Water the whole bed")};
         if (Key==TEXT("pull_roots")) return {Garden::Pull,P.FirstBed,0,TEXT("F   Harvest your bed")};
@@ -52,7 +49,7 @@ FFarmUse ACamper::GardenUse(const FFamilyStory& S,bool Lesson) const
         {
             if (F.Winner && !F.People[F.Winner-1].Harvest)
                 return {Garden::Pull,F.People[F.Winner-1].FirstBed,0,TEXT("F   Pull the Prize for your friend")};
-            return {Garden::Carry,0,0,TEXT("F   Put the harvest on the stump")};
+            return {Garden::Carry,0,0,TEXT("F   Put the harvest on display")};
         }
         return {};
     }
@@ -149,12 +146,10 @@ void ACamper::GardenSize()
 {
     const auto* S=Available(*this);
     if (!S || FitView) return;
-    const auto* M=S->Focus(Slot);
-    const bool First=M && M->Owed(Slot) && M->Key==TEXT("set_bed");
-    if (!First && !S->Done(TEXT("mend_hat"))) return;
+    if (!S->Done(TEXT("show_harvest"))) return;
     if (MovingBed) { MovingBed=BedSide=0; return; }
     const auto& Sizes=FFarmRules::Get().Sizes;
-    const int32 Current=!BedSide && First?Sizes[0].Side:BedSide;
+    const int32 Current=BedSide;
     BedSide=0;
     for (const auto& Size:Sizes)
         if (Size.Side>Current && Size.Building<=Skills.Level(TEXT("building"))) { BedSide=Size.Side; break; }
@@ -163,7 +158,7 @@ void ACamper::GardenSize()
 void ACamper::GardenMove()
 {
     const auto* S=Available(*this);
-    if (!S || FitView) return;
+    if (!S || FitView || !S->Done(TEXT("show_harvest"))) return;
     if (MovingBed) { MovingBed=BedSide=0; return; }
     const auto* B=S->Farm.Nearest(GetActorLocation(),GetControlRotation().Yaw);
     if (!B || B->Owner!=Slot) return;

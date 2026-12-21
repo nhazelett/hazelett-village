@@ -115,7 +115,7 @@ A rock the player cannot mine yet says what level it needs. Deeper bands of The 
 
 Full design, decided by Nick on Dec 20: [farming.md](farming.md).
 
-**The loop.** Put down a bed anywhere, plant it, water it with one splash, come back tomorrow and pull it up. No hoeing, no rows, no seasons: everything grows all year. Your beds are yours and so is the harvest, but friends can water or harvest for you while you're away.
+**The loop.** (Hazel's first lesson uses a bed she has already built.) Put down a bed anywhere, plant it, water it with one splash, come back tomorrow and pull it up. No hoeing, no rows, no seasons: everything grows all year. Your beds are yours and so is the harvest, but friends can water or harvest for you while you're away.
 
 **What levels give.** Better plants and more of them: more per harvest, up to double, and better odds of a plant coming up Fine or Prize (visibly bigger, worth more to Mags and at the fair).
 

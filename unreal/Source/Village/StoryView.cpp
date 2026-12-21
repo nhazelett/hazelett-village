@@ -111,7 +111,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     {
         Pile=Step->Place;
         Pile.Point=Garden::Target(Story,Camper.Slot,*Step);
-        if (Step->Target==TEXT("field") && Step->Key!=TEXT("set_bed")) Pile.Radius=FFarmRules::Get().Reach;
+        if (Step->Target==TEXT("field")) Pile.Radius=FFarmRules::Get().Reach;
         Goal=&Pile;
     }
     if (Step && Step->Haul() && !Load)
