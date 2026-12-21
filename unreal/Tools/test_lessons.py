@@ -146,6 +146,14 @@ def check(day,render):
         g.do(1,'claim '+m['steps'][0]['id'])
         assert not any(e['verb']=='mission_started' for e in g.events())
         talk(g,m['id'],restart=True)
+        if day==2:
+            # A design is now the first task. Leave the choice open across a restart.
+            page(g,kind='choice',blocked=1,total=3)
+            g.stop()
+            g.start()
+            page(g,kind='choice',blocked=1,total=3)
+            pick(g,1)
+            finish(g,'music_home')
         if day==3:
             pick(g,1)
             finish(g,m['id'])

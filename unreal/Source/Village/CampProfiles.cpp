@@ -139,7 +139,11 @@ bool FSave::Read(const FString& Path)
     if (!FFileHelper::LoadFileToString(Text,*Path) ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
     double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>4)
+    const Object* Lessons=nullptr;
+    double StoryVersion=0;
+    if ((Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>4) ||
+        (Candidate->TryGetObjectField(TEXT("story"),Lessons) &&
+        (*Lessons)->TryGetNumberField(TEXT("format"),StoryVersion) && StoryVersion>3))
     {
         bNewerSave=true;
         return false;

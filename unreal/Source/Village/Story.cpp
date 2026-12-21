@@ -382,7 +382,7 @@ const TCHAR* FFamilyStory::PhaseName() const { return Phases[Phase]; }
 TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
 {
     Json Row=MakeShared<FJsonObject>();
-    Row->SetNumberField(TEXT("format"),Campaign()?2:1);
+    Row->SetNumberField(TEXT("format"),Campaign()?3:1);
     Row->SetNumberField(TEXT("day"),Day);
     Row->SetStringField(TEXT("phase"),PhaseName());
     Row->SetNumberField(TEXT("beds"),Beds);
@@ -421,8 +421,8 @@ bool FFamilyStory::Restore(const Json& Root)
     FString Name;
     int32 Format=0;
     if (!Root->TryGetObjectField(TEXT("story"),Row) || !(*Row)->TryGetNumberField(TEXT("format"),Format) ||
-        (Format!=1 && Format!=2) || !(*Row)->TryGetNumberField(TEXT("day"),Day) || !Page() ||
-        (Format==2 && !Campaign()) ||
+        Format<1 || Format>3 || !(*Row)->TryGetNumberField(TEXT("day"),Day) || !Page() ||
+        (Format>=2 && !Campaign()) ||
         !Text(*Row,TEXT("phase"),Name) || !(*Row)->TryGetBoolField(TEXT("finished"),Finished) ||
         !(*Row)->TryGetNumberField(TEXT("beds"),Beds) || Beds<0 || Beds>255 ||
         !(*Row)->TryGetArrayField(TEXT("progress"),History)) return false;
@@ -430,12 +430,12 @@ bool FFamilyStory::Restore(const Json& Root)
     if (Phase>Sleep || (Finished && Phase!=Morning) || (Phase!=Night && Phase!=Sleep && Beds)) return false;
     int32 PriorDay=0;
     int32 NextIndex=0;
-    const bool Upgrade=Format==1 && Campaign();
+    const bool Upgrade=Format<3 && Campaign();
     TUniquePtr<FStoryBook> Old;
     if (Upgrade)
     {
         Old=MakeUnique<FStoryBook>(FStoryBook::Get());
-        Old->UseOldPages();
+        Old->UseOldPages(Format);
     }
     const auto& Book=Upgrade?*Old:FStoryBook::Get();
     for (const auto& Value:*History)
@@ -464,7 +464,7 @@ bool FFamilyStory::Restore(const Json& Root)
         if (Mark.Closed && !Mark.Counts.Contains(Mark.Need)) return false;
         for (int32 I=0;I<Mark.Picks.Num();++I)
             if ((Mark.Picks[I]>0)!=(Mark.Counts[I]>0)) return false;
-        if (Format==2)
+        if (Format>=2)
         {
             if (Step->FirstStep!=(*Item)->HasField(TEXT("briefing")) ||
                 (Step->LastStep && Mark.Closed)!=(*Item)->HasField(TEXT("ending"))) return false;
@@ -514,9 +514,6 @@ bool FFamilyStory::Restore(const Json& Root)
     if (const auto* Heads=Find(TEXT("tool_heads")))
         for (int32 I=1;I<=8;++I)
             if ((Heads->Roster & CampRules::Roster::Bit(I)) && Heads->Score(I)!=Forge.Bag(I).Tools.Num()) return false;
-    const auto* Claims=Find(TEXT("claim_home"));
-    for (int32 I=1;I<=8;++I)
-        if ((Town.Find(I)!=nullptr)!=bool(Claims && Claims->Score(I))) return false;
     if ((Town.Porch!=0)!=Done(TEXT("band_post"))) return false;
     if (Phase!=Morning || Finished)
         for (const auto& Job:Page()->Lots) if (!Sites.Find(Job.Id)) return false;
@@ -542,12 +539,12 @@ bool FFamilyStory::Restore(const Json& Root)
         auto Total=Paid.FindRef(Lot.Id,FIntPoint(0,0));
         // Old contributions remain part of an upgrade. Only the actual former
         // batches can predate a town-funded repair. They cannot be paid out.
-        if (Format==2 && Lot.Id==TEXT("forge") && Find(TEXT("repair_4")))
+        if (Format>=2 && Lot.Id==TEXT("forge") && Find(TEXT("repair_4")))
         {
             const int32 OldWork=Lot.Quarters-Lot.VillageWork;
             Total=FIntPoint(10*(OldWork/2),10*((OldWork+1)/2));
         }
-        if (Format==2 && Lot.Id==TEXT("kitchen") && Find(TEXT("stall_3")) &&
+        if (Format>=2 && Lot.Id==TEXT("kitchen") && Find(TEXT("stall_3")) &&
             Lot.Wood<=30 && Lot.Wood<=10*Lot.Stage+9) Total.X=Lot.Wood;
         if (Total.X!=Lot.Wood || Total.Y!=Lot.Stone || (Total.X+Total.Y>0)!=(Lot.Contributors!=0)) return false;
     }
@@ -568,5 +565,5 @@ bool FFamilyStory::Restore(const Json& Root)
         if (!Steps.IsEmpty() && (PriorDay+1!=Day || NextIndex!=Book.Days[PriorDay].Steps.Num())) return false;
     }
     else if (PriorDay!=Day || NextIndex!=Book.Days[Day].Steps.Num()) return false;
-    return !Upgrade || UpgradeLessons();
+    return !Upgrade || RetireLandClaim(Format);
 }

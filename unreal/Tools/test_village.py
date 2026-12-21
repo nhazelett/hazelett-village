@@ -1,4 +1,4 @@
-"""Take the new lane at walking speed and test all three personal building tools."""
+"""Take the new lane at walking speed and test personal fences and gardens."""
 import argparse
 from test_lessons import finish, talk
 import json
@@ -8,7 +8,7 @@ import time
 from test_farm import PLACE, MOVE, request, sync
 from test_lots import PLAN, sample_lots
 from test_skills import BASE, saved
-from test_story import Trail, agree, until, work
+from test_story import Trail, agree
 from test_unlocks import observed
 from test_welcome import go, town, together
 
@@ -39,11 +39,10 @@ def check(count,render):
     g,seat=setup(count,render)
     try:
         g.start(['-StoryDay=2'])
-        agree(g,'claim_home',day=2)
-        talk(g,'own_place')
+        agree(g,'band_post',day=2)
         if seat==1:go(g,seat,(-200,Y),38)
         def refuse():
-            work(g,seat)
+            g.do(seat,'claim claim_home')
             g.do(seat,'place')  # bypass the local fence preview
             time.sleep(.3)
             assert not town(g).homes
@@ -76,10 +75,9 @@ def check(count,render):
         go(g,seat,(WEST,Y),101)
         g.do(seat,'look -15 180')
         time.sleep(.25)
-        work(g,seat)
-        until(g,seat,focus='claim_home' if count>1 else 'town_plan')
+        g.do(seat,'claim claim_home')
         actor=town(g,seat)
-        assert len(actor.homes)==1,actor
+        assert not actor.homes,actor
         together(g,homes=actor.homes)
         g.do(seat,'place')
         time.sleep(.35)
@@ -89,7 +87,7 @@ def check(count,render):
             assert observed(g,client)==line
         g.stop()
         state=saved(g)
-        assert state['story']['homes'][0]['seat']==seat
+        assert not state['story']['homes']
         assert len(state['trade']['fences'])==1
         g.start()
         g.agree(0)
@@ -97,11 +95,11 @@ def check(count,render):
         assert abs(g.do(seat,'sample').x-WEST)<160
         for client in g.children:
             assert observed(g,client)==line
-        assert sum(e['verb']=='homestead_staked' for e in g.events())==1
+        assert not any(e['verb']=='homestead_staked' for e in g.events())
         placed=[e for e in g.events() if e['verb']=='piece_placed']
         assert len(placed)==1 and placed[0]['details']['sector']>0
         assert all(e['details']['source']=='primary' for e in g.events() if e['verb']=='world_loaded')
-        print('PASS every peer and the new session saw one owned fence and one mailbox in the meadow beyond the village',flush=True)
+        print('PASS every peer and the new session saw one owned fence without staking land in the meadow beyond the village',flush=True)
     finally:
         g.stop()
     g.check_logs()

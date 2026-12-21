@@ -71,7 +71,7 @@ struct FStoryBook
     static const FStoryBook& Get();
     bool Valid=false;
     FLotState PreviewForge() const;
-    void UseOldPages();
+    void UseOldPages(int32 Format);
     TMap<int32,FStoryDay> Days;
     const FStoryTask* Task(const FString& Key) const;
 private:
@@ -161,6 +161,7 @@ struct FFamilyStory
     TSharedPtr<FJsonObject> Snapshot() const;
     bool Restore(const TSharedPtr<FJsonObject>& Root);
     bool UpgradeLessons();
+    bool RetireLandClaim(int32 Format);
 };
 
 struct FStoryScene

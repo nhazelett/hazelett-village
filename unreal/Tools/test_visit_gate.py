@@ -55,7 +55,10 @@ def exercise(paths):
         refused(g,host,'host-alias')
         refused(g,guest,'slot-spoof','?Slot=3')
         assert locked==g.homes['Novice'].read_bytes()
-        for reason in ('unknown-item','over-cap','unknown-tool','bad-xp','bad-unlock','missing-receipt'):
+        cases=['unknown-item','over-cap','unknown-tool','bad-xp','bad-unlock','missing-receipt','future-story']
+        if json.loads(seed)['story']['format']==2:
+            cases+=['missing-mailbox','bad-claim']
+        for reason in cases:
             doc=json.loads(seed)
             personal=doc['players'][slot(1)]
             hunter=doc['story']['hunt']['players'][0]
@@ -65,6 +68,11 @@ def exercise(paths):
             if reason=='bad-xp':personal['skills']['building']['xp']=999999
             if reason=='bad-unlock':personal['pending_unlocks']=['made_up']
             if reason=='missing-receipt':doc['story']['progress'][-1]['ending'][0]=0
+            if reason=='future-story':doc['story']['format']=4
+            if reason=='missing-mailbox':doc['story']['homes']=[]
+            if reason=='bad-claim':
+                claim=next(s for s in doc['story']['progress'] if s['step']=='claim_home')
+                claim['briefing']=[0]*8
             inject(doc)
             raw=visitor.read_bytes()
             refused(g,guest,reason)

@@ -188,7 +188,13 @@ def validate(data, filename, keys, lots=None):
             require(job['overnight'] in STAGES and posted[job['id']]+1==STAGES.index(job['overnight']), 'overnight order')
     for lot,n in repairs.items():
         require(n==lots[lot]['repair_units'], 'incomplete repair '+lot)
-    require(each, 'one personal step per day')
+    if data['day']==2:
+        require(not each and [m['id'] for m in missions]==['music_home','first_nail','flags'] and
+                [s['id'] for m in missions for s in m['steps']]==[
+                    'band_post','cottage_look','steady_wall','pick_ribbon','flag_a','flag_b','flag_c','flag_d'],
+                'Hale starts at the Band House, with no personal land claim')
+    else:
+        require(each, 'one personal step per day')
     return kinds
 
 

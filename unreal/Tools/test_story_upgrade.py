@@ -52,10 +52,11 @@ def check(old,refund=None):
             assert len(g.actors('world_loaded'))==attempt
             assert all(x['details']['source']=='primary' for x in g.actors('world_loaded'))
             now=data['story']
-            assert now['format']==2
+            assert now['format']==3
+            assert now['homes']==story['homes']
             assert data['gathering']['stockpile']==expected
             assert not any(now['bundles'])
-            assert all(x['step'] not in ('repair_1','repair_2','repair_3','stall_1','stall_2') for x in now['progress'])
+            assert all(x['step'] not in ('claim_home','town_plan','repair_1','repair_2','repair_3','stall_1','stall_2') for x in now['progress'])
             assert not g.actors('job_card_seen') and not g.actors('mission_started')
             for k,v in old['players'].items():
                 assert data['players'][k]['skills']==v['skills']
@@ -69,7 +70,7 @@ def check(old,refund=None):
             if refund:
                 assert now['progress'][-1]['step'] in ('stall_3','repair_4')
                 assert not now['progress'][-1]['closed']
-        print('PASS day',story['day'],story['progress'][-1]['step'],'format 1 to 2, two primary loads, skills and paid materials intact, refund',refund or 'none')
+        print('PASS day',story['day'],story['progress'][-1]['step'],'format 1 to 3, two primary loads, skills and paid materials intact, refund',refund or 'none')
     finally:
         g.stop()
     g.check_logs()

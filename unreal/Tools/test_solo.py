@@ -92,6 +92,8 @@ def verify(g):
     assert list(state['players'])==['local-1']
     assert state['players']['local-1']['name']==g.name
     assert state['story']['finished'] and state['story']['day']==6
+    assert state['story']['format']==3 and not state['story']['homes']
+    assert not g.actors('homestead_staked') and not g.actors('mailbox_admired')
     assert all(e['v']==1 for e in g.events())
     missions=[m for i in range(1,7) for m in json.loads((WORLD/f'story/day-{i:02}.json').read_bytes())['missions']]
     ids=[m['id'] for m in missions]

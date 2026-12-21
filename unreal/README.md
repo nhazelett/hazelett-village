@@ -8,7 +8,9 @@ Build the VillageEditor Win64 Development target with Unreal Engine 5.9 and the 
 
 Enter your own name (up to 16 letters, numbers, hyphens or underscores) and choose **Play solo**. **Switch player** cycles through saved names. Each player learns at their own pace in a separate village. Press F to listen, advance the conversation and take the job. Use G for another conversation and reopen job cards in the journal.
 
-After all eleven tutorial days, choose **Host my village** or **Join on this PC**. Each person needs a different completed profile. The host keeps the village, stockpile, gardens and records. Visitors bring their own equipment, skills and discoveries home. A first-time visitor can plant a homestead stake near the village with F. Press Esc to leave.
+On Day 2, talk to Mayor Hale and choose a design for the Band House. You can place fences and garden beds outside the village as you unlock them. You never need to stake a plot. Existing saves on the old land claim resume with Hale. Deliveries go to Hazel's seed table or to your mailbox if you already have one.
+
+After all eleven tutorial days, choose **Host my village** or **Join on this PC**. Each person needs a different completed profile. The host keeps the village, stockpile, gardens and records. Visitors bring their own equipment, skills and discoveries home. Press Esc to leave.
 
 - Play-2-Local.cmd and Play-4-Local.cmd open separate title windows. Join-Local.cmd opens another local player window. Each player selects their own name. Close guests first to finish the session.
 - Use WASD to jog, hold left Ctrl to walk, Shift to run, Space to jump, the mouse to orbit, V to inspect clothing and Esc for the menu.
@@ -38,6 +40,8 @@ Press **F8** during play or from a menu. Check the captured frame, type a note a
 With Pillow installed and a Development package selected, run `python -B Tools/test_reports.py 4` and repeat with 8. The test drives Slate on the host and a guest and keeps its reports in the isolated test world. Add --opening in the illustrated build to check movement during Homecoming and after a personal skip.
 
 ## Building practice
+
+To check the story change in a Development package, run `python -B Tools/test_lessons.py 2 --render 1` to restart during the conversation and the Band House choice. `Tools/test_claim_upgrade.py` takes paths to older format 2 snapshots from an isolated Day 2 run under `Saved/Tests/<id>`. It opens a copy twice and checks the choice, stockpile, buildings and any saved mailboxes. Use `Tools/test_story_upgrade.py` for format 1 campaigns.
 
 Open `Try-Building.cmd` in a Development package. It keeps its own two-day save. Gather wood with E if the stockpile is empty. Use F at the pile, carry the bundle to the gold flag and press F again. Brace the frame, vote on the roof and sleep by the fire. The second day has four shed repairs and the cabin door.
 
