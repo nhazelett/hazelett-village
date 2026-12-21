@@ -1,5 +1,7 @@
 # Hazelett Village for Unreal Engine 5.9
 
+See the [December 21 playtest handoff](PLAYTEST-2026-12-21.md) for the solo tutorial, visits, open valley, the retirement of land claims and follow-up work for decorating.
+
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
 ## Play locally on Windows
@@ -29,7 +31,7 @@ The road past Wren opens when visits unlock. Follow the gold signposts back to c
 
 On level ground away from paths, water and structures, press Z to choose a garden bed size, then F to place it. Gather berries for a chance at seeds. Choose seeds with T and use E to plant, water and harvest. U moves a bed and Y packs an empty one. Packing an empty bed makes the spot available for regrowth.
 
-Six story days are currently playable. The Development build has two optional previews that use their own saves under Saved/Tests. **Try-Valley.cmd** opens a solo preview. **Try-Visits.cmd** opens two local windows. The preview accepts the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
+Six story days are currently playable. The Development build has two sample previews and a personal preview. Each uses a separate save under Saved/Tests. **Try-Valley.cmd** opens a solo sample. **Try-Visits.cmd** opens two local windows. The samples use the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
 
 ### Try your own camper
 
