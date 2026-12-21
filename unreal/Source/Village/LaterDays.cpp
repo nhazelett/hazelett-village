@@ -115,7 +115,7 @@ void ACampMode::LaterGift(ACamper& Player,const FStoryTask& Step,int32 Pick)
     else if (Step.Key==TEXT("thumbprint")) AwardSkill(Player,TEXT("tool_forged"));
     else if (Step.Key==TEXT("take_oath"))
     {
-        const auto* Trade=FVillageSkills::TradeOf(Choice);
+        const auto* Craft=FVillageSkills::TradeOf(Choice);
         if (!Craft) return;
         Skills.Specialty=Craft;
         StoryEvent(TEXT("oath_taken"),Player.Slot,Choice,&Step,0,Pick);
