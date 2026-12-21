@@ -151,7 +151,7 @@ class SessionTest(unittest.TestCase):
                 patch.object(play.subprocess, 'Popen') as launch, patch.object(play, 'wait_for') as wait:
             play.run(4, None)
             self.assertEqual(launch.call_count, 4)
-            self.assertEqual(wait.call_args.args[2], 'CAMP_PLAY ready')
+            self.assertEqual(wait.call_args.args[2], 'CAMP_MENU ready')
             session = None
             for seat, call in enumerate(launch.call_args_list, 1):
                 args = call.args[0]
@@ -235,6 +235,8 @@ class SessionTest(unittest.TestCase):
                 patch.object(play.subprocess,'Popen') as launch:
             play.run(4,None,join=3)
             argv = launch.call_args.args[0]
+            self.assertIn('-CampSeat=3', argv)
+            self.assertFalse(any('?Slot=' in arg or '?listen' in arg or '127.0.0.1:' in arg for arg in argv))
             rejoined = Path(next(arg.split('=',1)[1] for arg in argv if arg.startswith('-abslog=')))
         self.assertEqual(rejoined.parent, host)
         self.assertTrue(rejoined.name.startswith('instance-3-rejoin-'))

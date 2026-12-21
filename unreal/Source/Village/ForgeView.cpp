@@ -43,6 +43,7 @@ void FForgeScene::Show(ACampState& State)
         Block(265,78,47,{53,58,10},Oak);
         Block(264,77,59,{45,43,24},TEXT("a74925"));
         Arm=Mobile(Block(267,75,72,{55,69,9},Oak));
+        Grip=Mobile(Block(286,75,87,{9,51,14},TEXT("572f1b")));
         if (Model(TEXT("Ashgrove")))
             Piece(State,TEXT("Ashgrove"),FTransform(FRotator(0,Plot.Facing,0),Plot.Local(278,-93,0)));
         else
@@ -78,6 +79,7 @@ void FForgeScene::Show(ACampState& State)
         if (Tobin.Body)
         {
             Tobin.Body->SetWorldScale3D(FVector(.83));
+            Bellows.Read(TEXT("HelpBellows"));
             if (Trio.Read(TEXT("VillageTrio")))
                 Bass=Mobile(Piece(State,TEXT("VillageUpright"),FTransform::Identity));
         }
@@ -128,7 +130,9 @@ void FForgeScene::Show(ACampState& State)
     const double Hot=Pump?double(Pump->Score(1))/Pump->Need:0.;
     const bool Pumping=Pump && !Pump->Closed && Story.Hands;
     const double Push=Pumping?.5+.5*FMath::Cos(T*7):0;
-    Arm->SetWorldLocationAndRotation(Plot.Local(267,75,76-15*Push),FRotator(0,Plot.Facing,8-15*Push));
+    const FTransform Lever(FRotator(0,Plot.Facing,8-15*Push),Plot.Local(267,75,76-15*Push));
+    Arm->SetWorldLocationAndRotation(Lever.GetLocation(),Lever.GetRotation());
+    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,0,11}),Lever.GetRotation());
     const auto Glow=FLinearColor(1,.065+.87*Hot,.012+.75*Hot);
     Heat->SetLightColor(Glow);
     Heat->SetIntensity((210.+Hot*1130.)*(1.+.07*FMath::Sin(T*14.)));
@@ -172,6 +176,12 @@ void FForgeScene::Show(ACampState& State)
     {
         Playing=false;
         const auto P=Plot.Local(Rules.Smith.X,Rules.Smith.Y,Rules.Smith.Z);
+        if (Pump && !Pump->Closed && Story.Working(Pump,1) && Bellows.Length()>0.)
+        {
+            Tobin.Locate(Plot.Local(286+48.4*.83,75,0),Plot.Facing+180);
+            Bellows.Apply(*Tobin.Body,Push*Bellows.Length());
+            return;
+        }
         if (Story.Day==4 && !Story.Done(TEXT("take_sword"))) Tobin.Locate(Rules.Stage,Rules.Facing);
         else Tobin.Locate(P,Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0));
         Tobin.Take.Apply(*Tobin.Body,FMath::Fmod(T,132./60));

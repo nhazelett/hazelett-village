@@ -35,6 +35,7 @@ def colour(s):
 def village(plan):
     lots = {}
     require(plan['format']==1 and 0<=plan['door_clearance_cm']<=500, 'village format')
+    require(plan.get('tutorial_days')==11, 'finish day eleven to host or visit')
     require(0<plan['stockpile']['radius_cm']<=500 and len(plan['stockpile']['at_cm'])==3, 'stockpile')
     post = plan['post']
     require(0<post['solo_cm_s']<post['pair_cm_s'] and post['grip_cm']>0, 'post speeds')

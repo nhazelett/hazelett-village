@@ -37,7 +37,7 @@ struct FCampConcert
 {
     FCampPerformer Players[2];
     FCampTake Seated[2];
-    FCampTake Standing;
+    FCampTake Standing,Lift;
     void Listen(int32 Index,double Time);
     void Begin(ACampState& Owner);
     void Update(ACampState& Owner, float Dt,double Scene=-1);

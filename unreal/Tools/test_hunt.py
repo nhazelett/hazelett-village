@@ -290,7 +290,7 @@ def forest(g):
         assert field(g,seat).trail and sample_lots(g,seat)[3]['band_house'][0]==3
     for action,count in [('sword_received',g.count),('bow_received',g.count),('mission_done',4),
                          ('medal_earned',2),('briefing_heard',4),('job_card_seen',2),('day_ended',1),('area_entered',1),('area_left',1)]:
-        assert len(g.actors(action))==count,action
+        assert sum(e['game_day']==4 for e in g.actors(action))==count,action
     assert all(e['v']==1 for e in g.events())
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
     print('PASS',g.count,'players, every rune required at the border, two real Thornlings, return and completed Band House through night four and reload')

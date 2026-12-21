@@ -254,8 +254,11 @@ def harvest(g):
         assert record['farm']['people'][seat-1]['best'][b.crop-1]==b.grams
         found=produce(record,seat)
         assert len(found)==1 and found[0]['count']==b.amount and found[0]['item']==DATA['crops'][b.crop-1]['name']
-    assert len(g.actors('crop_harvested'))==len(g.actors('record_set'))==g.count
-    assert all(e['details']['item']=='village' for e in g.actors('record_set'))
+    # Earlier chapters also record trees, mining and the two challenges.
+    records=[e for e in g.actors('record_set') if e['game_day']==5]
+    assert len(g.actors('crop_harvested'))==len(records)==g.count
+    assert all(e['details']['item']=='village' for e in records)
+    assert {e['target'] for e in records}=={e['target'] for e in g.actors('crop_harvested')}
     assert not any(v['item'] in NAMES for v in record['hunt']['stock']['goods'])
     print('PASS',g.count,'records and personal harvests. Offline helpers and crate checked when playing together.',flush=True)
     for seat in sorted(g.children):
@@ -282,7 +285,8 @@ def harvest(g):
     assert all(p['farming']['xp']>0 or p['farming']['level']>1 for p in readings[1].values())
     assert len(g.actors('scarecrow_dressed'))==g.count and len(g.actors('harvest_shown'))==g.count
     assert len([e for e in g.actors('mission_done') if e['game_day']==5])==4
-    assert len(g.actors('job_card_seen'))==1 and len(g.actors('briefing_heard'))==4
+    assert sum(e['game_day']==5 for e in g.actors('job_card_seen'))==1
+    assert sum(e['game_day']==5 for e in g.actors('briefing_heard'))==4
     assert len([e for e in g.actors('day_ended') if e['game_day']==5])==1
     assert all(e['v']==1 for e in g.events())
     print('PASS',g.count,'everyone saw the Prize on the stump, journal records and Farming XP after night reload',flush=True)

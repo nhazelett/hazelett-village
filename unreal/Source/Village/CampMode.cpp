@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "CampProfiles.h"
 #include "CampJournal.h"
 #include "CampWardrobe.h"
 #include "CampRules.h"
@@ -38,23 +39,6 @@ FString Encode(const Object& Doc)
     auto Writer = TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
     return FJsonSerializer::Serialize(Doc.ToSharedRef(), Writer) ? Text : FString();
 }
-bool Pose(const Object& Row,FVector& P,double& Yaw,bool& Wood)
-{
-    const TArray<TSharedPtr<FJsonValue>>* V=nullptr;
-    if (!Row.IsValid() || !Row->TryGetArrayField(TEXT("position"),V) || V->Num()!=3 ||
-        !Row->TryGetNumberField(TEXT("yaw"),Yaw) || !FMath::IsFinite(Yaw)) return false;
-    double X,Y,Z;
-    if (!(*V)[0]->TryGetNumber(X) || !(*V)[1]->TryGetNumber(Y) || !(*V)[2]->TryGetNumber(Z)) return false;
-    FString Area=TEXT("village");
-    if (Row->HasField(TEXT("area")) && (!Row->TryGetStringField(TEXT("area"),Area) ||
-        (Area!=TEXT("village") && Area!=TEXT("whisperwood")))) return false;
-    Wood=Area==TEXT("whisperwood");
-    const auto Saved=CampRules::ToEngine({X,Y,Z});
-    if (!TrailRules::Safe(Saved,Wood,FVillagePlan::Get().West+10.)) return false;
-    const auto Converted=TrailRules::World(Saved,Wood);
-    P=FVector(Converted.X,Converted.Y,Converted.Z);
-    return !P.ContainsNaN();
-}
 }
 bool ACampMode::TestWorld(FString& Id)
 {
@@ -72,62 +56,19 @@ ACampMode::ACampMode()
 }
 bool ACampMode::Load(const FString& Path)
 {
-    FString Text;
-    Object Candidate;
-    if (!FFileHelper::LoadFileToString(Text,*Path) ||
-        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Candidate) || !Candidate.IsValid()) return false;
-    double Version=0;
-    if (Candidate->TryGetNumberField(TEXT("schema_version"),Version) && Version>4)
+    CampProfiles::FSave Saved;
+    Saved.Store=Store;
+    if (!Saved.Read(Path))
     {
-        bNewerSave=true;
+        bNewerSave=Saved.bNewerSave;
         return false;
     }
-    const Object* Rows=nullptr;
-    FString World;
-    if (!Candidate->TryGetNumberField(TEXT("schema_version"),Version) || (Version!=1 && Version!=2 && Version!=3 && Version!=4) ||
-        !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
-        !Candidate->TryGetObjectField(TEXT("players"),Rows) || (*Rows)->Values.Num()>8) return false;
-    if (!Story.Restore(Candidate)) return false;
-    for (const auto& Pair : (*Rows)->Values)
-    {
-        const Object* Row=nullptr;
-        int32 Slot=0;
-        FVector P;
-        double Yaw;
-        bool Wood=false;
-        FString Name;
-        FVillageSkills Skills;
-        if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
-            Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
-            !Pose(*Row,P,Yaw,Wood) || !FBladeState().Restore(*Row,Wood,Story.Kitchen.For(Slot).MaxStamina()) || !Skills.Restore(*Row)) return false;
-        // Upgrade sleeping seats too, preserving unknown fields on the player.
-        Skills.Write(*Row);
-    }
-    TArray<FThorn> TrialPack;
-    if (!FThornScene().Restore(Candidate,TrialPack,0.)) return false;
-    const Object* OpeningData=nullptr;
-    FCampOpening Trial;
-    if (Candidate->HasField(TEXT("opening")) &&
-        (!Candidate->TryGetObjectField(TEXT("opening"),OpeningData) || !Trial.Restore(*OpeningData,0.))) return false;
-    const Object* DogData=nullptr;
-    FCampDog Check;
-    if (Candidate->HasField(TEXT("baxter")) &&
-        (!Candidate->TryGetObjectField(TEXT("baxter"),DogData) || !Check.Restore(*DogData,0.))) return false;
-    if (!Trade.Restore(Candidate)) return false;
-    const Object* Gathering=nullptr;
-    if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
-        (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;
-    if (Story.ReturnWood || Story.ReturnStone)
-    {
-        if (!Gathering || Store.Layout.Wood>MAX_int32-Story.ReturnWood ||
-            Store.Layout.Stone>MAX_int32-Story.ReturnStone) return false;
-        Store.Layout.Wood+=Story.ReturnWood;
-        Store.Layout.Stone+=Story.ReturnStone;
-        Story.ReturnWood=Story.ReturnStone=0;
-    }
-    Candidate->SetNumberField(TEXT("schema_version"),4);
-    Root=Candidate;
-    Players=*Rows;
+    if (!HomeName.IsEmpty() && Saved.Players->Values.Num() && !Saved.Owner(HomeName)) return false;
+    Root=MoveTemp(Saved.Root);
+    Players=MoveTemp(Saved.Players);
+    Story=MoveTemp(Saved.Story);
+    Trade=MoveTemp(Saved.Trade);
+    Store=MoveTemp(Saved.Store);
     return true;
 }
 void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Error)
@@ -157,17 +98,36 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         return;
     }
     if (bTitle) return; // Browsing and failed connections never open the host's save.
-    Dir=FPaths::ProjectSavedDir()/TEXT("Worlds/campfire");
     FString RunID;
-    if (TestWorld(RunID))
+    if (CampProfiles::Practice() && TestWorld(RunID))
         Dir=FPaths::ProjectSavedDir()/TEXT("Tests")/RunID;
-    else if (FCString::Strifind(FCommandLine::Get(),TEXT("CampTest=")) ||
+    else if ((FCString::Strifind(FCommandLine::Get(),TEXT("CampTest=")) && !TestWorld(RunID)) ||
+             (FParse::Param(FCommandLine::Get(),TEXT("ProfileProof")) && !TestWorld(RunID)) ||
              FParse::Param(FCommandLine::Get(),TEXT("FitReview")) ||
              FParse::Param(FCommandLine::Get(),TEXT("FitManual")) ||
              FCString::Strifind(FCommandLine::Get(),TEXT("FitStudy=")))
     {
         Error=TEXT("An isolated test world needs a 1-16 digit ID");
         return;
+    }
+    else
+    {
+        HomeName=UGameplayStatics::ParseOption(Options,TEXT("Camper"));
+        auto* Game=GetGameInstance<UCampInstance>();
+        Dir=CampProfiles::Folder(HomeName);
+        if (Dir.IsEmpty())
+        {
+            bTitle=true;
+            Game->Message=TEXT("Enter your name to open your own village.");
+            return;
+        }
+        Game->Nickname=HomeName;
+        bHosting=UGameplayStatics::HasOption(Options,TEXT("listen"));
+        if (bHosting && !CampProfiles::FSave().Inspect(HomeName,Game->Message))
+        {
+            bTitle=true;
+            return;
+        }
     }
     auto& FS=IFileManager::Get();
     const FString File=Dir/TEXT("world.json");
@@ -177,12 +137,21 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     if (!WorldLock)
     {
         bTitle=true;
-        GetGameInstance<UCampInstance>()->Message=TEXT("Camp is busy. Try Join on this PC.");
+        GetGameInstance<UCampInstance>()->Message=TEXT("That village is already open. Choose a different player.");
         return;
     }
     bPrimaryValid=Load(File);
     if (bPrimaryValid || (!bNewerSave && Load(File+TEXT(".bak"))))
     {
+        // Recheck the copy actually opened under the world lock.
+        if (bHosting && !Story.ReadyForCompany())
+        {
+            bTitle=true;
+            WorldLock.Reset();
+            GetGameInstance<UCampInstance>()->Message=TEXT("Finish the tutorial before hosting.");
+            return;
+        }
+        if (!HomeName.IsEmpty() && Story.Day==0) Story.Day=1;
         if (!bPrimaryValid && FS.FileExists(*File))
         {
             const FString Archive=File+TEXT(".corrupt-")+FGuid::NewGuid().ToString();
@@ -203,6 +172,13 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     }
     else
     {
+        if (bHosting)
+        {
+            bTitle=true;
+            WorldLock.Reset();
+            GetGameInstance<UCampInstance>()->Message=TEXT("No finished village found for that name.");
+            return;
+        }
         Root=MakeShared<FJsonObject>();
         Players=MakeShared<FJsonObject>();
         Root->SetNumberField(TEXT("schema_version"),4);
@@ -210,7 +186,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         Root->SetStringField(TEXT("created_at"),FDateTime::UtcNow().ToIso8601());
         Root->SetObjectField(TEXT("players"),Players);
         bReady=true;
-        if (!TestWorld(RunID) && FStoryBook::Get().Days.Contains(1)) Story.Day=1;
+        if (!HomeName.IsEmpty() && FStoryBook::Get().Days.Contains(1)) Story.Day=1;
         Event(TEXT("world_created"));
         Save(TEXT("initial"));
     }
@@ -219,7 +195,8 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
 }
 FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& Id,const FString& Options,const FString& Portal)
 {
-    if (bTitle) return Super::InitNewPlayer(PC,Id,Options,Portal);
+    const bool Local=PC->IsLocalPlayerController();
+    if (bTitle) return Local?Super::InitNewPlayer(PC,Id,Options,Portal):TEXT("No village is hosting.");
     if (!bReady) return TEXT("World unavailable");
     const FString Requested=UGameplayStatics::ParseOption(Options,TEXT("Slot"));
     int32 Slot=0;
@@ -229,7 +206,15 @@ FString ACampMode::InitNewPlayer(APlayerController* PC,const FUniqueNetIdRepl& I
         Slot=FCString::Atoi(*Requested);
         if (!CampRules::ValidSlot(Slot)) return TEXT("Invalid local slot");
     }
-    const FString Name=UGameplayStatics::ParseOption(Options,TEXT("Camper"));
+    FString Name=UGameplayStatics::ParseOption(Options,TEXT("Camper"));
+    if (!HomeName.IsEmpty() && !Local) return TEXT("Finish your own tutorial before visiting.");
+    if (!HomeName.IsEmpty())
+    {
+        Name=HomeName;
+        Slot=1;
+    }
+    else if (!Local && Story.Campaign() && !FParse::Param(FCommandLine::Get(),TEXT("TrailPeers")))
+        return TEXT("Chapter previews are for one player.");
     if (!Name.IsEmpty())
     {
         if (Name.Len()>16) return TEXT("Name too long");
@@ -328,7 +313,7 @@ void ACampMode::RestartPlayer(AController* PC)
     double Yaw=FMath::DegreesToRadians(Angle);
     const Object* Old=nullptr;
     bool Wood=false;
-    if (Players->TryGetObjectField(Key(Slot),Old)) Pose(*Old,P,Yaw,Wood);
+    if (Players->TryGetObjectField(Key(Slot),Old)) CampProfiles::Pose(*Old,P,Yaw,Wood);
     RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {

@@ -109,6 +109,11 @@ private:
     TSharedPtr<class SWidget> Panel;
     TSharedPtr<class SEditableTextBox> NameField;
     TSharedPtr<class STextBlock> StatusLine;
+    TArray<FString> SavedPlayers;
+    bool CanVisit=false;
+    void ProfileChanged(const FText& Name);
+    FReply NextPlayer();
+    FReply StartSolo();
     void DrawOpening(double Seconds);
     void DrawKitchen(const ACampState& State,const class ACamper& Camper);
     void DrawFarm(const ACampState& State,const class ACamper& Camper);
@@ -130,7 +135,7 @@ private:
     void ShowPanel(bool bTitle);
     void HidePanel();
     FReply StartCamp(bool bHost);
-    FReply OpenLocal(bool bHost,int32 Seat);
+    FReply OpenLocal(bool bHost,bool Solo);
     FReply ReturnHome();
     FReply Resume();
     FReply StoryControl(bool Replay);
@@ -509,7 +514,8 @@ private:
     TMap<AController*, int32> Slots;
     TSharedPtr<FJsonObject> Root;
     TSharedPtr<FJsonObject> Players;
-    FString Dir;
+    FString Dir,HomeName;
+    bool bHosting=false;
     FTimerHandle SaveTimer;
     void AutoSave();
     void Capture(AController* PC, int32 Slot);

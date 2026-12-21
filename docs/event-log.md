@@ -127,7 +127,11 @@ The host writes the cook's player ID in `actor` and repeats `target` in `details
 | `homestead_staked`, `mailbox_admired` | Camper and step ID or village | The stake's position, first when planted and then when the Mayor reaches the camper's mailbox. |
 | `post_taken`, `post_released`, `porch_set` | Carrier and Band House step | `front` and `back` are seat numbers or zero. `porch` is 1 toward the fire, -1 toward the road or 0 while undecided. |
 | `wall_slipped` | Camper and cottage wall step | `lean` is the fraction of work left on the first early release, in thousandths of the maximum tilt. It stays fixed after the repair. |
-| `mission_started` | World and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
+| `conversation_started` | Camper and mission ID | The camper opened the briefing at the `giver`. Resuming the same conversation after a save does not start it again. |
+| `briefing_heard` | Camper and mission ID | The briefing closed. `giver` identifies the speaker and `amount` counts lines reached, including the current line on a skip. Precedes the first `mission_started`. |
+| `mission_started` | Camper or world and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
+| `job_card_seen` | Camper and mission ID | The camper closed the teacher's card for the first time. Includes the card `title` and `giver`. Reading it again in the journal has no effect. |
+| `tutorial_completed` | Camper and `village` | Morning after the last required tutorial day. The completed solo story opens hosting and joining. |
 | `story_action` | Working camper and current step ID | Partial `amount` and resulting `progress` toward `need`. Work records carry the `mission`, `step`, `type`, `target`, `scope` and any material or choice. |
 | `story_held`, `story_released` | Camper and co-op step ID | Start or interruption of shared work. Progress is in worker milliseconds. Finishing the step releases all hands. |
 | `step_done` | Completing camper and step ID | Work fields as above. Once per shared step or once per eligible camper on a personal step. `catch_up` is true for a returning player's outstanding personal work. |

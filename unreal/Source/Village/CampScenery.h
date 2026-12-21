@@ -12,7 +12,7 @@ class UStaticMesh;
 namespace CampScenery
 {
     bool Visible(const AActor& Owner);
-    void VillageLane(AActor& Owner);
+    void VillageLane(AActor& Owner,bool Painted);
     void GroundShape(UStaticMeshComponent& Mesh,const TCHAR* Hue);
     UStaticMesh* Model(const FString& Asset);
     UMaterialInterface* Shader(const FString& Asset);

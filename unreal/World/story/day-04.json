@@ -147,7 +147,7 @@
           "type": "defeat",
           "target": "thornling",
           "scope": "shared",
-          "text": "Clear the first glade together.",
+          "text": "Clear the first glade.",
           "amount": 2,
           "teach": ["Don't swing at everything. Wait for the opening."]
         },

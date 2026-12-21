@@ -16,8 +16,7 @@ namespace
 {
 using namespace CampScenery;
 
-// Lay the eroded edges, wheel marks and stones in a handful of batches.
-// The collision plane underneath is unbroken from the fire to the street.
+// The public block build also needs a path without the private terrain.
 struct FChalk
 {
     UInstancedStaticMeshComponent* Mesh;
@@ -28,6 +27,7 @@ struct FChalk
         Mesh->SetGenerateOverlapEvents(false);
         Mesh->SetCanEverAffectNavigation(false);
         GroundShape(*Mesh,Hue);
+        Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
         Mesh->SetCastShadow(false);
         Mesh->RegisterComponent();
     }
@@ -83,55 +83,44 @@ void Waymark(AActor& Owner,FVector Foot)
 }
 }
 
-void CampScenery::VillageLane(AActor& Owner)
+void CampScenery::VillageLane(AActor& Owner,bool Painted)
 {
     const auto& Map=FVillagePlan::Get();
     if (Map.Lots.IsEmpty()) return;
     const double Y=Map.Centre.Y,X=Map.Entrance(),West=Map.Centre.X-Map.Reserve.X;
     const double W=Map.Road*.5;
-    FChalk Verge(Owner,TEXT("82704a")),Earth(Owner,TEXT("a38457")),Dust(Owner,TEXT("b59965")),
-        Track(Owner,TEXT("967749")),Pebble(Owner,TEXT("c3a77b")),Gravel(Owner,TEXT("756545"));
-    FRandomStream Dice(39015);
-    auto R=[&](double A,double B){return Dice.FRandRange(A,B);};
-    const double End=-Map.KeepClear*.54;
-    Earth.Dab((West+End)*.5,Y,1.3,End-West,Map.Road-30);
-    for (double I=West;I<End;I+=86.)
+    if (!Painted)
     {
-        const double Bend=5*FMath::Sin(.007*I)+7*FMath::Sin(.013*I);
-        Dust.Dab(I,Y+Bend,1.7+R(0,.16),R(95,137),R(127,174),R(-9,9));
-        for (int32 Side:{-1,1})
+        FChalk Verge(Owner,TEXT("816442")),Earth(Owner,TEXT("92704c")),Dust(Owner,TEXT("997854"));
+        FRandomStream Dice(39015);
+        auto R=[&](double A,double B){return Dice.FRandRange(A,B);};
+        for (double I=West;I< -Map.KeepClear*.54;I+=68.)
         {
-            Verge.Dab(I,Y+Side*(W-9)+Bend,1.+R(0,.19),R(94,153),R(50,98),R(-11,11));
-            Track.Dab(I,Y+Side*86+Bend,2.+R(0,.18),R(92,110),R(11,19),R(-4,4));
-            for (int32 J=0;J<6;++J)
+            const double Centre=Map.LaneY(I);
+            const double Turn=FMath::RadiansToDegrees(FMath::Atan2(Map.LaneY(I+40)-Map.LaneY(I-40),80.));
+            Earth.Dab(I,Centre,1.3+R(0,.17),256,Map.Road+R(-41,9),Turn);
+            Dust.Dab(I,Centre+R(-21,21),1.7+R(0,.11),R(164,295),R(111,175),Turn+R(-9,9));
+            for (int32 Side:{-1,1})
+                Verge.Dab(I,Centre+Side*(W-33),1.+R(0,.13),R(200,264),R(72,109),Turn);
+        }
+        for (const auto& Entry:Map.Lots)
+        {
+            const auto& Lot=Entry.Value;
+            if (Lot.Id==TEXT("old_shed")) continue;
+            auto Path=[&](FVector A,FVector B)
             {
-                const double Gap=J<4?R(.86,1.19):R(.03,.86);
-                (J%2?Pebble:Gravel).Dab(I+R(-36,36),Y+Side*W*Gap,2.39+J*.1,R(2,15),R(2,9),R(-39,39));
-            }
+                const int Count=FMath::Max(1,FMath::CeilToInt(FVector::Dist2D(A,B)/63.));
+                for (int I=0;I<Count;++I)
+                {
+                    const auto P=FMath::Lerp(A,B,I/double(Count));
+                    Earth.Dab(P.X,P.Y,1.1+R(0,.1),175,R(124,152),(B-A).Rotation().Yaw);
+                }
+            };
+            Path(Lot.Local(Lot.Depth*.5,0,0),Lot.Door);
+            Path(Lot.Door,{Lot.Door.X,Y,0});
         }
     }
-    // Short approaches lead away from the main street. These are only
-    // worn ground. The story still controls when each building appears.
-    for (const auto& Entry:Map.Lots)
-    {
-        const auto& Lot=Entry.Value;
-        const FVector Through=Lot.Local(Lot.Depth*.5,0,0);
-        const FVector Corner=Lot.Door;
-        auto Path=[&](FVector A,FVector B)
-        {
-            if (FVector::Dist2D(A,B)>5.)
-                Earth.Dab((A.X+B.X)*.5,(A.Y+B.Y)*.5,1.55,FVector::Dist2D(A,B)+66,143,(B-A).Rotation().Yaw);
-        };
-        Path(Through,Corner);
-        Path(Corner,{Corner.X,Y,0});
-    }
-    // A two-sided board stays legible on the way home. Keep the full
-    // walking width free, including at the cut through the old treeline.
-    for (int32 I=0;I<3;++I)
-    {
-        const double Along=FMath::Lerp(-double(Map.KeepClear)-133.,X+75.,I*.5);
-        Waymark(Owner,{Along,Y+(I==1?-1:1)*(W+109),0});
-    }
+    Waymark(Owner,{X+75.,Y+W+109,0});
     // The construction pile and the fire basket draw from the same store.
     const auto At=Map.Pile;
     for (int32 I=0;I<6;++I)

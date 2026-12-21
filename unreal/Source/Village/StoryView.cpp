@@ -328,7 +328,8 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     {
         Title=TEXT("Good morning");
         Info=Story.ReadyForCompany()?TEXT("Host or join a village from the main menu."):
-            Page->Practice?TEXT("Practice complete"):TEXT("You're free to explore.");
+            Page->Practice?TEXT("Practice complete"):FString::Printf(
+                TEXT("You're free to explore. Play together opens after Day %d."),Plan.TutorialDays);
         Ratio=1;
     }
     else if (Story.Phase==FFamilyStory::Sleep)

@@ -69,7 +69,8 @@ class UStaticMeshComponent;
 struct FForgeScene
 {
     FCampPerformer Tobin, Soot;
-    FCampTake Trio;
+    FCampTake Trio,Bellows;
+    UStaticMeshComponent* Grip=nullptr;
     UStaticMeshComponent *Bass=nullptr, *Cat=nullptr, *Head=nullptr, *Tail=nullptr, *Stone=nullptr;
     UStaticMeshComponent *Coal=nullptr, *Arm=nullptr, *Hammer=nullptr, *Shaft=nullptr, *Feather=nullptr;
     class UPointLightComponent* Heat=nullptr;

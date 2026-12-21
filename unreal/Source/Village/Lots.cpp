@@ -102,7 +102,8 @@ bool FVillagePlan::Load()
         !Root->TryGetObjectField(TEXT("fire_basket"),Food) || !Coordinates(*Food,Basket)) return false;
     const Json *Post=nullptr,*Hale=nullptr,*Seat=nullptr,*Cart=nullptr,*Notice=nullptr;
     const Array* Lanterns=nullptr;
-    if (!Root->TryGetNumberField(TEXT("keep_clear_cm"),KeepClear) || KeepClear<=0 ||
+    if (!Root->TryGetNumberField(TEXT("tutorial_days"),TutorialDays) || TutorialDays<1 || TutorialDays>89 ||
+        !Root->TryGetNumberField(TEXT("keep_clear_cm"),KeepClear) || KeepClear<=0 ||
         !Root->TryGetNumberField(TEXT("stake_spacing_cm"),Spacing) || Spacing<=0 ||
         !Root->TryGetObjectField(TEXT("mayor"),Hale) || !Coordinates(*Hale,Mayor) ||
         !(*Hale)->TryGetNumberField(TEXT("walk_cm_s"),Walk) || Walk<=0 ||

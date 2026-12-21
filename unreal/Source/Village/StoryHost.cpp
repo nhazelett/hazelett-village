@@ -30,7 +30,8 @@ void ACampMode::StartStory()
 #if !UE_BUILD_SHIPPING
     FString Run;
     int32 Jump=0;
-    if (TestWorld(Run) && FParse::Value(FCommandLine::Get(),TEXT("StoryDay="),Jump) &&
+    if (TestWorld(Run) && !FParse::Param(FCommandLine::Get(),TEXT("ProfileProof")) &&
+        FParse::Value(FCommandLine::Get(),TEXT("StoryDay="),Jump) &&
         Jump!=Story.Day && FStoryBook::Get().Valid && FStoryBook::Get().Days.Contains(Jump))
     {
         Story=FFamilyStory();
@@ -423,6 +424,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
         if (Next && Next->Practice==Page->Practice) ++Story.Day;
         else Story.Finished=true;
         ChangePhase(S::Morning);
+        if (Story.ReadyForCompany()) StoryEvent(TEXT("tutorial_completed"),1,TEXT("village"));
         StorySync(TEXT("wake"));
         return;
     }

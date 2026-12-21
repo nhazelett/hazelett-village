@@ -112,7 +112,10 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             url = '/Engine/Maps/Entry?listen' if slot == 1 else f'127.0.0.1:{port}'
             suffix = f'-rejoin-{time.time_ns()}' if join else ''
             log = folder / f'instance-{slot}{suffix}.log'
-            args = [*command, url + f'?Slot={slot}', '-game', '-NoLiveCoding',
+            # Window numbers place the windows and label logs. The player
+            # chooses their own village at the title in each interactive copy.
+            travel = [url + f'?Slot={slot}'] if test else [f'-CampSeat={slot}']
+            args = [*command, *travel, '-game', '-NoLiveCoding',
                     '-NoSplash', '-NoSteam', '-MULTIHOME=127.0.0.1',
                     '-FORCELOGFLUSH', f'-abslog={log}']
             if shipping:
@@ -120,8 +123,6 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
                         f'-UserDir={ROOT}', f'-CampSession={folder.name}', f'-CampSeat={slot}']
                 if suffix:
                     args.append(f'-CampReturn={suffix.split("-")[-1]}')
-            if outfits and not test and not shipping:
-                args.append('-CampOutfits')
             if slot == 1:
                 args.append(f'-port={port}')
             if test:
@@ -147,7 +148,7 @@ def run(count, test, reload=False, join=None, outfits=False, rejoin=None, captur
             proc = subprocess.Popen(args, cwd=ROOT)
             children.append((slot,log,proc))
             if slot == 1:
-                ready = 'CAMP_PLAY ready' if shipping else rf'IpNetDriver listening on port {port}\b'
+                ready = rf'IpNetDriver listening on port {port}\b' if test else 'CAMP_MENU ready'
                 wait_for(log, proc, ready)
         if test:
             locations = []

@@ -220,6 +220,7 @@ void FCampConcert::Begin(ACampState& Owner)
     Seated[0].Read(TEXT("BenchClem"));
     Seated[1].Read(TEXT("BenchBramble"));
     Standing.Read(TEXT("VillageWalk1"));
+    Lift.Read(TEXT("HelpCabin"));
     bReady=true;
 }
 
@@ -319,6 +320,15 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
         if (Away && Standing.Count())
         {
             Standing.Apply(*Players[1].Body,FMath::Fmod(Owner.StageTime(),132./60));
+            if (const auto* Mark=Story.Current(); Mark && Mark->Key==TEXT("first_wall") && !Talk)
+            {
+                const auto& Lot=FVillagePlan::Get().Lots[TEXT("cabin")];
+                const double Up=double(Mark->Score(1))/Mark->Need;
+                const auto Rail=Lot.WallLift(Up).TransformPosition({11.5,-74,151});
+                const auto Feet=Rail+FRotator(0,Lot.Facing,0).RotateVector({46.2,0,-Rail.Z});
+                Players[1].Locate(Feet,Lot.Facing+180);
+                if (Lift.Length()>0.) Lift.Apply(*Players[1].Body,Up*Lift.Length());
+            }
             FCampTake::Stow(*Players[1].Body);
         }
         if (Started>=0)

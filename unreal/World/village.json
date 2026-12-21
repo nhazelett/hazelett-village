@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "tutorial_days": 11,
   "district": {"at_cm": [-7540, -190, 0], "half_depth_cm": 1730, "half_width_cm": 1540, "west_edge_cm": -11300, "road_width_cm": 342},
   "fire_basket": {"at_cm": [-30, 265, 0]},
   "stockpile": {"at_cm": [-7560, 155, 0], "radius_cm": 285},

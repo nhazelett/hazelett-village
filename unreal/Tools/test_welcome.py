@@ -148,11 +148,11 @@ def movie(g, run, split, watch):
     print(f'PASS opening run {run}, ' + ('played through' if watch else 'everyone could skip'))
 
 
-def check(count, render, watch):
-    g = Trail(count,render,story=False)
+def check(count, render, watch, continuing=None):
+    g = continuing or Trail(count,render,story=False)
     partner = min(2,count)
     try:
-        g.start(['-StoryDay=1'])
+        g.start([] if continuing else ['-StoryDay=1'])
         agree(g,'meet_bramble',day=1,phase='day',wood=0)
         snap(g,-10)
         assert not g.do(1,'sample').take

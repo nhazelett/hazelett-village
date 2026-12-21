@@ -5,15 +5,21 @@
 
 bool FFamilyStory::ReadyForCompany() const
 {
-    if (!Campaign() || !Finished || Phase!=Morning || Steps.IsEmpty()) return false;
+    if (!Campaign() || !Finished || Phase!=Morning || Steps.IsEmpty() || Day<FVillagePlan::Get().TutorialDays) return false;
     const auto& Book=FStoryBook::Get();
-    for (const auto& Pair:Book.Days)
+    for (int32 I=1;I<=FVillagePlan::Get().TutorialDays;++I)
     {
-        const auto& Chapter=Pair.Value;
-        if (Chapter.Practice) continue;
-        if (Day<Chapter.Number || Chapter.Steps.IsEmpty() || !Done(*Chapter.Steps.Last().Key)) return false;
+        const auto* Chapter=Book.Days.Find(I);
+        if (!Chapter || Chapter->Practice || Chapter->Steps.IsEmpty()) return false;
+        for (const auto& Task:Chapter->Steps)
+        {
+            const auto* Mark=Find(Task.Key);
+            if (!Mark || !Mark->Closed || Mark->Score(1)!=Mark->Need) return false;
+            if (Task.FirstStep && Mark->Line(1)<=Task.Brief.Num()) return false;
+        }
     }
-    return true;
+    bool Ending=false;
+    return !Reading(1,Ending);
 }
 
 bool FFamilyStory::HasLesson(const FStoryTask& Task,int32 Seat) const
