@@ -9,7 +9,7 @@ Read [progression.md](progression.md) and [trades.md](trades.md) for the systems
 ## The shape
 
 - **One day, one teacher, one job.** Each morning a new villager arrives and teaches the thing they are best at. Finish their missions, spend the night at the fire, sleep, and the next one arrives.
-- **Eleven days.** About 45 to 60 minutes each for a group, so the tutorial is roughly ten hours of family play. Nobody is rushed: the day waits.
+- **Eleven days, played solo** (Nick, Dec 21). Each player does the tutorial alone in their own world, 15 to 20 minutes a day, about 3 to 4 hours in all, then joins the host's village. See [solo-tutorial.md](solo-tutorial.md). Nobody is rushed: the day waits.
 - **Then the game opens.** After day 11 the clock starts, the board fills up and the family does whatever it wants. Later villagers arrive when the family is ready for them.
 
 | Day | Teacher | What the family learns | First seen today |
