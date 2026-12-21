@@ -88,20 +88,38 @@ bool Valid(const FString& Name)
     return true;
 }
 
-FString Folder(const FString& Name)
+namespace
+{
+// Only the Development launcher opts into reading the story. Tests supply
+// another numeric sandbox as the source. Neither accepts a path argument.
+FString PreviewSource()
+{
+#if !UE_BUILD_SHIPPING
+    FString From,Id;
+    if (VisitTest() && ACampMode::TestWorld(Id) &&
+        FParse::Value(FCommandLine::Get(),TEXT("ValleyFrom="),From))
+    {
+        if (From==TEXT("Story")) return FPaths::ProjectSavedDir()/TEXT("Worlds");
+        if (From.IsEmpty() || From.Len()>16 || From==Id) return {};
+        for (TCHAR Ch:From) if (Ch<'0' || Ch>'9') return {};
+        return FPaths::ProjectSavedDir()/TEXT("Tests")/From/TEXT("Worlds");
+    }
+#endif
+    return {};
+}
+
+FString FindFolder(const FString& Root,const FString& Name)
 {
     if (!Valid(Name)) return {};
-    const FString Root=Base();
     const FString Legacy=Root/TEXT("campfire");
     if (SavedName(Legacy).Equals(Name,ESearchCase::IgnoreCase)) return Legacy;
     // A fixed prefix also keeps reserved Windows device names out of paths.
     return Root/(TEXT("camper-")+Name.ToLower());
 }
 
-TArray<FString> Names()
+void ListNames(const FString& Root,TArray<FString>& Result)
 {
-    const FString Root=Base();
-    TArray<FString> Folders,Result;
+    TArray<FString> Folders;
     IFileManager::Get().FindFiles(Folders,*(Root/TEXT("camper-*")),false,true);
     Folders.Add(TEXT("campfire"));
     for (const auto& Leaf:Folders)
@@ -110,8 +128,68 @@ TArray<FString> Names()
         if (Valid(Name) && (Leaf==TEXT("campfire") || Leaf.Equals(TEXT("camper-")+Name,ESearchCase::IgnoreCase)))
             Result.AddUnique(Name);
     }
+}
+}
+
+bool MyValley() { return !PreviewSource().IsEmpty(); }
+
+FString Folder(const FString& Name) { return FindFolder(Base(),Name); }
+
+TArray<FString> Names()
+{
+    TArray<FString> Result;
+    ListNames(Base(),Result);
+    const auto Source=PreviewSource();
+    if (!Source.IsEmpty()) ListNames(Source,Result);
     Result.Sort();
     return Result;
+}
+
+bool SelectPreview(const FString& Name,FString& Message,bool Start)
+{
+    const auto Source=PreviewSource();
+    Message=TEXT("Finish Day 6 in Play the story to bring your camper here.");
+    if (Source.IsEmpty() || !Valid(Name)) return false;
+    const auto Dir=Folder(Name);
+    const auto File=Dir/TEXT("world.json");
+    auto& FS=IFileManager::Get();
+    auto Exists=[&](){ return FS.FileExists(*File) || FS.FileExists(*(File+TEXT(".bak"))); };
+    // Always prefer an existing preview, including one that needs recovery.
+    // Re-importing on a failed validation would silently erase progress.
+    if (Exists())
+    {
+        if (!FSave().Inspect(Name,Message)) return false;
+        Message=TEXT("Continue your preview. Changes stay in My valley.");
+        return true;
+    }
+    const auto Original=FindFolder(Source,Name)/TEXT("world.json");
+    if (!FS.FileExists(*Original)) return false;
+    FSave Solo;
+    if (!Solo.Store.Open(FPaths::ProjectDir()/TEXT("World")) || !Solo.Read(Original) ||
+        !Solo.Owner(Name) || Solo.Players->Values.Num()!=1)
+    {
+        Message=TEXT("Check this camper in Play the story first. Your save is safe.");
+        return false;
+    }
+    if (!Solo.Story.ReadyForCompany()) return false;
+    if (!CheckProfile(Solo.Players->GetObjectField(Key(1)),Solo.Story,1))
+    {
+        Message=TEXT("This camper needs attention before a visit. Your save is safe.");
+        return false;
+    }
+    Message=TEXT("Play on a copy of your Day 6 village. Changes stay in My valley.");
+    if (!Start) return true;
+
+    // Browsing never reaches this point. Write only the verified snapshot,
+    // with the same exclusive lock used by solo players and visiting guests.
+    Message=TEXT("Couldn't start this preview. Your story is safe.");
+    if (!FS.MakeDirectory(*Dir,true)) return false;
+    TUniquePtr<FArchive> Lock(FS.CreateFileWriter(*(Dir/TEXT("host.lock")),FILEWRITE_Silent));
+    if (!Lock || Exists()) return false;
+    if (!Commit(Solo.Root,File,false)) return false;
+    LogPreview(Dir,Solo.Story.Day);
+    Message.Reset();
+    return true;
 }
 
 bool Pose(const Object& Row,FVector& P,double& Yaw,bool& Wood,bool Open)

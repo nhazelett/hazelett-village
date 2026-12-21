@@ -78,7 +78,34 @@ FString Encode(const Object& Doc)
     auto Writer = TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text);
     return FJsonSerializer::Serialize(Doc.ToSharedRef(), Writer) ? Text : FString();
 }
+
+Object EventHeader(int32 Day,const FString& Actor,const FString& Verb)
+{
+    auto Row=MakeShared<FJsonObject>();
+    Row->SetNumberField(TEXT("v"),1);
+    Row->SetStringField(TEXT("ts"),FDateTime::UtcNow().ToIso8601());
+    Row->SetNumberField(TEXT("game_day"),Day);
+    Row->SetStringField(TEXT("actor"),Actor);
+    Row->SetStringField(TEXT("verb"),Verb);
+    Row->SetStringField(TEXT("target"),TEXT("hazelett"));
+    Row->SetField(TEXT("pos"),MakeShared<FJsonValueNull>());
+    return Row;
 }
+
+void AppendEvent(const FString& Dir,const Object& Row,const Object& Details)
+{
+    Row->SetObjectField(TEXT("details"),Details);
+    if (!FFileHelper::SaveStringToFile(Encode(Row)+TEXT("\n"),*(Dir/TEXT("events.jsonl")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
+        CAMP_LOG(Error,TEXT("Camp event write failed"));
+}
+}
+
+void CampProfiles::LogPreview(const FString& Dir,int32 Day)
+{
+    AppendEvent(Dir,EventHeader(Day,TEXT("world"),TEXT("preview_created")),MakeShared<FJsonObject>());
+}
+
 bool CampProfiles::Commit(const Object& Data,const FString& Path,bool Backup)
 {
     auto& FS=IFileManager::Get();
@@ -122,6 +149,12 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
 {
     Super::InitGame(Map,Options,Error);
     if (!Error.IsEmpty()) return;
+    const bool Preview=CampProfiles::MyValley();
+    if (!Preview && FCString::Strifind(FCommandLine::Get(),TEXT("ValleyFrom=")))
+    {
+        Error=TEXT("Use the Development launcher for a personal valley preview.");
+        return;
+    }
     bTitle=!UGameplayStatics::HasOption(Options,TEXT("listen")) &&
         !UGameplayStatics::HasOption(Options,TEXT("Slot")) &&
         (UGameplayStatics::HasOption(Options,TEXT("Menu")) ||
@@ -170,7 +203,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
         }
         Game->Nickname=HomeName;
         bHosting=UGameplayStatics::HasOption(Options,TEXT("listen"));
-        if (bHosting && !CampProfiles::FSave().Inspect(HomeName,Game->Message))
+        if ((bHosting || Preview) && !CampProfiles::FSave().Inspect(HomeName,Game->Message))
         {
             bTitle=true;
             return;
@@ -191,7 +224,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     if (bPrimaryValid || (!bNewerSave && Load(File+TEXT(".bak"))))
     {
         // Recheck the copy actually opened under the world lock.
-        if (bHosting && (!Story.ReadyForCompany() || !Players->HasField(Key(1)) ||
+        if ((bHosting || Preview) && (!Story.ReadyForCompany() || !Players->HasField(Key(1)) ||
             !CampProfiles::CheckProfile(Players->GetObjectField(Key(1)),Story,1)))
         {
             bTitle=true;
@@ -225,7 +258,7 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     }
     else
     {
-        if (bHosting)
+        if (bHosting || Preview)
         {
             bTitle=true;
             WorldLock.Reset();
@@ -498,14 +531,8 @@ void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& T
 
 void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload,const FString& Source)
 {
-    Object Row=MakeShared<FJsonObject>(), Details=MakeShared<FJsonObject>();
-    Row->SetNumberField(TEXT("v"),1);
-    Row->SetStringField(TEXT("ts"),FDateTime::UtcNow().ToIso8601());
-    Row->SetNumberField(TEXT("game_day"),Story.Day);
-    Row->SetStringField(TEXT("actor"),Source.IsEmpty() ? (Slot ? Key(Slot) : FString(TEXT("world"))) : Source);
-    Row->SetStringField(TEXT("verb"),Verb);
-    Row->SetStringField(TEXT("target"),TEXT("hazelett"));
-    Row->SetField(TEXT("pos"),MakeShared<FJsonValueNull>());
+    const auto Actor=Source.IsEmpty() ? (Slot ? Key(Slot) : FString(TEXT("world"))) : Source;
+    Object Row=EventHeader(Story.Day,Actor,Verb), Details=MakeShared<FJsonObject>();
     const Object* Player=nullptr;
     if (Site && Payload)
     {
@@ -538,10 +565,7 @@ void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const
         Details->SetStringField(Verb==TEXT("world_loaded") ? TEXT("source") : TEXT("reason"),Reason);
         Details->SetNumberField(TEXT("bytes"),IFileManager::Get().FileSize(*(Dir/TEXT("world.json"))));
     }
-    Row->SetObjectField(TEXT("details"),Details);
-    if (!FFileHelper::SaveStringToFile(Encode(Row)+TEXT("\n"),*(Dir/TEXT("events.jsonl")),
-        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
-        CAMP_LOG(Error,TEXT("Camp event write failed"));
+    AppendEvent(Dir,Row,Details);
     CAMP_LOG(Display,TEXT("Camp %s slot=%d %s"),*Verb,Slot,*Reason);
 }
 void ACampMode::Save(const FString& Reason)

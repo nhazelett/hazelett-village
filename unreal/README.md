@@ -1,5 +1,7 @@
 # Hazelett Village for Unreal Engine 5.9
 
+See the [December 21 playtest handoff](PLAYTEST-2026-12-21.md) for the solo tutorial, visits, open valley, the retirement of land claims and follow-up work for decorating.
+
 The first migration step covers the Campfire co-op rules and preservation of existing world data. Keep the original game and the Hillstead art study separate.
 
 ## Play locally on Windows
@@ -31,7 +33,15 @@ On level ground away from paths, water and structures, press Z to choose a garde
 
 All eleven tutorial days are written and wired up. Days 7 to 11 use stand-in shapes for Ezgi, the Balloonist, Ambrose, the tortoise, the balloon, the Old Stump and the companions. In a Development package, run `python -B Tools/test_days.py` for days 7 to 11 (add `--first 9` to start later or `--render 1` for screenshots) and `python -B Tools/test_solo.py` for the whole tutorial on one save. The numbers for the first spells are in `Source/Village/Spells.cpp` and those for the Old Stump in `Source/Village/BladeRules.h`.
 
-The Development build has two optional previews that use their own saves under Saved/Tests. **Try-Valley.cmd** opens a solo preview. **Try-Visits.cmd** opens two local windows. The preview accepts the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
+The Development build has two sample previews and a personal preview. Each uses a separate save under Saved/Tests. **Try-Valley.cmd** opens a solo sample. **Try-Visits.cmd** opens two local windows. The samples use the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
+
+### Try your own camper
+
+In Development, finish at least the first six days in **Play the story** and save. Open **My valley** (`Try-My-Valley.cmd`) and choose your camper. **Explore solo** opens the valley without a listener. To play together, choose **Host my village**, open My valley in another window on the same PC, switch to another finished camper and choose **Join on this PC**. Use a different camper in each window.
+
+Browsing reads the saved names. Starting a preview makes a separate copy of that camper’s village under `Saved/Tests/2026122198`. The next time you play, the preview continues from that copy. Progress stays in the preview. Your regular story keeps its own day 11 unlock.
+
+`Tools/test_my_valley.py` exercises these buttons with two separate test folders. Pass one `--world` per completed test_solo save. Add `--negative` to check unfinished or invalid campers and a newer preview that must remain untouched.
 
 ## Playtest notes
 
