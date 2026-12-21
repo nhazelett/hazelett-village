@@ -265,7 +265,7 @@ def forest(g):
     g.approach(1)
     g.do(1,'use',lambda s:s.loading)
     agree(g,'hear_the_trio')
-    go(g,1,door('band_house'),332)
+    go(g,1,door('band_house'),PAGE['targets']['band']['radius_cm'])
     until(g,phase='dusk')
     finish(g,'glade',card=True)
     if g.render:

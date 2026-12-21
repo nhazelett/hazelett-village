@@ -131,9 +131,10 @@
       "done": [{"speaker": "Hazel", "line": "Nobody eat that one. That one goes on the table."}],
       "job_card": {
         "title": "Farming",
+        "draft": true,
         "lines": [
           "Plant beds at your homestead or on the field. Crops grow overnight, and some take a few days.",
-          "Higher Farming means bigger beds, better seeds and more Prize crops.",
+          "Building unlocks bigger beds. Farming improves your harvest and your chances of a Prize crop.",
           "Farming heals tired grey land, and life comes back to it."
         ],
         "closing": "Plant something. Watch the valley wake up."

@@ -87,7 +87,7 @@ def check(count,render):
             go(g,guest,key,206)
             snap(g,-113,-25)
             harvest(g,guest,key,'rock_mined')
-        mined=sum(e['details']['amount'] for e in g.actors('rock_mined') if e['target'] in ore[:2])
+        mined=sum(e['details']['amount'] for e in g.events() if e['verb']=='rock_mined' and e['target'] in ore[:2])
         assert mined>0
         agree(g,'bellows',wood=0,stone=before.stone+mined)
         for seat in g.children:
