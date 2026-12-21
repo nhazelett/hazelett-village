@@ -16,7 +16,14 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Run - Whisperwood Boss | The Old Stump Wakes | draft | 3e14f8d3-6b55-40d5-8af2-0cf8206235ad, 28fe467c-58c7-4bb9-963f-834640c67d42 |
 | Moment - Ceremony (Mayor's welcome, homestead) | A Place to Call Your Own | draft | 75f62ae7-1fea-42a5-9eb5-ba6a397bdb26, a587fee0-f895-414d-8a22-b2d1eac6c963 |
 | Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | draft | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
+| Village - Adventure (homestead by day, livelier) | Open Country | PICKED take A (041aaf83), in game | 041aaf83-aac0-4eea-8694-49137d07a03c, 5e1c7b18-84d8-4bdf-8593-b4ed25f58842 |
 
 Music layers: village day (mostly ambience + occasional soft cues), village night (campfire band, positional, ~150 m), exploring (sparse, swells on discovery), runs (adaptive explore/combat + boss themes), moments (ceremonies, wagon, magic moments, run complete). Same instrument family everywhere; quote "Hearth of Hazelett" melodies.
 
 Suno workspace for all game songs and stems: "It Takes a Village" (Nick, 2026-12-09). 12-part stems exist for First Embers v2 take B and Two Old Friends take 2; game files in game/audio/music/. Each stem download costs one of Nick's Suno download credits (16 left on 2026-12-09), so download only parts the game uses.
+
+## Homestead adventure set (Nick, 2026-12-20)
+
+Nick spends most of his time building on the homestead, so four livelier daytime songs come before more Whisperwood music: Open Country (done), Timber and Stone, Over the Next Hill and Barley Wind. They join the valley day rotation with the calm songs. Same instrument family: guitar, fiddle, tin whistle, mandolin, banjo, upright bass, light hand percussion. Instrumental, about 3 minutes, gentle solo-instrument ending so the quiet gap after them feels natural.
+
+The Unreal port has no valley day music yet. When it does, it should play this rotation (shuffled, quiet gaps, fade at dusk) the way `game/world/sky/day_music.gd` does.
