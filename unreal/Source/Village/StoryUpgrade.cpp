@@ -3,8 +3,28 @@
 
 // Only used to validate an old save. Reconstruct the former bills, ordering
 // and score shapes before changing anything, including a load still in hand.
-void FStoryBook::UseOldPages()
+void FStoryBook::UseOldPages(int32 Format)
 {
+    // Both previous campaigns had two extra steps at the start of day two.
+    // Only the private validation copy of the book knows their score shapes.
+    if (auto* Page=Days.Find(2))
+    {
+        FStoryTask Claim;
+        Claim.Key=Claim.First=TEXT("claim_home");
+        Claim.Day=2;
+        Claim.FirstStep=Claim.Each=true;
+        Claim.Brief.SetNum(2);
+        FStoryTask Plan;
+        Plan.Key=TEXT("town_plan");
+        Plan.Day=2;
+        Plan.First=Claim.Key;
+        Plan.LastStep=true;
+        Plan.Brief.SetNum(2);
+        Plan.DoneLines.SetNum(1);
+        Page->Steps.Insert(MoveTemp(Claim),0);
+        Page->Steps.Insert(MoveTemp(Plan),1);
+    }
+    if (Format!=1) return;
     for (auto& Pair:Days)
     {
         auto& Page=Pair.Value;
@@ -37,6 +57,36 @@ void FStoryBook::UseOldPages()
         }
         Page.Steps=MoveTemp(Old);
     }
+}
+
+bool FFamilyStory::RetireLandClaim(int32 Format)
+{
+    // Check genuine old receipts before removing them. Existing mailboxes
+    // still accept deliveries, but nobody has to place or visit one.
+    const auto* Claims=Find(TEXT("claim_home"));
+    for (int32 I=1;I<=8;++I)
+        if ((Town.Find(I)!=nullptr)!=bool(Claims && Claims->Score(I))) return false;
+    auto Retired=[](const FStoryMark& M)
+    {
+        return M.Key==TEXT("claim_home") || M.Key==TEXT("town_plan");
+    };
+    const int32 Resume=Current() && Retired(*Current())?Current()->Roster:0;
+    Steps.RemoveAll(Retired);
+    if (Format==1 && !UpgradeLessons()) return false;
+    if (Resume)
+    {
+        // Restart at Hale's first real conversation. Leave the choice and
+        // its briefing completely unearned, even on a pre-dialogue save.
+        const auto& First=Page()->Steps[0];
+        auto& Mark=Steps.AddDefaulted_GetRef();
+        Mark.Key=First.Key;
+        Mark.Roster=Resume;
+        Mark.Need=First.Required(1);
+        Mark.Counts.Init(0,First.Each?8:1);
+        if (First.Options.Num()) Mark.Picks.Init(0,Mark.Counts.Num());
+        Mark.Briefing.Init(0,8);
+    }
+    return true;
 }
 
 namespace

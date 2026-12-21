@@ -265,7 +265,8 @@ void ACampMode::VisitEvent(int32 Seat,const FString& Direction,bool Joined)
     Fields->SetNumberField(TEXT("revision"),double(CampProfiles::Revision(Row)));
     if (Joined)
     {
-        Fields->SetBoolField(TEXT("stake"),Story.Town.Find(Seat)==nullptr);
+        // Keep the version-one receipt readable by existing log tools.
+        Fields->SetBoolField(TEXT("stake"),false);
         Event(TEXT("joined_village"),Seat,TEXT(""),&Site,Fields);
     }
     Fields->SetStringField(TEXT("direction"),Joined?TEXT("in"):TEXT("out"));

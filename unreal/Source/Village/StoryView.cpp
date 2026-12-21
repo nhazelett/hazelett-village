@@ -121,7 +121,6 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     }
     const auto& Town=Story.Town;
     const auto& Plan=FVillagePlan::Get();
-    if (Step && Step->Key==TEXT("claim_home")) Goal=nullptr;
     if (Step && Step->Key==TEXT("seed_pouch"))
     {
         Pile.Point=Story.Teacher(Step->Giver);
@@ -253,12 +252,6 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             }
             else Hint=TEXT("1    Axe head       2    Pick head");
         }
-        else if (Step->Key==TEXT("claim_home"))
-        {
-            const auto* Reason=Plan.ClearFor(P,Plan.Spacing*.5,Plan.Spacing*.5);
-            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Choose a plot back near the village."):
-                Reason?Reason:TEXT("F    Plant here and get a mailbox");
-        }
         else if (!Step->Options.IsEmpty())
         {
             for (int32 I=0;I<Step->Options.Num();++I)
@@ -337,15 +330,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                 Sky.Phase<.25?TEXT("MORNING"):TEXT("AFTERNOON");
             Head=Camper.bInWood?TEXT("WHISPERWOOD"):FString(Beyond?TEXT("OPEN VALLEY"):TEXT("HAZELETT VILLAGE"))+TEXT("    /    ")+Hour;
         }
-        if (Camper.Slot>1 && !Story.Town.Find(Camper.Slot) && !HereInWood && !Beyond)
-        {
-            Title=TEXT("Your homestead stake");
-            Info=TEXT("Stand in a clearing near the village and press F to claim your plot.");
-            const auto* Reason=Plan.ClearFor(P,Plan.Spacing*.5,Plan.Spacing*.5);
-            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Choose a plot back near the village."):
-                Reason?Reason:TEXT("F    Plant here and get a mailbox");
-        }
-        else if (Beyond)
+        if (Beyond)
         {
             Title=TEXT("Out in the valley");
             Info=Camper.Paddling()?TEXT("Swim toward the shallows to get back on your feet."):

@@ -51,7 +51,7 @@ Readers should tolerate additional detail fields and skip unfamiliar verbs. A ch
 | `unlock_earned` | Camper who crossed a threshold and stable unlock ID | The new integer `level` and `skill` ID. Queues this camper's next visit with the teacher. |
 | `unlock_mentioned` | Visiting camper and teacher ID | The `unlock` ID just discussed. The host removes that one pending line. |
 | `villager_spoken` | Visiting camper and completed lesson ID | The player talked to the `giver` again. This opens a local conversation and awards no further progress. |
-| `joined_village` | Visiting camper and `village` | The host accepted the visitor. Includes `name`, personal `revision` and whether the visitor still has a `stake` to place here. |
+| `joined_village` | Visiting camper and `village` | The host accepted the visitor. Includes `name` and personal `revision`. The legacy `stake` flag is always false since story format 3. |
 | `profile_carried` | Visiting camper and `village` | The host loaded a character or returned it on departure. Includes `name`, personal `revision`, `direction` (`in` or `out`) and `source` (`home` or `host`). |
 | `record_set` | Last worker on a tree or rock, targeting `trees_felled` or `rocks_mined` | New `personal` count and `family_total`. Boolean `family_best` is true only when this camper raised the family best. |
 | `skill_level_up` | Camper who earned the level and stable skill ID | `level` is the new level. One event per level crossed, at the camper's position in the current area. Rejoining and reloading never replay it. Ordinary XP gains have no event. |
@@ -127,7 +127,7 @@ The host writes the cook's player ID in `actor` and repeats `target` in `details
 | `builder_posted` | World and lot ID | `builder` on duty for daylight hours. |
 | `bundle_taken`, `bundle_returned` | Carrier and lot ID | `material` and `amount` debited at pickup or released at the pile on behalf of an absent carrier. |
 | `lot_delivery` | Carrier and lot ID | `material` and `amount` credited at the door. A ruin gains a quarter on each delivery. |
-| `homestead_staked`, `mailbox_admired` | Camper and step ID or village | The stake's position, first when planted and then when the Mayor reaches the camper's mailbox. |
+| `homestead_staked`, `mailbox_admired` | Camper and step ID or village | Earlier stories recorded a stake position. No new stakes are placed since story format 3. The Mayor can still reach a saved mailbox. |
 | `post_taken`, `post_released`, `porch_set` | Carrier and Band House step | `front` and `back` are seat numbers or zero. `porch` is 1 toward the fire, -1 toward the road or 0 while undecided. |
 | `wall_slipped` | Camper and cottage wall step | `lean` is the fraction of work left on the first early release, in thousandths of the maximum tilt. It stays fixed after the repair. |
 | `conversation_started` | Camper and mission ID | The camper opened the briefing at the `giver`. Resuming the same conversation after a save does not start it again. |

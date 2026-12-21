@@ -142,16 +142,16 @@ def check(paths,render):
             visit(g,2,1)
             visit(g,1,2)
             print('PASS both local talk cameras remained independent')
+        homes=town(g,2).homes
+        assert len(homes)==len(host_story['homes'])
         go(g,2,(-1290,1540),100)
         g.do(2,'key F down')
         g.do(2,'key F up')
         time.sleep(.5)
-        homes=town(g,2).homes
-        assert len(homes)==2,homes
-        together(g,homes=homes)
         g.do(2,'claim claim_home')
         time.sleep(.2)
-        assert len(g.actors('homestead_staked'))==1
+        assert not g.actors('homestead_staked')
+        together(g,homes=homes)
         go(g,2,'stone-10',201)
         harvest(g,2,'stone-10','rock_mined')
         before=g.seeds[guest]['players'][slot(1)]['skills']['mining']['level']
@@ -167,7 +167,7 @@ def check(paths,render):
         assert g.home(guest)['trade']==g.seeds[guest]['trade']
         assert g.home(guest)['players'][slot(1)]['position']==g.seeds[guest]['players'][slot(1)]['position']
         assert any(e['details']['direction']=='out' for e in g.actors('profile_carried'))
-        print('PASS host kept the stone and one new homestead, visitor kept the level and their own untouched land')
+        print('PASS host kept the stone, visitor kept the level, no new land claims in either save')
 
         # Reconnect in a different order. The visiting player keeps their seat.
         g.launch(1)
@@ -176,24 +176,20 @@ def check(paths,render):
         g.agree(0)
         together(g,homes=homes)
         equipment(g,swords)
-        # River planted a stake. The others must keep their unplaced stake
-        # across a disconnect and be able to choose a plot on a later visit.
-        arrivals=g.actors('joined_village')[len(paths)-1:]
-        assert len(arrivals)==len(paths)-1
-        assert {e['details']['name']:e['details']['stake'] for e in arrivals}=={
-            name:name!=guest for name in g.names[1:]}
+        arrivals=g.actors('joined_village')
+        assert len(arrivals)==2*(len(paths)-1)
+        assert all(e['details']['stake'] is False for e in arrivals)
         for seat in range(3,len(paths)+1):
             a=(seat-1)*math.pi/4
             go(g,seat,(-2010*math.cos(a),2010*math.sin(a)),155)
             g.do(seat,'key F down')
             g.do(seat,'key F up')
             time.sleep(.4)
-            homes=town(g).homes
-            assert len(homes)==seat,(seat,homes)
             together(g,homes=homes)
-        assert len(g.actors('homestead_staked'))==len(paths)-1
+        assert not g.actors('homestead_staked')
         g.stop()
-        print('PASS reverse-order reconnect kept every seat, used stakes stayed placed, remaining visitors chose their own plots')
+        assert g.home(host)['story']['homes']==host_story['homes']
+        print('PASS reverse-order reconnect kept every seat, no visitor had to stake land')
 
         # The visitor can host, earn more, and return with the newer copy.
         g.play([guest,host])

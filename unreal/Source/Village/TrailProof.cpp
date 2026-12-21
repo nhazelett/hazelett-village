@@ -240,12 +240,14 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("page")) TurnPage();
             // Exercise actual key bindings as well as the direct interaction tests.
             if (Op==TEXT("key") && Words.Num()==4 && (Words[2]==TEXT("F") || Words[2]==TEXT("R") || Words[2]==TEXT("M") ||
+                Words[2]==TEXT("Y") || Words[2]==TEXT("U") ||
                 Words[2]==TEXT("T") || Words[2]==TEXT("P") || Words[2]==TEXT("G") || Words[2]==TEXT("One") || Words[2]==TEXT("Two") ||
                 Words[2]==TEXT("E") || Words[2]==TEXT("Z") || Words[2]==TEXT("Click") || Words[2]==TEXT("LeftShift")) &&
                 (Words[3]==TEXT("down") || Words[3]==TEXT("up")))
             {
                 const bool Down=Words[3]==TEXT("down");
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Words[2]==TEXT("F")?EKeys::F:Words[2]==TEXT("M")?EKeys::M:
+                    Words[2]==TEXT("Y")?EKeys::Y:Words[2]==TEXT("U")?EKeys::U:
                     Words[2]==TEXT("P")?EKeys::P:Words[2]==TEXT("T")?EKeys::T:Words[2]==TEXT("G")?EKeys::G:
                     Words[2]==TEXT("E")?EKeys::E:Words[2]==TEXT("Z")?EKeys::Z:Words[2]==TEXT("Click")?EKeys::LeftMouseButton:
                     Words[2]==TEXT("LeftShift")?EKeys::LeftShift:Words[2]==TEXT("One")?EKeys::One:Words[2]==TEXT("Two")?EKeys::Two:EKeys::R,

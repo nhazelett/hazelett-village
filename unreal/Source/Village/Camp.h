@@ -525,7 +525,6 @@ private:
     double SmithTime[8]={};
     void VillageTick(float Dt);
     void TakePost(ACamper& Player,const FStoryTask& Step,int32 Choice);
-    bool Claim(ACamper& Player);
     void StoryMovie(bool Wake);
     float VisitElapsed=0;
     void TownEvent(const TCHAR* Verb,int32 Seat,const FVector& At);

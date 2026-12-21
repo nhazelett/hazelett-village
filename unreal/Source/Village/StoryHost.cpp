@@ -276,9 +276,6 @@ void ACamper::StoryInput(int32 Choice,bool Press)
         (!Mark || !FStoryBook::Get().Task(Mark->Key)->Place.Near(GetActorLocation())) &&
         S.Forge.Bag(Slot).Tools.Num()<FForgeRules::Get().Recipes.Num())
         ServerStory(Forge->Key,Choice,true);
-    else if (S.Finished && Slot>1 && !S.Town.Find(Slot) && !bInWood && !Choice &&
-        FVillagePlan::Get().OnGround(GetActorLocation(),2980))
-        ServerStory(TEXT("claim_home"),0,Press);
     else ServerStory(Mark?Mark->Key:TEXT("bed"),Choice,Press);
 }
 
@@ -324,16 +321,6 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const auto* Mark=Story.Focus(Seat);
     bool End=false;
     if (Story.Reading(Seat,End) || (Mark && !Story.Working(Mark,Seat))) return;
-    if (Key==TEXT("claim_home") && Story.Finished)
-    {
-        if (!Visits.Contains(Seat) || Choice || !Story.ReadyForCompany()) return;
-        auto* Receipt=Story.Steps.FindByPredicate([&](const auto& M){ return M.Key==Key; });
-        if (!Receipt || !Receipt->Counts.IsValidIndex(Seat-1) || Receipt->Score(Seat) || !Claim(Player)) return;
-        Receipt->Roster|=Bit(Seat);
-        Receipt->Counts[Seat-1]=Receipt->Need;
-        StorySync(TEXT("stake"));
-        return;
-    }
     if (Key==TEXT("tool_heads"))
     {
         if (!Player.bInWood && Story.HasForge() && ((Mark && Mark->Key==Key) || Story.Done(TEXT("tool_heads"))))
@@ -375,7 +362,6 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     }
     if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
     if (Step->Haul()) { Haul(Player,*Mark,*Step); return; }
-    if (Key==TEXT("claim_home")) { if (Claim(Player)) StoryAdd(Player,*Step,1); return; }
     const bool Pouch=Key==TEXT("seed_pouch") && Story.Campaign();
     if (!(Pouch?Story.AtTeacher(Step->Giver,Player.GetActorLocation()):Step->Place.Near(Player.GetActorLocation())))
     { Player.ClientNote(TEXT("Move closer to the gold flag.")); return; }

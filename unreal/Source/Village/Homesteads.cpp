@@ -73,40 +73,6 @@ void ACampMode::TownEvent(const TCHAR* Verb,int32 Seat,const FVector& At)
     Event(Verb,Seat,TEXT(""),&Site,Data);
 }
 
-bool ACampMode::Claim(ACamper& Player)
-{
-    auto& Town=Story.Town;
-    const auto& Plan=FVillagePlan::Get();
-    const auto* PS=Player.GetPlayerState();
-    if (Town.Find(Player.Slot) || !PS || Player.bInWood) return false;
-    auto At=Player.GetActorLocation();
-    At.Z=0;
-    if (!Plan.OnGround(At,2980,Plan.Spacing*.5))
-    {
-        Player.ClientNote(TEXT("Leave room for your home inside the treeline."));
-        return false;
-    }
-    if (const auto* Reason=Plan.ClearFor(At,Plan.Spacing*.5,Plan.Spacing*.5))
-    {
-        Player.ClientNote(Reason);
-        return false;
-    }
-    for (const auto& H:Town.Homes)
-        if (FVector::Dist2D(H.At,At)<Plan.Spacing)
-        {
-            Player.ClientNote(TEXT("Leave your neighbour a little room."));
-            return false;
-        }
-    if (Town.Homes.IsEmpty()) Town.Mayor=Plan.Mayor;
-    auto& Site=Town.Homes.AddDefaulted_GetRef();
-    Site.At=At;
-    Site.Seat=Player.Slot;
-    Site.Name=PS->GetPlayerName();
-    Site.Facing=FRotator::NormalizeAxis(Player.GetActorRotation().Yaw+180.);
-    TownEvent(TEXT("homestead_staked"),Site.Seat,At);
-    return true;
-}
-
 void ACampMode::TakePost(ACamper& Player,const FStoryTask& Step,int32 Choice)
 {
     auto& Town=Story.Town;

@@ -67,7 +67,6 @@ void FLotScene::Refresh(ACampState& State)
         Key+=FString::Printf(TEXT("/%s%d%d"),*Lot.Id,Lot.Stage,Lot.Quarters);
         if (const auto* Look=Story.Look(Lot.Plot())) Key+=Look->Id;
     }
-    if (Story.Done(TEXT("town_plan"))) Key+=TEXT("/plan");
     if (Shown!=Key)
     {
         Shown=Key;
@@ -77,8 +76,7 @@ void FLotScene::Refresh(ACampState& State)
         Body.Reset();
         for (const auto& Lot:Sites.Lots)
         {
-            if (!FVillagePlan::Get().Lots.Contains(Lot.Id) ||
-                (Lot.Id==TEXT("band_house") && Story.Day==2 && !Story.Done(TEXT("town_plan")))) continue;
+            if (!FVillagePlan::Get().Lots.Contains(Lot.Id)) continue;
             const bool Sign=!Story.Campaign() && &Lot==Sites.Sign();
             if (Lot.Stage || Lot.Plot().Repair || Sign || Staff==Lot.Id || Story.Look(Lot.Plot()))
                 Build(State,Lot,Sign,Staff==Lot.Id);

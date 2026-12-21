@@ -8,8 +8,6 @@
   "bed": "blanket",
   "targets": {
     "blanket": {"at_cm": [-340, 307, 0], "radius_cm": 368},
-    "village": {"at_cm": [0, 0, 0], "radius_cm": 3000},
-    "tailgate": {"at_cm": [-78, 577, 0], "radius_cm": 305},
     "music": {"lot": "band_house", "radius_cm": 247},
     "new_wall": {"lot": "cottage", "radius_cm": 255},
     "ribbons": {"at_cm": [196, 25, 0], "radius_cm": 314},
@@ -20,40 +18,6 @@
   },
   "lots": [{"id": "band_house", "stage": "staked"}, {"id": "cottage", "stage": "staked", "overnight": "roofed"}],
   "missions": [
-    {
-      "id": "own_place",
-      "name": "A place to call your own",
-      "giver": "Mayor Hale",
-      "opens": "A stake and a mailbox each",
-      "why": "A town starts with people who mean to stay.",
-      "brief": [
-        {"speaker": "Mayor Hale", "line": "Bramble's letter said there were folks out here worth building a town for. He was right!"},
-        {
-          "speaker": "Mayor Hale",
-          "line": "Before anything else, pick a spot of your own. Out past the village, anywhere you like. Put your stake in."
-        }
-      ],
-      "done": [{"speaker": "Mayor Hale", "line": "A mailbox with your name on it! Now you're official."}],
-      "steps": [
-        {
-          "id": "claim_home",
-          "type": "place",
-          "target": "village",
-          "scope": "each",
-          "text": "Stake a home outside the fire and the village.",
-          "teach": ["Anywhere the ground glows green. That's your land now."]
-        },
-        {
-          "id": "town_plan",
-          "type": "talk",
-          "target": "tailgate",
-          "scope": "shared",
-          "text": "Hear the Mayor's plan.",
-          "line": "Now, where did I put that plan? Ah. Upside down.",
-          "draft": true
-        }
-      ]
-    },
     {
       "id": "music_home",
       "name": "Somewhere for the music to sleep",
@@ -133,7 +97,7 @@
       "job_card": {
         "title": "Homes and doing things together",
         "lines": [
-          "Your homestead is yours: decorate it now, build on it later.",
+          "Later you can build your own home out in the valley.",
           "Some jobs go faster with more hands. Hold F, and villagers or other players can join in.",
           "The village grows as new people arrive. You pick how their homes look."
         ],

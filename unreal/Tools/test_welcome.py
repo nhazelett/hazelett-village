@@ -219,36 +219,17 @@ def check(count, render, watch, continuing=None):
             if seat<count:
                 until(g,beds=(1<<seat)-1)
         movie(g,2,True,watch)
-        agree(g,'claim_home',day=2)
-        talk(g,'own_place')
-        go(g,partner,(-310,296),76)
-        work(g,partner)
-        until(g,partner,score=0)
-        assert not town(g).homes
-        print('PASS the fire stays clear and neither half of the opening ran early')
-        for seat in g.children:
-            a = (seat-1)*math.pi/4
-            go(g,seat,(-2010*math.cos(a),2010*math.sin(a)),176)
-            work(g,seat)
-            if seat!=count:
-                until(g,seat,score=1)
-            if seat==1:
-                snap(g,180)
-        agree(g,'town_plan')
+        agree(g,'band_post',day=2)
         initial=town(g)
-        assert len(initial.homes)==count and len(set(h.split(',')[-1] for h in initial.homes))==count, initial
+        assert not initial.homes
+        g.do(partner,'claim claim_home')
         together(g,homes=initial.homes)
         g.stop()
-        assert len(saved(g)['story']['homes'])==count
+        assert not saved(g)['story']['homes']
         g.start()
-        agree(g,'town_plan',day=2)
+        agree(g,'band_post',day=2)
         check_words(g,(ROOT/'Homecoming.txt').read_bytes())
         together(g,homes=initial.homes)
-        for seat in {1,partner}:
-            go(g,seat,'tailgate',238)
-        work(g)
-        until(g,focus='band_post')
-        finish(g,'own_place')
         talk(g,'music_home')
         pick(g,1)
         finish(g,'music_home')
@@ -257,7 +238,7 @@ def check(count, render, watch, continuing=None):
         until(g,focus='steady_wall')
         together(g,porch=1,front=0,back=0)
         assert not any(e['verb']=='post_taken' for e in g.events())
-        print(f'PASS all {count} names and stakes after reload, Band House and cottage chosen without carrying posts')
+        print(f'PASS all {count} players went straight to Hale after reload, Band House and cottage chosen without carrying posts')
         go(g,1,'new_wall',216)
         g.do(1,'key F down')
         until(g,hands=1)
@@ -283,30 +264,27 @@ def check(count, render, watch, continuing=None):
         agree(g,'-',day=2,phase='night')
         book(g,2)
         snap(g,-43,-5)
-        end=time.monotonic()+110
-        while town(g).inspected!=count:
-            assert time.monotonic()<end
-            time.sleep(.5)
-        together(g,inspected=count,lean=slipped,dye=dye,porch=1)
+        assert not town(g).homes
+        together(g,inspected=0,lean=slipped,dye=dye,porch=1)
         g.stop()
         state=saved(g)['story']
         assert state['day']==2 and state['phase']=='night' and state['lean']==slipped
         g.start()
         agree(g,'-',day=2,phase='night')
-        together(g,inspected=count,lean=slipped,dye=dye,homes=initial.homes,porch=1)
+        together(g,inspected=0,lean=slipped,dye=dye,homes=initial.homes,porch=1)
         for seat in g.children:
             lots=sample_lots(g,seat)[3]
             assert {k:r[0] for k,r in lots.items()}=={'cabin':3,'band_house':1,'cottage':1}
         events=g.events()
-        for v,n in [('mission_started',8),('mission_done',8),('day_ended',2),('opening_started',2),
-                    ('homestead_staked',count),('mailbox_admired',count),('wall_slipped',1),('briefing_heard',8),('job_card_seen',2)]:
+        for v,n in [('mission_started',7),('mission_done',7),('day_ended',2),('opening_started',2),
+                    ('homestead_staked',0),('mailbox_admired',0),('wall_slipped',1),('briefing_heard',7),('job_card_seen',2)]:
             assert sum(e['verb']==v and e['v']==1 for e in events)==n,v
-        for key in ('seed_pouch','claim_home'):
-            assert sum(e['verb']=='step_done' and e['target']==key for e in events)==count
+        assert sum(e['verb']=='step_done' and e['target']=='seed_pouch' for e in events)==count
+        assert not any(e['target'] in ('own_place','claim_home','town_plan') for e in events)
         for key in ('band_post','cottage_look','pick_ribbon'):
             assert sum(e['verb']=='step_done' and e['target']==key and 'choice' in e['details'] for e in events)==1
         assert not any(e['verb']=='world_loaded' and e['details']['source']!='primary' for e in events)
-        print(f'PASS {count} real peers through second night, eight missions, {count} mailbox visits, lean {slipped}/1000, colours {dye}, reload and event counts')
+        print(f'PASS {count} real peers through second night, seven missions, no land claim, lean {slipped}/1000, colours {dye}, reload and event counts')
         if render:
             logs=''.join(p.read_text(errors='replace') for p in g.logs)
             for token in ('VILLAGER VillageBramble motion=Bramble','VILLAGER VillageHale motion=VillageHale',
