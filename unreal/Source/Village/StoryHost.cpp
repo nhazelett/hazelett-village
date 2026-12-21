@@ -95,6 +95,15 @@ void ACampMode::StorySync(const FString& Reason)
 {
     if (auto* State=GetGameState<ACampState>())
     {
+        if(!Store.Layout.bOpen && Story.ReadyForCompany())
+        {
+            Story.Farm.SetValley(true);
+            Store.OpenedAt=Clock();
+            State->ValleyEpoch=State->StageTime();
+            Store.Layout.bOpen=true;
+            State->Field=Store.Layout;
+            State->Refresh();
+        }
         State->Story=Story;
         State->ForceNetUpdate();
     }
@@ -267,7 +276,8 @@ void ACamper::StoryInput(int32 Choice,bool Press)
         (!Mark || !FStoryBook::Get().Task(Mark->Key)->Place.Near(GetActorLocation())) &&
         S.Forge.Bag(Slot).Tools.Num()<FForgeRules::Get().Recipes.Num())
         ServerStory(Forge->Key,Choice,true);
-    else if (S.Finished && Slot>1 && !S.Town.Find(Slot) && !bInWood && !Choice)
+    else if (S.Finished && Slot>1 && !S.Town.Find(Slot) && !bInWood && !Choice &&
+        FVillagePlan::Get().OnGround(GetActorLocation(),2980))
         ServerStory(TEXT("claim_home"),0,Press);
     else ServerStory(Mark?Mark->Key:TEXT("bed"),Choice,Press);
 }

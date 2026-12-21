@@ -4,6 +4,9 @@
 #include "CampWardrobe.h"
 #include "CampRules.h"
 #include "TrailRules.h"
+#include "ValleyGrove.h"
+#include "ValleyMovement.h"
+#include "CollisionShape.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/PlayerStart.h"
@@ -33,6 +36,42 @@ bool ReplaceWorld(IFileManager& FS,const FString& Temp,const FString& Path)
 #endif
 }
 FString Key(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
+// A guest can log out on a stump. If the host played until it grew back,
+// return them on the nearest clear side without delaying the tree for days.
+FVector ReturnPoint(UWorld& World,const FClearing& Field,const FVector& Saved,double Facing)
+{
+    const FGatherSite* Blocked=nullptr;
+    auto Check=[&](const FGatherSite& Site)
+    {
+        if (Site.Damage<0 || (!Site.Tree() && !Site.Rock())) return;
+        const double Height=Site.Tree()?405.:105.*Site.DisplayScale();
+        if (Saved.Z-90.>=Site.Point.Z+Height || Saved.Z+90.<Site.Point.Z-64.) return;
+        // The valley uses seven-sided trunks. Test the inscribed radius
+        // so that leaning against the outside does not shift a valid save.
+        const double Inner=Site.Width()*(Site.Outside()?.90:.99);
+        if (FVector::DistSquared2D(Saved,Site.Point)<FMath::Square(Inner+36.)) Blocked=&Site;
+    };
+    for (const auto& Site:Field.Sites) Check(Site);
+    FValleyGrove::Get().Around(Saved,240.,[&](int32 I){ Check(Field.At(Field.Sites.Num()+I)); });
+    if (!Blocked) return Saved;
+
+    const double Start=FVector::DistSquared2D(Saved,Blocked->Point)<1.?
+        Facing:(Saved-Blocked->Point).Rotation().Yaw;
+    for (int Ring=0;Ring<4;++Ring)
+        for (int Step=0;Step<16;++Step)
+        {
+            const double Turn=Start+22.5*((Step+1)/2)*(Step%2?1.:-1.);
+            FVector P=Blocked->Point+FRotator(0,Turn,0).Vector()*(Blocked->Width()+69.+84.*Ring);
+            const Vale::XY XY{P.X*.01,P.Y*.01};
+            if (XY.Box()>=Vale::Extent || ValleyTravel::FWater(P).Wet) continue;
+            P.Z=98.+(Vale::InsideGlen(XY)?0.:100.*Vale::Ground(XY));
+            if (FMath::Abs(P.Z-Blocked->Point.Z-98.)>110. || !Field.Room(P,35.,Turn)) continue;
+            if (!World.OverlapBlockingTestByChannel(P,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(40.f,90.f)))
+                return P;
+        }
+    return Saved;
+}
+
 FString Encode(const Object& Doc)
 {
     FString Text;
@@ -359,7 +398,8 @@ void ACampMode::RestartPlayer(AController* PC)
     double Yaw=FMath::DegreesToRadians(Angle);
     const Object* Old=nullptr;
     bool Wood=false;
-    if (Players->TryGetObjectField(Key(Slot),Old)) CampProfiles::Pose(*Old,P,Yaw,Wood);
+    if (Players->TryGetObjectField(Key(Slot),Old)) CampProfiles::Pose(*Old,P,Yaw,Wood,Store.Layout.bOpen);
+    if (Old && !Wood && Store.Layout.bOpen) P=ReturnPoint(*GetWorld(),Store.Layout,P,-FMath::RadiansToDegrees(Yaw));
     RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
@@ -380,10 +420,7 @@ void ACampMode::RestartPlayer(AController* PC)
         StorySeats();
         Event(TEXT("player_joined"),Slot);
         if (const auto* Visiting=Visits.Find(Slot))
-        {
             VisitEvent(Slot,(*Visiting)->FromHost?TEXT("host"):TEXT("home"),true);
-            if (!Story.Town.Find(Slot)) Pawn->ClientNote(TEXT("You've got a homestead stake. Press F on open ground to plant it."));
-        }
         Save(TEXT("join"));
     }
 }
@@ -397,7 +434,7 @@ void ACampMode::Capture(AController* PC,int32 Slot)
     const Object* Previous=nullptr;
     Object Row=Players->TryGetObjectField(Key(Slot),Previous) ? *Previous : MakeShared<FJsonObject>();
     Pawn->Skills.Write(Row);
-    if (!TrailRules::Safe(Local,Pawn->bInWood,FVillagePlan::Get().West+10.)) return;
+    if (!TrailRules::Playable(Local,Pawn->bInWood,FVillagePlan::Get().West+10.,Store.Layout.bOpen)) return;
     Row->SetStringField(TEXT("name"),PC->GetPlayerState<APlayerState>()->GetPlayerName());
     Row->SetNumberField(TEXT("slot"),Slot);
     Row->SetStringField(TEXT("color"),CampRules::Colors[Slot-1]);
@@ -555,6 +592,7 @@ void ACampMode::StartPlay()
         double At=CampRules::FirstPhrase;
         if (bReady) Root->TryGetNumberField(TEXT("duet_seconds"),At);
         State->DuetEpoch=State->GetServerWorldTimeSeconds()-CampRules::SavedPhrase(At);
+        State->ValleyEpoch=State->StageTime()-(Clock()-Store.OpenedAt);
         CAMP_LOG(Display,TEXT("DUET start=%.4f"),State->MusicTime());
     }
     Super::StartPlay();

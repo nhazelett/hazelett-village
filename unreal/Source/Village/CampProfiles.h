@@ -11,7 +11,7 @@ int32 LastLesson();
 bool Valid(const FString& Name);
 FString Folder(const FString& Name);
 TArray<FString> Names();
-bool Pose(const TSharedPtr<FJsonObject>& Row,FVector& P,double& Yaw,bool& Wood);
+bool Pose(const TSharedPtr<FJsonObject>& Row,FVector& P,double& Yaw,bool& Wood,bool Open);
 bool Commit(const TSharedPtr<FJsonObject>& Data,const FString& Path,bool Backup);
 int64 Revision(const TSharedPtr<FJsonObject>& Row);
 bool CheckProfile(const TSharedPtr<FJsonObject>& Row,const FFamilyStory& Story,int32 Seat);

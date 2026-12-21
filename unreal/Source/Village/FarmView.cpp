@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "ScenePieces.h"
+#include "ValleyPaths.h"
 #include "Camera/CameraTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
@@ -20,13 +21,13 @@ struct FFieldView : FScenePieces
         Part(Id,C.Name,FTransform(Turn,P,FVector(Scale*Rules.Scale(Grade))),
             Grade==Garden::Prize?TEXT("ffbc34"):Grade==Garden::Fine?TEXT("94ce59"):TEXT("589347"));
     }
-    void Plot(const FGardenBed& B)
+    void Plot(const FGardenBed& B,bool Close)
     {
         const FString Id=FString::Printf(TEXT("plot%d"),B.Id);
         const FRotator Turn(0,B.Facing,0);
         const double W=B.Extent(),D=2*W;
         auto Place=[&](double X,double Y,double Z){return B.At+Turn.RotateVector({X,Y,Z});};
-        Shape(Id,Place(0,0,10),{D-4,D-4,18},TEXT("553527"),Turn);
+        Shape(Id,Place(0,0,10),{D-4,D-4,18},B.Watered?TEXT("43291e"):TEXT("835336"),Turn);
         for (int J:{-1,1})
         {
             const auto N=Id+FString::FromInt(J);
@@ -35,12 +36,32 @@ struct FFieldView : FScenePieces
             for (int K:{-1,1})
                 Shape(N+FString::FromInt(K),Place(J*(W-5),K*(W-5),13),{10,10,26},TEXT("825031"),Turn);
         }
-        if (!B.Grown()) return;
-        for (int32 J=0;J<B.Grades.Num();++J)
+        if (!B.Grown() && !Close) return;
+        for (int32 J=0;J<B.Plants;++J)
         {
             const float Unit=FFarmRules::Get().Square;
             const auto At=B.Mystery?Place(0,0,16):Place((.5+J/B.Side)*Unit-W,(.5+J%B.Side)*Unit-W,16);
-            Vegetable(Id+TEXT("veg")+FString::FromInt(J),B.Crop,B.Grades[J],At,42*J+B.Facing,B.Mystery?1.58:1.04);
+            const auto Key=Id+TEXT("veg")+FString::FromInt(J);
+            if (B.Grown() && B.Grades.IsValidIndex(J))
+            {
+                Vegetable(Key,B.Crop,B.Grades[J],At,42*J+B.Facing,B.Mystery?1.58:1.04);
+                continue;
+            }
+            // A row of fresh mounds, then paired seed leaves. The yield
+            // remains hidden until the host sends the ripe crop and grades.
+            Shape(Key+TEXT("soil"),At+FVector(0,0,2),{33,27,11},
+                B.Watered?TEXT("583923"):TEXT("a86d44"),Turn,TEXT("Sphere"));
+            if (!B.Watered) continue;
+            const double Size=B.Mystery?1.38:.91+.12*(J%3);
+            const auto Stem=At+FVector(0,0,6);
+            for (int K=0;K<3;++K)
+            {
+                const auto Dir=FRotator(0,42*J+B.Facing+120*K,0);
+                const auto Tip=Stem+Dir.RotateVector(FVector(6,0,5+2*K)*Size);
+                Shape(Key+TEXT("leaf")+FString::FromInt(K),Tip,FVector(21,10,4)*Size,
+                    K==0?TEXT("58933c"):K==1?TEXT("9db93a"):TEXT("79ad46"),
+                    (Tip-Stem).Rotation(),TEXT("Sphere"));
+            }
         }
     }
     void Basket(const FString& Id,const FTransform& Pose)
@@ -186,7 +207,6 @@ void FGardenScene::Show(ACampState& State)
     const auto& R=FFarmRules::Get();
     const auto Now=State.StageTime();
     const auto Tent=R.Tent.At(), Seed=R.SeedTable.At();
-    const auto Field=FStoryBook::Get().Task(TEXT("set_bed"))->Place.Point;
     const auto Crow=FStoryBook::Get().Task(TEXT("raise_crow"))->Place.Point;
     const auto Table=FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point;
     const bool First=S.Day==5 && S.Phase==FFamilyStory::Morning && !S.Finished;
@@ -201,7 +221,6 @@ void FGardenScene::Show(ACampState& State)
         {
             Fixtures.Add(CampScenery::Shape(State,Mesh,P,Scale*.01,Hue,FRotator(0,0,Turn)));
         };
-        Block(Field+FVector(0,0,.5),{875,1310,1},TEXT("726e62"),0,TEXT("Cylinder"));
         for (int I:{-1,1})
         {
             Fixtures.Add(CampScenery::Shape(State,TEXT("Cube"),Tent+FVector(0,65*I,95),{2.94,2.31,.09},
@@ -316,23 +335,29 @@ void FGardenScene::Show(ACampState& State)
                 Gift.Fine?TEXT("ffce3d"):Hue,FRotator(0,0,45));
         }
     }
+    const auto* PC=State.GetWorld()->GetFirstPlayerController();
+    const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
+    auto Close=[&](const FVector& At){return Local && FVector::DistSquared2D(Local->GetActorLocation(),At)<FMath::Square(4800.);};
     for (int32 J=0;J<F.Patches.Num();++J)
     {
         const auto& Patch=F.Patches[J];
-        const double D=Patch.Side*R.Square*(1.38+1.21*Patch.Spread(F.Day));
+        if (!Close(Patch.At)) continue;
+        const double Age=Patch.Spread(F.Day);
+        const double D=Patch.Side*R.Square*(.65+.26*Age);
         const auto Name=TEXT("moss")+FString::FromInt(J);
-        V.Shape(Name,Patch.At+FVector(0,0,1.3),{D,D*.92,1.6},TEXT("618837"),FRotator::ZeroRotator,TEXT("Cylinder"));
-        for (int K=0;K<11;++K)
+        for (int K=0;K<7;++K)
         {
-            const auto Turn=FRotator(0,K*360./11,0);
-            V.Shape(Name+TEXT("_")+FString::FromInt(K),Patch.At+Turn.RotateVector({D*.39,0,1.35}),
-                {.31*D,.34*D,1.8},K%3?TEXT("618837"):TEXT("7c9d42"),Turn,TEXT("Sphere"));
+            const auto Turn=FRotator(0,K*360./7+J*31.,0);
+            auto Here=Patch.At+Turn.Vector()*D;
+            if (State.Field.bOpen) Here.Z=100.*Vale::Ground({Here.X*.01,Here.Y*.01});
+            const bool Flower=Patch.Healed && (K+J)%3==0;
+            V.Part(Name+TEXT("_")+FString::FromInt(K),Flower?TEXT("Daisies"):TEXT("Sorrel"),
+                FTransform(Turn,Here,FVector(.27+.37*Age,.24+.24*Age,.32+.45*Age)),TEXT("75983f"),
+                TEXT("Sphere"),{.49,.39,.07});
         }
     }
-    for (const auto& B:F.Beds) V.Plot(B);
+    for (const auto& B:F.Beds) V.Plot(B,Close(B.At));
     Goat(V,Now,Buttons,Hat);
-    const auto* PC=State.GetWorld()->GetFirstPlayerController();
-    const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
     if (S.Done(TEXT("show_harvest")))
         for (int J=0;J<F.Picked.Num();++J)
         {

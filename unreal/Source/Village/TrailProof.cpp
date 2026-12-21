@@ -4,6 +4,7 @@
 #include "JsonObjectConverter.h"
 #include "Serialization/JsonSerializer.h"
 #include "TrailRules.h"
+#include "ValleyScene.h"
 #include "SwordGrip.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Components/AudioComponent.h"
@@ -99,6 +100,8 @@ void ACamper::TrailProof(float Dt)
         {
             TrailCommand=FCString::Atoi(*Words[0]);
             const FString& Op=Words[1];
+            if (Op==TEXT("survey") || Op==TEXT("grove") || Op==TEXT("river"))
+                ValeView::Probe(*State,Slot,TrailCommand,Words,Dir,GetActorLocation(),Locked);
             if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers"))) BattleProof(Op);
             if (Op==TEXT("use")) Interact();
             if (Op==TEXT("bow")) ToggleBow();
@@ -237,13 +240,15 @@ void ACamper::TrailProof(float Dt)
             if (Op==TEXT("page")) TurnPage();
             // Exercise actual key bindings as well as the direct interaction tests.
             if (Op==TEXT("key") && Words.Num()==4 && (Words[2]==TEXT("F") || Words[2]==TEXT("R") || Words[2]==TEXT("M") ||
-                Words[2]==TEXT("T") || Words[2]==TEXT("P") || Words[2]==TEXT("G") || Words[2]==TEXT("One") || Words[2]==TEXT("Two")) &&
+                Words[2]==TEXT("T") || Words[2]==TEXT("P") || Words[2]==TEXT("G") || Words[2]==TEXT("One") || Words[2]==TEXT("Two") ||
+                Words[2]==TEXT("E") || Words[2]==TEXT("Z") || Words[2]==TEXT("Click") || Words[2]==TEXT("LeftShift")) &&
                 (Words[3]==TEXT("down") || Words[3]==TEXT("up")))
             {
                 const bool Down=Words[3]==TEXT("down");
                 PC->InputKey(FInputKeyEventArgs::CreateSimulated(Words[2]==TEXT("F")?EKeys::F:Words[2]==TEXT("M")?EKeys::M:
                     Words[2]==TEXT("P")?EKeys::P:Words[2]==TEXT("T")?EKeys::T:Words[2]==TEXT("G")?EKeys::G:
-                    Words[2]==TEXT("One")?EKeys::One:Words[2]==TEXT("Two")?EKeys::Two:EKeys::R,
+                    Words[2]==TEXT("E")?EKeys::E:Words[2]==TEXT("Z")?EKeys::Z:Words[2]==TEXT("Click")?EKeys::LeftMouseButton:
+                    Words[2]==TEXT("LeftShift")?EKeys::LeftShift:Words[2]==TEXT("One")?EKeys::One:Words[2]==TEXT("Two")?EKeys::Two:EKeys::R,
                     Down?IE_Pressed:IE_Released,Down?1.f:0.f));
             }
             if (Op==TEXT("work")) StoryInput(Words.Num()==3?FCString::Atoi(*Words[2]):0);

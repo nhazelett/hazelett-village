@@ -58,13 +58,18 @@ def start(g,mission):
     p=page(g,offer=mission)
     # Give a moving teacher (for instance Mags with her cart) time to arrive.
     end=time.monotonic()+22
-    while time.monotonic()<end:
-        if p.near:break
+    while True:
+        if p.near:
+            press(g)
+            current=page(g)
+            # Hale can leave talking range between our sample and the key press.
+            # Only follow if no page opened and the same teacher has moved away.
+            if current.kind!='none' or current.offer!=mission or current.near:break
+            p=current
+        assert time.monotonic()<end,(mission,p)
         go(g,1,(p.x,p.y),210)
         p=page(g,offer=mission)
         if not p.near:time.sleep(.4)
-    assert p.near,p
-    press(g)
     line=page(g,kind='speech',mission=mission,line=0,blocked=1)
     assert 2<=line.total<=4
     return line

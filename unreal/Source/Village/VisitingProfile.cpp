@@ -259,7 +259,7 @@ void ACampMode::VisitEvent(int32 Seat,const FString& Direction,bool Joined)
     Site.Id=TEXT("village");
     double Yaw=0;
     bool Wood=false;
-    if (CampProfiles::Pose(Row,Site.Point,Yaw,Wood) && Wood) Site.Point.X-=TrailRules::Offset;
+    if (CampProfiles::Pose(Row,Site.Point,Yaw,Wood,Store.Layout.bOpen) && Wood) Site.Point.X-=TrailRules::Offset;
     auto Fields=MakeShared<FJsonObject>();
     Fields->SetStringField(TEXT("name"),Row->GetStringField(TEXT("name")));
     Fields->SetNumberField(TEXT("revision"),double(CampProfiles::Revision(Row)));

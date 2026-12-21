@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "ValleyLife.h"
 #include "CampScenery.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
@@ -255,7 +256,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         else if (Step->Key==TEXT("claim_home"))
         {
             const auto* Reason=Plan.ClearFor(P,Plan.Spacing*.5,Plan.Spacing*.5);
-            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Step in from the treeline."):
+            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Choose a plot back near the village."):
                 Reason?Reason:TEXT("F    Plant here and get a mailbox");
         }
         else if (!Step->Options.IsEmpty())
@@ -326,26 +327,49 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     }
     else if (Story.Finished)
     {
-        if (Camper.Slot>1 && !Story.Town.Find(Camper.Slot) && !HereInWood)
+        const bool Open=Story.ReadyForCompany();
+        const bool Beyond=Open && !Camper.bInWood && !Plan.OnGround(P,2990);
+        if (Open)
+        {
+            const auto Sky=ValeLife::Sky(State.ValleySeconds());
+            const TCHAR* Hour=Sky.Night>.6?TEXT("NIGHT"):Sky.Dusk>.42?
+                (Sky.Phase<.25 || Sky.Phase>.75?TEXT("DAWN"):TEXT("DUSK")):
+                Sky.Phase<.25?TEXT("MORNING"):TEXT("AFTERNOON");
+            Head=Camper.bInWood?TEXT("WHISPERWOOD"):FString(Beyond?TEXT("OPEN VALLEY"):TEXT("HAZELETT VILLAGE"))+TEXT("    /    ")+Hour;
+        }
+        if (Camper.Slot>1 && !Story.Town.Find(Camper.Slot) && !HereInWood && !Beyond)
         {
             Title=TEXT("Your homestead stake");
-            Info=TEXT("Choose a place of your own beyond the village.");
+            Info=TEXT("Stand in a clearing near the village and press F to claim your plot.");
             const auto* Reason=Plan.ClearFor(P,Plan.Spacing*.5,Plan.Spacing*.5);
-            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Step in from the treeline."):
+            Hint=!Plan.OnGround(P,2980,Plan.Spacing*.5)?TEXT("Choose a plot back near the village."):
                 Reason?Reason:TEXT("F    Plant here and get a mailbox");
         }
-        else if (Story.ReadyForCompany() && GetNetMode()!=NM_Standalone)
+        else if (Beyond)
+        {
+            Title=TEXT("Out in the valley");
+            Info=Camper.Paddling()?TEXT("Swim toward the shallows to get back on your feet."):
+                TEXT("E   Chop, mine or gather");
+            Hint=Camper.Paddling()?TEXT("M    Find a crossing"):TEXT("Z   Set out a bed on level soil");
+        }
+        else if (Open && !HereInWood && FVector::Dist2D(P,Plan.Border)<640.)
+        {
+            Title=TEXT("Two paths");
+            Info=TEXT("Walk past the sign to explore the valley. Use E for Whisperwood.");
+            Hint=TEXT("Shift + M    See the whole valley");
+        }
+        else if (Open && GetNetMode()!=NM_Standalone)
         {
             Title=Camper.Slot==1?TEXT("Your village is open"):TEXT("Visiting the village");
-            Info=Camper.Slot==1?TEXT("Friends can join from the main menu."):
+            Info=Camper.Slot==1?TEXT("Friends can join you in the valley."):
                 TEXT("Your skills, bag and discoveries travel home with you.");
         }
         else
         {
-            Title=TEXT("Good morning");
-            Info=Story.ReadyForCompany()?TEXT("Play together is open. Host or join from the main menu."):
+            Title=Open?TEXT("Beyond the village"):TEXT("Good morning");
+            Info=Open?TEXT("The valley is open. Host or join from the main menu."):
                 Page->Practice?TEXT("Practice complete"):FString::Printf(
-                    TEXT("You're free to explore. Play together opens after Day %d."),Plan.TutorialDays);
+                    TEXT("Explore the village. The valley and visits open after Day %d."),Plan.TutorialDays);
         }
         Ratio=1;
     }

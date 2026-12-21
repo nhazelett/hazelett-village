@@ -106,6 +106,14 @@ def prepare(folder, homecoming=None):
     for day in sorted((tools.parent/'World/story').glob('day-*.json')):
         shutil.copyfile(day, world/'story'/day.name)
     if development:
+        (folder/'Try-Valley.cmd').write_text(
+            '@echo off\ncd /d "%~dp0"\n'
+            'set "village="\n'
+            'if exist "Village\\Saved\\Tests\\2026122196\\Worlds\\camper-willow\\world.json" '
+            'set "village=/Engine/Maps/Entry?Slot=1?Camper=Willow"\n'
+            'start "" "Village\\Binaries\\Win64\\Village.exe" %village% -game '
+            '-NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 -MULTIHOME=127.0.0.1 '
+            '-CampTest=2026122196 -ProfileProof -JoinProof\n', encoding='ascii')
         (folder/'Try-Visits.cmd').write_text(
             '@echo off\ncd /d "%~dp0"\npython -B "%~dp0Village\\Tools\\play.py" 2 --visit-preview\n'
             'if errorlevel 1 pause\n', encoding='ascii')

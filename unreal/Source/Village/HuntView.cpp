@@ -16,15 +16,16 @@ void FHuntScene::Edge(ACampState& State)
     const auto At=FVillagePlan::Get().Border;
     if (Runes.IsEmpty())
     {
-        const FVector Slab=At+FVector(123,6,84);
-        Shape(State,TEXT("Cube"),Slab,{.97,.54,1.72},TEXT("475662"),FRotator(0,0,3));
-        Shape(State,TEXT("Cube"),Slab+FVector(0,0,85),{1.07,.68,.11},TEXT("618473"));
+        // Wren's runes are set into the foot of her sign, off the road.
+        const FVector Slab=At+FVector(-62,0,53);
+        Shape(State,TEXT("Cube"),Slab,{.67,.56,1.06},TEXT("475662"));
+        Shape(State,TEXT("Cube"),Slab+FVector(0,0,53),{.77,.69,.095},TEXT("77826c"));
         for (int32 I=0;I<8;++I)
         {
-            const auto P=Slab+FVector((I%2-.5)*43,-28,54-I/2*35);
+            const auto P=Slab+FVector((I%2-.5)*28,-28,34-I/2*22);
             const auto Turn=FRotator(45,0,0);
-            Shape(State,TEXT("Cube"),P,{.225,.035,.225},TEXT("162439"),Turn);
-            Runes.Add(Shape(State,TEXT("Cube"),P-FVector(0,3,0),{.152,.046,.152},TEXT("fff290"),Turn,false));
+            Shape(State,TEXT("Cube"),P,{.135,.035,.135},TEXT("162439"),Turn);
+            Runes.Add(Shape(State,TEXT("Cube"),P-FVector(0,3,0),{.10,.046,.10},TEXT("fff290"),Turn,false));
         }
         for (int32 I=0;I<16;++I)
         {
@@ -335,7 +336,7 @@ void FHuntScene::Show(ACampState& State)
                 View.At(TEXT("mark"),TEXT("Archer"),Centre,FRotator(0,(It->GetActorLocation()-Centre).Rotation().Yaw-90,0),
                     FVector(1),TEXT("f59943"),TEXT("Cylinder"));
         }
-        if (A.Drawn)
+        if (A.Drawn && !It->Paddling())
         {
             const auto& Mesh=It->GetMesh()->GetComponentTransform();
             const auto Pose=!It->BowGrip.GetLocation().IsNearlyZero()?It->BowGrip*Mesh:

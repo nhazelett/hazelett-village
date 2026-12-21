@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "CampRules.h"
 #include "VillageCanvas.h"
 #include "Fonts/CompositeFont.h"
 #include "HAL/PlatformMisc.h"
@@ -72,7 +73,7 @@ struct FLessonPaper : FPage
         }
     }
     void Print(const FString& Line,double Left,double Center,double Limit,float Size,uint32 Colour,
-        bool Heading=false,bool Bold=false,bool Middle=false)
+        bool Heading=false,bool Bold=false,bool Middle=false,float Alpha=1.f)
     {
         if (Line.IsEmpty()) return;
         auto Style=Face(Size*Z,Heading,Bold);
@@ -84,7 +85,7 @@ struct FLessonPaper : FPage
         }
         const double L=Left*Z+(Middle?(Limit*Z-Extent.X)*.5:0.);
         FCanvasTextItem Text(V(FMath::RoundToInt(X+L),FMath::RoundToInt(Y+Center*Z-Extent.Y*.5)),
-            FText::FromString(Line),Style,Dye(Colour));
+            FText::FromString(Line),Style,Dye(Colour,Alpha));
         // A composite serif has no UObject. Canvas also checks its runtime
         // cache font before drawing, even with an explicit Slate face.
         if (!Text.Font) Text.Font=GEngine->GetLargeFont();
@@ -167,6 +168,7 @@ void ACampHUD::DrawQuest(const FString& Head,const FString& Title,const FString&
     const auto Advice=Page.Wrap(Teaching,287,15.6f);
     const double Split=81+20*Reason.Num(),Note=Split+24*Action.Num()+8;
     const double Bottom=Note+(Advice.Num()?12+Advice.Num()*20:0),Height=Bottom+52;
+    QuestFoot=Top+Height*Scale;
     Page.Leather(348,Height,65);
     if (Reason.Num()) Page.Box(26,Split,296,1,Dye(0xaf7438,.47f));
     if (Advice.Num()) Page.Box(26,Note+1,2.6,20*Advice.Num(),Dye(0xb18043));
@@ -182,6 +184,43 @@ void ACampHUD::DrawQuest(const FString& Head,const FString& Title,const FString&
     for (int I=0;I<Advice.Num();++I) Page.Print(Advice[I],35,Note+10+I*20,285,15.6f,0x6a482a);
     Page.Print(Hint,26,Bottom+22,Toward.IsEmpty()?297:235,15.2f,Wine,false,true);
     Page.Print(Toward,265,Bottom+22,58,14.7f,0x6d391c,false,true,true);
+}
+
+void ACampHUD::DrawMessages(const ACamper& Camper,float Top,float Limit)
+{
+    const auto& Session=Camper.GetSession();
+    if (Session.Feed.IsEmpty() && Session.Notices.IsEmpty()) return;
+    const float Scale=FMath::Clamp(FMath::Min(Canvas->SizeX/1160.f,Canvas->SizeY/735.f),.72f,1.28f);
+    const double Now=FPlatformTime::Seconds();
+    // Wrap to the width of the quest card. The centre stays free for the
+    // player and the bottom stays free for the tool they are using.
+    auto Show=[&](const FString& Line,double Until,uint32 Colour,FLinearColor Edge)
+    {
+        if (Until<=Now || Top+31*Scale>Limit) return;
+        FLessonPaper Row(*Canvas,15,Top,Scale);
+        const auto Lines=Row.Wrap(Line,315,16.f);
+        const float Height=12.f+Lines.Num()*20.f;
+        if (Top+Height*Scale>Limit || Lines.IsEmpty()) return;
+        const float Alpha=FMath::Min(1.,(Until-Now)*2.);
+        Edge.A=Alpha;
+        Row.Corner(0,0,348,Height,5,Dye(0x382315,.95f*Alpha));
+        Row.Box(4,4,3,Height-8,Edge);
+        Row.Paint();
+        for (int I=0;I<Lines.Num();++I)
+            Row.Print(Lines[I],17,16+20*I,315,16,Colour,false,false,false,Alpha);
+        Top+=(Height+5)*Scale;
+    };
+    for (int I=Session.Notices.Num()-1;I>=0;--I)
+    {
+        const auto& N=Session.Notices[I];
+        Show(FString::Printf(TEXT("Player %d %s"),N.Slot,N.bReturned?TEXT("returned"):TEXT("left")),
+            N.Until,Milk,FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[N.Slot-1])));
+    }
+    for (int I=Session.Feed.Num()-1;I>=0;--I)
+    {
+        const auto& Note=Session.Feed[I];
+        Show(Note.Line,Note.Until,Note.Personal?Gold:Milk,Dye(Note.Personal?0xe9a859:0x8bba96));
+    }
 }
 
 bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)

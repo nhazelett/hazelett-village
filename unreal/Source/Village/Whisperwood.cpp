@@ -64,16 +64,18 @@ void Lamp(ACampState& State,FVector P,double Yaw)
 void Gate(ACampState& State,bool Wood)
 {
     const auto G=FVillagePlan::Trail().Gate(Wood);
-    const FVector Point(G.X,G.Y,0);
+    // Leave the middle of the wagon road clear, including the chase camera.
+    const FVector Point(G.X-(Wood?0.:62.),G.Y,0);
     const FRotator Face(0,Wood?0.:-90.,0);
     const FVector Normal=Face.Vector();
     const FVector Right=Face.RotateVector(FVector(0,1,0));
     auto At=[&](double X,double Y,double Z){return Point+X*Normal+Y*Right+FVector(0,0,Z);};
     Block(State,Wood?TEXT("HomePost"):TEXT("WrenPost"),TEXT("Cylinder"),At(0,0,102),{.31,.31,2.04});
-    Block(State,Wood?TEXT("HomeLamp"):TEXT("TrailLamp"),TEXT("Cylinder"),At(-12,246,118),{.35,.35,2.36});
+    const double LampSide=Wood?246.:378.;
+    Block(State,Wood?TEXT("HomeLamp"):TEXT("TrailLamp"),TEXT("Cylinder"),At(-12,LampSide,118),{.35,.35,2.36});
     for (int I=0;I<2;++I)
     {
-        const FVector P=At(-82,I?395.:-142.,0);
+        const FVector P=At(-82,I?LampSide+149.:-142.,0);
         auto* Stone=Block(State,FName(*FString::Printf(TEXT("GateStone_%d_%d"),int(Wood),I)),
             TEXT("Cylinder"),P+FVector(0,0,159),{1.4,1.4,3.18});
         Stone->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
@@ -84,7 +86,7 @@ void Gate(ACampState& State,bool Wood)
         else Shape(State,TEXT("Cube"),P+FVector(0,0,145),{1.18,1.24,3.8},TEXT("655d54"),Lean);
     }
     if (!Visible(State)) return;
-    Lamp(State,At(-12,246,0),Face.Yaw-32);
+    Lamp(State,At(-12,LampSide,0),Face.Yaw-32);
     // Teal paint and a gold feather on both signposts.
     auto Plank=[&](double X,double Y,double Z,FVector Size,const TCHAR* Hex,double Tilt=0.)
     {

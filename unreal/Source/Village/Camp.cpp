@@ -471,7 +471,10 @@ void ACampHUD::DrawHUD()
     if (Stage && !Viewer->bInWood && !Viewer->FitView && !PlayerOwner->bShowMouseCursor &&
         PlayerOwner->IsInputKeyDown(EKeys::M))
     {
-        DrawVillageMap(*Stage,*Viewer);
+        if (Stage->Field.bOpen && (!FVillagePlan::Get().OnGround(Viewer->GetActorLocation(),2990) ||
+            PlayerOwner->IsInputKeyDown(EKeys::LeftShift) || PlayerOwner->IsInputKeyDown(EKeys::RightShift)))
+            DrawValleyMap(*Stage,*Viewer);
+        else DrawVillageMap(*Stage,*Viewer);
         return;
     }
     if (Viewer->bStoryShot && Stage)
@@ -516,52 +519,37 @@ void ACampHUD::DrawHUD()
         }
         if (!Local->FitView) DrawTrail(*Local,Together,Count);
         if (Local->bInWood && Stage) DrawCombat(*Stage,*Local);
-        if (!Local->bInWood && Local->Slot>0 && Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
+        if ((!Stage || !Stage->Story.Campaign() || Local->FitView) && !Local->bInWood && Local->Slot>0 &&
+            Local->GetMesh()->IsVisible() && Local->GetMesh()->GetSkeletalMeshAsset())
         {
             DrawWardrobe(*Local);
         }
-        const auto& Notices=Local->GetSession().Notices;
-        float Y=Count>Together && !Local->bInWood ? 101.f : 78.f;
+        QuestFoot=Count>Together && !Local->bInWood?95.f:72.f;
         if (Stage && Stage->Story.Day && !Local->FitView && !Local->InOpening())
         {
             DrawStory(*Stage,*Local);
             if (Stage->Story.HasKitchen() && !Local->bFence) DrawKitchen(*Stage,*Local);
             if (Stage->Story.HasHunt() && !Local->bFence) DrawHunt(*Stage,*Local);
             if (Stage->Story.HasFarm() && !Local->bInWood && !Local->bFence) DrawFarm(*Stage,*Local);
-            const float Zoom=FMath::Clamp(FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/665.f),.7f,1.24f);
-            Y=(Local->bInWood?122.f:Stage->Story.Campaign()?61.f:106.f)+
-                (Stage->Story.Campaign()?285.f:105.f)*Zoom+8.f;
         }
-        for (const auto& Notice: Notices)
-        {
-            const float Alpha=FMath::Clamp(float((Notice.Until-FPlatformTime::Seconds())*2.),0.f,1.f);
-            FLinearColor Color=FLinearColor::FromSRGBColor(FColor::FromHex(CampRules::Colors[Notice.Slot-1]));
-            Color.A=Alpha;
-            DrawRect(FLinearColor(.04f,.019f,.008f,.92f*Alpha),16,Y,232,30);
-            DrawRect(Color,16,Y,4,30);
-            DrawText(FString::Printf(TEXT("Player %d %s"),Notice.Slot,
-                Notice.bReturned ? TEXT("returned") : TEXT("left")),FLinearColor(1,1,1,Alpha),28,Y+7);
-            Y+=34.f;
-        }
-        for (const auto& Note:Local->Session.Feed)
-        {
-            const float A=FMath::Clamp(float((Note.Until-FPlatformTime::Seconds())*2.),0.f,1.f);
-            const auto Ink=Note.Personal?FLinearColor(1,.78f,.36f,A):FLinearColor(.83f,.98f,.91f,A);
-            float W,H;
-            GetTextSize(Note.Line,W,H,GEngine->GetSmallFont(),1.f);
-            const float Scale=FMath::Clamp((Canvas->SizeX-56.f)/FMath::Max(1.f,W),.1f,1.f);
-            DrawRect(FLinearColor(.04f,.019f,.008f,.92f*A),16,Y,W*Scale+24,30);
-            DrawText(Note.Line,Ink,28,Y+7,GEngine->GetSmallFont(),Scale);
-            Y+=34;
-        }
+        if (!Local->FitView)
+            DrawMessages(*Local,QuestFoot+10.f,Canvas->SizeY-(Local->bInWood?155.f:96.f));
     }
     if (Stage && Stage->Story.Campaign() && !Viewer->FitView)
     {
-        const FString Nav=Stage->Story.Finished && GetNetMode()!=NM_Standalone?
-            FString::Printf(TEXT("%s    %d / 8     M   Map     J   Journal"),GetNetMode()==NM_Client?TEXT("Guest"):TEXT("Village"),Count):
-            FString(TEXT("M   Map      J   Journal      Esc   Menu"));
-        DrawRect(FLinearColor(.031f,.013f,.006f,.91f),16,16,272,33);
-        DrawText(Nav,FLinearColor(1,.84f,.55f),28,24);
+        FString Nav;
+        if (Stage->Story.Finished && GetNetMode()!=NM_Standalone)
+        {
+            Nav=FString::Printf(TEXT("%s   %d / 8      "),GetNetMode()==NM_Client?TEXT("Guest"):TEXT("Host"),Count);
+            if (!Viewer->bInWood && Together<Count) Nav+=FString::Printf(TEXT("%d in Whisperwood      "),Count-Together);
+        }
+        if (!Viewer->bInWood) Nav+=TEXT("M   Map      V   Clothes      ");
+        Nav+=TEXT("J   Journal      Esc   Menu");
+        float W,H;
+        GetTextSize(Nav,W,H,GEngine->GetSmallFont(),1.f);
+        const float Size=FMath::Clamp((Canvas->SizeX-290.f)/FMath::Max(W,1.f),.5f,1.f);
+        DrawRect(FLinearColor(.031f,.013f,.006f,.91f),16,16,W*Size+24,33);
+        DrawText(Nav,FLinearColor(1,.84f,.55f),28,32-H*Size*.5f,GEngine->GetSmallFont(),Size);
         return;
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,284,54);

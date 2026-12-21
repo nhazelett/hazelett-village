@@ -118,7 +118,7 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     if (!Teacher.IsEmpty())
     {
         const FString Talk=TEXT("G   Talk to ")+Teacher;
-        const float Top=State.Story.HasHunt()?H-197:H-111;
+        const float Top=State.Story.HasHunt() && !State.Story.Campaign()?H-197:H-111;
         DrawRect(Ink,W*.5f-115,Top,230,32);
         DrawText(Talk,Gold,W*.5f-100,Top+7,GEngine->GetSmallFont(),1.12f);
     }
