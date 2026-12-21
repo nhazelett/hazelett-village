@@ -1,4 +1,5 @@
 #include "CampAnimation.h"
+#include "RiverPose.h"
 #include "Camp.h"
 #include "CampFitting.h"
 #include "CampWardrobe.h"
@@ -24,6 +25,8 @@ struct FCampPose final : FAnimInstanceProxy
     TSharedPtr<const FCampTake> Work;
     double StrokeTime=0;
     float StrokeWeight=0;
+    bool Pouring=false;
+    FRiverPose River;
     FTransform Handle=FTransform::Identity;
     FBladePose Battle;
 
@@ -52,6 +55,14 @@ struct FCampPose final : FAnimInstanceProxy
         // During the pickup crossfade, use the evaluated knuckles to seat the
         // shaft. Preserve the authored roll so the cutting edge stays square.
         const FVector Shaft=(Right-Left).GetSafeNormal();
+        if (Pouring)
+        {
+            const FVector Axis=Handle.TransformVectorNoScale((Garden::RearGrip-Garden::Strap).GetSafeNormal());
+            if (FVector::DotProduct(Axis,Shaft)<.48) return;
+            Handle.SetRotation(FQuat::FindBetweenNormals(Axis,Shaft)*Handle.GetRotation());
+            Handle.SetTranslation(.5*(Left+Right-Handle.TransformVectorNoScale(Garden::Strap+Garden::RearGrip)));
+            return;
+        }
         const FVector Forward=Handle.GetUnitAxis(EAxis::X);
         if (FVector::DotProduct(Forward,Shaft)<.48) return;
         Handle.SetRotation(FQuat::FindBetweenNormals(Forward,Shaft)*Handle.GetRotation());
@@ -245,6 +256,7 @@ struct FCampPose final : FAnimInstanceProxy
                 Battle.Aid=Owner->Blade.Helping!=0;
             }
             Work=Owner->WorkPose;
+            Pouring=Owner->bWatering && Owner->HelpBlend<=0;
             StrokeTime=Owner->StrokeTime+Owner->StrokeOffset;
             StrokeWeight=Owner->StrokeAlpha;
             if (Owner->HelpBlend>0)
@@ -254,6 +266,7 @@ struct FCampPose final : FAnimInstanceProxy
                 StrokeWeight=FMath::SmoothStep(0.f,1.f,Owner->HelpBlend);
                 Battle.Equipped=Battle.Archery=false;
             }
+            River.Read(*Owner,World,DeltaSeconds,StrokeWeight);
             const float Phase = FMath::Fmod(Owner->GetGameTimeSinceCreation()+.13f*(Owner->GetUniqueID()%23),3.57f);
             Blink = 1.f-FMath::SmoothStep(.013f,.091f,FMath::Abs(Phase-2.95f));
             const FVector Velocity = Owner->GetVelocity();
@@ -279,13 +292,14 @@ struct FCampPose final : FAnimInstanceProxy
         }
         Labor(Output.Pose);
         const bool Moving=Clip(State,PortraitRig).Speed>0;
-        const bool Grounded=!Airborne && StrokeWeight==0;
+        const bool Grounded=!Airborne && StrokeWeight==0 && !River.Swimming;
         CampFitting::KeepContact(Output.Pose,PortraitRig,Feet,World,Elapsed,
             Grounded && Transition>0,Grounded && Moving);
         CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f || StrokeWeight>0.f);
         SeatHandle(Output.Pose);
         if (Battle.Equipped) Battle.Apply(Output.Pose,PortraitRig);
         if (Battle.Archery) Battle.DrawBow(Output.Pose,PortraitRig);
+        River.Apply(Output.Pose,PortraitRig);
         // The four eyelid bones are children of Head. Each bind offset is
         // one full closure vector, weighted by the original eyelid shape.
         // No morph buffers need to follow a player through a mesh swap.
@@ -320,7 +334,7 @@ void UCampAnimation::NativePostEvaluateAnimation()
     {
         LastStep=Proxy.Footfall;
         auto* Visual=GetSkelMeshComponent();
-        if (auto* Player=Cast<ACamper>(GetOwningActor()); Player && Visual)
+        if (auto* Player=Cast<ACamper>(GetOwningActor()); Player && Visual && !Proxy.River.Swimming)
         {
             const FVector Contact=Visual->GetSocketLocation(Proxy.LeftFoot ? TEXT("FootL") : TEXT("FootR"));
             CampScenery::Step(*Player,Contact,float(Player->GetVelocity().Size2D()),LastStep,Proxy.Touchdown);

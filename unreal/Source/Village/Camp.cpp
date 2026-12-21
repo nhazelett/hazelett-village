@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "ValleyMovement.h"
 #include "CampStride.h"
 #include "CampScenery.h"
 #include "CampJournal.h"
@@ -40,7 +41,14 @@ namespace Camp
     }
 }
 
-ACamper::ACamper()
+bool ACamper::Paddling() const
+{
+    const auto* Movement=Cast<UValleyMovement>(GetCharacterMovement());
+    return Movement && Movement->Paddling();
+}
+
+ACamper::ACamper(const FObjectInitializer& Initializer)
+    : Super(Initializer.SetDefaultSubobjectClass<UValleyMovement>(ACharacter::CharacterMovementComponentName))
 {
     GetCapsuleComponent()->InitCapsuleSize(40,90);
     GetCharacterMovement()->MaxWalkSpeed = CampRules::WalkCm;
@@ -215,7 +223,7 @@ void ACamper::Tick(float DeltaSeconds)
             AimAtTarget(DeltaSeconds);
     }
     if (Audience || Crossing() || bInWood || FitView) bFence=false;
-    if (Audience || Crossing() || bInWood || bFence || HasBowOut() || UsingPost()) Locked.Reset();
+    if (Audience || Crossing() || bInWood || bFence || Paddling() || HasBowOut() || UsingPost()) Locked.Reset();
     else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
     LendHands(DeltaSeconds);
@@ -575,6 +583,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACampState,DuetEpoch);
+    DOREPLIFETIME(ACampState,ValleyEpoch);
     DOREPLIFETIME(ACampState,Opening);
     DOREPLIFETIME(ACampState,Harvest);
     DOREPLIFETIME(ACampState,Trade);

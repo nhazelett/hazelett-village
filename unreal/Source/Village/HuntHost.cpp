@@ -71,6 +71,7 @@ void ACampMode::HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FStrin
     using namespace HuntAction;
     if (!State || !bReady || !PC || !Seat || PC->GetPawn()!=&Player || Slots.FindRef(PC)!=Seat ||
         !Story.HasHunt() || Player.Blade.Down() || Player.Blade.Helping || Player.InOpening() || Player.Crossing() ||
+        (Player.Paddling() && Action!=HuntAction::Rename) ||
         Action<Equip || Action>HuntAction::Rename || Name.Len()>24 || Aim.ContainsNaN()) return;
     auto& A=Story.Hunt.Players[Seat-1];
     const auto& R=FHuntRules::Get();

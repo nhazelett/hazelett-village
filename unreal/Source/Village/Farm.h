@@ -7,6 +7,8 @@ namespace Garden
 {
     enum : uint8 { None, Place, Sow, Water, Pull, Raise, Dress, Hat, Carry, Move, Pack, Claim, Donate, Pick, ReadBoard };
     enum : uint8 { Normal, Fine, Prize };
+    // The two points on the can's curved handle, in mesh space (cm).
+    inline const FVector Strap{0,3,38}, RearGrip{0,-19,20};
     const TCHAR* Grade(int32 Quality);
 }
 
@@ -80,7 +82,8 @@ struct FFarmRules
     int32 Index(const FString& Name) const;
     float Scale(int32 Grade) const;
     FString Seed(int32 Crop) const;
-    FVector Ahead(FVector At,double Facing,int32 Side) const;
+    FVector Ahead(FVector At,double Facing,int32 Side,bool Open) const;
+    FVector Bush(int32 Index) const;
 private:
     bool Load();
 };
@@ -158,12 +161,11 @@ struct FFamilyFarm
     UPROPERTY(Transient) double Nibble=-1;
     UPROPERTY(Transient) double Reveal=-1;
     UPROPERTY(Transient) double Goodnight=-1;
-    UPROPERTY(Transient) double Splash=-1;
-    UPROPERTY(Transient) int32 WetId=0;
     bool Started() const { return People.Num()==8; }
     const FGardenBed* Find(int32 Id) const;
     const FGardenBed* Nearest(FVector Here,double Facing) const;
-    bool Space(FVector At,float Facing,int32 Side,int32 Moving=0) const;
+    bool Space(const struct FClearing& Field,FVector At,float Facing,int32 Side,int32 Moving=0) const;
+    bool SetValley(bool Open);
     int32 Record(int32 Crop) const;
     int32 Room(const FPantry& Bag) const;
     void Write(const TSharedPtr<FJsonObject>& Row) const;

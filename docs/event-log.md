@@ -29,8 +29,8 @@ The host appends one UTF-8 JSON object followed by a newline to `user://worlds/h
 | `gate_opened`, `gate_closed` | A player operates a free-standing garden gate. | `piece`, sector and resulting gate object including its `open` state. |
 | `door_opened`, `door_closed` | A player operates a door. | `piece`, sector and complete resulting door object with its new `open` state. |
 | `gather_hit` | An axe or pick damages a standing resource. | `tool`, `strength`, accepted `actor_pos`, and resulting `site` with cumulative damage. |
-| `tree_felled` | The final axe hit fells a pine and deposits wood. | Hit fields plus `material: "wood"`, `amount` awarded, resulting wood `total`, and `site.regrow_at`. |
-| `rock_mined` | The final pick hit breaks a boulder and deposits stone. | Same fields as a felled pine, with `material: "stone"` and the resulting stone total. |
+| `tree_felled` | The final axe hit fells a tree and deposits wood. | Hit fields plus `material: "wood"`, `amount` awarded, resulting wood `total`, and `site.regrow_at`. |
+| `rock_mined` | The final pick hit breaks a boulder and deposits stone. | Same fields as a felled tree, with `material: "stone"` and the resulting stone total. |
 | `item_picked_up` | A player picks up a loose stone or fallen stick. | Stable item ID in `target`, ground position in `pos`, sector, accepted actor position, village play time, material, amount 1, new material total and the site’s play-time respawn deadline. |
 | `resource_regrown` | The host restores a depleted resource. | `actor` is `world`. `kind` identifies the returning resource and the empty `site` clears its saved harvest state. |
 
@@ -151,6 +151,12 @@ Each row includes the triggering position and sector. Reconnects and individual 
 ## Whisperwood attacks
 
 `foe_attack` is written once per attack when contact resolves or an attack is canceled. The foe's stable ID is `actor`, the intended player's stable ID is `target`, and `pos` is the foe's ground position. Details contain `attack` (the attack ID), `kind` (`light` or `heavy`), `sector`, `result` (`hit`, `dodged`, `missed`, `interrupted`, or `parried`), and `targets` (a map of affected player IDs to `hit` or `dodged`). Area attacks can record multiple outcomes in that map.
+
+## Open Valley
+
+The valley is part of the host's village. The host uses the existing gathering and garden events. Outdoor resource targets have stable IDs beginning with `valley-tree-`, `valley-rock-`, `valley-stick-` or `valley-stone-`. Sector zero covers the valley. The version 1 resource kind `pine` covers all harvestable trees. Regrowth uses active village play time and waits for the site to clear.
+
+`player_swimming` and `player_left_water` record changes into and out of swimming. The player is `actor`, the village is `target`, and `pos` records the position. Restoring a swimmer in deep water starts a new swim. Wading and bridge crossings stay on foot.
 
 ## Whisperwood crossings
 

@@ -31,6 +31,26 @@ namespace CampRules
     {
         return Damage>=0 && DistanceSquared<=ReachCm*ReachCm;
     }
+    // Measure reach from the working face of a broad oak. The feet have
+    // to be on the same ledge even when a nearby tree is directly below.
+    constexpr bool InReach(int Damage,double FlatSquared,double FeetAbove,double Radius)
+    {
+        const double Range=ReachCm+(Radius>41.?Radius-41.:0.);
+        return Damage>=0 && FeetAbove>-135. && FeetAbove<135. && FlatSquared<=Range*Range;
+    }
+    // One byte per original clearing site. A changed valley site carries
+    // its ordinal in the high three bytes. A zero in the low three bits
+    // means depleted. Hits on a standing trunk retain a 32-way notch.
+    namespace Wear
+    {
+        constexpr unsigned Pack(int Damage,unsigned Cut,unsigned Index=0)
+        {
+            return (Index<<8) | (Cut<<3) | static_cast<unsigned>(Damage+1);
+        }
+        constexpr unsigned Index(unsigned Word) {return Word>>8;}
+        constexpr unsigned Cut(unsigned Word) {return (Word>>3)&31u;}
+        constexpr int Damage(unsigned Word) {return int(Word&7u)-1;}
+    }
     constexpr bool Due(int Damage,double Now,double Deadline,bool Occupied)
     {
         return Damage<0 && Now>=Deadline && !Occupied;

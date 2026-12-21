@@ -9,7 +9,8 @@ void ACamper::Swing_Implementation(FVector Target,bool Tree,float Scale,float He
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State) return;
-    const bool Same=Tree==bAxe && Start-StrokeAt<.91;
+    const bool Same=!bWatering && Tree==bAxe && Start-StrokeAt<.91;
+    bWatering=false;
     if (!Same) StrokeBegan=Start;
     bWhistle=false;
     StrokeAt=Start;
@@ -57,7 +58,43 @@ void ACamper::Swing_Implementation(FVector Target,bool Tree,float Scale,float He
         }
         WorkPose=ToolPoses[Id];
     }
-    const TCHAR* Prop=Tree?TEXT("felling_axe"):TEXT("iron_pick");
+    EquipTool(Tree?TEXT("felling_axe"):TEXT("iron_pick"),Same);
+}
+
+void ACamper::Pour_Implementation(FVector Target,double Start)
+{
+    const bool Same=bWatering;
+    bWatering=true;
+    bWhistle=true;
+    PourTarget=Target;
+    WorkYaw=(Target-GetActorLocation()).Rotation().Yaw;
+    StrokeAt=StrokeBegan=Start;
+    StrokeOffset=0;
+    if (!CampScenery::Visible(*this)) return;
+    const int32 BodyId=CampWardrobe::IsPortrait(LookId)?0:1;
+    if (StrokeBank!=4+BodyId)
+    {
+        WorkPose.Reset();
+        StrokeBank=INDEX_NONE;
+        auto Take=MakeShared<FCampTake>();
+        if (Take->Read(FString::Printf(TEXT("Pour%d"),BodyId)) && FMath::Abs(Take->Length()-1.5)<.001)
+        {
+            WorkPose=MoveTemp(Take);
+            StrokeBank=4+BodyId;
+        }
+    }
+    EquipTool(TEXT("WateringCan"),Same);
+}
+
+bool ACamper::CanSpout(FVector& Point) const
+{
+    if (!bWatering || !Implement || !Implement->IsVisible() || !WorkPose) return false;
+    Point=Implement->GetComponentTransform().TransformPosition({0,32,29});
+    return true;
+}
+
+void ACamper::EquipTool(const TCHAR* Prop,bool Same)
+{
     if (!Implement)
     {
         Implement=NewObject<UStaticMeshComponent>(this);
@@ -66,7 +103,11 @@ void ACamper::Swing_Implementation(FVector Target,bool Tree,float Scale,float He
         Implement->SetVisibility(false);
         Implement->RegisterComponent();
     }
-    if (!Same || !Implement->GetStaticMesh()) CampScenery::Dress(*Implement,Prop);
+    if (!Same || !Implement->GetStaticMesh())
+    {
+        Implement->SetVisibility(false);
+        if (!CampScenery::Dress(*Implement,Prop)) Implement->SetStaticMesh(nullptr);
+    }
 }
 
 void ACamper::AnimateTool(float Dt)
@@ -76,9 +117,11 @@ void ACamper::AnimateTool(float Dt)
     const double Now=State->StageTime();
     const double Elapsed=FMath::Max(0.,Now-StrokeAt);
     // A trailing gather animation must release both hands before DressBlade.
-    if (bInWood || Elapsed>.96)
+    if (bInWood || Elapsed>(bWatering?1.5:.96) ||
+        (bWatering && Elapsed>.15 && GetVelocity().SizeSquared()>FMath::Square(42.)))
     {
         StrokeAlpha=0;
+        bWatering=false;
         StrokeAt=-100;
         if (bGripClosed)
         {
@@ -95,9 +138,10 @@ void ACamper::AnimateTool(float Dt)
         bWhistle=true;
         if (Elapsed<.34) CampScenery::Play(*this,TEXT("swing_1"),GetActorLocation(),.42f,bAxe?.91f:1.04f);
     }
-    if (!Implement || !WorkPose) return;
-    StrokeTime=FMath::Min(Elapsed,41./60.);
-    StrokeAlpha=FMath::SmoothStep(0.,.148,Now-StrokeBegan)*(1.-FMath::SmoothStep(.733,.94,Elapsed));
+    if (!Implement || !Implement->GetStaticMesh() || !WorkPose) return;
+    StrokeTime=bWatering?Elapsed:FMath::Min(Elapsed,41./60.);
+    StrokeAlpha=bWatering?FMath::SmoothStep(0.,.21,Elapsed)*(1.-FMath::SmoothStep(1.26,1.5,Elapsed)):
+        FMath::SmoothStep(0.,.148,Now-StrokeBegan)*(1.-FMath::SmoothStep(.733,.94,Elapsed));
     auto* Model=GetMesh()->GetSkeletalMeshAsset();
     if (Model && Model->FindMorphTarget(TEXT("CraftGrip")))
     {
@@ -109,10 +153,11 @@ void ACamper::AnimateTool(float Dt)
 void ACamper::ToolFrame(const FCampTake& Take,FTransform Pose,float Weight)
 {
     if (!Implement || &Take!=WorkPose.Get() || StrokeAt<0 || HelpBlend>0) return;
-    const double Reveal=FMath::SmoothStep(.65f,.945f,Weight);
+    const double Reveal=bWatering?FMath::SmoothStep(.84f,.995f,Weight):FMath::SmoothStep(.65f,.945f,Weight);
     Implement->SetVisibility(Reveal>.02);
-    // Grow the shaft about the left hand, never around the butt of the tool.
-    Pose.AddToTranslation(Pose.GetUnitAxis(EAxis::X)*10.6*(1.-Reveal));
+    // Reveal the prop around the grip on the left palm.
+    const FVector Grip=bWatering?Garden::Strap:FVector(10.6,0,0);
+    Pose.AddToTranslation(Pose.TransformVectorNoScale(Grip)*(1.-Reveal));
     Pose.SetScale3D(FVector(FMath::Max(.002,Reveal)));
     Implement->SetRelativeTransform(Pose);
 }

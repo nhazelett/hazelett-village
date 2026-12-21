@@ -8,21 +8,21 @@ const FFamilyStory* Available(const ACamper& P)
 {
     auto* PC=Cast<APlayerController>(P.GetController());
     auto* State=P.GetWorld()->GetGameState<ACampState>();
-    return PC && !PC->bShowMouseCursor && P.Slot>0 && !P.bInWood && !P.bFence && !P.bJournal &&
+    return PC && !PC->bShowMouseCursor && P.Slot>0 && !P.bInWood && !P.bFence && !P.bJournal && !P.Paddling() &&
         !P.InOpening() && !P.Crossing() && State && State->Story.HasFarm()?&State->Story:nullptr;
 }
 }
 
 FFarmUse ACamper::GardenUse(const FFamilyStory& S,bool Lesson) const
 {
-    if (!S.HasFarm() || Slot<1 || Slot>8) return {};
+    if (!S.HasFarm() || Slot<1 || Slot>8 || Paddling()) return {};
     const auto& R=FFarmRules::Get();
     const auto& F=S.Farm;
     const auto& P=F.People[Slot-1];
     const auto& Bag=S.Hunt.For(Slot).Bag;
     const auto* M=S.Focus(Slot);
     const auto Here=GetActorLocation();
-    auto Near=[&](FVector At){ return FVector::Dist2D(Here,At)<=R.Reach; };
+    auto Near=[&](FVector At){ return FVector::Dist2D(Here,At)<=R.Reach && FMath::Abs(Here.Z-92.-At.Z)<125.; };
     const auto Key=M && M->Owed(Slot)?M->Key:FString();
     auto Choice=[&](int32 N){return SelectionKey==Key?Selection%N:0;};
     const auto* Bed=F.Nearest(Here,GetControlRotation().Yaw);
@@ -100,8 +100,8 @@ FFarmUse ACamper::GardenUse(const FFamilyStory& S,bool Lesson) const
         }
     }
     if (S.Done(TEXT("show_harvest")))
-        for (int32 I=0;I<R.Bushes.Num();++I)
-            if (Near(R.Bushes[I].At()) && F.Picked[I]<FMath::FloorToInt(F.Day))
+        for (int32 I=0;I<F.Picked.Num();++I)
+            if (Near(R.Bush(I)) && F.Picked[I]<FMath::FloorToInt(F.Day))
                 return {Garden::Pick,I,0,TEXT("E   Pick wild berries   /   Look for seeds")};
     return {};
 }

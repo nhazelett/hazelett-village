@@ -329,25 +329,15 @@ void FGardenScene::Show(ACampState& State)
                 {.31*D,.34*D,1.8},K%3?TEXT("618837"):TEXT("7c9d42"),Turn,TEXT("Sphere"));
         }
     }
-    for (const auto& B:F.Beds)
-    {
-        V.Plot(B);
-        const double Age=Now-F.Splash;
-        if (B.Id!=F.WetId || Age<0 || Age>1.3) continue;
-        const float Angle=FMath::Sin(Age*UE_PI/1.3);
-        V.Part(TEXT("pour"),TEXT("WateringCan"),FTransform(FRotator(0,0,54*Angle),B.At+FVector(0,-39,87)));
-        for (int J=0;J<17;++J)
-        {
-            const double U=FMath::Fmod(Age*2.+J*.18,1.);
-            V.Shape(TEXT("water")+FString::FromInt(J),B.At+FVector(82*U*FMath::Sin(15.*J),U*42*FMath::Cos(7.*J),78-U*U*55),
-                {3,3,7},TEXT("77d4ed"),FRotator::ZeroRotator,TEXT("Sphere"));
-        }
-    }
+    for (const auto& B:F.Beds) V.Plot(B);
     Goat(V,Now,Buttons,Hat);
+    const auto* PC=State.GetWorld()->GetFirstPlayerController();
+    const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
     if (S.Done(TEXT("show_harvest")))
-        for (int J=0;J<R.Bushes.Num();++J)
+        for (int J=0;J<F.Picked.Num();++J)
         {
-            const auto P=R.Bushes[J].At();
+            const auto P=R.Bush(J);
+            if(J>=R.Bushes.Num() && (!Local || FVector::DistSquared2D(Local->GetActorLocation(),P)>FMath::Square(4800.)))continue;
             const auto Id=TEXT("shrub")+FString::FromInt(J);
             V.Part(Id,TEXT("bush_wild"),FTransform(FRotator(0,J*71.,0),P,FVector(1.15)),TEXT("427037"));
             if (F.Picked[J]<FMath::FloorToInt(F.Day))
@@ -366,6 +356,26 @@ void FGardenScene::Show(ACampState& State)
     for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
     {
         if (!It->Slot || It->bInWood) continue;
+        const double Age=Now-It->StrokeAt;
+        if (It->bWatering && Age>.41 && Age<1.33)
+        {
+            const auto Id=FString::Printf(TEXT("water%d_"),It->Slot);
+            FVector From;
+            // In builds without the private animation, show only the splash.
+            if (!It->CanSpout(From)) From=It->PourTarget+FVector(0,0,43);
+            const auto NearEdge=(From-It->PourTarget).GetClampedToMaxSize2D(42.);
+            for (int J=0;J<24;++J)
+            {
+                const double T=(Age-.41)/.34;
+                const double U=FMath::Fmod(T+J/24.,1.);
+                if (U>T || T-U>1.7) continue;
+                const auto End=It->PourTarget+FVector(NearEdge.X+26*FMath::Sin(15.*J),NearEdge.Y+21*FMath::Cos(7.*J),20);
+                const FVector Drop(0,0,53.);
+                const auto Launch=End-From+Drop;
+                V.Shape(Id+FString::FromInt(J),From+Launch*U-Drop*(U*U),{1.9,1.9,5.8},
+                    J%3?TEXT("77d4ed"):TEXT("bee9f7"),FRotationMatrix::MakeFromZ(Launch-Drop*(2*U)).Rotator(),TEXT("Sphere"));
+            }
+        }
         const auto& Person=F.People[It->Slot-1];
         if (Person.Harvest && (!Shown || Shown->Owed(It->Slot)))
         {
@@ -375,14 +385,13 @@ void FGardenScene::Show(ACampState& State)
             V.Vegetable(Id+TEXT("veg"),Person.Harvest,Person.Quality,Pose.TransformPosition({20,37,-9}),20,.84);
         }
     }
-    const auto* PC=State.GetWorld()->GetFirstPlayerController();
-    const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
     if (!Local || PC->bShowMouseCursor || Local->bJournal || Local->bFence) return;
     const auto Use=Local->GardenUse(S,true);
     if (Use.Action!=Garden::Place && Use.Action!=Garden::Move) return;
     const FRotator Rot(0,Local->GetControlRotation().Yaw,0);
-    const auto At=R.Ahead(Local->GetActorLocation(),Rot.Yaw,Use.Option);
-    const bool Ok=F.Space(At,Rot.Yaw,Use.Option,Use.Id);
+    const auto Here=Local->GetActorLocation();
+    const auto At=R.Ahead(Here,Rot.Yaw,Use.Option,State.Field.bOpen);
+    const bool Ok=FMath::Abs(Here.Z-92.-At.Z)<125. && F.Space(State.Field,At,Rot.Yaw,Use.Option,Use.Id);
     const auto W=R.Square*Use.Option;
     for (int I=0;I<4;++I)
     {

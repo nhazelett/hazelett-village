@@ -1,4 +1,5 @@
 #include "Gather.h"
+#include "ValleyGrove.h"
 #include "Camp.h"
 #include "CampRules.h"
 #include "Engine/World.h"
@@ -87,22 +88,42 @@ void FHarvestState::Update(const FClearing& Field)
     for (int32 I=0;I<Wear.Num();++I)
     {
         const auto& Site=Field.Sites[I];
-        Wear[I]=uint8(Site.Damage+1) | uint8(Site.Cut<<3);
+        Wear[I]=uint8(CampRules::Wear::Pack(Site.Damage,Site.Cut));
     }
+    bOpen=Field.bOpen;
+    ValleyWear.Reset(Field.Changed.Num());
+    for(const auto& Pair:Field.Changed)
+    {
+        const auto& Site=Pair.Value;
+        const uint32 Key=uint32(Pair.Key-Field.Sites.Num());
+        ValleyWear.Add(CampRules::Wear::Pack(Site.Damage,Site.Cut,Key));
+    }
+    ValleyWear.Sort();
 }
 
 bool FHarvestState::Apply(FClearing& Field) const
 {
     if (!Wear.Num() || Field.Sites.Num()!=Wear.Num() || Field.LayoutId()!=Map) return false;
     for (int32 I=0;I<Wear.Num();++I)
-        if ((Wear[I]&7)>Field.Sites[I].Strength()) return false;
+        if (CampRules::Wear::Damage(Wear[I])>=Field.Sites[I].Strength()) return false;
+    Field.bOpen=bOpen;
+    Field.Changed.Reset();
+    for(uint32 Packed:ValleyWear)
+    {
+        const int32 I=Field.Sites.Num()+int32(CampRules::Wear::Index(Packed));
+        if(!Field.Has(I) || Field.Changed.Contains(I))return false;
+        auto& Site=Field.Edit(I);
+        Site.Damage=CampRules::Wear::Damage(Packed);
+        Site.Cut=uint8(CampRules::Wear::Cut(Packed));
+        if(!Site.Damage || Site.Damage>=Site.Strength())return false;
+    }
     Field.Wood=Wood;
     Field.Stone=Stone;
     Field.Iron=Iron;
     for (int32 I=0;I<Wear.Num();++I)
     {
-        Field.Sites[I].Damage=int32(Wear[I]&7)-1;
-        Field.Sites[I].Cut=Wear[I]>>3;
+        Field.Sites[I].Damage=CampRules::Wear::Damage(Wear[I]);
+        Field.Sites[I].Cut=uint8(CampRules::Wear::Cut(Wear[I]));
     }
     return true;
 }
@@ -153,6 +174,15 @@ int32 FClearing::Nearest(FVector P) const
         const double D=FVector::DistSquared(S.Point,P);
         if (D<Best && S.InReach(P)) { Best=D; Result=I; }
     }
+    if(bOpen)
+        FValleyGrove::Get().Around(P,440.,[&](int32 Index)
+        {
+            const int32 I=Sites.Num()+Index;
+            const auto& Site=At(I);
+            if(!Site.InReach(P))return;
+            const double Gap=FMath::Max(0.,FVector::Dist2D(P,Site.Point)-Site.Width());
+            if(Gap*Gap<Best){ Best=Gap*Gap; Result=I; }
+        });
     return Result;
 }
 
@@ -288,13 +318,20 @@ bool FGatherStore::Restore(const Json& Doc)
             Retired.Add(Id,*Row);
             continue;
         }
-        if (Next.Sites[I].Kind!=Kind || Saved.Damage>=Next.Sites[I].Strength()) return false;
-        Next.Sites[I].Damage=Saved.Damage;
-        Next.Sites[I].Cut=Saved.Cut;
-        Next.Sites[I].Deadline=Saved.Deadline;
+        auto& Site=Next.Edit(I);
+        if (Site.Kind!=Kind || Saved.Damage>=Site.Strength()) return false;
+        Site.Damage=Saved.Damage;
+        Site.Cut=Saved.Cut;
+        Site.Deadline=Saved.Deadline;
     }
+    // The first sunrise starts at graduation, independent of how long
+    // each person took to learn the trades in the village.
+    double First=T;
+    if (Doc->HasField(TEXT("valley_opened_at")) &&
+        (!Doc->TryGetNumberField(TEXT("valley_opened_at"),First) || !(First>=0. && First<=T))) return false;
     Dormant=MoveTemp(Retired);
     Layout=MoveTemp(Next);
+    OpenedAt=First;
     ClockBase=T;
     return true;
 }
@@ -318,12 +355,15 @@ Json FGatherStore::Snapshot(double Now) const
 {
     Json Doc=MakeShared<FJsonObject>(),Pile=MakeShared<FJsonObject>(),Sites=MakeShared<FJsonObject>();
     Doc->SetNumberField(TEXT("play_seconds"),Now);
+    if (Layout.bOpen) Doc->SetNumberField(TEXT("valley_opened_at"),OpenedAt);
     Pile->SetNumberField(TEXT("wood"),Layout.Wood);
     Pile->SetNumberField(TEXT("stone"),Layout.Stone);
     Doc->SetObjectField(TEXT("stockpile"),Pile);
     if (Layout.Iron) Pile->SetNumberField(TEXT("iron"),Layout.Iron);
     for (const auto& Item:Dormant) Sites->SetObjectField(Item.Key,Item.Value);
     for (auto& S:Layout.Sites) if (S.Damage) Sites->SetObjectField(S.Id,Record(S));
+    for(const auto& Pair:Layout.Changed)
+        if(Pair.Value.Damage)Sites->SetObjectField(Pair.Value.Id,Record(Pair.Value));
     Doc->SetObjectField(TEXT("sites"),Sites);
     return Doc;
 }
@@ -336,9 +376,9 @@ void ACampMode::Gather(ACamper* Player,const FString& Id)
         Slots.FindRef(Player->GetController())!=Player->Slot || Player->GetController()->GetPawn()!=Player) return;
     const int32 Index=Store.Layout.Find(Id);
     if (Index==INDEX_NONE) return;
-    const auto& S=Store.Layout.Sites[Index];
+    const auto& S=Store.Layout.At(Index);
     const int32 ActorId=Player->Slot;
-    if (!S.InReach(Player->GetActorLocation()) || Clock()<ReadyAt.FindRef(ActorId)) return;
+    if (!S.InReach(Player->GetActorLocation()) || Player->Paddling() || Clock()<ReadyAt.FindRef(ActorId)) return;
     FString LockedOut=Player->Skills.Gate(S.Requirement);
     if (LockedOut.IsEmpty()) LockedOut=Story.ToolGate(S.Id,ActorId);
     if (!LockedOut.IsEmpty()) { Player->ClientNote(LockedOut); return; }
@@ -348,15 +388,16 @@ void ACampMode::Gather(ACamper* Player,const FString& Id)
     // Reserve the swing, then check reach, ownership and the live site again
     // when the blade arrives. Two campers can work on the same trunk.
     const auto Contact=S.Contact(Index,Player->GetActorLocation());
-    Player->Swing(S.Point,S.Tree(),S.Size,float(Contact.Height),GetWorld()->GetTimeSeconds());
+    const double Ground=S.Outside()?S.Point.Z+92.-Player->GetActorLocation().Z:0.;
+    Player->Swing(S.Point,S.Tree(),S.Size,float(Contact.Height+Ground),GetWorld()->GetTimeSeconds());
     FTimerHandle Timer;
     TWeakObjectPtr<ACamper> Worker(Player);
     GetWorldTimerManager().SetTimer(Timer,FTimerDelegate::CreateWeakLambda(this,[this,Index,Worker,ActorId]()
     {
         ACamper* Pawn=Worker.Get();
         if (!bReady || !Pawn || !Pawn->GetController() || Slots.FindRef(Pawn->GetController())!=ActorId) return;
-        const auto& Target=Store.Layout.Sites[Index];
-        if (!Target.InReach(Pawn->GetActorLocation())) return;
+        const auto& Target=Store.Layout.At(Index);
+        if (Pawn->Paddling() || !Target.InReach(Pawn->GetActorLocation())) return;
         if ((Target.Wood()?Store.Layout.Wood:Store.Layout.Stone)>MAX_int32-Target.Strength()*FSkillBook::Get().Workshop.Ceiling) return;
         Change(Index,Pawn);
     }),CampRules::StrikeSeconds,false);
@@ -364,7 +405,7 @@ void ACampMode::Gather(ACamper* Player,const FString& Id)
 
 void ACampMode::Change(int32 Index,ACamper* Player)
 {
-    FGatherSite& S=Store.Layout.Sites[Index];
+    FGatherSite& S=Store.Layout.Edit(Index);
     const int32 Slot=Player?Player->Slot:0;
     Json D=MakeShared<FJsonObject>();
     const double Now=Clock();
@@ -420,6 +461,7 @@ void ACampMode::Change(int32 Index,ACamper* Player)
         AwardSkill(*Player,Verb);
         StoryCredit(*Player,TEXT("gather"),S.Tree()?TEXT("wood"):TEXT("stone"),int32(D->GetNumberField(TEXT("amount"))));
     }
+    if(!Player)Store.Layout.Changed.Remove(Index);
     if (auto* State=GetGameState<ACampState>())
     {
         State->Field=Store.Layout;
@@ -432,17 +474,33 @@ void ACampMode::Change(int32 Index,ACamper* Player)
 void ACampMode::Grow()
 {
     if (!bReady) return;
-    for (int32 I=0;I<Store.Layout.Sites.Num();++I)
+    // Check only authored sites and actual cuts. A valley may contain
+    // tens of thousands of untouched trees and boulders.
+    const double Now=Clock();
+    TArray<int32> Due;
+    auto Check=[&](int32 I,const FGatherSite& S)
     {
-        const auto& S=Store.Layout.Sites[I];
-        if (CampRules::Due(S.Damage,Clock(),S.Deadline,false))
+        if(!CampRules::Due(S.Damage,Now,S.Deadline,false))return;
+        const double Reach=S.Width()+55.;
+        if(!S.Loose())
         {
-            bool Occupied=false;
-            if (!S.Loose())
-                for (const auto& Pair:Slots)
-                    if (APawn* P=Pair.Key->GetPawn())
-                        Occupied|=FVector::Dist2D(P->GetActorLocation(),S.Point)<(S.Tree()?40:95)*S.Size+50;
-            if (CampRules::Due(S.Damage,Clock(),S.Deadline,Occupied)) Change(I,nullptr);
+            for(const auto& Pair:Slots)
+                if(const APawn* P=Pair.Key->GetPawn())
+                    if(FVector::Dist2D(P->GetActorLocation(),S.Point)<Reach)return;
+            for(const auto& Home:Story.Town.Homes)
+                if(FVector::Dist2D(Home.At,S.Point)<Reach+34.)return;
+            for(const auto& Fence:Trade.Fences)
+                if(FVector::Dist2D(Fence.Point(),S.Point)<Reach+FSkillBook::Get().Workshop.Span*.5)return;
         }
-    }
+        for(const auto& Bed:Story.Farm.Beds)
+        {
+            const FVector D=FRotator(0,Bed.Facing,0).UnrotateVector(S.Point-Bed.At).GetAbs();
+            const double Half=Bed.Side*FFarmRules::Get().Square*.5;
+            if(FMath::Max(D.X,D.Y)<Half+Reach)return;
+        }
+        Due.Add(I);
+    };
+    for(int32 I=0;I<Store.Layout.Sites.Num();++I)Check(I,Store.Layout.Sites[I]);
+    for(const auto& Pair:Store.Layout.Changed)Check(Pair.Key,Pair.Value);
+    for(int32 I:Due)Change(I,nullptr);
 }

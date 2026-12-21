@@ -228,8 +228,7 @@ void ACampMode::Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option)
         if (!Pull)
         {
             Bed.Watered=true;
-            F.Splash=Story.Hunt.Now;
-            F.WetId=Bed.Id;
+            Player.Pour(Bed.At,GetWorld()->GetTimeSeconds());
             FarmEvent(TEXT("bed_watered"),Seat,Bed.At,&Bed);
             if (Lesson) { PersonalStep(OwnerSeat,TEXT("first_splash")); Say(TEXT("first_splash")); }
             FarmGrowth();
@@ -288,7 +287,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
     if (Mark && !Story.Working(Mark,Seat)) return;
     const auto* Step=Mark && Mark->Owed(Seat) ? FStoryBook::Get().Task(Mark->Key) : nullptr;
     const auto Here=Player.GetActorLocation();
-    auto Nearby=[&](FVector At){return FVector::Dist2D(At,Here)<=R.Reach;};
+    auto Nearby=[&](FVector At){return FVector::Dist2D(At,Here)<=R.Reach && FMath::Abs(Here.Z-92.-At.Z)<125.;};
     const float Facing=FRotator::NormalizeAxis(Player.GetControlRotation().Yaw);
     const bool Open=Story.Done(TEXT("mend_hat"));
     auto* Bed=F.Beds.FindByPredicate([Id](const auto& B){return B.Id==Id;});
@@ -310,11 +309,12 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         const int32 Side=Bed?Bed->Side:Option;
         const auto* Size=R.Size(Side);
         if (!Size || Size->Building>Player.Skills.Level(TEXT("building"))) return;
-        const auto At=R.Ahead(Here,Facing,Side);
-        if (!F.Space(At,Facing,Side,Id))
+        const auto At=R.Ahead(Here,Facing,Side,Store.Layout.bOpen);
+        if (!Nearby(At) || !F.Space(Store.Layout,At,Facing,Side,Id))
         {
             const auto* Reason=FVillagePlan::Get().ClearFor(At,Side*R.Square*.5,Side*R.Square*.5,Facing);
-            Player.ClientNote(Reason?Reason:TEXT("Try clear ground away from other beds."));
+            Player.ClientNote(Reason?Reason:Store.Layout.bOpen?
+                TEXT("Try level, dry ground clear of roads, trees and other beds."):TEXT("Try clear ground away from other beds."));
             return;
         }
         if (!Bed)
@@ -367,8 +367,9 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
     }
     else if (Action==Garden::Pick)
     {
-        if (!Story.Done(TEXT("show_harvest")) || !R.Bushes.IsValidIndex(Id) ||
-            !Nearby(R.Bushes[Id].At()) || F.Picked[Id]>=FMath::FloorToInt(F.Day)) return;
+        if (!Story.Done(TEXT("show_harvest")) || !F.Picked.IsValidIndex(Id) ||
+            (!Store.Layout.bOpen && !R.Bushes.IsValidIndex(Id)) ||
+            !Nearby(R.Bush(Id)) || F.Picked[Id]>=FMath::FloorToInt(F.Day)) return;
         F.Picked[Id]=FMath::FloorToInt(F.Day);
         Bag.Store(TEXT("Wild berries"),1);
         auto Find=FString(TEXT("Wild berries"));
@@ -378,11 +379,11 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
             for (int32 I=0;I<R.Crops.Num();++I) if (R.Crops[I].Seeds) Packets.Add(I+1);
             const auto Seed=R.Seed(Packets[FMath::RandHelper(Packets.Num())]);
             Bag.Store(Seed,R.SeedsPerFind);
-            FarmEvent(TEXT("seeds_found"),Seat,R.Bushes[Id].At(),nullptr,Seed,R.SeedsPerFind);
+            FarmEvent(TEXT("seeds_found"),Seat,R.Bush(Id),nullptr,Seed,R.SeedsPerFind);
             Find+=TEXT("   +   ")+Seed;
         }
         Player.ClientNote(Find);
-        FarmEvent(TEXT("bush_picked"),Seat,R.Bushes[Id].At(),nullptr,TEXT("wild_berries"),1);
+        FarmEvent(TEXT("bush_picked"),Seat,R.Bush(Id),nullptr,TEXT("wild_berries"),1);
         AwardSkill(Player,TEXT("bush_picked"));
     }
     else
