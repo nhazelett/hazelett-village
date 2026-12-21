@@ -28,12 +28,14 @@ Read [progression.md](progression.md) and [trades.md](trades.md) for the systems
 
 ## Rules for every mission
 
-The story script's rules stand (shared, short, building never required, the last mission of the day brings the night, the board is separate). Four more:
+The story script's rules stand (shared, short, building never required, the last mission of the day brings the night, the board is separate). Six more:
 
 1. **One new toy per mission.** Each mission introduces exactly one thing the player has not done before, and lets them do it right away.
 2. **Nothing is counted past ten.** If a mission needs materials, the amount is small and scales gently with the number of players. The point is the doing.
-3. **Somebody reacts.** Every mission ends with a villager doing something visible about it, not a pop-up.
+3. **Somebody reacts.** Every mission ends with a villager doing something visible about it, not just a pop-up.
 4. **A personal moment each day.** At least one step per day is done by each player for themselves (their own tool, their own sword, their own pie), so nobody is carried through the whole tutorial. A player who was away can do theirs later.
+5. **Every mission has a giver and a reason** (Nick, Dec 21). The giver briefs the family on what to do and why it matters, and the tracker shows the why. Each lesson ends with a job card saying what the job can do in the full game. See [S1](tasks/story-pass.md), which has the briefings for days 1 to 6.
+6. **Villagers' buildings are picked, not built** (Nick, Dec 21). The family picks one of three looks and the village builds it. Missions on this page that have the family carrying materials to a villager's building now work this way.
 
 ## How missions are built (for the implementer)
 
@@ -135,7 +137,7 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 | 6.3 | Into the pot | Each player drops one ingredient of their choice into her big pot. | Whatever went in, it becomes a stew and Mags names it after what is in it. The family's first discovered recipe, with all their names. Everyone eats: first Well Fed glow, first +1 stamina. |
 | 6.4 | The first pie | Pick berries from the meadow bushes and bake a pie each at her stove. | Different berries, different pie. Each goes on the shelf with its maker's name, and villagers start buying them. |
 
-**Night:** stew for the whole village, Mags on the pots, four in the band. **Opens:** Cooking, the recipe book. **Hint:** the Mayor counting on his fingers.
+**Night:** stew for the whole village, Mags serving while the trio plays (Nick, Dec 21: Mags plays no instrument). **Opens:** Cooking, the recipe book. **Hint:** the Mayor counting on his fingers.
 
 ## Day 7: Ezgi. Forever homes
 
