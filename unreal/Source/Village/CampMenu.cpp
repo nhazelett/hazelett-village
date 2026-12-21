@@ -58,7 +58,7 @@ void ACamper::NameSword()
                 .OnTextCommitted_Lambda([Weak=TWeakObjectPtr<ACamper>(this)](const FText& Text,ETextCommit::Type Type)
                 {
                     auto* P=Weak.Get();
-                    if (!P || !P->SwordEditor) return;
+                    if (!P || !P->SwordEditor || P->bTakingNote) return;
                     auto Widget=MoveTemp(P->SwordEditor);
                     P->SwordField.Reset();
                     if (auto* V=P->GetWorld()->GetGameViewport()) V->RemoveViewportWidgetContent(Widget.ToSharedRef());
@@ -111,6 +111,7 @@ void UCampInstance::Shutdown()
 void ACampHUD::BeginPlay()
 {
     Super::BeginPlay();
+    StartNotes();
     auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>();
     auto* Game=GetGameInstance<UCampInstance>();
     const bool bTitle=Mode && Mode->bTitle;
@@ -157,6 +158,11 @@ void ACampHUD::BeginPlay()
         if (bTitle && !Game->bProofStarted)
         {
             Game->bProofStarted=true;
+            if (Proof==1 && FParse::Param(FCommandLine::Get(),TEXT("ReportProof")))
+            {
+                Later(.7f,[this](){ ReportProof(TEXT("open")); });
+                Later(1.6f,[this](){ ReportProof(TEXT("type")); ReportProof(TEXT("save")); });
+            }
             if (Proof==1) Later(2.f,[](){ FScreenshotRequest::RequestScreenshot(TEXT("CampTitle"),true,true); });
             Later(3.f,[this,Proof](){
                 NameField->SetText(FText::FromString(FString::Printf(TEXT("Camper%d"),Proof)));
@@ -199,6 +205,7 @@ void ACampHUD::BeginPlay()
 }
 void ACampHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+    StopNotes();
     HidePanel();
     Super::EndPlay(Reason);
 }
@@ -280,6 +287,7 @@ void ACampHUD::ShowPanel(bool bTitle)
             Text(TEXT("Space   Jump      E or click   Gather or pet"),10,Gold);
             if (Local && !Local->bInWood) Text(TEXT("Whisperwood   Follow the wagon road to Wren's sign"),10,Cream);
         }
+        Text(TEXT("F8   Screenshot and playtest note"),11,Cream,true);
         Button(TEXT("Resume"),FOnClicked::CreateUObject(this,&ACampHUD::Resume),true);
         if (Watching) Button(TEXT("Skip for me"),FOnClicked::CreateUObject(this,&ACampHUD::StoryControl,false));
         else if (State && State->Story.Day!=1 && State->Opening.Finished && Local && !Local->FitView && !Local->bInWood && !Local->Crossing() && GetNetMode()!=NM_Client)

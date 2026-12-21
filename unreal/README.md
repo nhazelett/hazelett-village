@@ -19,6 +19,14 @@ Enter an optional local name (up to 16 letters, numbers, hyphens or underscores)
 - Without the character pack, the game keeps the color-coded stand-ins, as it does with `-CampBlocks`. The public checkout contains no private models, clothing, textures or animations.
 - Campfire keeps its own world under Saved/Worlds/campfire. Never point it at a Godot world. Open-Logs.cmd creates a local archive for the latest numbered session. Each local player logs their role, active slots, frame rate and ping every ten seconds. Headless frame rates measure the test loop only. Inspect logs for personal information before sharing.
 
+## Playtest notes
+
+Press **F8** during play or from a menu. Check the captured frame, type a note and choose Blocker, Important, Normal or Polish. Enter starts a new line. **Ctrl+Enter** or **Save note** keeps the report. **Esc** or **F8** discards it. The other players can keep playing, including during combat. Your character lets go of held actions.
+
+**Open reports** in the panel and **Open-Reports.cmd** in the Windows build open the same folder across installations. Each report under %LOCALAPPDATA%\Hazelett Village\Reports has its own timestamp and priority. It contains the original screenshot.png, note.txt, info.json and up to 600 recent game journal entries in log.txt. The picture and metadata can include player names. Everything stays on this PC. The host receives a receipt when a player saves a note. Check the folder before sharing any files.
+
+With Pillow installed and a Development package selected, run `python -B Tools/test_reports.py 4` and repeat with 8. The test drives Slate on the host and a guest and keeps its reports in the isolated test world. Add --opening in the illustrated build to check movement during Homecoming and after a personal skip.
+
 ## Building practice
 
 Open `Try-Building.cmd` in a Development package. It keeps its own two-day save. Gather wood with E if the stockpile is empty. Use F at the pile, carry the bundle to the gold flag and press F again. Brace the frame, vote on the roof and sleep by the fire. The second day has four shed repairs and the cabin door.

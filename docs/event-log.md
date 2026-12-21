@@ -19,6 +19,7 @@ The host appends one UTF-8 JSON object followed by a newline to `user://worlds/h
 | `world_loaded` | The host accepts a supported saved world. | `source` is `world.json` or `world.json.bak`. `bytes` is the size of that file. |
 | `player_joined` | The host spawns a player, including its own character. | Current `name` and numbered `slot`. |
 | `player_left` | A character leaves or the host closes the world. | Current `name` and `slot`. Position is the host's last accepted pose. |
+| `playtest_report_saved` | An Unreal player saved an F8 note locally. One receipt on the host per completed save during play. | Standard player identity, look and area only. Screenshot, priority, folder, note and logs stay local. |
 | `world_saved` | The host successfully publishes a snapshot. | `bytes` is its size. `reason` is `created`, `migration`, `autosave`, `host_quit`, or `shutdown`. |
 | `object_added` | Host places an object. | `sector` number and resolved placement in `object`. |
 | `object_changed` | Host changes a placement. | Destination sector and complete resulting placement. |
