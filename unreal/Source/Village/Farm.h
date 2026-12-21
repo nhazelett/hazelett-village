@@ -5,7 +5,7 @@
 
 namespace Garden
 {
-    enum : uint8 { None, Place, Sow, Water, Pull, Raise, Dress, Hat, Carry, Move, Pack, Claim, Donate, Pick };
+    enum : uint8 { None, Place, Sow, Water, Pull, Raise, Dress, Hat, Carry, Move, Pack, Claim, Donate, Pick, ReadBoard };
     enum : uint8 { Normal, Fine, Prize };
     const TCHAR* Grade(int32 Quality);
 }

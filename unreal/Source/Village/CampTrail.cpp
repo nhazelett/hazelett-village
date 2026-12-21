@@ -16,7 +16,7 @@ bool ACamper::AtMarker() const
 void ACamper::Interact()
 {
     const auto* PC=Cast<APlayerController>(GetController());
-    if (!PC || PC->bShowMouseCursor || FitView || Crossing() || InOpening()) return;
+    if (!PC || PC->bShowMouseCursor || FitView || bJournal || Crossing() || InOpening()) return;
     if (bInWood && FindFriend()) { BladeInput(BladeRules::Help); return; }
     if (AtMarker() && !Blade.Down())
     {

@@ -88,7 +88,7 @@ Beds use a stable `bed_N` target. Details give the numeric `bed`, the `owner` se
 | `bed_placed`, `bed_moved`, `bed_packed` | Bed | New position or last position before pickup. |
 | `crop_planted`, `bed_watered`, `crop_grown` | Bed | `crop` stays `mystery` until the reveal. Planting and growth include the plant count in `amount`. Growth gives the best `quality` and heaviest weight in `grams`. |
 | `crop_harvested` | Bed | Crop, grade, weight, total `amount`, `harvester` seat and `delivery` flag. True means the whole harvest went to the owner's crate. |
-| `record_set` | Bed | The grower's new best in grams for that crop. `item` is `family` if this also topped the board or `personal` otherwise. |
+| `record_set` | Bed | The grower's new best in grams for that crop. `item` is `village` if this also topped the board or `personal` otherwise. |
 | `land_healed` | `garden` | Original planter and patch location, once when fully green. |
 | `scarecrow_built`, `scarecrow_dressed` | `scarecrow` or gift | Builder or donor. Each donor leaves one item. |
 | `hat_eaten`, `hat_made`, `hat_returned` | `straw_hat` | Buttons, replacement and the following morning. |

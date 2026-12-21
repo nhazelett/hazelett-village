@@ -253,9 +253,9 @@ void ACampMode::Tend(ACamper& Player,FGardenBed& Bed,uint8 Action,int32 Option)
             if (Bed.Grams>Best)
             {
                 const int32 Holder=F.Record(Bed.Crop);
-                const bool Family=!Holder || Bed.Grams>F.People[Holder-1].Best[Bed.Crop-1];
+                const bool VillageBest=!Holder || Bed.Grams>F.People[Holder-1].Best[Bed.Crop-1];
                 Best=Bed.Grams;
-                FarmEvent(TEXT("record_set"),OwnerSeat,Bed.At,&Bed,Family?TEXT("family"):TEXT("personal"));
+                FarmEvent(TEXT("record_set"),OwnerSeat,Bed.At,&Bed,VillageBest?TEXT("village"):TEXT("personal"));
             }
             Player.ClientNote(FString::Printf(TEXT("%s %s    %d g    /    %s%s"),Garden::Grade(Bed.Best),*Kind.Name,
                 Bed.Grams,*Person.Name,Crate?TEXT("    Delivery crate"):TEXT("    Bag")));
@@ -298,7 +298,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         const bool First=Step && Step->Key==TEXT("set_bed");
         if (Action==Garden::Move && (!Bed || Bed->Owner!=Seat)) return;
         if (Action==Garden::Place && (Id || (!First && (!Open || !P.FirstBed)) || F.LastId>=MAX_int32-1)) return;
-        // Keep a first bed available for returning and brand new family members.
+        // Keep a first bed available for returning and brand new campers.
         int32 Reserve=0;
         for (const auto& Grower:F.People) if (!Grower.FirstBed) ++Reserve;
         if (!First && !Bed && F.Beds.Num()+Reserve>=R.BedLimit)

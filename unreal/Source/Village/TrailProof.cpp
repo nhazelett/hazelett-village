@@ -152,6 +152,9 @@ void ACamper::TrailProof(float Dt)
                     UE_LOG(LogTemp,Display,TEXT("GARDEN_DRAW %d %d %d %d %d %d"),Slot,TrailCommand,Level,Prize,Fine,Total);
                 }
             }
+            if (Op==TEXT("board"))
+                UE_LOG(LogTemp,Display,TEXT("BOARD_SAMPLE %d %d %d %d"),Slot,TrailCommand,
+                    int(bJournal),int(bJournal && TradePage==GardenPage));
             if (Op==TEXT("farm"))
             {
                 const auto& S=State->Story;

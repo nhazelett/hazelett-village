@@ -10,6 +10,7 @@ from test_story import agree, until, work
 from test_thorns import Battle
 from test_welcome import WORLD, go, snap
 from test_hunt import face
+from test_lots import PLAN
 
 DATA=json.loads((WORLD/'farm.json').read_bytes())
 PAGE=json.loads((WORLD/'story/day-05.json').read_bytes())
@@ -17,7 +18,36 @@ CROW,TABLE,BLANKET=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','stump'
 Bed=namedtuple('Bed','id owner side crop plants wet grade amount grams x y')
 Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id option side plots')
 SPOTS=[(1960,y,0) for y in (-242,-88,98,252)]+[(1675,y,0) for y in (-357,-172,191,366)]
-PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK=range(1,14)
+PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK,READ=range(1,15)
+
+
+def board(g,seat,visible):
+    n=g.send(seat,'board')
+    g.wait(seat)
+    key=f'BOARD_SAMPLE {seat} {n} '
+    line=g.children[seat][1].read_text(errors='replace').rsplit(key,1)[-1].splitlines()[0]
+    assert line==('1 1' if visible else '0 0'),(key,line)
+
+
+def read_board(g):
+    # Reading at the noticeboard and through the journal are local views
+    # of the same save. Reading must never donate a vegetable or take a turn.
+    before=sync(g)
+    target=PLAN['board']['at_cm'][:2]
+    seat=min(2,g.count)
+    yaw=aim(g,seat,target,184)
+    g.do(seat,f'look -10 {yaw+180}')
+    assert farm(g,seat).action!=READ
+    g.do(seat,f'look -10 {yaw}')
+    assert farm(g,seat).action==READ
+    if seat==1: snap(g,yaw,-9)
+    step(g,seat,'use')
+    board(g,seat,True)
+    if seat!=1: board(g,1,False)
+    step(g,seat,'journal')
+    board(g,seat,False)
+    assert before.checksum==sync(g).checksum
+    print('PASS',g.count,'camp board after reload, turn away disables E, reading is local and preserves crops',flush=True)
 
 
 def farm(g,seat=1):
@@ -211,6 +241,7 @@ def harvest(g):
         found=produce(record,seat)
         assert len(found)==1 and found[0]['count']==b.amount and found[0]['item']==DATA['crops'][b.crop-1]['name']
     assert len(g.actors('crop_harvested'))==len(g.actors('record_set'))==g.count
+    assert all(e['details']['item']=='village' for e in g.actors('record_set'))
     assert not any(v['item'] in NAMES for v in record['hunt']['stock']['goods'])
     print('PASS',g.count,'records and personal harvests. Offline helpers and crate checked when playing together.',flush=True)
     for seat in sorted(g.children):
@@ -226,8 +257,11 @@ def harvest(g):
     snap(g,face(g,1,TABLE),-9)
     g.do(1,'journal')
     g.do(1,'select')
+    board(g,1,True)
     g.shot(1)
     g.do(1,'journal')
+    board(g,1,False)
+    read_board(g)
     readings=ranks(g)
     assert all(p==readings[1] for p in readings.values())
     assert all(p['farming']['xp']>0 or p['farming']['level']>1 for p in readings[1].values())

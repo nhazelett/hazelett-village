@@ -176,7 +176,7 @@ def check_forge(folder,day):
     require(steps['tool_heads']['scope']=='each' and steps['tool_heads']['amount']==len(heads)==2 and
             [h['id'] for h in heads]==['iron_axe','iron_pick'], 'one of each head')
     require(0<rules['regrow_seconds']<=86400 and len(nodes)*rules['ore']>=max(
-        steps['outcrop_ore']['amount'],8*sum(h['iron'] for h in heads)), 'family ore supply')
+        steps['outcrop_ore']['amount'],8*sum(h['iron'] for h in heads)), 'shared ore supply')
     for h,kind in zip(heads,('pine','boulder')):
         require(0<h['hammer_ms']<=6000 and h['iron']>0 and h['opens'] and
                 all(sites[k]==kind and k not in nodes for k in h['opens']), h['id'])
@@ -287,7 +287,24 @@ def check_farm(folder, day):
     print('PASS garden ownership, eight mysteries, starter packets, Building gates, growth, grades and XP')
 
 
+def check_player_language(world):
+    # Older event keys such as family_best are part of the v1 save/log contract.
+    # Look for terms that address the players as relatives, including board titles.
+    related = re.compile(r"(?i)\b(?:(?:the|your|our|one|whole|each|this) +famil(?:y|ies)|famil(?:y|ies) +(?:board|on the way|members?|records?|stockpile|reward|home))\b")
+    for sample in ["Your family has the post", "FAMILY BOARD", "Continue with the family"]:
+        require(related.search(sample), 'missed player relationship')
+    require(not related.search('family_best') and not related.search("Hazel's family"), 'unrelated copy')
+    for path in world.rglob('*.json'):
+        data = json.loads(path.read_bytes())
+        require(not related.search(json.dumps(data,ensure_ascii=False)), f'{path.name} presumes related players')
+    for path in (world.parent/'Source/Village').glob('*.cpp'):
+        for literal in re.findall(r'TEXT\("([^"\n]*)"\)',path.read_text(encoding='utf-8')):
+            require(not related.search(literal), f'{path.name} presumes related players')
+    print('PASS shared records, prompts and story text leave player relationships open')
+
+
 def check(folder=STORY):
+    check_player_language(folder.parent)
     files = sorted(folder.glob('day-*.json'))
     require(files, 'no day files')
     plan = json.loads((folder.parent/'village.json').read_bytes())
