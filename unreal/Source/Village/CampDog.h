@@ -18,6 +18,7 @@ struct FCampDog
     UPROPERTY() double Approach=0;
     UPROPERTY() uint8 Petter=0;
 
+    bool WithButtons=false;
     double Phase(double Now) const;
     double Greeting(double Now) const;
     CampDog::Frame At(double Now) const;

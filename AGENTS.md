@@ -1,6 +1,6 @@
 # Agent guide: Hazelett Village
 
-Family co-op survival and village-building game for up to 8 players. Not for sale.
+Co-op survival and village-building game for up to 8 players. Not for sale.
 
 ## Unreal migration · December 17, 2026
 
@@ -28,6 +28,7 @@ Keep Godot 4.6.1, its tests, original assets and existing saves intact while the
 5. No assets ripped from other games. CC0 packs are fine; everything must allow commercial use. Log third-party sources in `art/CREDITS.md`. Placeholder block art until the art track delivers.
 6. Godot version is pinned (see `docs/milestones/M1.md`). Don't upgrade without Fable.
 7. Tests run headless in CI on every PR. Don't skip or disable tests to get green.
+8. Nick, Dec 20, 2026. Anyone can play together. Gameplay, prompts and dialogue must leave the players' relationships up to them. Use the village, campers, players or a person's name. A shared record belongs to the village. Named story characters can still have relatives.
 
 ## LOCKED: one body per sex (Nick, 2026-12-14)
 - Every character, player or NPC, uses ONE standard male body or ONE standard female body. **Height is the only size control.**

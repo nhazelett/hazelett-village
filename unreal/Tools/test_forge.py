@@ -29,6 +29,15 @@ def forge(g, seat=1):
     raise AssertionError(token)
 
 
+def check_pet_view(g,seat,petter,active):
+    n=g.send(seat,'closeview')
+    g.wait(seat)
+    token=f'CLOSE_SAMPLE {seat} {n} '
+    line=g.children[seat][1].read_text(errors='replace').rsplit(token,1)[-1].splitlines()[0]
+    who,camera,hidden=map(int,line.split())
+    assert who==petter and camera==int(active) and bool(hidden)==active,(seat,petter,active,line)
+
+
 def press(g, seats, down=True):
     for seat in seats:
         g.send(seat,'key F '+('down' if down else 'up'))
@@ -50,6 +59,11 @@ def check(count,render):
         go(g,1,(DOOR[0]-101,DOOR[1]-76),134)
         g.do(1,'pet')
         assert forge(g)[1]
+        if render:
+            time.sleep(.32)
+            for seat in range(1,render+1):
+                check_pet_view(g,seat,1,seat==1)
+            g.shot(1)
         work(g)
         until(g,focus='repair_1')
         # A forged request cannot start a tool early. Ordinary rocks pay for the ruin.
@@ -64,7 +78,9 @@ def check(count,render):
             go(g,guest,key,216)
             harvest(g,guest,key,'tree_felled')
         assert until(g,focus='repair_1').wood>=20
-        print(f'PASS {count} peers, Soot accepts a nearby pet, family gathered the repair bill')
+        if render:
+            check_pet_view(g,1,1,False)
+        print(f'PASS {count} peers, Soot accepts a nearby pet, campers gathered the repair bill')
         for i in range(4):
             carrier=guest if i%2 else 1
             go(g,carrier,'pile',245)

@@ -3,6 +3,7 @@
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 
 namespace
@@ -125,7 +126,7 @@ void FVillageScene::Show(ACampState& State)
                 CartPose.SetTranslation(Plan.Wagon);
             }
             if (Model(TEXT("OpenWagon"))) Cart=Piece(State,TEXT("OpenWagon"),CartPose);
-            if (Cart.IsValid()) Parts.Add(Cart);
+            if (Cart.IsValid()) Parts.Add(Cart.Get());
             if (Ox.Body)
             {
                 OxPose.SetScale3D(FVector(1.91/1.63));
@@ -137,14 +138,56 @@ void FVillageScene::Show(ACampState& State)
             Block(Plan.Bench+FVector(0,0,44),{184,56,12},TEXT("875030"));
             for (int32 Side:{-1,1})
                 Block(Plan.Bench+FVector(71*Side,0,21),{14,49,42},TEXT("593422"));
-            if (Story.Done(TEXT("flag_d")))
+            if (Story.Done(TEXT("flag_d")) || Story.Day>2)
             {
+                // The Mayor's letter and the garden records use the same board.
                 const auto Board=Plan.Board;
-                for (int32 Side:{-1,1}) Block(Board+FVector(0,Side*43,60),{9,10,120},TEXT("573421"));
-                Block(Board+FVector(0,0,166),{33,124,9},TEXT("34514f"));
-                Block(Board+FVector(0,0,122),{9,110,78},TEXT("78422a"));
-                Block(Board+FVector(6,0,122),{5,50,59},TEXT("542f22"));
-                Block(Board+FVector(9,0,122),{3,43,51},TEXT("ffcc84"));
+                const auto Facing=(Plan.Pile-Board).Rotation().Yaw;
+                const FTransform Pose(FRotator(0,Facing-90.,0),Board,FVector(1.13));
+                if (Night || Story.Phase==FFamilyStory::Dusk)
+                {
+                    auto* Light=NewObject<UPointLightComponent>(&State);
+                    Light->SetWorldLocation(Pose.TransformPosition({0,58,129}));
+                    Light->SetCastShadows(false);
+                    Light->SetAttenuationRadius(178);
+                    Light->SetLightColor(FLinearColor(1.f,.61f,.31f));
+                    Light->SetIntensity(435);
+                    Light->RegisterComponent();
+                    Parts.Add(Light);
+                }
+                if (Model(TEXT("PostedNotes")))
+                {
+                    Parts.Add(Piece(State,TEXT("PostedNotes"),Pose));
+                }
+                else
+                {
+                    for (int32 Side:{-1,1})
+                    {
+                        Block(Board+FVector(-4,Side*64,88),{14,13,176},TEXT("663722"));
+                        Block(Board+FVector(-4,Side*64,19),{17,16,38},TEXT("432c23"));
+                        Block(Board+FVector(0,Side*69,121),{16,10,100},TEXT("b57036"));
+                        Block(Board+FVector(12*Side,0,179),{32,167,7},TEXT("28534e"),FRotator(-24*Side,0,0));
+                    }
+                    for (int I=0;I<5;++I)
+                        Block(Board+FVector(1,0,86+I*17),{8,133,16},I%2?TEXT("8c502b"):TEXT("995a30"));
+                    Block(Board+FVector(1,0,75),{24,154,9},TEXT("c68243"));
+                    Block(Board+FVector(2,0,167),{19,156,12},TEXT("cd8b4b"));
+                    Block(Board+FVector(0,0,186),{10,172,7},TEXT("b87940"));
+                    auto Notice=[&](int Y,int Z,int Width,int Height,int Tilt,const TCHAR* Paper,const TCHAR* Pin)
+                    {
+                        const FRotator R(0,0,Tilt);
+                        const auto C=Board+FVector(6,Y,Z);
+                        Block(C,{1.,double(Width),double(Height)},Paper,R);
+                        for (int I=0;I<3;++I)
+                            Block(C+R.RotateVector({.7,0.,Height*(.13-I*.17)}),
+                                {.6,Width*(.56+.1*(I%2)),1.3},TEXT("986742"),R);
+                        Parts.Add(Shape(State,TEXT("Sphere"),C+R.RotateVector({1.8,0.,Height*.36}),
+                            {.05,.05,.05},Pin));
+                    };
+                    Notice(-31,123,50,59,4,TEXT("ffe4ac"),TEXT("a02c20"));
+                    Notice(29,138,49,35,-6,TEXT("fff1ce"),TEXT("22766b"));
+                    Notice(24,99,38,27,5,TEXT("d2d794"),TEXT("ab3622"));
+                }
             }
         }
         if (Dyes)

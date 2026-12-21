@@ -23,6 +23,7 @@ void FStoryScene::Refresh(ACampState& State)
         Hunting.Edge(State);
         OpeningDays.Show(State);
         if (Story.HasForge()) Smithy.Show(State);
+        if (Story.HasFarm()) Garden.Show(State);
         return;
     }
     FString Name=FString::FromInt(Day->Number)+Story.PhaseName()+(Mark?Mark->Key:TEXT(""));
@@ -104,6 +105,13 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const auto* Goal=Step ? &Step->Place : Rest ? &Page->Bed : nullptr;
     FStoryPlace Pile;
     int32 Load=Story.Sites.Load(Camper.Slot);
+    if (Step && Step->Day==5 && Story.HasFarm())
+    {
+        Pile=Step->Place;
+        Pile.Point=Garden::Target(Story,Camper.Slot,*Step);
+        if (Step->Target==TEXT("field") && Step->Key!=TEXT("set_bed")) Pile.Radius=FFarmRules::Get().Reach;
+        Goal=&Pile;
+    }
     if (Step && Step->Haul() && !Load)
     {
         Pile.Point=FVillagePlan::Get().Pile;
@@ -187,7 +195,13 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         if (Waiting)
         {
             int32 Left=Mark->Remaining(Story.Present);
-            Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue with the family");
+            Hint=Left?FString::Printf(TEXT("Yours is done.   %d still working"),Left):TEXT("F   Continue");
+        }
+        else if (Step->Day==5 && Story.HasFarm())
+        {
+            const auto Use=Camper.GardenUse(Story,true);
+            Hint=Use.Hint;
+            if (Use.Action==Garden::Pull && Step->Key==TEXT("show_harvest")) Info=TEXT("Bring the big one too.");
         }
         else if (Step->Key==TEXT("spin_post"))
         {
@@ -240,7 +254,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                 Hint=Near?(Pair?TEXT("F    Lower your end"):TEXT("1    Fire end      2    Road end")):
                     (Town.Front==Camper.Slot?TEXT("Fire end     /     F   Let go"):TEXT("Road end    /    F   Let go"));
             }
-            else Hint=Pair?TEXT("Your family has the post"):Town.Front || Town.Back?
+            else Hint=Pair?TEXT("Both ends are taken"):Town.Front || Town.Back?
                 TEXT("F    Lend a hand at the other end"):TEXT("F    Lift one end");
         }
         else if (!Step->Options.IsEmpty())
@@ -262,7 +276,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                     Hint=TEXT("F    Deliver");
                 }
                 else if (Mark->Score(1)+Story.Sites.InTransit(Story.Present)>=Mark->Need)
-                    Hint=TEXT("Family on the way");
+                    Hint=TEXT("Supplies on the way");
                 else if (Stock+Story.Sites.InTransit(~Story.Present)<(Plot.Repair?Plot.Bundle:1))
                 {
                     Info=TEXT("Gather ")+Step->Material+TEXT(" for ")+Plot.Name;
@@ -306,7 +320,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     else if (Story.Finished)
     {
         Title=TEXT("Good morning");
-        Info=Page->Practice?TEXT("Practice complete"):TEXT("The family is free to explore");
+        Info=Page->Practice?TEXT("Practice complete"):TEXT("You're free to explore");
         Ratio=1;
     }
     else if (Story.Phase==FFamilyStory::Sleep)

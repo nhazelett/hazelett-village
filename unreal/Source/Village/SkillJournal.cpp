@@ -104,7 +104,7 @@ void ACampHUD::DrawSkills(const ACamper& Camper)
     Box(26,501,850,1,Gold*.45f);
     const auto* Camp=GetWorld()->GetGameState<ACampState>();
     Label(Camp && Camp->Story.HasHunt()?TEXT("K   Bestiary and hunting bag"):TEXT("K   Browse unlocks"),28,515,1.07f,Ivory);
-    Label(TEXT("B   Preview a fence"),303,515,1.07f,Ivory);
+    Label(Camp && Camp->Story.HasFarm()?TEXT("T   Garden board"):TEXT("B   Preview a fence"),303,515,1.07f,Ivory);
     if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->Story.HasForge())
     {
         const auto& Bag=State->Story.Forge.Bag(Camper.Slot);

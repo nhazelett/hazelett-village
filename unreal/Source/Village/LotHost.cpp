@@ -110,7 +110,7 @@ void ACampMode::Haul(ACamper& Player,const FStoryMark& Mark,const FStoryTask& St
     const int32 Count=Held ? Held : FMath::Min3(Stock,Plot.Bundle,Left-Sites.InTransit());
     if (Count<=0 || (Plot.Repair && Count<Plot.Bundle))
     {
-        Player.ClientNote(Sites.InTransit()==Left?TEXT("Your family is carrying the rest."):
+        Player.ClientNote(Sites.InTransit()==Left?TEXT("The rest is already on its way."):
             TEXT("Gather some ")+Step.Material+TEXT(" first."));
         return;
     }

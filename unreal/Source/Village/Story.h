@@ -5,6 +5,7 @@
 #include "Homesteads.h"
 #include "Forge.h"
 #include "Hunt.h"
+#include "Farm.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
@@ -86,6 +87,8 @@ struct FFamilyStory
     UPROPERTY() FHomesteads Town;
     UPROPERTY() FForgeState Forge;
     UPROPERTY() FHunt Hunt;
+    UPROPERTY() FFamilyFarm Farm;
+    bool HasFarm() const { return Day>=5 && Farm.Started() && HasHunt(); }
     bool HasHunt() const { return Day>=4 && Hunt.Players.Num()==8 && Campaign(); }
     bool TrailOpen(int32 Seat) const
     {
@@ -116,6 +119,7 @@ struct FStoryScene
     FVillageScene OpeningDays;
     FForgeScene Smithy;
     FHuntScene Hunting;
+    FGardenScene Garden;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

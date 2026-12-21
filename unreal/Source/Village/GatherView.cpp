@@ -19,6 +19,8 @@ struct FTimber
     FPart* Cap=nullptr;
     FPart* End=nullptr;
     FPart* Litter=nullptr;
+    FPart* Mined=nullptr;
+    bool bOutcrop=false;
     FTransform Rest=FTransform::Identity;
     FVector Away=FVector::ForwardVector;
     float Age=10;
@@ -29,7 +31,7 @@ struct FTimber
     {
         if (bObstructing==Blocked) return;
         bObstructing=Blocked;
-        for (auto* Part:{Body,Roots,Cap})
+        for (auto* Part:{Body,Roots,Cap,Mined})
             if (Part) Part->SetHiddenInGame(Blocked,true);
     }
 };
@@ -95,6 +97,7 @@ void SetupSite(ACampState& State,const FGatherSite& S,int32 I,FTimber& Art)
     }
     if (S.Rock())
     {
+        Art.bOutcrop=FForgeRules::Get().Outcrop.Contains(S.Id) && Model(TEXT("IronVein"));
         const TCHAR* Stone=StoneType(I);
         Art.Body=Model(Stone)?Piece(State,Stone,FTransform(R,At-FVector(0,0,8*K),FVector(K))):
             Shape(State,TEXT("Sphere"),At+FVector(0,0,38*K),FVector(1.74,1.62,1.48)*K,TEXT("787973"),R);
@@ -150,6 +153,7 @@ struct FClearingView
             if (S.Damage==0) Art.bFalling=false;
             Art.Body->SetVisibility(Live || Art.bFalling,true);
             if (Art.Litter) Art.Litter->SetVisibility(S.Damage!=0);
+            if (Art.Mined) Art.Mined->SetVisibility(!Live);
             if (S.Tree() && Art.Roots)
             {
                 Art.Cap->SetVisibility(!Live);
@@ -245,6 +249,25 @@ struct FClearingView
             auto& A=Sites[I];
             if (!A.Body) continue;
             const auto& S=State.Field.Sites[I];
+            // The forge can arrive after the clearing or after replication of
+            // the rocks. Reuse the striking surface, chips and camera handling.
+            if (A.bOutcrop && State.Story.HasForge())
+            {
+                A.bOutcrop=false;
+                if (Dress(*A.Body,TEXT("IronVein")))
+                {
+                    A.Rest.SetTranslation(S.Point);
+                    A.Body->SetWorldTransform(A.Rest);
+                    if (Model(TEXT("HewnStone")))
+                    {
+                        A.Mined=Piece(State,TEXT("HewnStone"),A.Rest);
+                        A.Mined->SetVisibility(S.Damage<0);
+                        A.Mined->SetHiddenInGame(A.bObstructing);
+                    }
+                    if (auto* Patina=Cast<UMaterialInstanceDynamic>(A.Body->GetMaterial(0)))
+                        Patina->SetScalarParameterValue(TEXT("Damage"),FMath::Clamp(.333f*S.Damage,0.f,1.f));
+                }
+            }
             bool Cover=false;
             if (Length>1600 && !A.bFalling && (S.Tree() || S.Rock() || S.Kind==TEXT("crate")))
             {

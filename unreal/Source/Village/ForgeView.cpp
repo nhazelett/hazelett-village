@@ -67,9 +67,13 @@ void FForgeScene::Show(ACampState& State)
             Sparks.Add(Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,{.04,.04,.095},TEXT("ffcf60"),FRotator::ZeroRotator,false)));
         }
         Stone=Mobile(Block(0,0,0,{57,61,40},TEXT("777986")));
-        Cat=Mobile(Piece(State,TEXT("Soot"),FTransform::Identity,TEXT("Sphere"),TEXT("cf6e32")));
-        Head=Mobile(Piece(State,TEXT("SootHead"),FTransform::Identity,TEXT("Sphere"),TEXT("ef9f4a")));
-        Tail=Mobile(Piece(State,TEXT("SootTail"),FTransform::Identity,TEXT("Sphere"),TEXT("cf6e32")));
+        PaintedOre=Model(TEXT("IronVein"))!=nullptr;
+        if (!Soot.Make(State,TEXT("SootTabby"),Story.Soot(),Plot.Facing))
+        {
+            Cat=Mobile(Piece(State,TEXT("Soot"),FTransform::Identity,TEXT("Sphere"),TEXT("cf6e32")));
+            Head=Mobile(Piece(State,TEXT("SootHead"),FTransform::Identity,TEXT("Sphere"),TEXT("ef9f4a")));
+            Tail=Mobile(Piece(State,TEXT("SootTail"),FTransform::Identity,TEXT("Sphere"),TEXT("cf6e32")));
+        }
         Tobin.Make(State,TEXT("VillageTobin"),Rules.Stage,Rules.Facing,TEXT("VillageBass"));
         if (Tobin.Body)
         {
@@ -87,26 +91,38 @@ void FForgeScene::Show(ACampState& State)
     Stone->SetWorldLocation(StoneAt+FVector(0,0,20));
     const auto Purr=Forge.Purr>=0?FMath::Clamp(1.-(T-Forge.Purr)/2.,0.,1.):0.;
     const auto Pose=FTransform(FRotator(0,Plot.Facing-90,0),StoneAt+FVector(0,0,40));
-    Cat->SetWorldTransform(Pose);
-    Head->SetWorldTransform(FTransform(FRotator(0,17*FMath::Sin(T*.93),-23*Purr+4*FMath::Cos(T*1.7)),{0,7,31.2})*Pose);
-    Tail->SetWorldTransform(FTransform(FRotator(0,(9+22*Purr)*FMath::Sin(3*T),0),{0,-12,6.86})*Pose);
-    for (const auto& Id:Rules.Outcrop)
+    if (Soot.Body)
     {
-        const int32 I=State.Field.Find(Id);
-        if (I<0) continue;
-        const auto& Site=State.Field.Sites[I];
-        auto& Parts=Veins.FindOrAdd(Id);
-        if (Parts.IsEmpty())
+        Soot.Body->SetWorldTransform(Pose);
+        // Both takes keep the seated cat on the next stone.
+        Soot.Take.Apply(*Soot.Body,Purr>0.?4.+2.*(1.-Purr):FMath::Fmod(T,4.));
+    }
+    else
+    {
+        Cat->SetWorldTransform(Pose);
+        Head->SetWorldTransform(FTransform(FRotator(0,17*FMath::Sin(T*.93),-23*Purr+4*FMath::Cos(T*1.7)),{0,7,31.2})*Pose);
+        Tail->SetWorldTransform(FTransform(FRotator(0,(9+22*Purr)*FMath::Sin(3*T),0),{0,-12,6.86})*Pose);
+    }
+    if (!PaintedOre)
+    {
+        for (const auto& Id:Rules.Outcrop)
         {
-            const double K=Site.DisplayScale();
-            for (int32 J=-1;J<=1;++J)
+            const int32 I=State.Field.Find(Id);
+            if (I<0) continue;
+            const auto& Site=State.Field.Sites[I];
+            auto& Parts=Veins.FindOrAdd(Id);
+            if (Parts.IsEmpty())
             {
-                const auto R=FRotator(17+10*J,35*I+29*J,-10+23*J);
-                Parts.Add(Shape(State,TEXT("Cube"),Site.Point+FVector(J*27,20*J,74)*K,
-                    FVector(.16,.24,.87-.13*FMath::Abs(J))*K,J?TEXT("c26436"):TEXT("fbb368"),R));
+                const double K=Site.DisplayScale();
+                for (int32 J=-1;J<=1;++J)
+                {
+                    const auto R=FRotator(17+10*J,35*I+29*J,-10+23*J);
+                    Parts.Add(Shape(State,TEXT("Cube"),Site.Point+FVector(J*27,20*J,74)*K,
+                        FVector(.16,.24,.87-.13*FMath::Abs(J))*K,J?TEXT("c26436"):TEXT("fbb368"),R));
+                }
             }
+            for (auto* Part:Parts) Part->SetVisibility(Site.Damage>=0);
         }
-        for (auto* Part:Parts) Part->SetVisibility(Site.Damage>=0);
     }
     const auto* Pump=Story.Find(TEXT("bellows"));
     const double Hot=Pump?double(Pump->Score(1))/Pump->Need:0.;

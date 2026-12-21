@@ -108,13 +108,14 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         Path=Wardrobe;
     }
     if (!FPackageName::DoesPackageExist(Path)) return false;
-    const FString Track=Name==TEXT("VillageWren")?TEXT("VillageWalk0"):
+    const FString Track=(Name==TEXT("VillageWren") || Name==TEXT("VillageHazel"))?TEXT("VillageWalk0"):
         Name.StartsWith(TEXT("Village"))?TEXT("VillageWalk1"):
         Name==TEXT("Barnaby")?Model:Name;
     if (!Take.Read(Track)) return false;
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
-    const bool Painted=Name==TEXT("Baxter") || Name==TEXT("Ox") || Name==TEXT("Wagon") || Model==TEXT("Barnaby");
-    auto* Mat=Painted ? CampScenery::Shader(Name==TEXT("Baxter")?TEXT("M_Friend"):
+    const bool Pet=Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby");
+    const bool Painted=Pet || Name==TEXT("Ox") || Name==TEXT("Wagon") || Model==TEXT("Barnaby");
+    auto* Mat=Painted ? CampScenery::Shader(Pet?TEXT("M_Friend"):
         Name==TEXT("Barnaby")?TEXT("M_Welcome"):TEXT("M_Pelt")) :
         LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
     if (Model==TEXT("Barnaby"))

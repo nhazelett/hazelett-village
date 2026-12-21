@@ -151,14 +151,14 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
             for (int J=0;J<FMath::Min(10,List.Num()-Start);++J)
             {
                 const auto& Item=List[List.Num()-1-Start-J];
-                FString Line=(Item.Fine?TEXT("Fine "):TEXT(""))+Item.Item+FString::Printf(TEXT("    x%d"),Item.Count);
+                FString Line=(Item.Origin==TEXT("Prize")?TEXT("Prize "):Item.Fine?TEXT("Fine "):TEXT(""))+Item.Item+FString::Printf(TEXT("    x%d"),Item.Count);
                 if (Item.Mark)
                 {
                     const int32 Count=1+(Item.Mark-1)%4;
                     Line+=FString::Printf(TEXT("  /  %s   %s   %d %s spot%s"),*Item.Maker,*Item.Origin,
                         Count,Item.Mark<=4?TEXT("light"):TEXT("dark"),Count==1?TEXT(""):TEXT("s"));
                 }
-                Text(Line,Left,229+J*26,409,Item.Fine?Gold:Cream);
+                Text(Line,Left,229+J*26,409,(Item.Fine || Item.Origin==TEXT("Prize"))?Gold:Cream);
             }
         }
     }

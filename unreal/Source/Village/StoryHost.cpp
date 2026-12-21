@@ -53,7 +53,8 @@ void ACampMode::StorySeats()
     // A brand new guest still needs their own weapons and rune.
     if (Story.Day>=4 && Story.Campaign())
         for (auto& Step:Story.Steps)
-            if (Step.Closed && Step.Counts.Num()>1 && FStoryBook::Get().Task(Step.Key)->Day==4)
+            if (Step.Closed && Step.Counts.Num()>1 && (FStoryBook::Get().Task(Step.Key)->Day==4 ||
+                FStoryBook::Get().Task(Step.Key)->Day==5))
                 Step.Roster|=Story.Present;
     if (Story.Present && (Before & ~Story.Present) && !IsEngineExitRequested())
     {
@@ -115,6 +116,7 @@ void ACampMode::ChangePhase(uint8 Phase)
     Story.Phase=Phase;
     StoryTime=0;
     if (Phase==FFamilyStory::Dusk && Story.Day==1) StoryMovie(false);
+    if (Phase==FFamilyStory::Night && Story.Day==5) Story.Farm.Goodnight=Story.Hunt.Now;
     if (Phase==FFamilyStory::Dusk && Story.Day==4) Story.Hunt.OutTheDoor=Story.Hunt.Now;
     if (Phase==FFamilyStory::Morning && Story.Day==2 && !Story.Finished) StoryMovie(true);
     StoryEvent(TEXT("story_phase"),0,Story.PhaseName());
@@ -147,6 +149,16 @@ void ACampMode::StoryAdvance(int32 Seat)
     Story.Hands=0;
     StudyTime.Reset();
     StoryWork=0;
+    if (Step.Key==TEXT("dress_crow"))
+    {
+        Story.Farm.Nibble=Story.Hunt.Now;
+        FarmEvent(TEXT("hat_eaten"),0,Step.Place.Point,nullptr,TEXT("straw_hat"));
+    }
+    if (Step.Key==TEXT("mend_hat"))
+    {
+        Story.Farm.Reveal=Story.Hunt.Now;
+        FarmGrowth();
+    }
     if (Step.Stage>=0) RaiseLot(Step.Place.Lot,Step.Stage,Seat);
     if (Step.LastStep) StoryEvent(TEXT("mission_done"),Seat,Step.Mission,&Step);
     if (N+1==Page->Steps.Num())
@@ -196,6 +208,7 @@ void ACamper::StoryInput(int32 Choice,bool Press)
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State || !State->Story.Day || (Press && (FitView || bJournal || bFence || Crossing() || InOpening()))) return;
     const auto* Mark=State->Story.Focus(Slot);
+    if (Press && !Choice && GardenPress(true)) return;
     const auto* Forge=FStoryBook::Get().Task(TEXT("tool_heads"));
     const auto& S=State->Story;
     // New arrivals can still use the forge after the family has moved on.
@@ -276,6 +289,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const FString& Kind=Step->Kind;
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
+    if (Step->Day==5) return; // Only verified actions in FarmInput can finish these.
     if (Key==TEXT("spin_post") || Key==TEXT("leave_glade")) return;
     if (Key==TEXT("band_post")) { TakePost(Player,*Step,Choice); return; }
     if (Step->Options.IsEmpty() ? Choice!=0 : !Step->Options.IsValidIndex(Choice-1)) return;
@@ -319,6 +333,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     StoryTime+=Dt;
     if (Story.Campaign()) VillageTick(Dt);
     if (Story.Campaign() && Story.Day>=4) HuntTick(State,Dt);
+    if (Story.Campaign() && Story.Day>=5) FarmTick(State);
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);
@@ -335,6 +350,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     if (Story.Phase==S::Sleep && StoryTime>=Page->Fade)
     {
         LotsForDay(false);
+        if (Story.HasFarm()) FarmMorning();
         Story.Beds=0;
         const auto* Next=FStoryBook::Get().Days.Find(Story.Day+1);
         if (Next && Next->Practice==Page->Practice) ++Story.Day;

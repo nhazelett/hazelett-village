@@ -1,0 +1,343 @@
+"""Day five through the packaged game's real inputs and loopback clients."""
+import argparse
+from collections import namedtuple
+import json
+import math
+import time
+
+from test_skills import ranks, saved
+from test_story import agree, until, work
+from test_thorns import Battle
+from test_welcome import WORLD, go, snap
+from test_hunt import face
+from test_lots import PLAN
+
+DATA=json.loads((WORLD/'farm.json').read_bytes())
+PAGE=json.loads((WORLD/'story/day-05.json').read_bytes())
+CROW,TABLE,BLANKET=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','stump','blanket'))
+Bed=namedtuple('Bed','id owner side crop plants wet grade amount grams x y')
+Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id option side plots')
+SPOTS=[(1960,y,0) for y in (-242,-88,98,252)]+[(1675,y,0) for y in (-357,-172,191,366)]
+PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK,READ=range(1,15)
+
+
+def board(g,seat,visible):
+    n=g.send(seat,'board')
+    g.wait(seat)
+    key=f'BOARD_SAMPLE {seat} {n} '
+    line=g.children[seat][1].read_text(errors='replace').rsplit(key,1)[-1].splitlines()[0]
+    assert line==('1 1' if visible else '0 0'),(key,line)
+
+
+def read_board(g):
+    # Reading at the noticeboard and through the journal are local views
+    # of the same save. Reading must never donate a vegetable or take a turn.
+    before=sync(g)
+    target=PLAN['board']['at_cm'][:2]
+    seat=min(2,g.count)
+    yaw=aim(g,seat,target,184)
+    g.do(seat,f'look -10 {yaw+180}')
+    assert farm(g,seat).action!=READ
+    g.do(seat,f'look -10 {yaw}')
+    assert farm(g,seat).action==READ
+    if seat==1 and g.render:
+        snap(g,yaw+28,-9)
+        g.do(seat,f'look -10 {yaw}')
+    step(g,seat,'use')
+    board(g,seat,True)
+    if seat!=1: board(g,1,False)
+    step(g,seat,'journal')
+    board(g,seat,False)
+    assert before.checksum==sync(g).checksum
+    print('PASS',g.count,'camp board after reload, turn away disables E, reading is local and preserves crops',flush=True)
+
+
+def farm(g,seat=1):
+    n=g.send(seat,'farm')
+    g.wait(seat)
+    key=f'FARM_SAMPLE {seat} {n} '
+    for row in reversed(g.children[seat][1].read_text(errors='replace').splitlines()):
+        if key in row:
+            args=row.split(key)[1].split()
+            beds=[Bed(*map(int,b.split(','))) for b in args[10:]]
+            return Farm(*map(int,args[:10]),{b.id:b for b in beds})
+    raise AssertionError(key)
+
+
+def sync(g,check=lambda v:True,timeout=10):
+    deadline=time.monotonic()+timeout
+    while True:
+        seen=[farm(g,i) for i in g.children]
+        if all(check(v) and v.checksum==seen[0].checksum for v in seen):
+            return seen[0]
+        assert time.monotonic()<deadline,[(i,a) for i,a in zip(g.children,seen)]
+        time.sleep(.1)
+
+
+def request(g,seat,action,bed=0,option=0):
+    g.do(seat,f'requestbed {action} {bed} {option}')
+    time.sleep(.21)
+
+
+def roll(g):
+    seat=1
+    n=g.send(seat,'plantings')
+    g.wait(seat)
+    key=f'GARDEN_DRAW {seat} {n} '
+    a,b=[tuple(map(int,row.split(key)[1].split())) for row in g.children[seat][1].read_text(errors='replace').splitlines() if key in row]
+    assert (a[0],b[0])==(1,30) and 0<a[1]<b[1] and 0<a[2]<b[2] and 1000<=a[3]<b[3]<=2000,(a,b)
+    print(f'PASS 1,000 one-seed plantings at each level in Unreal. Level 1 vs 30 Prize {a[1]}/{b[1]}, Fine {a[2]}/{b[2]}, yield {a[3]}/{b[3]}',flush=True)
+
+
+def aim(g,seat,where,reach=185):
+    go(g,seat,where,reach)
+    yaw=face(g,seat,where)
+    time.sleep(.18)
+    return yaw
+
+
+def step(g,seat,op='work'):
+    g.do(seat,op)
+    time.sleep(.23)
+
+
+def restart(g,key,phase='day',same=True):
+    before=sync(g)
+    g.stop()
+    g.start()
+    agree(g,key,day=5,phase=phase)
+    after=sync(g)
+    if same:
+        assert before.checksum==after.checksum,(before,after)
+    assert g.actors('world_loaded')[-1]['details']['source']=='primary'
+    return after
+
+
+def sow(g):
+    agree(g,'set_bed',day=5)
+    roll(g)
+    guest=min(2,g.count)
+    g.do(guest,'claim set_bed')
+    request(g,guest,PLACE,0,DATA['sizes'][1]['side'])
+    assert not farm(g).plots
+    for seat in g.children:
+        x,y,yaw=SPOTS[seat-1]
+        go(g,seat,(x,y),60)
+        g.do(seat,f'look -22 {yaw}')
+        time.sleep(.23)
+        if seat==1:
+            snap(g,yaw,-18)
+        work(g,seat)
+        s=sync(g,lambda a:len(a.plots)==seat)
+        assert s.plots[seat].owner==seat and s.plots[seat].side==2
+        if seat==1:
+            snap(g,yaw,-21)
+    agree(g,'sow_pouch')
+    if g.count>1:
+        for op in (SOW,MOVE,PACK):
+            request(g,guest,op,1)
+        assert s.checksum==sync(g).checksum
+    for seat in g.children:
+        work(g,seat)
+    agree(g,'first_splash')
+    now=restart(g,'first_splash')
+    assert now.patches==g.count and all(b.plants==1 and b.crop==-1 and not b.wet and not b.amount for b in now.plots.values())
+    assert not now.visible
+    # A friend's splash gives the owner credit and can't be spent twice.
+    if g.count>1:
+        b=now.plots[1]
+        aim(g,guest,(b.x,b.y),220)
+        request(g,guest,WATER,b.id)
+        until(g,score=1)
+        request(g,guest,WATER,b.id)
+    else:
+        work(g)
+    for seat in range(2,g.count+1):
+        work(g,seat)
+    agree(g,'raise_crow')
+    wet=sync(g,lambda f:all(b.wet for b in f.plots.values()))
+    assert not wet.visible and len(g.actors('bed_watered'))==g.count
+    for b in wet.plots.values():
+        assert b._replace(wet=0)==now.plots[b.id]
+    if g.count>1:
+        assert saved(g)['story']['farm']['people'][0]['feed'][-1].endswith('watered your mystery seed.')
+    print('PASS',g.count,'owned beds, rejected direct step, size and foreign ownership requests, mystery pouch, cold restart and one splash per bed',flush=True)
+
+def scarecrow(g):
+    for seat in g.children:
+        aim(g,seat,CROW,205)
+    snap(g,face(g,1,CROW),-11)
+    work(g)
+    agree(g,'dress_crow')
+    request(g,1,DRESS,0,999)
+    until(g,score=0)
+    for seat in g.children:
+        if seat%2==0:
+            g.do(seat,'select')
+        work(g,seat)
+    agree(g,'mend_hat')
+    before=sync(g)
+    assert not before.winner and not before.trophy
+    work(g)
+    until(g,focus='mend_hat')
+    g.shot(1)
+    gifts=[p['gift']['item'] for p in saved(g)['story']['farm']['people'][:g.count]]
+    assert all(gifts) and len(set(gifts))>=min(g.count,2),gifts
+    time.sleep(DATA['chewSeconds'])
+    work(g)
+    agree(g,'pull_roots')
+    ripe=sync(g,lambda f:f.winner!=0)
+    assert {b.id for b in ripe.plots.values() if b.grade==2}=={ripe.winner}
+    assert len({b.crop for b in ripe.plots.values()})==g.count
+    assert all(b.amount and b.grams for b in ripe.plots.values())
+    if g.render:
+        time.sleep(.4)
+        assert farm(g).visible==g.count
+        g.shot(1)
+    big=ripe.plots[ripe.winner]
+    yaw=aim(g,1,[big.x,big.y],212)
+    snap(g,yaw,-23)
+    restart(g,'pull_roots')
+    assert gifts==[p['gift']['item'] for p in saved(g)['story']['farm']['people'][:g.count]]
+    print('PASS',g.count,'gifts chosen from real bags, hat eaten then mended, distinct crops and exactly one large Prize after reload',flush=True)
+
+def harvest(g):
+    ripe=sync(g)
+    if g.count>1:
+        # A guest leaves. Pull the crop for them and verify a delivery on rejoining.
+        b=ripe.plots[2]
+        g.close(2)
+        until(g,present=(1<<g.count)-3)
+        aim(g,1,[b.x,b.y])
+        request(g,1,PULL,b.id)
+        after=saved(g)['story']
+        assert after['farm']['people'][1]['delivery']['goods'][0]['count']==b.amount
+        assert 'harvested your' in after['farm']['people'][1]['feed'][-1]
+        assert not produce(after,2)
+        g.launch(2)
+        g.agree(0)
+        until(g,2,score=1)
+        assert not sync(g).plots[2].plants
+    for seat in sorted(g.children):
+        if seat==2: continue
+        b=ripe.plots[seat]
+        aim(g,seat,[b.x,b.y],213)
+        work(g,seat)
+    agree(g,'show_harvest')
+    sync(g,lambda f:all(not b.plants for b in f.plots.values()))
+    snap(g,180,-16)
+    if g.count>1:
+        state=saved(g)['story']
+        site=next((home for home in state['homes'] if home['seat']==2),None)
+        if site:
+            where=site['x'],site['y']
+        else:
+            where=[DATA['seedTable'][axis] for axis in ('x','y')]
+        aim(g,2,where,104)
+        assert farm(g,2).action==CLAIM
+        step(g,2,'use')
+        assert not saved(g)['story']['farm']['people'][1]['delivery']['goods']
+    record=saved(g)['story']
+    for seat,b in ripe.plots.items():
+        assert record['farm']['people'][seat-1]['best'][b.crop-1]==b.grams
+        found=produce(record,seat)
+        assert len(found)==1 and found[0]['count']==b.amount and found[0]['item']==DATA['crops'][b.crop-1]['name']
+    assert len(g.actors('crop_harvested'))==len(g.actors('record_set'))==g.count
+    assert all(e['details']['item']=='village' for e in g.actors('record_set'))
+    assert not any(v['item'] in NAMES for v in record['hunt']['stock']['goods'])
+    print('PASS',g.count,'records and personal harvests. Offline helpers and crate checked when playing together.',flush=True)
+    for seat in sorted(g.children):
+        yaw=aim(g,seat,TABLE,199)
+        work(g,seat)
+    agree(g,'-',phase='night')
+    if g.render:
+        g.shot(1)
+        time.sleep(4.25)
+        g.shot(1)
+    night=restart(g,'-','night')
+    assert night.trophy==ripe.plots[night.winner].crop and not night.hat and not night.visible
+    snap(g,face(g,1,TABLE),-9)
+    g.do(1,'journal')
+    g.do(1,'select')
+    board(g,1,True)
+    g.shot(1)
+    g.do(1,'journal')
+    board(g,1,False)
+    read_board(g)
+    readings=ranks(g)
+    assert all(p==readings[1] for p in readings.values())
+    assert all(p['farming']['xp']>0 or p['farming']['level']>1 for p in readings[1].values())
+    assert len(g.actors('scarecrow_dressed'))==g.count and len(g.actors('harvest_shown'))==g.count
+    assert len([e for e in g.actors('mission_done') if e['game_day']==5])==4
+    assert len([e for e in g.actors('day_ended') if e['game_day']==5])==1
+    assert all(e['v']==1 for e in g.events())
+    print('PASS',g.count,'everyone saw the Prize on the stump, journal records and Farming XP after night reload',flush=True)
+
+
+NAMES={c['name'] for c in DATA['crops']}
+
+
+def produce(story,seat):
+    return [v for v in story['hunt']['players'][seat-1]['bag']['goods'] if v['item'] in NAMES]
+
+def next_morning(g):
+    # A short sack plants three of four spaces. Neither watering again
+    # nor picking up an occupied bed may change it.
+    b=farm(g).plots[1]
+    yaw=aim(g,1,(b.x,b.y),187)
+    assert farm(g).action==SOW,farm(g)
+    for _ in range(3):
+        if farm(g).option==2:break
+        g.do(1,'select')
+    assert farm(g).option==2
+    step(g,1,'use')
+    assert farm(g).action==WATER
+    step(g,1,'use')
+    before=sync(g)
+    assert not before.visible and before.plots[1].plants==3 and before.plots[1].wet
+    request(g,1,WATER,1)
+    request(g,1,PACK,1)
+    assert before.checksum==sync(g).checksum
+    restart(g,'-','night')
+    for seat in sorted(g.children):
+        go(g,seat,BLANKET,330)
+        work(g,seat)
+        if seat<g.count:until(g,seat,beds=(1<<seat)-1)
+    until(g,phase='sleep')
+    tomorrow=(WORLD/'story/day-06.json').exists()
+    if tomorrow:
+        until(g,day=6,phase='morning')
+    else:
+        until(g,day=5,phase='morning',finished=1)
+    after=sync(g,lambda f:f.hat and f.plots[1].amount>0)
+    potato=after.plots[1]
+    assert potato.crop==2 and 6<=potato.amount<=12
+    assert len(g.actors('hat_returned'))==1
+    g.stop()
+    g.start()
+    g.agree(0)
+    assert after.checksum==sync(g).checksum
+    assert len(g.actors('hat_returned'))==1
+    assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
+    print('PASS',g.count,'short sack filled three squares, one watering, empty until morning, hat back and potato harvest ready after cold restart',flush=True)
+
+def check(count, render):
+    g=Battle(count,render,story=False)
+    g.seed(SPOTS)
+    try:
+        g.start(['-StoryDay=5'])
+        sow(g)
+        scarecrow(g)
+        harvest(g)
+        next_morning(g)
+    finally:
+        g.stop()
+    g.check_logs()
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('count',type=int,choices=(1,4,8))
+    parser.add_argument('--render',type=int,default=0)
+    args=parser.parse_args()
+    check(args.count,args.render)

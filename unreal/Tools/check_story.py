@@ -176,7 +176,7 @@ def check_forge(folder,day):
     require(steps['tool_heads']['scope']=='each' and steps['tool_heads']['amount']==len(heads)==2 and
             [h['id'] for h in heads]==['iron_axe','iron_pick'], 'one of each head')
     require(0<rules['regrow_seconds']<=86400 and len(nodes)*rules['ore']>=max(
-        steps['outcrop_ore']['amount'],8*sum(h['iron'] for h in heads)), 'family ore supply')
+        steps['outcrop_ore']['amount'],8*sum(h['iron'] for h in heads)), 'shared ore supply')
     for h,kind in zip(heads,('pine','boulder')):
         require(0<h['hammer_ms']<=6000 and h['iron']>0 and h['opens'] and
                 all(sites[k]==kind and k not in nodes for k in h['opens']), h['id'])
@@ -242,7 +242,69 @@ def check_hunt(folder,day):
     print('PASS one border, personal runes, reachable medals, calm study, shots and protected friends, six rejections')
 
 
+def validate_farm(farm, day):
+    steps = [step for mission in day['missions'] for step in mission['steps']]
+    require([s['id'] for s in steps] == [
+        'set_bed','sow_pouch','first_splash','raise_crow','dress_crow','mend_hat',
+        'pull_roots','show_harvest'], 'garden order')
+    require([s['id'] for s in steps if s['scope']=='shared']==['raise_crow','mend_hat'], 'garden ownership')
+    require(all(s.get('draft') for s in steps if 'line' in s and s['id']!='mend_hat'), 'new garden dialogue')
+    require(farm['format']==1 and [(s['side'],s['building']) for s in farm['sizes']]==[(2,1),(3,5),(4,15)],
+            'garden sizes and Building gates')
+    crops = farm['crops']
+    require(len(crops)==len({c['id'] for c in crops})==len({c['name'] for c in crops})==8,'different mysteries')
+    require({c['id'] for c in crops if c['seeds']}=={'cabbage','carrot','potato'},'starter packets')
+    require(all(c['days']==1 and c['amount']>=1 and c['grams']>0 and c['seeds']>=0 for c in crops),'crop days')
+    odds = [farm[k] for k in ('fine','prize','fineGain','prizeGain')]
+    require(min(odds)>0 and sum(odds)<=1 and 1<farm['fineScale']<farm['prizeScale'], 'garden grades')
+    require(farm['daySeconds']==600 and 0<farm['seedChance']<=1 and farm['healingDays']>1, 'garden timing')
+    require(8<=farm['bedLimit']<=128 and 8<=farm['bagLimit']<=500 and farm['bushes'],'garden storage')
+    reach=farm['reach']
+    require(all((farm['square']*s['side']/2+farm['clearance'])**2+(1.6*farm['square'])**2 < reach**2
+                for s in farm['sizes']), 'reachable after placement')
+    require(all(abs(q[k])<=farm['border'] for q in farm['bushes']+[farm[k] for k in
+                ('tent','road','bunting','seedTable')] for k in ('x','y')), 'field outside map')
+    require(all(s.get('amount',1)==1 and not s.get('per_player') for s in steps),'garden step count')
+
+
+def check_farm(folder, day):
+    farm = json.loads((folder/'farm.json').read_bytes())
+    validate_farm(farm,day)
+    for section, i, field, value in [('sizes',1,'building',1),('crops',2,'id','potato'),
+                                   ('crops',0,'days',0),('bushes',1,'x',40000),
+                                   (None,0,'prizeGain',1),(None,0,'reach',90)]:
+        bad=deepcopy(farm)
+        (bad[section][i] if section else bad)[field]=value
+        try:
+            validate_farm(bad,day)
+        except ValueError:
+            continue
+        raise AssertionError('accepted invalid field data '+field)
+    print('PASS six bad garden edits rejected, including an unreachable bed and invalid level gate')
+    xp=json.loads((folder/'skills.json').read_bytes())['actions']
+    require(all(xp[a]['skill']=='farming' for a in ('crop_planted','crop_harvested','bed_watered','farm_help',
+                                                    'bush_picked')), 'garden skill')
+    print('PASS garden ownership, eight mysteries, starter packets, Building gates, growth, grades and XP')
+
+
+def check_player_language(world):
+    # Older event keys such as family_best are part of the v1 save/log contract.
+    # Look for terms that address the players as relatives, including board titles.
+    related = re.compile(r"(?i)\b(?:(?:the|your|our|one|whole|each|this) +famil(?:y|ies)|famil(?:y|ies) +(?:board|on the way|members?|records?|stockpile|reward|home))\b")
+    for sample in ["Your family has the post", "FAMILY BOARD", "Continue with the family"]:
+        require(related.search(sample), 'missed player relationship')
+    require(not related.search('family_best') and not related.search("Hazel's family"), 'unrelated copy')
+    for path in world.rglob('*.json'):
+        data = json.loads(path.read_bytes())
+        require(not related.search(json.dumps(data,ensure_ascii=False)), f'{path.name} presumes related players')
+    for path in (world.parent/'Source/Village').glob('*.cpp'):
+        for literal in re.findall(r'TEXT\("([^"\n]*)"\)',path.read_text(encoding='utf-8')):
+            require(not related.search(literal), f'{path.name} presumes related players')
+    print('PASS shared records, prompts and story text leave player relationships open')
+
+
 def check(folder=STORY):
+    check_player_language(folder.parent)
     files = sorted(folder.glob('day-*.json'))
     require(files, 'no day files')
     plan = json.loads((folder.parent/'village.json').read_bytes())
@@ -259,6 +321,8 @@ def check(folder=STORY):
                 check_forge(folder.parent,data)
             if data['day']==4:
                 check_hunt(folder.parent,data)
+            if data['day']==5:
+                check_farm(folder.parent,data)
             if data['day']==90:
                 require(data.get('test_only') and kinds==KINDS and len(data['missions'])==3, 'practice coverage')
                 negative(data)

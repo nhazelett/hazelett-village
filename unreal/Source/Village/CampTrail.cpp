@@ -16,14 +16,14 @@ bool ACamper::AtMarker() const
 void ACamper::Interact()
 {
     const auto* PC=Cast<APlayerController>(GetController());
-    if (!PC || PC->bShowMouseCursor || FitView || Crossing() || InOpening()) return;
+    if (!PC || PC->bShowMouseCursor || FitView || bJournal || Crossing() || InOpening()) return;
     if (bInWood && FindFriend()) { BladeInput(BladeRules::Help); return; }
     if (AtMarker() && !Blade.Down())
     {
         Locked.Reset();
         ServerTrail(bInWood);
     }
-    else if (!bInWood) GatherPress();
+    else if (!bInWood && (!Locked.IsEmpty() || !GardenPress(false))) GatherPress();
 }
 
 void ACamper::ServerTrail_Implementation(bool FromWood)

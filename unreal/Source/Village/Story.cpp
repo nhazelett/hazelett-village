@@ -88,6 +88,13 @@ bool FStoryBook::Load()
     IFileManager::Get().FindFiles(Files,*(Folder/TEXT("day-*.json")),true,false);
     for (const auto& Name:Files) if (!ReadDay(Folder/Name)) return false;
     const auto* Lesson=Task(TEXT("spin_post"));
+    if (Days.Contains(5))
+    {
+        if (!FFarmRules::Get().Valid) return false;
+        for (const auto* Key:{TEXT("set_bed"),TEXT("sow_pouch"),TEXT("first_splash"),TEXT("raise_crow"),
+            TEXT("dress_crow"),TEXT("mend_hat"),TEXT("pull_roots"),TEXT("show_harvest")})
+            if (!Task(Key) || Task(Key)->Day!=5) return false;
+    }
     return !Days.IsEmpty() && (!Days.Contains(3) || FForgeRules::Get().Valid) &&
         (!Days.Contains(4) || (FHuntRules::Get().Valid && Lesson && Lesson->Amount==FHuntRules::Get().Hits+2 &&
             Task(TEXT("take_bow")) && Task(TEXT("watch_hare")) && Task(TEXT("waystone"))));
@@ -299,6 +306,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
     Town.Write(Row);
     Forge.Write(Row);
     Hunt.Write(Row);
+    Farm.Write(Row);
     Row->SetArrayField(TEXT("progress"),History);
     return Row;
 }
@@ -349,6 +357,23 @@ bool FFamilyStory::Restore(const Json& Root)
     }
     if (!Sites.Read(*Row) || !Town.Read(*Row) || !Forge.Read(*Row) || !Hunt.Read(*Row)) return false;
     if (Find(TEXT("take_sword")) && !HasHunt()) return false;
+    if (!Farm.Read(*Row) || (Find(TEXT("set_bed")) && !HasFarm()) ||
+        (Farm.Started() && !HasFarm())) return false;
+    if (HasFarm())
+    {
+        if (Done(TEXT("mend_hat"))!=(Farm.Winner>0) || (Done(TEXT("show_harvest")) && !Farm.Trophy)) return false;
+        for (int32 Seat=1;Seat<=8;++Seat)
+        {
+            const auto& Person=Farm.People[Seat-1];
+            const auto* Bed=Farm.Find(Person.FirstBed);
+            auto Did=[&](const TCHAR* Key) { const auto* M=Find(Key); return M && M->Score(Seat)>0; };
+            if (Did(TEXT("set_bed"))!=bool(Person.FirstBed) ||
+                Did(TEXT("sow_pouch"))!=bool(Person.Harvest || (Bed && Bed->Mystery)) ||
+                Did(TEXT("first_splash"))!=bool(Person.Harvest || (Bed && Bed->Mystery && Bed->Watered)) ||
+                Did(TEXT("dress_crow"))!=bool(Person.Gift.Count) ||
+                Did(TEXT("pull_roots"))!=bool(Person.Harvest)) return false;
+        }
+    }
     if (HasHunt())
         for (int32 I=1;I<=8;++I)
         {

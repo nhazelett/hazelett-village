@@ -22,6 +22,11 @@ double FCampDog::Greeting(double Now) const
 CampDog::Frame FCampDog::At(double Now) const
 {
     auto Frame=CampDog::Route(Phase(Now));
+    if (WithButtons)
+    {
+        const auto& Spot=CampDog::Stops[2];
+        Frame={Spot.X,Spot.Y,Spot.Facing,Spot.Hold,CampDog::Sit};
+    }
     const double Time=Greeting(Now);
     if (Time<0) return Frame;
     const double Weight=CampDog::Ease(Time/.72)*CampDog::Ease((CampDog::PetLength-Time)/.78);
@@ -148,6 +153,7 @@ void ACampMode::Pet(ACamper* Pawn)
         if (ReadyAt.FindRef(Pawn->Slot)>Clock()) return;
         ReadyAt.Add(Pawn->Slot,Clock()+1.);
         Story.Forge.Purr=Now;
+        Story.Forge.Petter=Pawn->Slot;
         TownEvent(TEXT("soot_petted"),Pawn->Slot,Story.Soot());
         Pawn->ClientNote(TEXT("Tobin    ")+FForgeRules::Get().Pet);
         StorySync(TEXT("soot"));

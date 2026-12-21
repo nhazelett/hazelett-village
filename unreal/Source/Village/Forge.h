@@ -56,6 +56,7 @@ struct FForgeState
     GENERATED_BODY()
     UPROPERTY() TArray<FSmithBag> Bags;
     UPROPERTY() double Purr=-1;
+    UPROPERTY(Transient) int32 Petter=0;
     UPROPERTY() double Ring=-1;
     FSmithBag& Open(int32 Seat);
     const FSmithBag& Bag(int32 Seat) const;
@@ -67,14 +68,14 @@ class UStaticMeshComponent;
 
 struct FForgeScene
 {
-    FCampPerformer Tobin;
+    FCampPerformer Tobin, Soot;
     FCampTake Trio;
     UStaticMeshComponent *Bass=nullptr, *Cat=nullptr, *Head=nullptr, *Tail=nullptr, *Stone=nullptr;
     UStaticMeshComponent *Coal=nullptr, *Arm=nullptr, *Hammer=nullptr, *Shaft=nullptr, *Feather=nullptr;
     class UPointLightComponent* Heat=nullptr;
     TArray<UStaticMeshComponent*> Smoke, Sparks;
     TMap<FString,TArray<UStaticMeshComponent*>> Veins;
-    bool Ready=false, Playing=false;
+    bool Ready=false, Playing=false, PaintedOre=false;
     double LastRing=-1;
     void Show(ACampState& State);
 };

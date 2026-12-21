@@ -28,9 +28,9 @@
       "ceiling": "Up to twice as much wood.",
       "unlocks": [
         {"level": 1, "id": "rough_wood", "name": "Rough floors, walls, doors, roofs and stairs"},
-        {"level": 5, "id": "fence", "name": "Fences, benches, furniture and signs"},
+        {"level": 5, "id": "fence", "name": "Fences, benches, furniture, signs and 3x3 beds"},
         {"level": 10, "id": "timber", "name": "Timber framing and steeper roofs"},
-        {"level": 15, "id": "windows", "name": "Windows, shutters, porches and lanterns"},
+        {"level": 15, "id": "windows", "name": "Windows, shutters, porches, lanterns and 4x4 beds"},
         {"level": 20, "id": "masonry", "name": "Stone walls, chimneys and a third floor"},
         {"level": 25, "id": "pattern_book", "name": "Pattern book for shared builds"},
         {"level": 30, "id": "trim", "name": "Carved trim and fine furniture"}
@@ -91,11 +91,11 @@
       "owner": "hazel",
       "ceiling": "Up to twice the harvest.",
       "unlocks": [
-        {"level": 1, "id": "starter_seeds", "name": "Plots and starter vegetables"},
+        {"level": 1, "id": "starter_seeds", "name": "2x2 beds and starter vegetables"},
         {"level": 5, "id": "berries", "name": "Berries and herbs"},
         {"level": 10, "id": "flowers", "name": "Flowers and dyes"},
         {"level": 15, "id": "grain", "name": "Grain and pumpkins"},
-        {"level": 20, "id": "farm_animals", "name": "Farm animals"},
+        {"level": 20, "id": "farm_animals", "name": "Farm animals and ripening"},
         {"level": 25, "id": "fruit", "name": "Fruit trees and beehives"},
         {"level": 30, "id": "giants", "name": "Giant vegetables for the fair"}
       ]
@@ -194,6 +194,11 @@
     "tree_felled": {"skill": "building", "units": 4, "seconds": 48},
     "rock_mined": {"skill": "mining", "units": 4, "seconds": 48},
     "tool_forged": {"skill": "smithing", "units": 1, "seconds": 12},
+    "crop_planted": {"skill": "farming", "units": 2, "seconds": 24},
+    "bed_watered": {"skill": "farming", "units": 1, "seconds": 12},
+    "crop_harvested": {"skill": "farming", "units": 2, "seconds": 24},
+    "farm_help": {"skill": "farming", "units": 1, "seconds": 12},
+    "bush_picked": {"skill": "farming", "units": 1, "seconds": 12},
     "animal_studied": {"skill": "hunting", "units": 2, "seconds": 24},
     "creature_taken": {"skill": "hunting", "units": 2, "seconds": 24},
     "sword_hit": {"skill": "sword", "units": 1, "seconds": 12},
