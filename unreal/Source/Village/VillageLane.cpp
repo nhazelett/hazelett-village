@@ -272,6 +272,7 @@ void ACampHUD::DrawVillageMap(const ACampState& State,const ACamper& Camper)
     if (const auto* Post=FStoryBook::Get().Task(TEXT("spin_post"))) Symbol(At(Post->Place.Point),TEXT("Practice post"),Lake);
     for (const auto& Bed:S.Farm.Beds)
     {
+        if (!Plan.OnGround(Bed.At,2990)) continue;
         const auto A=At(Bed.At);
         P.Box(A.X-3,A.Y-3,6,6,Sage);
     }
@@ -285,7 +286,7 @@ void ACampHUD::DrawVillageMap(const ACampState& State,const ACamper& Camper)
     P.Box(10,541,966,34,Spruce);
     Write(TEXT("You"),{67,557},14,Cream);
     P.Box(149,552,11,11,Meadow);
-    Write(TEXT("Green land is open to players."),{296,557},15,Cream);
+    Write(State.Field.bOpen?TEXT("Shift + M   Valley map"):TEXT("Green land is open to players."),{296,557},15,Cream);
     P.Box(501,552,11,11,Reserve);
     Write(TEXT("Keep the bonfire and village clear for everyone."),{723,557},15,Cream);
     const auto A=At(Where);

@@ -1,6 +1,9 @@
 #include "Camp.h"
 #include "CampScenery.h"
 #include "TrailRules.h"
+#include "ValleyScene.h"
+#include "ValleyGuides.h"
+#include "ValleyLife.h"
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -53,7 +56,7 @@ UPointLightComponent* Light(AActor& Owner,FVector P,FLinearColor Tint,float Inte
     return L;
 }
 
-void Grove(AActor& Owner)
+void Grove(ACampState& Owner)
 {
     FRandomStream Seed(7432);
     auto R=[&](double A,double B){ return Seed.FRandRange(A,B); };
@@ -113,6 +116,35 @@ void Grove(AActor& Owner)
             if (R(0,1)<.054) Put(Leaf,P,R(0,360),FVector(R(.78,1.25)));
         }
 
+    // These form the temporary edge of the tutorial. Remove just this
+    // layer when the valley opens, keeping the grass and village lane.
+    TInlineComponentArray<UStaticMeshComponent*> Kept(&Owner);
+    // Put a visible gate on the wall at the end of the wagon road. The
+    // trail marker remains on the near side for Wren's forest lesson.
+    auto Rail=[&](double X,double Y,double Z,double A,double B,double C,const TCHAR* Hue,double Pitch=0.)
+    {
+        Shape(Owner,TEXT("Cube"),{X,2987.+Y,Z},FVector(A,B,C)*.01,Hue,FRotator(Pitch,0,0));
+    };
+    for (int Side:{-1,1})
+    {
+        Rail(Side*178,0,67,18,18,134,TEXT("664029"));
+        Rail(Side*178,0,132,23,23,10,TEXT("8e5d3b"));
+        Rail(Side*178,0,140,16,16,7,TEXT("aa7846"));
+        for (int W:{9,157}) Rail(Side*W,0,73,13,11,98,TEXT("875333"));
+        Rail(Side*83,5,72,169,8,9,TEXT("875333"),-Side*25.);
+        for (int Z:{36,74,112})
+        {
+            Rail(Side*83,-3,Z,160,9,13,Z==74?TEXT("a36b3c"):TEXT("a87544"));
+            Rail(Side*83,-3,Z+6,160,9,2,TEXT("cc9558"));
+            if (Z!=74)
+            {
+                Rail(Side*159,-9,Z,45,4,7,TEXT("3f3b32"));
+                for (int Peg:{142,156}) Rail(Side*Peg,-12,Z,3,2,3,TEXT("dfa561"));
+            }
+        }
+    }
+    Rail(0,-10,111,57,5,7,TEXT("554135"));
+    for (int Side:{-1,1}) Rail(Side*13,-12,111,5,5,14,TEXT("c8934e"));
     FGroup* Oak=PlantBed(Owner,TEXT("oak"),0,true);
     FGroup* Bluff=PlantBed(Owner,TEXT("rock_stack"));
     FGroup* Fir=PlantBed(Owner,TEXT("forest_spruce"));
@@ -147,6 +179,7 @@ void Grove(AActor& Owner)
             const auto Point=FVector(X+R(-148,148),Land.Centre.Y+Side*R(654,1340),0);
             Put(R(.0,1.)<.28?Oak:Fir,Point, R(0,360),FVector(R(.43,.79)));
         }
+    for (int X:{-246,0,215}) Thicket({double(X),3512.+FMath::Abs(X)*.6,0});
     if (Model(TEXT("Skyline")))
     {
         const auto Centre=FVector((Land.West+2990)*.5,0,0);
@@ -154,6 +187,8 @@ void Grove(AActor& Owner)
             FVector((2990.-Land.West)/5800.,1.,1.)));
         Hills->SetCastShadow(false);
     }
+    TInlineComponentArray<UStaticMeshComponent*> Planted(&Owner);
+    for(auto* Part:Planted)if(!Kept.Contains(Part))Owner.TutorialBorder.Add(Part);
 }
 
 struct FRoadLamp
@@ -177,6 +212,12 @@ struct FCampLandscape
     UDirectionalLightComponent *Sun=nullptr,*Fill=nullptr;
     USkyLightComponent* Ambient=nullptr;
     UExponentialHeightFogComponent* Mist=nullptr;
+    UStaticMeshComponent* Horizon=nullptr;
+    UMaterialInstanceDynamic* Firmament=nullptr;
+    TArray<UPointLightComponent*> Glow;
+    bool MovingSky=false;
+    double LastUpdate=-1.;
+    float Lanterns=0.f;
     float Night=0;
     bool Quiet=false;
     UAudioComponent *Crackle=nullptr,*Leaves=nullptr;
@@ -191,11 +232,12 @@ void ACampState::Plant()
     const double Width=2990.-Plan.West;
     const auto Extent=FVector(Width*.01+44,104,1.2);
     auto* Floor=Block(*this,TEXT("GlenFloor"),TEXT("Cube"),Mid-FVector(0,0,60),Extent);
+    GlenSurface=Floor;
     Floor->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
     for (int I=0;I<4;++I)
-        Block(*this,FName(*FString::Printf(TEXT("GlenEdge_%d"),I)),TEXT("Cube"),
+        TutorialBorder.Add(Block(*this,FName(*FString::Printf(TEXT("GlenEdge_%d"),I)),TEXT("Cube"),
             Mid+North(I*90)*(I%2?2990:Width*.5)+FVector(0,0,400),
-            I%2?FVector(Width*.01+.2,.2,8):FVector(.2,60,8));
+            I%2?FVector(Width*.01+.2,.2,8):FVector(.2,60,8)));
     Block(*this,TEXT("HearthStones"),TEXT("Cylinder"),{0,0,39},{1.81,1.81,.78});
     Block(*this,TEXT("MusicianSeatA"),TEXT("Cylinder"),{264,-100,66},{1.04,1.04,1.32});
     Block(*this,TEXT("MusicianSeatB"),TEXT("Cylinder"),{264,48,66},{1.04,1.04,1.32});
@@ -210,7 +252,11 @@ void ACampState::Plant()
         Floor->SetMaterial(0,Glen);
         Floor->SetHiddenInGame(false);
     }
-    else Shape(*this,TEXT("Cube"),Mid-FVector(0,0,60),Extent,TEXT("719450"));
+    else
+    {
+        GroundShape(*Floor,TEXT("719450"));
+        Floor->SetHiddenInGame(false);
+    }
     auto* Sky=Shader(TEXT("M_ChapterSky"));
     if (!Sky) Sky=Shader(TEXT("M_LastLight"));
     if (Sky)
@@ -321,9 +367,44 @@ void ACampState::Plant()
     Landscape->Leaves=Loop(*this,TEXT("leaves"),{790,-1860,675},.093f,3620,6400);
 }
 
+void ACampState::OpenValley()
+{
+    if(Valley || !GlenSurface || !Field.bOpen)return;
+    using namespace CampScenery;
+    Valley=MakeShared<FValleyScene>();
+    Valley->Build(*this);
+    GlenSurface->SetWorldTransform(FTransform(FQuat::Identity,
+        FVector((Vale::GlenWest+Vale::GlenEast)*50.,0,-60),FVector(Vale::GlenEast-Vale::GlenWest,Vale::GlenSide*2.,1.2)));
+    for(auto* Part:TutorialBorder)if(Part)Part->DestroyComponent();
+    TutorialBorder.Reset();
+    // Beyond the high ridges the terrain mesh ends. Leave the whole
+    // valley walkable but catch a swimmer following a creek past its source.
+    constexpr double Rim=Vale::Extent;
+    for(int I=0;I<4;++I)
+        Block(*this,FName(*FString::Printf(TEXT("OuterRidge_%d"),I)),TEXT("Cube"),
+            North(I*90)*(Rim*100.)+FVector(0,0,20000),
+            I%2?FVector(2*Rim+1.,.5,600):FVector(.5,2*Rim+1.,600));
+    if(!Landscape)return;
+    if(auto* SkyMaterial=Shader(TEXT("M_ValeSky")))
+    {
+        auto* Canopy=Shape(*this,TEXT("Cube"),FVector::ZeroVector,FVector(16400.),
+            TEXT("617799"),FRotator::ZeroRotator,false);
+        Canopy->SetVisibility(false);
+        Landscape->Horizon=Canopy;
+        Landscape->Firmament=Canopy->CreateDynamicMaterialInstance(0,SkyMaterial);
+        for(const auto& Pole:Vale::Boards())
+        {
+            auto* Lamp=Light(*this,ValeView::Land(Pole.Site,3.21),{1,.483f,.135f},0,675);
+            Lamp->MaxDrawDistance=5100.f;
+            Landscape->Glow.Add(Lamp);
+        }
+    }
+    ForestLight(bWoodView);
+}
+
 void ACampState::SetNight(float Amount)
 {
-    if (!Landscape || Landscape->Night==Amount) return;
+    if (!Landscape || Landscape->Night==Amount || (Valley && Landscape->MovingSky)) return;
     auto& L=*Landscape;
     L.Night=Amount;
     if (L.Dome) L.Dome->SetScalarParameterValue(TEXT("Night"),Amount);
@@ -352,10 +433,12 @@ void ACampState::ForestLight(bool Wood)
     if (!Landscape) return;
     auto& L=*Landscape;
     if (L.SkyShell) L.SkyShell->SetWorldLocation(Wood?FVector(TrailRules::Offset,0,0):FVector::ZeroVector);
-    L.Mist->SetFogDensity(Wood?.47f:.12f);
+    if(L.SkyShell)L.SkyShell->SetWorldScale3D(FVector(!Wood && Valley?8470.:620.));
+    L.Mist->SetFogCutoffDistance(!Wood && Valley?367000.f:19600.f);
+    L.Mist->SetFogDensity(Wood?.47f:Valley?.034f:.12f);
     L.Mist->SetFogHeightFalloff(Wood?.28f:.109f);
     L.Mist->SetStartDistance(Wood?420.f:786.f);
-    L.Mist->SetFogMaxOpacity(Wood?.97f:.587f);
+    L.Mist->SetFogMaxOpacity(Wood?.97f:Valley?.919f:.587f);
     if (!Wood)
     {
         L.Night=-1;
@@ -371,11 +454,114 @@ void ACampState::ForestLight(bool Wood)
     L.Mist->SetFogInscatteringColor({.145f,.257f,.295f});
 }
 
+namespace
+{
+void ValleyLight(ACampState& State,FCampLandscape& L,bool Active)
+{
+    if(!L.Firmament || !L.Horizon || !State.Valley)return;
+    const bool Switched=L.MovingSky!=Active;
+    if(Switched)
+    {
+        L.MovingSky=Active;
+        L.Horizon->SetVisibility(Active);
+        if(!Active && State.Valley->Billows)State.Valley->Billows->SetVisibility(false);
+        if(L.SkyShell)L.SkyShell->SetVisibility(!Active);
+        if(!Active)
+        {
+            L.Mist->SetFogDensity(.034f);
+            L.Sun->SetWorldRotation(FRotator(-27,-146,0));
+            L.Fill->SetWorldRotation(FRotator(-42,21,0));
+            L.Ambient->SetLightColor(FLinearColor::White);
+            for(auto* Beam:L.Glow)Beam->SetIntensity(0.f);
+            if(State.Valley->Reflect)State.Valley->Reflect->SetScalarParameterValue(TEXT("Night"),0.f);
+            if(State.Valley->Rapids)State.Valley->Rapids->SetScalarParameterValue(TEXT("Night"),0.f);
+            if(State.Valley->Backdrop)State.Valley->Backdrop->SetScalarParameterValue(TEXT("Night"),0.f);
+        }
+    }
+    if(!Active)return;
+    const double Now=State.ValleySeconds();
+    if(!Switched && Now>=L.LastUpdate && Now-L.LastUpdate<.042)return;
+    L.LastUpdate=Now;
+    L.Night=-1.f; // The Homecoming replay can own the first frame of its cue.
+    const auto Cycle=ValeLife::Sky(Now);
+    const float Night=Cycle.Night,Dusk=Cycle.Dusk;
+    const double Arc=2.*UE_DOUBLE_PI*Cycle.Phase;
+    const FVector East(-.384,.923,0.);
+    const FVector Northward(.923,.384,0.);
+    const auto Orbit=[&](double Angle,double High)
+    {
+        auto Peak=Northward*FMath::Sqrt(1.-High*High)+FVector::UpVector*High;
+        return (East*FMath::Cos(Angle)+Peak*FMath::Sin(Angle)).GetSafeNormal();
+    };
+    const FVector Sun=Orbit(Arc,.83),Moon=Orbit(Arc-UE_DOUBLE_PI,.54);
+    const float Scroll=FMath::Fmod(Now,43200.);
+    for(auto* Material:{L.Firmament,State.Valley->Reflect,State.Valley->Rapids})
+    {
+        if(!Material)continue;
+        Material->SetScalarParameterValue(TEXT("ValeTime"),Scroll);
+        Material->SetScalarParameterValue(TEXT("Night"),Night);
+        Material->SetScalarParameterValue(TEXT("Dusk"),Dusk);
+        Material->SetVectorParameterValue(TEXT("Solar"),FLinearColor(Sun.X,Sun.Y,Sun.Z));
+        Material->SetVectorParameterValue(TEXT("Lunar"),FLinearColor(Moon.X,Moon.Y,Moon.Z));
+    }
+    if(auto* Clouds=State.Valley->Billows)
+    {
+        const bool Present=Night<.695f;
+        if(Present!=Clouds->IsVisible())Clouds->SetVisibility(Present);
+        if(Present && State.Valley->Vapour)
+        {
+            // One slow drift every four local hours. The material collapses
+            // each group toward its own base as thinner air returns at dusk.
+            const double Spin=Scroll*(2.*UE_DOUBLE_PI/14400.);
+            Clouds->SetWorldRotation(FQuat(FVector::UpVector,Spin));
+            auto* Veil=State.Valley->Vapour;
+            Veil->SetVectorParameterValue(TEXT("Wind"),FLinearColor(FMath::Cos(Spin),FMath::Sin(Spin),0.));
+            Veil->SetVectorParameterValue(TEXT("Solar"),FLinearColor(Sun.X,Sun.Y,Sun.Z));
+            Veil->SetScalarParameterValue(TEXT("Night"),Night);
+            Veil->SetScalarParameterValue(TEXT("Dusk"),Dusk);
+        }
+    }
+    L.Firmament->SetScalarParameterValue(TEXT("Spin"),float(Scroll*(2.*UE_DOUBLE_PI/4320.)));
+    if(State.Valley->Backdrop)State.Valley->Backdrop->SetScalarParameterValue(TEXT("Night"),Night);
+
+    auto Tint=[&](FLinearColor Day,FLinearColor Setting,FLinearColor Evening)
+    {
+        return FMath::Lerp(FMath::Lerp(Day,Setting,Dusk),Evening,Night);
+    };
+    auto Strength=[&](float Day,float Setting,float Evening)
+    {
+        return FMath::Lerp(FMath::Lerp(Day,Setting,Dusk),Evening,Night);
+    };
+    // At the horizon keep shadows grazing, without flipping the light by
+    // 180 degrees when sunlight and moonlight trade places.
+    FVector Key=FMath::Lerp(Sun,Moon,double(Night))+Northward*(.54*Night*(1.-Night)*4.);
+    Key.Z=FMath::Max(.32,Key.Z);
+    L.Sun->SetWorldRotation((-Key).Rotation());
+    L.Sun->SetIntensity(Strength(3.56f,2.59f,1.46f));
+    L.Sun->SetLightColor(Tint({1,.832f,.626f},{1,.424f,.203f},{.362f,.51f,1}));
+    L.Fill->SetWorldRotation(FRotator(-41.,Key.Rotation().Yaw-26.,0));
+    L.Fill->SetIntensity(Strength(2.03f,1.55f,.849f));
+    L.Fill->SetLightColor(Tint({.79f,.887f,1},{.858f,.654f,.934f},{.473f,.594f,1.f}));
+    L.Mist->SetFogDensity(Strength(.0238f,.0275f,.027f));
+    L.Mist->SetFogInscatteringColor(Tint({.392f,.491f,.622f},{.49f,.226f,.192f},{.028f,.048f,.123f}));
+    L.Ambient->SetIntensity(Strength(.59f,.433f,.236f));
+    L.Ambient->SetLightColor(Tint({1,1,1},{1,.82f,.864f},{.548f,.664f,1.f}));
+    const float Lamp=FMath::Clamp((Dusk*.67f+Night)*1.15f,0.f,1.f);
+    if(Switched || FMath::Abs(Lamp-L.Lanterns)>.026f)
+    {
+        for(auto* Beam:L.Glow)Beam->SetIntensity(2650.f*Lamp);
+        L.Lanterns=Lamp;
+    }
+}
+}
+
 void ACampState::Weather(float Dt)
 {
+    if(Valley)Valley->Visit(*this);
     if (!Landscape) return;
     auto& L=*Landscape;
     const bool Quiet=Chapter && Chapter->Watching;
+    ValleyLight(*this,L,!Quiet && !bWoodView);
     if (L.Quiet!=Quiet)
     {
         L.Quiet=Quiet;

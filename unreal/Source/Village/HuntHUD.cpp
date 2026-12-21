@@ -100,7 +100,7 @@ void ACampHUD::DrawHunt(const ACampState& State,const ACamper& Camper)
         else if (A.Bow && FStoryBook::Get().Task(TEXT("take_bow"))->Place.Near(P)) Caption=TEXT("C    Try Wren's Mark      /      Q    Bow");
         else if (A.Block && A.Roll && A.Hits==R.Hits && FStoryBook::Get().Task(TEXT("tool_heads"))->Place.Near(P))
             Caption=TEXT("C    Try Tobin's challenge");
-        else if (A.Bow && !Camper.AtMarker() && (!State.Field.bOpen || FVillagePlan::Get().OnGround(P,2990)))
+        else if (A.Bow && !Camper.AtMarker() && !Story.Campaign())
             Caption=TEXT("Q   Bow      N   Sword name      J   Field journal");
     }
     if (!Caption.IsEmpty()) Label(Caption,W*.5f,Y-101*S,Mint,1.04f);
@@ -184,5 +184,6 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
     }
     DrawRect(Mint*.45f,X+28*S,Top+500*S,846*S,S);
     Text(Book?TEXT("K    Hunting bag and medals"):More?TEXT("K    More supplies and trophies"):TEXT("K    Browse unlocks"),28,513,432,Gold);
+    if (A.Bow) Text(TEXT("Q   Bow     N   Sword name"),417,513,235,Mint);
     Text(TEXT("J   /   Esc     Close journal"),663,513,211,Cream);
 }

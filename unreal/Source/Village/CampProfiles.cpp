@@ -114,7 +114,7 @@ TArray<FString> Names()
     return Result;
 }
 
-bool Pose(const Object& Row,FVector& P,double& Yaw,bool& Wood)
+bool Pose(const Object& Row,FVector& P,double& Yaw,bool& Wood,bool Open)
 {
     const TArray<TSharedPtr<FJsonValue>>* V=nullptr;
     if (!Row.IsValid() || !Row->TryGetArrayField(TEXT("position"),V) || V->Num()!=3 ||
@@ -126,7 +126,7 @@ bool Pose(const Object& Row,FVector& P,double& Yaw,bool& Wood)
         (Area!=TEXT("village") && Area!=TEXT("whisperwood")))) return false;
     Wood=Area==TEXT("whisperwood");
     const auto Saved=CampRules::ToEngine({X,Y,Z});
-    if (!TrailRules::Safe(Saved,Wood,FVillagePlan::Get().West+10.)) return false;
+    if (!TrailRules::Playable(Saved,Wood,FVillagePlan::Get().West+10.,Open)) return false;
     const auto Converted=TrailRules::World(Saved,Wood);
     P=FVector(Converted.X,Converted.Y,Converted.Z);
     return !P.ContainsNaN();
@@ -150,6 +150,8 @@ bool FSave::Read(const FString& Path)
         !Candidate->TryGetStringField(TEXT("world"),World) || World!=TEXT("campfire") ||
         !Candidate->TryGetObjectField(TEXT("players"),Rows) || (*Rows)->Values.Num()>8) return false;
     if (!Story.Restore(Candidate)) return false;
+    Store.Layout.bOpen=Story.ReadyForCompany();
+    if(!Story.Farm.SetValley(Store.Layout.bOpen))return false;
     for (const auto& Pair : (*Rows)->Values)
     {
         const Object* Row=nullptr;
@@ -161,7 +163,7 @@ bool FSave::Read(const FString& Path)
         FVillageSkills Skills;
         if (!Pair.Value->TryGetObject(Row) || !(*Row)->TryGetNumberField(TEXT("slot"),Slot) ||
             Slot<1 || Slot>8 || !Pair.Key.ToView().Equals(Key(Slot), ESearchCase::CaseSensitive) || !(*Row)->TryGetStringField(TEXT("name"),Name) ||
-            !Pose(*Row,P,Yaw,Wood) || !FBladeState().Restore(*Row,Wood,Story.Kitchen.For(Slot).MaxStamina()) || !Skills.Restore(*Row)) return false;
+            !Pose(*Row,P,Yaw,Wood,Store.Layout.bOpen) || !FBladeState().Restore(*Row,Wood,Story.Kitchen.For(Slot).MaxStamina()) || !Skills.Restore(*Row)) return false;
         // Upgrade sleeping seats too, preserving unknown fields on the player.
         Skills.Write(*Row);
     }

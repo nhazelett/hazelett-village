@@ -105,6 +105,7 @@ void ACampHUD::DrawCrossing(const ACamper& Local)
 
 void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
 {
+    const auto* State=GetWorld()->GetGameState<ACampState>();
     const bool Wood=Local.bInWood;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float Scale=FMath::Clamp(FMath::Min(W/1120.f,H/630.f),.82f,1.4f);
@@ -130,12 +131,11 @@ void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
             DrawLine(Wing.X,Wing.Y,Pivot.X,Pivot.Y,Gold,2.f);
         }
     }
-    else if (Count>Together)
+    else if (Count>Together && (!State || !State->Story.Campaign()))
     {
         DrawRect(Ink,16,72,232,23);
         DrawText(FString::Printf(TEXT("%d exploring Whisperwood"),Count-Together),Gold,28,76);
     }
-    const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!Wood && (!State || !State->Story.TrailOpen(Local.Slot))) return;
     if (Local.Blade.Down() || Local.Blade.Helping) return;
     if (Local.AtMarker())
@@ -149,6 +149,8 @@ void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
         return;
     }
     FVector2D Pin;
+    // The sign and the fork's directions already identify Wren's trail.
+    if (!Wood && State && State->Field.bOpen) return;
     if ((Wood?Distance<18:Distance<10) && PlayerOwner->ProjectWorldLocationToScreen(Point,Pin) &&
         Pin.X>120*Scale && Pin.X<W-120*Scale && Pin.Y>103*Scale && Pin.Y<H*.8)
     {

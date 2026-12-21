@@ -73,7 +73,10 @@ public:
     void TickClearing(float Dt);
     TArray<UStaticMeshComponent*> Lanterns;
     void Plant();
+    void OpenValley();
     TSharedPtr<struct FValleyScene> Valley;
+    TArray<UStaticMeshComponent*> TutorialBorder;
+    UStaticMeshComponent* GlenSurface=nullptr;
     void Weather(float Dt);
     TSharedPtr<struct FClearingView> Clearing;
     TSharedPtr<struct FCampLandscape> Landscape;
@@ -118,6 +121,8 @@ private:
     void ProfileChanged(const FText& Name);
     FReply NextPlayer();
     FReply StartSolo();
+    float QuestFoot=0;
+    void DrawMessages(const class ACamper& Camper,float Top,float Limit);
     void DrawOpening(double Seconds);
     void DrawKitchen(const ACampState& State,const class ACamper& Camper);
     void DrawFarm(const ACampState& State,const class ACamper& Camper);
@@ -126,6 +131,8 @@ private:
     void DrawSkills(const class ACamper& Camper);
     void DrawTrades(const class ACamper& Camper);
     void DrawVillageMap(const ACampState& State,const class ACamper& Camper);
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> ValleyMap;
+    void DrawValleyMap(const ACampState& State,const class ACamper& Camper);
     void DrawStory(const ACampState& State,const class ACamper& Camper);
     bool DrawLesson(const ACampState& State,const class ACamper& Camper);
     void DrawQuest(const FString& Head,const FString& Title,const FString& Why,const FString& Info,
