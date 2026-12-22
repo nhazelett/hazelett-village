@@ -160,10 +160,10 @@ void ACamper::BuildPilot(float Dt)
         const FVector Home=Works::ToWorld(Plot.At());
         Mason->Middle=Bounds.GetCenter()+Home;
         UE_LOG(LogTemp,Display,TEXT("BUILD_STEP plot %d %d %d pieces=%d"),Plot.X,Plot.Y,Plot.Z,int32(Mason->List.size()));
-        const FVector Start=Mason->Middle-FVector(Reach+330.,0,0);
+        const FVector Start=Mason->Middle-FVector(Reach+200.,0,0);
         SetActorLocation(FVector(Start.X,Start.Y,Works::Soil(Start.X,Start.Y)+110.),false,nullptr,ETeleportType::TeleportPhysics);
         PC->SetControlRotation(FRotator(-10,0,0));
-        Mason->Radius=Bounds.GetExtent().Size2D()+330.;
+        Mason->Radius=Bounds.GetExtent().Size2D()+200.;
         Mason->Began=Now;
     }
     auto& M=*Mason;
@@ -226,7 +226,7 @@ void ACamper::BuildPilot(float Dt)
         if (Builder.Kind!=Want.Kind || Builder.Pattern!=Want.Pattern) BuildPick(Want.Kind,Want.Pattern);
         const FVector To=Works::ToWorld(Build::Handle(Want));
         FVector Out=To-M.Middle;
-        if (Build::Edge(Want.Kind)) Out=FVector(Build::Dir(Want.Turn).X,Build::Dir(Want.Turn).Y,0);
+        if (Build::Edge(Want.Kind)) Out=FVector(Build::Dir(Want.Turn).X,Build::Dir(Want.Turn).Y,0)*1000.;
         const double Angle=Out.Size2D()<60.?FMath::RadiansToDegrees(FMath::Atan2(P.Y-M.Middle.Y,P.X-M.Middle.X)):
             FMath::RadiansToDegrees(FMath::Atan2(Out.Y,Out.X));
         const bool There=Ring(Angle,M.Radius),Seen=Look(To,7.f);
