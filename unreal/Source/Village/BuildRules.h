@@ -323,7 +323,8 @@ inline Spot Handle(const Piece& P)
 }
 
 // Finds the open place nearest to the line the player is looking along.
-template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vector<Piece>& Near,F&& Ground,Piece& Out)
+// Snag is how much a place counts against itself, 0 where it can be built.
+template<class F,class G> bool Suggest(int Kind,int Pattern,const Look& L,const std::vector<Piece>& Near,F&& Ground,G&& Snag,Piece& Out)
 {
     const int Facing=L.Facing();
     const auto Ray=L.Hit-L.Eye;
@@ -344,10 +345,18 @@ template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vec
         for (const auto& P:Near) if (P.Kind==Floor && Beside(P,Q) && (P.Z==Q.Z || P.Z+Storey==Q.Z)) Rooms|=P.X<Q.X || P.Y<Q.Y?1:2;
         return Rooms==3;
     };
+    // Walls on at least three sides, within five squares, make a room.
     auto Walled=[&](const Piece& Q)
     {
-        for (const auto& P:Near) if (Tall(P.Kind) && P.Z==Q.Z && Beside(Q,P)) return Indoors(Q);
-        return false;
+        int Sides=0;
+        for (const auto& P:Near)
+        {
+            if (!Tall(P.Kind) || P.Z!=Q.Z) continue;
+            const int X=P.X-Q.X,Y=P.Y-Q.Y;
+            if (!Y && std::abs(X)<=22) Sides|=X<0?1:2;
+            if (!X && std::abs(Y)<=22) Sides|=Y<0?4:8;
+        }
+        return (Sides&1)+(Sides>>1&1)+(Sides>>2&1)+(Sides>>3&1)>=3;
     };
     auto Try=[&](int X,int Y,int Turn)
     {
@@ -387,9 +396,11 @@ template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vec
             if ((Slope(Kind) || (Kind==Floor && Z>=Soil+Storey/2)) && !Indoors(Q)) Score+=95.;
             // Outside walls before dividing ones, and no roof inside a room.
             if (Edge(Kind) && Joined && Divides(Q)) Score+=70.;
-            if (Slope(Kind) && Walled(Q)) Score+=70.;
+            if (Slope(Kind) && Walled(Q)) Score+=110.;
             if (!Joined && Z==Soil && !Near.empty()) Score+=12.;
             if (Score>=Best || Conflict(Q,Near)) continue;
+            Score+=Snag(Q);
+            if (Score>=Best) continue;
             Best=Score;
             Out=Q;
             Found=true;
@@ -412,6 +423,11 @@ template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vec
         }
     }
     return Found;
+}
+
+template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vector<Piece>& Near,F&& Ground,Piece& Out)
+{
+    return Suggest(Kind,Pattern,L,Near,Ground,[](const Piece&){ return 0.; },Out);
 }
 
 // The host's answer to a request. A client only ever names a place.

@@ -75,7 +75,7 @@ struct FBuildBook
 // What the local player is holding while building.
 struct FBuildHand
 {
-    bool On=false,Menu=false,Good=false;
+    bool On=false,Menu=false,Good=false,Close=false;
     int32 Kind=Build::Floor,Pattern=0,Turn=0,Target=0;
     int32 Style[Build::Shapes]={};
     bool Chosen=false;

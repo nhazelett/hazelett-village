@@ -201,7 +201,14 @@ void ACamper::BuildTick(float Dt)
     Build::Look View{Works::ToSpot(From),Works::ToSpot(At),Builder.Turn,!Seen};
     Builder.Plan=Build::Piece();
     Builder.Good=false;
-    if (Build::Suggest(Builder.Kind,Builder.Pattern,View,Near,Works::Soil,Builder.Plan))
+    // A place that can be built beats one that can't close by, so the reason
+    // still shows when the player means it. Out of reach is never meant.
+    auto Snag=[&](const Build::Piece& P)
+    {
+        if (FVector::Dist(GetActorLocation(),Works::ToWorld(Build::Handle(P)))>FBuildKit::Get().Reach) return 400.;
+        return Works::Refuse(*State,*this,P).IsEmpty()?0.:90.;
+    };
+    if (Build::Suggest(Builder.Kind,Builder.Pattern,View,Near,Works::Soil,Snag,Builder.Plan))
     {
         Builder.Hint=Works::Refuse(*State,*this,Builder.Plan);
         Builder.Good=Builder.Hint.IsEmpty();
@@ -248,6 +255,31 @@ void ACamper::BuildCamera(float Dt,FMinimalViewInfo& View)
         FCollisionShape::MakeSphere(Arm->ProbeSize),FCollisionQueryParams(SCENE_QUERY_STAT(BuildCamera),false,this)))
         Eye=Hit.Location;
     View.Location=FMath::Lerp(View.Location,Eye,double(Builder.Lift));
+}
+
+// With a wall close behind, the camera ends up at the back of the head. The
+// player's own body steps out of their view until there is room again.
+void ACamper::BuildClear(APlayerController& PC,const FMinimalViewInfo& View)
+{
+    auto* State=GetWorld()->GetGameState<ACampState>();
+    const double Gap=FVector::Dist(View.Location,GetActorLocation()+FVector(0,0,68));
+    const bool Close=State && !bInWood && !FitView && !InOpening() && Gap<(Builder.Close?150.:125.) &&
+        (Building() || Works::Covers(State->Works,GetActorLocation(),60.));
+    if (!Close && !Builder.Close) return;
+    Builder.Close=Close;
+    TArray<AActor*> All;
+    GetAttachedActors(All,true,true);
+    All.Add(this);
+    for (auto* Actor:All)
+    {
+        TInlineComponentArray<UPrimitiveComponent*> Parts(Actor);
+        for (auto* Part:Parts)
+        {
+            if (Part==Builder.Ghost.Get()) continue;
+            if (Close) PC.HiddenPrimitiveComponents.AddUnique(Part);
+            else PC.HiddenPrimitiveComponents.Remove(Part);
+        }
+    }
 }
 
 // The piece itself, standing where it would go.

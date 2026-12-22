@@ -119,6 +119,21 @@ int main()
         const Look Over{{-700,0,Head},{560,0,560},0,true};
         Piece Near;
         assert(Suggest(Wall,0,Over,T.All,[](double,double){ return 0.; },Near) && Near.X==-2 && Near.Z==Slab+Storey);
+        // A place that can't be built gives way to a good one close by, and
+        // still shows, with its reason, when nothing else is near.
+        const auto Flat=[](double,double){ return 0.; };
+        Piece Pick;
+        const Look Down{{-500,0,Head},{0,0,0},0};
+        assert(Suggest(Floor,0,Down,{},Flat,[](const Piece&){ return 90.; },Pick) && !Pick.X && !Pick.Y);
+        assert(Suggest(Floor,0,Down,{},Flat,[](const Piece& P){ return P.X || P.Y?0.:400.; },Pick) && (Pick.X || Pick.Y));
+        // Inside four walls a roof belongs on top of them, not on the floor.
+        Yard R;
+        R.Put(Floor,{-500,0,Head},{0,0,0});
+        R.Put(Wall,{-500,0,Head},{-85,0,18});
+        R.Put(Wall,{500,0,Head},{85,0,18});
+        R.Put(Wall,{0,-500,Head},{0,-85,18});
+        R.Put(Wall,{0,500,Head},{0,85,18});
+        assert(R.Aim(Roof,{-60,0,190},{85,0,150},Pick) && Pick.Z==Slab+Storey);
         std::puts("PASS upper storeys, stairs and the opening above them");
     }
     {
