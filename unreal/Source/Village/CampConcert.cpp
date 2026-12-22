@@ -122,14 +122,14 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         Path=Wardrobe;
     }
     if (!FPackageName::DoesPackageExist(Path)) return false;
-    const FString Track=Name==TEXT("VillageMags")?Name:
-        Name==TEXT("VillageTortoise")?Name:
+    const bool Tortoise=Name==TEXT("VillageTortoise");
+    const FString Track=(Name==TEXT("VillageMags") || Tortoise)?Name:
         (Name==TEXT("VillageWren") || Name==TEXT("VillageHazel") || Name==TEXT("VillageEzgi"))?TEXT("VillageWalk0"):
         Name.StartsWith(TEXT("Village"))?TEXT("VillageWalk1"):
         Name==TEXT("Barnaby")?Model:Name;
     if (!Take.Read(Track)) return false;
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
-    const bool Pet=Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
+    const bool Pet=Tortoise || Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
         || Name==TEXT("MeadowDoe") || Name==TEXT("MeadowBoar");
     const bool Painted=Pet || Name==TEXT("Ox") || Name==TEXT("Wagon") || Model==TEXT("Barnaby");
     auto* Mat=Painted ? CampScenery::Shader(Pet?TEXT("M_Friend"):
@@ -321,20 +321,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
         // Seating them here as well would be the pose that gets drawn.
         const auto* Cut=Talk && Standing.Count()?Story.Window(Local->Slot).Scene:nullptr;
         if (Rest) for (int32 I=0;I<2;++I)
-        {
-            if (Cut && Owner.StoryScene.Stage.Find(I?TEXT("Bramble"):TEXT("Clem"))) continue;
-            // Clem gets up from the bench when a job needs him somewhere else.
-            const FVector Bench(264,-100,0);
-            const bool Up=!I && Standing.Count() && !Story.Teacher(TEXT("Clem")).Equals(Bench,1.);
-            if (Up) Owner.StoryScene.Stage.Attend(Owner,TEXT("Clem"),Players[0],164);
-            else
-            {
-                if (!I && bStanding) Players[0].Locate(Bench,164);
-                Listen(I,Owner.StageTime());
-            }
-            if (!I) bStanding=Up;
-            if (Up) FCampTake::Stow(*Players[0].Body);
-        }
+            if (!Cut || !Cut->Marks.Contains(I?TEXT("Bramble"):TEXT("Clem"))) Listen(I,Owner.StageTime());
         if (Away && Standing.Count())
         {
             Standing.Apply(*Players[1].Body,FMath::Fmod(Owner.StageTime(),132./60));
@@ -353,11 +340,6 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
             for (auto& Player:Players) if (Player.Voice) Player.Voice->Stop();
         Started=-1;
         return;
-    }
-    if (bStanding)
-    {
-        Players[0].Locate(FVector(264,-100,0),164);
-        bStanding=false;
     }
     const bool Offline=FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio"))
         || FParse::Param(FCommandLine::Get(),TEXT("NonRealtimeAudio"));
