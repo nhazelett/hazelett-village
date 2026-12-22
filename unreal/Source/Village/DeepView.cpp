@@ -365,7 +365,9 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
     if (auto* Mist=Shader(TEXT("M_WhisperMist")))
         for (double X=DeepWood::First;X<9400;X+=900.)
         {
-            auto* Veil=Shape(State,TEXT("Plane"),There(X,M.Path(X)+R.FRandRange(-700,700),92),{26,3.7,1},TEXT("83999d"),
+            // The faded lower rim rests on the ground. Any deeper and the mist
+            // ends in a hard line where the sheet meets the floor.
+            auto* Veil=Shape(State,TEXT("Plane"),There(X,M.Path(X)+R.FRandRange(-700,700),146),{26,2.9,1},TEXT("83999d"),
                 FRotator(0,R.FRandRange(-62,62)+79,89),false);
             Veil->SetMaterial(0,Mist);
             Veil->SetCullDistance(4700);
