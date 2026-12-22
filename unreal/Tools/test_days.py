@@ -142,7 +142,7 @@ def step(g,info,row):
         return
     deep=info['targets'][row['target']].get('area')=='whisperwood'
     point=spot(info,row['target'])
-    reach=info['targets'][row['target']]['radius_cm']*.72
+    reach=info['targets'][row['target']]['radius_cm']*(1 if kind=='go' else .72)  # arriving ends a walk at the edge
     if deep:
         wood(g)
         stroll(g,point,reach)

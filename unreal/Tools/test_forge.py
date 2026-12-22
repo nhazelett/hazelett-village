@@ -3,7 +3,7 @@ import argparse
 import json
 import time
 
-from test_lessons import talk, pick, finish, book as journal
+from test_lessons import film, talk, pick, finish, book as journal
 from test_lots import door, sample_lots
 from test_skills import harvest, ranks
 from test_story import Trail, agree, saved, until, work
@@ -55,6 +55,7 @@ def check(count,render):
         g.do(guest,'claim tool_heads')
         g.do(guest,'pet')
         assert forge(g)[:2]==(0,0)
+        film(g,'chimney')
         go(g,1,DOOR,252)
         snap(g,-90)
         go(g,1,(DOOR[0]-101,DOOR[1]-76),134)
