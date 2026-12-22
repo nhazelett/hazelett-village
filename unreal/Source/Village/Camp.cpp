@@ -512,6 +512,8 @@ void ACampHUD::DrawHUD()
         }
         return;
     }
+    // The pattern board has the screen to itself.
+    if (Stage && Viewer->Building() && Viewer->Builder.Menu) { DrawBuildMenu(*Stage,*Viewer); return; }
     int Count=0,Together=0;
     for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
     {

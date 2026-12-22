@@ -1,6 +1,7 @@
 #include "Building.h"
 #include "Camp.h"
 #include "CampScenery.h"
+#include "Camera/CameraTypes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -8,6 +9,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -224,6 +226,28 @@ void ACamper::BuildTick(float Dt)
         }
     }
     else { Builder.Held=0; Builder.Spent=false; }
+}
+
+// Looking up at a roof swings the usual camera down into the grass. While
+// building it stays above the meadow and level with the player's head.
+void ACamper::BuildCamera(float Dt,FMinimalViewInfo& View)
+{
+    Builder.Lift=FMath::FInterpTo(Builder.Lift,Building()?1.f:0.f,Dt,9.f);
+    if (Builder.Lift<.005f) { Builder.Lift=0; return; }
+    const auto* Arm=FindComponentByClass<USpringArmComponent>();
+    if (!Arm || FitView) return;
+    const FVector Pivot=Arm->GetComponentLocation()+Arm->TargetOffset;
+    FVector Eye=Pivot-View.Rotation.Vector()*Arm->TargetArmLength;
+    const double Lowest=FMath::Max(Works::Soil(Eye.X,Eye.Y)+165.,GetActorLocation().Z+60.);
+    if (Eye.Z>=Lowest) return;
+    const double Back=FMath::Max(150.,double(Arm->TargetArmLength)*FMath::Cos(FMath::DegreesToRadians(double(View.Rotation.Pitch))));
+    Eye=Pivot-FRotator(0,View.Rotation.Yaw,0).Vector()*Back;
+    Eye.Z=Lowest;
+    FHitResult Hit;
+    if (GetWorld()->SweepSingleByChannel(Hit,Pivot,Eye,FQuat::Identity,Arm->ProbeChannel,
+        FCollisionShape::MakeSphere(Arm->ProbeSize),FCollisionQueryParams(SCENE_QUERY_STAT(BuildCamera),false,this)))
+        Eye=Hit.Location;
+    View.Location=FMath::Lerp(View.Location,Eye,double(Builder.Lift));
 }
 
 // The piece itself, standing where it would go.

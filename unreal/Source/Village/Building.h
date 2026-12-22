@@ -79,7 +79,7 @@ struct FBuildHand
     int32 Kind=Build::Floor,Pattern=0,Turn=0,Target=0;
     int32 Style[Build::Shapes]={};
     bool Chosen=false;
-    float Held=0;
+    float Held=0,Lift=0;
     bool Spent=false;
     Build::Piece Plan;
     FString Hint,Note,GhostName;

@@ -1,5 +1,6 @@
 """Add the same one-click local helpers to an archived Windows build."""
 import argparse
+import json
 from pathlib import Path
 import re
 import shutil
@@ -17,6 +18,7 @@ def opening_cues(source):
 # Matches Homecoming.h. Identify only the complete retired export, even if
 # resaved with different line endings or time labels. Never log the text.
 RETIRED = 0x73db5bc3
+WORKSHOP = '2026122200'
 
 
 def captions(data):
@@ -155,9 +157,34 @@ def prepare(folder, homecoming=None):
         encoding='ascii')
     print('Prepared menu and local multiplayer launchers')
 
+def workshop(folder, source):
+    """Add a launcher that opens straight into building, on a copy of a finished village."""
+    kit = json.loads((folder/'Village/World/building.json').read_bytes())
+    world = json.loads(source.read_bytes())
+    player = world['players']['local-1']
+    player.update(area='village', position=[-84, .93, -12], yaw=0)
+    player.setdefault('skills', {})['building'] = dict(level=max(p['level'] for p in kit['patterns']), xp=0)
+    world['gathering']['stockpile'].update(wood=20000, stone=20000)
+    world.pop('building', None)
+    save = folder/'Village/Saved/Tests'/WORKSHOP/'world.json'
+    save.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # Whatever has been built in this copy since stays there.
+        with save.open('x') as file:
+            json.dump(world, file)
+    except FileExistsError:
+        print('Kept the building world already in this package')
+    (folder/'Build-Outside.cmd').write_text(
+        '@echo off\ncd /d "%~dp0"\nstart "" "Village\\Binaries\\Win64\\Village.exe" "/Engine/Maps/Entry?Slot=1" -game '
+        f'-NoSteam -NoMessaging -windowed -ResX=1280 -ResY=720 -CampTest={WORKSHOP}\n', encoding='ascii')
+    print('Prepared Build-Outside.cmd')
+
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('folder', type=Path)
     parser.add_argument('--homecoming', type=Path, help='Use a prior local draft for a new package')
+    parser.add_argument('--workshop', type=Path, help="A finished village's world.json, copied for Build-Outside.cmd")
     args = parser.parse_args()
     prepare(args.folder, args.homecoming)
+    if args.workshop:
+        workshop(args.folder, args.workshop)

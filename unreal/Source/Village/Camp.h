@@ -248,6 +248,7 @@ public:
     void BuildOpen();
     void BuildClose();
     void BuildMenu(bool Show);
+    void BuildCamera(float Dt,FMinimalViewInfo& View);
     void BuildPick(int32 Kind,int32 Pattern);
     void BuildCycle(int32 Way);
     void BuildClick();
