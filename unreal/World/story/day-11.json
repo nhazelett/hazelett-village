@@ -23,7 +23,7 @@
       "why": "A house walked in overnight, and everyone else is too nervous to knock.",
       "scene": {
         "view": 90,
-        "at": {"Mayor Hale": [-6135, -800], "Wren": [-5815, -790], "Bramble": [-6245, -705]},
+        "at": {"Mayor Hale": [-6100, -800], "Wren": [-5830, -870], "Bramble": [-6190, -680]},
         "lines": [
           {
             "speaker": "Mayor Hale",

@@ -134,6 +134,17 @@ def stump(g,info):
     print('PASS the Old Stump fell to sword, shield and roll,',falls,'falls')
 
 
+def firewood(g,amount):
+    """An empty pile means a walk to the pines, the same as it does for a player."""
+    felled={e['target'] for e in g.events() if e['verb']=='tree_felled'}
+    for tree in ('pine-083','pine-155','pine-153','pine-081','pine-084'):
+        if until(g).wood>=amount:return
+        if tree in felled:continue
+        go(g,1,tree,206)
+        harvest(g,1,tree,'tree_felled')
+    assert until(g).wood>=amount,until(g)
+
+
 def step(g,info,row):
     key,kind=row['id'],row['type']
     until(g,focus=key,timeout=20)
@@ -182,7 +193,11 @@ def step(g,info,row):
         hold(g,[1],False)
         return
     if kind=='deliver':
+        now=until(g)
+        if row['material']=='wood':firewood(g,now.need-now.score)
+        end=time.monotonic()+300
         while until(g).focus==key:
+            assert time.monotonic()<end,until(g)
             go(g,1,'pile',227)
             work(g)
             go(g,1,point,reach)
