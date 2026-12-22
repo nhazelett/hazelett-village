@@ -56,6 +56,8 @@ struct FSceneStage
     void Attend(ACampState& State,const TCHAR* Name,FCampPerformer& Person,float Facing);
 private:
     const FCutscene* Playing=nullptr;
+    // Somebody is close enough, and ready, to take the hand they hold out.
+    bool Shaking(const FString& Name) const;
     TMap<FString,FSceneActor> Actors;
     TMap<FString,FStroll> Strolls;
     int32 Beat=-1;

@@ -81,19 +81,20 @@
             "pace": {"owl": 178}
           },
           {
-            "seconds": 4.4,
+            "seconds": 4.8,
             "cam": {"eye": [[60, 1050, 110], [20, 1090, 125]], "look": ["Wren"], "fov": 42},
-            "move": {"Wren": [[-150, 1420]]},
+            "move": {"Wren": [[-144, 1386]]},
             "pace": {"Wren": 118}
           },
           {
-            "seconds": 2.4,
-            "cam": {"eye": [[-55, 1180, 158], [-72, 1212, 150]], "look": [[-114, 1232, 0], [-130, 1318, 8]], "fov": 50}
+            "seconds": 3.9,
+            "cam": {"eye": [[20, 1120, 140], [-10, 1140, 122]], "look": [[-116, 1270, 20], [-136, 1355, 55]], "fov": 52},
+            "act": {"Wren": "Crouch"}
           },
           {
             "speaker": "Wren",
             "line": "Look at this, Pip. Heavy boots, somebody in a great hurry, and a dog who stops to sniff everything.",
-            "cam": {"eye": [[-62, 1196, 122], [-82, 1214, 126]], "look": [[-150, 1420, 136]], "fov": 46},
+            "cam": {"eye": [[-56, 1162, 122], [-76, 1180, 126]], "look": [[-144, 1386, 136]], "fov": 46},
             "act": {"Wren": "LookDown"}
           },
           {

@@ -40,14 +40,19 @@
           },
           {
             "seconds": 2.4,
-            "cam": {"eye": [[-5540, -560, 45], [-5510, -580, 55]], "look": ["cart"], "fov": 50},
-            "act": {"Mags": "Shrug"}
+            "cam": {"eye": [[-5540, -560, 45], [-5510, -580, 55]], "look": ["cart"], "fov": 50}
+          },
+          {
+            "seconds": 5.2,
+            "cam": {"eye": [[-5030, -740, 112], [-5075, -705, 118]], "look": [[-5150, -340, 100], [-5120, -330, 118]], "fov": 52},
+            "act": {"Mags": "Heave"}
           },
           {
             "speaker": "Mags",
             "line": "Oh, petal, I'm sorry. I thought that puddle was shallow.",
             "cam": {"eye": [[-4870, -600, 160], [-4900, -590, 158]], "look": ["Mags"], "fov": 38},
-            "move": {"Mags": [[-5088, -364]]}
+            "move": {"Mags": [[-5088, -364]]},
+            "act": {"Mags": "Shrug"}
           },
           {
             "speaker": "Mayor Hale",

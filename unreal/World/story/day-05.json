@@ -46,13 +46,16 @@
             "line": "Good morning! Was that a GOAT? In my BUNTING? What a wonderful goat!",
             "seconds": 4.8,
             "cam": {"eye": [[-7270, -20, 160], [-7330, -10, 160]], "look": ["Mayor Hale"], "fov": 44},
-            "move": {"Mayor Hale": [[-7560, -110]], "Bramble": [[-7610, -10]]},
+            "move": {"Mayor Hale": [[-7499, -139]], "Bramble": [[-7610, -10]]},
             "pace": {"Mayor Hale": 240, "Bramble": 215},
             "act": {"Mayor Hale": "Excited"}
           },
           {
             "speaker": "Hazel",
-            "line": "I'm so sorry. I'll sew every bit of it back on, I promise. I'm Hazel, and he's mine, I'm afraid. I'm a farmer."
+            "line": "I'm so sorry. I'll sew every bit of it back on, I promise. I'm Hazel, and he's mine, I'm afraid. I'm a farmer.",
+            "cam": {"eye": [[-7345, -500, 142], [-7362, -455, 148]], "look": [[-7440, -165, 118], [-7420, -178, 128]], "fov": 48},
+            "act": {"Hazel": "Greet", "Mayor Hale": "Greet"},
+            "face": {"Hazel": [-7499, -139], "Mayor Hale": [-7390, -190]}
           },
           {
             "speaker": "Mayor Hale",
@@ -88,7 +91,8 @@
           {
             "speaker": "Hazel",
             "line": "I've grown pumpkins in gravel and beans on a barn roof. Ground like this just needs somebody to look after it.",
-            "act": {"Hazel": "LookDown"}
+            "cam": {"eye": [[-6037, 794, 122], [-6056, 832, 126]], "look": [[-6150, 1049, 92], [-6150, 1049, 136]], "fov": 50},
+            "act": {"Hazel": "Soil"}
           },
           {
             "speaker": "Mayor Hale",

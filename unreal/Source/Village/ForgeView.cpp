@@ -86,6 +86,7 @@ void FForgeScene::Show(ACampState& State)
             Head=Mobile(Piece(State,TEXT("SootHead"),FTransform::Identity,TEXT("Sphere"),TEXT("ef9f4a")));
             Tail=Mobile(Piece(State,TEXT("SootTail"),FTransform::Identity,TEXT("Sphere"),TEXT("cf6e32")));
         }
+        if (Model(TEXT("TobinPack"))) Pack=Mobile(Piece(State,TEXT("TobinPack"),FTransform::Identity));
         Tobin.Make(State,TEXT("VillageTobin"),Rules.Stage,Rules.Facing,TEXT("VillageBass"));
         if (Tobin.Body)
         {
@@ -98,6 +99,12 @@ void FForgeScene::Show(ACampState& State)
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+112,77,50),{.1,.1,1},Oak,R);
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+112,77,111),{.46,.37,.32},TEXT("276166"),R);
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+135,77,116),{.052,.29,.058},TEXT("e8b557"),R);
+    }
+    if (Pack)
+    {
+        // Everything he walked in with, set down beside him while they talk.
+        Pack->SetWorldTransform(FTransform(FRotator(0,-62,0),FVector(-6912,-1078,0),FVector(.83)));
+        Pack->SetVisibility(Story.Day==3 && State.StoryScene.Stage.Find(TEXT("Tobin")) && State.StoryScene.Stage.Find(TEXT("Mayor Hale")));
     }
     const auto StoneAt=Story.Soot();
     Stone->SetWorldLocation(StoneAt+FVector(0,0,20));

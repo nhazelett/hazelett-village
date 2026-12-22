@@ -68,7 +68,7 @@ bool Loops(const FString& Act)
 double Span(const FString& Act)
 {
     static const TMap<FString,double> Seconds={{TEXT("Wave"),2.4},{TEXT("Point"),2.6},{TEXT("Laugh"),2.6},
-        {TEXT("Shrug"),1.7},{TEXT("LookUp"),3.4},{TEXT("LookDown"),3.4},{TEXT("Greet"),2.5}};
+        {TEXT("Shrug"),1.7},{TEXT("LookUp"),3.4},{TEXT("LookDown"),3.4},{TEXT("Greet"),2.5},{TEXT("Crouch"),3.4},{TEXT("Soil"),3.4}};
     return Seconds.FindRef(Act,3.);
 }
 }
@@ -248,6 +248,16 @@ void FSceneStage::Update(ACampState& State)
     Clock=Now;
 }
 
+bool FSceneStage::Shaking(const FString& Name) const
+{
+    const auto* Self=Actors.Find(Name);
+    if (!Self || Self->Vehicle) return false;
+    for (const auto& Pair:Actors)
+        if (Pair.Key!=Name && !Pair.Value.Vehicle && !Pair.Value.Moving && Pair.Value.Act==TEXT("Greet") &&
+            FMath::Abs(FVector::Dist2D(Pair.Value.At,Self->At)-120.)<9.) return true;
+    return false;
+}
+
 void FSceneStage::Pose(ACampState& State,const FString& Name,FCampPerformer& Person,double Now,bool Talking)
 {
     auto* Actor=Actors.Find(Name);
@@ -260,7 +270,8 @@ void FSceneStage::Pose(ACampState& State,const FString& Name,FCampPerformer& Per
     const bool Walk=Actor->Moving && (!Actor->Vehicle || Cook);
     const FString Usual=Talking?TEXT("Talk"):TEXT("Listen");
     FString Act=Actor->Act.IsEmpty()?Usual:Actor->Act;
-    const auto* Motion=Walk?nullptr:Clip(Name,Act);
+    // The handshake was made for two. Alone, it's a hand to the chest and a bow.
+    const auto* Motion=Walk || (Act==TEXT("Greet") && !Shaking(Name))?nullptr:Clip(Name,Act);
     double Age=Actor->Busy>0?ClimbLength-Actor->Busy:Now-Actor->ActAt;
     if (!Loops(Act) && Age>(Motion?Motion->Length():Span(Act)))
     {
@@ -472,7 +483,8 @@ void Gesture::Play(UPoseableMeshComponent& Model,const FString& Act,double Age,d
         Right(FMath::Lerp(FVector(-15.,17.,-16.),FVector(12.,41.,-17.),Out),Down,FMath::Max(Bow,Out));
         Body.Look(-17.*Bow*Weight,0,0);
     }
-    else if (Act==TEXT("LookUp") || Act==TEXT("LookDown"))
+    // Without a motion of their own, a crouch or a handful of soil is a look at the ground.
+    else if (Act==TEXT("LookUp") || Act==TEXT("LookDown") || Act==TEXT("Crouch") || Act==TEXT("Soil"))
     {
         const double W=In*(1.-ValleyRig::Ease(2.8,3.4,Age));
         Body.Look((Act==TEXT("LookUp")?25.:-24.)*W*Weight,9.*FMath::Sin(Age*1.3)*W*Weight,0);
