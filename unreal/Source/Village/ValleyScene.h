@@ -46,6 +46,9 @@ struct FValleyScene
     bool AudioReady=false,Chimed=false;
     float RiverGain=0.f,CopseGain=0.f;
     void BuiltAt(FVector Location);
+    // Wild bushes give way to a building and come back when it is gone.
+    void Prune(const ACampState& State,const TArray<FVector>& Changed);
+    TWeakObjectPtr<class UInstancedStaticMeshComponent> Bushes;
     void Build(ACampState& State);
     void Visit(ACampState& State);
 };

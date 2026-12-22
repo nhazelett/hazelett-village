@@ -16,7 +16,14 @@ bool ACamper::AtMarker() const
 void ACamper::Interact()
 {
     const auto* PC=Cast<APlayerController>(GetController());
-    if (!PC || PC->bShowMouseCursor || FitView || bJournal || Crossing() || InOpening()) return;
+    if (!PC || PC->bShowMouseCursor || FitView || bJournal || Crossing() || InOpening() || Building()) return;
+    if (const int32 Door=Locked.IsEmpty() && !bFence?NearDoor():0)
+    {
+        FBuiltPiece Request;
+        Request.Id=Door;
+        ServerBuild(Works::Toggle,Request);
+        return;
+    }
     if (bInWood && FindFriend()) { BladeInput(BladeRules::Help); return; }
     if (const uint8 Use=DeepUse())
     {

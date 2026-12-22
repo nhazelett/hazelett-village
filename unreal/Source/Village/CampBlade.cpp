@@ -93,7 +93,8 @@ int GetTarget(const ACampState& State,const ACamper& Camper,bool Cycle,double Ra
 
 void ACamper::AttackPress()
 {
-    if (HasBowOut()) SendHunt(HuntAction::Fire);
+    if (Building()) BuildClick();
+    else if (HasBowOut()) SendHunt(HuntAction::Fire);
     else if (WithBlade()) BladeInput(BladeRules::Press);
     else GatherPress();
 }

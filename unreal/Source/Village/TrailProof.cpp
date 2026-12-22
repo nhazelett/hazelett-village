@@ -341,6 +341,7 @@ void ACamper::TrailProof(float Dt)
             }
             if (Op==TEXT("visit")) VisitTeacher();
             if (Op==TEXT("fence")) FencePress();
+            BuildOp(Words);
             if (Op==TEXT("place") || Op==TEXT("remove"))
                 ServerFence(FCampFence::Aim(*this),Op==TEXT("remove"));
             if (Op==TEXT("trades"))

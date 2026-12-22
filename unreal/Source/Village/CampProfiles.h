@@ -25,6 +25,7 @@ struct FSave
     FGatherStore Store;
     FTradeLedger Trade;
     FFamilyStory Story;
+    FBuildBook Buildings;
     bool bNewerSave=false;
     bool Read(const FString& Path);
     bool Inspect(const FString& Name,FString& Message);

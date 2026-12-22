@@ -439,7 +439,13 @@ void ACampHUD::ShowPanel(bool bTitle)
 void ACampHUD::TogglePause()
 {
     if (!PlayerOwner->GetPawn()) return;
-    if (auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn()); Pawn && Pawn->bFence) { Pawn->bFence=false; return; }
+    if (auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn()); Pawn && Pawn->bFence)
+    {
+        if (Pawn->Building() && Pawn->Builder.Menu) Pawn->BuildMenu(false);
+        else if (Pawn->Building()) Pawn->BuildClose();
+        else Pawn->bFence=false;
+        return;
+    }
     if (auto* Pawn=Cast<ACamper>(PlayerOwner->GetPawn()); Pawn && Pawn->bJournal) { Pawn->Journal(); return; }
     if (Panel) Resume();
     else

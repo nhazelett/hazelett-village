@@ -492,6 +492,7 @@ void ACampMode::Grow()
             for(const auto& Fence:Trade.Fences)
                 if(FVector::Dist2D(Fence.Point(),S.Point)<Reach+FSkillBook::Get().Workshop.Span*.5)return;
         }
+        if(Works::Covers(Buildings.Pieces,S.Point,S.Loose()?25.:Reach))return;
         for(const auto& Bed:Story.Farm.Beds)
         {
             const FVector D=FRotator(0,Bed.Facing,0).UnrotateVector(S.Point-Bed.At).GetAbs();

@@ -180,6 +180,26 @@ bool FValleyScene::IsFelled(int32 Site) const
     return Timber && Timber->Cleared.Contains(Site);
 }
 
+void FValleyScene::Prune(const ACampState& State,const TArray<FVector>& Changed)
+{
+    auto* M=Bushes.Get();
+    if(!M || Changed.IsEmpty())return;
+    const auto& All=FValleyGrove::Get().Brush;
+    bool Moved=false;
+    for(int32 I=0;I<All.Num();++I)
+    {
+        const FVector At=All[I].GetLocation();
+        bool Close=false;
+        for(const auto& P:Changed)if(FVector::DistSquared2D(P,At)<FMath::Square(420.)){Close=true;break;}
+        if(!Close)continue;
+        FTransform Pose=All[I];
+        if(Works::Covers(State.Works,At,95.))Pose.SetScale3D(FVector(.001));
+        M->UpdateInstanceTransform(I,Pose,false,false,true);
+        Moved=true;
+    }
+    if(Moved)M->MarkRenderStateDirty();
+}
+
 namespace ValeView
 {
 void Woods(ACampState& State)
@@ -195,7 +215,10 @@ void Woods(ACampState& State)
             State.Valley->Backdrop=UMaterialInstanceDynamic::Create(Far,&State);
         auto* Brush=CampScenery::Shader(TEXT("M_ValeHedge"));
         if(auto* Bushes=Garden(State,TEXT("bush_wild"),6800,false,Brush))
+        {
             Bushes->AddInstances(A.Brush,false,false,false);
+            State.Valley->Bushes=Bushes;
+        }
         Forest.Slots.SetNum(A.FirstLoose);
     }
     int32 RockCount=0;
@@ -243,6 +266,17 @@ static void Sow(FValleyScene::Patch& Patch,FIntPoint Cell,const ACampState& Stat
         if(FVector::DistSquared2D(Bed.At,Center)>FMath::Square(2350.))continue;
         const FVector Size(Bed.Side*FFarmRules::Get().Square*.71+14.);
         Foundations.Emplace(Bed.At-Size,Bed.At+Size);
+    }
+    for(const auto& Piece:State.Works)
+    {
+        const FVector Spot=Works::ToWorld(Piece.At());
+        if(FMath::Abs(Spot.X-Center.X)>1500. || FMath::Abs(Spot.Y-Center.Y)>1500. ||
+            Spot.Z>Works::Soil(Spot.X,Spot.Y)+190.)continue;
+        const bool Wide=Piece.Kind==Build::Floor || Piece.Kind==Build::Stairs;
+        if(!Wide && !Build::Edge(Piece.Kind))continue;
+        const double Along=Piece.Kind==Build::Stairs?200.:Wide?100.:9.;
+        const FVector Size=Piece.Turn%2?FVector(100.,Along,100.):FVector(Along,100.,100.);
+        Foundations.Emplace(Spot-Size,Spot+Size);
     }
     for(int I=0;I<22;++I)for(int J=0;J<22;++J)
     {
