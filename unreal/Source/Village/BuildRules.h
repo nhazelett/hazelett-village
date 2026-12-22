@@ -358,6 +358,10 @@ template<class F,class G> bool Suggest(int Kind,int Pattern,const Look& L,const 
         }
         return (Sides&1)+(Sides>>1&1)+(Sides>>2&1)+(Sides>>3&1)>=3;
     };
+    auto Floored=[&](const Piece& Q)
+    {
+        return std::any_of(Near.begin(),Near.end(),[&](const Piece& P){ return P.Kind==Floor && P.X==Q.X && P.Y==Q.Y && P.Z==Q.Z; });
+    };
     auto Try=[&](int X,int Y,int Turn)
     {
         Piece Q{0,Kind,Pattern,X,Y,0,Turn&3,false};
@@ -396,7 +400,12 @@ template<class F,class G> bool Suggest(int Kind,int Pattern,const Look& L,const 
             if ((Slope(Kind) || (Kind==Floor && Z>=Soil+Storey/2)) && !Indoors(Q)) Score+=95.;
             // Outside walls before dividing ones, and no roof inside a room.
             if (Edge(Kind) && Joined && Divides(Q)) Score+=70.;
-            if (Slope(Kind) && Walled(Q)) Score+=110.;
+            if (Slope(Kind) && Walled(Q))
+            {
+                // Nobody roofs the floor of a finished room.
+                if (Floored(Q)) continue;
+                Score+=110.;
+            }
             if (!Joined && Z==Soil && !Near.empty()) Score+=12.;
             if (Score>=Best || Conflict(Q,Near)) continue;
             Score+=Snag(Q);

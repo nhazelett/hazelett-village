@@ -236,25 +236,36 @@ void ACamper::BuildTick(float Dt)
 }
 
 // Looking up at a roof swings the usual camera down into the grass. While
-// building it stays above the meadow and level with the player's head.
+// building it stays above the meadow and level with the player's head. Around
+// buildings it also drifts back out after a doorway instead of snapping.
 void ACamper::BuildCamera(float Dt,FMinimalViewInfo& View)
 {
     Builder.Lift=FMath::FInterpTo(Builder.Lift,Building()?1.f:0.f,Dt,9.f);
-    if (Builder.Lift<.005f) { Builder.Lift=0; return; }
+    if (Builder.Lift<.005f) Builder.Lift=0;
     const auto* Arm=FindComponentByClass<USpringArmComponent>();
-    if (!Arm || FitView) return;
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!Arm || !State || bInWood || FitView || InOpening() ||
+        (!Builder.Lift && !Works::Covers(State->Works,GetActorLocation(),500.)))
+    {
+        Builder.Room=-1;
+        return;
+    }
     const FVector Pivot=Arm->GetComponentLocation()+Arm->TargetOffset;
-    FVector Eye=Pivot-View.Rotation.Vector()*Arm->TargetArmLength;
+    FVector Eye=Pivot-View.Rotation.Vector()*Arm->TargetArmLength+View.Rotation.RotateVector(Arm->SocketOffset);
     const double Lowest=FMath::Max(Works::Soil(Eye.X,Eye.Y)+165.,GetActorLocation().Z+60.);
-    if (Eye.Z>=Lowest) return;
-    const double Back=FMath::Max(150.,double(Arm->TargetArmLength)*FMath::Cos(FMath::DegreesToRadians(double(View.Rotation.Pitch))));
-    Eye=Pivot-FRotator(0,View.Rotation.Yaw,0).Vector()*Back;
-    Eye.Z=Lowest;
+    if (Builder.Lift && Eye.Z<Lowest)
+    {
+        const double Back=FMath::Max(150.,double(Arm->TargetArmLength)*FMath::Cos(FMath::DegreesToRadians(double(View.Rotation.Pitch))));
+        FVector High=Pivot-FRotator(0,View.Rotation.Yaw,0).Vector()*Back;
+        High.Z=Lowest;
+        Eye=FMath::Lerp(Eye,High,double(Builder.Lift));
+    }
     FHitResult Hit;
-    if (GetWorld()->SweepSingleByChannel(Hit,Pivot,Eye,FQuat::Identity,Arm->ProbeChannel,
-        FCollisionShape::MakeSphere(Arm->ProbeSize),FCollisionQueryParams(SCENE_QUERY_STAT(BuildCamera),false,this)))
-        Eye=Hit.Location;
-    View.Location=FMath::Lerp(View.Location,Eye,double(Builder.Lift));
+    const float Room=GetWorld()->SweepSingleByChannel(Hit,Pivot,Eye,FQuat::Identity,Arm->ProbeChannel,
+        FCollisionShape::MakeSphere(Arm->ProbeSize),FCollisionQueryParams(SCENE_QUERY_STAT(BuildCamera),false,this))?Hit.Time:1.f;
+    // Quick to come in, so a wall is never seen through, and slow to leave.
+    Builder.Room=Builder.Room<0?Room:FMath::FInterpTo(Builder.Room,Room,Dt,Room<Builder.Room?40.f:5.f);
+    View.Location=FMath::Lerp(Pivot,Eye,double(Builder.Room));
 }
 
 // With a wall close behind, the camera ends up at the back of the head. The
