@@ -138,18 +138,14 @@ void ACampMode::FinishTrial(ACamper& Player)
     if (!A.Contest) return;
     const auto& Trial=FHuntRules::Get().Trial;
     auto& Best=A.Mark;
-    const int32 Score=A.Points, Medal=Trial.Medal(Score);
-    const auto* Ribbon=FTrialRules::Ribbon(Medal);
-    HuntEvent(TEXT("challenge_ended"),Player,Trial.Id,Player.GetActorLocation(),Ribbon,Score);
-    if (Medal>Best.Medal)
-        HuntEvent(TEXT("medal_earned"),Player,Trial.Id,Player.GetActorLocation(),Ribbon,Score);
+    const int32 Score=A.Points;
+    HuntEvent(TEXT("challenge_ended"),Player,Trial.Id,Player.GetActorLocation(),{},Score);
     if (Score>Best.Score)
     {
         Best.Score=Score;
-        Best.Medal=Medal;
-        HuntEvent(TEXT("record_set"),Player,Trial.Id,Player.GetActorLocation(),Ribbon,Score);
+        HuntEvent(TEXT("record_set"),Player,Trial.Id,Player.GetActorLocation(),{},Score);
     }
-    Player.ClientNote(FString::Printf(TEXT("%s    %d    %s    /    Best %d"),*Trial.Name,Score,Ribbon,Best.Score));
+    Player.ClientNote(FString::Printf(TEXT("%s    %d    /    Best %d"),*Trial.Name,Score,Best.Score));
     A.Contest=false;
     StorySync(TEXT("challenge"));
 }

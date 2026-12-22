@@ -329,7 +329,7 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         if ((Side|Stage)<0) Side*=-1;
         // Leave room above Mags for her horns and above Ambrose for his hat.
         const bool Tall=Line.Speaker==TEXT("Mags") || Line.Speaker==TEXT("Ambrose");
-        if (Tall) Head.Z+=6;
+        if (Tall) Head.Z+=9;
         Eye=Head+((Forward*.89+Side*.45)*((Tall?228:196)-Push*.35)+FVector(0,0,9))*Scale;
         Target=Head+(Side*-11+FVector(0,0,-10))*Scale;
         View.FOV=46;
@@ -407,7 +407,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
             if (Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)
                 Head=At+FVector(0,0,Scale*((Who==TEXT("Bramble") || Who==TEXT("Clem"))?120:155));
         }
-        if (Who==TEXT("Mags")) Head.Z+=6;
+        if (Who==TEXT("Mags")) Head.Z+=9;
         const FVector Aim=Head+FVector(0,0,-6*Scale)+Right*9*Scale;
         const FVector Eye=Head+(Forward*(Who==TEXT("Mags")?201.:174.)+Right*36+FVector(0,0,11))*Scale;
         if (TalkBlend<.2f || FVector::Dist(TalkTarget,Aim)>70.) { TalkTarget=Aim; TalkEye=Eye; }

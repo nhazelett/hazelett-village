@@ -226,10 +226,10 @@ void ACamper::TrailProof(float Dt)
                 const auto& H=State->Story.Hunt;
                 FString Gear,Animals,Stock;
                 for (const auto& A:H.Players)
-                    Gear+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"),
+                    Gear+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"),
                         A.Owner.IsEmpty()?TEXT("-"):*A.Owner.Replace(TEXT(" "),TEXT("_")),A.Sword.IsEmpty()?TEXT("-"):*A.Sword,
-                        int(A.Bow),A.Hits,int(A.Block),int(A.Roll),A.Contest,A.Rounds,A.Points,A.Post.Score,A.Post.Medal,
-                        A.Mark.Score,A.Mark.Medal,A.Bag.Goods.Num(),int(A.Drawn));
+                        int(A.Bow),A.Hits,int(A.Block),int(A.Roll),A.Contest,A.Rounds,A.Points,A.Post.Score,
+                        A.Mark.Score,A.Bag.Goods.Num(),int(A.Drawn));
                 for (const auto& A:H.Animals)
                     Animals+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d"),*A.Id,
                         A.Finder.IsEmpty()?TEXT("-"):*A.Finder.Replace(TEXT(" "),TEXT("_")),A.Taken,A.Studied,A.Wounds,

@@ -348,7 +348,7 @@ def validate_hunt(data,day):
     require(post['hits']==3 and steps['spin_post']['amount']==post['hits']+2 and
             0<post['impact_s']<post['turn_s'] and 0<post['reach_cm']<=post['radius_cm'],'quintain')
     mark=data['challenge']
-    require(mark['id']=='mark' and 0<mark['bronze']<mark['silver']<mark['gold'] and 0<mark['rounds']<=20 and
+    require(mark['id']=='mark' and 0<mark['rounds']<=20 and
             0<mark['seconds']<=180 and mark['hit']>0,"Wren's Mark")
     names=data['sword_names']
     require(20<=len(names)==len(set(names)) and len(names)%5==0 and
@@ -356,7 +356,8 @@ def validate_hunt(data,day):
     targets=data['range']
     require(0<2*targets['rise_s']<targets['on_s'] and len(targets['marks_cm'])>=2,'moving target')
     left=mark['seconds']-(mark['rounds']-1)*targets['on_s']-targets['rise_s']
-    require(left>0 and mark['rounds']*mark['hit']+int(left)*mark['time_bonus']>=mark['gold'],'mark gold reachable')
+    require(left>0,'time for every target')
+    require(not {'bronze','silver','gold'}&set(mark),'no medals')
     friends=set(data['friends'])
     require(friends.issuperset('fox_kit owl beaver otter hawk goose lamb ferret salamander cat dog goat'.split()),'friends')
     entries={row['id']:row for row in data['species']}
@@ -379,7 +380,7 @@ def check_hunt(folder,day):
     data=json.loads((folder/'hunt.json').read_bytes())
     validate_hunt(data,day)
     for path,value in [(('species',0,'shots'),2),(('species',-1,'shots'),1),(('friends',),['owl']),
-                       (('challenge','gold'),900),(('challenge','silver'),4),(('sword_names',0),'Bad/Name'),(('teaching','impact_s'),8),
+                       (('challenge','seconds'),9),(('challenge','gold'),60),(('sword_names',0),'Bad/Name'),(('teaching','impact_s'),8),
                        (('roll_protection_s',),.39),(('roll_protection_s',),.6)]:
         bad=deepcopy(data)
         parent=bad
@@ -391,7 +392,7 @@ def check_hunt(folder,day):
         except ValueError:
             continue
         raise AssertionError(path)
-    print('PASS one border, personal runes, reachable medals, sword names, roll window, calm study, shots and protected friends, nine rejections')
+    print('PASS one border, personal runes, one best score and no medals, sword names, roll window, calm study, shots and protected friends, nine rejections')
 
 
 def validate_farm(farm, day, west):

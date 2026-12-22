@@ -113,7 +113,7 @@ Night: the trio. Before he plays: "I don't play." (He plays.)
 
 **Job card: the sword** (after Tobin's post)
 - Hit, block and roll. Higher Sword levels open new moves and combos.
-- Tobin's post is a challenge: beat your best for bronze, silver and gold.
+- Tobin's post stays up for practice whenever you want it.
 - *Closing:* "Learn the rhythm, and the Whisperwood is yours."
 
 **Job card: hunting and tracking** (after the glade)

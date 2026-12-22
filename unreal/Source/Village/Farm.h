@@ -195,6 +195,7 @@ namespace Garden
 {
     TArray<FBagItem> Gifts(const FFamilyStory& S,int32 Seat);
     FVector Delivery(const FFamilyStory& S,int32 Seat);
+    FVector Stand();
     bool AtDisplay(const FFamilyStory& S);
     FVector Evening(const FFamilyStory& S);
     FVector Target(const FFamilyStory& S,int32 Seat,const FStoryTask& Task);

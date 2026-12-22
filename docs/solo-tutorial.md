@@ -22,7 +22,7 @@ Personal things follow the player everywhere, both ways. What you earn in the ho
 | Skill levels, XP and unlocks | Villagers, their homes and schedules |
 | Your bag, named sword, tools and their maker tags | The stockpile, the shop shelf and sales |
 | First-taste stamina, Well Fed, health for good | Village records, the garden board, the family board |
-| Personal medals and best scores | Crops in beds on the host's land |
+| Personal best scores | Crops in beds on the host's land |
 | Job cards seen, your journal | Story progress past the tutorial |
 | Bestiary pages you found (your name stays on them) | The host's bestiary, which gains your finds as "found by" you |
 | Recipes you discovered (your name stays on them) | The host's recipe book, which gains your discoveries |

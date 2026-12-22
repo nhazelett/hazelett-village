@@ -42,11 +42,6 @@ bool Number(const Obj& Row,const TCHAR* Key,T& Out,double Max=10000)
 }
 }
 
-const TCHAR* FTrialRules::Ribbon(int32 Medal)
-{
-    return Medal==3?TEXT("Gold"):Medal==2?TEXT("Silver"):Medal==1?TEXT("Bronze"):TEXT("Unranked");
-}
-
 const FHuntRules& FHuntRules::Get()
 {
     static const FHuntRules Data=[](){
@@ -101,9 +96,7 @@ bool FHuntRules::Load()
     auto& D=Trial;
     if (!Word(*Contest,TEXT("id"),D.Id) || !Word(*Contest,TEXT("name"),D.Name) || !Word(*Contest,TEXT("host"),D.Host) ||
         !Number(*Contest,TEXT("seconds"),D.Seconds,180) || !Number(*Contest,TEXT("rounds"),D.Rounds,20) ||
-        !Number(*Contest,TEXT("hit"),D.Hit) || !Number(*Contest,TEXT("time_bonus"),D.TimeBonus) ||
-        !Number(*Contest,TEXT("bronze"),D.Bronze) || !Number(*Contest,TEXT("silver"),D.Silver) ||
-        !Number(*Contest,TEXT("gold"),D.Gold) || !(D.Bronze<D.Silver && D.Silver<D.Gold)) return false;
+        !Number(*Contest,TEXT("hit"),D.Hit) || !Number(*Contest,TEXT("time_bonus"),D.TimeBonus)) return false;
     for (const auto& Value:*List)
     {
         const Obj* Row=nullptr;
@@ -274,19 +267,36 @@ void FHunt::Write(const Obj& Row) const
     Row->SetObjectField(TEXT("hunt"),FJsonObjectConverter::UStructToJsonObject(Copy,0,CPF_Transient));
 }
 
+// Saves from before December 21, 2026 hold a medal beside each best score.
+static void DropMedals(const Obj& Data)
+{
+    const TArray<TSharedPtr<FJsonValue>>* List=nullptr;
+    if (!Data->TryGetArrayField(TEXT("players"),List)) return;
+    for (const auto& Value:*List)
+    {
+        const Obj* Archer=nullptr;
+        if (!Value->TryGetObject(Archer)) continue;
+        for (const TCHAR* Name:{TEXT("post"),TEXT("mark")})
+        {
+            const Obj* Best=nullptr;
+            if ((*Archer)->TryGetObjectField(Name,Best)) (*Best)->RemoveField(TEXT("medal"));
+        }
+    }
+}
+
 bool FHunt::Read(const Obj& Row)
 {
     if (!Row->HasField(TEXT("hunt"))) return true;
     const auto& R=FHuntRules::Get();
     const Obj* Value=nullptr;
-    if (!R.Valid || !Row->TryGetObjectField(TEXT("hunt"),Value) ||
-        !FJsonObjectConverter::JsonObjectToUStruct((*Value).ToSharedRef(),this,0,CPF_Transient,true) ||
+    if (!R.Valid || !Row->TryGetObjectField(TEXT("hunt"),Value)) return false;
+    DropMedals(*Value);
+    if (!FJsonObjectConverter::JsonObjectToUStruct((*Value).ToSharedRef(),this,0,CPF_Transient,true) ||
         Players.Num()!=8 || Perch<0 || Perch>8 || !Stock.Valid()) return false;
     for (const auto& P:Players)
     {
         if (!CleanName(P.Sword) || P.Owner.Len()>64 || (P.Owner.IsEmpty() && (P.Bow || !P.Sword.IsEmpty())) ||
-            !P.Bag.Valid() || P.Hits<0 || P.Hits>R.Hits || P.Post.Score<0 || P.Post.Medal<0 || P.Post.Medal>3 || P.Mark.Score<0 ||
-            R.Trial.Medal(P.Mark.Score)!=P.Mark.Medal) return false;
+            !P.Bag.Valid() || P.Hits<0 || P.Hits>R.Hits || P.Post.Score<0 || P.Mark.Score<0) return false;
     }
     TSet<FString> Seen;
     for (const auto& A:Animals)

@@ -16,6 +16,7 @@ from test_lots import PLAN
 DATA=json.loads((WORLD/'farm.json').read_bytes())
 PAGE=json.loads((WORLD/'story/day-05.json').read_bytes())
 CROW,TABLE,STRAW,BED=(PAGE['targets'][key]['at_cm'][:2] for key in ('crow','display','straw',PAGE['bed']))
+STAND=TABLE[0],TABLE[1]+150
 Bed=namedtuple('Bed','id owner side crop plants wet grade amount grams x y')
 Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id option side plots')
 FIELD=PAGE['targets']['field']['at_cm'][:2]
@@ -273,7 +274,7 @@ def harvest(g):
     assert not any(v['item'] in NAMES for v in record['hunt']['stock']['goods'])
     print('PASS',g.count,'records and personal harvests. Offline helpers and crate checked when playing together.',flush=True)
     for seat in sorted(g.children):
-        yaw=aim(g,seat,TABLE,199)
+        yaw=aim(g,seat,TABLE,120)
         work(g,seat)
     finish(g,'first_harvest',card=True)
     agree(g,'-',phase='night')
@@ -283,7 +284,7 @@ def harvest(g):
         g.shot(1)
     night=restart(g,'-','night')
     assert night.trophy==ripe.plots[night.winner].crop and not night.hat and not night.visible
-    snap(g,face(g,1,TABLE),-9)
+    snap(g,face(g,1,STAND),-9)
     g.do(1,'journal')
     g.do(1,'select')
     board(g,1,True)

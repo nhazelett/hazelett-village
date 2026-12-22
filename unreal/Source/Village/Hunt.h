@@ -11,9 +11,6 @@ struct FTrialRules
     FString Id, Name, Host;
     double Seconds=0;
     int32 Rounds=0, Hit=0, TimeBonus=0;
-    int32 Bronze=0, Silver=0, Gold=0;
-    int32 Medal(int32 Points) const { return int32(Points>=Bronze)+int32(Points>=Silver)+int32(Points>=Gold); }
-    static const TCHAR* Ribbon(int32 Medal);
 };
 
 struct FWildKind
@@ -77,7 +74,6 @@ struct FTrialBest
 {
     GENERATED_BODY()
     UPROPERTY() int32 Score=0;
-    UPROPERTY() int32 Medal=0;
 };
 
 USTRUCT()

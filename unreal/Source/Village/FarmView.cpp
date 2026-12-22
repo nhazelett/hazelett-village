@@ -225,7 +225,7 @@ void FGardenScene::Show(ACampState& State)
     const auto Now=State.StageTime();
     const auto Tent=R.Tent.At(), Seed=R.SeedTable.At();
     const auto Crow=FStoryBook::Get().Task(TEXT("raise_crow"))->Place.Point;
-    const auto Table=FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point;
+    const auto Table=Garden::Stand();
     const bool First=S.Day==5 && S.Phase==FFamilyStory::Morning && !S.Finished;
     const bool Night=S.Day>=5 && (S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep || S.Phase==FFamilyStory::Dusk);
     if (Fixtures.IsEmpty())
@@ -571,7 +571,7 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
     }
     else if (S.Phase==FFamilyStory::Night)
     {
-        const auto Table=FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point;
+        const auto Table=Garden::Stand();
         const auto& Spot=CampDog::Stops[2];
         const auto Age=(Now-F.Goodnight)/S.Page()->Fade;
         if (Age<.5)

@@ -104,11 +104,11 @@ Each step is either `shared` (done once for the family) or `each` (every player 
 
 ## Day 4: Tobin, then Wren. Into the Whisperwood
 
-**Teaches:** fighting, then tracking. **New systems:** Sword skill, Wren's Mark and its medals, locking on to animals, the bestiary, the Whisperwood.
+**Teaches:** fighting, then tracking. **New systems:** Sword skill, Wren's Mark, locking on to animals, the bestiary, the Whisperwood.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
-| 4.1 | Don't name it something stupid | Each player takes their sword at the fire. A pop-up asks for its name, with a list to pick from. Then they try Tobin's practice post: three hits, one block, one roll. | The post spins. Hit it and the weighted arm comes round at you, so the lesson on blocking and dodging teaches itself. Afterwards the post stays up for practice, with no medals. The sword can be renamed at Tobin's anvil. |
+| 4.1 | Don't name it something stupid | Each player takes their sword at the fire. A pop-up asks for its name, with a list to pick from. Then they try Tobin's practice post: three hits, one block, one roll. | The post spins. Hit it and the weighted arm comes round at you, so the lesson on blocking and dodging teaches itself. Afterwards the post stays up for practice. The sword can be renamed at Tobin's anvil. |
 | 4.2 | Read the ground | Wren shows prints by the trail. Follow them to a hare, lock on to it and study it. Then she hands each player a bow. | Run at it and it is gone, and Wren just waits for you to try again. Nobody takes the hare. "We're not here to take. Only to know." It becomes the first page of the bestiary, with the finder's name. The bow comes with her rule: "You'll never run out of arrows. You can run out of reasons." |
 | 4.3 | The edge of the wood | Walk the trail to the gate. Everyone puts a hand on the waystone. | It lights one rune per player. |
 | 4.4 | First steps in | Clear the first glade of Thornlings together and walk home. | The first real fight. The Whisperwood stays open from here on. |
@@ -214,7 +214,7 @@ The morning after Ambrose, the Mayor's line is the handover: "Well. I've run out
 What is waiting, with nothing required:
 
 - Every job has more to unlock every 5 levels, a collection page to fill and a record to set.
-- Three challenges with silver and gold still to win.
+- Wren's Mark, with your own best score to beat.
 - The Whisperwood climbs a level each run. Red boxes start at level 25.
 - The board posts two or three small requests a day from villagers, scaled to what the family is good at.
 - Gus, Fen, Mort and Hamish each arrive when the family is ready: their hint appears after the family has done enough of the thing they teach (Mort after enough ore, Hamish after enough hunting and farming), and never two at once.

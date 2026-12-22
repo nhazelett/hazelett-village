@@ -396,7 +396,8 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         Title=Trial.Name;
         Info=FString::Printf(TEXT("%d pts    /    %d of %d    /    %.0f s"),Archer.Points,Archer.Rounds,Trial.Rounds,
             FMath::Max(0.,Trial.Seconds-State.StageTime()+Archer.Start));
-        Hint=FString::Printf(TEXT("Bronze %d    Silver %d    Gold %d"),Trial.Bronze,Trial.Silver,Trial.Gold);
+        Hint=Archer.Mark.Score>0?FString::Printf(TEXT("Your best is %d"),Archer.Mark.Score):
+            FString(TEXT("Shoot the wooden targets as they slide out"));
         Ratio=Archer.Rounds/float(Trial.Rounds);
     }
     const bool Offered=Step && !Story.HasLesson(*Step);

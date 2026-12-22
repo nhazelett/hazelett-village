@@ -105,13 +105,13 @@ Day files and whatever small pieces they need: Bramble playing along while the f
 
 - Swords handed out per player with an optional name. Sword skill gates moves per trades.md (earlier-level moves stay available in the testing tools).
 - The practice post: spins when hit, the arm can clip the player, block and roll avoid it.
-- Challenges framework: start at the villager, a score, bronze, silver and gold thresholds in data, personal bests in the save, `medal_earned` event. The Post is the first and Wren's Mark (bow targets) is the second.
+- Challenges framework: start at the villager, a score, personal bests in the save, no medals (Nick, Dec 21). The Post is the first and Wren's Mark (bow targets) is the second.
 - Animals that bolt when a player sprints at them or after the first hit. No wind or crouch (Nick, Dec 20). Prints that fade.
 - The bow, handed out by Wren. Unlimited arrows, no ammo count. Hunting per `docs/biomes.md`: shots to drop, drops to the stockpile and the bag, Fine specimens, friends-only species. Arrow upgrades come later.
 - Study: within 5 m of a calm animal for three seconds. Bestiary page with the finder's name. Hunting XP.
 - Day 4 file, using the existing trail, waystone crossing and Thornling glade.
 
-**Done when:** day 4 bot run passes at 1, 4 and 8. A bot that sprints at the hare spooks it and a bot that walks up does not. A hare takes one arrow and its drops survive a reload. Medals survive a reload.
+**Done when:** day 4 bot run passes at 1, 4 and 8. A bot that sprints at the hare spooks it and a bot that walks up does not. A hare takes one arrow and its drops survive a reload. Best scores survive a reload.
 **Try this, Nick:** study the hare, then take your bow to the meadow and bring home a pheasant.
 
 ### T8. Farming and day 5
@@ -155,7 +155,7 @@ The S1 rules apply to every job after it, H1 and T10 to T14 included. Then J1 be
 Read [solo-tutorial.md](../solo-tutorial.md).
 
 - Finishing day 11 opens play together: host your village, or join another player's. Before that, joining is closed, and the menu says why.
-- A joiner lands in the host's village and brings their personal profile: look, skills and unlocks, bag, named tools and sword, first tastes and stamina, medals, journal and job cards. The host checks it on arrival (no values above the caps in data, no unknown items) and owns it while the joiner is there.
+- A joiner lands in the host's village and brings their personal profile: look, skills and unlocks, bag, named tools and sword, first tastes and stamina, best scores, journal and job cards. The host checks it on arrival (no values above the caps in data, no unknown items) and owns it while the joiner is there.
 - Personal progress earned in the host's village goes home with the player. The host keeps a copy for the next visit, and the newer one wins.
 - A joiner's bestiary finds and recipe discoveries are added to the host's books with the joiner's name. The host's village records, buildings, stockpile and story stay the host's.
 - A first-time joiner gets a homestead stake to place in the host's village.

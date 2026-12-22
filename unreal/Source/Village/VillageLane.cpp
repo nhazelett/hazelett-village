@@ -270,7 +270,7 @@ void ACampHUD::DrawVillageMap(const ACampState& State,const ACamper& Camper)
         Symbol(A,TEXT("Open field"),Lake);
     }
     if (S.Done(TEXT("mend_hat")))
-        if (const auto* Stand=FStoryBook::Get().Task(TEXT("show_harvest"))) Symbol(At(Stand->Place.Point),TEXT("Hazel's display"),Lake);
+        Symbol(At(Garden::Stand()),TEXT("Hazel's display"),Lake);
     if (const auto* Post=FStoryBook::Get().Task(TEXT("spin_post"))) Symbol(At(Post->Place.Point),TEXT("Practice post"),Lake);
     for (const auto& Bed:S.Farm.Beds)
     {

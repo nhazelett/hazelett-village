@@ -10,7 +10,7 @@
     "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "field": {"at_cm": [-6770, 2120, 0], "radius_cm": 650},
     "crow": {"at_cm": [-6130, 1230, 0], "radius_cm": 222},
-    "display": {"at_cm": [-6960, 215, 0], "radius_cm": 213},
+    "display": {"at_cm": [-6960, -110, 0], "radius_cm": 150},
     "straw": {"at_cm": [-6300, 1530, 0], "radius_cm": 260}
   },
   "lots": [{"id": "cottage", "stage": "framed"}],

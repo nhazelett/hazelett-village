@@ -17,7 +17,7 @@ PAGE=json.loads((WORLD/'story/day-04.json').read_bytes())
 POST,WREN,LESSON,BED=(PAGE['targets'][k]['at_cm'][:2] for k in ['quintain','feathers','lesson',PAGE['bed']])
 PAGE_STUDY=next(s['seconds'] for m in PAGE['missions'] for s in m['steps'] if s['id']=='watch_hare')
 GATE=EDGE['at_cm'][:2]
-Player=namedtuple('Player','owner name bow hits block roll contest rounds score post medal mark bow_medal goods drawn')
+Player=namedtuple('Player','owner name bow hits block roll contest rounds score post mark goods drawn')
 Animal=namedtuple('Animal','finder taken studied wounds gone away fine coat')
 Hunt=namedtuple('Hunt','elapsed perch trail players animals stock')
 
@@ -177,7 +177,7 @@ def follow(g,guest):
         if not a.contest:
             break
         time.sleep(.61)
-    assert a.bow_medal and a.mark and a.rounds==DATA['challenge']['rounds'],a
+    assert a.mark and a.rounds==DATA['challenge']['rounds'],a
     print("PASS Wren's Mark used real moving targets, score",a.mark)
     go(g,guest,(702,-536),103)
     g.do(guest,'aim hare')
@@ -192,14 +192,14 @@ def follow(g,guest):
     time.sleep(.31)
     for seat in g.children:
         h=field(g,seat)
-        assert not h.trail and h.stock==f.stock and h.players[guest].bow_medal==a.bow_medal
+        assert not h.trail and h.stock==f.stock and h.players[guest].mark==a.mark
     g.stop()
     before=saved(g)
     h=before['story']['hunt']
     person=h['players'][guest-1]
     assert person['owner']==before['players'][f'local-{guest}']['name'] and person['sword']=='Reed'
     assert before['players'][f'local-{guest}']['skills']['hunting']['xp']>0
-    assert person['mark']['medal']==a.bow_medal
+    assert person['mark']=={'score':a.mark}
     assert len(h['stock']['goods'])==2 and len(person['bag']['goods'])==a.goods+int('trophy' in g.actors('creature_taken')[0]['details'])
     g.start()
     agree(g,'waystone')
@@ -208,10 +208,10 @@ def follow(g,guest):
         assert h.animals['hare'].taken==1 and h.stock==f.stock
         assert h.animals['hare'].finder==f.players[guest].owner
         for i,p in h.players.items():
-            for key in ['owner','name','bow','hits','block','roll','post','medal','mark','bow_medal','goods']:
+            for key in ['owner','name','bow','hits','block','roll','post','mark','goods']:
                 assert getattr(p,key)==getattr(f.players[i],key),(key,p,f.players[i])
     assert g.checkpoint()['story']['hunt']['players'][guest-1]==person
-    print('PASS one arrow, shared meat and fur, any trophy in the personal bag, finder, sword name and the medal after a reload')
+    print('PASS one arrow, shared meat and fur, any trophy in the personal bag, finder, sword name and the best score after a reload')
     if g.render:
         for op in ['journal','page','page','journal']:
             g.do(1,op)
@@ -294,7 +294,7 @@ def forest(g):
     for seat in g.children:
         assert field(g,seat).trail and sample_lots(g,seat)[3]['band_house'][0]==3
     for action,count in [('sword_received',g.count),('bow_received',g.count),('mission_done',4),
-                         ('medal_earned',1),('briefing_heard',4),('job_card_seen',2),('day_ended',1),('area_entered',1),('area_left',1)]:
+                         ('record_set',1),('medal_earned',0),('briefing_heard',4),('job_card_seen',2),('day_ended',1),('area_entered',1),('area_left',1)]:
         assert sum(e['game_day']==4 for e in g.actors(action))==count,action
     assert all(e['v']==1 for e in g.events())
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))

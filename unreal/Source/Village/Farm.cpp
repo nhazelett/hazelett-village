@@ -272,6 +272,12 @@ FVector Garden::Delivery(const FFamilyStory& S,int32 Seat)
     return FFarmRules::Get().SeedTable.At();
 }
 
+// The marker is on the road, so everybody walks up to the front of the display.
+FVector Garden::Stand()
+{
+    return FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point+FVector(0,150,0);
+}
+
 // On her first evening Hazel stays with the display she put up.
 bool Garden::AtDisplay(const FFamilyStory& S)
 {
@@ -280,7 +286,7 @@ bool Garden::AtDisplay(const FFamilyStory& S)
 
 FVector Garden::Evening(const FFamilyStory& S)
 {
-    return AtDisplay(S)?FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point+FVector(-128,-40,0):
+    return AtDisplay(S)?Stand()+FVector(-128,-75,0):
         FFarmRules::Get().Fireside.At();
 }
 

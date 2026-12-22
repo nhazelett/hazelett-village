@@ -186,7 +186,7 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
     {
         Text(A.Owner+TEXT("    /    ")+(A.Sword.IsEmpty()?TEXT("Iron sword"):A.Sword),28,73,429,Mint,1.28f);
         Text(TEXT("Change the name any time at Tobin's anvil"),475,73,381,Cream);
-        Text(R.Trial.Name+FString::Printf(TEXT("     /     Best %d     %s"),A.Mark.Score,FTrialRules::Ribbon(A.Mark.Medal)),
+        Text(R.Trial.Name+FString::Printf(TEXT("     /     Best %d"),A.Mark.Score),
             28,113,401,Gold,1.25f);
         Text(TEXT("C   Beside Wren on the trail"),28,143,409,Cream);
         for (int I=0;I<2;++I)

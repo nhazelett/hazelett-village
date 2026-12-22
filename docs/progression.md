@@ -12,7 +12,7 @@ Jobs are simple on purpose (Nick, Dec 19): **do it a lot and you get better at i
 | --- | --- | --- |
 | **Level** | Doing the job. Never stops. | A little more and a little better, forever. |
 | **Unlocks** | One every 5 levels. | New things to make or gather: building materials and designs, ores, weapon parts, things to craft from hides, better plants, recipes. |
-| **Your own skill** | Practice, in fights and on the hunt. | Winning harder fights, medals, titles, a place on the family board. |
+| **Your own skill** | Practice, in fights and on the hunt. | Winning harder fights, best scores, titles, a place on the family board. |
 
 ## The skills
 
@@ -71,7 +71,7 @@ These are for the player who wants to show what they can do. They give titles an
 
 **Feats** are one-time badges, mostly for fighting and exploring. The first player in the family to earn each one gets a line in the Chronicle. Examples: Not a Leaf Stirred (study ten kinds of animal in one day). Untouched (beat the Old Stump without being hit). First In (first to set foot in a new region).
 
-**Challenges** are short repeatable tests with bronze, silver and gold medals, done with the normal controls. Two to start, both about the player's own hands:
+**Challenges** are short repeatable tests, done with the normal controls. The game keeps your best score. There are no bronze, silver or gold medals (Nick, December 21, 2026). Two to start, both about the player's own hands:
 
 | Villager | Challenge | Scored on |
 | --- | --- | --- |
@@ -116,8 +116,8 @@ A job at level 100 has to still be fun. Six things do that, and every job in tra
 Host-owned, saved, synced to every player, and it survives a save and reload.
 
 - `World/skills.json`: per skill `id`, `group`, `owner` (villager), `ceiling` text, `unlocks` (level, id, name), XP table constants and the per-action XP table.
-- Per player in the save: `skills {id: {xp, level}}`, `feats [id]`, `medals {challenge: {best, medal}}`, `tastes [recipe id]`, `firsts [boss id]`, `specialty` (empty until the oath).
-- Event log, version 1 each: `skill_level_up` (actor, target skill, details level), `unlock_earned`, `feat_earned`, `medal_earned`, `first_taste`, `record_set`. XP itself is not logged, only what a person would tell a story about.
+- Per player in the save: `skills {id: {xp, level}}`, `feats [id]`, `best {challenge: score}`, `tastes [recipe id]`, `firsts [boss id]`, `specialty` (empty until the oath).
+- Event log, version 1 each: `skill_level_up` (actor, target skill, details level), `unlock_earned`, `feat_earned`, `first_taste`, `record_set`. XP itself is not logged, only what a person would tell a story about.
 - The host awards XP only for actions it accepted. A client cannot grant itself XP.
 - Old saves load with every skill at level 1 and nothing lost.
 
