@@ -66,7 +66,11 @@ return dirt*(.60+.29*tint+.26*fleck+.21*grain)+smoothstep(.82,1.,fleck)*.03;
                   [where, ('UV', ue.MaterialExpressionTextureCoordinate)])
     shine = node(ue.MaterialExpressionConstant, -240, 300)
     shine.set_editor_property('r', rough)
+    # Wet mud with full shine mirrors the dusk sky and turns white from afar.
+    gloss = node(ue.MaterialExpressionConstant, -240, 380)
+    gloss.set_editor_property('r', .18)
     prop = ue.MaterialProperty
+    assert mel.connect_material_property(gloss, '', prop.MP_SPECULAR)
     assert mel.connect_material_property(color, '', prop.MP_BASE_COLOR)
     assert mel.connect_material_property(mask, '', prop.MP_OPACITY_MASK)
     assert mel.connect_material_property(shine, '', prop.MP_ROUGHNESS)
@@ -78,4 +82,4 @@ return dirt*(.60+.29*tint+.26*fleck+.21*grain)+smoothstep(.82,1.,fleck)*.03;
 
 
 ground('M_DeepPath', '.094,.053,.033', '.31,.195,.101', .95)
-ground('M_DeepMud', '.030,.021,.015', '.085,.058,.036', .34)
+ground('M_DeepMud', '.030,.021,.015', '.085,.058,.036', .78)
