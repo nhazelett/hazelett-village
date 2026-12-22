@@ -263,6 +263,7 @@ void FSceneStage::Pose(ACampState& State,const FString& Name,FCampPerformer& Per
     auto* Actor=Actors.Find(Name);
     if (!Actor || !Person.Body) return;
     auto& Model=*Person.Body;
+    Actor->Placed=Model.GetComponentTransform();
     const bool Band=Name==TEXT("Bramble") || Name==TEXT("Clem");
     const bool Cook=Name==TEXT("Mags");
     const auto& Take=Band?State.Concert.Standing:Person.Take;

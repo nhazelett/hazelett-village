@@ -301,6 +301,24 @@ void FGardenScene::Show(ACampState& State)
         Hazel.Locate(Point,Heading);
         Hazel.Take.Apply(*Hazel.Body,Walk?140./60+FMath::Fmod(Now*1.64,59./60):FMath::Fmod(Now,132./60));
     }
+    // Dry soil runs out of her hand and back onto the field. The hand's path
+    // comes from the motion, measured from her feet.
+    if (const auto* Actor=State.StoryScene.Stage.Find(TEXT("Hazel")); Actor && Actor->Act==TEXT("Soil") && Hazel.Body)
+    {
+        const TArray<FVector> Palm={{-4.6,51.1,72.1},{-2.9,52.2,70.},{-2.1,51.8,64.6},{-4.5,50.3,52.6}};
+        for (int32 I=0;I<18;++I)
+        {
+            const double U=I/18.*3.;
+            const double Age=Now-Actor->ActAt-(3.08+U*.18);
+            if (Age<0 || Age>.6) continue;
+            const int32 Step=FMath::Min(int32(U),2);
+            FVector Grain=FMath::Lerp(Palm[Step],Palm[Step+1],U-Step);
+            Grain+=FVector(3.5*FMath::Sin(I*2.4)*(1+2*Age),3.*FMath::Cos(I*3.1)*(1+2*Age),-3.-490*Age*Age);
+            if (Grain.Z<1.) continue;
+            V.Shape(TEXT("grain")+FString::FromInt(I),Actor->Placed.TransformPosition(Grain),FVector(1.6+.9*FMath::Sin(I*1.7)),
+                TEXT("8d7355"),FRotator::ZeroRotator,TEXT("Sphere"));
+        }
+    }
     V.Basket(TEXT("bushel"),FTransform(Seed+FVector(6,37,82)));
     V.Part(TEXT("can"),TEXT("WateringCan"),FTransform(FRotator(0,162,0),Seed+FVector(2,-38,82)));
     if (First)

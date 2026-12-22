@@ -28,6 +28,8 @@ struct FSceneActor
     bool Hidden() const;
     FString Act;
     double ActAt=0;
+    // Where the camera last saw their model, for whatever they hold or drop.
+    FTransform Placed=FTransform::Identity;
     // The pose being blended away from, so no gesture starts with a snap.
     TArray<FTransform> From, Shown;
     FString Doing;
