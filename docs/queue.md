@@ -34,6 +34,7 @@ Claude moves rows to **Done** when it merges.
 | Play together after the tutorial: the tutorial is solo, joining opens after day 11, joiners bring their skills, tools and bag into the host's village (job J1, after S1) | Codex | [Design](solo-tutorial.md) · [Build order](tasks/tutorial-build-order.md) |
 | Decorating your home: decorate mode, first furniture and plushies (job H1 in the build order, after T9) | Codex | [Design](home-decor.md) · [Build order](tasks/tutorial-build-order.md) |
 | Farming, second pass: rain, automatic watering, ripening, orchards, beehives, greenhouse, seeds from every place (job F2 in the build order, after T14) | Codex | [Design](farming.md) · [Build order](tasks/tutorial-build-order.md) |
+| Loot foundation: item list, drop tables, pouches, promises (L1). **Waiting on Nick, do not start** | Not assigned | [Design](loot.md) |
 | Opening script from the first fade-in: read and revise one scene at a time | Claude with Nick | [Current script and Nick's choices](concepts/hearth-market/opening-readthrough.md) |
 
 ## Done (newest first)

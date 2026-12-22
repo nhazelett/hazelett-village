@@ -81,6 +81,8 @@ Combat must be beautiful and exciting, and look different every time.
 
 ### Weapons and red boxes (Nick, 2026-12-12)
 
+The full loot design (Dec 22, 2026, proposed) is in [loot.md](loot.md). Where it differs from this section, this section stands until Nick decides.
+
 - **Swords come in quality tiers** (Nick made levels 1 to 150 in Meshy). They're smith quality tiers, not level locks. Levels 100 to 150 are ultra-powerful long blades: very long, thin and single-edged, with much more reach. Keep them original: no names from other games in prompts or docs.
 - **Hammers** are big two-handed weapons. They're slower but hit harder, they hit several enemies in one swing, and they can stun.
 - **Shields** already exist with the sword (block and parry). New shield models are just more looks, so they're a lower priority than new weapon types.
