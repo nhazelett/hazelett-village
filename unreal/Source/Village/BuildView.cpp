@@ -121,8 +121,11 @@ void FWorksView::Refresh()
     // Wild grass gives way to a floor and comes back when it is taken up.
     if (State.Valley)
     {
-        for (const auto& Row:Soil) if (!Earth.Contains(Row.Key)) State.Valley->BuiltAt(Row.Value);
-        for (const auto& Row:Earth) if (!Soil.Contains(Row.Key)) State.Valley->BuiltAt(Row.Value);
+        TArray<FVector> Changed;
+        for (const auto& Row:Soil) if (!Earth.Contains(Row.Key)) Changed.Add(Row.Value);
+        for (const auto& Row:Earth) if (!Soil.Contains(Row.Key)) Changed.Add(Row.Value);
+        for (const auto& At:Changed) State.Valley->BuiltAt(At);
+        State.Valley->Prune(State,Changed);
         Soil=MoveTemp(Earth);
     }
     if (!Seen) return;

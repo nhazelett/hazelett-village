@@ -180,6 +180,26 @@ bool FValleyScene::IsFelled(int32 Site) const
     return Timber && Timber->Cleared.Contains(Site);
 }
 
+void FValleyScene::Prune(const ACampState& State,const TArray<FVector>& Changed)
+{
+    auto* M=Bushes.Get();
+    if(!M || Changed.IsEmpty())return;
+    const auto& All=FValleyGrove::Get().Brush;
+    bool Moved=false;
+    for(int32 I=0;I<All.Num();++I)
+    {
+        const FVector At=All[I].GetLocation();
+        bool Close=false;
+        for(const auto& P:Changed)if(FVector::DistSquared2D(P,At)<FMath::Square(420.)){Close=true;break;}
+        if(!Close)continue;
+        FTransform Pose=All[I];
+        if(Works::Covers(State.Works,At,95.))Pose.SetScale3D(FVector(.001));
+        M->UpdateInstanceTransform(I,Pose,false,false,true);
+        Moved=true;
+    }
+    if(Moved)M->MarkRenderStateDirty();
+}
+
 namespace ValeView
 {
 void Woods(ACampState& State)
@@ -195,7 +215,10 @@ void Woods(ACampState& State)
             State.Valley->Backdrop=UMaterialInstanceDynamic::Create(Far,&State);
         auto* Brush=CampScenery::Shader(TEXT("M_ValeHedge"));
         if(auto* Bushes=Garden(State,TEXT("bush_wild"),6800,false,Brush))
+        {
             Bushes->AddInstances(A.Brush,false,false,false);
+            State.Valley->Bushes=Bushes;
+        }
         Forest.Slots.SetNum(A.FirstLoose);
     }
     int32 RockCount=0;

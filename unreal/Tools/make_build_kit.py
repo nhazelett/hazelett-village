@@ -473,7 +473,8 @@ def leaf(pattern, family, wide, high, hinge):
     faces = (((np.array((0., 0., 2.))), Y, Z, X), (np.array((0., wide, 2.)), -Y, Z, -X))
     for side, face in enumerate(faces):
         for i, tile in enumerate(sheet):
-            tile.high = min(tile.high, 3.)
+            # Thinner than on a wall, but crossing bars must keep their order.
+            tile.high = min(tile.high*.6, 3.) if tile.high > 3 else tile.high
             mesh.tile(tile, region, face, 2.6 if look['back'] else .6, i)
         if look['back']:
             mesh.flat(region, face, 2.6, look['back'], look['kind'])
@@ -484,10 +485,12 @@ def leaf(pattern, family, wide, high, hinge):
         for z in (7, high-3):
             mesh.box((0, wide/2, z), (11.4, wide-2, 11), frame, bevel=1)
     if hinge:
+        # Long iron straps, but short ones where they would cross a picture.
+        reach, studs = (.12, (.03, .08)) if pattern in ('star', 'sunrise', 'chalet') else (.58, (.1, .3, .52))
         for z in (high*.2, high*.8):
             for s in (-1, 1):
-                mesh.box((s*6.8, wide*.31, z), (1.8, wide*.58, 7), IRON, METAL, bevel=.5)
-                for y in (.1, .3, .52):
+                mesh.box((s*6.8, wide*(.02+reach/2), z), (1.8, wide*reach, 7), IRON, METAL, bevel=.5)
+                for y in studs:
                     mesh.box((s*8, wide*y+4, z), (1.6, 3, 3), shade(IRON, 1.4), METAL, bevel=.7)
         grip(mesh, 0, wide-13, high*.47)
     return mesh

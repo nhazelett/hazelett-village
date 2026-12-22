@@ -9,7 +9,7 @@ still saves, and every piece turns grey.
 Brings every building piece from Local/BuildKit into the Firelight pack with
 one shared material, plus the menu's pictures. Pieces that are already there
 are left alone, so an interrupted run can carry on. Set BUILD_KIT_FRESH=1 to
-bring them all in again.
+bring them all in again, or to a comma list of piece names for just those.
 """
 import json
 import os
@@ -24,7 +24,7 @@ tools = ue.AssetToolsHelpers.get_asset_tools()
 assets = ue.EditorAssetLibrary
 mel = ue.MaterialEditingLibrary
 prop = ue.MaterialProperty
-fresh = os.environ.get('BUILD_KIT_FRESH') == '1'
+fresh = set(filter(None, os.environ.get('BUILD_KIT_FRESH', '').split(',')))
 
 # Tint and surface kind travel in spare UV channels. See Piece.glb.
 READ = """
@@ -47,7 +47,9 @@ float speck=g.N(UV*14.)*.5+g.N(UV*47.)*.5;
 float ring=sin(length(UV)*420.+speck*5.)*.5+.5;
 float f=kind<.5?.72+.56*vein:kind<1.5?.90+.2*ring:kind<2.5?.76+.48*speck:kind<3.5?.92+.16*speck:
     kind<5.5?.84+.32*speck:.94+.12*speck;
-return tint*lerp(f,1.,far)*(.95+.1*R);
+// Broad trowel strokes, so plain plaster isn't one flat colour.
+float hand=kind>2.5&&kind<3.5?.86+.17*g.N(UV*float2(2.1,3.4))+.11*g.N(UV*float2(7,11)):1.;
+return tint*lerp(f,1.,far)*hand*(.95+.1*R);
 """
 GLOW = READ + """
 return kind>6.5?tint*7.:float3(0,0,0);
@@ -152,7 +154,7 @@ done = 0
 for name in names:
     path = f'{dest}/{name}'
     if assets.does_asset_exist(path):
-        if not fresh:
+        if not fresh & {'1', name}:
             continue
         assets.delete_asset(path)
     found = [a for a in bring(root/(name+'.glb'), name, f'{work}/{name}') if isinstance(a, ue.StaticMesh)]
