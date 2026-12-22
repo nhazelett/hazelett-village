@@ -187,8 +187,7 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         const bool Down=S.Done(Steps[I]);
         for (int32 J=0;J<2;++J)
         {
-            // The last one lies flush with the grass, where her foot comes down.
-            const FVector P=Step->Place.Point+FVector(J?27:-24,J?-37:34,Down?I==2 && J?-5.5:-2:1);
+            const FVector P=Step->Place.Point+FVector(J?27:-24,J?-37:34,Down?LaterDays::StoneTop-6.5:1);
             View.Shape(FString::Printf(TEXT("stone%d%d-%d"),I,J,int(Down)),P,Down?FVector(83,68,13):FVector(98,83,3),
                 Down?J?TEXT("9ba29c"):TEXT("88918e"):TEXT("6a4c36"),FRotator(0,31*I+17*J,0),TEXT("Cylinder"));
         }
@@ -681,7 +680,11 @@ void FLaterScene::Arrive(ACampState& State)
         TPair<const TCHAR*,const TCHAR*>(TEXT("tortoise"),TEXT("VillageTortoise"))})
     {
         FCampPerformer Guest;
-        if (Guest.Make(State,Row.Value,FVector::ZeroVector,90)) Guests.Add(Row.Key,Guest);
+        if (Guest.Make(State,Row.Value,FVector::ZeroVector,90))
+        {
+            if (Row.Key==FString(TEXT("Ezgi"))) Guest.Body->SetWorldScale3D(FVector(LaterDays::EzgiScale));
+            Guests.Add(Row.Key,Guest);
+        }
     }
     if (Ox.Make(State,TEXT("Ox"),FVector::ZeroVector,0)) OxWalk.Read(TEXT("OxWalk"));
     StepDown.Read(TEXT("SceneStepDownEzgi"));

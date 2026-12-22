@@ -219,7 +219,7 @@ As the village grows, villagers move in. They live off what the family makes, an
 ### Family-made characters (Nick, 2026-12-10)
 
 - **Baxter**, modeled on a real family dog, is THE village dog. He never goes on adventures. He hops out of the wagon after the Mayor, lies beside a player at every bonfire, lounges around the village (more spots as it grows), and can be petted.
-- **Ezgi** sells ready-made homes. Her outfit deliberately clashes with the frontier style: she is glamorous and a bit extravagant, arrives in a far-too-fancy wagon, and is never toned down. Perfect for players who hate building.
+- **Ezgi** sells ready-made homes. She is tiny, 152 cm (Nick, 2026-12-22). Her outfit deliberately clashes with the frontier style: she is glamorous and a bit extravagant, arrives in a far-too-fancy wagon, and is never toned down. Perfect for players who hate building.
 - **Coralad** (a family member's in-game lumberjack) always carries his axe. He lives alone in a cabin in the wilds; a quest chain invites him to the village around when the better wood tier opens, and from then on he chops and keeps the stockpile full of plain wood so nobody grinds it.
 - **The Bitten Moon** (lore): the moon has a big bite out of it. Villagers carve Bitten Moon charms and each tells a different tale of what bit it. Never answered.
 - **The Fiddlebow** (oddity weapon): a fiddle that launches arrows from its strings; each shot plucks a note and hit streaks play a phrase of the campfire song. A gift from Clem.

@@ -29,7 +29,7 @@ bool Aboard(const FSceneActor& Actor,const TCHAR* What)
 double Height(const FString& Name)
 {
     static const TMap<FString,double> Tall={{TEXT("wagon"),150.},{TEXT("balloon"),330.},{TEXT("cart"),110.},
-        {TEXT("tortoise"),230.},{TEXT("goat"),52.},{TEXT("owl"),8.},{TEXT("Mags"),186.},{TEXT("Tobin"),132.},
+        {TEXT("tortoise"),230.},{TEXT("goat"),52.},{TEXT("owl"),8.},{TEXT("Mags"),186.},{TEXT("Tobin"),132.},{TEXT("Ezgi"),133.},
         {TEXT("Ambrose"),158.}};
     return Tall.FindRef(Name,151.);
 }

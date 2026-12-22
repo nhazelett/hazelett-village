@@ -25,6 +25,10 @@ namespace LaterDays
     constexpr double Stage=114;
     // The side of the basket the Balloonist climbs out of, toward the village.
     constexpr float BasketYaw=-112;
+    // Ezgi is small: 152 cm, against the standard 172. Nick asked for it.
+    constexpr double EzgiScale=152./172.;
+    // How far her step down carries her, and the stone that meets her foot.
+    constexpr double StepOut=67.5*EzgiScale,StoneTop=38.-38.*EzgiScale;
 }
 
 // Days 7 to 11. Everything here is stand-in art made from plain shapes, on
