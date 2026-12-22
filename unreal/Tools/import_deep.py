@@ -1,4 +1,5 @@
-"""Run in UnrealEditor with -run=pythonscript after import_whisperwood.py.
+"""Run in UnrealEditor with -run=pythonscript and
+-AllowCommandletRendering, after import_whisperwood.py.
 
 Generates the two ground materials for the Deep Wood: the worn trail and the
 wallow's mud. They tint by world position, so patches that overlap blend with
