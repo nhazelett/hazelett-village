@@ -72,11 +72,14 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         Block(*FString::Printf(TEXT("fringe%d"),I),{-126.+I*42,81,209},{27,5,20},I%2?TEXT("fff0ce"):TEXT("d4708f"));
 
     const FVector Feet=LaterDays::Spot(TEXT("Ezgi"),S);
-    FFigure Her{View,TEXT("ezgi-"),Feet,Yaw};
-    Her.Stand(TEXT("d9a07c"),TEXT("d15f86"),TEXT("7c3a57"),TEXT("33211f"),true,FMath::Sin(T*1.7)*.7);
-    Her.Bit(TEXT("curl"),{-11,0,141},{23,29,42},TEXT("33211f"));
-    Her.Bit(TEXT("scarf"),{2,0,137},{25,27,11},TEXT("f0c662"));
-    Her.Bit(TEXT("brooch"),{16,0,133},{5,8,8},TEXT("6fc4c0"));
+    if (!View.Real(TEXT("ezgi"),TEXT("GuestEzgi"),Feet,Yaw,FVector(1,1,1+FMath::Sin(T*1.7)*.003)))
+    {
+        FFigure Her{View,TEXT("ezgi-"),Feet,Yaw};
+        Her.Stand(TEXT("d9a07c"),TEXT("d15f86"),TEXT("7c3a57"),TEXT("33211f"),true,FMath::Sin(T*1.7)*.7);
+        Her.Bit(TEXT("curl"),{-11,0,141},{23,29,42},TEXT("33211f"));
+        Her.Bit(TEXT("scarf"),{2,0,137},{25,27,11},TEXT("f0c662"));
+        Her.Bit(TEXT("brooch"),{16,0,133},{5,8,8},TEXT("6fc4c0"));
+    }
 
     // Six flat stones. Two go down with each step.
     const TCHAR* Steps[]={TEXT("stones_a"),TEXT("stones_b"),TEXT("stones_c")};
@@ -132,6 +135,9 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
 {
     const auto& Plot=FVillagePlan::Get().Lots.FindChecked(TEXT("pavilion"));
     const TCHAR* Knots[]={TEXT("rope_a"),TEXT("rope_b")};
+    // The finished pavilion has a stone floor and a higher ceiling than the simple frame.
+    const bool Tall=CampScenery::Model(TEXT("NamingPavilion"))!=nullptr;
+    const double Door=Tall?178.:Plot.Depth*.5+22,Lift=Tall?76.:0.;
     for (int32 I=0;I<2;++I)
     {
         const auto* Step=FStoryBook::Get().Task(Knots[I]);
@@ -144,19 +150,19 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
     }
     if (S.Done(TEXT("roof_ribbon")))
         for (int32 I=0;I<3;++I)
-            View.Shape(FString::Printf(TEXT("ribbon%d"),I),Plot.Local(Plot.Depth*.5+22,(I-1)*17,212-FMath::Abs(I-1)*7),
+            View.Shape(FString::Printf(TEXT("ribbon%d"),I),Plot.Local(Door,(I-1)*17,(Tall?246:212)-FMath::Abs(I-1)*7),
                 {4,11,62},I==1?TEXT("f1c75d"):TEXT("c14f45"),FRotator(0,Plot.Facing,(I-1)*24+float(FMath::Sin(T*1.6+I))*4));
     if (!S.Done(TEXT("thumbprint"))) return;
     const bool Ring=S.Day==9 && (S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep);
     if (Ring && Scene.RangAt<0)
     {
         Scene.RangAt=T;
-        CampScenery::Play(View.State,TEXT("IronBell"),Plot.Local(0,0,190),1.f,.5f);
+        CampScenery::Play(View.State,TEXT("IronBell"),Plot.Local(0,0,190+Lift),1.f,.5f);
     }
     if (!Ring) Scene.RangAt=-1;
     const double Age=Ring?T-Scene.RangAt:99;
     const double Swing=Age<9?FMath::Sin(Age*4.2)*23.*FMath::Exp(-Age*.35):0;
-    const auto Hang=[&](double Z){ return Plot.Local(0,FMath::Sin(FMath::DegreesToRadians(Swing))*(236-Z),Z); };
+    const auto Hang=[&](double Z){ return Plot.Local(0,FMath::Sin(FMath::DegreesToRadians(Swing))*(236-Z),Z+Lift); };
     View.Shape(TEXT("bellrope"),Hang(224),{4,4,29},TEXT("dfbc80"));
     View.Shape(TEXT("bell"),Hang(191),{49,49,56},TEXT("b38742"),FRotator(0,Plot.Facing,Swing),TEXT("Cone"));
     View.Shape(TEXT("belllip"),Hang(165),{55,55,9},TEXT("d7a957"),FRotator(0,Plot.Facing,Swing),TEXT("Cylinder"));
@@ -261,26 +267,31 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     {
         View.Shape(FString(TEXT("tortoise-"))+Id,P+At,Size,Hue,Turn,Kind);
     };
-    Part(TEXT("shell"),{0,0,109+Breath},{448,284,206},TEXT("66704d"));
-    Part(TEXT("rim"),{0,0,83+Breath},{470,302,58},TEXT("8b8054"));
-    for (int32 I=0;I<4;++I)
-        Part(*FString::Printf(TEXT("foot%d"),I),{I%2?142.:-142.,I<2?-104.:104.,37},{86,77,79},TEXT("87966b"));
-    // Asleep, chin down, in the direction of the fire.
-    Part(TEXT("neck"),{-227,13,58},{119,63,59},TEXT("87966b"));
-    Part(TEXT("face"),{-291,18,46+Breath*.4},{104,78,71},TEXT("96a376"));
-    for (int32 Side:{-1,1}) Part(Side<0?TEXT("lidl"):TEXT("lidr"),{-320,18.+Side*31,60+Breath*.4},{25,9,6},TEXT("5c6a48"));
-    Part(TEXT("moss"),{57,34,199+Breath},{162,98,27},TEXT("789a4f"));
-    Part(TEXT("tower"),{41,0,310+Breath},{137,137,240},TEXT("a79f91"),TEXT("Cylinder"),{0,0,4});
-    Part(TEXT("towerband"),{41,-9,427+Breath},{155,155,15},TEXT("6e5241"),TEXT("Cylinder"),{0,0,4});
-    Part(TEXT("roof"),{41,-15,499+Breath},{188,188,141},TEXT("545080"),TEXT("Cone"),{0,0,7});
-    Part(TEXT("door"),{41,70,254+Breath},{49,9,87},TEXT("6b3e2a"),TEXT("Cube"));
-    Part(TEXT("window"),{41,66,369+Breath},{38,8,47},TEXT("ffd486"),TEXT("Cube"));
-    Part(TEXT("pipe"),{93,0,389+Breath},{18,18,113},TEXT("4f5454"),TEXT("Cylinder"));
+    const bool Real=View.Real(TEXT("tortoise"),TEXT("TortoiseTower"),P,180.f,FVector(1,1,1+Breath*.002));
+    if (!Real)
+    {
+        Part(TEXT("shell"),{0,0,109+Breath},{448,284,206},TEXT("66704d"));
+        Part(TEXT("rim"),{0,0,83+Breath},{470,302,58},TEXT("8b8054"));
+        for (int32 I=0;I<4;++I)
+            Part(*FString::Printf(TEXT("foot%d"),I),{I%2?142.:-142.,I<2?-104.:104.,37},{86,77,79},TEXT("87966b"));
+        // Asleep, chin down, in the direction of the fire.
+        Part(TEXT("neck"),{-227,13,58},{119,63,59},TEXT("87966b"));
+        Part(TEXT("face"),{-291,18,46+Breath*.4},{104,78,71},TEXT("96a376"));
+        for (int32 Side:{-1,1}) Part(Side<0?TEXT("lidl"):TEXT("lidr"),{-320,18.+Side*31,60+Breath*.4},{25,9,6},TEXT("5c6a48"));
+        Part(TEXT("moss"),{57,34,199+Breath},{162,98,27},TEXT("789a4f"));
+        Part(TEXT("tower"),{41,0,310+Breath},{137,137,240},TEXT("a79f91"),TEXT("Cylinder"),{0,0,4});
+        Part(TEXT("towerband"),{41,-9,427+Breath},{155,155,15},TEXT("6e5241"),TEXT("Cylinder"),{0,0,4});
+        Part(TEXT("roof"),{41,-15,499+Breath},{188,188,141},TEXT("545080"),TEXT("Cone"),{0,0,7});
+        Part(TEXT("door"),{41,70,254+Breath},{49,9,87},TEXT("6b3e2a"),TEXT("Cube"));
+        Part(TEXT("window"),{41,66,369+Breath},{38,8,47},TEXT("ffd486"),TEXT("Cube"));
+        Part(TEXT("pipe"),{93,0,389+Breath},{18,18,113},TEXT("4f5454"),TEXT("Cylinder"));
+    }
+    const FVector Flue=Real?FVector(160,50,405):FVector(93,0,452);
     if (S.Done(TEXT("pick_object")))
         for (int32 I=0;I<4;++I)
         {
             const double U=FMath::Frac(T*.13+I*.25);
-            Part(*FString::Printf(TEXT("smoke%d"),I),{93+U*43,FMath::Sin(T+I)*9,452+U*170},FVector(16+U*39),TEXT("d9d2e6"));
+            Part(*FString::Printf(TEXT("smoke%d"),I),Flue+FVector(U*43,FMath::Sin(T+I)*9,U*170),FVector(16+U*39),TEXT("d9d2e6"));
         }
     // The stove and the bench stand on the grass for visitors.
     Part(TEXT("stove"),{133,205,42},{56,51,68},TEXT("454c50"),TEXT("Cube"));
@@ -289,14 +300,22 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     for (int32 I=0;I<2;++I) Part(I?TEXT("benchr"):TEXT("benchl"),{I?-10.:-136.,191,28},{9,43,57},TEXT("6f4730"),TEXT("Cube"));
     const auto* Pick=S.Find(TEXT("pick_object"));
     const int32 Taken=Pick && Pick->Closed && Pick->Picks.Num()?Pick->Picks[0]:0;
-    if (Taken!=1) Part(TEXT("match"),{-126,191,68},{21,3,3},TEXT("e5bd84"),TEXT("Cube"));
-    if (Taken!=1) Part(TEXT("matchhead"),{-115,191,68},{6,5,5},TEXT("c9432f"));
-    if (Taken!=2) Part(TEXT("whistle"),{-90,193,69},{22,7,7},TEXT("eee2c4"),TEXT("Cylinder"),{90,0,0});
-    if (Taken!=3) Part(TEXT("seed"),{-55,191,69},{9,8,11},TEXT("775239"));
-    if (Taken!=4) Part(TEXT("candle"),{-21,191,74},{9,9,18},TEXT("f3e7c9"),TEXT("Cylinder"));
+    auto Object=[&](int32 Number,const TCHAR* Id,const TCHAR* Name,double X)
+    {
+        return Taken==Number || View.Real(FString(TEXT("object-"))+Id,Name,P+FVector(X,191,65),90.f);
+    };
+    if (!Object(1,TEXT("match"),TEXT("CrackedMatch"),-126))
+    {
+        Part(TEXT("match"),{-126,191,68},{21,3,3},TEXT("e5bd84"),TEXT("Cube"));
+        Part(TEXT("matchhead"),{-115,191,68},{6,5,5},TEXT("c9432f"));
+    }
+    if (!Object(2,TEXT("whistle"),TEXT("LonelyWhistle"),-90)) Part(TEXT("whistle"),{-90,193,69},{22,7,7},TEXT("eee2c4"),TEXT("Cylinder"),{90,0,0});
+    if (!Object(3,TEXT("seed"),TEXT("StubbornSeed"),-55)) Part(TEXT("seed"),{-55,191,69},{9,8,11},TEXT("775239"));
+    if (!Object(4,TEXT("candle"),TEXT("SlowCandle"),-21)) Part(TEXT("candle"),{-21,191,74},{9,9,18},TEXT("f3e7c9"),TEXT("Cylinder"));
     for (int32 I=0;I<3;++I)
         Part(*FString::Printf(TEXT("cup%d"),I),{119.+I*14,205.-I*4,80.+I*7},{12,12,9},I%2?TEXT("d8b56b"):TEXT("77a4aa"),TEXT("Cylinder"),{0,0,I*9.f});
 
+    if (View.Real(TEXT("ambrose"),TEXT("GuestAmbrose"),LaterDays::Spot(TEXT("Ambrose"),S),Yaw,FVector(1,1,1+FMath::Sin(T*1.2)*.003))) return;
     FFigure Him{View,TEXT("ambrose-"),LaterDays::Spot(TEXT("Ambrose"),S),Yaw};
     Him.Stand(TEXT("d8a88a"),TEXT("635e95"),TEXT("494365"),TEXT("d9d4ca"),true,FMath::Sin(T*1.2)*.6);
     Him.Bit(TEXT("beard"),{10,0,138},{15,19,37},TEXT("e5e0d5"));

@@ -21,6 +21,7 @@ struct Briar
     double Yaw=180,Step=0,Defeat=-10,Parried=-10;
     bool Alive=false;
     bool Sculpt=false;
+    bool Elder=false;
 };
 
 struct Leaf
@@ -158,6 +159,12 @@ void ACampState::ShowThorns(float Dt)
         }
         auto* Model=Art.Body.Get();
         auto* Glow=Art.Glow.Get();
+        // The first nest takes the Old Stump's own body while it is the tenant.
+        if (Art.Elder!=T.Boss && Art.Sculpt && CampScenery::Model(TEXT("ThornElder")))
+        {
+            Art.Elder=T.Boss;
+            CampScenery::Dress(*Model,Art.Elder?TEXT("ThornElder"):TEXT("ThornGreen"));
+        }
         // Only play this transition for a defeat the viewer actually saw.
         // A save joined in the middle of regrowth must stay empty.
         if (Art.Alive && !T.Life && bWoodView) Art.Defeat=Now;
@@ -224,7 +231,7 @@ void ACampState::ShowThorns(float Dt)
         FTransform Body(R,P+FVector(0,0,Art.Sculpt?0:41*Big),Scale);
         // Follow the visible body through the jump and catch. Keep the
         // health bar clear of the crown even during the tumble.
-        Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,133.*Big+18.*Throw);
+        Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,(Art.Elder?104.:133.)*Big+18.*Throw);
         // Keep both sides of the hit still for the same beat, then let
         // the target tumble away. No AI clock or hit volume moves here.
         const double Release=Now-Art.Struck-Art.Pause;
@@ -259,7 +266,8 @@ void ACampState::ShowThorns(float Dt)
             Mat->SetVectorParameterValue(TEXT("Edge"),Color);
             for (int J:{1,-1})
             {
-                const FVector Lift=Dir*(Stride*11.*J)+FVector(0,0,Speed*FMath::Max(0.,FMath::Cos(Art.Step)*J)*13.);
+                // The stump has no painted legs to swing.
+                const FVector Lift=Art.Elder?FVector::ZeroVector:Dir*(Stride*11.*J)+FVector(0,0,Speed*FMath::Max(0.,FMath::Cos(Art.Step)*J)*13.);
                 Mat->SetVectorParameterValue(J>0?TEXT("StepA"):TEXT("StepB"),FLinearColor(Lift.X,Lift.Y,Lift.Z));
             }
         }

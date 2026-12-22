@@ -128,6 +128,14 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     // Four posts and a roof, open on every side.
     const bool Market=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion");
     if (Lot.Id==TEXT("kitchen") && !State.Story.Done(TEXT("push_cart"))) return;
+    // The frame goes up by hand. Once the roof is on, show the finished pavilion.
+    if (Lot.Id==TEXT("pavilion") && Lot.Stage>=2 && CampScenery::Model(TEXT("NamingPavilion")))
+    {
+        auto* Real=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),Plot.Local(45,0,0)));
+        Real->ComponentTags.Add(FName(*Lot.Id));
+        Parts.Add(Real);
+        return;
+    }
     if (Lot.Id==TEXT("band_house")) Plot.Facing+=State.Story.Town.Porch*FVillagePlan::Get().Porch;
     const double Tilt=Lot.Id==TEXT("cottage")?State.Story.Town.Crooked*.001*FVillagePlan::Get().Lean:0.;
     const double D=Plot.Depth*.5,W=Plot.Width*.5;

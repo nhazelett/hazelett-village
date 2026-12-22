@@ -114,6 +114,8 @@ The v3 save has optional, versioned `vitals` per player and `whisperwood` for th
 
 To rebuild the private art, run `python -B Tools/prepare_thorns.py <game/art/meshy> <project/Local/Whisperwood>` with Blender's Python module and `python -B Tools/score_thorns.py <project/Local/Whisperwood>` with NumPy. The originals are listed in [art credits](../art/CREDITS.md). Run `Tools/import_thorns.py` in Unreal before cooking. Source-only builds use simple shapes.
 
+The Old Stump, the Naming Pavilion, Ambrose's tortoise tower and four objects, Ezgi and Ambrose use the original Meshy models once they are imported. Run `python -B Tools/prepare_village_art.py <game/art/meshy> <project/Local/Village>` with plain Python, then `Tools/import_village_art.py` with the Unreal Python commandlet before cooking. Ezgi and Ambrose stand still for now: their moving bodies still need building on the shared rig. Without the import they all stay simple shapes.
+
 In the Development package, run `python -B Tools/test_thorns.py 4` for blocking, recovery and persistence and `python -B Tools/test_counters.py 4` for a guest parry, dodge and shared fight. Use 8 for a full camp or add `--render 2` for two rendered views. Each run uses a fresh test world.
 
 ### Sword timing and review

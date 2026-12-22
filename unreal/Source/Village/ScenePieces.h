@@ -39,6 +39,16 @@ struct FScenePieces
         }
         else if (!Piece->GetComponentTransform().Equals(Pose)) Piece->SetWorldTransform(Pose);
     }
+    // The real model when this build has it. Otherwise the caller draws simple shapes.
+    bool Real(const FString& Id,const TCHAR* Name,FVector P,float Yaw,FVector Size=FVector(1.))
+    {
+        static TMap<FString,bool> Known;
+        const bool* Have=Known.Find(Name);
+        if (!Have) Have=&Known.Add(Name,CampScenery::Model(Name)!=nullptr);
+        // These models face along Y.
+        if (*Have) Part(Id,Name,FTransform(FRotator(0,Yaw-90.f,0),P,Size));
+        return *Have;
+    }
     void Shape(const FString& Id,FVector P,FVector Size,const TCHAR* Hue,FRotator Turn=FRotator::ZeroRotator,
         const TCHAR* Kind=TEXT("Cube"))
     {
