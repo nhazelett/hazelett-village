@@ -5,6 +5,20 @@
 // and score shapes before changing anything, including a load still in hand.
 void FStoryBook::UseOldPages(int32 Format)
 {
+    // Ezgi used to design a house for Tobin, who already lives at his forge.
+    if (auto* Page=Days.Find(7))
+    {
+        auto& Rows=Page->Steps;
+        const int32 N=Rows.IndexOfByPredicate([](const auto& Row){ return Row.Key==TEXT("pick_mags"); });
+        if (N!=INDEX_NONE)
+        {
+            FStoryTask House=Rows[N];
+            House.Key=TEXT("pick_tobin");
+            House.FirstStep=House.LastStep=false;
+            Rows.Insert(MoveTemp(House),N+1);
+        }
+    }
+    if (Format>=5) return;
     // Players used to build their first garden bed before planting it.
     if (auto* Page=Days.Find(5))
     {
@@ -83,6 +97,16 @@ void FStoryBook::UseOldPages(int32 Format)
         }
         Page.Steps=MoveTemp(Old);
     }
+}
+
+// Nobody loses a day over a house that is gone. Whoever was choosing it goes
+// straight on to Wren's.
+void FFamilyStory::RetireTobinsHouse()
+{
+    const int32 N=Steps.IndexOfByPredicate([](const auto& Mark){ return Mark.Key==TEXT("pick_tobin"); });
+    if (N==INDEX_NONE) return;
+    if (Steps[N].Closed) Steps.RemoveAt(N);
+    else Steps[N].Key=TEXT("pick_wren");
 }
 
 // Hazel builds that first bed now. One already on the field stays there, and

@@ -66,6 +66,8 @@ public:
     FFenceView FenceView;
     UPROPERTY(Replicated) FFamilyStory Story;
     FStoryScene StoryScene;
+    // The solid floor and steps of the village pavilion.
+    TArray<class UStaticMeshComponent*> StageFloor;
     UFUNCTION() void RefreshFences();
     // Everything players have built, in Building.h.
     UPROPERTY(ReplicatedUsing=RefreshBuilt) TArray<FBuiltPiece> Built;
@@ -135,7 +137,7 @@ private:
     void ProfileChanged(const FText& Name);
     FReply NextPlayer();
     FReply StartSolo();
-    float QuestFoot=0;
+    float QuestFoot=0, QuestWide=363;
     void DrawMessages(const class ACamper& Camper,float Top,float Limit);
     void DrawOpening(double Seconds);
     void DrawKitchen(const ACampState& State,const class ACamper& Camper);
@@ -149,6 +151,7 @@ private:
     void DrawValleyMap(const ACampState& State,const class ACamper& Camper);
     void DrawStory(const ACampState& State,const class ACamper& Camper);
     bool DrawLesson(const ACampState& State,const class ACamper& Camper);
+    void DrawFilm(const struct FLessonView& View,double Age);
     void DrawQuest(const FString& Head,const FString& Title,const FString& Why,const FString& Info,
         const FString& Hint,const FString& Toward,const FString& Teaching,float Ratio,float Top);
     void DrawFence(const class ACamper& Camper);
@@ -290,8 +293,9 @@ public:
     bool SceneCamera(ACampState& State,const FLessonView& Page,FMinimalViewInfo& View);
     void HideForShot();
     TArray<FString> SceneCast;
-    FString SceneLine;
-    double SceneAt=0;
+    TMap<FString,float> SceneFacing;
+    int32 SceneBeat=INDEX_NONE, FilmBeat=INDEX_NONE;
+    double SceneAt=0, SceneClock=0, FilmAt=0;
     int32 CardIndex=0, DesignIndex=0;
     // A lasting choice waits here for its second yes.
     int32 SureOf=0;

@@ -270,6 +270,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             }
             else Hint=TEXT("1    Axe head       2    Pick head");
         }
+        else if (Step->Illustrated()) Hint=TEXT("Walk up to choose");
         else if (!Step->Options.IsEmpty())
         {
             for (int32 I=0;I<Step->Options.Num();++I)
@@ -360,8 +361,8 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Info=Camper.Paddling()?TEXT("Swim toward the shallows to get back on your feet."):
                 TEXT("E   Chop, mine or gather");
             Hint=Camper.Paddling()?TEXT("M    Find a crossing"):Vale::InsideGlen({P.X*.01,P.Y*.01})?
-                TEXT("Z   Set out a bed on level soil"):Camper.Building()?TEXT("B   Finish building"):
-                TEXT("B   Build        Z   Set out a bed");
+                TEXT("Z   Plant a garden on level soil"):Camper.Building()?TEXT("B   Finish building"):
+                TEXT("B   Build        Z   Plant a garden");
         }
         else if (Open && !HereInWood && FVector::Dist2D(P,Plan.Border)<640.)
         {
@@ -477,12 +478,14 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Label(Story.Soot()+FVector(0,0,99),TEXT("Soot"));
         }
     }
-    if (Goal && !Waiting)
+    if (Goal && !Waiting && !(Near && Step && Step->Illustrated() && !Offered))
     {
         FVector2D Screen;
         const double Height=Offered?237.:Goal==&Pile ? 108. : !Goal->Lot.IsEmpty() ? 197. : 162.;
         if (PlayerOwner->ProjectWorldLocationToScreen(Goal->Point+FVector(0,0,Height),Screen) &&
-            Screen.X>0 && Screen.X<W && Screen.Y>0 && Screen.Y<H)
+            Screen.X>0 && Screen.X<W && Screen.Y>0 && Screen.Y<H &&
+            // The card on the left already says how far it is.
+            !(Screen.X<QuestWide+30.f && Screen.Y>Y-20.f && Screen.Y<QuestFoot+18.f))
         {
             const float X=Screen.X,Top=Screen.Y;
             // A pennant stays distinct from the small gathering diamond.

@@ -45,7 +45,7 @@ struct FCampConcert
 private:
     double LastSample=-1, Started=-1, SoundAt=0;
     float Elapsed=0;
-    bool bReady=false, bFlourish=false;
+    bool bReady=false, bFlourish=false, bStanding=false;
 #if !UE_BUILD_SHIPPING
     int32 Review=0;
     void Inspect(ACampState& Owner);

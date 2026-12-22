@@ -327,7 +327,7 @@ FString Refuse(const ACampState& State,const ACamper& Player,const Build::Piece&
     if (P.Z*Build::Step<Soil(At.X,At.Y)+200.)
     {
         for (const auto& Bush:Grove.Berries) if (Gap(P,Bush)<69.) return TEXT("Leave the berries room to grow.");
-        for (const auto& Bed:State.Story.Farm.Beds) if (Gap(P,Bed.At)<Bed.Extent()+4.) return TEXT("Leave the garden bed clear.");
+        for (const auto& Bed:State.Story.Farm.Beds) if (Gap(P,Bed.At)<Bed.Extent()+4.) return TEXT("Leave the garden clear.");
     }
     // A new floor lifts whoever is standing on the grass. Nothing else does.
     if (P.Kind!=Build::Floor)

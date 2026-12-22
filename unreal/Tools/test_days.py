@@ -20,7 +20,7 @@ from test_welcome import WORLD, go, route
 OFFSET=327680
 LAST=json.loads((WORLD/'village.json').read_bytes())['tutorial_days']
 # One pick for each choice, counted from zero.
-PICKS=dict(pick_hazel=0,pick_mags=1,pick_tobin=2,pick_wren=0,take_oath=1,pick_hall=1,enter_fair=0,pick_object=0)
+PICKS=dict(pick_hazel=0,pick_mags=1,pick_wren=0,take_oath=1,pick_hall=1,enter_fair=0,pick_object=0)
 
 
 def book(day):
@@ -228,6 +228,7 @@ def play(g,day):
         for row in m['steps']:
             if row['type']=='talk':continue
             step(g,info,row)
+            g.floor=g.__dict__.get('floor') or row['id']=='heave'
             print('PASS',day,row['id'],flush=True)
         finish(g,m['id'],card='job_card' in m)
         g.shot(1)
@@ -245,6 +246,7 @@ def check(g,day):
         assert me['bonus_health']==5 and me['keen_until']>0
     if day==9:
         assert me['specialty']=='building' and len(g.actors('oath_taken'))==1
+        assert not any(lot['id']=='tobin_home' for lot in state['story']['lots'])
     if day==10:
         assert me['hazels']>=30 and len(g.actors('ribbon_won'))==len(g.actors('item_sold'))==1
     if day==11:
@@ -261,6 +263,7 @@ def sleep(g,day):
 
 def run(first,render):
     g=Battle(1,render,story=False)
+    g.floor=first>9
     try:
         g.start([f'-StoryDay={first}'])
         for day in range(first,LAST+1):

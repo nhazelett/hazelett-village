@@ -14,14 +14,12 @@
     "stone_c": {"at_cm": [-5510, -700, 0], "radius_cm": 210},
     "hazel_door": {"lot": "hazel_home", "radius_cm": 260},
     "mags_door": {"lot": "mags_home", "radius_cm": 260},
-    "tobin_door": {"lot": "tobin_home", "radius_cm": 260},
     "wren_door": {"lot": "wren_home", "radius_cm": 260}
   },
   "lots": [
     {"id": "cottage", "stage": "finished"},
     {"id": "hazel_home", "stage": "staked", "overnight": "finished"},
     {"id": "mags_home", "stage": "staked", "overnight": "roofed"},
-    {"id": "tobin_home", "stage": "staked"},
     {"id": "wren_home", "stage": "staked"}
   ],
   "missions": [
@@ -33,11 +31,50 @@
       "why": "She's come a very long way, and she's wearing the wrong shoes.",
       "scene": {
         "view": 90,
-        "at": {"Mayor Hale": [-5650, -790], "Bramble": [-5385, -780]},
+        "at": {"wagon": [-3950, -190], "Mayor Hale": [-5180, -600], "Bramble": [-5060, -540]},
         "lines": [
-          {"speaker": "Mayor Hale", "line": "That is the PINKEST wagon I have ever seen! Hello! Are you lost?"},
-          {"speaker": "Ezgi", "line": "Lost? I've never been lost in my life. I'm Ezgi. I design homes."},
-          {"speaker": "Mayor Hale", "line": "HOMES? We need homes! We've got a hunter sleeping on a ROOF!"},
+          {
+            "seconds": 5.2,
+            "cam": {"eye": [[-5330, -400, 95], [-5290, -470, 130]], "look": ["wagon"], "fov": 48},
+            "move": {
+              "wagon": [[-4800, -190], [-5400, -255], [-5800, -480], [-5950, -780], [-5800, -1010], [-5500, -1020]]
+            },
+            "pace": {"wagon": 275}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Bramble. BRAMBLE. That is the PINKEST wagon I have ever seen!",
+            "seconds": 4.6,
+            "cam": {"eye": [[-5060, -330, 150], [-5110, -340, 150]], "look": ["Mayor Hale"], "fov": 46},
+            "act": {"Mayor Hale": "Point"}
+          },
+          {
+            "seconds": 4.6,
+            "cam": {
+              "eye": [[-5250, -1330, 430], [-5130, -1130, 390], [-5050, -880, 330]],
+              "look": ["wagon"],
+              "fov": 52
+            }
+          },
+          {
+            "speaker": "Ezgi",
+            "line": "Whoa, whoa! Good boy! Oh, look at it. Look at this place! It's nothing BUT potential!",
+            "seconds": 6,
+            "cam": {"eye": [[-5380, -600, 150], [-5440, -650, 160]], "look": ["Ezgi"], "fov": 44},
+            "move": {"Mayor Hale": [[-5330, -690], [-5650, -790]], "Bramble": [[-5385, -780]]},
+            "act": {"Ezgi": "Excited"}
+          },
+          {"speaker": "Mayor Hale", "line": "Hello! Welcome! Are you lost?", "act": {"Mayor Hale": "Wave"}},
+          {
+            "speaker": "Ezgi",
+            "line": "Lost? I've never been lost in my life. I'm Ezgi. I design homes.",
+            "act": {"Ezgi": "Greet"}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "HOMES? We need homes! We've got a hunter sleeping on a ROOF!",
+            "act": {"Mayor Hale": "Excited"}
+          },
           {"speaker": "Ezgi", "line": "ON it? Oh, that's awful. Oh, I love it. Tell me everything."},
           {"speaker": "Bramble", "line": "How'd you hear about us? We're not on any map."},
           {
@@ -46,23 +83,23 @@
           },
           {
             "speaker": "Ezgi",
-            "line": "I've spent years doing houses for people who already have three of them. I'd like to do one for somebody who has none."
+            "line": "I come from the city, and I've spent years doing houses for people who already have three of them. I'd like to do one for somebody who has none."
           },
           {
             "speaker": "Mayor Hale",
-            "line": "Then you've come to the right place! I'm Barnaby Hale, I'm the Mayor! Come down, come down!"
+            "line": "Then you've come to the right place! I'm Barnaby Hale, I'm the Mayor! Come down, come down!",
+            "act": {"Mayor Hale": "Greet"}
           },
           {
             "speaker": "Ezgi",
-            "line": "Into THAT? In THESE? Somebody is going to have to put something down for me to step on."
+            "line": "Into THAT? In THESE? Somebody is going to have to put something down for me to step on.",
+            "cam": {"eye": [[-5390, -560, 120], [-5440, -590, 150]], "look": [[-5510, -760, 0], "Ezgi"], "fov": 50},
+            "act": {"Ezgi": "LookDown"}
           }
         ]
       },
       "brief": [
-        {
-          "speaker": "Ezgi",
-          "line": "There you are! Don't come any closer, you're covered in it."
-        },
+        {"speaker": "Ezgi", "line": "There you are! Don't come any closer, you're covered in it."},
         {
           "speaker": "Ezgi",
           "line": "I brought my whole crew, forty rolls of wallpaper and a door knocker. What I did not bring is boots."
@@ -126,7 +163,10 @@
       "why": "Hazel has fed this whole village from a tent. A tent!",
       "brief": [
         {"speaker": "Ezgi", "line": "Now. Business. Who here is sleeping somewhere silly?"},
-        {"speaker": "Ezgi", "line": "Hazel. In a tent. With a goat. She says she doesn't mind. She's allowed to be wrong."},
+        {
+          "speaker": "Ezgi",
+          "line": "Hazel. She feeds this entire village, and she goes home to a TENT. She says she doesn't mind. She's allowed to be wrong."
+        },
         {
           "speaker": "Ezgi",
           "line": "I brought three that I think she'd love. You know her, so you choose. This is a forever home, so choose with your heart."
@@ -165,15 +205,15 @@
     },
     {
       "id": "front_doors",
-      "name": "Three more front doors",
+      "name": "Two more front doors",
       "giver": "Ezgi",
       "opens": "A new house each morning",
       "last": true,
-      "why": "One's sleeping in a cart, one's on a forge floor, and one's on a ROOF.",
+      "why": "One's sleeping in a cart and one's on a ROOF.",
       "brief": [
         {
           "speaker": "Ezgi",
-          "line": "Three more! Mags sleeps in her cart. Tobin sleeps on the forge floor and says it's 'fine'. Wren is on a roof. Not under it. ON it."
+          "line": "Two more! Mags sleeps in her cart. Wren is on a roof. Not under it. ON it. Tobin's got his forge, and he told me very politely to leave it alone."
         },
         {"speaker": "Ezgi", "line": "I know what each of them would love. You know which one is right."},
         {
@@ -209,19 +249,6 @@
           "stage": "framed"
         },
         {
-          "id": "pick_tobin",
-          "type": "choose",
-          "target": "tobin_door",
-          "scope": "shared",
-          "text": "Pick a home for Tobin.",
-          "options": [
-            {"id": "low_stone", "label": "Low and Solid", "picture": "gable"},
-            {"id": "anvil_house", "label": "The Second Chimney", "picture": "double"},
-            {"id": "cat_loft", "label": "The Cat's Loft", "picture": "loft"}
-          ],
-          "stage": "framed"
-        },
-        {
           "id": "pick_wren",
           "type": "choose",
           "target": "wren_door",
@@ -233,7 +260,8 @@
             {"id": "owl_perch", "label": "Pip's Perch", "picture": "loft"}
           ]
         }
-      ]
+      ],
+      "stand": [-6900, 860]
     }
   ]
 }

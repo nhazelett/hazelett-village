@@ -191,8 +191,7 @@ void FForgeScene::Show(ACampState& State)
             Bellows.Apply(*Tobin.Body,Push*Bellows.Length());
             return;
         }
-        if (Story.Day==4 && !Story.Done(TEXT("take_sword"))) Tobin.Locate(Rules.Stage,Rules.Facing);
-        else Tobin.Locate(P,Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0));
-        Tobin.Take.Apply(*Tobin.Body,FMath::Fmod(T,132./60));
+        const float Facing=Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0);
+        State.StoryScene.Stage.Attend(State,TEXT("Tobin"),Tobin,Facing);
     }
 }

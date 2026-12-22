@@ -272,7 +272,7 @@ void FVillageScene::Show(ACampState& State)
     }
     else
     {
-        auto P=Town.Homes.IsEmpty()?Plan.Mayor:Town.Mayor;
+        auto P=Story.Teacher(TEXT("Mayor Hale"));
         if (Story.HasHunt() && Story.Day==4 && Story.Done(TEXT("spin_post")))
         {
             const double Since=T-Story.Hunt.Arrival;
@@ -286,8 +286,14 @@ void FVillageScene::Show(ACampState& State)
             }
             P=FMath::Lerp(Road,P,FMath::SmoothStep(6.,10.,Since));
         }
-        const bool Walk=(Moving && !Town.Homes.IsEmpty()) ||
-            (Story.HasHunt() && Story.Hunt.Arrival>=0 && T-Story.Hunt.Arrival<10.);
+        const bool Arriving=Story.HasHunt() && Story.Hunt.Arrival>=0 && T-Story.Hunt.Arrival<10.;
+        if (!Arriving && !Moving)
+        {
+            State.StoryScene.Stage.Attend(State,TEXT("Mayor Hale"),Mayor,175.f);
+            LastAt=Mayor.Body->GetComponentLocation();
+            return;
+        }
+        const bool Walk=(Moving && !Town.Homes.IsEmpty()) || Arriving;
         const auto Offset=P-LastAt;
         if (!Offset.IsNearlyZero()) LastYaw=Offset.Rotation().Yaw;
         Mayor.Locate(P,Walk?LastYaw:175.f);

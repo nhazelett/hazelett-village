@@ -17,19 +17,28 @@ bool Text(const Json& Row,const TCHAR* Key,FString& Out)
     return Row->TryGetStringField(Key,Out) && !Out.TrimStartAndEnd().IsEmpty() && Out.Len()<=192;
 }
 
-bool Speech(const Json& Row,const TCHAR* Key,TArray<FSpokenLine>& Out,int32 Max=4)
+const TSet<FString>& Cast()
+{
+    static const TSet<FString> Names={TEXT("Bramble"),TEXT("Mayor Hale"),TEXT("Clem"),TEXT("Tobin"),
+        TEXT("Wren"),TEXT("Hazel"),TEXT("Mags"),TEXT("Ezgi"),TEXT("The Balloonist"),TEXT("Ambrose")};
+    return Names;
+}
+
+bool Spoken(const Json& Words,FSpokenLine& Line)
+{
+    return Text(Words,TEXT("speaker"),Line.Speaker) && Cast().Contains(Line.Speaker) &&
+        Text(Words,TEXT("line"),Line.Line) &&
+        (!Words->HasField(TEXT("shot")) || Text(Words,TEXT("shot"),Line.Shot));
+}
+
+bool Speech(const Json& Row,const TCHAR* Key,TArray<FSpokenLine>& Out)
 {
     const Array* Lines=nullptr;
-    if (!Row->TryGetArrayField(Key,Lines) || Lines->IsEmpty() || Lines->Num()>Max) return false;
-    static const TSet<FString> Cast={TEXT("Bramble"),TEXT("Mayor Hale"),TEXT("Clem"),TEXT("Tobin"),
-        TEXT("Wren"),TEXT("Hazel"),TEXT("Mags"),TEXT("Ezgi"),TEXT("The Balloonist"),TEXT("Ambrose")};
+    if (!Row->TryGetArrayField(Key,Lines) || Lines->IsEmpty() || Lines->Num()>4) return false;
     for (const auto& Value:*Lines)
     {
         const Json* Words=nullptr;
-        auto& Line=Out.AddDefaulted_GetRef();
-        if (!Value->TryGetObject(Words) || !Text(*Words,TEXT("speaker"),Line.Speaker) ||
-            !Cast.Contains(Line.Speaker) || !Text(*Words,TEXT("line"),Line.Line) ||
-            ((*Words)->HasField(TEXT("shot")) && !Text(*Words,TEXT("shot"),Line.Shot))) return false;
+        if (!Value->TryGetObject(Words) || !Spoken(*Words,Out.AddDefaulted_GetRef())) return false;
     }
     return true;
 }
@@ -41,24 +50,91 @@ bool Sentences(const Json& Row,const TCHAR* Field,TArray<FString>& Out,int32 Min
     return true;
 }
 
+// Two numbers stand on the ground. A third one is the height.
+bool Spot(const TSharedPtr<FJsonValue>& Value,FVector& P)
+{
+    const Array* Coords=nullptr;
+    P=FVector::ZeroVector;
+    return Value->TryGetArray(Coords) && (Coords->Num()==2 || Coords->Num()==3) &&
+        (*Coords)[0]->TryGetNumber(P.X) && (*Coords)[1]->TryGetNumber(P.Y) &&
+        (Coords->Num()==2 || (*Coords)[2]->TryGetNumber(P.Z)) && !P.ContainsNaN() && P.GetAbsMax()<20000;
+}
+
+bool Path(const Array& Points,TArray<FVector>& Out)
+{
+    for (const auto& Value:Points) if (!Spot(Value,Out.AddDefaulted_GetRef())) return false;
+    return !Points.IsEmpty() && Points.Num()<=16;
+}
+
+bool Camera(const Json& Row,FSceneShot& Shot)
+{
+    const Array *Eye=nullptr,*Look=nullptr;
+    double Lens=Shot.Lens;
+    if (!Row->TryGetArrayField(TEXT("eye"),Eye) || !Path(*Eye,Shot.Eye) || Eye->Num()>4 ||
+        !Row->TryGetArrayField(TEXT("look"),Look) || Look->IsEmpty() || Look->Num()>2) return false;
+    Row->TryGetNumberField(TEXT("fov"),Lens);
+    Shot.Lens=float(Lens);
+    for (const auto& Value:*Look)
+    {
+        auto& Subject=Shot.Look.AddDefaulted_GetRef();
+        if (!Value->TryGetString(Subject.Name) && !Spot(Value,Subject.Point)) return false;
+        if (!Subject.Name.IsEmpty() && !Cast().Contains(Subject.Name) && !FSceneStage::Prop(Subject.Name)) return false;
+    }
+    return Lens>=20 && Lens<=95;
+}
+
+// One beat of a film: somebody speaks, or the camera and the cast carry it.
+bool Beat(const Json& Row,FSpokenLine& Line)
+{
+    if (Row->HasField(TEXT("line")) ? !Spoken(Row,Line) : Row->HasField(TEXT("speaker"))) return false;
+    if (!Line.Shot.IsEmpty() && Line.Shot!=TEXT("wide") && Line.Shot!=TEXT("tall") && Line.Shot!=TEXT("music")) return false;
+    double Seconds=0;
+    Row->TryGetNumberField(TEXT("seconds"),Seconds);
+    Line.Seconds=float(Seconds);
+    const Json *Shot=nullptr,*Moves=nullptr,*Pace=nullptr,*Acts=nullptr;
+    if (Row->HasField(TEXT("cam")) && (!Row->TryGetObjectField(TEXT("cam"),Shot) || !Camera(*Shot,Line.Camera))) return false;
+    if (Line.Line.IsEmpty() && (!Line.Camera.Exists() || Seconds<=0)) return false;
+    auto Actor=[](const FString& Name){ return Cast().Contains(Name) || FSceneStage::Prop(Name); };
+    if (Row->TryGetObjectField(TEXT("move"),Moves))
+        for (const auto& Pair:(*Moves)->Values)
+        {
+            const Array* Points=nullptr;
+            const FString Name(Pair.Key.ToView());
+            if (!Actor(Name) || !Pair.Value->TryGetArray(Points) || !Path(*Points,Line.Moves.Add(Name))) return false;
+        }
+    if (Row->TryGetObjectField(TEXT("pace"),Pace))
+        for (const auto& Pair:(*Pace)->Values)
+        {
+            double Speed=0;
+            const FString Name(Pair.Key.ToView());
+            if (!Line.Moves.Contains(Name) || !Pair.Value->TryGetNumber(Speed) || Speed<20 || Speed>900) return false;
+            Line.Pace.Add(Name,float(Speed));
+        }
+    if (Row->TryGetObjectField(TEXT("act"),Acts))
+        for (const auto& Pair:(*Acts)->Values)
+        {
+            const FString Name(Pair.Key.ToView());
+            if (!Actor(Name) || !Pair.Value->TryGetString(Line.Acts.Add(Name))) return false;
+        }
+    return Seconds>=0 && Seconds<=30;
+}
+
 bool Film(const Json& Mission,const TCHAR* Key,FCutscene& Out)
 {
     if (!Mission->HasField(Key)) return true;
     const Json *Row=nullptr,*Spots=nullptr;
+    const Array* Beats=nullptr;
     double View=0;
     if (!Mission->TryGetObjectField(Key,Row) || !(*Row)->TryGetNumberField(TEXT("view"),View) ||
-        !Speech(*Row,TEXT("lines"),Out.Lines,StoryLines) || Out.Lines.Num()<2 ||
+        !(*Row)->TryGetArrayField(TEXT("lines"),Beats) || Beats->Num()<2 || Beats->Num()>StoryLines ||
         !(*Row)->TryGetObjectField(TEXT("at"),Spots)) return false;
     for (const auto& Pair:(*Spots)->Values)
+        if (!Spot(Pair.Value,Out.Marks.Add(FString(Pair.Key.ToView())))) return false;
+    for (const auto& Value:*Beats)
     {
-        const Array* Coords=nullptr;
-        FVector P=FVector::ZeroVector;
-        if (!Pair.Value->TryGetArray(Coords) || Coords->Num()!=2 || !(*Coords)[0]->TryGetNumber(P.X) ||
-            !(*Coords)[1]->TryGetNumber(P.Y) || P.ContainsNaN()) return false;
-        Out.Marks.Add(FString(Pair.Key.ToView()),P);
+        const Json* Line=nullptr;
+        if (!Value->TryGetObject(Line) || !Beat(*Line,Out.Lines.AddDefaulted_GetRef())) return false;
     }
-    for (const auto& Line:Out.Lines)
-        if (!Line.Shot.IsEmpty() && Line.Shot!=TEXT("wide") && Line.Shot!=TEXT("tall") && Line.Shot!=TEXT("music")) return false;
     Out.View=float(View);
     return true;
 }
@@ -69,6 +145,9 @@ bool Briefing(const Json& Mission,FStoryTask& Header)
         Header.Brief.Num()<2 || Header.Brief[0].Speaker!=Header.Giver ||
         (Mission->HasField(TEXT("done")) && !Speech(Mission,TEXT("done"),Header.DoneLines)) ||
         !Film(Mission,TEXT("scene"),Header.Scene) || !Film(Mission,TEXT("finale"),Header.Finale)) return false;
+    const Array* Stand=nullptr;
+    if (Mission->TryGetArrayField(TEXT("stand"),Stand) &&
+        !Spot(Mission->TryGetField(TEXT("stand")),Header.Stand.AddDefaulted_GetRef())) return false;
     if (Mission->HasField(TEXT("job_card")))
     {
         const Json* Card=nullptr;
@@ -518,6 +597,8 @@ bool FFamilyStory::Restore(const Json& Root)
                 const auto& Cut=Mark.Closed?Step->Finale:Step->Scene;
                 if (Mark.Closed?!Step->LastStep:!Step->FirstStep || Mark.Line(1)) Mark.Scene=0;
                 if (Mark.Scene>Cut.Lines.Num()) Mark.Scene=0;
+                // The introductions were filmed again. Half of one starts over.
+                if (Upgrade && Mark.Scene>1) Mark.Scene=1;
             }
             const auto* First=Step->FirstStep?&Mark:Find(Step->First);
             if (!First || (!First->Briefing.Contains(Step->Brief.Num()+1) &&
@@ -612,6 +693,8 @@ bool FFamilyStory::Restore(const Json& Root)
         if (!Steps.IsEmpty() && (PriorDay+1!=Day || NextIndex!=Book.Days[PriorDay].Steps.Num())) return false;
     }
     else if (PriorDay!=Day || NextIndex!=Book.Days[Day].Steps.Num()) return false;
-    return !Upgrade || (RetireBedLesson(Format>=2) &&
-        (Format>=3 || RetireLandClaim(Format)) && (Format>=4 || AddNewSteps()));
+    if (!Upgrade) return true;
+    RetireTobinsHouse();
+    return RetireBedLesson(Format>=2) &&
+        (Format>=3 || RetireLandClaim(Format)) && (Format>=4 || AddNewSteps());
 }

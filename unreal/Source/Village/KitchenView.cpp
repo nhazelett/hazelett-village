@@ -14,6 +14,11 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     const auto& K=S.Kitchen;
     const auto& R=FKitchenRules::Get();
     const auto Start=FStoryBook::Get().Task(TEXT("push_cart"))->Place.Point+FVector(-159,-174,0);
+    // She is still on the road until the morning's film brings her in.
+    const auto* Film=V.State.StoryScene.Stage.Find(TEXT("cart"));
+    const bool Coming=S.Day==6 && !S.Find(TEXT("push_cart"));
+    if (Cook.Body && Cook.Body->IsVisible()==Coming) Cook.Body->SetVisibility(!Coming);
+    if (Coming) return;
     const auto* Push=S.Find(TEXT("push_cart"));
     const double Ratio=Push?double(Push->Score(1))/Push->Need:0.;
     const auto Path=R.CartPark.At();
@@ -30,13 +35,16 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     const auto At=U>0?Drive(Progress):Start-FVector(143*Ratio,0,14*(1.-Ratio));
     const auto Forward=(Drive(Progress+.002)-Drive(Progress-.002)).GetSafeNormal2D();
     const double Angle=U>0?(Forward*-1).Rotation().Yaw:0;
-    const auto Pose=FTransform(FRotator(0,Angle,-6*(1-Ratio)),At);
+    // The near wheel drops into the puddle over the last few steps.
+    const double Sunk=Film?1.-FMath::SmoothStep(10.,95.,FVector::Dist2D(Film->At,Start)):0.;
+    const auto Pose=Film?FTransform(FRotator(Film->Moving?.7*FMath::Sin(Film->Travelled/37.):0.,Film->Yaw+180.,-6*Sunk),
+        Film->At-FVector(0,0,14*Sunk)):FTransform(FRotator(0,Angle,-6*(1-Ratio)),At);
     V.Part(TEXT("cart"),TEXT("KitchenCart"),Pose,TEXT("734126"),TEXT("Cube"),{2.96,1.89,1.36});
     V.Shape(TEXT("pushbar"),Pose.TransformPosition({162,0,108}),{9,172,9},TEXT("764629"),Pose.Rotator());
     for (int Sgn:{-1,1})
         V.Shape(TEXT("bracket")+FString::FromInt(Sgn),Pose.TransformPosition({143,70.*Sgn,108}),
             {39,9,9},TEXT("542d21"),Pose.Rotator());
-    double Distance=143*Ratio;
+    double Distance=Film?Film->Travelled:143*Ratio;
     for (int N=0;N<12 && Progress>0;++N)
         Distance+=FVector::Dist2D(Drive(Progress*N/12.),Drive(Progress*(N+1)/12.));
     for (int X:{-1,1}) for (int Y:{-1,1})

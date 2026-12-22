@@ -132,14 +132,14 @@
       "id": "spring_bed",
       "name": "A little garden",
       "giver": "Bramble",
-      "opens": "A garden bed",
+      "opens": "A garden of your own",
       "why": "A roof is for tonight. A garden is for staying.",
       "brief": [
         {"speaker": "Bramble", "line": "You could be gone by morning. Most folks are."},
         {"speaker": "Bramble", "line": "But if you're stopping a while, you'll want something growing."},
         {
           "speaker": "Bramble",
-          "line": "Knock a bed together by the cabin. I've got some greens to put in it, and something else I want to show you."
+          "line": "Put a little garden together by the cabin. I've got some greens to go in it, and something else I want to show you."
         }
       ],
       "done": [
@@ -154,7 +154,7 @@
           "type": "make",
           "target": "earth",
           "scope": "shared",
-          "text": "Build a little garden bed by the cabin.",
+          "text": "Build a little garden by the cabin.",
           "teach": ["Stand by the little fence and tap F. Four boards and some dirt. Even I can't get it wrong."]
         },
         {

@@ -50,7 +50,8 @@
           ],
           "stage": "framed"
         }
-      ]
+      ],
+      "stand": [-8300, 40]
     },
     {
       "id": "first_nail",
@@ -89,7 +90,8 @@
           "stage": "framed",
           "teach": ["Hold F and keep her steady while I find that nail. Nobody sneeze!"]
         }
-      ]
+      ],
+      "stand": [-8560, -470]
     },
     {
       "id": "flags",

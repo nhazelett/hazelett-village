@@ -259,6 +259,7 @@ void ACampHUD::DrawQuest(const FString& Head,const FString& Title,const FString&
     const double Split=81+20*Reason.Num(),Note=Split+24*Action.Num()+8;
     const double Bottom=Note+(Advice.Num()?12+Advice.Num()*20:0),Height=Bottom+52;
     QuestFoot=Top+Height*Scale;
+    QuestWide=15+348*Scale;
     Page.Leather(348,Height,65);
     if (Reason.Num()) Page.Box(26,Split,296,1,Dye(0xaf7438,.47f));
     if (Advice.Num()) Page.Box(26,Note+1,2.6,20*Advice.Num(),Dye(0xb18043));
@@ -313,6 +314,37 @@ void ACampHUD::DrawMessages(const ACamper& Camper,float Top,float Limit)
     }
 }
 
+// Film captions. The picture keeps the whole screen and the words sit low.
+void ACampHUD::DrawFilm(const FLessonView& View,double Age)
+{
+    using namespace VillageInk;
+    const float W=Canvas->SizeX,H=Canvas->SizeY,S=FMath::Min(W/1000.f,H/600.f),Bar=H*.052f;
+    const FLinearColor Dark(.004f,.004f,.004f,1.f);
+    FLessonPaper Page(*Canvas,W*.5f-430*S,0,S);
+    const auto Lines=Page.Wrap(View.Speech->Line,790,22);
+    if (Lines.Num())
+    {
+        const float Tall=(66.f+29.f*Lines.Num())*S,Start=H-Bar-Tall-62*S;
+        constexpr int32 Bands=36;
+        const float Step=(H-Start)/Bands;
+        for (int32 I=0;I<Bands;++I)
+            DrawRect(FLinearColor(Dark.R,Dark.G,Dark.B,.86f*FMath::SmoothStep(0.f,.62f,(I+.5f)/Bands)),
+                0,Start+I*Step,W,Step+.6f);
+        Page.Y=H-Bar-Tall;
+        const float Alpha=FMath::SmoothStep(0.,.22,Age);
+        Page.Print(View.Speech->Speaker.ToUpper(),0,16,860,16,Gold,false,true,true,Alpha);
+        for (int32 I=0;I<Lines.Num();++I) Page.Print(Lines[I],20,46+29*I,820,22,Milk,false,false,true,Alpha);
+    }
+    DrawRect(Dark,0,0,W,Bar);
+    DrawRect(Dark,0,H-Bar,W,Bar+1);
+    Page.Y=H-Bar*.5f;
+    Page.Print(TEXT("F   Next          Esc   Skip"),560,0,300,13,Gold,false,true,true,.8f);
+    // Open and close on black.
+    const double Out=View.Index+1==View.Count?FMath::SmoothStep(0.,.5,Age-View.Speech->Length()):0.;
+    const double Fade=FMath::Max(Out,View.Index?0.:1.-FMath::SmoothStep(.1,.9,Age));
+    if (Fade>0) DrawRect(FLinearColor(0,0,0,float(Fade)),0,0,W,H);
+}
+
 bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)
 {
     using namespace VillageInk;
@@ -322,8 +354,7 @@ bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)
     const float W=Canvas->SizeX,H=Canvas->SizeY,S=FMath::Min(W/1000.f,H/650.f);
     if (View.Speech)
     {
-        if (View.Scene)
-            for (float Top:{0.f,H*.92f}) DrawRect(FLinearColor(.006f,.004f,.003f),0,Top,W,H*.08f+1);
+        if (View.Scene) { DrawFilm(View,State.StageTime()-Camper.FilmAt); return true; }
         FLessonPaper Page(*Canvas,W*.5f-370*S,0,S);
         const auto Lines=Page.Wrap(View.Speech->Line,664,20);
         const float Height=122+Lines.Num()*25;

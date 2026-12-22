@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Spells.h"
+#include "CampConcert.h"
 
 class ACampState;
 struct FFamilyStory;
@@ -16,6 +17,12 @@ namespace LaterDays
     // Ezgi, the Balloonist and Ambrose keep to one spot each.
     bool Visitor(const FString& Name);
     FVector Spot(const FString& Name,const FFamilyStory& Story);
+    // Where the tortoise lies down, and his bench beside him.
+    FVector Tower();
+    // The pavilion's floor and front steps, solid enough for everybody.
+    void Floor(ACampState& State);
+    // How high the pavilion's floor stands.
+    constexpr double Stage=114;
 }
 
 // Days 7 to 11. Everything here is stand-in art made from plain shapes, on
@@ -31,6 +38,14 @@ struct FLaterScene
     struct FPet { FVector At=FVector::ZeroVector; float Yaw=0; };
     TMap<int32,FPet> Pets;
     TArray<TWeakObjectPtr<class UPointLightComponent>> Lamps;
+    // The newcomers with bodies that move, and Ezgi's ox.
+    TMap<FString,FCampPerformer> Guests;
+    FCampPerformer Ox;
+    FCampTake OxWalk;
+    TSet<FString> Here;
+    bool Tried=false;
+    void Leave();
+    void Arrive(ACampState& State);
     void Show(ACampState& State,float Dt);
     void Face(const FString& Who,float Yaw,double Now) { Facing=Who; Turned=Yaw; FacedAt=Now; }
 };

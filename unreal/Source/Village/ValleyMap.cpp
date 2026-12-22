@@ -149,7 +149,7 @@ void ACampHUD::DrawValleyMap(const ACampState& State,const ACamper& Camper)
             (!Nearest || FVector::DistSquared2D(Where,Bed.At)<FVector::DistSquared2D(Where,Nearest->At))) Nearest=&Bed;
     }
     P.Box(653,444,10,10,Rust);
-    Text(TEXT("Garden beds"),449,Ink,19,true);
+    Text(TEXT("Gardens"),449,Ink,19,true);
     if (Nearest)
     {
         const TCHAR* Work=Nearest->Grown()?TEXT("Harvest"):!Nearest->Plants?TEXT("Sow"):

@@ -291,6 +291,12 @@ void FHuntScene::Show(ACampState& State)
     }
     FVector Owl=Roof?Hall.Local(Hall.Depth*.5+32,47,351):Stop+FVector(-67,26,132);
     double Yaw=Roof?Hall.Facing:-62.,Flight=0.;
+    if (const auto* Bird=S.Day==4?State.StoryScene.Stage.Find(TEXT("owl")):nullptr)
+    {
+        Owl=Bird->At;
+        Yaw=Bird->Yaw;
+        Flight=Bird->Moving?1.:0.;
+    }
     if (!Wood)
     {
         if (Met && !Roof)

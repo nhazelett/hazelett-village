@@ -128,7 +128,16 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
     const auto* Sow=S.Find(TEXT("sow_pouch"));
     double Walk=0,Curl=0,Jaw=0,Lean=0,Face=154,Scale=1.17;
     auto At=Crow+FVector(43,103,0);
-    if (Entrance)
+    const auto* Film=View.State.StoryScene.Stage.Find(TEXT("goat"));
+    const bool Bunting=Film && (Film->Act==TEXT("Eat") || (Film->Moving && Film->Act==TEXT("Steal")));
+    if (Film)
+    {
+        At=Film->At;
+        Face=Film->Yaw;
+        Walk=Film->Moving?Film->Pace>260?1.:.6:0.;
+        Jaw=Film->Act==TEXT("Eat");
+    }
+    else if (Entrance)
     {
         const double U=FMath::Clamp(Age/R.ScoutSeconds,0.,1.);
         At=FMath::Lerp(R.Road.At(),Ribbon,U);
@@ -200,7 +209,7 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
             }
         Mouth=Head.TransformPosition({0,16,0});
     }
-    if (Entrance && Jaw)
+    if ((Entrance && Jaw) || Bunting)
         View.Shape(TEXT("ribbon"),Mouth-FVector(0,0,16),{5,21,35},
             TEXT("ec5344"),FRotator(0,Face,180+8*FMath::Sin(Now*11)),TEXT("Cone"));
     if (Lunch)
@@ -249,6 +258,16 @@ void FGardenScene::Show(ACampState& State)
         Block(Tent+FVector(0,0,187),{316,13,14},TEXT("643a2b"));
         Block(Tent+FVector(-41,0,6),{170,90,12},TEXT("285856"));
         Block(Seed+FVector(0,0,77),{84,160,9},TEXT("a35f32"));
+        for (auto* Part:Fixtures)
+            if (FVector::Dist2D(Part->GetComponentLocation(),Tent)<205.) Canvas.Add(Part);
+    }
+    // The tent comes down as soon as her house has a look of its own.
+    const auto* House=S.Sites.Find(TEXT("hazel_home"));
+    const bool Camp=!House || (!House->Stage && !S.Look(House->Plot()));
+    if (Camp!=Tented)
+    {
+        Tented=Camp;
+        for (auto* Part:Canvas) Part->SetVisibility(Camp);
     }
     FFieldView V{{State,Models,{}}};
     if (Hazel.Body)

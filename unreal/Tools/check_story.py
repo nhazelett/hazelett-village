@@ -21,7 +21,7 @@ def identifier(value):
 
 STAGES = ['staked','framed','roofed','finished']
 SPEAKERS = {'Bramble','Clem','Mayor Hale','Tobin','Wren','Hazel','Mags','Ezgi','The Balloonist','Ambrose'}
-HOMES = ('band_house','cottage','forge','kitchen','hazel_home','mags_home','tobin_home','wren_home','town_hall')
+HOMES = ('band_house','cottage','forge','kitchen','hazel_home','mags_home','wren_home','town_hall')
 ROOFS = {'gable','double','loft','crooked'}
 
 
@@ -133,7 +133,12 @@ def validate(data, filename, keys, lots=None):
             for sentence in brief+mission.get('done',[]):
                 require(sentence.get('speaker') in SPEAKERS and words(sentence.get('line')),mid+' dialogue')
             for field in ('scene','finale'):
-                validate_scene(mission,field)
+                validate_scene(mission,field,lots or {},day)
+            if 'stand' in mission:
+                # Nobody runs across the village just to be told what to do there.
+                close=[mission['steps'][0]]+([missions[number-1]['steps'][-1]] if number else [])
+                require(spot(mission['stand']) and min(math.dist(mission['stand'][:2],
+                        middle(places[s['target']],lots or {})) for s in close)<1000, mid+' stand near a job')
             last=all(later.get('giver')!=mission['giver'] for later in missions[number+1:])
             card=mission.get('job_card')
             require(last==bool(card),mid+' job_card')
@@ -197,7 +202,7 @@ def validate(data, filename, keys, lots=None):
         opening=[m['scene'] for m in missions if 'scene' in m]
         name=ARRIVALS.get(day)
         require(len(opening)==int(name is not None), 'one introduction for each newcomer')
-        require(not name or any(line['speaker']==name for line in opening[0]['lines']), 'introduce '+str(name))
+        require(not name or any(line.get('speaker')==name for line in opening[0]['lines']), 'introduce '+str(name))
     for lot,n in repairs.items():
         require(n==lots[lot]['repair_units'], 'incomplete repair '+lot)
     if data['day']==2:
@@ -215,7 +220,7 @@ def validate(data, filename, keys, lots=None):
 
 
 LATER = {
-    7: 'meet_ezgi stones_a stones_b stones_c pick_hazel hazel_gift pick_mags pick_tobin pick_wren',
+    7: 'meet_ezgi stones_a stones_b stones_c pick_hazel hazel_gift pick_mags pick_wren',
     8: 'claws_a claws_b claws_c claws_report eat_well sharpen lucky_turnip fell_stump walk_home',
     9: 'try_garden try_pot try_anvil try_fire beams heave rope_a rope_b roof_ribbon bell_ore bell_air thumbprint take_oath',
     10: 'pick_hall heave_hall hang_records enter_fair meet_balloon sell_one string_a string_b string_c',
@@ -243,24 +248,95 @@ def validate_later(data, posted):
                 step['pick_object'].get('confirm'), 'four schools, asked twice')
 
 
-def validate_scene(mission, field):
-    """A newcomer's introduction, or the last evening of a job."""
+PROPS = {'wagon','balloon','cart','tortoise','goat','owl'}
+RIDERS = {'wagon':'Ezgi','balloon':'The Balloonist','cart':'Mags'}
+ACTS = set('Talk Excited Listen Wave Point Laugh Shrug LookUp LookDown Greet StepDown Climb Hail Lean Set Soil Heave '
+           'Crouch Eat Steal Lie Blink'.split())
+
+
+def spot(p):
+    return isinstance(p,list) and 2<=len(p)<=3 and all(isinstance(n,(int,float)) and abs(n)<20000 for n in p)
+
+
+def middle(place,lots):
+    return lots[place['lot']]['at_cm'][:2] if 'lot' in place else place['at_cm'][:2]
+
+
+def validate_scene(mission, field, lots, day):
+    """A newcomer's introduction, or the last evening of a job. Each beat is a
+    spoken line, or a silent one carried by the camera and whoever is moving."""
     scene = mission.get(field)
     if scene is None:
         return
     mid = mission['id']+' '+field
+    actors = SPEAKERS|PROPS
     require(set(scene)=={'view','at','lines'} and -360<=scene['view']<=360, mid+' shape')
-    require(scene['at'] and set(scene['at'])<=SPEAKERS and
-            all(len(p)==2 and max(map(abs,p))<20000 for p in scene['at'].values()), mid+' marks')
-    lines = scene['lines']
-    require(2<=len(lines)<=12, mid+' length')
-    for line in lines:
-        require(line.get('speaker') in SPEAKERS and words(line.get('line')), mid+' dialogue')
-        require(line.get('shot','wide') in ('wide','tall','music'), mid+' shot')
+    require(scene['at'] and set(scene['at'])<=actors and all(map(spot,scene['at'].values())), mid+' marks')
+    beats = scene['lines']
+    require(2<=len(beats)<=28, mid+' length')
+    present = set(scene['at'])|{RIDERS[k] for k in scene['at'] if k in RIDERS}
+    speakers = [b['speaker'] for b in beats if 'speaker' in b]
+    require(field=='finale' or set(speakers)<=present|{k for b in beats for k in b.get('move',{})}, mid+' speaker without a mark')
+    for number,beat in enumerate(beats,1):
+        name = f'{mid} beat {number}'
+        require(set(beat)<={'speaker','line','shot','seconds','cam','move','pace','act'}, name+' field')
+        if 'line' in beat:
+            require(beat.get('speaker') in SPEAKERS and words(beat['line']), name+' dialogue')
+        else:
+            require('speaker' not in beat and 'cam' in beat and beat.get('seconds',0)>0, name+' silent')
+        seconds = beat.get('seconds',0)
+        require(0<=seconds<=30, name+' seconds')
+        # Everybody gets time to read what was said.
+        require(not seconds or len(beat.get('line',''))/seconds<=20, name+' too quick to read')
+        require(beat.get('shot','wide') in ('wide','tall','music'), name+' shot')
+        moves = beat.get('move',{})
+        require(set(moves)<=actors and all(1<=len(p)<=16 and all(map(spot,p)) for p in moves.values()), name+' move')
+        present |= set(moves)
+        require(set(beat.get('pace',{}))<=set(moves) and all(20<=v<=900 for v in beat.get('pace',{}).values()), name+' pace')
+        require(set(beat.get('act',{}))<=present and set(beat.get('act',{}).values())<=ACTS, name+' act')
+        cam = beat.get('cam')
+        if cam:
+            require(set(cam)=={'eye','look','fov'} and 1<=len(cam['eye'])<=4 and
+                    all(spot(p) and len(p)==3 and p[2]>=40 for p in cam['eye']) and 1<=len(cam['look'])<=2 and
+                    all(p in present if isinstance(p,str) else spot(p) for p in cam['look']) and 20<=cam['fov']<=95, name+' camera')
+        for row in lots.values():
+            x,y,_ = row['at_cm']
+            turn = math.radians(row['facing'])
+            depth,width = (n*.5 for n in row['footprint_cm'])
+            def within(p,margin):
+                dx,dy = p[0]-x,p[1]-y
+                return (abs(dx*math.cos(turn)+dy*math.sin(turn))<depth+margin and
+                        abs(dy*math.cos(turn)-dx*math.sin(turn))<width+margin)
+            if (row['id'].endswith('_home') and day<7) or (row['id']=='pavilion' and day<9):
+                continue
+            require(not any(within(p,25) for p in (cam or {}).get('eye',[])), name+' camera inside '+row['id'])
+            require(row['id']=='forge' or not any(within(p,0) for w in moves.values() for p in w), name+' walks into '+row['id'])
 
 
 # Everyone who walks into the village for the first time is introduced.
 ARRIVALS = {3:'Tobin',4:'Wren',5:'Hazel',6:'Mags',7:'Ezgi',10:'The Balloonist',11:'Ambrose'}
+
+
+def negative_scenes(data,lots):
+    """Break one introduction in each way that would spoil the film."""
+    def broken(change):
+        bad = deepcopy(data)
+        change(next(m['scene'] for m in bad['missions'] if 'scene' in m))
+        try:
+            validate(bad,f"day-{bad['day']:02}.json",set(),lots)
+        except ValueError:
+            return
+        raise AssertionError('accepted a broken film')
+    def first(scene,key):
+        return next(b for b in scene['lines'] if key in b)
+    broken(lambda s:s['lines'].append({'seconds':3}))
+    broken(lambda s:first(s,'cam')['cam'].update(look=['Baxter']))
+    broken(lambda s:first(s,'cam')['cam'].update(eye=[[-6970,-1400,150]]))
+    broken(lambda s:first(s,'move')['move'].update(Nobody=[[0,0]]))
+    broken(lambda s:first(s,'act')['act'].update({'Mayor Hale':'Juggle'}))
+    broken(lambda s:first(s,'line').update(seconds=.5))
+    broken(lambda s:s['lines'].extend(s['lines']*2))
+    print('PASS seven broken films rejected: no camera, unknown subject, eye inside a wall, stranger, gesture, rush, length')
 
 
 def negative_lessons(data,lots):
@@ -570,6 +646,7 @@ def check(folder=STORY):
                 negative_lessons(data,lots)
             if data['day']==3:
                 check_forge(folder.parent,data)
+                negative_scenes(data,lots)
             if data['day']==4:
                 check_hunt(folder.parent,data)
             if data['day']==5:

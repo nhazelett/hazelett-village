@@ -2,8 +2,8 @@
   "format": 1,
   "day": 5,
   "fade_seconds": 5.8,
-  "hint": "A goat is eating the bunting.",
-  "entrance": "BUTTONS. Not the bunting. We talked about this.",
+  "hint": "There's somebody new on the road, and the Mayor's bunting is missing.",
+  "entrance": "A farmer on the road",
   "night": "Something smells incredible on the east road.",
   "bed": "cabin_door",
   "targets": {
@@ -23,38 +23,88 @@
       "why": "Everyone here is living on what they carried in, and that runs out. And aren't you dying to know what those seeds are?",
       "scene": {
         "view": -90,
-        "at": {"Hazel": [-6150, 1049], "Mayor Hale": [-6285, 1000], "Bramble": [-6010, 985]},
+        "at": {"Hazel": [-6620, -250], "goat": [-7520, -165], "Mayor Hale": [-8150, -130], "Bramble": [-8230, -60]},
         "lines": [
           {
-            "speaker": "Mayor Hale",
-            "line": "There's a goat eating my bunting! Whose goat is this? What a WONDERFUL goat!"
-          },
-          {"speaker": "Hazel", "line": "I'm so sorry, that's Buttons. Buttons, drop it! I'm Hazel. I'm a farmer."},
-          {
-            "speaker": "Mayor Hale",
-            "line": "A FARMER! Bramble, did you hear that? She's a FARMER! I love farmers! I love food!"
+            "seconds": 4,
+            "cam": {"eye": [[-7330, -10, 62], [-7370, -35, 78]], "look": ["goat"], "fov": 46},
+            "act": {"goat": "Eat"},
+            "move": {"Hazel": [[-7390, -190]]},
+            "pace": {"Hazel": 300}
           },
           {
             "speaker": "Hazel",
-            "line": "I had a farm two valleys over, until the river moved and took the fields with it. I've been looking for new ground ever since."
+            "line": "Oh no. Buttons! Drop it! That does NOT belong to you!",
+            "seconds": 3.8,
+            "cam": {"eye": [[-7720, 20, 130], [-7660, 40, 135]], "look": ["Hazel", "goat"], "fov": 50},
+            "move": {"goat": [[-7050, -60], [-6300, 60], [-5990, 360], [-5980, 1130]]},
+            "pace": {"goat": 430},
+            "act": {"goat": "Steal", "Hazel": "Excited"}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Good morning! Was that a GOAT? In my BUNTING? What a wonderful goat!",
+            "seconds": 4.8,
+            "cam": {"eye": [[-7270, -20, 160], [-7330, -10, 160]], "look": ["Mayor Hale"], "fov": 44},
+            "move": {"Mayor Hale": [[-7560, -110]], "Bramble": [[-7610, -10]]},
+            "pace": {"Mayor Hale": 240, "Bramble": 215},
+            "act": {"Mayor Hale": "Excited"}
+          },
+          {
+            "speaker": "Hazel",
+            "line": "I'm so sorry. I'll sew every bit of it back on, I promise. I'm Hazel, and he's mine, I'm afraid. I'm a farmer."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "A FARMER! Bramble, did you hear that? She's a FARMER! I love farmers! I love food!",
+            "act": {"Mayor Hale": "Excited", "Hazel": "Laugh"}
           },
           {
             "speaker": "Bramble",
-            "line": "You won't find it here. It's all gone grey. Nothing's come up out there in years."
+            "line": "I heard, Barnaby. They heard you up at the forge. We'd better show her the field."
           },
           {
             "speaker": "Hazel",
-            "line": "I've grown pumpkins in gravel and beans on a barn roof. Ground like this just needs somebody to look after it."
+            "line": "I'd love to see it. I had a farm two valleys over, until the river moved and took the fields with it.",
+            "cam": {"eye": [[-6900, 140, 150], [-6420, 190, 150], [-6020, 120, 155]], "look": ["Hazel"], "fov": 50},
+            "move": {
+              "Hazel": [[-6300, 60], [-6000, 350], [-6000, 850], [-6150, 1049]],
+              "Mayor Hale": [[-6330, -20], [-6100, 330], [-6110, 840], [-6290, 995]],
+              "Bramble": [[-6330, 130], [-5950, 480], [-6005, 985]]
+            },
+            "pace": {"Hazel": 238, "Mayor Hale": 250, "Bramble": 238}
           },
-          {"speaker": "Mayor Hale", "line": "She could grow anything! I bet she could grow MEAT if it had seeds!"},
-          {"speaker": "Hazel", "line": "If somebody finds me the seeds, I'll try it."},
+          {
+            "speaker": "Hazel",
+            "line": "I've been walking ever since, looking for new ground and somebody who'd have me. I've got seeds, a watering can and two good hands.",
+            "cam": {"eye": [[-5700, 560, 170], [-5720, 740, 175], [-5860, 860, 170]], "look": ["Hazel"], "fov": 46}
+          },
           {
             "speaker": "Bramble",
-            "line": "I've had these for awhile, would you like to try growing them? I've no idea what they are."
+            "line": "You won't find much here. It's all gone grey. Nothing's come up out there in years.",
+            "cam": {"eye": [[-6330, 700, 190], [-6330, 800, 230]], "look": ["Bramble", [-6600, 1900, 20]], "fov": 56},
+            "act": {"Bramble": "Point"}
           },
           {
             "speaker": "Hazel",
-            "line": "Mystery seeds? I'd love to! It's a big field, though. I'm going to need a second set of hands."
+            "line": "I've grown pumpkins in gravel and beans on a barn roof. Ground like this just needs somebody to look after it.",
+            "act": {"Hazel": "LookDown"}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "She could grow anything! I bet she could grow MEAT if it had seeds!",
+            "act": {"Mayor Hale": "Excited"}
+          },
+          {"speaker": "Hazel", "line": "If somebody finds me the seeds, I'll try it.", "act": {"Hazel": "Laugh"}},
+          {
+            "speaker": "Bramble",
+            "line": "I've had these for a while. Would you like to try growing them? I've no idea what they are.",
+            "act": {"Bramble": "Greet"}
+          },
+          {
+            "speaker": "Hazel",
+            "line": "Mystery seeds? I'd love to! It's a big field, though. I'm going to need a second set of hands.",
+            "shot": "wide"
           }
         ]
       },
@@ -69,7 +119,7 @@
         },
         {
           "speaker": "Hazel",
-          "line": "I've already built you a garden bed, so all you have to do is plant Bramble's seeds and water them. Never mind Buttons. He thinks I built it for him."
+          "line": "I've already built you a garden, so all you have to do is plant Bramble's seeds and water them."
         },
         {
           "speaker": "Hazel",
@@ -79,7 +129,7 @@
       "done": [
         {
           "speaker": "Hazel",
-          "line": "That's how you plant a bed. Now we let it grow. Bramble keeps walking past pretending he isn't looking."
+          "line": "That's how you plant a garden. Now we let it grow. Bramble keeps walking past pretending he isn't looking."
         }
       ],
       "steps": [
@@ -97,8 +147,8 @@
           "type": "do",
           "target": "field",
           "scope": "each",
-          "text": "Water the whole bed with one splash.",
-          "teach": ["One splash does the whole bed. Don't drown them."],
+          "text": "Water the whole garden with one splash.",
+          "teach": ["One splash does the whole garden. Don't drown them."],
           "line": "There you go, little one. Take your time."
         }
       ]
@@ -127,7 +177,7 @@
           "line": "Then give him something out of your bag, so he looks like somebody who lives here."
         }
       ],
-      "done": [{"speaker": "Hazel", "line": "Look at him. I'd be scared. Buttons, NO."}],
+      "done": [{"speaker": "Hazel", "line": "Look at him. I'd be scared of him, and I built him."}],
       "steps": [
         {
           "id": "cut_straw",
@@ -162,7 +212,7 @@
           "target": "crow",
           "scope": "shared",
           "text": "Make him another hat.",
-          "teach": ["There's some straw left over. Twist it up quick, while the goat's still chewing."]
+          "teach": ["Buttons ate it. I'm sorry. There's some straw left over, so twist another one up quick."]
         }
       ]
     },
@@ -191,9 +241,9 @@
       "job_card": {
         "title": "Farming",
         "lines": [
-          "I built this bed for you. Out in your own build area, you'll build the beds yourself, then plant and water them just like today.",
-          "Put beds on level ground, away from paths and water. Crops grow overnight. Some take a few days.",
-          "Building unlocks bigger beds. Farming grows bigger harvests and more Prize crops.",
+          "I built this garden for you. Out in your own build area, you'll build gardens yourself, then plant and water them just like today.",
+          "Put gardens on level ground, away from paths and water. Crops grow overnight. Some take a few days.",
+          "Building unlocks bigger gardens. Farming grows bigger harvests and more Prize crops.",
           "Farming heals tired grey land, and life comes back to it."
         ],
         "closing": "Plant something. Watch the valley wake up."

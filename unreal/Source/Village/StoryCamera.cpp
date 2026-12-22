@@ -20,6 +20,7 @@ FCampPerformer* Speaker(ACampState& State,const FString& Name)
     if (Name==TEXT("Mags")) return &Scene.Kitchen.Mags;
     if (Name==TEXT("Bramble")) return &State.Concert.Players[1];
     if (Name==TEXT("Clem")) return &State.Concert.Players[0];
+    if (auto* Guest=Scene.Later.Guests.Find(Name); Guest && Guest->Body) return Guest;
     return nullptr;
 }
 
@@ -165,6 +166,10 @@ void ACamper::LessonTick()
     if (!PC || !State || bTakingNote) return;
     const auto Page=LessonWindow(State->Story);
     const bool Pause=Page.Task && !InOpening() && !Crossing();
+    // A film plays by itself. A key only moves it along sooner.
+    if (!Page.Scene || !Pause) FilmBeat=INDEX_NONE;
+    else if (FilmBeat!=Page.Index) { FilmBeat=Page.Index; FilmAt=State->StageTime(); }
+    else if (State->StageTime()-FilmAt>=Page.Speech->Length()+(Page.Index+1==Page.Count?.5:0.)) LessonInput();
     // The first sword gets its name the moment it is picked up.
     const auto* Focus=State->Story.Focus(Slot);
     if (!bAskedName && !Pause && !InLesson && Focus && Focus->Key==TEXT("spin_post"))
@@ -230,72 +235,95 @@ void ACamper::HideForShot()
         }
 }
 
-// A new face in the village gets a proper entrance. The first shot takes in
-// everybody, then the camera cuts to whoever is talking.
+namespace
+{
+// A smooth path through as many as four points, starting and stopping gently.
+FVector Glide(const TArray<FVector>& Points,double U)
+{
+    U=FMath::Clamp(U,0.,1.);
+    U=.35*U+.65*FMath::SmoothStep(0.,1.,U);
+    TArray<FVector,TInlineAllocator<4>> P(Points);
+    for (int32 N=P.Num()-1;N>0;--N)
+        for (int32 I=0;I<N;++I) P[I]=FMath::Lerp(P[I],P[I+1],U);
+    return P[0];
+}
+}
+
+// A new face in the village gets a proper entrance. People walk, wagons roll
+// and the camera travels with them, then it cuts to whoever is talking.
 bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalViewInfo& View)
 {
     const auto& Story=State.Story;
     const auto& Cut=*Page.Scene;
     const auto& Line=*Page.Speech;
+    const auto& Stage=State.StoryScene.Stage;
     const double Now=State.StageTime();
     const bool Music=Line.Shot==TEXT("music");
-    if (SceneLine!=Line.Line)
+    if (SceneBeat!=Page.Index)
     {
-        SceneLine=Line.Line;
+        SceneBeat=Page.Index;
         SceneAt=Now;
         for (const auto& Name:SceneCast)
             if (auto* Person=Speaker(State,Name); Person && Person->Body) Person->Say({},0);
         SceneCast.Reset();
-        for (const auto& Row:Cut.Lines) SceneCast.AddUnique(Row.Speaker);
-        for (const auto& Row:Cut.Marks) SceneCast.AddUnique(Row.Key);
+        for (const auto& Row:Cut.Lines) if (!Row.Speaker.IsEmpty()) SceneCast.AddUnique(Row.Speaker);
+        for (const auto& Row:Cut.Marks) if (!FSceneStage::Prop(Row.Key)) SceneCast.AddUnique(Row.Key);
         LastVoice.Reset();
         LastSpeech.Reset();
         TalkBlend=0;
     }
     auto Spot=[&](const FString& Name)
     {
-        const auto* Mark=Cut.Marks.Find(Name);
-        return (Mark?*Mark:Story.Teacher(Name))*FVector(1,1,0);
+        const auto* Actor=Stage.Find(*Name);
+        return Actor?Actor->At:Story.Teacher(Name)*FVector(1,1,0);
     };
     FVector Middle=FVector::ZeroVector;
     for (const auto& Name:SceneCast) Middle+=Spot(Name)/SceneCast.Num();
     double Spread=0;
     for (const auto& Name:SceneCast) Spread=FMath::Max(Spread,FVector::Dist2D(Middle,Spot(Name)));
-    const FVector Stage=FRotator(0,Cut.View,0).Vector();
-    const FVector Here=Spot(Line.Speaker);
+    const FVector Front=FRotator(0,Cut.View,0).Vector();
+    const FVector Here=Line.Speaker.IsEmpty()?Middle:Spot(Line.Speaker);
     // Whoever spoke last is the one being answered.
     FVector Listener=Middle;
     for (int32 I=Page.Index-1;I>=0;--I)
-        if (Cut.Lines[I].Speaker!=Line.Speaker) { Listener=Spot(Cut.Lines[I].Speaker); break; }
-    FVector Forward=((Listener-Here).GetSafeNormal2D()+Stage*.62).GetSafeNormal2D();
-    if (Forward.IsNearlyZero()) Forward=Stage;
-    FVector Head=(LaterDays::Visitor(Line.Speaker)?LaterDays::Spot(Line.Speaker,Story):Here)+FVector(0,0,155);
+        if (!Cut.Lines[I].Speaker.IsEmpty() && Cut.Lines[I].Speaker!=Line.Speaker)
+        {
+            Listener=Spot(Cut.Lines[I].Speaker);
+            break;
+        }
+    FVector Forward=((Listener-Here).GetSafeNormal2D()+Front*.62).GetSafeNormal2D();
+    if (Forward.IsNearlyZero()) Forward=Front;
+    FVector Head=Here+FVector(0,0,155);
     double Scale=1;
     for (const auto& Name:SceneCast)
     {
         const bool Talking=Name==Line.Speaker;
+        const auto* Actor=Stage.Find(*Name);
         const FVector At=Spot(Name);
         // Listeners stay half open to the camera, so the first shot shows their faces.
-        const float Yaw=float((Talking?Forward:(Here-At).GetSafeNormal2D()+Stage*.7).Rotation().Yaw);
-        if (LaterDays::Visitor(Name))
+        const FVector Toward=Line.Speaker.IsEmpty()?(Middle-At).GetSafeNormal2D()+Front*.7:
+            Talking?Forward:(Here-At).GetSafeNormal2D()+Front*.7;
+        const bool Going=Actor && Actor->Moving;
+        const float Yaw=Going?Actor->Yaw:float(Toward.Rotation().Yaw);
+        auto* Person=Speaker(State,Name);
+        if (LaterDays::Visitor(Name) && !Person)
         {
             State.StoryScene.Later.Face(Name,Yaw,Now);
             continue;
         }
-        auto* Person=Speaker(State,Name);
         if (!Person || !Person->Body) continue;
         auto& Model=*Person->Body;
         const bool Band=Name==TEXT("Bramble") || Name==TEXT("Clem");
-        if (Cut.Marks.Contains(Name) && !Music)
+        if (Actor && !Music)
         {
-            const double Idle=FMath::Fmod(Now+At.X*.01+100.,132./60);
             if (!Model.IsVisible()) Model.SetVisibility(true);
-            Person->Locate(At,Yaw);
-            if (Name==TEXT("Mags")) Person->Take.Apply(Model,171.+FMath::Fmod(Now,4.));
-            else if (Name==TEXT("Wren")) Person->Take.Apply(Model,1.01+.07*FMath::Sin(Now*2));
-            else if (!Band) Person->Take.Apply(Model,Idle);
-            else if (State.Concert.Standing.Count()) State.Concert.Standing.Apply(Model,Idle);
-            if (Band) FCampTake::Stow(Model);
+            // Turn on the spot instead of snapping round between lines.
+            float& Faced=SceneFacing.FindOrAdd(Name,Yaw);
+            if (Now-SceneAt<.05 && !Page.Index) Faced=Yaw;
+            Faced=float(FRotator::NormalizeAxis(Faced+FMath::FindDeltaAngleDegrees(Faced,Yaw)*
+                float(1.-FMath::Exp(-7.*FMath::Clamp(Now-SceneClock,0.,.1)))));
+            Person->Locate(At,Faced);
+            State.StoryScene.Stage.Pose(State,Name,*Person,Now,Talking);
         }
         // The two on the bench stay where they are.
         else if (Talking && Band)
@@ -306,20 +334,34 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         Scale=Model.GetComponentScale().Z;
         Head=Model.GetBoneLocationByName(TEXT("Head"),EBoneSpaces::WorldSpace);
         if (Head.Z-Foot.Z<85*Scale || Head.Z-Foot.Z>210*Scale || FVector::Dist2D(Foot,Head)>80*Scale)
-            Head=Foot+FVector(0,0,Scale*(Band && !Cut.Marks.Contains(Name)?120:155));
+            Head=Foot+FVector(0,0,Scale*(Band && !Actor?120:155));
     }
+    SceneClock=Now;
     const double Age=Now-SceneAt;
     const double Push=FMath::Min(Age*7.,46.);
     FVector Eye,Target;
-    if (!Page.Index || !Line.Shot.IsEmpty())
+    if (Line.Camera.Exists())
     {
-        Eye=Middle+Stage*(Spread+392-Push)+FVector(-Stage.Y,Stage.X,0)*62+FVector(0,0,186);
+        const auto& Shot=Line.Camera;
+        const double U=Age/FMath::Max(.5,Line.Length());
+        Eye=Glide(Shot.Eye,U);
+        auto Watch=[&](const FSceneShot::FSubject& S)
+        {
+            return S.Name.IsEmpty()?S.Point:Stage.Subject(S.Name,Story.Teacher(S.Name)*FVector(1,1,0));
+        };
+        Target=Watch(Shot.Look[0]);
+        if (Shot.Look.Num()>1) Target=FMath::Lerp(Target,Watch(Shot.Look[1]),FMath::SmoothStep(.12,.88,U));
+        View.FOV=Shot.Lens;
+    }
+    else if (!Page.Index || !Line.Shot.IsEmpty())
+    {
+        Eye=Middle+Front*(Spread+392-Push)+FVector(-Front.Y,Front.X,0)*62+FVector(0,0,186);
         Target=Middle+FVector(0,0,113);
         View.FOV=52;
         // Step well back when something big is overhead. The people stay above the words.
         if (Line.Shot==TEXT("tall"))
         {
-            Eye+=Stage*580-FVector(0,0,16);
+            Eye+=Front*580-FVector(0,0,16);
             Target.Z=247;
             View.FOV=72;
         }
@@ -327,11 +369,13 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
     else
     {
         FVector Side(-Forward.Y,Forward.X,0);
-        if ((Side|Stage)<0) Side*=-1;
+        if ((Side|Front)<0) Side*=-1;
         // Leave room above Mags for her horns and above Ambrose for his hat.
         const bool Tall=Line.Speaker==TEXT("Mags") || Line.Speaker==TEXT("Ambrose");
         if (Tall) Head.Z+=9;
-        Eye=Head+((Forward*.89+Side*.45)*((Tall?228:196)-Push*.35)+FVector(0,0,9))*Scale;
+        // Drift past the speaker a little, never the same way twice running.
+        const double Drift=(Page.Index%2?1:-1)*FMath::Min(Age*3.4,21.);
+        Eye=Head+((Forward*.89+Side*.45)*((Tall?228:196)-Push*.35)+Side*Drift+FVector(0,0,9))*Scale;
         Target=Head+(Side*-11+FVector(0,0,-10))*Scale;
         View.FOV=46;
     }
@@ -345,7 +389,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
 {
     const auto Page=LessonWindow(State.Story);
     if (Page.Scene) return SceneCamera(State,Page,View);
-    if (!SceneLine.IsEmpty())
+    if (SceneBeat!=INDEX_NONE)
     {
         for (const auto& Name:SceneCast)
         {
@@ -353,14 +397,15 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
             if (!Person || !Person->Body) continue;
             Person->Say({},0);
             if (Name==TEXT("Bramble")) Person->Locate(State.Story.Teacher(Name),194);
-            if (Name==TEXT("Clem")) Person->Locate(FVector(264,-100,0),164);
+            if (Name==TEXT("Clem")) Person->Locate(State.Story.Teacher(Name),164);
         }
         SceneCast.Reset();
-        SceneLine.Reset();
+        SceneFacing.Reset();
+        SceneBeat=INDEX_NONE;
     }
     const FString Who=Page.Speech?Page.Speech->Speaker:FString();
     auto* CastMember=Speaker(State,Who);
-    const bool Visitor=LaterDays::Visitor(Who);
+    const bool Visitor=LaterDays::Visitor(Who) && !CastMember;
     const bool Speak=Visitor || (CastMember && CastMember->Body);
     if (Who!=LastVoice)
     {
@@ -368,7 +413,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         {
             Prior->Say({},0);
             if (LastVoice==TEXT("Bramble")) Prior->Locate(State.Story.Teacher(LastVoice),194);
-            if (LastVoice==TEXT("Clem")) Prior->Locate(FVector(264,-100,0),164);
+            if (LastVoice==TEXT("Clem")) Prior->Locate(State.Story.Teacher(LastVoice),164);
         }
         LastVoice=Who;
         LastSpeech.Reset();
@@ -390,7 +435,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
             if (Who==TEXT("Tobin") || Who==TEXT("Mags")) Angle=85.f;
             if (Who==TEXT("Wren")) Angle=-92.f;
             if (Who==TEXT("Mayor Hale")) Angle=12.f;
-            if (Visitor) Angle=115.f;
+            if (LaterDays::Visitor(Who)) Angle=115.f;
             Forward=FRotator(0,Angle,0).Vector();
         }
         const FVector Right(-Forward.Y,Forward.X,0);
@@ -401,6 +446,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         {
             auto& SpeakerMesh=*CastMember->Body;
             CastMember->Locate(At,Forward.Rotation().Yaw);
+            if (Who!=TEXT("Bramble") && Who!=TEXT("Clem")) Gesture::Play(SpeakerMesh,TEXT("Talk"),Now-SaidAt,Now,TalkBlend);
             CastMember->Say(Line,Now-SaidAt);
             if (Who==TEXT("Bramble") || Who==TEXT("Clem")) FCampTake::Stow(SpeakerMesh);
             Scale=SpeakerMesh.GetComponentScale().Z;
