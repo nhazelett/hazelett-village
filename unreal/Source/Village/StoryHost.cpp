@@ -305,7 +305,7 @@ void ACamper::StoryInput(int32 Choice,bool Press)
     // New arrivals can still use the forge after the family has moved on.
     if (Press && Forge && S.HasForge() && S.Done(*Forge->Key) && Forge->Place.Near(GetActorLocation()) &&
         (!Mark || !FStoryBook::Get().Task(Mark->Key)->Place.Near(GetActorLocation())) &&
-        S.Forge.Bag(Slot).Tools.Num()<FForgeRules::Get().Recipes.Num())
+        (S.Forge.Bag(Slot).Tools.Num()<FForgeRules::Get().Recipes.Num() || S.Reforges(Slot)))
         ServerStory(Forge->Key,Choice,true);
     else ServerStory(Mark?Mark->Key:TEXT("bed"),Choice,Press);
 }

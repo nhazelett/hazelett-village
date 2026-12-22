@@ -210,9 +210,16 @@ void ACampMode::DeepGain(ACamper& Player,const FString& From,const TArray<TPair<
     if (!Story.HasHunt()) return;
     FString Line;
     auto List=MakeShared<FJsonObject>();
-    for (const auto& Item:Goods)
+    // Every player out here has a sword to feed, so the smith's goods come
+    // home once for each of them.
+    int32 Party=0;
+    for (TActorIterator<ACamper> It(GetWorld());It;++It) if (It->Slot && It->InDeep()) ++Party;
+    const TSet<FString> Smith={TEXT("Heartwood"),TEXT("Thorns"),TEXT("Wisp glow"),TEXT("Mossback tusk")};
+    for (const auto& Found:Goods)
     {
+        TPair<FString,int32> Item=Found;
         if (Item.Value<=0) continue;
+        if (Smith.Contains(Item.Key)) Item.Value*=FMath::Max(1,Party);
         Story.Hunt.Stock.Store(Item.Key,Item.Value);
         List->SetNumberField(Item.Key,Item.Value);
         Line+=(Line.IsEmpty()?TEXT(""):TEXT("    "))+Item.Key+FString::Printf(TEXT(" x%d"),Item.Value);
@@ -316,7 +323,12 @@ void ACampMode::DeepTick(ACampState& State)
             BattleEvent(TEXT("deep_trip_won"),nullptr,TEXT("deep_wood"),At,Run.Level);
         }
         for (TActorIterator<ACamper> It(GetWorld());It;++It)
-            if (It->Slot && It->InDeep()) It->ClientNote(Line);
+            if (It->Slot && It->InDeep())
+            {
+                It->ClientNote(Line);
+                if (I==DeepWood::Stops-1 && Story.CanReforge(It->Slot))
+                    It->ClientNote(TEXT("You have what Tobin needs to reforge your sword. Take it to his anvil."));
+            }
         State.ForceNetUpdate();
         Save(TEXT("deep"));
     }

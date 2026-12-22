@@ -66,6 +66,7 @@ struct FPantry
     void Store(const FString& Item,int32 Count,bool Fine=false,const FString& Maker={},
         const FString& Origin={},int32 Mark=0);
     int32 Count(const FString& Item) const;
+    bool Take(const FString& Item,int32 Amount);
     bool Valid() const;
 };
 
@@ -82,6 +83,8 @@ struct FArcher
     GENERATED_BODY()
     UPROPERTY() FString Owner;
     UPROPERTY() FString Sword;
+    // How many times Tobin has reforged it. A new sword is level 1.
+    UPROPERTY() int32 Edge=0;
     UPROPERTY() bool Bow=false;
     UPROPERTY() int32 Hits=0;
     UPROPERTY() bool Block=false;

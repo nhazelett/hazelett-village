@@ -42,6 +42,16 @@ namespace DeepWood
     };
 
     inline double Health(int Level) { return 1.+.12*(std::clamp(Level,1,TopLevel)-1); }
+    // A sword gains a little more with each level than the wood does, so a
+    // reforged blade always feels better than the one it was.
+    inline double Edge(int Extra) { return 1.+.15*std::clamp(Extra,0,TopLevel-1); }
+    // What it takes to bring a sword from this level to the next. One won trip
+    // at the same level pays for it. Every fifth level also wants a tusk.
+    struct Price { int Heartwood,Thorns,Glow,Tusk; };
+    constexpr Price Reforge(int Level)
+    {
+        return {2+Level/4,6+(Level/3<3?Level/3:3),4,(Level+1)%5?0:1};
+    }
     inline double Harm(int Level) { return 1.+.06*(std::clamp(Level,1,TopLevel)-1); }
     inline bool Inside(double X,double Y) { return std::abs(X)<HalfX && std::abs(Y-MidY)<HalfY; }
 

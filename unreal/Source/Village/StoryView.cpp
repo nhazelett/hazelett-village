@@ -373,6 +373,12 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Info=Camper.Slot==1?TEXT("Friends can join you in the valley."):
                 TEXT("Your skills, bag and discoveries travel home with you.");
         }
+        else if (Open && !Camper.bInWood && Story.CanReforge(Camper.Slot))
+        {
+            Title=TEXT("Tobin can reforge your sword");
+            Info=TEXT("The goods you brought back from the Deep Wood will make it hit harder.");
+            Hint=TEXT("Press 3 at his anvil, then hold F");
+        }
         else
         {
             // Hale has no more introductions to make. This is his last word on it.
@@ -422,12 +428,15 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const FString Teach=Show && !Step->Teach.IsEmpty()?FString::Join(Step->Teach,TEXT(" ")):FString();
     DrawQuest(Head,Title,Show?Step->Why:FString(),Info,Hint,Toward,Teach,Ratio,Y);
     if (Story.HasForge() && Forge && Forge->Place.Near(P) && (Making || Story.Done(*Forge->Key)) &&
-        Bag.Tools.Num()<FForgeRules::Get().Recipes.Num())
+        (Bag.Tools.Num()<FForgeRules::Get().Recipes.Num() || Story.Reforges(Camper.Slot)))
     {
+        const bool Sword=Story.Reforges(Camper.Slot);
+        const auto List=Sword?Story.ReforgeList(Camper.Slot):TArray<FString>();
+        const float Tall=84+(Sword?27+20*((List.Num()+1)/2):0);
         // Keep the recipe list off the left-hand dialogue feed.
         const float Left=(W-32)/Scale-312;
-        DrawRect(Paper,16+Left*Scale,112,312*Scale,84*Scale);
-        DrawRect(Gold,16+Left*Scale,112,3*Scale,84*Scale);
+        DrawRect(Paper,16+Left*Scale,112,312*Scale,Tall*Scale);
+        DrawRect(Gold,16+Left*Scale,112,3*Scale,Tall*Scale);
         const float Top=(112-Y)/Scale+7;
         Text(TEXT("AT THE ANVIL    /    HOLD F"),Left+14,Top,.96f,Gold,282);
         int32 I=0;
@@ -438,6 +447,14 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             const auto Label=FString::Printf(TEXT("%d    %s     /     "),I,*Recipe.Name);
             const auto Cost=FString::Printf(TEXT("%d iron    %.1f s"),Recipe.Iron,Recipe.Millis*.001);
             Text(Label+(Tool?Tool->Quality:Cost),Left+14,Top+I*23,1.08f,Tool?Mint:I==Bag.Choice?Gold:Cream,282);
+        }
+        if (Sword)
+        {
+            const bool Ready=Story.CanReforge(Camper.Slot);
+            Text(FString::Printf(TEXT("3    %s to level %d"),Archer.Sword.IsEmpty()?TEXT("Your sword"):*Archer.Sword,Archer.Edge+2),
+                Left+14,Top+73,1.08f,Bag.Reforging()?Gold:Ready?Cream:Cream*.62f,282);
+            for (int32 J=0;J<List.Num();++J)
+                Text(List[J],Left+32+J%2*138,Top+96+J/2*20,.96f,Ready?Mint:Cream*.75f,130);
         }
     }
     if (!Camper.bInWood)

@@ -62,6 +62,11 @@ void ACampMode::SmithInput(ACamper& Player,int32 Choice)
     if (!Step || !Step->Place.Near(Player.GetActorLocation())) return;
     auto& Bag=Story.Forge.Open(Player.Slot);
     const auto& Recipes=FForgeRules::Get().Recipes;
+    if (!Bag.Holding && (Choice==FSmithBag::Sword || (!Choice && Bag.Reforging())))
+    {
+        ReforgeStart(Player,Choice!=0);
+        return;
+    }
     if (Bag.Holding || Choice<0 || Choice>Recipes.Num()) return;
     if (Choice)
     {
@@ -91,6 +96,7 @@ void ACampMode::SmithTick(ACamper& Player)
 {
     const int32 Seat=Player.Slot;
     auto& Bag=Story.Forge.Open(Seat);
+    if (Bag.Reforging()) { ReforgeTick(Player); return; }
     const auto* Recipe=Bag.Recipe();
     const auto* Step=FStoryBook::Get().Task(TEXT("tool_heads"));
     if (!Recipe || !Player.GetPlayerState() || !Step || !Step->Place.Near(Player.GetActorLocation()) ||

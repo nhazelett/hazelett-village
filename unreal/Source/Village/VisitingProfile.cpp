@@ -98,6 +98,7 @@ bool Carry(const Object& From,const FFamilyStory& Source,int32 A,Object To,FFami
     const auto& Hunter=Source.Hunt.For(A);
     Archer.Owner=Name;
     Archer.Sword=Hunter.Sword;
+    Archer.Edge=Hunter.Edge;
     Archer.Bow=Hunter.Bow;
     Archer.Hits=Hunter.Hits;
     Archer.Block=Hunter.Block;

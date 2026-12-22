@@ -77,6 +77,8 @@ A rock the player cannot mine yet says what level it needs. Deeper bands of The 
 
 **Forever.** 150 sword tiers, then other weapon types, each with its own parts. Village projects (the bell, the weathervane, the town clock). Heirlooms that list their own history.
 
+**Reforging at Tobin's anvil.** After the Old Stump, any player can raise their own sword a level with goods from the Deep Wood. One won trip pays for one level. The level 10 unlock stays for smiths: reforging other weapons, and other people's.
+
 **Also for everyone.** Better axes and picks from the smith. The grindstone gives Keen (a sharper edge for about 20 minutes).
 
 ---
