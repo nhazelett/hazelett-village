@@ -1,5 +1,10 @@
-"""Run in UnrealEditor with -run=pythonscript and -AllowCommandletRendering,
-after make_build_kit.py.
+"""Run after make_build_kit.py, in a full editor start:
+
+    UnrealEditor-Cmd <project> -ExecutePythonScript=<this file> -unattended -AllowCommandletRendering
+
+The mesh tools it needs are missing under -run=pythonscript. Afterwards, search
+the log for "error:" lines from Material.ush. A material that fails to compile
+still saves, and every piece turns grey.
 
 Brings every building piece from Local/BuildKit into the Firelight pack with
 one shared material, plus the menu's pictures. Pieces that are already there
@@ -37,10 +42,10 @@ struct FGrain {
 float far=saturate(length(fwidth(UV))*60.);
 """
 COLOR = READ + """
-float line=g.N(UV*float2(4.5,64))*.55+g.N(UV*float2(9,170))*.45;
+float vein=g.N(UV*float2(4.5,64))*.55+g.N(UV*float2(9,170))*.45;
 float speck=g.N(UV*14.)*.5+g.N(UV*47.)*.5;
 float ring=sin(length(UV)*420.+speck*5.)*.5+.5;
-float f=kind<.5?.72+.56*line:kind<1.5?.90+.2*ring:kind<2.5?.76+.48*speck:kind<3.5?.92+.16*speck:
+float f=kind<.5?.72+.56*vein:kind<1.5?.90+.2*ring:kind<2.5?.76+.48*speck:kind<3.5?.92+.16*speck:
     kind<5.5?.84+.32*speck:.94+.12*speck;
 return tint*lerp(f,1.,far)*(.95+.1*R);
 """
@@ -142,6 +147,7 @@ assert names and not missing, ('run make_build_kit.py first', sorted(missing)[:5
 surface = paint()
 pictures()
 helper = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+assert helper, 'use -ExecutePythonScript, not -run=pythonscript'
 done = 0
 for name in names:
     path = f'{dest}/{name}'
