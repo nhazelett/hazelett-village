@@ -265,8 +265,11 @@ void ACamper::BuildClear(APlayerController& PC,const FMinimalViewInfo& View)
     const double Gap=FVector::Dist(View.Location,GetActorLocation()+FVector(0,0,68));
     const bool Close=State && !bInWood && !FitView && !InOpening() && Gap<(Builder.Close?150.:125.) &&
         (Building() || Works::Covers(State->Works,GetActorLocation(),60.));
-    if (!Close && !Builder.Close) return;
     Builder.Close=Close;
+    // Anything put away or swapped while hidden is given back as well.
+    for (const auto& Part:Builder.Hidden) PC.HiddenPrimitiveComponents.Remove(Part);
+    Builder.Hidden.Reset();
+    if (!Close) return;
     TArray<AActor*> All;
     GetAttachedActors(All,true,true);
     All.Add(this);
@@ -276,8 +279,8 @@ void ACamper::BuildClear(APlayerController& PC,const FMinimalViewInfo& View)
         for (auto* Part:Parts)
         {
             if (Part==Builder.Ghost.Get()) continue;
-            if (Close) PC.HiddenPrimitiveComponents.AddUnique(Part);
-            else PC.HiddenPrimitiveComponents.Remove(Part);
+            PC.HiddenPrimitiveComponents.Add(Part);
+            Builder.Hidden.Add(Part);
         }
     }
 }

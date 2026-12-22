@@ -85,6 +85,7 @@ struct FBuildHand
     FString Hint,Note,GhostName;
     double Until=0;
     TWeakObjectPtr<UStaticMeshComponent> Ghost;
+    TArray<TWeakObjectPtr<class UPrimitiveComponent>> Hidden;
 };
 
 struct FBuildHot { FBox2f Area; int32 Kind=INDEX_NONE,Pattern=INDEX_NONE; };
