@@ -83,13 +83,17 @@
           {
             "seconds": 4.4,
             "cam": {"eye": [[60, 1050, 110], [20, 1090, 125]], "look": ["Wren"], "fov": 42},
-            "move": {"Wren": [[-215, 1420]]},
+            "move": {"Wren": [[-150, 1420]]},
             "pace": {"Wren": 118}
+          },
+          {
+            "seconds": 2.4,
+            "cam": {"eye": [[-55, 1180, 158], [-72, 1212, 150]], "look": [[-114, 1232, 0], [-130, 1318, 8]], "fov": 50}
           },
           {
             "speaker": "Wren",
             "line": "Look at this, Pip. Heavy boots, somebody in a great hurry, and a dog who stops to sniff everything.",
-            "cam": {"eye": [[50, 1240, 120], [25, 1215, 130]], "look": [[-205, 1340, 50], "Wren"], "fov": 50},
+            "cam": {"eye": [[-62, 1196, 122], [-82, 1214, 126]], "look": [[-150, 1420, 136]], "fov": 46},
             "act": {"Wren": "LookDown"}
           },
           {
@@ -118,7 +122,7 @@
           {
             "speaker": "Bramble",
             "line": "I've seen that owl. I never saw anybody with it.",
-            "cam": {"eye": [[-130, 780, 165], [-160, 800, 160]], "look": [[-268, 1034, 140], "Bramble"], "fov": 42}
+            "cam": {"eye": [[-130, 780, 165], [-160, 800, 160]], "look": [[-300, 1000, 158], [-338, 962, 162]], "fov": 50}
           },
           {
             "speaker": "Wren",

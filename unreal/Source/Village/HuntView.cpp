@@ -311,16 +311,28 @@ void FHuntScene::Show(ACampState& State)
                     FRotator(0,28,Side*47.),{.055,.38,.055},TEXT("7a4a2d"));
             View.At(TEXT("OwlRope"),TEXT(""),Top-FVector(0,0,3),FRotator::ZeroRotator,{.2,.2,.09},TEXT("cda873"),TEXT("Cylinder"));
         }
-        // The boot prints Wren is reading when we first see her.
+        // The prints Wren is reading when we first see her, down the bare middle
+        // of the road. A pale pressed rim lifts each one off the dirt.
         if (S.Day==4 && State.StoryScene.Stage.Find(TEXT("Wren")))
+        {
+            const FRotator Way(0,97,0);
+            auto Dent=[&](const TCHAR* Part,int32 I,double Along,double Across,FVector2D Size)
+            {
+                const FVector Foot=FVector(-105,1105,0)+Way.RotateVector(FVector(Along,Across,0));
+                const FString Key=Part+FString::FromInt(I);
+                View.At(Key+TEXT("rim"),TEXT(""),Foot+FVector(0,0,1.6),Way,FVector(Size.X+.045,Size.Y+.045,.02),
+                    TEXT("c79f6c"),TEXT("Cylinder"));
+                View.At(Key,TEXT(""),Foot+FVector(0,0,2.4),Way,FVector(Size.X,Size.Y,.02),TEXT("3f2a1d"),TEXT("Cylinder"));
+            };
             for (int32 I=0;I<8;++I)
             {
-                const FRotator Way(0,107,0);
-                const FVector Foot=FVector(-140,1115,2)+Way.RotateVector(FVector(I*34.,I%2?11.:-11.,0));
-                View.At(FString::Printf(TEXT("sole%d"),I),TEXT(""),Foot,Way,{.19,.105,.018},TEXT("4a3324"),TEXT("Cylinder"));
-                View.At(FString::Printf(TEXT("heel%d"),I),TEXT(""),Foot-Way.RotateVector(FVector(14,0,0)),Way,{.085,.09,.018},
-                    TEXT("4a3324"),TEXT("Cylinder"));
+                Dent(TEXT("sole"),I,I*34.,I%2?11.:-11.,{.19,.105});
+                Dent(TEXT("heel"),I,I*34.-15.,I%2?11.:-11.,{.085,.09});
             }
+            // The dog wanders from one side of the boots to the other.
+            for (int32 I=0;I<11;++I)
+                Dent(TEXT("paw"),I,I*23.,34.*FMath::Sin(I*1.1)+(I%2?5.:-5.),{.062,.056});
+        }
         if (Met && !S.Done(TEXT("watch_hare")))
             for (int32 I=1;I<R.Prints.Num();++I)
                 Tracks(View,FString::Printf(TEXT("print%d"),I),R.Prints[I-1],R.Prints[I],1.);
