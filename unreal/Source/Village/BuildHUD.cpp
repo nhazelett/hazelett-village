@@ -381,9 +381,9 @@ void ACampHUD::DrawBuilder(const ACampState& State,const ACamper& Camper)
     DrawRect(Cream,W*.5f-Z,H*.5f-7*Z,2*Z,14*Z);
 
     // Every kind of piece along the bottom, with the one in hand lit up.
-    constexpr float Cell=44;
-    const float Left=W*.5f-Cell*Z*Build::Shapes*.5f,Row=H-104*Z;
-    DrawRect(Leather,Left-8*Z,Row-34*Z,Cell*Z*Build::Shapes+16*Z,Cell*Z+42*Z);
+    constexpr float Cell=44,Whole=Cell*int32(Build::Shapes);
+    const float Left=W*.5f-Whole*Z*.5f,Row=H-104*Z;
+    DrawRect(Leather,Left-8*Z,Row-34*Z,Whole*Z+16*Z,Cell*Z+42*Z);
     for (int32 K=0;K<Build::Shapes;++K)
     {
         const float X=Left+Cell*Z*K;
@@ -397,7 +397,7 @@ void ACampHUD::DrawBuilder(const ACampState& State,const ACamper& Camper)
     const FString Cost=FString::Printf(TEXT("%d wood   %d stone      Village stock   %d   /   %d"),Wood,Stone,State.Field.Wood,State.Field.Stone);
     float CW=0,CH=0;
     GetTextSize(Cost,CW,CH,Font,1.f*Z);
-    DrawText(Cost,Enough?Cream:Bad,Left+Cell*Z*Build::Shapes-CW-4*Z,Row-24*Z,Font,1.f*Z);
+    DrawText(Cost,Enough?Cream:Bad,Left+Whole*Z-CW-4*Z,Row-24*Z,Font,1.f*Z);
     Middle(TEXT("Click  Place     Wheel  Pattern     Q  E  Piece     R  Turn     F  Copy     Hold X  Take down     Right click  All patterns     B  Done"),
         H-36*Z,Cream,.95f);
 

@@ -1,5 +1,6 @@
 #include "Building.h"
 #include "Camp.h"
+#include "CampJournal.h"
 #include "CampScenery.h"
 #include "ValleyScene.h"
 #include "Components/InstancedStaticMeshComponent.h"
