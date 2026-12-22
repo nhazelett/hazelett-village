@@ -359,7 +359,9 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Title=TEXT("Out in the valley");
             Info=Camper.Paddling()?TEXT("Swim toward the shallows to get back on your feet."):
                 TEXT("E   Chop, mine or gather");
-            Hint=Camper.Paddling()?TEXT("M    Find a crossing"):TEXT("Z   Set out a bed on level soil");
+            Hint=Camper.Paddling()?TEXT("M    Find a crossing"):Vale::InsideGlen({P.X*.01,P.Y*.01})?
+                TEXT("Z   Set out a bed on level soil"):Camper.Building()?TEXT("B   Finish building"):
+                TEXT("B   Build        Z   Set out a bed");
         }
         else if (Open && !HereInWood && FVector::Dist2D(P,Plan.Border)<640.)
         {
