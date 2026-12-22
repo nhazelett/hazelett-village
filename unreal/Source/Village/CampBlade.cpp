@@ -46,31 +46,28 @@ FImpactView Impact(double T,bool Sword,uint8 Kind,uint8 Action)
     {
         const bool Turned=Kind==Ring;
         const double Pulse=1.-FMath::SmoothStep(.037,Turned?.31:.25,T);
-        const double Kick=FMath::Cos(47.*T)*FMath::Exp(-9.*T)*Pulse;
-        const double Lift=FMath::Sin(25.*T)*Pulse;
+        const double Kick=(1.-FMath::SmoothStep(0.,.11,T))*Pulse;
+        const double Lift=Pulse-Kick;
         if (Turned) return {-23.*Pulse,-10.*Kick-4.*Lift,7.*Lift-5.*Kick,-3.15*Pulse};
         return {14.*Pulse,6.4*Kick,-5.*Lift-4.*Kick,.85*Pulse};
     }
     if (Sword && (Action==Heavy || Action==Light4 || Action==Riposte))
     {
-        // Punch in, rebound along the line of the cut, then settle
-        // through two smaller oscillations without rotating the aim.
+        // One follow-through along the line of the cut, then settle.
         const bool Slam=Action==Heavy;
         const double Force=Slam?1.:Action==Light4?.79:.62;
         const double Duration=Slam?.31:.273;
         const double Fade=Force*(1.-FMath::SmoothStep(.057,Duration,T));
         const double CatchUp=1.-FMath::SmoothStep(.042,.188,T);
         const double Rebound=FMath::SmoothStep(.04,.106,T)*(1.-FMath::SmoothStep(.106,.247,T));
-        const double Beat=FMath::Exp(-7.2*T)*Fade;
-        const double Across=(Slam?6.6:-12.)*FMath::Cos(53.*T)*Beat;
-        const double Down=(Slam?12.:6.3)*FMath::Sin(61.*T-1.13)*Beat;
-        return {(-29.*CatchUp+13.*Rebound)*Fade,Across+(Slam?2.6:5.)*Rebound*Fade,
-            Down-2.3*Fade,(-3.85*CatchUp+1.86*Rebound)*Fade};
+        const double Turn=FMath::SmoothStep(.013,.104,T);
+        const double Across=FMath::Lerp(Slam?6.6:-12.,Slam?-5.:4.,Turn);
+        return {(-29.*CatchUp+13.*Rebound)*Fade,Across*Fade,
+            (Slam?-5.:-3.5)*(1.-Turn)*Fade,(-3.85*CatchUp+1.86*Rebound)*Fade};
     }
     const double Pulse=(!Sword && Kind==Skip?1.:.41)*(1.-FMath::SmoothStep(.018,.27,T));
     const double Sign=Sword && (Action==Light2 || Action==ReturnCut)?-1.:1.;
-    return {-14.*Pulse,5.2*Sign*Pulse*FMath::Cos(43.*T),
-        Pulse*(3.8*FMath::Sin(65.*T)-1.1),-2.25*Pulse};
+    return {-14.*Pulse,5.2*Sign*Pulse*(1.-FMath::SmoothStep(0.,.12,T)),-1.1*Pulse,-2.25*Pulse};
 }
 
 int GetTarget(const ACampState& State,const ACamper& Camper,bool Cycle,double Radius,bool Assist=false)
@@ -151,8 +148,31 @@ void ACamper::BladeImpact(uint8 Effect,uint8 Move,double Now)
     }
 }
 
+// Follow the boom in camera space. The pawn and manual aim still move
+// immediately. A new hit changes the target without teleporting the eye.
+void ACamper::EaseBladeCamera(float Dt,FMinimalViewInfo& View)
+{
+    const auto* Arm=bInWood && WithBlade() && !bSteadyBlade && !Crossing() && !FitView?
+        FindComponentByClass<USpringArmComponent>():nullptr;
+    if (!Arm) { BladeFov=0; return; }
+    const FVector Pivot=Arm->GetComponentLocation();
+    const FVector Target=View.Rotation.UnrotateVector(View.Location-Pivot);
+    const float Weight=BladeFov>0.f && Dt<.12f?1.f-FMath::Exp(-21.f*Dt):1.f;
+    BladeFov=FMath::Lerp(BladeFov,View.FOV,Weight);
+    View.FOV=BladeFov;
+    BladeOrbit=FMath::Lerp(BladeOrbit,Target,double(Weight));
+    const FVector Eye=Pivot+View.Rotation.RotateVector(BladeOrbit);
+    // Never ease through a wall or lag behind a collision correction.
+    if (Arm->IsCollisionFixApplied() || (Arm->bDoCollisionTest && !Eye.Equals(View.Location,.5) &&
+        GetWorld()->SweepTestByChannel(Pivot+Arm->TargetOffset,Eye,FQuat::Identity,Arm->ProbeChannel,
+            FCollisionShape::MakeSphere(Arm->ProbeSize),FCollisionQueryParams(TEXT("BladeCamera"),false,this))))
+        BladeOrbit=Target;
+    else View.Location=Eye;
+}
+
 void ACamper::AimAtTarget(float Dt)
 {
+    if (!Blade.Focus) LockRate=FRotator::ZeroRotator;
     auto* PC=Cast<APlayerController>(GetController());
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State || !PC || PC->bShowMouseCursor || FitView) return;
@@ -238,12 +258,21 @@ void ACamper::AimAtTarget(float Dt)
     if (State->Pack.IsValidIndex(int(Blade.Focus)-1))
     {
         const FVector Delta=State->Pack[Blade.Focus-1].Point-GetActorLocation();
-        FRotator Aim=PC->GetControlRotation();
+        const FRotator Aim=PC->GetControlRotation();
         // Keep both silhouettes clear. Movement still aims at the foe, not
         // the offset camera. Bias the view more as the attacker crowds in.
         const double Close=1.-FMath::SmoothStep(88.,345.,Delta.Size2D());
         const FRotator Desired(-12.-BattleFraming*13.,Delta.Rotation().Yaw-BattleFraming*(28.+24.*Close),0);
-        PC->SetControlRotation(FMath::RInterpTo(Aim,Desired,Dt,6.5f));
+        // Ease into lock instead of jumping to full speed. At a half
+        // turn keep the orbit direction, favouring the open side of the
+        // shoulder camera when rolling through the target.
+        const double Step=FMath::Min(double(Dt),.05);
+        auto Gap=(Desired-Aim).GetNormalized();
+        const double Side=Blade.Action==BladeRules::Dodge?1.:FMath::Sign(LockRate.Yaw);
+        if (FMath::Abs(Gap.Yaw)>155. && Gap.Yaw*Side<0.) Gap.Yaw+=Side*360.;
+        LockRate.Yaw=FMath::FInterpConstantTo(LockRate.Yaw,FMath::Clamp(Gap.Yaw*7.,-360.,360.),Step,3900.);
+        LockRate.Pitch=FMath::FInterpConstantTo(LockRate.Pitch,FMath::Clamp(Gap.Pitch*6.5,-120.,120.),Step,1500.);
+        PC->SetControlRotation((Aim+LockRate*Step).GetNormalized());
     }
 }
 

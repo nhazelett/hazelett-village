@@ -347,6 +347,10 @@ private:
     friend class FPlaytestNotes;
     void BladeInput(uint8 Button);
     void AimAtTarget(float Dt);
+    void EaseBladeCamera(float Dt,FMinimalViewInfo& View);
+    FVector BladeOrbit=FVector::ZeroVector;
+    float BladeFov=0;
+    FRotator LockRate=FRotator::ZeroRotator;
     float MoveHeading() const;
     float BattleFraming=0;
     float BowFrame=0,StudyFrame=0;
