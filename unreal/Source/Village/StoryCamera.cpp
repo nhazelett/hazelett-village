@@ -275,7 +275,8 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
     {
         const bool Talking=Name==Line.Speaker;
         const FVector At=Spot(Name);
-        const float Yaw=float((Talking?Forward:Here-At).Rotation().Yaw);
+        // Listeners stay half open to the camera, so the first shot shows their faces.
+        const float Yaw=float((Talking?Forward:(Here-At).GetSafeNormal2D()+Stage*.7).Rotation().Yaw);
         if (LaterDays::Visitor(Name))
         {
             State.StoryScene.Later.Face(Name,Yaw,Now);
