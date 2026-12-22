@@ -4,6 +4,8 @@
 
 namespace
 {
+// The nest keeps its original name in the save, whoever is living there.
+const TCHAR* Nests[]={TEXT("thornling_01"),TEXT("thornling_02")};
 using Json = TSharedPtr<FJsonObject>;
 bool ReadV1(const Json& Row)
 {
@@ -21,7 +23,7 @@ TSharedPtr<FJsonObject> FBladeState::Snapshot() const
     return Save;
 }
 
-bool FBladeState::Restore(const Json& Row,bool Wood,int32 MaxEnergy)
+bool FBladeState::Restore(const Json& Row,bool Wood,int32 MaxEnergy,int32 MaxLife)
 {
     *this=FBladeState();
     if (!Row->HasField(TEXT("vitals"))) return true;
@@ -29,7 +31,7 @@ bool FBladeState::Restore(const Json& Row,bool Wood,int32 MaxEnergy)
     double H,S;
     if (!Row->TryGetObjectField(TEXT("vitals"),Data) || !ReadV1(*Data) ||
         !(*Data)->TryGetNumberField(TEXT("health"),H) ||
-        !(*Data)->TryGetNumberField(TEXT("stamina"),S) || !BladeRules::Vitals(H,S,Wood,MaxEnergy)) return false;
+        !(*Data)->TryGetNumberField(TEXT("stamina"),S) || !BladeRules::Vitals(H,S,Wood,MaxEnergy,MaxLife)) return false;
     Life=uint8(H);
     Energy=float(S);
     return true;
@@ -49,7 +51,8 @@ TSharedPtr<FJsonObject> FThornScene::Snapshot(const TArray<FThorn>& Pack,double 
         Row->SetNumberField(TEXT("pattern"),T.Pattern);
         // The forest clock stops with the host. Never replay a half-finished attack.
         Row->SetNumberField(TEXT("regrow_seconds"),T.Life?0.:FMath::Clamp(T.At+BladeRules::Regrow-Now,0.,BladeRules::Regrow));
-        Data->SetObjectField(T.Id(I),Row);
+        if (T.Boss) Row->SetBoolField(TEXT("old_stump"),true);
+        Data->SetObjectField(Nests[I],Row);
     }
     return Data;
 }
@@ -68,8 +71,9 @@ bool FThornScene::Restore(const Json& Root,TArray<FThorn>& Pack,double Now)
         if (!Data) continue;
         const Json* Row=nullptr;
         double H=0,X=0,Y=0,K=0,R=0;
-        if (!(*Data)->TryGetObjectField(T.Id(I),Row) ||
-            !(*Row)->TryGetNumberField(TEXT("health"),H) || !(H>=0 && H<=BladeRules::ThornHealth && H==int(H)) ||
+        if (!(*Data)->TryGetObjectField(Nests[I],Row) ||
+            ((*Row)->HasField(TEXT("old_stump")) && (I || !(*Row)->TryGetBoolField(TEXT("old_stump"),T.Boss))) ||
+            !(*Row)->TryGetNumberField(TEXT("health"),H) || !(H>=0 && H<=T.MaxLife() && H==int(H)) ||
             !(*Row)->TryGetNumberField(TEXT("pattern"),K) || !(K>=0 && K<3 && K==int(K)) ||
             !(*Row)->TryGetNumberField(TEXT("regrow_seconds"),R) || !(R>=0 && R<=BladeRules::Regrow && (!H || R==0.)) ||
             !(*Row)->TryGetNumberField(TEXT("x_cm"),X) || !(*Row)->TryGetNumberField(TEXT("y_cm"),Y)) return false;

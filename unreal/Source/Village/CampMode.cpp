@@ -437,7 +437,8 @@ void ACampMode::RestartPlayer(AController* PC)
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
         Pawn->bInWood=Wood;
-        if (Old) Pawn->Blade.Restore(*Old,Wood,Story.Kitchen.For(Slot).MaxStamina());
+        if (Old) Pawn->Blade.Restore(*Old,Wood,Story.Kitchen.For(Slot).MaxStamina(),
+            BladeRules::Health+FVillageSkills::HeartIn(*Old));
         Pawn->Skills.Restore(Old?*Old:nullptr);
         Pawn->SetSlot(Slot,ReadLook(Old,Slot));
         // The world-start notification travels on the game-state channel.
@@ -508,8 +509,10 @@ void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& T
     if (Amount) Data->SetNumberField(TEXT("amount"),Amount);
     if (Verb==TEXT("foe_attack"))
     {
-        const bool Spin=Amount==BladeRules::Spin.Damage;
-        Data->SetStringField(TEXT("attack"),Spin?TEXT("thornling_spin"):TEXT("thornling_lunge"));
+        const bool Spin=Amount==BladeRules::Spin.Damage || Amount==BladeRules::StumpSweep.Damage;
+        if (Source==TEXT("old_stump"))
+            Data->SetStringField(TEXT("attack"),Spin?TEXT("stump_sweep"):TEXT("stump_stomp"));
+        else Data->SetStringField(TEXT("attack"),Spin?TEXT("thornling_spin"):TEXT("thornling_lunge"));
         Data->SetStringField(TEXT("kind"),Spin?TEXT("heavy"):TEXT("light"));
         Data->SetStringField(TEXT("result"),Detail);
         Data->SetNumberField(TEXT("damage"),Detail==TEXT("hit")?Amount:0);
@@ -523,6 +526,7 @@ void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& T
     else if (!Detail.IsEmpty()) Data->SetStringField(TEXT("action"),Detail);
     Event(Verb,Player?Player->Slot:0,TEXT(""),&Site,Data,Source);
     if (Player && Verb==TEXT("thornling_defeated")) StoryCredit(*Player,TEXT("defeat"),TEXT("thornling"));
+    if (Player && Verb==TEXT("boss_defeated")) StumpFelled(*Player);
 }
 
 void ACampMode::Event(const FString& Verb,int32 Slot,const FString& Reason,const FGatherSite* Site,Object Payload,const FString& Source)
@@ -636,7 +640,8 @@ void ACampMode::Logout(AController* PC)
         {
             auto& Player=Story.Hunt.Players[Slot-1];
             Player.Drawn=Player.Pending=false;
-            Player.Contest=0;
+            Player.Contest=false;
+            Player.Prey.Empty();
             Player.Watch=0;
         }
         StorySeats();

@@ -21,6 +21,7 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SUniformGridPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
 namespace
@@ -34,50 +35,112 @@ int32 CampPort()
 FLinearColor Ink(const TCHAR* Hex) { return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
 }
 
+void ACamper::EndNaming(const FString& Name,bool Keep)
+{
+    if (!SwordEditor || bTakingNote) return;
+    const FString Clean=Name.TrimStartAndEnd();
+    if (Keep && !FHunt::CleanName(Clean))
+    {
+        ClientNote(TEXT("Use up to 24 letters, numbers, spaces, apostrophes or dashes."));
+        return;
+    }
+    auto Widget=MoveTemp(SwordEditor);
+    SwordEditor.Reset();
+    SwordField.Reset();
+    if (auto* View=GetWorld()->GetGameViewport()) View->RemoveViewportWidgetContent(Widget.ToSharedRef());
+    auto* PC=Cast<APlayerController>(GetController());
+    if (!PC) return;
+    PC->bShowMouseCursor=false;
+    PC->SetInputMode(FInputModeGameOnly());
+    if (Keep) SendHunt(HuntAction::Rename,Clean);
+}
+
 void ACamper::NameSword()
 {
     auto* View=GetWorld()->GetGameViewport();
     auto* PC=Cast<APlayerController>(GetController());
     const auto* State=GetWorld()->GetGameState<ACampState>();
-    if (!View || !PC || PC->bShowMouseCursor || !State || !State->Story.HasHunt() ||
+    if (!View || !PC || PC->bShowMouseCursor || !State || !State->Story.HasHunt() || FitView || bTakingNote ||
         SwordEditor || Crossing() || InOpening() || bFence || bJournal || Blade.Down()) return;
     const auto& A=State->Story.Hunt.For(Slot);
     if (A.Owner.IsEmpty()) return;
     CancelBladeInput();
+    auto Choice=[this](const FString& Name,const FText& Words)
+    {
+        return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).ContentPadding(FMargin(10,7))
+            .ButtonColorAndOpacity(Ink(TEXT("8a5530")))
+            .OnClicked_Lambda([Weak=TWeakObjectPtr<ACamper>(this),Name]
+            {
+                if (auto* Player=Weak.Get()) Player->EndNaming(Name,true);
+                return FReply::Handled();
+            })
+            [ SNew(STextBlock).Text(Words).ColorAndOpacity(Ink(TEXT("fff0c9")))
+                .Font(FCoreStyle::GetDefaultFontStyle("Bold",13)) ];
+    };
+    auto Names=SNew(SUniformGridPanel).SlotPadding(FMargin(4)).MinDesiredSlotWidth(168);
+    const auto& List=FHuntRules::Get().SwordNames;
+    for (int32 I=0;I<List.Num();++I)
+        Names->AddSlot(I%5,I/5)[ Choice(List[I],FText::FromString(List[I])) ];
+    const auto Words=[](const FString& Line,int32 Size,const TCHAR* Hue)
+    {
+        return SNew(STextBlock).Text(FText::FromString(Line)).Justification(ETextJustify::Center)
+            .ColorAndOpacity(Ink(Hue)).Font(FCoreStyle::GetDefaultFontStyle("Bold",Size));
+    };
     SwordEditor=SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
     [
-        SNew(SBorder).Padding(24).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(Ink(TEXT("193331")))
+        SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
         [
-            SNew(SVerticalBox)
-            +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,14)
-            [ SNew(STextBlock).Text(FText::FromString(A.Owner+TEXT("  /  Name your sword"))).Font(FCoreStyle::GetDefaultFontStyle("Bold",20)) ]
-            +SVerticalBox::Slot().AutoHeight()
+            SNew(SBorder).Padding(5).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(Ink(TEXT("e6b772")))
             [
-                SAssignNew(SwordField,SEditableTextBox).Text(FText::FromString(A.Sword))
-                .HintText(FText::FromString(TEXT("Iron sword"))).SelectAllTextWhenFocused(true)
-                .Font(FCoreStyle::GetDefaultFontStyle("Regular",18)).RevertTextOnEscape(true)
-                .OnTextCommitted_Lambda([Weak=TWeakObjectPtr<ACamper>(this)](const FText& Text,ETextCommit::Type Type)
-                {
-                    auto* P=Weak.Get();
-                    if (!P || !P->SwordEditor || P->bTakingNote) return;
-                    auto Widget=MoveTemp(P->SwordEditor);
-                    P->SwordField.Reset();
-                    if (auto* V=P->GetWorld()->GetGameViewport()) V->RemoveViewportWidgetContent(Widget.ToSharedRef());
-                    if (auto* C=Cast<APlayerController>(P->GetController()))
-                    {
-                        C->bShowMouseCursor=false;
-                        C->SetInputMode(FInputModeGameOnly());
-                        if (Type==ETextCommit::OnEnter)
-                        {
-                            const FString Name=Text.ToString().TrimStartAndEnd();
-                            if (FHunt::CleanName(Name)) P->SendHunt(HuntAction::Rename,Name);
-                            else P->ClientNote(TEXT("Use up to 24 letters, numbers, spaces, apostrophes or dashes."));
-                        }
-                    }
-                })
+                SNew(SBorder).Padding(26).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(Ink(TEXT("482314")))
+                [
+                    SNew(SVerticalBox)
+                    +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)
+                    [ Words(A.Sword.IsEmpty()?TEXT("Your first sword needs a name"):TEXT("Give your sword a new name"),24,TEXT("ffdd92")) ]
+                    +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,16)
+                    [ Words(TEXT("Pick one of these, or type your own."),14,TEXT("fff0c9")) ]
+                    +SVerticalBox::Slot().AutoHeight()[ Names ]
+                    +SVerticalBox::Slot().AutoHeight().Padding(4,16,4,0)
+                    [
+                        SNew(SHorizontalBox)
+                        +SHorizontalBox::Slot().FillWidth(1.f).Padding(0,0,8,0)
+                        [
+                            SAssignNew(SwordField,SEditableTextBox).Text(FText::FromString(A.Sword))
+                            .HintText(FText::FromString(TEXT("Type a name"))).SelectAllTextWhenFocused(true)
+                            .Font(FCoreStyle::GetDefaultFontStyle("Regular",18)).RevertTextOnEscape(true)
+                            .OnTextCommitted_Lambda([Weak=TWeakObjectPtr<ACamper>(this)](const FText& Typed,ETextCommit::Type Type)
+                            {
+                                auto* Player=Weak.Get();
+                                if (Player && Type==ETextCommit::OnEnter) Player->EndNaming(Typed.ToString(),true);
+                                if (Player && Type==ETextCommit::OnCleared) Player->EndNaming({},false);
+                            })
+                        ]
+                        +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)
+                        [
+                            SNew(SButton).VAlign(VAlign_Center).ContentPadding(FMargin(18,7)).ButtonColorAndOpacity(Ink(TEXT("b9812f")))
+                            .OnClicked_Lambda([Weak=TWeakObjectPtr<ACamper>(this)]
+                            {
+                                if (auto* Player=Weak.Get(); Player && Player->SwordField)
+                                    Player->EndNaming(Player->SwordField->GetText().ToString(),true);
+                                return FReply::Handled();
+                            })
+                            [ Words(TEXT("Use this name"),13,TEXT("fff0c9")) ]
+                        ]
+                        +SHorizontalBox::Slot().AutoWidth()
+                        [
+                            SNew(SButton).VAlign(VAlign_Center).ContentPadding(FMargin(18,7)).ButtonColorAndOpacity(Ink(TEXT("6b4028")))
+                            .OnClicked_Lambda([Weak=TWeakObjectPtr<ACamper>(this)]
+                            {
+                                if (auto* Player=Weak.Get()) Player->EndNaming({},false);
+                                return FReply::Handled();
+                            })
+                            [ Words(TEXT("Not now"),13,TEXT("fff0c9")) ]
+                        ]
+                    ]
+                    +SVerticalBox::Slot().AutoHeight().Padding(0,14,0,0)
+                    [ Words(TEXT("You can change it any time at Tobin's anvil."),12,TEXT("e6b772")) ]
+                ]
             ]
-            +SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)
-            [ SNew(STextBlock).Text(FText::FromString(TEXT("Enter   save     /     Leave blank to keep the original name."))) ]
         ]
     ];
     View->AddViewportWidgetContent(SwordEditor.ToSharedRef(),60);

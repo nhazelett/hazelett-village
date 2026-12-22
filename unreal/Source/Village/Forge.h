@@ -19,7 +19,7 @@ struct FForgeRules
     TArray<FHeadRecipe> Recipes;
     TArray<FVector> Stones;
     FVector Smith, Stage;
-    FString Pet, Trio;
+    FString Pet;
     double Facing=0, Reach=0, Regrow=0, Chance=0, Bonus=0;
     double Fine=0, FineBonus=0, Master=0, MasterBonus=0;
     int32 Iron=0, Guarantee=0;
@@ -72,7 +72,7 @@ struct FForgeScene
     FCampTake Trio,Bellows;
     UStaticMeshComponent* Grip=nullptr;
     UStaticMeshComponent *Bass=nullptr, *Cat=nullptr, *Head=nullptr, *Tail=nullptr, *Stone=nullptr;
-    UStaticMeshComponent *Coal=nullptr, *Arm=nullptr, *Hammer=nullptr, *Shaft=nullptr, *Feather=nullptr;
+    UStaticMeshComponent *Coal=nullptr, *Arm=nullptr, *Hammer=nullptr, *Shaft=nullptr;
     class UPointLightComponent* Heat=nullptr;
     TArray<UStaticMeshComponent*> Smoke, Sparks;
     TMap<FString,TArray<UStaticMeshComponent*>> Veins;

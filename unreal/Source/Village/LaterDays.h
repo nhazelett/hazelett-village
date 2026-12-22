@@ -1,0 +1,36 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Spells.h"
+
+class ACampState;
+struct FFamilyStory;
+class UStaticMeshComponent;
+
+namespace LaterDays
+{
+    constexpr double PathPace=1.08;
+    FVector Grindstone();
+    bool AtStone(const FVector& P);
+    // From the night of day 8 she has a place at the fire like everyone else.
+    FVector WrenSeat();
+    // Ezgi, the Balloonist and Ambrose keep to one spot each.
+    bool Visitor(const FString& Name);
+    FVector Spot(const FString& Name,const FFamilyStory& Story);
+}
+
+// Days 7 to 11. Everything here is stand-in art made from plain shapes, on
+// the real marks, so the finished models can replace it one at a time.
+struct FLaterScene
+{
+    TMap<FString,UStaticMeshComponent*> Models;
+    TArray<FCastMark> Casts;
+    // Whoever is being spoken to turns to the player while they talk.
+    FString Facing;
+    float Turned=0;
+    double FacedAt=-10, RangAt=-1;
+    struct FPet { FVector At=FVector::ZeroVector; float Yaw=0; };
+    TMap<int32,FPet> Pets;
+    TArray<TWeakObjectPtr<class UPointLightComponent>> Lamps;
+    void Show(ACampState& State,float Dt);
+    void Face(const FString& Who,float Yaw,double Now) { Facing=Who; Turned=Yaw; FacedAt=Now; }
+};

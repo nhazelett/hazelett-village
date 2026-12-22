@@ -53,8 +53,37 @@ def show(g,kind,wait=.55):
         print('PHOTO',kind,g.sequence)
 
 
+def scenes():
+    found={}
+    for path in sorted((ROOT/'World/story').glob('day-*.json')):
+        for m in json.loads(path.read_bytes())['missions']:
+            for field in ('scene','finale'):
+                if field in m:found[m['id'],field]=m[field]['lines']
+    return found
+
+
+def film(g,mission,field='scene'):
+    """Click through an introduction. Nothing happens the second time."""
+    lines=scenes().get((mission,field))
+    if not lines:return
+    ended=lambda:sum(e['verb']=='scene_finished' and e['target']==mission for e in g.events())
+    before=ended()
+    if field=='scene' and before:return
+    for index in range(len(lines)):
+        page(g,kind='scene',mission=mission,line=index,total=len(lines),blocked=1)
+        if index in (0,1,len(lines)-1) or lines[index].get('shot'):show(g,f'{mission} {field} {index+1}',1.1)
+        press(g,['f','space','click'][index%3])
+    end=time.monotonic()+8
+    while ended()==before:
+        assert time.monotonic()<end,(mission,field)
+        time.sleep(.1)
+    assert ended()==before+1
+    print('PASS',mission,field,len(lines),'lines')
+
+
 def start(g,mission):
     from test_welcome import go
+    film(g,mission)
     p=page(g,offer=mission)
     # Give a moving teacher (for instance Mags with her cart) time to arrive.
     end=time.monotonic()+22
@@ -106,12 +135,20 @@ def finish(g,mission,card=False):
     for n in range(p.line,p.total):
         page(g,line=n,kind='speech')
         press(g)
+    film(g,mission,'finale')
     if card:
         page(g,kind='card',mission=mission)
         show(g,mission+' card')
         press(g,'click')
         assert sum(e['verb']=='job_card_seen' and e['target']==mission for e in g.events())==1
-    page(g,kind='none',blocked=0)
+    # A newcomer can walk in the moment this mission is over.
+    end=time.monotonic()+15
+    while True:
+        p=page(g)
+        if p.kind=='none' and not p.blocked:break
+        if p.kind=='scene' and p.mission!=mission and p.line==0 and p.total==len(scenes().get((p.mission,'scene'),())):break
+        assert time.monotonic()<end,(mission,p)
+        time.sleep(.06)
 
 
 def pick(g,index,count=3):

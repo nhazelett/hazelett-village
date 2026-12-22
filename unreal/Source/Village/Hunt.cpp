@@ -42,11 +42,6 @@ bool Number(const Obj& Row,const TCHAR* Key,T& Out,double Max=10000)
 }
 }
 
-const TCHAR* FTrialRules::Ribbon(int32 Medal)
-{
-    return Medal==3?TEXT("Gold"):Medal==2?TEXT("Silver"):Medal==1?TEXT("Bronze"):TEXT("Unranked");
-}
-
 const FHuntRules& FHuntRules::Get()
 {
     static const FHuntRules Data=[](){
@@ -67,7 +62,8 @@ bool FHuntRules::Load()
     FString Source;
     Obj Root;
     const Obj *T=nullptr,*R=nullptr,*B=nullptr,*W=nullptr;
-    const Seq *Trials=nullptr,*List=nullptr;
+    const Seq* List=nullptr;
+    const Obj* Contest=nullptr;
     TArray<FString> Friends;
     int32 Format=0;
     if (!FFileHelper::LoadFileToString(Source,*(FPaths::ProjectDir()/TEXT("World/hunt.json"))) ||
@@ -79,7 +75,8 @@ bool FHuntRules::Load()
         !Word(Root,TEXT("welcome"),Welcome) || !Root->TryGetStringArrayField(TEXT("friends"),Friends) ||
         !Root->TryGetObjectField(TEXT("teaching"),T) || !Root->TryGetObjectField(TEXT("range"),R) ||
         !Root->TryGetObjectField(TEXT("bow"),B) || !Root->TryGetObjectField(TEXT("wildlife"),W) ||
-        !Root->TryGetArrayField(TEXT("trials"),Trials) || Trials->Num()!=2 ||
+        !Root->TryGetObjectField(TEXT("challenge"),Contest) ||
+        !Root->TryGetStringArrayField(TEXT("sword_names"),SwordNames) || SwordNames.IsEmpty() || SwordNames.Num()>36 ||
         !Root->TryGetArrayField(TEXT("species"),List) || List->Num()>32) return false;
     if (!Number(*T,TEXT("hits"),Hits,8) || !Number(*T,TEXT("radius_cm"),Radius,800) ||
         !Number(*T,TEXT("reach_cm"),Reach,Radius) || !Number(*T,TEXT("turn_s"),Turn,5) ||
@@ -95,18 +92,11 @@ bool FHuntRules::Load()
         !Number(*W,TEXT("respawn_s"),Rest,86400) || !Number(*W,TEXT("print_s"),Fade,90) ||
         !Number(*W,TEXT("fine"),Fine,1) || !Number(*W,TEXT("fine_bonus"),Bonus,1-Fine) ||
         !Number(*W,TEXT("special"),Rare,1) || !Number(*W,TEXT("reveal_at"),Reveal,100)) return false;
-    for (int32 I=0;I<2;++I)
-    {
-        auto& D=Trial[I];
-        const Obj* Row=nullptr;
-        if (!(*Trials)[I]->TryGetObject(Row) || !Word(*Row,TEXT("id"),D.Id) ||
-            D.Id!=(I?TEXT("mark"):TEXT("post")) || !Word(*Row,TEXT("name"),D.Name) || !Word(*Row,TEXT("host"),D.Host) ||
-            !Number(*Row,TEXT("seconds"),D.Seconds,180) || !Number(*Row,TEXT("rounds"),D.Rounds,20) ||
-            !Number(*Row,TEXT("hit"),D.Hit) || !Number(*Row,TEXT("bronze"),D.Bronze) ||
-            !Number(*Row,TEXT("silver"),D.Silver) || !Number(*Row,TEXT("gold"),D.Gold) ||
-            !(D.Bronze<D.Silver && D.Silver<D.Gold) ||
-            !(I?Number(*Row,TEXT("time_bonus"),D.TimeBonus):Number(*Row,TEXT("defence"),D.Defence))) return false;
-    }
+    for (const auto& Name:SwordNames) if (Name.IsEmpty() || !FHunt::CleanName(Name)) return false;
+    auto& D=Trial;
+    if (!Word(*Contest,TEXT("id"),D.Id) || !Word(*Contest,TEXT("name"),D.Name) || !Word(*Contest,TEXT("host"),D.Host) ||
+        !Number(*Contest,TEXT("seconds"),D.Seconds,180) || !Number(*Contest,TEXT("rounds"),D.Rounds,20) ||
+        !Number(*Contest,TEXT("hit"),D.Hit) || !Number(*Contest,TEXT("time_bonus"),D.TimeBonus)) return false;
     for (const auto& Value:*List)
     {
         const Obj* Row=nullptr;
@@ -165,7 +155,7 @@ int32 FArcher::Target(double Now,FVector& At,float& Lift) const
 {
     const auto& R=FHuntRules::Get();
     const double Elapsed=Now-Start;
-    if (Contest!=2 || Elapsed<0 || Elapsed>=R.Trial[1].Seconds) return -1;
+    if (!Contest || Elapsed<0 || Elapsed>=R.Trial.Seconds) return -1;
     const int32 Index=FMath::FloorToInt(Elapsed/R.Dwell);
     if (Index==LastTarget) return -1;
     const double Time=Elapsed-R.Dwell*Index;
@@ -242,6 +232,24 @@ bool FHunt::Visible(const FWildlife& A,const FFamilyStory& Story) const
     return Story.Done(TEXT("watch_hare")) || Story.Day>4;
 }
 
+// The closest animal roughly in the middle of the view.
+const FWildlife* FHunt::Ahead(const FVector& From,float Yaw,bool Wood,const FFamilyStory& Story,const FString& Skip) const
+{
+    const FWildlife* Best=nullptr;
+    double Score=LockOn;
+    for (const auto& Animal:Animals)
+    {
+        if (!Visible(Animal,Story) || Animal.Kind().Wood!=Wood || Animal.Id==Skip) continue;
+        const FVector To=Animal.At(Now)-From;
+        const double Range=To.Size2D(),Turn=FMath::Abs(FRotator::NormalizeAxis(To.Rotation().Yaw-Yaw));
+        // A hare two steps to the side still beats a stag dead ahead at the tree line.
+        if (Range>LockOn || (Turn>55 && Range>260)) continue;
+        const double Rank=Range*(1.+Turn/70.);
+        if (!Best || Rank<Score) { Best=&Animal; Score=Rank; }
+    }
+    return Best;
+}
+
 bool FHunt::CleanName(const FString& Name)
 {
     if (Name.Len()>24 || Name.TrimStartAndEnd()!=Name) return false;
@@ -259,19 +267,36 @@ void FHunt::Write(const Obj& Row) const
     Row->SetObjectField(TEXT("hunt"),FJsonObjectConverter::UStructToJsonObject(Copy,0,CPF_Transient));
 }
 
+// Saves from before December 21, 2026 hold a medal beside each best score.
+static void DropMedals(const Obj& Data)
+{
+    const TArray<TSharedPtr<FJsonValue>>* List=nullptr;
+    if (!Data->TryGetArrayField(TEXT("players"),List)) return;
+    for (const auto& Value:*List)
+    {
+        const Obj* Archer=nullptr;
+        if (!Value->TryGetObject(Archer)) continue;
+        for (const TCHAR* Name:{TEXT("post"),TEXT("mark")})
+        {
+            const Obj* Best=nullptr;
+            if ((*Archer)->TryGetObjectField(Name,Best)) (*Best)->RemoveField(TEXT("medal"));
+        }
+    }
+}
+
 bool FHunt::Read(const Obj& Row)
 {
     if (!Row->HasField(TEXT("hunt"))) return true;
     const auto& R=FHuntRules::Get();
     const Obj* Value=nullptr;
-    if (!R.Valid || !Row->TryGetObjectField(TEXT("hunt"),Value) ||
-        !FJsonObjectConverter::JsonObjectToUStruct((*Value).ToSharedRef(),this,0,CPF_Transient,true) ||
+    if (!R.Valid || !Row->TryGetObjectField(TEXT("hunt"),Value)) return false;
+    DropMedals(*Value);
+    if (!FJsonObjectConverter::JsonObjectToUStruct((*Value).ToSharedRef(),this,0,CPF_Transient,true) ||
         Players.Num()!=8 || Perch<0 || Perch>8 || !Stock.Valid()) return false;
     for (const auto& P:Players)
     {
         if (!CleanName(P.Sword) || P.Owner.Len()>64 || (P.Owner.IsEmpty() && (P.Bow || !P.Sword.IsEmpty())) ||
-            !P.Bag.Valid() || P.Hits<0 || P.Hits>R.Hits || P.Post.Score<0 || P.Mark.Score<0 ||
-            R.Trial[0].Medal(P.Post.Score)!=P.Post.Medal || R.Trial[1].Medal(P.Mark.Score)!=P.Mark.Medal) return false;
+            !P.Bag.Valid() || P.Hits<0 || P.Hits>R.Hits || P.Post.Score<0 || P.Mark.Score<0) return false;
     }
     TSet<FString> Seen;
     for (const auto& A:Animals)

@@ -71,6 +71,23 @@ struct FFieldView : FScenePieces
         for (int I=0;I<4;++I)
             Vegetable(Id+FString::FromInt(I),Crops[I],0,Pose.TransformPosition({(I%2-.5)*14,(I/2-.5)*14,8.}),I*67,.67);
     }
+    // The first market stand in the village. It faces the road.
+    void Display(FVector P)
+    {
+        for (int I:{-1,1})
+        {
+            const auto Id=TEXT("stand")+FString::FromInt(I);
+            Shape(Id+TEXT("back"),P+FVector(84*I,38,110),{9,9,220},TEXT("674222"));
+            Shape(Id+TEXT("front"),P+FVector(84*I,-38,98),{9,9,196},TEXT("674222"));
+            Shape(Id+TEXT("side"),P+FVector(84*I,0,46),{6,70,58},TEXT("8e562e"));
+        }
+        Shape(TEXT("standtop"),P+FVector(0,0,80),{186,84,8},TEXT("b97948"));
+        Shape(TEXT("standlip"),P+FVector(0,-42,86),{186,5,10},TEXT("825031"));
+        Shape(TEXT("standfront"),P+FVector(0,-36,46),{162,5,58},TEXT("a35f32"));
+        for (int I=-2;I<=2;++I)
+            Shape(TEXT("awning")+FString::FromInt(I),P+FVector(39*I,-4,210),{39,112,5},
+                I%2?TEXT("fff0d2"):TEXT("5f8a58"),FRotator(0,0,-15));
+    }
     void Crate(const FString& Id,FVector P,const FPantry& Bag,bool Painted)
     {
         const auto Facing=(FVector::ZeroVector-P).Rotation().Yaw;
@@ -108,6 +125,7 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
     const bool Entrance=S.Day==5 && S.Phase==FFamilyStory::Morning && !S.Finished;
     const bool Lunch=F.Nibble>=0 && Now-F.Nibble<R.ChewSeconds && !S.Done(TEXT("mend_hat"));
     const auto* Bed=F.Find(1);
+    const auto* Sow=S.Find(TEXT("sow_pouch"));
     double Walk=0,Curl=0,Jaw=0,Lean=0,Face=154,Scale=1.17;
     auto At=Crow+FVector(43,103,0);
     if (Entrance)
@@ -135,12 +153,11 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
         Jaw=1.;
         Lean=-23;
     }
-    else if (Bed && !S.Done(TEXT("sow_pouch")))
+    else if (Bed && Sow && !Sow->Scene && !S.Done(TEXT("sow_pouch")))
     {
-        const double U=F.Jump<0?1.:FMath::Clamp((Now-F.Jump)/.77,0.,1.);
-        At=Bed->At+FVector(72*(1-U),81*(1-U),20*U+43*FMath::Sin(UE_PI*U));
+        // He has decided Hazel built it for him.
+        At=Bed->At+FVector(0,0,20);
         Face=-133;
-        Walk=1.-U;
     }
     else if (!S.Done(TEXT("raise_crow")))
     {
@@ -208,7 +225,7 @@ void FGardenScene::Show(ACampState& State)
     const auto Now=State.StageTime();
     const auto Tent=R.Tent.At(), Seed=R.SeedTable.At();
     const auto Crow=FStoryBook::Get().Task(TEXT("raise_crow"))->Place.Point;
-    const auto Table=FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point;
+    const auto Table=Garden::Stand();
     const bool First=S.Day==5 && S.Phase==FFamilyStory::Morning && !S.Finished;
     const bool Night=S.Day>=5 && (S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep || S.Phase==FFamilyStory::Dusk);
     if (Fixtures.IsEmpty())
@@ -217,9 +234,9 @@ void FGardenScene::Show(ACampState& State)
         Buttons.Make(State,TEXT("ButtonsBilly"),Crow,154);
         HasCrate=CampScenery::Model(TEXT("DoorCrate"))!=nullptr;
         HasStrawHat=CampScenery::Model(TEXT("DaisyHat"))!=nullptr;
-        auto Block=[&](FVector P,FVector Scale,const TCHAR* Hue,double Turn=0.,const TCHAR* Mesh=TEXT("Cube"))
+        auto Block=[&](FVector P,FVector Scale,const TCHAR* Hue)
         {
-            Fixtures.Add(CampScenery::Shape(State,Mesh,P,Scale*.01,Hue,FRotator(0,0,Turn)));
+            Fixtures.Add(CampScenery::Shape(State,TEXT("Cube"),P,Scale*.01,Hue,FRotator::ZeroRotator));
         };
         for (int I:{-1,1})
         {
@@ -232,8 +249,6 @@ void FGardenScene::Show(ACampState& State)
         Block(Tent+FVector(0,0,187),{316,13,14},TEXT("643a2b"));
         Block(Tent+FVector(-41,0,6),{170,90,12},TEXT("285856"));
         Block(Seed+FVector(0,0,77),{84,160,9},TEXT("a35f32"));
-        Block(Table+FVector(0,0,34),{85,85,68},TEXT("6e4227"),0,TEXT("Cylinder"));
-        Block(Table+FVector(0,0,70),{115,115,9},TEXT("b4783c"),0,TEXT("Cylinder"));
     }
     FFieldView V{{State,Models,{}}};
     if (Hazel.Body)
@@ -249,7 +264,7 @@ void FGardenScene::Show(ACampState& State)
             Heading=(R.Bunting.At()-Point).Rotation().Yaw;
             Walk=U<1.;
         }
-        else if (Night) { Point=Table+FVector(-84,-52,0); Heading=2; }
+        else if (Night || Garden::AtDisplay(S)) { Point=Garden::Evening(S); Heading=Garden::AtDisplay(S)?-30:55; }
         else if (!S.Done(TEXT("show_harvest"))) { Point=Crow+FVector(-20,-181,0); Heading=154; }
         Hazel.Locate(Point,Heading);
         Hazel.Take.Apply(*Hazel.Body,Walk?140./60+FMath::Fmod(Now*1.64,59./60):FMath::Fmod(Now,132./60));
@@ -274,6 +289,32 @@ void FGardenScene::Show(ACampState& State)
     if (S.Done(TEXT("show_harvest")))
         V.Crate(TEXT("share"),FVillagePlan::Get().Basket,S.Hunt.Stock,HasCrate);
     const TCHAR* Hat=HasStrawHat?TEXT("DaisyHat"):TEXT("StrawHat");
+    // Long dry grass at the edge of the field, then three tied bundles.
+    const auto* Straw=FStoryBook::Get().Task(TEXT("cut_straw"));
+    if (Straw && S.Day==5 && !S.Done(TEXT("raise_crow")))
+    {
+        const auto* Work=S.Find(TEXT("cut_straw"));
+        const int32 Cut=Work?Work->Score(1):0;
+        for (int32 I=0;I<3;++I)
+        {
+            const double Turn=I*UE_TWO_PI/3+.4;
+            const auto P=Straw->Place.Point+FVector(FMath::Cos(Turn)*92,FMath::Sin(Turn)*92,0);
+            const auto Tag=TEXT("straw")+FString::FromInt(I);
+            if (I<Cut)
+            {
+                V.Shape(Tag+TEXT("sheaf"),P+FVector(0,0,15),{31,31,92},TEXT("dcb95f"),FRotator(90,57*I,0),TEXT("Cylinder"));
+                V.Shape(Tag+TEXT("tie"),P+FVector(0,0,15),{34,34,9},TEXT("8a5b30"),FRotator(90,57*I,0),TEXT("Cylinder"));
+                continue;
+            }
+            for (int32 J=0;J<11;++J)
+            {
+                const double Around=J*2.4,Reach=6.+J*2.7,High=74.+J%4*13;
+                const auto Foot=P+FVector(FMath::Cos(Around)*Reach,FMath::Sin(Around)*Reach,High*.5);
+                V.Shape(Tag+FString::FromInt(J),Foot,{7,7,High},J%3?TEXT("d3b159"):TEXT("e6cb7c"),
+                    FRotator(9*FMath::Cos(Around)+3*FMath::Sin(Now*1.3+J),0,9*FMath::Sin(Around)),TEXT("Cone"));
+            }
+        }
+    }
     if (S.Done(TEXT("raise_crow")))
     {
         const FTransform Base(FRotator(0,90,0),Crow);
@@ -376,8 +417,14 @@ void FGardenScene::Show(ACampState& State)
             const auto P=Garden::Delivery(S,J+1);
             V.Crate(TEXT("delivery")+FString::FromInt(J),P,F.People[J].Delivery,HasCrate);
         }
-    if (F.Trophy) V.Vegetable(TEXT("prize"),F.Trophy,Garden::Prize,Table+FVector(0,0,74),32,1.49);
     const auto* Shown=S.Find(TEXT("show_harvest"));
+    // Hazel puts her display up while the crops are growing.
+    if (S.Done(TEXT("mend_hat"))) V.Display(Table);
+    if (F.Trophy) V.Vegetable(TEXT("prize"),F.Trophy,Garden::Prize,Table+FVector(0,0,84),32,1.49);
+    for (int32 I=0;I<8;++I)
+        if (Shown && F.People[I].Harvest && I+1!=F.Winner && Shown->Score(I+1))
+            V.Vegetable(TEXT("shown")+FString::FromInt(I),F.People[I].Harvest,F.People[I].Quality,
+                Table+FVector((I%4-1.5)*42,I<4?-22:22,84),32*I,.8);
     for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
     {
         if (!It->Slot || It->bInWood) continue;
@@ -524,7 +571,7 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
     }
     else if (S.Phase==FFamilyStory::Night)
     {
-        const auto Table=FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point;
+        const auto Table=Garden::Stand();
         const auto& Spot=CampDog::Stops[2];
         const auto Age=(Now-F.Goodnight)/S.Page()->Fade;
         if (Age<.5)

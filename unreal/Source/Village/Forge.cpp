@@ -56,7 +56,7 @@ bool FForgeRules::Load()
         !(*Grade)->TryGetNumberField(TEXT("fine_bonus"),FineBonus) || !(*Grade)->TryGetNumberField(TEXT("masterwork_bonus"),MasterBonus) ||
         !(Fine>0 && Master>0 && FineBonus>0 && MasterBonus>0 && Fine+Master+FineBonus+MasterBonus<=1) ||
         !Row->TryGetArrayField(TEXT("stage_cm"),At) || !Vector3(*At,Stage) ||
-        !Row->TryGetNumberField(TEXT("stage_yaw"),Facing) || !Row->TryGetStringField(TEXT("trio"),Trio) ||
+        !Row->TryGetNumberField(TEXT("stage_yaw"),Facing) ||
         !Row->TryGetArrayField(TEXT("smith_local_cm"),At) || !Vector3(*At,Smith) ||
         !Row->TryGetObjectField(TEXT("soot"),Cat) || !(*Cat)->TryGetStringField(TEXT("pet"),Pet) ||
         !(*Cat)->TryGetNumberField(TEXT("reach_cm"),Reach) || !(Reach>0 && Reach<=500) ||

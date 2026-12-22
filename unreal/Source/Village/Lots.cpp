@@ -108,7 +108,6 @@ bool FVillagePlan::Load()
         !Root->TryGetObjectField(TEXT("mayor"),Hale) || !Coordinates(*Hale,Mayor) ||
         !(*Hale)->TryGetNumberField(TEXT("walk_cm_s"),Walk) || Walk<=0 ||
         !(*Hale)->TryGetNumberField(TEXT("lean_degrees"),Lean) || Lean<=0 || Lean>45 ||
-        !(*Hale)->TryGetStringField(TEXT("letter"),Letter) ||
         !Root->TryGetObjectField(TEXT("bench"),Seat) || !Coordinates(*Seat,Bench) ||
         !Root->TryGetObjectField(TEXT("wagon"),Cart) || !Coordinates(*Cart,Wagon) ||
         !Root->TryGetObjectField(TEXT("board"),Notice) || !Coordinates(*Notice,Board) ||

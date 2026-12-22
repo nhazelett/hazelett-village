@@ -105,7 +105,10 @@ void ACamper::TrailProof(float Dt)
             if (FParse::Param(FCommandLine::Get(),TEXT("BladePeers"))) BattleProof(Op);
             if (Op==TEXT("use")) Interact();
             if (Op==TEXT("bow")) ToggleBow();
-            if (Op==TEXT("trial")) DrawTrial();
+            if (Op==TEXT("trial")) SendHunt(HuntAction::Enter);
+            if (Op==TEXT("lock")) SendHunt(HuntAction::Lock);
+            if (Op==TEXT("name")) NameSword();
+            if (Op==TEXT("named") && Words.Num()==3) EndNaming(Words[2],true);
             if (Op==TEXT("etch") && Words.Num()==3) SendHunt(HuntAction::Rename,Words[2]);
             if (Op==TEXT("postblock") || Op==TEXT("postroll") || Op==TEXT("postclip") || Op==TEXT("postaway"))
             {
@@ -211,7 +214,9 @@ void ACamper::TrailProof(float Dt)
                 FJsonSerializer::Serialize(Row,TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Snapshot));
                 int32 Visible=0;
                 for (const auto& Item:State->StoryScene.Garden.Models)
-                    if (Item.Key.StartsWith(TEXT("plot")) && Item.Key.Contains(TEXT("veg")) && Item.Value->IsVisible()) ++Visible;
+                    // Grown vegetables only, not the fresh mounds and seed leaves.
+                    if (Item.Key.StartsWith(TEXT("plot")) && Item.Key.Contains(TEXT("veg")) && !Item.Key.Contains(TEXT("soil")) &&
+                        !Item.Key.Contains(TEXT("leaf")) && Item.Value->IsVisible()) ++Visible;
                 UE_LOG(LogTemp,Display,TEXT("FARM_SAMPLE %d %d %u %d %d %d %d %d %d %d %d %d%s"),Slot,TrailCommand,
                     FCrc::StrCrc32(*Snapshot),F.Winner,F.Trophy,int(F.HatBack),F.Patches.Num(),Visible,
                     int(Use.Action),Use.Id,Use.Option,BedSide,*Plots);
@@ -221,10 +226,10 @@ void ACamper::TrailProof(float Dt)
                 const auto& H=State->Story.Hunt;
                 FString Gear,Animals,Stock;
                 for (const auto& A:H.Players)
-                    Gear+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"),
+                    Gear+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"),
                         A.Owner.IsEmpty()?TEXT("-"):*A.Owner.Replace(TEXT(" "),TEXT("_")),A.Sword.IsEmpty()?TEXT("-"):*A.Sword,
-                        int(A.Bow),A.Hits,int(A.Block),int(A.Roll),A.Contest,A.Rounds,A.Points,A.Post.Score,A.Post.Medal,
-                        A.Mark.Score,A.Mark.Medal,A.Bag.Goods.Num(),int(A.Drawn));
+                        int(A.Bow),A.Hits,int(A.Block),int(A.Roll),A.Contest,A.Rounds,A.Points,A.Post.Score,
+                        A.Mark.Score,A.Bag.Goods.Num(),int(A.Drawn));
                 for (const auto& A:H.Animals)
                     Animals+=FString::Printf(TEXT(" %s,%s,%d,%d,%d,%d,%d,%d,%d"),*A.Id,
                         A.Finder.IsEmpty()?TEXT("-"):*A.Finder.Replace(TEXT(" "),TEXT("_")),A.Taken,A.Studied,A.Wounds,
@@ -262,7 +267,7 @@ void ACamper::TrailProof(float Dt)
                 const auto* Step=Offer?FStoryBook::Get().Task(Offer->Key):nullptr;
                 const auto Pos=Step?S.Teacher(Step->Giver):FVector::ZeroVector;
                 UE_LOG(LogTemp,Display,TEXT("LESSON_SAMPLE %d %d %s %s %d %d %d %.3f %d %s %.1f %.1f %d %d"),
-                    Slot,TrailCommand,Page.Task?*Page.Task->Mission:TEXT("-"),Page.Speech?TEXT("speech"):
+                    Slot,TrailCommand,Page.Task?*Page.Task->Mission:TEXT("-"),Page.Scene?TEXT("scene"):Page.Speech?TEXT("speech"):
                     Page.Picking?TEXT("choice"):Page.Archive?TEXT("archive"):Page.Task?TEXT("card"):TEXT("none"),
                     Page.Index,Page.Count,DesignIndex,TalkBlend,int(InLesson),Step?*Step->Mission:TEXT("-"),
                     Pos.X,Pos.Y,int(Step && S.AtTeacher(Step->Giver,GetActorLocation())),int(S.ReadyForCompany()));
@@ -275,6 +280,7 @@ void ACamper::TrailProof(float Dt)
                 if (!LessonKey(Key) && Key==EKeys::F) StoryDown();
             }
             if (Op==TEXT("letgo")) StoryUp();
+            if (Op==TEXT("cast")) CastPress();
             if (Op==TEXT("claim") && Words.Num()==3) ServerStory(Words[2],0,true);
             if (Op==TEXT("captions"))
                 UE_LOG(LogTemp,Display,TEXT("CAPTION_SAMPLE %d %d %d %u %d"),Slot,TrailCommand,

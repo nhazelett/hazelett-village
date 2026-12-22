@@ -1,14 +1,14 @@
 """Take the new lane at walking speed and test personal fences and gardens."""
 import argparse
-from test_lessons import finish, talk
 import json
 import math
 import time
 
-from test_farm import PLACE, MOVE, request, sync
+from test_farm import PLACE, MOVE, harvest, request, scarecrow, sow, sync
 from test_lots import PLAN, sample_lots
 from test_skills import BASE, saved
 from test_story import Trail, agree
+from test_thorns import Battle
 from test_unlocks import observed
 from test_welcome import go, town, together
 
@@ -20,7 +20,7 @@ WEST=END-750
 
 
 def setup(count,render,soil=False):
-    g=Trail(count,render,story=False)
+    g=(Battle if soil else Trail)(count,render,story=False)
     team=[(140+seat*178,-835,0) for seat in range(count)]
     player=min(2,count)
     team[player-1]=(-200,Y,180)
@@ -109,14 +109,17 @@ def garden(count):
     g,seat=setup(count,0,True)
     try:
         g.start(['-StoryDay=5'])
-        agree(g,'set_bed',day=5)
-        talk(g,'break_ground')
+        sow(g)
+        scarecrow(g)
+        harvest(g)
+        agree(g,'-',day=5,phase='night')
+        taught=sync(g).plots
         go(g,1,(X,Y) if seat!=1 else (-200,Y),48)
         for i in g.children:
             assert {k:v[0] for k,v in sample_lots(g,i)[3].items()}==dict(cabin=3,band_house=3,cottage=2,forge=3)
         for i in {seat,1}:
             for side in (2,3,4):request(g,i,PLACE,0,side)
-        assert not sync(g).plots
+        assert sync(g).plots==taught
         # A diagonal plot with its centre outside, but a corner inside.
         go(g,seat,(ENTRY+244,Y),33)
         g.do(seat,'look -13 135')
@@ -126,21 +129,16 @@ def garden(count):
         center=q.x+151*math.cos(angle)-86.4*math.sin(angle)
         assert center-153<ENTRY<center,center
         request(g,seat,PLACE,0,4)
-        assert not sync(g).plots
+        assert sync(g).plots==taught
         go(g,seat,(ENTRY+830,Y-837),130)
         g.do(seat,'look -14 90')
         time.sleep(.19)
         request(g,seat,PLACE,0,4)
-        before=sync(g,lambda f:len(f.plots)==1)
-        assert before.plots[1].owner==seat and before.plots[1].side==4
-        if count==1:
-            here=g.do(1,'walk .3 180')
-            time.sleep(.48)
-            stayed=g.do(1,'sample')
-            assert math.hypot(stayed.x-here.x,stayed.y-here.y)<4
-            finish(g,'break_ground')
+        before=sync(g,lambda f:len(f.plots)==count+1)
+        new=max(before.plots)
+        assert before.plots[new].owner==seat and before.plots[new].side==4
         go(g,seat,(ENTRY-750,Y),134)
-        request(g,seat,MOVE,1)
+        request(g,seat,MOVE,new)
         assert sync(g).checksum==before.checksum
         g.stop()
         g.start()

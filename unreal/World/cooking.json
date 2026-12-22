@@ -5,14 +5,13 @@
   "cartPark": {"x":-7970,"y":-1450}, "supperTable": {"x":147,"y":-272},
   "buyers": ["Tobin", "Hazel", "Mayor Hale", "Clem", "Bramble", "Wren"],
   "basket": ["Potato", "Leek", "Carrot"],
-  "draft": true,
   "apologies": [
-    "I'm sorry, petal. Next time we'll take the bridge.",
+    "I'm sorry, petal. Next time we'll go round.",
     "Mind your spoons. Sorry, spoons.",
-    "Oh, you lovely thing. I owe you four new wheels."
+    "Oh, you lovely thing. I owe you a new wheel. Four, really."
   ],
   "mystery": "Mystery Stew",
-  "comment": "Well. That one's a mystery, even to me. Pass the bread.",
+  "comment": "Well. Nobody's ever made that before. Pass the bread.",
   "berries": [
     {"at":{"x":-8160,"y":-2160},"fruit":"Brambleberry","pie":"Brambleberry Lattice","model":"HearthPie","colour":"cf3349"},
     {"at":{"x":-8610,"y":-2170},"fruit":"Bilberry","pie":"Blue Hill Pie","model":"BilberryPie","colour":"5751c4"},

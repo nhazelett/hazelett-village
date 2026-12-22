@@ -152,6 +152,7 @@ void ACamper::JumpPress()
 void ACamper::SkipOpening()
 {
     if (InOpening()) ServerOpening(GetWorld()->GetGameState<ACampState>()->Opening.Run,false);
+    else CastPress();
 }
 
 void ACamper::ReplayOpening()

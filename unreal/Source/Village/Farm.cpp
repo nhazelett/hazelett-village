@@ -52,7 +52,7 @@ bool FFarmRules::Load()
         Names.Add(Crop.Name);
         if (Crop.Seeds) ++Starters;
     }
-    for (const auto& Point:{Tent,SeedTable,Bunting,Road})
+    for (const auto& Point:{Tent,SeedTable,Bunting,Road,Fireside})
         if (!FVillagePlan::Get().OnGround(Point.At(),Border)) return false;
     for (const auto& Bush:Bushes) if (!FVillagePlan::Get().OnGround(Bush.At(),Border)) return false;
     return Starters>0;
@@ -213,6 +213,28 @@ bool FFamilyFarm::Space(const FClearing& Field,FVector At,float Facing,int32 Sid
     return true;
 }
 
+const FGardenBed* FFamilyFarm::Prepare(const FClearing& Field,int32 Seat)
+{
+    const auto& R=FFarmRules::Get();
+    const auto Row=FStoryBook::Get().Task(TEXT("sow_pouch"))->Place.Point;
+    const int32 Side=R.Sizes[0].Side;
+    // Two tidy rows of four, one bed for each seat. If somebody has built
+    // on a spot, carry on west along the field until there is room.
+    for (int32 I=Seat-1;I<48;++I)
+    {
+        const FVector At(Row.X+150-300*(I%2)-600*(I/8),Row.Y-255+170*(I/2%4),0);
+        if (!Space(Field,At,0,Side)) continue;
+        auto& Bed=Beds.AddDefaulted_GetRef();
+        Bed.Id=++LastId;
+        Bed.Owner=Seat;
+        Bed.Side=Side;
+        Bed.At=At;
+        People[Seat-1].FirstBed=Bed.Id;
+        return &Bed;
+    }
+    return nullptr;
+}
+
 int32 FFamilyFarm::Record(int32 Crop) const
 {
     int32 Holder=0;
@@ -248,6 +270,24 @@ FVector Garden::Delivery(const FFamilyStory& S,int32 Seat)
     if (const auto* Home=S.Town.Find(Seat))
         return Home->At+FRotator(0,Home->Facing,0).RotateVector(FVector(38,108,0));
     return FFarmRules::Get().SeedTable.At();
+}
+
+// The marker is on the road, so everybody walks up to the front of the display.
+FVector Garden::Stand()
+{
+    return FStoryBook::Get().Task(TEXT("show_harvest"))->Place.Point+FVector(0,150,0);
+}
+
+// On her first evening Hazel stays with the display she put up.
+bool Garden::AtDisplay(const FFamilyStory& S)
+{
+    return S.Day==5 && !S.Finished && S.Done(TEXT("show_harvest"));
+}
+
+FVector Garden::Evening(const FFamilyStory& S)
+{
+    return AtDisplay(S)?Stand()+FVector(-128,-75,0):
+        FFarmRules::Get().Fireside.At();
 }
 
 FVector Garden::Target(const FFamilyStory& S,int32 Seat,const FStoryTask& Task)

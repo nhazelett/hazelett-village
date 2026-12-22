@@ -35,6 +35,9 @@ FKitchenUse ACamper::CookUse(const FFamilyStory& S,int32 Key) const
     if (bJournal) return TradePage==RecipePage && !Key?EatFrom(RecipeRow):FKitchenUse{};
     if (bInWood) return {};
     const auto& Book=FStoryBook::Get();
+    // After day 6 a mission can use the pot too. Its step gets the key first.
+    if (!Step.IsEmpty())
+        if (const auto* Task=Book.Task(Step); Task && Task->Day>=7 && Task->Place.Near(Here)) return {};
     const bool Pot=Book.Task(TEXT("first_pot"))->Place.Near(Here);
     const bool Oven=Book.Task(TEXT("bake_pie"))->Place.Near(Here);
     const auto* Baked=S.Find(TEXT("bake_pie"));

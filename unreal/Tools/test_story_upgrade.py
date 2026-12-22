@@ -52,7 +52,7 @@ def check(old,refund=None):
             assert len(g.actors('world_loaded'))==attempt
             assert all(x['details']['source']=='primary' for x in g.actors('world_loaded'))
             now=data['story']
-            assert now['format']==3
+            assert now['format']==5
             assert now['homes']==story['homes']
             assert data['gathering']['stockpile']==expected
             assert not any(now['bundles'])
@@ -70,7 +70,7 @@ def check(old,refund=None):
             if refund:
                 assert now['progress'][-1]['step'] in ('stall_3','repair_4')
                 assert not now['progress'][-1]['closed']
-        print('PASS day',story['day'],story['progress'][-1]['step'],'format 1 to 3, two primary loads, skills and paid materials intact, refund',refund or 'none')
+        print('PASS day',story['day'],story['progress'][-1]['step'],'format 1 to 5, two primary loads, skills and paid materials intact, refund',refund or 'none')
     finally:
         g.stop()
     g.check_logs()

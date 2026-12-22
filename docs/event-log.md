@@ -77,8 +77,10 @@ Each event here names the acting camper. Positions are local to the area in the 
 | `bow_received`, `bow_equipped`, `bow_fired` | `bow` | Equipping records `ready` or `away` in `result`. Fire is a server-accepted shot. |
 | `pip_landed`, `rune_lit` | `feather_map`, `waystone` | First perch and each camper's own hand on the stone. |
 | `post_hit`, `post_return` | `post` | One return per camper per spin, with `result` of `clip`, `block`, `roll` or `miss`. |
-| `challenge_started`, `target_hit`, `challenge_ended` | `post` or `mark` | Each struck target carries the running count. Closing records rank and score. |
-| `record_set`, `medal_earned` | `post` or `mark` | Higher personal best and newly earned medal respectively. Rank in `result`, positive score in `amount`. |
+| `challenge_started`, `target_hit`, `challenge_ended` | `post` or `mark` | Each struck target carries the running count. Closing records the score. |
+| `record_set` | `mark` | A higher personal best at Wren's Mark, with the score in `amount`. Logs from before December 21, 2026 may also hold `post`, and a rank in `result`. |
+| `medal_earned` | `mark` or `post` | Retired December 21, 2026 with the medals. Old logs may hold it. Do not reuse the name. |
+| `animal_locked` | Spawn ID | The camper picked an animal to watch. Only the animal they are locked on to can be studied. |
 | `animal_bolted`, `animal_hit`, `animal_studied` | Spawn or species ID | The reason for bolting (`sprint` or `arrow`), the hit number or the bestiary's first finder. The protected lesson counts as a hare for study. |
 | `creature_taken` | Species ID | Shared `meat`, `amount` and `material`, `fine` flag, coat `mark` and optional personal `trophy`. |
 
@@ -88,6 +90,7 @@ Beds use a stable `bed_N` target. Details give the numeric `bed`, the `owner` se
 
 | Verb | Target | Details |
 | --- | --- | --- |
+| `bed_ready` | Bed | Hazel's bed waiting for a camper's first lesson, since story format 5. Earlier stories logged that camper's own `bed_placed`. |
 | `bed_placed`, `bed_moved`, `bed_packed` | Bed | New position or last position before pickup. |
 | `crop_planted`, `bed_watered`, `crop_grown` | Bed | `crop` stays `mystery` until the reveal. Planting and growth include the plant count in `amount`. Growth gives the best `quality` and heaviest weight in `grams`. |
 | `crop_harvested` | Bed | Crop, grade, weight, total `amount`, `harvester` seat and `delivery` flag. True means the whole harvest went to the owner's crate. |
@@ -95,7 +98,7 @@ Beds use a stable `bed_N` target. Details give the numeric `bed`, the `owner` se
 | `land_healed` | `garden` | Original planter and patch location, once when fully green. |
 | `scarecrow_built`, `scarecrow_dressed` | `scarecrow` or gift | Builder or donor. Each donor leaves one item. |
 | `hat_eaten`, `hat_made`, `hat_returned` | `straw_hat` | Buttons, replacement and the following morning. |
-| `harvest_shown` | Crop ID | Camper bringing the sample to the stump table. |
+| `harvest_shown` | Crop ID | Camper putting the sample on the village display. Before story format 5 it went on the stump by the bonfire. |
 | `produce_collected`, `produce_shared` | Vegetable | `amount` taken from the delivery crate or given at the fire. |
 | `bush_picked`, `seeds_found` | `wild_berries` or seed name | Forager, position and `amount` going to their bag. |
 
@@ -133,6 +136,7 @@ The host writes the cook's player ID in `actor` and repeats `target` in `details
 | `conversation_started` | Camper and mission ID | The camper opened the briefing at the `giver`. Resuming the same conversation after a save does not start it again. |
 | `briefing_heard` | Camper and mission ID | The briefing closed. `giver` identifies the speaker and `amount` counts lines reached, including the current line on a skip. Precedes the first `mission_started`. |
 | `mission_started` | Camper or world and mission ID | The first `step`, `type`, `target`, `scope`, required `need` and story `phase`. |
+| `scene_started`, `scene_finished` | Camper and mission ID | A newcomer's introduction, or the scene that closes a job, began or ended. `amount` on the second is the line it ended on, so a skipped scene is lower than the full count. |
 | `job_card_seen` | Camper and mission ID | The camper closed the teacher's card for the first time. Includes the card `title` and `giver`. Reading it again in the journal has no effect. |
 | `tutorial_completed` | Camper and `village` | Morning after the last required tutorial day. The completed solo story opens hosting and joining. |
 | `preview_created` | World and `hazelett` | Development only. First use of a completed camper in My valley. Written once to the separate preview log. No source path or player name. |

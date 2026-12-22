@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "CampProfiles.h"
+#include "LaterDays.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -18,6 +19,7 @@ bool FFamilyStory::ReadyForCompany() const
             const auto* Mark=Find(Task.Key);
             if (!Mark || !Mark->Closed || Mark->Score(1)!=Mark->Need) return false;
             if (Task.FirstStep && Mark->Line(1)<=Task.Brief.Num()) return false;
+            if (Mark->Scene) return false;
             if (Task.LastStep && Mark->End(1)<=Task.DoneLines.Num()+int32(Task.Card.Exists())) return false;
         }
     }
@@ -37,8 +39,7 @@ bool FFamilyStory::Working(const FStoryMark* Mark,int32 Seat) const
 {
     if (!Mark) return false;
     const auto* Task=FStoryBook::Get().Task(Mark->Key);
-    bool End=false;
-    return Task && HasLesson(*Task) && !Reading(Seat,End);
+    return Task && HasLesson(*Task) && !Busy(Seat);
 }
 
 const FStoryMark* FFamilyStory::Reading(int32 Seat,bool& Ending) const
@@ -51,7 +52,9 @@ const FStoryMark* FFamilyStory::Reading(int32 Seat,bool& Ending) const
         if (Mark.End(Seat)>0)
         {
             const auto* Task=FStoryBook::Get().Task(Mark.Key);
-            if (Mark.End(Seat)<=Task->DoneLines.Num()+int32(Task->Card.Exists()))
+            // The card waits until the film after the last line is over.
+            const bool Card=Task->Card.Exists() && !Mark.Scene;
+            if (Mark.End(Seat)<=Task->DoneLines.Num()+int32(Card))
             {
                 Ending=true;
                 return &Mark;
@@ -61,9 +64,36 @@ const FStoryMark* FFamilyStory::Reading(int32 Seat,bool& Ending) const
     return nullptr;
 }
 
+const FStoryMark* FFamilyStory::Showing(int32 Seat) const
+{
+    bool Ending=false;
+    if (!Campaign() || Finished || Seat!=1 || Reading(Seat,Ending)) return nullptr;
+    return Steps.FindByPredicate([](const auto& Mark){ return Mark.Scene>0; });
+}
+
+const FCutscene* FFamilyStory::Film(const FStoryMark& Mark) const
+{
+    const auto* Task=FStoryBook::Get().Task(Mark.Key);
+    return !Task?nullptr:Mark.Closed?&Task->Finale:&Task->Scene;
+}
+
+bool FFamilyStory::Busy(int32 Seat) const
+{
+    bool Ending=false;
+    return Reading(Seat,Ending) || Showing(Seat);
+}
+
+// The band plays through the last line of the night Tobin joins in.
+bool FFamilyStory::Music() const
+{
+    const auto* Mark=Showing(1);
+    const auto* Cut=Mark?Film(*Mark):nullptr;
+    return Cut && Cut->Lines.IsValidIndex(Mark->Scene-1) && Cut->Lines[Mark->Scene-1].Shot==TEXT("music");
+}
+
 const FStoryMark* FFamilyStory::Offer(int32 Seat) const
 {
-    if (!Campaign() || Finished || Seat!=1) return nullptr;
+    if (!Campaign() || Finished || Seat!=1 || Showing(Seat)) return nullptr;
     const auto* Mark=Focus(Seat);
     const auto* Step=Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
     return Step && !HasLesson(*Step,Seat)?Find(Step->First):nullptr;
@@ -97,14 +127,15 @@ FVector FFamilyStory::Teacher(const FString& Name) const
         if ((Day==4 && !Done(TEXT("take_sword"))) || Phase==Night) return R.Stage;
         return Plan.Lots[TEXT("forge")].Local(R.Smith.X,R.Smith.Y,R.Smith.Z);
     }
+    if (Name==TEXT("Wren") && Day>=8 && (Phase==Night || Phase==Sleep)) return LaterDays::WrenSeat();
     if (Name==TEXT("Wren"))
         return Day==4 && Done(TEXT("waystone"))?Plan.Border+FVector(116,-130,0):FHuntRules::Wren();
     if (Name==TEXT("Hazel"))
     {
         if (Done(TEXT("show_harvest")))
         {
-            if (Phase==Night || Phase==Dusk || Phase==Sleep)
-                return Book.Task(TEXT("show_harvest"))->Place.Point+FVector(-84,-52,0);
+            if (Garden::AtDisplay(*this) || Phase==Night || Phase==Dusk || Phase==Sleep)
+                return Garden::Evening(*this);
             return FFarmRules::Get().SeedTable.At()+FVector(-84,57,0);
         }
         return Book.Task(TEXT("raise_crow"))->Place.Point+FVector(-20,-181,0);
@@ -114,8 +145,9 @@ FVector FFamilyStory::Teacher(const FString& Name) const
         if (!Done(TEXT("push_cart"))) return Book.Task(TEXT("push_cart"))->Place.Point+FVector(52,-174,0);
         return Plan.Lots[TEXT("kitchen")].Local(218,-214,0);
     }
+    if (LaterDays::Visitor(Name)) return LaterDays::Spot(Name,*this)*FVector(1,1,0);
     if (Name==TEXT("Clem")) return FVector(264,-100,0);
-    if (Day==1 && Done(TEXT("first_load")) && !Done(TEXT("lamp_a")))
+    if (Day==1 && Done(TEXT("first_load")) && !Done(TEXT("road_stone")))
         return Book.Task(TEXT("build_bed"))->Place.Point+FVector(114,-178,0);
     return Book.Task(TEXT("meet_bramble"))->Place.Point;
 }
@@ -153,6 +185,11 @@ bool ACamper::LessonInput(bool Skip,int32 Pick)
         if (!Pick) ServerLesson(Page->Key,Ending?Page->End(Slot):Page->Line(Slot),Ending,Skip);
         return true;
     }
+    if (const auto* Film=S.Showing(Slot))
+    {
+        if (!Pick) ServerScene(Film->Key,Film->Scene,Skip);
+        return true;
+    }
     const auto* Offer=S.Offer(Slot);
     const auto* Focus=S.Focus(Slot);
     if (Offer)
@@ -177,6 +214,27 @@ void ACamper::ServerLesson_Implementation(const FString& Key,int32 Cursor,bool E
 {
     if (Key.Len()<=192 && Cursor>=0 && Cursor<=5)
         if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->LessonInput(*this,Key,Cursor,End,Skip);
+}
+
+void ACamper::ServerScene_Implementation(const FString& Key,int32 Cursor,bool Skip)
+{
+    if (Key.Len()<=192 && Cursor>0 && Cursor<=StoryLines)
+        if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->SceneInput(*this,Key,Cursor,Skip);
+}
+
+void ACampMode::SceneInput(ACamper& Player,const FString& Key,int32 Cursor,bool Skip)
+{
+    auto* PC=Player.GetController();
+    if (!bReady || !PC || Slots.FindRef(PC)!=Player.Slot || PC->GetPawn()!=&Player ||
+        Player.Crossing() || Player.InOpening()) return;
+    const auto* Showing=Story.Showing(Player.Slot);
+    if (!Showing || Showing->Key!=Key || Showing->Scene!=Cursor) return;
+    auto& Mark=Story.Steps[Showing-Story.Steps.GetData()];
+    const bool Over=Skip || Cursor>=Story.Film(Mark)->Lines.Num();
+    Mark.Scene=Over?0:Cursor+1;
+    const auto* Task=FStoryBook::Get().Task(Key);
+    if (Over) StoryEvent(TEXT("scene_finished"),Player.Slot,Task->Mission,Task,Cursor);
+    StorySync(TEXT("scene"));
 }
 
 void ACampMode::LessonInput(ACamper& Player,const FString& Key,int32 Cursor,bool End,bool Skip)

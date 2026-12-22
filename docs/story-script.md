@@ -101,7 +101,7 @@ Nine chapters, nine days. People find the fire and decide to stay. Ends with the
 **Chapter 4: Into the Whisperwood** (Wren and Pip)
 
 - Morning: Tobin hands every player a sword with their name etched on the blade. "Don't lose it. Don't name it something stupid." The weapon rack goes up beside the forge.
-- The feather map leads to the trail marker. Pip lands on a player's shoulder. Wren is suddenly standing behind everyone. The Mayor, delighted: "A guest! Behind me! Wonderful!"
+- Wren's introduction plays at the trail (December 21, 2026: newcomers get a scene and nobody writes ahead). Pip lands on a player's shoulder. Wren is suddenly standing behind everyone. The Mayor, delighted: "A guest! Behind me! Wonderful!"
 - Missions: a tracking lesson, lighting the Whisperwood waystone, and the first trip in to clear the first glade.
 - From this day on the Whisperwood is open. The family can go back in any day, between missions, as much as they like.
 - Night: the Band House is finished and the band walks out of its own front door for the first time. Wren does not come to the fire. She sits on the Band House roof and listens.
@@ -110,8 +110,8 @@ Nine chapters, nine days. People find the fire and decide to stay. Ends with the
 **Chapter 5: Seeds, a goat and opinions** (Hazel and Buttons)
 
 - Morning: Buttons the goat sprints in first and eats the bunting. Hazel, right behind: "BUTTONS. Not the bunting. We talked about this."
-- Hazel pitches a tent at the field edge and puts the family to work: plow, plant Bramble's seed pouch, scarecrow, first harvest.
-- Night: Hazel sets the first vegetable of the valley on the stump table like a trophy. Buttons curls up against Baxter. Baxter allows it.
+- Hazel pitches a tent at the field edge and puts the village to work. Her garden bed is already built, so the player plants Bramble's mystery seeds and waters them, then the scarecrow and the first harvest.
+- Night: The first vegetable of the valley sits on Hazel's display in the village like a trophy. Buttons curls up against Baxter. Baxter allows it.
 - Hint: "Something smells incredible on the east road."
 
 **Chapter 6: Something smells incredible** (Mags)

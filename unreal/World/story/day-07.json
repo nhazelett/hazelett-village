@@ -1,0 +1,239 @@
+{
+  "format": 1,
+  "day": 7,
+  "fade_seconds": 4,
+  "hint": "A pink and gold wagon has stopped at the edge of the mud.",
+  "entrance": "Forever homes",
+  "night": "There's a light in Hazel's window. And from the roof, to nobody in particular, Wren: \"Something big is moving in there.\"",
+  "bed": "cabin_door",
+  "targets": {
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
+    "showroom": {"at_cm": [-5530, -840, 0], "radius_cm": 300},
+    "stone_a": {"at_cm": [-5560, -420, 0], "radius_cm": 210},
+    "stone_b": {"at_cm": [-5540, -560, 0], "radius_cm": 210},
+    "stone_c": {"at_cm": [-5510, -700, 0], "radius_cm": 210},
+    "hazel_door": {"lot": "hazel_home", "radius_cm": 260},
+    "mags_door": {"lot": "mags_home", "radius_cm": 260},
+    "tobin_door": {"lot": "tobin_home", "radius_cm": 260},
+    "wren_door": {"lot": "wren_home", "radius_cm": 260}
+  },
+  "lots": [
+    {"id": "cottage", "stage": "finished"},
+    {"id": "hazel_home", "stage": "staked", "overnight": "finished"},
+    {"id": "mags_home", "stage": "staked", "overnight": "roofed"},
+    {"id": "tobin_home", "stage": "staked"},
+    {"id": "wren_home", "stage": "staked"}
+  ],
+  "missions": [
+    {
+      "id": "dry_feet",
+      "name": "Something to step on",
+      "giver": "Ezgi",
+      "opens": "Paths",
+      "why": "She's come a very long way, and she's wearing the wrong shoes.",
+      "scene": {
+        "view": 90,
+        "at": {"Mayor Hale": [-5650, -790], "Bramble": [-5385, -780]},
+        "lines": [
+          {"speaker": "Mayor Hale", "line": "That is the PINKEST wagon I have ever seen! Hello! Are you lost?"},
+          {"speaker": "Ezgi", "line": "Lost? I've never been lost in my life. I'm Ezgi. I design homes."},
+          {"speaker": "Mayor Hale", "line": "HOMES? We need homes! We've got a hunter sleeping on a ROOF!"},
+          {"speaker": "Ezgi", "line": "ON it? Oh, that's awful. Oh, I love it. Tell me everything."},
+          {"speaker": "Bramble", "line": "How'd you hear about us? We're not on any map."},
+          {
+            "speaker": "Ezgi",
+            "line": "A baker told me. He said there's a whole village starting up around one little campfire, and nobody there has a proper front door."
+          },
+          {
+            "speaker": "Ezgi",
+            "line": "I've spent years doing houses for people who already have three of them. I'd like to do one for somebody who has none."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Then you've come to the right place! I'm Barnaby Hale, I'm the Mayor! Come down, come down!"
+          },
+          {
+            "speaker": "Ezgi",
+            "line": "Into THAT? In THESE? Somebody is going to have to put something down for me to step on."
+          }
+        ]
+      },
+      "brief": [
+        {
+          "speaker": "Ezgi",
+          "line": "There you are! Don't come any closer, you're covered in it."
+        },
+        {
+          "speaker": "Ezgi",
+          "line": "I brought my whole crew, forty rolls of wallpaper and a door knocker. What I did not bring is boots."
+        },
+        {
+          "speaker": "Ezgi",
+          "line": "I'll come down the moment there's something to come down ON. Put some stones down, please. I have them right here."
+        }
+      ],
+      "done": [
+        {
+          "speaker": "Ezgi",
+          "line": "One, two, three, four, five, SIX. I have been on the ground for nine seconds and I already love it here."
+        }
+      ],
+      "steps": [
+        {
+          "id": "meet_ezgi",
+          "type": "talk",
+          "target": "showroom",
+          "scope": "shared",
+          "text": "Meet the visitor in the pink wagon."
+        },
+        {
+          "id": "stones_a",
+          "type": "place",
+          "target": "stone_a",
+          "scope": "shared",
+          "text": "Lay the first two stones by the road.",
+          "teach": ["Flat side up. Tap F. I'll be here. Cheering."],
+          "line": "Ooh, that's sturdy. You have wonderful taste in rocks.",
+          "voice": "Ezgi"
+        },
+        {
+          "id": "stones_b",
+          "type": "place",
+          "target": "stone_b",
+          "scope": "shared",
+          "text": "Lay two more toward the wagon.",
+          "teach": ["Closer together. These are very small steps. It's the shoes."],
+          "line": "Is that a worm? Hello! No. Goodbye.",
+          "voice": "Ezgi"
+        },
+        {
+          "id": "stones_c",
+          "type": "place",
+          "target": "stone_c",
+          "scope": "shared",
+          "text": "Lay the last two by her step.",
+          "teach": ["Last two. I'm not nervous, you're nervous."],
+          "line": "And... down! Did anyone see? Tell me someone saw.",
+          "voice": "Ezgi"
+        }
+      ]
+    },
+    {
+      "id": "hazel_house",
+      "name": "Hazel's forever home",
+      "giver": "Ezgi",
+      "opens": "Homes for the villagers",
+      "why": "Hazel has fed this whole village from a tent. A tent!",
+      "brief": [
+        {"speaker": "Ezgi", "line": "Now. Business. Who here is sleeping somewhere silly?"},
+        {"speaker": "Ezgi", "line": "Hazel. In a tent. With a goat. She says she doesn't mind. She's allowed to be wrong."},
+        {
+          "speaker": "Ezgi",
+          "line": "I brought three that I think she'd love. You know her, so you choose. This is a forever home, so choose with your heart."
+        }
+      ],
+      "done": [
+        {"speaker": "Hazel", "line": "It's got a proper door. I haven't had a proper door in... forever."},
+        {"speaker": "Ezgi", "line": "Look at your face. Don't you LOVE it?! That's the whole job."}
+      ],
+      "steps": [
+        {
+          "id": "pick_hazel",
+          "type": "choose",
+          "target": "hazel_door",
+          "scope": "shared",
+          "text": "Pick a home for Hazel.",
+          "options": [
+            {"id": "greenhouse", "label": "Greenhouse Gable", "picture": "gable"},
+            {"id": "two_porches", "label": "Porch and Potting Shed", "picture": "double"},
+            {"id": "seed_loft", "label": "The Seed Loft", "picture": "loft"}
+          ],
+          "stage": "framed"
+        },
+        {
+          "id": "hazel_gift",
+          "type": "use",
+          "target": "hazel_door",
+          "scope": "shared",
+          "text": "Bring Hazel a housewarming gift.",
+          "teach": ["Nobody walks into a first home with empty hands. Anything from your bag will do."],
+          "line": "For me? You didn't have to do that. ...It's going right by the window.",
+          "voice": "Hazel",
+          "stage": "roofed"
+        }
+      ]
+    },
+    {
+      "id": "front_doors",
+      "name": "Three more front doors",
+      "giver": "Ezgi",
+      "opens": "A new house each morning",
+      "last": true,
+      "why": "One's sleeping in a cart, one's on a forge floor, and one's on a ROOF.",
+      "brief": [
+        {
+          "speaker": "Ezgi",
+          "line": "Three more! Mags sleeps in her cart. Tobin sleeps on the forge floor and says it's 'fine'. Wren is on a roof. Not under it. ON it."
+        },
+        {"speaker": "Ezgi", "line": "I know what each of them would love. You know which one is right."},
+        {
+          "speaker": "Ezgi",
+          "line": "My crew does the hammering, so you just point. One finished house a morning, starting tomorrow."
+        }
+      ],
+      "done": [
+        {"speaker": "Mayor Hale", "line": "My cottage is finished too! Have you seen it, Ezgi? What do you think?"},
+        {"speaker": "Ezgi", "line": "Oh, Barnaby. It has so much character. Here, I brought you a door knocker."}
+      ],
+      "job_card": {
+        "title": "Homes and paths",
+        "lines": [
+          "Paths make you walk a little faster. Lay them where people go.",
+          "Villagers get homes from Ezgi. You pick the look and her crew does the building.",
+          "Love building? Your own place is yours to put up, piece by piece. Hate it? You never have to."
+        ],
+        "closing": "A house is a thing you buy. A home is who has the spare key."
+      },
+      "steps": [
+        {
+          "id": "pick_mags",
+          "type": "choose",
+          "target": "mags_door",
+          "scope": "shared",
+          "text": "Pick a home for Mags.",
+          "options": [
+            {"id": "big_kitchen", "label": "The Big Kitchen", "picture": "gable"},
+            {"id": "two_ovens", "label": "Two Ovens", "picture": "double"},
+            {"id": "window_seat", "label": "Window Seat", "picture": "loft"}
+          ],
+          "stage": "framed"
+        },
+        {
+          "id": "pick_tobin",
+          "type": "choose",
+          "target": "tobin_door",
+          "scope": "shared",
+          "text": "Pick a home for Tobin.",
+          "options": [
+            {"id": "low_stone", "label": "Low and Solid", "picture": "gable"},
+            {"id": "anvil_house", "label": "The Second Chimney", "picture": "double"},
+            {"id": "cat_loft", "label": "The Cat's Loft", "picture": "loft"}
+          ],
+          "stage": "framed"
+        },
+        {
+          "id": "pick_wren",
+          "type": "choose",
+          "target": "wren_door",
+          "scope": "shared",
+          "text": "Pick a home for Wren.",
+          "options": [
+            {"id": "quiet_corner", "label": "The Quiet Corner", "picture": "gable"},
+            {"id": "two_doors", "label": "Two Ways Out", "picture": "double"},
+            {"id": "owl_perch", "label": "Pip's Perch", "picture": "loft"}
+          ]
+        }
+      ]
+    }
+  ]
+}

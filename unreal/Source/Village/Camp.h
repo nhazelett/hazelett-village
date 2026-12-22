@@ -93,6 +93,7 @@ public:
     void UpdateSparks(double Now);
     void GroundWake(FVector At,FVector Push,double Now,bool Slam);
     void ShowThorns(float Dt);
+    UFUNCTION(NetMulticast,Reliable) void Spell(uint8 School,int32 Slot,FVector From,FVector To);
     FVector ThornLabel(int32 Index) const;
     UFUNCTION(NetMulticast,Reliable) void Clash(FVector Point,uint8 Kind,int32 Slot,int32 Damage);
 };
@@ -245,7 +246,15 @@ public:
     UFUNCTION(Server,Reliable) void ServerStory(const FString& Step,int32 Choice,bool Press);
     UFUNCTION(Server,Reliable) void ServerLesson(const FString& Step,int32 Cursor,bool End,bool Skip);
     bool LessonInput(bool Skip=false,int32 Pick=0);
+    UFUNCTION(Server,Reliable) void ServerScene(const FString& Step,int32 Cursor,bool Skip);
+    bool SceneCamera(ACampState& State,const FLessonView& Page,FMinimalViewInfo& View);
+    void HideForShot();
+    TArray<FString> SceneCast;
+    FString SceneLine;
+    double SceneAt=0;
     int32 CardIndex=0, DesignIndex=0;
+    // A lasting choice waits here for its second yes.
+    int32 SureOf=0;
     FStoryTask Chat;
     FLessonView LessonWindow(const FFamilyStory& S) const;
     UFUNCTION(Client,Reliable) void ClientTeacher(const FString& Speaker,const FString& Words);
@@ -280,6 +289,10 @@ public:
     double RenderedTime=0,RenderedStart=-10;
 #endif
     void Fell(ACampMode& Host,double Now);
+    void FreshBlade();
+    void CastPress();
+    UFUNCTION(Server,Reliable) void ServerCast(float Yaw);
+    double CastAt=-10;
     void Recover(ACampMode& Host,ACamper* Helper);
     bool Spend(double Now,float Cost);
     ACamper* FindFriend(int32 Seat=0) const;
@@ -324,6 +337,8 @@ private:
     void ToggleBow();
     void DrawTrial();
     void NameSword();
+    void EndNaming(const FString& Name,bool Keep);
+    bool bAskedName=false;
     void SendHunt(uint8 Action,const FString& Name={});
     UFUNCTION(Server,Reliable) void ServerHunt(uint8 Action,FRotator Aim,const FString& Name);
     TSharedPtr<class SEditableTextBox> SwordField;
@@ -466,10 +481,14 @@ public:
     void MentionUnlock(ACamper& Player);
     void StoryTick(ACampState& State,float Dt);
     void PostHit(ACamper& Player,double Now);
+    bool StumpAwake() const;
+    void StumpFelled(ACamper& Player);
+    void CastSpell(ACamper& Player,float Yaw);
     void CookInput(ACamper& Player,uint8 Action,int32 Option,const FString& Food);
     void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
+    void SceneInput(ACamper& Player,const FString& Step,int32 Cursor,bool Skip);
     void LessonInput(ACamper& Player,const FString& Step,int32 Cursor,bool End,bool Skip);
     void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
     void RecordAction(ACamper* Pawn,const FString& Verb);
@@ -488,6 +507,10 @@ private:
     void KitchenTick(float Dt);
     void SharePot();
     void EatDish(ACamper& Player,const FRecipeEntry& Dish);
+    void LaterGift(ACamper& Player,const FStoryTask& Step,int32 Pick);
+    void Sharpen(ACamper& Player);
+    FString FairResult(ACamper& Player,const FString& Entry) const;
+    TMap<int32,double> SpellNext;
     void CookEvent(const TCHAR* Verb,int32 Seat,const FString& Food,const FVector& Where,
         const FString& Detail={},int32 Amount=0);
     void FarmTick(ACampState& State);

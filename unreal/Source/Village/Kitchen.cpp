@@ -23,7 +23,7 @@ bool FKitchenRules::Load()
         Refill<=0 || Refill>1 || MysteryRefill<=0 || MysteryRefill>Refill ||
         SaleSeconds<5 || SaleSeconds>600 || ShelfSize<8 || ShelfSize>16 || Regrow<1 || Regrow>600 ||
         RollSeconds<1 || RollSeconds>60 || Basket.IsEmpty() || Berries.Num()!=3 || Recipes.IsEmpty() ||
-        Recipes.Num()>64 || !Draft || Apologies.IsEmpty() || Buyers.IsEmpty() || Comment.IsEmpty() ||
+        Recipes.Num()>64 || Apologies.IsEmpty() || Buyers.IsEmpty() || Comment.IsEmpty() ||
         Mystery.IsEmpty() || !FVillagePlan::Get().Inside(CartPark.At()) ||
         SupperTable.At().Size2D()>FVillagePlan::Get().KeepClear) return false;
     TSet<FString> Ids={Cooking::First(),Cooking::Unknown()},Fruit,Titles={Mystery};

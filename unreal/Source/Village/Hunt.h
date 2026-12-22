@@ -4,16 +4,13 @@
 #include "Dom/JsonObject.h"
 #include "Hunt.generated.h"
 
-namespace HuntAction { enum : uint8 { Equip=1, Fire, Enter, Rename }; }
+namespace HuntAction { enum : uint8 { Equip=1, Fire, Enter, Rename, Lock }; }
 
 struct FTrialRules
 {
     FString Id, Name, Host;
     double Seconds=0;
-    int32 Rounds=0, Hit=0, Defence=0, TimeBonus=0;
-    int32 Bronze=0, Silver=0, Gold=0;
-    int32 Medal(int32 Points) const { return int32(Points>=Bronze)+int32(Points>=Silver)+int32(Points>=Gold); }
-    static const TCHAR* Ribbon(int32 Medal);
+    int32 Rounds=0, Hit=0, TimeBonus=0;
 };
 
 struct FWildKind
@@ -30,7 +27,9 @@ struct FHuntRules
     static const FHuntRules& Get();
     bool Valid=false;
     FString Welcome;
-    FTrialRules Trial[2];
+    FTrialRules Trial;
+    // Something to pick from when a new sword needs a name.
+    TArray<FString> SwordNames;
     TArray<FWildKind> Kinds;
     TArray<FVector> Marks, Prints, WalkHome;
     double Procession=0;
@@ -75,7 +74,6 @@ struct FTrialBest
 {
     GENERATED_BODY()
     UPROPERTY() int32 Score=0;
-    UPROPERTY() int32 Medal=0;
 };
 
 USTRUCT()
@@ -88,11 +86,12 @@ struct FArcher
     UPROPERTY() int32 Hits=0;
     UPROPERTY() bool Block=false;
     UPROPERTY() bool Roll=false;
+    // The practice post used to keep score. Old villages still carry it.
     UPROPERTY() FTrialBest Post;
     UPROPERTY() FTrialBest Mark;
     UPROPERTY() FPantry Bag;
     // A round is live only while present. Personal bests survive all trips.
-    UPROPERTY(Transient) int32 Contest=0;
+    UPROPERTY(Transient) bool Contest=false;
     UPROPERTY(Transient) int32 Points=0;
     UPROPERTY(Transient) int32 Rounds=0;
     UPROPERTY(Transient) int32 LastTarget=-1;
@@ -105,6 +104,8 @@ struct FArcher
     UPROPERTY(Transient) double Watch=0;
     UPROPERTY(Transient) double NextInput=-1;
     UPROPERTY(Transient) FString Subject;
+    // The one animal this player has locked on to.
+    UPROPERTY(Transient) FString Prey;
     int32 Target(double Now,FVector& At,float& Lift) const;
 };
 
@@ -154,6 +155,8 @@ struct FHunt
     bool Read(const TSharedPtr<FJsonObject>& Row);
     void Resume(double Clock);
     bool Visible(const FWildlife& Animal,const struct FFamilyStory& Story) const;
+    const FWildlife* Ahead(const FVector& From,float Yaw,bool Wood,const struct FFamilyStory& Story,const FString& Skip={}) const;
+    static constexpr double LockOn=1700, LetGo=2200;
     static bool CleanName(const FString& Name);
 };
 

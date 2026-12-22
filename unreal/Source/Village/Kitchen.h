@@ -51,7 +51,6 @@ struct FKitchenRules
     UPROPERTY() TArray<FString> Buyers;
     UPROPERTY() TArray<FString> Basket;
     UPROPERTY() TArray<FString> Apologies;
-    UPROPERTY() bool Draft=false;
     UPROPERTY() FString Mystery;
     UPROPERTY() FString Comment;
     UPROPERTY() TArray<FBerryPatch> Berries;

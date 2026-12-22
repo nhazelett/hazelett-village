@@ -213,7 +213,8 @@ void FHuntScene::Show(ACampState& State)
     const bool Night=S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep ||
         (S.Day==4 && S.Phase==FFamilyStory::Dusk);
     const bool Met=S.Find(TEXT("feather_map")) || S.Day>4;
-    const auto Stop=S.Day==4?S.Teacher(TEXT("Wren")):R.Wren(),Pole=R.Post();
+    const bool Seated=S.Day>=8 && Night;
+    const auto Stop=S.Day==4 || Seated?S.Teacher(TEXT("Wren")):R.Wren(),Pole=R.Post();
     auto Hall=FVillagePlan::Get().Lots.FindChecked(TEXT("band_house"));
     Hall.Facing+=FVillagePlan::Get().Porch*S.Town.Porch;
     const auto& Forge=FVillagePlan::Get().Lots.FindChecked(TEXT("forge"));
@@ -254,7 +255,10 @@ void FHuntScene::Show(ACampState& State)
     const auto* Guest=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
     const auto* Task=Guest?S.Focus(Guest->Slot):nullptr;
     const bool CatchingUp=Task && Task->Key==TEXT("take_bow");
-    const bool Roof=Night && !CatchingUp;
+    // She finishes what she is saying at the lamp before she climbs up to her perch.
+    const auto* Word=Guest?S.Window(Guest->Slot).Speech:nullptr;
+    const bool Speaking=Word && Word->Speaker==TEXT("Wren");
+    const bool Roof=Night && !CatchingUp && !Seated && !Speaking;
     const FVector Perch=Hall.Local(Hall.Depth*.5+34,0,359);
     if (Night && !Wood)
     {
@@ -280,7 +284,7 @@ void FHuntScene::Show(ACampState& State)
             const double Age=T-H.Arrival;
             const double U=1.;
             const FVector Here=Roof?Perch:Stop+FVector(0,105*(1.-U),0);
-            Wren.Locate(Here,Roof?Hall.Facing:-78.);
+            Wren.Locate(Here,Roof?Hall.Facing:Seated?18.f:-78.f);
             if (Roof && Rest.Length()>0) Rest.Apply(*Wren.Body,FMath::Fmod(T,Rest.Length()));
             else Wren.Take.Apply(*Wren.Body,U<1?FMath::Fmod(FMath::Max(0.,Age),1.):1.01+.07*FMath::Sin(T*2));
         }
@@ -289,14 +293,6 @@ void FHuntScene::Show(ACampState& State)
     double Yaw=Roof?Hall.Facing:-62.,Flight=0.;
     if (!Wood)
     {
-        if (!Met && S.Done(TEXT("spin_post")))
-        {
-            View.At(TEXT("map"),TEXT(""),Stop+FVector(0,0,63),FRotator(0,0,15),{.44,.37,.036},TEXT("ffe4a6"),TEXT("Cube"));
-            View.At(TEXT("marker"),TEXT(""),Stop+FVector(0,0,32),FRotator::ZeroRotator,{.16,.16,.64},TEXT("895e3a"),TEXT("Cylinder"));
-            for (int I=0;I<3;++I)
-                View.At(FString::Printf(TEXT("plume%d"),I),TEXT(""),Stop+FVector(6.*I,5,97),
-                    FRotator(-28+23*I,0,0),{.054,.086,.69},I==1?TEXT("4fc7c6"):TEXT("eeefcc"));
-        }
         if (Met && !Roof)
             View.At(TEXT("OwlPost"),TEXT(""),Stop+FVector(-67,26,66),FRotator::ZeroRotator,{.17,.17,1.32},TEXT("855131"),TEXT("Cylinder"));
         if (Met && !S.Done(TEXT("watch_hare")))
@@ -328,7 +324,7 @@ void FHuntScene::Show(ACampState& State)
             Flight=FMath::Sin(PI*U);
             Yaw=It->GetActorRotation().Yaw-9.;
         }
-        if (!Wood && A.Contest==2 && It->IsLocallyControlled())
+        if (!Wood && A.Contest && It->IsLocallyControlled())
         {
             FVector Centre;
             float Lift=0;

@@ -94,7 +94,6 @@ void FForgeScene::Show(ACampState& State)
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+112,77,50),{.1,.1,1},Oak,R);
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+112,77,111),{.46,.37,.32},TEXT("276166"),R);
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+135,77,116),{.052,.29,.058},TEXT("e8b557"),R);
-        Feather=Mobile(Shape(State,TEXT("Sphere"),Mail.Door,{.07,.022,.4},TEXT("fff2db")));
     }
     const auto StoneAt=Story.Soot();
     Stone->SetWorldLocation(StoneAt+FVector(0,0,20));
@@ -171,16 +170,10 @@ void FForgeScene::Show(ACampState& State)
         Play(State,TEXT("ShieldStars"),Anvil,Night?.31f:.63f,.81f);
         LastRing=T;
     }
-    Feather->SetVisibility(Story.Day==3 && Night);
-    if (Story.Day==3 && Night)
-    {
-        const auto U=FMath::Clamp(1.-(T-Forge.Ring-Story.Page()->Fade)/4.,0.,1.);
-        Feather->SetWorldLocationAndRotation(Mail.Local(Mail.Depth*.5+112,77+U*33*FMath::Sin(4*T),137+277*U),
-            FRotator(0,Mail.Facing,43+U*FMath::Cos(7*T)*34));
-    }
     if (!Tobin.Body) return;
-    if (Bass) Bass->SetVisibility(Night);
-    if (Night && Bass)
+    const bool Band=Night || Story.Music();
+    if (Bass) Bass->SetVisibility(Band);
+    if (Band && Bass)
     {
         const auto Song=State.MusicTime();
         Tobin.Locate(Rules.Stage,Rules.Facing);

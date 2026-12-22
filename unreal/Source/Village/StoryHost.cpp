@@ -1,4 +1,6 @@
 #include "Camp.h"
+#include "CampProfiles.h"
+#include "LaterDays.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -7,6 +9,11 @@
 namespace
 {
 int32 Bit(int32 Seat) { return CampRules::Roster::Bit(Seat); }
+// The isolated visit preview keeps its shorter set of lessons.
+bool VisitPreviewDone(const FFamilyStory& Story)
+{
+    return CampProfiles::VisitTest() && Story.Day>=CampProfiles::LastLesson();
+}
 bool CanWork(const ACamper& Player)
 {
     return !Player.InOpening() && !Player.Crossing() && !Player.Blade.Down() &&
@@ -16,7 +23,7 @@ bool CanWork(const ACamper& Player)
 
 void ACampMode::StartStory()
 {
-    if (Story.Finished && Story.Page() && !Story.Page()->Practice)
+    if (Story.Finished && Story.Page() && !Story.Page()->Practice && !VisitPreviewDone(Story))
     {
         const auto* Next=FStoryBook::Get().Days.Find(Story.Day+1);
         if (Next && !Next->Practice)
@@ -153,6 +160,7 @@ void ACampMode::ChangePhase(uint8 Phase)
 {
     Story.Phase=Phase;
     StoryTime=0;
+    if (Phase==FFamilyStory::Night && Story.Day==9) TownEvent(TEXT("bell_rung"),0,FVillagePlan::Get().Centre);
     if (Phase==FFamilyStory::Night && Story.Day==6) Story.Kitchen.Evening=Story.Hunt.Now;
     if (Phase==FFamilyStory::Night && Story.Day==5) Story.Farm.Goodnight=Story.Hunt.Now;
     if (Phase==FFamilyStory::Dusk && Story.Day==4) Story.Hunt.OutTheDoor=Story.Hunt.Now;
@@ -175,6 +183,11 @@ void ACampMode::StoryBegin(const FStoryTask& Step)
     {
         if (Step.Brief.Num()) Mark.Briefing.Init(0,8);
         else StoryEvent(TEXT("mission_started"),0,Step.Mission,&Step);
+        if (Step.Scene.Exists())
+        {
+            Mark.Scene=1;
+            StoryEvent(TEXT("scene_started"),1,Step.Mission,&Step);
+        }
     }
 }
 
@@ -193,6 +206,11 @@ void ACampMode::StoryAdvance(int32 Seat)
     {
         Progress.Ending.Init(0,8);
         Progress.Ending[0]=1;
+        if (Step.Finale.Exists())
+        {
+            Progress.Scene=1;
+            StoryEvent(TEXT("scene_started"),1,Step.Mission,&Step);
+        }
     }
     Story.Hands=0;
     StudyTime.Reset();
@@ -239,6 +257,11 @@ void ACampMode::StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int3
     const bool Hold=Step.Kind==TEXT("together");
     if (!Hold || Done)
         StoryEvent(Done?TEXT("step_done"):TEXT("story_action"),Player.Slot,Mark->Key,&Step,Delta,Pick);
+    if (Done && Step.Day>=7)
+    {
+        LaterGift(Player,Step,Pick);
+        if (!Step.Line.IsEmpty()) Player.ClientNote(Step.Voice+TEXT("    ")+Step.Line);
+    }
     if (Done && !Mark->Closed) StoryAdvance(Player.Slot);
     StorySync((!Hold || Done)?TEXT("story"):TEXT(""));
 }
@@ -253,7 +276,7 @@ void ACampMode::StoryCredit(ACamper& Player,const FString& Kind,const FString& I
     {
         if (auto* State=GetGameState<ACampState>()) Story.Town.Flourish=State->StageTime();
         if (Step && Step->Kind==Kind && Player.Skills.Level(TEXT("building"))>=2)
-            Player.ClientNote(Step->Giver+TEXT("    ")+Step->Line);
+            Player.ClientNote(Step->Voice+TEXT("    ")+Step->Line);
         StorySync({});
     }
     if (Step && Story.Working(Mark,Player.Slot) && Step->Kind==Kind && (Step->Material.IsEmpty()?Step->Target:Step->Material)==Item)
@@ -271,6 +294,14 @@ void ACamper::StoryInput(int32 Choice,bool Press)
     if (Press && !Choice && GardenPress(true)) return;
     const auto* Forge=FStoryBook::Get().Task(TEXT("tool_heads"));
     const auto& S=State->Story;
+    // The grindstone stays open once Tobin has shown it, unless a lesson is
+    // already waiting on this spot.
+    if (Press && !Choice && !bInWood && S.Done(TEXT("sharpen")) && LaterDays::AtStone(GetActorLocation()) &&
+        (!Mark || !FStoryBook::Get().Task(Mark->Key)->Place.Near(GetActorLocation())))
+    {
+        ServerStory(TEXT("sharpen"),0,true);
+        return;
+    }
     // New arrivals can still use the forge after the family has moved on.
     if (Press && Forge && S.HasForge() && S.Done(*Forge->Key) && Forge->Place.Near(GetActorLocation()) &&
         (!Mark || !FStoryBook::Get().Task(Mark->Key)->Place.Near(GetActorLocation())) &&
@@ -319,17 +350,24 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     const auto* Page=Story.Page();
     if (!Page || !CanWork(Player) || !(Story.Present & Bit(Seat))) return;
     const auto* Mark=Story.Focus(Seat);
-    bool End=false;
-    if (Story.Reading(Seat,End) || (Mark && !Story.Working(Mark,Seat))) return;
+    if (Story.Busy(Seat) || (Mark && !Story.Working(Mark,Seat))) return;
     if (Key==TEXT("tool_heads"))
     {
         if (!Player.bInWood && Story.HasForge() && ((Mark && Mark->Key==Key) || Story.Done(TEXT("tool_heads"))))
             SmithInput(Player,Choice);
         return;
     }
+    if (Key==TEXT("sharpen") && Story.Done(TEXT("sharpen")))
+    {
+        if (!LaterDays::AtStone(Player.GetActorLocation()) || Clock()<StoryNext.FindRef(Seat)) return;
+        StoryNext.Add(Seat,Clock()+1.);
+        Sharpen(Player);
+        StorySync(TEXT("sharpen"));
+        return;
+    }
     if (!Mark && Story.Phase==FFamilyStory::Night && Key==TEXT("bed") && Choice==0)
     {
-        if (!Page->Bed.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Come closer to the blanket.")); return; }
+        if (!Page->Bed.Near(Player.GetActorLocation())) { Player.ClientNote(TEXT("Come closer to the cabin.")); return; }
         Story.Beds^=Bit(Seat);
         StoryEvent(TEXT("story_rest"),Seat,(Story.Beds&Bit(Seat))?TEXT("bed"):TEXT("awake"));
         if ((Story.Beds & Story.Present)==Story.Present) ChangePhase(FFamilyStory::Sleep);
@@ -352,11 +390,12 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     if (Kind==TEXT("go") || Kind==TEXT("gather") || Kind==TEXT("study") ||
         (Kind==TEXT("defeat") && !Page->Practice)) return;
     // Mission credit for these actions requires a checked inventory or a real harvest.
-    if (Step->Day==5 || (Step->Day==6 && (Step->Each || Key==TEXT("new_dishes")))) return;
-    if (Key==TEXT("spin_post") || Key==TEXT("leave_glade")) return;
+    if ((Step->Day==5 && Key!=TEXT("cut_straw")) || (Step->Day==6 && (Step->Each || Key==TEXT("new_dishes")))) return;
+    if (Key==TEXT("spin_post") || Key==TEXT("leave_glade") || Key==TEXT("cast_first")) return;
     if (Step->Illustrated())
     {
-        if (!Player.IsLocallyControlled() || !Step->Options.IsValidIndex(Choice-1)) return;
+        if (!Player.IsLocallyControlled() || !Step->Options.IsValidIndex(Choice-1) ||
+            (Step->Day>=7 && !Step->Place.Near(Player.GetActorLocation()))) return;
         StoryAdd(Player,*Step,1,Choice);
         return;
     }
@@ -389,7 +428,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
         State->Field=Store.Layout;
         State->Refresh();
     }
-    if (!Step->Line.IsEmpty()) Player.ClientNote(Step->Giver+TEXT("    ")+Step->Line);
+    if (!Step->Line.IsEmpty() && Step->Day<7) Player.ClientNote(Step->Voice+TEXT("    ")+Step->Line);
     StoryAdd(Player,*Step,Units,Choice);
 }
 
@@ -400,16 +439,11 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
     if (!Page) return;
     using S=FFamilyStory;
     StoryTime+=Dt;
-    bool Closing=false;
-    if (Story.Campaign() && !Story.Reading(1,Closing)) VillageTick(Dt);
+    if (Story.Campaign() && !Story.Busy(1)) VillageTick(Dt);
     if (Story.Campaign() && Story.Day>=4) HuntTick(State,Dt);
     if (Story.Campaign() && Story.Day>=5) FarmTick(State);
     if (Story.HasFarm() && Story.Day>=6) KitchenTick(Dt);
-    if (Story.Campaign() && Story.Phase==S::Dusk)
-    {
-        bool End=false;
-        if (Story.Reading(1,End)) { StoryTime=0; return; }
-    }
+    if (Story.Campaign() && Story.Phase==S::Dusk && Story.Busy(1)) { StoryTime=0; return; }
     if (Story.Phase==S::Morning && !Story.Finished && StoryTime>=Page->Fade)
     {
         ChangePhase(S::Daytime);
@@ -429,7 +463,7 @@ void ACampMode::StoryTick(ACampState& State,float Dt)
         if (Story.HasFarm()) FarmMorning();
         Story.Beds=0;
         const auto* Next=FStoryBook::Get().Days.Find(Story.Day+1);
-        if (Next && Next->Practice==Page->Practice) ++Story.Day;
+        if (Next && Next->Practice==Page->Practice && !VisitPreviewDone(Story)) ++Story.Day;
         else Story.Finished=true;
         ChangePhase(S::Morning);
         if (Story.ReadyForCompany()) StoryEvent(TEXT("tutorial_completed"),1,TEXT("village"));

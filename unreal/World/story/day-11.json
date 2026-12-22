@@ -1,0 +1,210 @@
+{
+  "format": 1,
+  "day": 11,
+  "fade_seconds": 4,
+  "hint": "There's a tortoise at the edge of the village. It has a chimney.",
+  "entrance": "The tortoise at the edge of town",
+  "night": "It shows on you now, whatever it is. Sparks, or paw prints, or petals, or a breeze with nobody in it. Bramble moves over to make room. He isn't surprised.",
+  "bed": "cabin_door",
+  "targets": {
+    "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
+    "tower": {"at_cm": [-5990, -1080, 0], "radius_cm": 300},
+    "bench": {"at_cm": [-5990, -1080, 0], "radius_cm": 300},
+    "odd_place": {"area": "whisperwood", "at_cm": [1450, 830, 0], "radius_cm": 420},
+    "band": {"at_cm": [-8480, 193, 0], "radius_cm": 439}
+  },
+  "lots": [],
+  "missions": [
+    {
+      "id": "cold_stove",
+      "name": "A cold stove",
+      "giver": "Ambrose",
+      "opens": "The tortoise tower",
+      "why": "A house walked in overnight, and everyone else is too nervous to knock.",
+      "scene": {
+        "view": 90,
+        "at": {"Mayor Hale": [-6100, -800], "Wren": [-5830, -870], "Bramble": [-6190, -680]},
+        "lines": [
+          {
+            "speaker": "Mayor Hale",
+            "line": "There's a house on that tortoise. That was NOT there last night. Nobody panic. I'm not panicking."
+          },
+          {
+            "speaker": "Wren",
+            "line": "I followed its tracks this morning. It walked right through the middle of the Whisperwood, and nothing in there went near it."
+          },
+          {"speaker": "Bramble", "line": "I saw a light moving around in that window. There was nobody holding it."},
+          {"speaker": "Mayor Hale", "line": "H-hello? We're friendly! Are YOU friendly?"},
+          {
+            "speaker": "Ambrose",
+            "line": "Oh! People! Yes, hello! Very friendly. I'm Ambrose Thistlewick. I'm a scholar. I study things that shouldn't happen, and then do."
+          },
+          {"speaker": "Mayor Hale", "line": "Do you mean MAGIC? Real magic? I thought that was only in stories."},
+          {
+            "speaker": "Ambrose",
+            "line": "I never say that word out loud. It gets shy. But yes, I've been looking for it for forty years, and I've seen it twice."
+          },
+          {
+            "speaker": "Ambrose",
+            "line": "Then three nights ago my kettle started humming, all by itself, and it wouldn't stop until I turned toward your lights."
+          },
+          {"speaker": "Wren", "line": "Is it dangerous? We've only just got everybody settled in."},
+          {
+            "speaker": "Ambrose",
+            "line": "Only to eyebrows. I won't touch a thing without asking, I promise. I'd just like to meet whoever lit those lamps."
+          },
+          {
+            "speaker": "Bramble",
+            "line": "That'd be our friend here. Go on and talk to him. We'll be right behind you. A little way behind you."
+          }
+        ]
+      },
+      "brief": [
+        {
+          "speaker": "Ambrose",
+          "line": "So it was you who lit the lamps! I walked toward them all night. Well, he did. I mostly held on."
+        },
+        {"speaker": "Ambrose", "line": "Come up, come up. Mind the step, it's his foot."},
+        {
+          "speaker": "Ambrose",
+          "line": "I'd offer you tea, but the stove's gone out. And I seem to have put the tortoise down somewhere. Have you seen a tortoise?"
+        }
+      ],
+      "done": [
+        {"speaker": "Ambrose", "line": "You're standing on him? So I am. So we are. How marvellous."},
+        {
+          "speaker": "Ambrose",
+          "line": "No, no, don't go. You've got a... hm. Never mind what you've got. Could you try something for me?"
+        }
+      ],
+      "steps": [
+        {
+          "id": "meet_ambrose",
+          "type": "talk",
+          "target": "tower",
+          "scope": "shared",
+          "text": "Meet the scholar at the edge of the village."
+        },
+        {
+          "id": "stove_look",
+          "type": "use",
+          "target": "tower",
+          "scope": "shared",
+          "text": "Have a look at his cold stove.",
+          "teach": ["Give it a knock. It's usually sulking."],
+          "line": "Stone cold. Odd. It went warm when you walked past just now. Did you notice? No? Just me, then.",
+          "voice": "Ambrose"
+        }
+      ]
+    },
+    {
+      "id": "only_one",
+      "name": "Only one, mind",
+      "giver": "Ambrose",
+      "opens": "A gift of your own",
+      "why": "He's spent forty years looking for something, and he keeps looking at you.",
+      "brief": [
+        {"speaker": "Ambrose", "line": "Four things on the bench. Perfectly ordinary. I found them in a drawer."},
+        {
+          "speaker": "Ambrose",
+          "line": "Pick whichever feels right. Not whichever looks useful! That's how I got it wrong for thirty of the forty years."
+        },
+        {"speaker": "Ambrose", "line": "Only one, mind."}
+      ],
+      "done": [
+        {"speaker": "Ambrose", "line": "...I KNEW it."},
+        {
+          "speaker": "Ambrose",
+          "line": "It isn't the object, you see. It never was. It's this place. All those lamps. All those people. It woke something up."
+        },
+        {"speaker": "Ambrose", "line": "And it picked you. Or you picked it. I'll need another forty years for that one."}
+      ],
+      "steps": [
+        {
+          "id": "pick_object",
+          "type": "choose",
+          "target": "bench",
+          "scope": "shared",
+          "text": "Pick up whichever one feels right.",
+          "options": [
+            {
+              "id": "matchstick",
+              "label": "A matchstick",
+              "picture": "d9552b",
+              "detail": "Your fingers feel warm. Something crackles."
+            },
+            {
+              "id": "whistle",
+              "label": "A bone whistle",
+              "picture": "86b9cf",
+              "detail": "Far away, something howls. It sounds friendly."
+            },
+            {
+              "id": "seed",
+              "label": "A wrinkled seed",
+              "picture": "5f9a4c",
+              "detail": "You can hear leaves. There are no trees in here."
+            },
+            {
+              "id": "candle",
+              "label": "A candle",
+              "picture": "8f69b8",
+              "detail": "A little breeze, and the feeling somebody is laughing."
+            }
+          ],
+          "confirm": "Only one, mind. And it's for good."
+        }
+      ]
+    },
+    {
+      "id": "on_purpose",
+      "name": "Now on purpose",
+      "giver": "Ambrose",
+      "opens": "Your first spell and the rest of the valley",
+      "last": true,
+      "why": "Once is an accident. Twice is a gift.",
+      "brief": [
+        {"speaker": "Ambrose", "line": "Now do it again. On purpose this time. That's the difficult bit."},
+        {
+          "speaker": "Ambrose",
+          "line": "There's an odd place in that wood, past the second clearing. Something there never did make sense. I think it was waiting for you."
+        },
+        {
+          "speaker": "Ambrose",
+          "line": "Press X, and think about how it felt when you picked it up. Don't think too hard. I once lost an eyebrow."
+        }
+      ],
+      "done": [
+        {"speaker": "Ambrose", "line": "You did it! I felt it from here! He felt it! He put his head OUT!"},
+        {"speaker": "Ambrose", "line": "I can teach you more. When you like. There's no hurry. I've only just stopped hurrying."}
+      ],
+      "job_card": {
+        "title": "Your gift",
+        "lines": [
+          "Press X to use it. Give it a moment between tries.",
+          "It works in a fight and in the wood, and it grows the more you use it.",
+          "You'll carry it for good. People will notice."
+        ],
+        "closing": "Forty years I looked for it. You were busy hanging lanterns."
+      },
+      "steps": [
+        {
+          "id": "cast_first",
+          "type": "do",
+          "target": "odd_place",
+          "scope": "shared",
+          "text": "Press X at the odd place past the second clearing.",
+          "teach": ["Stand close and face it. Then press X."]
+        },
+        {
+          "id": "back_to_fire",
+          "type": "go",
+          "target": "band",
+          "scope": "shared",
+          "text": "Come home. Everyone wants to see.",
+          "teach": ["Off you go. I'll be along. I'll probably be late."]
+        }
+      ]
+    }
+  ]
+}

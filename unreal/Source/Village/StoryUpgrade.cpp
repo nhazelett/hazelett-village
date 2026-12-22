@@ -5,6 +5,32 @@
 // and score shapes before changing anything, including a load still in hand.
 void FStoryBook::UseOldPages(int32 Format)
 {
+    // Players used to build their first garden bed before planting it.
+    if (auto* Page=Days.Find(5))
+    {
+        FStoryTask Bed;
+        Bed.Key=Bed.First=TEXT("set_bed");
+        Bed.Day=5;
+        Bed.FirstStep=Bed.LastStep=Bed.Each=true;
+        Bed.Brief.SetNum(3);
+        Bed.DoneLines.SetNum(1);
+        Page->Steps.Insert(MoveTemp(Bed),0);
+    }
+    if (Format>=4) return;
+    // Every earlier campaign went straight to the lamps and the scarecrow.
+    for (const auto* Key:{TEXT("road_stone"),TEXT("cut_straw")})
+    {
+        const auto* Added=Task(Key);
+        if (!Added) continue;
+        auto& Rows=Days[Added->Day].Steps;
+        const int32 N=Rows.IndexOfByPredicate([&](const auto& Row){ return Row.Key==Key; });
+        Rows.RemoveAt(N);
+        if (!Rows.IsValidIndex(N)) continue;
+        Rows[N].FirstStep=true;
+        const FString First=Rows[N].Key;
+        for (auto& Row:Rows) if (Row.First==Key) Row.First=First;
+    }
+    if (Format>=3) return;
     // Both previous campaigns had two extra steps at the start of day two.
     // Only the private validation copy of the book knows their score shapes.
     if (auto* Page=Days.Find(2))
@@ -59,6 +85,32 @@ void FStoryBook::UseOldPages(int32 Format)
     }
 }
 
+// Hazel builds that first bed now. One already on the field stays there, and
+// anyone still looking for a spot goes straight to the seeds.
+bool FFamilyStory::RetireBedLesson(bool Talks)
+{
+    const int32 N=Steps.IndexOfByPredicate([](const auto& Mark){ return Mark.Key==TEXT("set_bed"); });
+    if (N==INDEX_NONE) return true;
+    const auto* Task=FStoryBook::Get().Task(TEXT("sow_pouch"));
+    if (!Task) return false;
+    if (Steps.IsValidIndex(N+1))
+    {
+        // They have met Hazel. Don't introduce her twice.
+        Steps[N+1].Scene=0;
+        Steps.RemoveAt(N);
+        return true;
+    }
+    FStoryMark Mark;
+    Mark.Key=Task->Key;
+    Mark.Roster=Steps[N].Roster;
+    Mark.Need=Task->Required(1);
+    Mark.Counts.Init(0,8);
+    Mark.Briefing.Init(0,8);
+    Mark.Scene=Talks && Steps[N].Scene;
+    Steps[N]=MoveTemp(Mark);
+    return true;
+}
+
 bool FFamilyStory::RetireLandClaim(int32 Format)
 {
     // Check genuine old receipts before removing them. Existing mailboxes
@@ -85,8 +137,19 @@ bool FFamilyStory::RetireLandClaim(int32 Format)
         Mark.Counts.Init(0,First.Each?8:1);
         if (First.Options.Num()) Mark.Picks.Init(0,Mark.Counts.Num());
         Mark.Briefing.Init(0,8);
+        Mark.Scene=int32(First.Scene.Exists());
     }
     return true;
+}
+
+// The conversations have new lines. Anything already heard counts as heard,
+// and a talk that was cut off in the middle starts again from the top.
+void FStoryMark::Rewritten(const FStoryTask& Step)
+{
+    const bool Moved=Closed || Counts.ContainsByPredicate([](int32 Count){ return Count!=0; });
+    for (int32& Seen:Briefing) if (Seen) Seen=Moved?Step.Brief.Num()+1:0;
+    for (int32& Seen:Ending) if (Seen>1) Seen=Step.DoneLines.Num()+1+int32(Step.Card.Exists());
+    if (Step.FirstStep && !Closed && !Moved && Step.Scene.Exists()) Scene=1;
 }
 
 namespace
@@ -179,5 +242,36 @@ bool FFamilyStory::UpgradeLessons()
         Updated.Add(MoveTemp(Mark));
     }
     Steps=MoveTemp(Updated);
+    return true;
+}
+
+// Mining for the road and straw for the scarecrow arrived after some villages
+// had already done the work. They keep it. A job nobody has started yet opens
+// on its new first step.
+bool FFamilyStory::AddNewSteps()
+{
+    const auto& Book=FStoryBook::Get();
+    static const TCHAR* const Added[][2]={{TEXT("road_stone"),TEXT("lamp_a")},{TEXT("cut_straw"),TEXT("raise_crow")}};
+    for (const auto& Pair:Added)
+    {
+        const int32 N=Steps.IndexOfByPredicate([&](const auto& Mark){ return Mark.Key==Pair[1]; });
+        if (N==INDEX_NONE) continue;
+        const auto* Task=Book.Task(Pair[0]);
+        if (!Task) return false;
+        FStoryMark First;
+        First.Key=Task->Key;
+        First.Roster=Steps[N].Roster;
+        First.Need=Task->Required(1);
+        First.Closed=Steps[N].Closed || Steps[N].Score(1)>0;
+        First.Counts={First.Closed?First.Need:0};
+        First.Briefing=MoveTemp(Steps[N].Briefing);
+        First.Scene=Steps[N].Closed?0:Steps[N].Scene;
+        // The oldest saves have no conversations to move.
+        if (First.Briefing.IsEmpty()) Archive(First,*Task);
+        Steps[N].Briefing.Reset();
+        if (!Steps[N].Closed) Steps[N].Scene=0;
+        if (First.Closed) Steps.Insert(MoveTemp(First),N);
+        else Steps[N]=MoveTemp(First);
+    }
     return true;
 }

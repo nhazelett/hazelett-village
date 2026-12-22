@@ -137,7 +137,7 @@ def check(paths,render):
         assert state['trade']==g.seeds[host]['trade'] and state['gathering']['stockpile']==g.seeds[host]['gathering']['stockpile']
         assert state['story']['farm']['beds']==host_story['farm']['beds']
         assert len(g.actors('joined_village'))==len(paths)-1
-        print('PASS',len(paths),'individual graduates, host village unchanged, gear, maker tags, personal medals, meals and skills on every client')
+        print('PASS',len(paths),'individual graduates, host village unchanged, gear, maker tags, best scores, meals and skills on every client')
         if render:
             visit(g,2,1)
             visit(g,1,2)

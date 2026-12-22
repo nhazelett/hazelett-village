@@ -31,11 +31,13 @@ The road past Wren opens when visits unlock. Follow the gold signposts back to c
 
 On level ground away from paths, water and structures, press Z to choose a garden bed size, then F to place it. Gather berries for a chance at seeds. Choose seeds with T and use E to plant, water and harvest. U moves a bed and Y packs an empty one. Packing an empty bed makes the spot available for regrowth.
 
-Six story days are currently playable. The Development build has two sample previews and a personal preview. Each uses a separate save under Saved/Tests. **Try-Valley.cmd** opens a solo sample. **Try-Visits.cmd** opens two local windows. The samples use the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
+All eleven tutorial days are written and wired up. Days 7 to 11 use stand-in shapes for Ezgi, the Balloonist, Ambrose, the tortoise, the balloon, the Old Stump and the companions. In a Development package, run `python -B Tools/test_days.py` for days 7 to 11 (add `--first 9` to start later or `--render 1` for screenshots) and `python -B Tools/test_solo.py` for the whole tutorial on one save. The numbers for the first spells are in `Source/Village/Spells.cpp` and those for the Old Stump in `Source/Village/BladeRules.h`.
+
+The Development build has two sample previews and a personal preview. Each uses a separate save under Saved/Tests. **Try-Valley.cmd** opens a solo sample. **Try-Visits.cmd** opens two local windows. The samples use the six completed days and lesson records. A fresh name still starts from the beginning. To include the ready-to-play examples, set CAMP_PACKAGE to the packaged Village directory and run `Tools/prepare_valley_preview.py` with two `--world` arguments from separate `test_solo.py` runs for Willow and River. The tool refuses to replace an existing preview.
 
 ### Try your own camper
 
-In Development, finish all six available days in **Play the story** and save. Open **My valley** (`Try-My-Valley.cmd`) and choose your camper. **Explore solo** opens the valley without a listener. To play together, choose **Host my village**, open My valley in another window on the same PC, switch to another finished camper and choose **Join on this PC**. Use a different camper in each window.
+In Development, finish at least the first six days in **Play the story** and save. Open **My valley** (`Try-My-Valley.cmd`) and choose your camper. **Explore solo** opens the valley without a listener. To play together, choose **Host my village**, open My valley in another window on the same PC, switch to another finished camper and choose **Join on this PC**. Use a different camper in each window.
 
 Browsing reads the saved names. Starting a preview makes a separate copy of that camper’s village under `Saved/Tests/2026122198`. The next time you play, the preview continues from that copy. Progress stays in the preview. Your regular story keeps its own day 11 unlock.
 
@@ -112,6 +114,8 @@ The v3 save has optional, versioned `vitals` per player and `whisperwood` for th
 
 To rebuild the private art, run `python -B Tools/prepare_thorns.py <game/art/meshy> <project/Local/Whisperwood>` with Blender's Python module and `python -B Tools/score_thorns.py <project/Local/Whisperwood>` with NumPy. The originals are listed in [art credits](../art/CREDITS.md). Run `Tools/import_thorns.py` in Unreal before cooking. Source-only builds use simple shapes.
 
+The Old Stump, the Naming Pavilion, Ambrose's tortoise tower and four objects, Ezgi and Ambrose use the original Meshy models once they are imported. Run `python -B Tools/prepare_village_art.py <game/art/meshy> <project/Local/Village>` with plain Python, then `Tools/import_village_art.py` with the Unreal Python commandlet before cooking. Ezgi and Ambrose stand still for now: their moving bodies still need building on the shared rig. Without the import they all stay simple shapes.
+
 In the Development package, run `python -B Tools/test_thorns.py 4` for blocking, recovery and persistence and `python -B Tools/test_counters.py 4` for a guest parry, dodge and shared fight. Use 8 for a full camp or add `--render 2` for two rendered views. Each run uses a fresh test world.
 
 ### Sword timing and review
@@ -142,7 +146,7 @@ The forest view primes the 14 short combat sounds on entry, including a direct r
 
 ## Standalone Windows build
 
-Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers -CookDir=<project>/Content/Firelight` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
+Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add a single `-CookDir=<project>/Content` and check the cook log. AutomationTool keeps only one of two `-CookDir` values, which leaves the villagers out. `DirectoriesToNeverCook` in `Config/DefaultGame.ini` is what keeps `/Game/Grove` out, so check for it in the cooked files if your checkout has it. Also check the log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
 
 ### Family build
 

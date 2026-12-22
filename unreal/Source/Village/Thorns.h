@@ -33,7 +33,8 @@ struct FBladeState
     bool Attacking() const { return BladeRules::Swing(Action); }
     bool Down() const { return Life==0; }
     TSharedPtr<FJsonObject> Snapshot() const;
-    bool Restore(const TSharedPtr<FJsonObject>& Row,bool Wood,int32 MaxEnergy=BladeRules::Strength);
+    bool Restore(const TSharedPtr<FJsonObject>& Row,bool Wood,int32 MaxEnergy=BladeRules::Strength,
+        int32 MaxLife=BladeRules::Health);
 };
 
 // Input latches and scheduling are never accepted in network state or saves.
@@ -64,7 +65,19 @@ struct FThorn
     UPROPERTY() double At=0;
     UPROPERTY() double Hurt=-10;
     UPROPERTY() bool Spin=false;
-    const BladeRules::Strike& Strike() const { return Spin?BladeRules::Spin:BladeRules::Lunge; }
+    // The first nest grows into the Old Stump for the day 8 hunt.
+    UPROPERTY() bool Boss=false;
+    const BladeRules::Strike& Strike() const
+    {
+        return Boss?(Spin?BladeRules::StumpSweep:BladeRules::StumpStomp):Spin?BladeRules::Spin:BladeRules::Lunge;
+    }
+    int32 MaxLife() const { return Boss?BladeRules::StumpHealth:BladeRules::ThornHealth; }
+    double Girth() const { return Boss?150.:88.; }
+    double Range() const { return Boss?(Spin?230.:300.):Spin?155.:223.; }
+    double Notice() const { return Boss?BladeRules::StumpNotice:BladeRules::Notice; }
+    FVector Den(int Index) const { return Boss?Stump():Home(Index); }
+    void Grow(int Index,bool Big);
+    static FVector Stump();
     FString Id(int Index) const;
     static FVector Home(int Index);
     static bool InGlade(FVector P);
@@ -86,6 +99,9 @@ struct FThornScene
     bool bReset=false;
     void Update(ACampState& State,ACampMode& Host,double Now,float Dt);
     void Swing(ACampState& State,ACampMode& Host,ACamper& Player,double Now);
+    // Shared by the sword and by spells. Returns true when the blow lands the kill.
+    bool Harm(ACampState& State,ACampMode& Host,ACamper& Player,int32 Index,int32 Damage,bool Stun,
+        const FString& Name,double Now);
     TSharedPtr<FJsonObject> Snapshot(const TArray<FThorn>& Pack,double Now) const;
     bool Restore(const TSharedPtr<FJsonObject>& Root,TArray<FThorn>& Pack,double Now);
 };

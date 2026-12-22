@@ -6,6 +6,7 @@
 #include "Forge.h"
 #include "Hunt.h"
 #include "Kitchen.h"
+#include "LaterDays.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
@@ -18,7 +19,17 @@ struct FStoryPlace
 
 struct FSpokenLine
 {
-    FString Speaker, Line;
+    FString Speaker, Line, Shot;
+};
+
+// A short film before a mission or after it. Marks hold each speaker's spot.
+// Anyone without one plays it from wherever they already are.
+struct FCutscene
+{
+    float View=0;
+    TMap<FString,FVector> Marks;
+    TArray<FSpokenLine> Lines;
+    bool Exists() const { return !Lines.IsEmpty(); }
 };
 
 struct FLessonCard
@@ -28,13 +39,23 @@ struct FLessonCard
     bool Exists() const { return !Title.IsEmpty(); }
 };
 
+// A house has four looks at most. The oath has seven titles.
+constexpr int32 StoryPicks=8;
+constexpr int32 StoryLines=12;
+// Raise this whenever a saved story changes shape. The profile reader refuses anything newer.
+constexpr int32 StoryFormat=5;
+
 struct FStoryTask
 {
     FString Key, Kind, Target, Text, Material, Line;
     FString Mission, Giver, Name, Opens;
     FString Why, First;
     TArray<FSpokenLine> Brief, DoneLines;
-    TArray<FString> Teach, OptionIds, Pictures;
+    FCutscene Scene, Finale;
+    // Whoever says Line, when that is not the giver. Confirm is asked before
+    // a choice that lasts. Details are the smaller words under each option.
+    FString Voice, Confirm;
+    TArray<FString> Teach, OptionIds, Pictures, Details;
     FLessonCard Card;
     FStoryPlace Place;
     int32 Day=0, Number=0, Amount=1, PerPlayer=0;
@@ -62,8 +83,33 @@ struct FLessonView
 {
     const FStoryTask* Task=nullptr;
     const FSpokenLine* Speech=nullptr;
+    const FCutscene* Scene=nullptr;
     int32 Index=0, Count=0;
     bool Picking=false, Archive=false;
+};
+
+// The pictures on a choice page. The page and the mouse share this layout.
+struct FPickPage
+{
+    int32 Count=0, Across=1, Rows=1;
+    explicit FPickPage(int32 N):Count(N),Across(FMath::Clamp(N,1,4)),Rows(FMath::Max(1,(N+3)/4)) {}
+    static constexpr double Step=210, Wide=200, Tall=204, Top=96;
+    double Width() const { return Across*Step+58; }
+    double Height() const { return Top+Rows*(Tall+10)+52; }
+    FVector2D At(int32 I) const
+    {
+        const int32 Row=I/Across,Here=FMath::Min(Across,Count-Row*Across);
+        return {34+(I%Across)*Step+(Across-Here)*Step*.5,Top+Row*(Tall+10)};
+    }
+    int32 Over(double U,double V) const
+    {
+        for (int32 I=0;I<Count;++I)
+        {
+            const auto P=At(I);
+            if (U>=P.X && U<=P.X+Wide && V>=P.Y && V<=P.Y+Tall) return I;
+        }
+        return INDEX_NONE;
+    }
 };
 
 struct FStoryBook
@@ -96,11 +142,15 @@ struct FStoryMark
     UPROPERTY() TArray<int32> Briefing;
     UPROPERTY() TArray<int32> Ending;
     UPROPERTY() TArray<int32> OldColours;
+    // The line of the film on screen. An open mark plays the opening, a
+    // closed one the finale. Zero means there is nothing left to watch.
+    UPROPERTY() int32 Scene=0;
     int32 Line(int32 Seat) const { return Briefing.IsValidIndex(Seat-1)?Briefing[Seat-1]:0; }
     int32 End(int32 Seat) const { return Ending.IsValidIndex(Seat-1)?Ending[Seat-1]:0; }
     int32 Index(int32 Seat) const { return Counts.Num()==1 ? 0 : Seat-1; }
     int32 Score(int32 Seat) const;
     bool Owed(int32 Seat) const;
+    void Rewritten(const FStoryTask& Step);
     int32 Remaining(int32 Present) const;
 };
 
@@ -129,6 +179,10 @@ struct FFamilyStory
     bool ReadyForCompany() const;
     const FStoryMark* Reading(int32 Seat,bool& Ending) const;
     const FStoryMark* Offer(int32 Seat) const;
+    const FStoryMark* Showing(int32 Seat) const;
+    const FCutscene* Film(const FStoryMark& Mark) const;
+    bool Busy(int32 Seat) const;
+    bool Music() const;
     const FHouseLook* Look(const FPlot& Plot) const;
     FVector Teacher(const FString& Name) const;
     const FStoryTask* Revisit(const FVector& Here) const;
@@ -161,6 +215,8 @@ struct FFamilyStory
     TSharedPtr<FJsonObject> Snapshot() const;
     bool Restore(const TSharedPtr<FJsonObject>& Root);
     bool UpgradeLessons();
+    bool AddNewSteps();
+    bool RetireBedLesson(bool Talks);
     bool RetireLandClaim(int32 Format);
 };
 
@@ -172,6 +228,7 @@ struct FStoryScene
     FHuntScene Hunting;
     FGardenScene Garden;
     FKitchenScene Kitchen;
+    FLaterScene Later;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

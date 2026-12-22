@@ -13,6 +13,7 @@ Keep Godot 4.6.1, its tests, original assets and existing saves intact while the
 ## Roles
 - **Nick** directs and playtests. He is not a coder and never reads GitHub. Anything he needs goes to him in chat, in plain language.
 - **Fable (Claude)** owns design, scope and milestone specs (`docs/`). Spec changes go through Fable.
+- **Claude writes everything the player reads** (Nick, December 21, 2026): dialogue, boards, cards, hints, item names and quest text. Codex marks a gap `"draft": true` with a plain description and Claude fills it. Don't reword finished lines. The checker rejects drafts in the eleven tutorial days.
 - **Codex** implements. One milestone at a time, as small pull requests against `main`.
 
 ## Reviews and merging · December 17, 2026
@@ -29,6 +30,11 @@ Keep Godot 4.6.1, its tests, original assets and existing saves intact while the
 6. Godot version is pinned (see `docs/milestones/M1.md`). Don't upgrade without Fable.
 7. Tests run headless in CI on every PR. Don't skip or disable tests to get green.
 8. Nick, Dec 20, 2026. Anyone can play together. Gameplay, prompts and dialogue must leave the players' relationships up to them. Use the village, campers, players or a person's name. A shared record belongs to the village. Named story characters can still have relatives.
+
+## Use the game's own files (Nick, December 21, 2026)
+- Anything already in the game files on Nick's PC is fair game for Claude and Codex: models, animations, film tracks, sounds, textures. Copy it into your own build folder and use it without asking.
+- Before making a stand-in or testing with placeholder shapes, check whether the real asset is already there. Look at new scenes with the real characters in them.
+- Copy, never move or edit the originals. Private files stay out of GitHub unless Nick has approved committing them. Nick's saves and credentials are not game files.
 
 ## LOCKED: one body per sex (Nick, 2026-12-14)
 - Every character, player or NPC, uses ONE standard male body or ONE standard female body. **Height is the only size control.**

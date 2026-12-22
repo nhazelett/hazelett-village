@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "ValleyLife.h"
+#include "TrailRules.h"
 #include "CampScenery.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
@@ -110,7 +111,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     {
         Pile=Step->Place;
         Pile.Point=Garden::Target(Story,Camper.Slot,*Step);
-        if (Step->Target==TEXT("field") && Step->Key!=TEXT("set_bed")) Pile.Radius=FFarmRules::Get().Reach;
+        if (Step->Target==TEXT("field")) Pile.Radius=FFarmRules::Get().Reach;
         Goal=&Pile;
     }
     if (Step && Step->Haul() && !Load)
@@ -146,7 +147,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                 !Story.ToolGate(Site.Id,Camper.Slot).IsEmpty()) continue;
             if (Ore ? !FForgeRules::Get().Outcrop.Contains(Site.Id) :
                 Step->Material==TEXT("wood") ? !Site.Tree() : !Site.Rock()) continue;
-            if (Supply && Site.Rock() && FForgeRules::Get().Outcrop.Contains(Site.Id)) continue;
+            if ((Supply || !Ore) && Site.Rock() && FForgeRules::Get().Outcrop.Contains(Site.Id)) continue;
             const auto Range=FVector::DistSquared(P,Site.Point);
             if (Range>=Best) continue;
             Pile.Point=Site.Point;
@@ -158,10 +159,12 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const auto& Archer=Story.Hunt.For(Camper.Slot);
     const bool Glade=Step && Step->Key==TEXT("clear_glade");
     const bool Back=Step && Step->Key==TEXT("leave_glade");
-    const bool HereInWood=Story.HasHunt() && Camper.bInWood && !Glade;
+    // Steps with a mark of their own in the wood, from day 8 on.
+    const bool Deep=Step && Step->Day>=7 && Step->Place.Point.X>TrailRules::Offset*.5;
+    const bool HereInWood=Story.HasHunt() && Camper.bInWood && !Glade && !(Deep && Story.HasLesson(*Step));
     if (Story.HasHunt())
     {
-        if ((Glade || Back) && !Camper.bInWood) Goal=&FStoryBook::Get().Task(TEXT("waystone"))->Place;
+        if ((Glade || Back || Deep) && !Camper.bInWood) Goal=&FStoryBook::Get().Task(TEXT("waystone"))->Place;
         if (HereInWood) Goal=&FStoryBook::Get().Task(TEXT("leave_glade"))->Place;
         if (Archer.Contest || Archer.Drawn) Goal=nullptr;
     }
@@ -213,22 +216,23 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         else if (Step->Day==5 && Story.HasFarm())
         {
             const auto Use=Camper.GardenUse(Story,true);
-            Hint=Use.Hint;
+            Hint=Step->Key==TEXT("cut_straw")?FString::Printf(TEXT("F    Cut straw    %d / %d"),Mark->Score(Camper.Slot),Mark->Need):Use.Hint;
             if (Use.Action==Garden::Pull && Step->Key==TEXT("show_harvest")) Info=TEXT("Bring the big one too.");
         }
         else if (Step->Key==TEXT("spin_post"))
         {
             Info=FString::Printf(TEXT("Hits %d / %d      Block %s      Roll %s"),Archer.Hits,FHuntRules::Get().Hits,
                 Archer.Block?TEXT("done"):TEXT("-"),Archer.Roll?TEXT("done"):TEXT("-"));
-            Hint=Camper.UsingPost()?TEXT("Click to swing. Face the shield."):TEXT("N    Name your sword");
+            Hint=Camper.UsingPost()?TEXT("Click to swing. Face the shield."):TEXT("Step up to the dummy");
         }
         else if (Step->Key==TEXT("watch_hare"))
         {
-            Info=TEXT("Walk up to the hare and wait 3 seconds.");
-            Hint=TEXT("Stay within 5 m. Sprinting scares it.");
+            const bool Held=Archer.Prey==TEXT("lesson");
+            Info=Held?TEXT("Walk up to the hare and watch it for 3 seconds."):TEXT("Find the hare and lock on to it.");
+            Hint=Held?TEXT("Stay within 5 m. Sprinting scares it."):TEXT("Tab    Lock on");
             Ratio=Archer.Subject==TEXT("lesson")?Archer.Watch/Step->Seconds:0.;
         }
-        else if (Step->Key==TEXT("take_sword")) Hint=TEXT("F   Take sword      N   Name it");
+        else if (Step->Key==TEXT("take_sword")) Hint=TEXT("F   Pick up your sword");
         else if (Step->Key==TEXT("waystone"))
             Hint=TEXT("F   Light your rune");
         else if (Glade || Back)
@@ -237,6 +241,19 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             else if (Back) Hint=TEXT("E    Return at the lamp");
             else Hint=FString::Printf(TEXT("Thornlings     %d / %d"),Mark->Score(Camper.Slot),Mark->Need);
         }
+        else if (Deep)
+        {
+            const auto& Stump=State.Pack.IsValidIndex(0)?State.Pack[0]:FThorn();
+            if (!Camper.bInWood) Hint=TEXT("E    Enter at the stone");
+            else if (Step->Kind==TEXT("defeat"))
+            {
+                Hint=TEXT("Gold  Block      Red  Roll");
+                if (Stump.Boss) Ratio=1.f-float(Stump.Life)/Stump.MaxLife();
+            }
+            else if (Step->Kind==TEXT("do")) Hint=TEXT("X    Do it on purpose");
+            else Hint=TEXT("F    Look closely");
+        }
+        else if (Step->Key==TEXT("sharpen") && !Mark->Score(1)) Hint=TEXT("Hold F at the grindstone");
         else if (Making)
         {
             if (EmptyIron)
@@ -284,9 +301,16 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                     Hint=TEXT("F    Pick up");
                 }
             }
-            else if (Step->Kind==TEXT("go")) Hint=TEXT("Follow the marker");
+            else if (Step->Kind==TEXT("go") || Step->Illustrated()) Hint=TEXT("Follow the marker");
             else if (Step->Kind==TEXT("study")) Hint=TEXT("Watch quietly");
-            else if (Step->Kind==TEXT("gather")) Hint=Ore && !Goal?TEXT("Iron is growing back"):TEXT("E    Gather");
+            else if (Step->Kind==TEXT("gather")) Hint=Ore && !Goal?TEXT("Iron is growing back"):
+                Step->Material==TEXT("stone")?TEXT("E    Mine"):TEXT("E    Gather");
+            else if (Step->Kind==TEXT("deliver") && Step->Material==TEXT("stone") && !State.Field.Stone)
+            {
+                Info=TEXT("You're out of stone. Mine a little more.");
+                Hint=TEXT("E    Mine");
+            }
+            else if (Step->Kind==TEXT("deliver") && Step->Target.StartsWith(TEXT("lane_"))) Hint=TEXT("F    Set the post");
             else if (Step->Kind==TEXT("do")) Hint=TEXT("F    Work");
             else Hint=TEXT("F    ")+Step->Kind.Left(1).ToUpper()+Step->Kind.Mid(1);
             if (Mark->Need>1) Hint+=FString::Printf(TEXT("    %d / %d"),Mark->Score(Camper.Slot),Mark->Need);
@@ -302,7 +326,6 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             if (Rest) Head+=TEXT("    /    MAYOR HALE");
             Info=Rest?Page->Night:TEXT("Bring a spoon. Mags brought two.");
         }
-        if (Story.Day==3 && !Rest) Info=TEXT("Tobin    ")+FForgeRules::Get().Trio;
         if (Story.Day==4 && !Rest)
         {
             Title=TEXT("The Band House");
@@ -313,7 +336,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         {
             const int32 Count=FPlatformMath::CountBits64(uint64(Story.Present));
             const int32 Ready=FPlatformMath::CountBits64(uint64(Story.Present&Story.Beds));
-            Hint=Count==1?FString(TEXT("F    Sleep at the blanket")):
+            Hint=Count==1?FString(TEXT("F    Sleep in the cabin")):
                 FString::Printf(TEXT("F    %s    /    %d of %d resting"),(Story.Beds&Bit)?TEXT("Get up"):TEXT("Sleep"),Ready,Count);
             Ratio=Ready/float(FMath::Max(1,Count));
         }
@@ -351,8 +374,9 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         }
         else
         {
-            Title=Open?TEXT("Beyond the village"):TEXT("Good morning");
-            Info=Open?TEXT("The valley is open. Host or join from the main menu."):
+            // Hale has no more introductions to make. This is his last word on it.
+            Title=Open?TEXT("Mayor Hale"):TEXT("Good morning");
+            Info=Open?TEXT("Well! I've run out of people to introduce you to. For now! What would you like to do?"):
                 Page->Practice?TEXT("Practice complete"):FString::Printf(
                     TEXT("Explore the village. The valley and visits open after Day %d."),Plan.TutorialDays);
         }
@@ -367,12 +391,13 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     if (HereInWood && !Back) { Info=TEXT("Your next stop is back in the village."); Hint=TEXT("E    Return at the lamp"); }
     if (Archer.Contest)
     {
-        const auto& Trial=FHuntRules::Get().Trial[Archer.Contest-1];
+        const auto& Trial=FHuntRules::Get().Trial;
         Head=Trial.Host.ToUpper()+TEXT("    /    C   FINISH");
         Title=Trial.Name;
         Info=FString::Printf(TEXT("%d pts    /    %d of %d    /    %.0f s"),Archer.Points,Archer.Rounds,Trial.Rounds,
             FMath::Max(0.,Trial.Seconds-State.StageTime()+Archer.Start));
-        Hint=FString::Printf(TEXT("Bronze %d    Silver %d    Gold %d"),Trial.Bronze,Trial.Silver,Trial.Gold);
+        Hint=Archer.Mark.Score>0?FString::Printf(TEXT("Your best is %d"),Archer.Mark.Score):
+            FString(TEXT("Shoot the wooden targets as they slide out"));
         Ratio=Archer.Rounds/float(Trial.Rounds);
     }
     const bool Offered=Step && !Story.HasLesson(*Step);
@@ -430,11 +455,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         if (Story.HasForge())
         {
             Label(Story.Soot()+FVector(0,0,99),TEXT("Soot"));
-            if (Story.Day==3 && Rest && FVector::Dist2D(P,Plan.Lots[TEXT("cottage")].Door)<360)
-                Label(Plan.Lots[TEXT("cottage")].Door+FVector(0,0,173),TEXT("An owl feather. Is that a map?"));
         }
-        if (Story.Day==2 && Rest && Story.Done(TEXT("flag_d")))
-            Label(Plan.Board+FVector(0,0,183),Plan.Letter);
     }
     if (Goal && !Waiting)
     {
