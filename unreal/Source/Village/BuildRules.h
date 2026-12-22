@@ -345,8 +345,8 @@ template<class F,class G> bool Suggest(int Kind,int Pattern,const Look& L,const 
         for (const auto& P:Near) if (P.Kind==Floor && Beside(P,Q) && (P.Z==Q.Z || P.Z+Storey==Q.Z)) Rooms|=P.X<Q.X || P.Y<Q.Y?1:2;
         return Rooms==3;
     };
-    // Walls on at least three sides, within five squares, make a room.
-    auto Walled=[&](const Piece& Q)
+    // How many sides have a wall within five squares. Three make a room.
+    auto Walls=[&](const Piece& Q)
     {
         int Sides=0;
         for (const auto& P:Near)
@@ -356,11 +356,25 @@ template<class F,class G> bool Suggest(int Kind,int Pattern,const Look& L,const 
             if (!Y && std::abs(X)<=22) Sides|=X<0?1:2;
             if (!X && std::abs(Y)<=22) Sides|=Y<0?4:8;
         }
-        return (Sides&1)+(Sides>>1&1)+(Sides>>2&1)+(Sides>>3&1)>=3;
+        return (Sides&1)+(Sides>>1&1)+(Sides>>2&1)+(Sides>>3&1);
     };
+    // The level of the room the player is looking from, if there is one.
+    constexpr int Outside=-1000000;
+    int Room=Outside;
+    if (Slope(Kind)) for (const auto& P:Near)
+    {
+        const double Up=L.Eye.Z-P.Z*Step;
+        const Piece Here{0,Floor,0,4*int(std::lround(L.Eye.X/200.)),4*int(std::lround(L.Eye.Y/200.)),P.Z,0,false};
+        if (Tall(P.Kind) && Up>0. && Up<Storey*Step && P.Z!=Room && Walls(Here)>=3) Room=P.Z;
+    }
+    // The opening above a staircase is part of the room too.
     auto Floored=[&](const Piece& Q)
     {
-        return std::any_of(Near.begin(),Near.end(),[&](const Piece& P){ return P.Kind==Floor && P.X==Q.X && P.Y==Q.Y && P.Z==Q.Z; });
+        return std::any_of(Near.begin(),Near.end(),[&](const Piece& P)
+        {
+            return (P.Kind==Floor && P.X==Q.X && P.Y==Q.Y && P.Z==Q.Z) ||
+                (P.Kind==Stairs && std::abs(P.X-Q.X)<=2 && std::abs(P.Y-Q.Y)<=2 && P.Z+Storey==Q.Z);
+        });
     };
     auto Try=[&](int X,int Y,int Turn)
     {
@@ -400,11 +414,12 @@ template<class F,class G> bool Suggest(int Kind,int Pattern,const Look& L,const 
             if ((Slope(Kind) || (Kind==Floor && Z>=Soil+Storey/2)) && !Indoors(Q)) Score+=95.;
             // Outside walls before dividing ones, and no roof inside a room.
             if (Edge(Kind) && Joined && Divides(Q)) Score+=70.;
-            if (Slope(Kind) && Walled(Q))
+            if (Slope(Kind))
             {
-                // Nobody roofs the floor of a finished room.
-                if (Floored(Q)) continue;
-                Score+=110.;
+                // Nobody roofs the floor of a room, or a place through its wall.
+                const int Sides=Walls(Q);
+                if (Sides==4 || (Sides==3 && Floored(Q)) || (Room!=Outside && Z<Room+Storey)) continue;
+                if (Sides==3) Score+=110.;
             }
             if (!Joined && Z==Soil && !Near.empty()) Score+=12.;
             if (Score>=Best || Conflict(Q,Near)) continue;

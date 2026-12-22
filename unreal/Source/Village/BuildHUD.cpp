@@ -263,8 +263,8 @@ void ACamper::BuildCamera(float Dt,FMinimalViewInfo& View)
     FHitResult Hit;
     const float Room=GetWorld()->SweepSingleByChannel(Hit,Pivot,Eye,FQuat::Identity,Arm->ProbeChannel,
         FCollisionShape::MakeSphere(Arm->ProbeSize),FCollisionQueryParams(SCENE_QUERY_STAT(BuildCamera),false,this))?Hit.Time:1.f;
-    // Quick to come in, so a wall is never seen through, and slow to leave.
-    Builder.Room=Builder.Room<0?Room:FMath::FInterpTo(Builder.Room,Room,Dt,Room<Builder.Room?40.f:5.f);
+    // In at once, so a wall is never seen through, and slowly back out.
+    Builder.Room=Room<Builder.Room || Builder.Room<0?Room:FMath::FInterpTo(Builder.Room,Room,Dt,5.f);
     View.Location=FMath::Lerp(Pivot,Eye,double(Builder.Room));
 }
 
