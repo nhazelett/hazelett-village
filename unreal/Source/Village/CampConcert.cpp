@@ -316,7 +316,11 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     if (Bass && !Trio && Bass->IsPlaying()) Bass->Stop();
     if (Silent)
     {
-        if (Rest) for (int32 I=0;I<2;++I) Listen(I,Owner.StageTime());
+        // Someone standing in an introduction is posed by the scene's camera.
+        // Seating them here as well would be the pose that gets drawn.
+        const auto* Cut=Talk && Standing.Count()?Story.Window(Local->Slot).Scene:nullptr;
+        if (Rest) for (int32 I=0;I<2;++I)
+            if (!Cut || !Cut->Marks.Contains(I?TEXT("Bramble"):TEXT("Clem"))) Listen(I,Owner.StageTime());
         if (Away && Standing.Count())
         {
             Standing.Apply(*Players[1].Body,FMath::Fmod(Owner.StageTime(),132./60));
