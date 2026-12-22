@@ -122,13 +122,14 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         Path=Wardrobe;
     }
     if (!FPackageName::DoesPackageExist(Path)) return false;
-    const FString Track=Name==TEXT("VillageMags")?Name:
+    const bool Tortoise=Name==TEXT("VillageTortoise");
+    const FString Track=(Name==TEXT("VillageMags") || Tortoise)?Name:
         (Name==TEXT("VillageWren") || Name==TEXT("VillageHazel") || Name==TEXT("VillageEzgi"))?TEXT("VillageWalk0"):
         Name.StartsWith(TEXT("Village"))?TEXT("VillageWalk1"):
         Name==TEXT("Barnaby")?Model:Name;
     if (!Take.Read(Track)) return false;
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
-    const bool Pet=Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
+    const bool Pet=Tortoise || Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
         || Name==TEXT("MeadowDoe") || Name==TEXT("MeadowBoar");
     const bool Painted=Pet || Name==TEXT("Ox") || Name==TEXT("Wagon") || Model==TEXT("Barnaby");
     auto* Mat=Painted ? CampScenery::Shader(Pet?TEXT("M_Friend"):
