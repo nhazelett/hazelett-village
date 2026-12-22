@@ -148,6 +148,8 @@ void ACampState::ShowThorns(float Dt)
     if (!Glade) Glade=MakeShared<FThornView>();
     const double Now=StageTime();
     UpdateSparks(Now);
+    FVector Watcher=FVector::ZeroVector;
+    for (TActorIterator<ACamper> It(GetWorld());It;++It) if (It->IsLocallyControlled()) Watcher=It->GetActorLocation();
     for (int I=0;I<Pack.Num();++I)
     {
         const auto& T=Pack[I];
@@ -155,7 +157,8 @@ void ACampState::ShowThorns(float Dt)
         // The deep wood fills these places only while someone is out there.
         if (T.Wild() ? !T.Life && !Art.Body.IsValid() : I>=GladeSize && !Art.Body.IsValid()) continue;
         const bool Boar=T.Kind==DeepWood::Mossback,Wisp=T.Kind==DeepWood::Wisp;
-        if (!Art.Body.IsValid())
+        const bool Fresh=!Art.Body.IsValid();
+        if (Fresh)
         {
             Art.Look=Dressed(T,I);
             Art.Elder=Art.Look==TEXT("ThornElder");
@@ -209,6 +212,8 @@ void ACampState::ShowThorns(float Dt)
         Art.Step+=Speed*Dt*25.;
         const double Stride=FMath::Sin(Art.Step)*Speed;
         const double Bob=(1.-FMath::Abs(FMath::Cos(Art.Step)))*8*Speed;
+        // Asleep it shows its back to whoever walks up, so its face is the surprise.
+        if (T.Buried() && (Fresh || FVector::Dist2D(T.Point,Watcher)>1400.)) Art.Yaw=(T.Point-Watcher).Rotation().Yaw;
         // Half buried until it is met, then up out of the ground in two heaves.
         const bool Climbing=T.Phase==Rise && T.Boss;
         const double Out=T.Buried()?0.:!Climbing || Time>=RiseStand+.4?1.:
@@ -292,7 +297,7 @@ void ACampState::ShowThorns(float Dt)
         }
         if (Out<1. || Strain>0.)
         {
-            const FVector Shift(3.8*Strain*FMath::Sin(43.*Now),3.8*Strain*FMath::Sin(37.*Now+1.),-128.*(1.-Out));
+            const FVector Shift(3.8*Strain*FMath::Sin(43.*Now),3.8*Strain*FMath::Sin(37.*Now+1.),-74.*(1.-Out));
             Body.AddToTranslation(Shift);
             Art.Crown+=Shift;
         }
@@ -305,10 +310,10 @@ void ACampState::ShowThorns(float Dt)
         const FLinearColor Flame(.12f,.86f,.78f);
         const FLinearColor Sap(.42f,.95f,.2f);
         Glow->SetLightColor(Calm?Flame:Climbing?Sap:GlowColor);
-        Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f+(Calm?1500.f+240.f*float(FMath::Sin(7.*Now+I)):0.f)+float(Roar)*3400.f);
+        Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f+(Calm?1500.f+240.f*float(FMath::Sin(7.*Now+I)):0.f)+float(Roar)*700.f);
         if (auto* Mat=Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0)))
         {
-            const auto Color=GlowColor*Intensity+FLinearColor(.71f,1.f,1.45f)*float(Hurt+(Stun?.29:0.))+(Calm?Flame*.62f:FLinearColor(0,0,0,0))+Sap*float(1.1*Roar);
+            const auto Color=GlowColor*Intensity+FLinearColor(.71f,1.f,1.45f)*float(Hurt+(Stun?.29:0.))+(Calm?Flame*.62f:FLinearColor(0,0,0,0))+Sap*float(.16*Roar);
             Mat->SetVectorParameterValue(TEXT("Edge"),Color);
             for (int J:{1,-1})
             {

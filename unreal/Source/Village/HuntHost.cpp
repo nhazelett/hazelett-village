@@ -257,6 +257,24 @@ void ACampMode::HuntTick(ACampState& State,float Dt)
             Dirty=true;
         }
         if (!H.Visible(Animal,Story) || !Animal.Kind().Shots) continue;
+        // Nothing grazes beside the Old Stump once it stirs. It comes back
+        // when the clearing is quiet again.
+        const bool Scared=State.Pack.ContainsByPredicate([&](const FThorn& T)
+        {
+            return T.Boss && T.Life && (T.Phase==BladeRules::Rise?Now-T.At>.3:T.Met && T.Phase!=BladeRules::Nest) &&
+                FVector::Dist2D(T.Point,Animal.Home())<1400;
+        });
+        if (Scared)
+        {
+            if (!Animal.Away)
+            {
+                Animal.Spooked=Animal.Changed=Now;
+                Animal.Away=true;
+                Dirty=true;
+            }
+            Animal.Reset=FMath::Max(Animal.Reset,Now+R.Return);
+            continue;
+        }
         if (Animal.Away && !Animal.Wounds && Now>=Animal.Reset)
         {
             Animal.Away=false;

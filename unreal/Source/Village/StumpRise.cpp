@@ -111,7 +111,8 @@ bool ACamper::RiseCamera(const ACampState& State,FMinimalViewInfo& View)
     {
         const double U=FMath::SmoothStep(RiseStand,RiseTime,Age);
         Eye=T->Point+Front*(560.-70.*U)-Side*120.+FVector(0,0,72);
-        Target=T->Point+FVector(0,0,142);
+        // Low enough to stand it above its own name.
+        Target=T->Point+FVector(0,0,112);
         View.FOV=58;
     }
     if (Age>=RiseUp)
