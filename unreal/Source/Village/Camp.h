@@ -13,6 +13,7 @@
 #include "CampDog.h"
 #include "CampOpening.h"
 #include "Thorns.h"
+#include "DeepRun.h"
 #include "VillageSkills.h"
 #include "Story.h"
 #include "Camp.generated.h"
@@ -87,6 +88,11 @@ public:
     TSharedPtr<struct FWhisperView> Trail;
     UPROPERTY(Replicated) TArray<FThorn> Pack;
     FThornScene Thorns;
+    UPROPERTY(Replicated) FDeepRun Deep;
+    TSharedPtr<struct FDeepView> DeepScene;
+    void UpdateDeep(float Dt);
+    bool bDeepView=false;
+    bool DeepOpen() const;
     TSharedPtr<struct FThornView> Glade;
     TSharedPtr<struct FBladeSparks> Sparks;
     void Burst(FVector At,uint8 Kind,int32 Slot,int32 Style);
@@ -141,6 +147,7 @@ private:
     void DrawFence(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
+    void DrawDeep(const ACampState& State,const class ACamper& Local);
     void DrawCombat(const ACampState& State,const class ACamper& Local);
     void DrawGather(const ACampState& State,const class ACamper& Local);
     void DrawWardrobe(const class ACamper& Local);
@@ -297,6 +304,13 @@ public:
     bool Spend(double Now,float Cost);
     ACamper* FindFriend(int32 Seat=0) const;
     bool AtMarker() const;
+    // What E does in the deep wood. The host checks the same answer.
+    uint8 DeepUse(int32* Which=nullptr) const;
+    bool InDeep() const { return bInWood && FThorn::InDeep(GetActorLocation()); }
+    bool DeepGround(FVector Point) const;
+    static FVector DeepLanding(uint8 To,int32 Seed,int32 N);
+    UFUNCTION(Server,Reliable) void ServerDeep(uint8 Use);
+    void BeginCrossing(uint8 To);
     bool InOpening() const;
     bool Crossing() const { return bCrossing || TrailTime>=0.; }
     const FCampSession& GetSession() const { return Session; }
@@ -320,11 +334,12 @@ private:
     void GatherPress();
     void Interact();
     UFUNCTION(Server,Reliable) void ServerTrail(bool FromWood);
-    UFUNCTION(Client,Reliable) void ClientTrailStart(bool ToWood);
+    UFUNCTION(Client,Reliable) void ClientTrailStart(uint8 To);
     UFUNCTION(Client,Reliable) void ClientTrailEnd(bool Wood,FVector Spot,float Yaw);
     void CrossTrail();
     void TrailTick(float Dt);
     bool bCrossing=false, bBoundForWood=false, bArrived=false;
+    uint8 Destination=0;
     float TrailTime=-1;
     FTimerHandle TrailTimer;
     void AttackPress();
@@ -380,6 +395,8 @@ private:
     int32 TrailCommand=0;
     int32 TrailCards=0;
     float TrailSample=0;
+    void DeepPilot(float Dt);
+    TSharedPtr<struct FDeepPilot> Pilot;
     bool bWalkToGate=false;
 #endif
     void GatherTick(float Dt);
@@ -493,7 +510,10 @@ public:
     void StoryCredit(ACamper& Player,const FString& Kind,const FString& Item,int32 Amount=1);
     void RecordAction(ACamper* Pawn,const FString& Verb);
     void BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,
-        FVector At,int32 Amount=0,const FString& Detail=TEXT(""),const FString& Source=TEXT(""));
+        FVector At,int32 Amount=0,const FString& Detail=TEXT(""),const FString& Source=TEXT(""),bool Spin=false);
+    void DeepAct(ACamper& Player,uint8 Use,int32 Which);
+    void DeepFell(ACamper& Player,int32 Index);
+    void DeepTick(ACampState& State);
     void OpeningAction(ACamper* Pawn,int32 Run,bool Replay);
     void AdvanceOpening(ACampState& State);
 private:
@@ -511,6 +531,9 @@ private:
     void Sharpen(ACamper& Player);
     FString FairResult(ACamper& Player,const FString& Entry) const;
     TMap<int32,double> SpellNext;
+    bool bDeepBusy=false;
+    void DeepClose(ACampState& State,const TCHAR* Reason);
+    void DeepGain(ACamper& Player,const FString& From,const TArray<TPair<FString,int32>>& Goods);
     void CookEvent(const TCHAR* Verb,int32 Seat,const FString& Food,const FVector& Where,
         const FString& Detail={},int32 Amount=0);
     void FarmTick(ACampState& State);

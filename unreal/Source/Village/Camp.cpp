@@ -238,6 +238,7 @@ void ACamper::Tick(float DeltaSeconds)
     if (FParse::Param(FCommandLine::Get(),TEXT("TrailPeers")))
     {
         if (IsLocallyControlled() && Slot) TrailProof(DeltaSeconds);
+        if (IsLocallyControlled() && Slot) DeepPilot(DeltaSeconds);
         return;
     }
     if (FParse::Param(FCommandLine::Get(),TEXT("IntroPeers")))
@@ -558,7 +559,7 @@ void ACampHUD::DrawHUD()
         return;
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,284,54);
-    DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   M  map"),FLinearColor(1,.77f,.42f),28,24);
+    DrawText(Viewer->InDeep()?TEXT("WHISPERWOOD   /   THE DEEP WOOD"):Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   M  map"),FLinearColor(1,.77f,.42f),28,24);
     DrawText(FString::Printf(TEXT("%s   %d / 8   |   %s   |   J journal   |   Esc"),
         GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count,
         Viewer->bInWood?TEXT("Ctrl lock"):TEXT("V view")),FLinearColor::White,28,45);
@@ -583,6 +584,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
     DOREPLIFETIME(ACampState,Story);
     DOREPLIFETIME(ACampState,Dog);
     DOREPLIFETIME(ACampState,Pack);
+    DOREPLIFETIME(ACampState,Deep);
 }
 
 void ACampState::OnRep_ReplicatedWorldTimeSecondsDouble()
@@ -612,6 +614,7 @@ void ACampState::Tick(float Dt)
     TickClearing(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->AdvanceOpening(*this);
     UpdateTrail(Dt);
+    UpdateDeep(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->StoryTick(*this,Dt);
     Dog.WithButtons=Story.Day==5 && (Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep);
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
@@ -619,7 +622,10 @@ void ACampState::Tick(float Dt)
     if (Story.Day>=7 && Story.Campaign() && !Opening.Active()) StoryScene.Later.Show(*this,Dt);
     if (Story.HasKitchen() && !Opening.Active()) StoryScene.Kitchen.Warmth(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)
+    {
+        Host->DeepTick(*this);
         Thorns.Update(*this,*Host,StageTime(),Dt);
+    }
     if (bWoodView || Glade) ShowThorns(Dt);
     if (!ShowOpening(Dt))
     {

@@ -58,7 +58,7 @@ struct FThorn
     GENERATED_BODY()
     UPROPERTY() FVector Point=FVector::ZeroVector;
     UPROPERTY() float Yaw=180;
-    UPROPERTY() uint8 Life=BladeRules::ThornHealth;
+    UPROPERTY() int32 Life=BladeRules::ThornHealth;
     UPROPERTY() uint8 Phase=BladeRules::Nest;
     UPROPERTY() uint8 Target=0;
     UPROPERTY() uint8 Pattern=0;
@@ -67,20 +67,48 @@ struct FThorn
     UPROPERTY() bool Spin=false;
     // The first nest grows into the Old Stump for the day 8 hunt.
     UPROPERTY() bool Boss=false;
+    // The deep wood. Stop is zero for the two nests in the glade.
+    UPROPERTY() uint8 Kind=0;
+    UPROPERTY() uint8 Stop=0;
+    UPROPERTY() uint8 Level=1;
+    UPROPERTY() FVector Burrow=FVector::ZeroVector;
+    // Held back until the Old Stump calls. Only the host needs to know.
+    bool Hidden=false;
+    bool Wild() const { return Stop>0; }
     const BladeRules::Strike& Strike() const
     {
+        if (Kind==DeepWood::Mossback) return Spin?BladeRules::MossCharge:BladeRules::MossGore;
+        if (Kind==DeepWood::Wisp) return Spin?BladeRules::WispFlare:BladeRules::WispDart;
         return Boss?(Spin?BladeRules::StumpSweep:BladeRules::StumpStomp):Spin?BladeRules::Spin:BladeRules::Lunge;
     }
-    int32 MaxLife() const { return Boss?BladeRules::StumpHealth:BladeRules::ThornHealth; }
-    double Girth() const { return Boss?150.:88.; }
-    double Range() const { return Boss?(Spin?230.:300.):Spin?155.:223.; }
-    double Notice() const { return Boss?BladeRules::StumpNotice:BladeRules::Notice; }
-    FVector Den(int Index) const { return Boss?Stump():Home(Index); }
+    int32 Damage() const { return FMath::RoundToInt32(Strike().Damage*DeepWood::Harm(Level)); }
+    int32 MaxLife() const
+    {
+        const int32 Base=Boss?BladeRules::StumpHealth:Kind==DeepWood::Mossback?BladeRules::MossHealth:
+            Kind==DeepWood::Wisp?BladeRules::WispHealth:BladeRules::ThornHealth;
+        return FMath::RoundToInt32(Base*DeepWood::Health(Level));
+    }
+    double Girth() const { return Boss?150.:Kind==DeepWood::Mossback?125.:Kind==DeepWood::Wisp?70.:88.; }
+    const TCHAR* Name() const
+    {
+        return Boss?TEXT("The Old Stump"):Kind==DeepWood::Mossback?TEXT("Mossback"):
+            Kind==DeepWood::Wisp?TEXT("Wisp"):TEXT("Thornling");
+    }
+    double Range() const { return Kind==DeepWood::Mossback?(Spin?1050.:235.):Kind==DeepWood::Wisp?(Spin?175.:480.):Boss?(Spin?230.:300.):Spin?155.:223.; }
+    double Notice() const { return Wild()?BladeRules::DeepNotice:Boss?BladeRules::StumpNotice:BladeRules::Notice; }
+    FVector Den(int Index) const { return Wild()?Burrow:Boss?Stump():Home(Index); }
     void Grow(int Index,bool Big);
     static FVector Stump();
     FString Id(int Index) const;
     static FVector Home(int Index);
     static bool InGlade(FVector P);
+    static bool InDeep(FVector P);
+    // Anywhere a foe may fight. A deep one stays near its own clearing.
+    static bool InFight(FVector P) { return InGlade(P) || InDeep(P); }
+    bool Room(FVector P) const
+    {
+        return Wild()?InDeep(P) && FVector::DistSquared2D(P,Burrow)<FMath::Square(BladeRules::DeepLeash):InGlade(P);
+    }
     static bool Clear(const UWorld& World,FVector A,FVector B);
     void PhaseAt(uint8 New,double Now) { Phase=New; At=Now; }
 };
@@ -98,6 +126,10 @@ struct FThornScene
     double Absent=-1;
     bool bReset=false;
     void Update(ACampState& State,ACampMode& Host,double Now,float Dt);
+    // The deep wood's own creatures, in DeepFoes.cpp.
+    void Prowl(ACampState& State,ACampMode& Host,ACamper* const* People,double Now,float Dt);
+    void Populate(ACampState& State,double Now);
+    void Land(ACampState& State,ACampMode& Host,FThorn& Foe,int32 Index,ACamper* Player,double Now);
     void Swing(ACampState& State,ACampMode& Host,ACamper& Player,double Now);
     // Shared by the sword and by spells. Returns true when the blow lands the kill.
     bool Harm(ACampState& State,ACampMode& Host,ACamper& Player,int32 Index,int32 Damage,bool Stun,

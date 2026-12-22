@@ -97,6 +97,7 @@ void FStoryScene::Refresh(ACampState& State)
 
 void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
 {
+    if (Camper.InDeep()) return;
     const auto& Story=State.Story;
     const auto* Page=Story.Page();
     if (!Page) return;

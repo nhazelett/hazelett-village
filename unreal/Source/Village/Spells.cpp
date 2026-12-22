@@ -85,7 +85,7 @@ void ACampMode::CastSpell(ACamper& Player,float Yaw)
     {
         const auto Spot=Landing(Player,Way);
         const auto Flat=Spot-FVector(Player.bInWood?TrailRules::Offset:0.,0,0);
-        const bool Ground=Player.bInWood?FMath::Abs(Flat.X)<5800. && FMath::Abs(Flat.Y)<5800.:
+        const bool Ground=Player.bInWood?(FMath::Abs(Flat.X)<5800. && FMath::Abs(Flat.Y)<5800.) || Player.DeepGround(Spot):
             Store.Layout.bOpen || FVillagePlan::Get().OnGround(Spot,2950);
         if (Ground && Player.TeleportTo(Spot,Player.GetActorRotation())) To=Player.GetActorLocation();
         else To=From;
@@ -101,7 +101,7 @@ void ACampMode::CastSpell(ACamper& Player,float Yaw)
         {
             const auto& T=State->Pack[I];
             const FVector Delta=T.Point-From;
-            if (T.Life && Delta.Size2D()<=Spell->Reach+T.Girth() && FThorn::InGlade(T.Point) &&
+            if (T.Life && Delta.Size2D()<=Spell->Reach+T.Girth() && FThorn::InFight(T.Point) &&
                 FMath::Abs(FMath::UnwindDegrees(Delta.Rotation().Yaw-Yaw))<=Spell->Cone &&
                 FThorn::Clear(*GetWorld(),T.Point,From)) Near.Add(I);
         }

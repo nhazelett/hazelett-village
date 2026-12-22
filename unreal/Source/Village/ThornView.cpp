@@ -22,7 +22,15 @@ struct Briar
     bool Alive=false;
     bool Sculpt=false;
     bool Elder=false;
+    FString Look;
 };
+
+FString Dressed(const FThorn& T,int32 I)
+{
+    const TCHAR* Name=T.Kind==DeepWood::Mossback?(I%2?TEXT("ThornMossback"):TEXT("ThornMossbare")):
+        T.Kind==DeepWood::Wisp?TEXT("ThornWisp"):I%2?TEXT("ThornDry"):TEXT("ThornGreen");
+    return T.Boss && CampScenery::Model(TEXT("ThornElder"))?FString(TEXT("ThornElder")):FString(Name);
+}
 
 struct Leaf
 {
@@ -143,11 +151,16 @@ void ACampState::ShowThorns(float Dt)
     {
         const auto& T=Pack[I];
         auto& Art=Glade->Cast[I];
+        // The deep wood fills these places only while someone is out there.
+        if (T.Wild() ? !T.Life && !Art.Body.IsValid() : I>=GladeSize && !Art.Body.IsValid()) continue;
+        const bool Boar=T.Kind==DeepWood::Mossback,Wisp=T.Kind==DeepWood::Wisp;
         if (!Art.Body.IsValid())
         {
-            const TCHAR* Name=I?TEXT("ThornDry"):TEXT("ThornGreen");
-            Art.Sculpt=CampScenery::Model(Name)!=nullptr;
-            Art.Body=CampScenery::Piece(*this,Name,FTransform(T.Point),TEXT("Sphere"),I?TEXT("aa6c2f"):TEXT("70962f"));
+            Art.Look=Dressed(T,I);
+            Art.Elder=Art.Look==TEXT("ThornElder");
+            Art.Sculpt=CampScenery::Model(Art.Look)!=nullptr;
+            Art.Body=CampScenery::Piece(*this,Art.Look,FTransform(T.Point),TEXT("Sphere"),
+                Boar?TEXT("5d5a3c"):Wisp?TEXT("7fe6d8"):I%2?TEXT("aa6c2f"):TEXT("70962f"));
             Art.Last=T.Point;
             auto* Light=NewObject<UPointLightComponent>(this);
             Light->SetMobility(EComponentMobility::Movable);
@@ -159,11 +172,13 @@ void ACampState::ShowThorns(float Dt)
         }
         auto* Model=Art.Body.Get();
         auto* Glow=Art.Glow.Get();
-        // The first nest takes the Old Stump's own body while it is the tenant.
-        if (Art.Elder!=T.Boss && Art.Sculpt && CampScenery::Model(TEXT("ThornElder")))
+        // A place takes its tenant's own body: the Old Stump in the first
+        // nest, or whoever this trip put in a deep clearing.
+        if (const FString Look=Dressed(T,I); T.Life && Art.Look!=Look && Art.Sculpt && CampScenery::Model(Look))
         {
-            Art.Elder=T.Boss;
-            CampScenery::Dress(*Model,Art.Elder?TEXT("ThornElder"):TEXT("ThornGreen"));
+            Art.Look=Look;
+            Art.Elder=Look==TEXT("ThornElder");
+            CampScenery::Dress(*Model,Look);
         }
         // Only play this transition for a defeat the viewer actually saw.
         // A save joined in the middle of regrowth must stay empty.
@@ -189,12 +204,12 @@ void ACampState::ShowThorns(float Dt)
         const double Big=T.Boss?2.15:1.;
         const FVector RawDelta=T.Point-Art.Last;
         Art.Last+=RawDelta*Frac;
-        const double Speed=(T.Phase==Chase || T.Phase==Retreat)?FMath::Clamp(RawDelta.Size2D()/27.,0.,1.):0.;
+        const double Speed=(T.Phase==Chase || T.Phase==Retreat || (Boar && Lunging))?FMath::Clamp(RawDelta.Size2D()/27.,0.,1.):0.;
         Art.Step+=Speed*Dt*25.;
         const double Stride=FMath::Sin(Art.Step)*Speed;
         const double Bob=(1.-FMath::Abs(FMath::Cos(Art.Step)))*8*Speed;
         Art.Yaw+=FMath::UnwindDegrees(T.Yaw-Art.Yaw)*FMath::Min(1.,14.*Dt);
-        const double Twirl=T.Spin?360.*Impact-36.*Windup:0.;
+        const double Twirl=T.Spin && !Boar?360.*Impact-36.*Windup:0.;
         // A sword interruption also stuns, but it sets Hurt on the very
         // same tick. Only a deflected lunge carries through the shield.
         if (Stun && T.Hurt<T.At) Art.Parried=T.At;
@@ -202,11 +217,12 @@ void ACampState::ShowThorns(float Dt)
         const double Fly=Stun && Since>=0.?FMath::Clamp(Since/.298,0.,1.):1.;
         const double Throw=FMath::Sin(UE_DOUBLE_PI*FMath::SmoothStep(.07,1.,Fly));
         const double Land=1.-FMath::SmoothStep(.45,1.,Fly);
-        const double Tilt=3.*FMath::Sin(4*Now+I)+Windup*17+Hurt*18-
-            (Lunging?23.:23.*Land)+53.*Throw;
+        const double Heft=Boar?.38:1.;
+        const double Tilt=Heft*3.*FMath::Sin(4*Now+I)+Heft*Windup*17+Hurt*18-
+            Heft*(Lunging?23.:23.*Land)+53.*Heft*Throw;
         const double Roll=Stun?(29+9*FMath::Sin(17*Time))*FMath::SmoothStep(.0,.37,Fly)-55.*Throw:Stride*3;
         const FVector Dir=FRotator(0,Art.Yaw,0).Vector();
-        double Pounce=T.Spin?17.:48.;
+        double Pounce=Boar?12.:T.Spin?17.:48.;
         if (Lunging && T.Target && !T.Spin)
             for (TActorIterator<ACamper> It(GetWorld());It;++It)
                 if (It->Slot==T.Target && It->bInWood)
@@ -225,13 +241,13 @@ void ACampState::ShowThorns(float Dt)
         const FVector Pivot=FVector::UpVector*(Art.Sculpt?46.*Big*(Jump+Land):0.);
         const FVector P=Art.Last-Dir*(21.*Windup+17.*Hurt+Back+32.*Throw)+
             FVector::UpVector.Cross(Dir)*(33.*Throw)+Pivot-R.RotateVector(Pivot)+
-            FVector(0,0,Bob+Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce+FlyHeight);
+            FVector(0,0,(Wisp?58.+13.*FMath::Sin(2.3*Now+I*1.7):0.)+Heft*Bob+Heft*Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce+FlyHeight);
         const double Fade=T.Life?1.:1.-FMath::SmoothStep(.13,1.,Finish);
         const FVector Scale=(Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86))*Fade*Big;
         FTransform Body(R,P+FVector(0,0,Art.Sculpt?0:41*Big),Scale);
         // Follow the visible body through the jump and catch. Keep the
         // health bar clear of the crown even during the tumble.
-        Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,(Art.Elder?104.:133.)*Big+18.*Throw);
+        Art.Crown=P-Pivot+R.RotateVector(Pivot)+FVector(0,0,(Art.Elder?104.:Boar?186.:Wisp?152.:133.)*Big+18.*Throw);
         // Keep both sides of the hit still for the same beat, then let
         // the target tumble away. No AI clock or hit volume moves here.
         const double Release=Now-Art.Struck-Art.Pause;
@@ -258,16 +274,19 @@ void ACampState::ShowThorns(float Dt)
         const FLinearColor GlowColor=T.Spin?FLinearColor(1,.032f,.011f):FLinearColor(1,.55f,.067f);
         const float Intensity=Wind?float(.48+1.59*Windup):Lunging?float(1.35+Flash*1.91):0.f;
         Glow->SetWorldLocation(Body.GetLocation()+FVector(0,0,(Art.Sculpt?82.:41.)*Big));
-        Glow->SetLightColor(GlowColor);
-        Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f);
+        // A Wisp carries its own light between warnings.
+        const bool Calm=Wisp && T.Life && Intensity<=0;
+        const FLinearColor Flame(.12f,.86f,.78f);
+        Glow->SetLightColor(Calm?Flame:GlowColor);
+        Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f+(Calm?1500.f+240.f*float(FMath::Sin(7.*Now+I)):0.f));
         if (auto* Mat=Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0)))
         {
-            const auto Color=GlowColor*Intensity+FLinearColor(.71f,1.f,1.45f)*float(Hurt+(Stun?.29:0.));
+            const auto Color=GlowColor*Intensity+FLinearColor(.71f,1.f,1.45f)*float(Hurt+(Stun?.29:0.))+(Calm?Flame*.62f:FLinearColor(0,0,0,0));
             Mat->SetVectorParameterValue(TEXT("Edge"),Color);
             for (int J:{1,-1})
             {
                 // The stump has no painted legs to swing.
-                const FVector Lift=Art.Elder?FVector::ZeroVector:Dir*(Stride*11.*J)+FVector(0,0,Speed*FMath::Max(0.,FMath::Cos(Art.Step)*J)*13.);
+                const FVector Lift=Art.Elder || Wisp?FVector::ZeroVector:Dir*(Stride*11.*J)+FVector(0,0,Speed*FMath::Max(0.,FMath::Cos(Art.Step)*J)*13.);
                 Mat->SetVectorParameterValue(J>0?TEXT("StepA"):TEXT("StepB"),FLinearColor(Lift.X,Lift.Y,Lift.Z));
             }
         }

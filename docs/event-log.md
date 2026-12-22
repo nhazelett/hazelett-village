@@ -166,3 +166,20 @@ The valley is part of the host's village. The host uses the existing gathering a
 ## Whisperwood crossings
 
 The host writes `area_entered` or `area_left` once when a connected player crosses the boundary. The stable player ID is `actor`, `whisperwood` is `target`, and `details.sector` records the crossing's sector. A restart or reconnect establishes the player's starting side.
+
+## Deep Wood trips
+
+The Deep Wood lies past the marker at the end of the Whisperwood path. One trip belongs to the whole village and ends when the last player leaves. The host writes every row, and `details.sector` works as it does in the rest of the Whisperwood.
+
+| Verb | Target | Meaning |
+| --- | --- | --- |
+| `deep_trip_started` | `deep_wood` | The first player went in and a new trail was laid out. `amount` is the level. |
+| `deep_entered`, `deep_left` | `deep_wood` | One player went in or out. `amount` is the level. Leaving records `gate` or `home`. |
+| `deep_clearing_won` | `clearing_` and its number, from 0 | The last creature in a clearing fell and its brambles opened. Once per clearing per trip. |
+| `deep_fire_lit`, `deep_fire_rest` | `deep_campfire` | A player lit the campfire, or rested at a lit one. |
+| `deep_forage` | `Wild berries` | A player picked a side patch. `amount` is 3. |
+| `deep_loot` | The fallen creature's ID | What it left for the village stock. `details.goods` maps each item name to its count. |
+| `deep_trip_won` | `deep_wood` | The Old Stump at the end fell. `amount` is the level. |
+| `deep_trip_ended` | `deep_wood` | The last player left. Records `finished` or `left`. |
+
+`mossback_defeated` and `wisp_defeated` follow `thornling_defeated`. `foe_attack` gains the attack IDs `mossback_gore`, `mossback_charge`, `wisp_dart` and `wisp_flare`.
