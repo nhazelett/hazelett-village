@@ -338,6 +338,17 @@ template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vec
         for (const auto& P:Near) if (P.Kind==Floor && P.X==Q.X && P.Y==Q.Y && P.Z<Q.Z) return true;
         return false;
     };
+    auto Divides=[&](const Piece& Q)
+    {
+        int Rooms=0;
+        for (const auto& P:Near) if (P.Kind==Floor && Beside(P,Q) && (P.Z==Q.Z || P.Z+Storey==Q.Z)) Rooms|=P.X<Q.X || P.Y<Q.Y?1:2;
+        return Rooms==3;
+    };
+    auto Walled=[&](const Piece& Q)
+    {
+        for (const auto& P:Near) if (Tall(P.Kind) && P.Z==Q.Z && Beside(Q,P)) return Indoors(Q);
+        return false;
+    };
     auto Try=[&](int X,int Y,int Turn)
     {
         Piece Q{0,Kind,Pattern,X,Y,0,Turn&3,false};
@@ -374,6 +385,9 @@ template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vec
             // Rooms come before balconies: over a floor, a storey or a roof
             // is most likely wanted. Looking farther out still gets the rest.
             if ((Slope(Kind) || (Kind==Floor && Z>=Soil+Storey/2)) && !Indoors(Q)) Score+=95.;
+            // Outside walls before dividing ones, and no roof inside a room.
+            if (Edge(Kind) && Joined && Divides(Q)) Score+=70.;
+            if (Slope(Kind) && Walled(Q)) Score+=70.;
             if (!Joined && Z==Soil && !Near.empty()) Score+=12.;
             if (Score>=Best || Conflict(Q,Near)) continue;
             Best=Score;

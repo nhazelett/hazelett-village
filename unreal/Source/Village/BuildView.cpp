@@ -97,7 +97,15 @@ void FWorksView::Refresh()
         if (!Build::OnGround(P.Kind) || P.Kind==Build::Lantern) continue;
         const double* Known=Ground.Find(P.Id);
         const double Low=Kept.Add(P.Id,Known?*Known:Build::Beneath(P,Works::Soil).Low);
-        if (At.Z<Low+190.) Earth.Add(P.Id,At);
+        // A wall on a floor has no grass of its own to clear.
+        bool Indoors=false;
+        if (Build::Edge(P.Kind))
+            for (const int32 Side:{0,2})
+            {
+                const auto D=Build::Dir(P.Turn+Side);
+                Indoors|=Floors.Contains(Build::Plan::Key(P.X+2*D.X,P.Y+2*D.Y,P.Z));
+            }
+        if (At.Z<Low+190. && !Indoors) Earth.Add(P.Id,At);
         if (P.Kind!=Build::Floor) continue;
         // A raised first floor stands on stone. A balcony doesn't.
         const double Drop=At.Z-Build::Skirt-Low;
