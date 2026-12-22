@@ -23,8 +23,8 @@
       "opens": "A kitchen on wheels",
       "why": "Whatever's cooking in that cart, it's stuck in the mud.",
       "scene": {
-        "view": -90,
-        "at": {"Mags": [-5088, -364], "Mayor Hale": [-5230, -425], "Bramble": [-4950, -425]},
+        "view": -75,
+        "at": {"Mags": [-5088, -364], "Bramble": [-4960, -385], "Mayor Hale": [-4835, -440]},
         "lines": [
           {"speaker": "Bramble", "line": "Easy now. That wheel's in up to the axle."},
           {"speaker": "Mags", "line": "Oh, I know it is, love. I've been telling it so for an hour. I'm Mags. I cook."},

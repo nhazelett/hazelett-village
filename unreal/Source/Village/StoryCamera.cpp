@@ -320,7 +320,10 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
     {
         FVector Side(-Forward.Y,Forward.X,0);
         if ((Side|Stage)<0) Side*=-1;
-        Eye=Head+((Forward*.89+Side*.45)*(196-Push*.35)+FVector(0,0,9))*Scale;
+        // Leave room above Mags for her horns.
+        const bool Horns=Line.Speaker==TEXT("Mags");
+        if (Horns) Head.Z+=6;
+        Eye=Head+((Forward*.89+Side*.45)*((Horns?228:196)-Push*.35)+FVector(0,0,9))*Scale;
         Target=Head+(Side*-11+FVector(0,0,-10))*Scale;
         View.FOV=46;
     }
