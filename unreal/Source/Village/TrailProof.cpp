@@ -214,7 +214,9 @@ void ACamper::TrailProof(float Dt)
                 FJsonSerializer::Serialize(Row,TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Snapshot));
                 int32 Visible=0;
                 for (const auto& Item:State->StoryScene.Garden.Models)
-                    if (Item.Key.StartsWith(TEXT("plot")) && Item.Key.Contains(TEXT("veg")) && Item.Value->IsVisible()) ++Visible;
+                    // Grown vegetables only, not the fresh mounds and seed leaves.
+                    if (Item.Key.StartsWith(TEXT("plot")) && Item.Key.Contains(TEXT("veg")) && !Item.Key.Contains(TEXT("soil")) &&
+                        !Item.Key.Contains(TEXT("leaf")) && Item.Value->IsVisible()) ++Visible;
                 UE_LOG(LogTemp,Display,TEXT("FARM_SAMPLE %d %d %u %d %d %d %d %d %d %d %d %d%s"),Slot,TrailCommand,
                     FCrc::StrCrc32(*Snapshot),F.Winner,F.Trophy,int(F.HatBack),F.Patches.Num(),Visible,
                     int(Use.Action),Use.Id,Use.Option,BedSide,*Plots);
