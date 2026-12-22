@@ -182,6 +182,7 @@ void FThornScene::Update(ACampState& State,ACampMode& Host,double Now,float Dt)
             continue;
         }
         if (ResetNow) { T.Grow(I,T.Boss); C=FThornClock(); }
+        if (T.Phase==Rise && Time<RiseTime) continue;
         for (const auto* Person:People)
         {
             if (!Person || !Person->bInWood || Person->Blade.Down() || Person->Blade.Waiting ||
@@ -254,7 +255,8 @@ void FThornScene::Update(ACampState& State,ACampMode& Host,double Now,float Dt)
             else if (T.Phase!=Nest) { T.Yaw=180; T.PhaseAt(Nest,Now); }
             continue;
         }
-        if (T.Phase==Nest)
+        if (T.Buried()) { Rouse(State,Host,T,C,*Nearest,I,Now); continue; }
+        if (T.Phase==Nest || T.Phase==Rise)
         {
             C.Next=FMath::Max(C.Next,Now+.59+.49*I);
             State.Clash(T.Point,Turn,Nearest->Slot,0);
@@ -335,6 +337,7 @@ bool FThornScene::Harm(ACampState& State,ACampMode& Host,ACamper& Player,int32 I
 {
     using namespace BladeRules;
     auto& T=State.Pack[Index];
+    if (T.Buried() || T.Phase==Rise) return false;
     const FString Id=T.Id(Index);
     const bool Magic=Name.StartsWith(TEXT("spell_"));
     T.Life=FMath::Max(0,T.Life-Damage);

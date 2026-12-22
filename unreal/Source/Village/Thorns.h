@@ -67,6 +67,9 @@ struct FThorn
     UPROPERTY() bool Spin=false;
     // The first nest grows into the Old Stump for the day 8 hunt.
     UPROPERTY() bool Boss=false;
+    // It has climbed out once since it grew. Until then it looks like a stump.
+    UPROPERTY() bool Met=false;
+    bool Buried() const { return Boss && !Met && Phase==BladeRules::Nest; }
     // The deep wood. Stop is zero for the two nests in the glade.
     UPROPERTY() uint8 Kind=0;
     UPROPERTY() uint8 Stop=0;
@@ -129,6 +132,8 @@ struct FThornScene
     // The deep wood's own creatures, in DeepFoes.cpp.
     void Prowl(ACampState& State,ACampMode& Host,ACamper* const* People,double Now,float Dt);
     void Populate(ACampState& State,double Now);
+    // In StumpRise.cpp.
+    void Rouse(ACampState& State,ACampMode& Host,FThorn& T,FThornClock& C,ACamper& First,int32 Index,double Now);
     void Land(ACampState& State,ACampMode& Host,FThorn& Foe,int32 Index,ACamper* Player,double Now);
     void Swing(ACampState& State,ACampMode& Host,ACamper& Player,double Now);
     // Shared by the sword and by spells. Returns true when the blow lands the kill.

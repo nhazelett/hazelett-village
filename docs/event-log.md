@@ -183,3 +183,5 @@ The Deep Wood lies past the marker at the end of the Whisperwood path. One trip 
 | `deep_trip_ended` | `deep_wood` | The last player left. Records `finished` or `left`. |
 
 `mossback_defeated` and `wisp_defeated` follow `thornling_defeated`. `foe_attack` gains the attack IDs `mossback_gore`, `mossback_charge`, `wisp_dart` and `wisp_flare`.
+
+`boss_rose` is written when somebody first comes near a buried Old Stump, on Day 8 or in the Deep Wood. The nearest player is `actor` and `old_stump` is `target`. It can appear again after the stump regrows, the clearing resets or the world reloads.

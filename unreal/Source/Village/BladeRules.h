@@ -169,6 +169,8 @@ namespace BladeRules
     constexpr Strike StumpSweep{1.05,.36,.55,1.10,270,0,22};
     constexpr int StumpHealth=200, StumpFinish=60, StumpHeart=5;
     constexpr double StumpNotice=900., StumpReach=760.;
+    // Its entrance: the ground stirs, it climbs out, it stands and is named.
+    constexpr double RiseUp=1.5, RiseStand=3.3, RiseTime=5.3, RiseNear=2100.;
     // A Mossback gores up close and charges from across a clearing. A Wisp
     // hangs back, darts in, and flares when someone crowds it.
     constexpr Strike MossGore{.62,.30,.58,.80,215,150,16};
@@ -189,6 +191,6 @@ namespace BladeRules
     {
         return Remaining>0 && Remaining<=Accent(Red);
     }
-    enum Step : unsigned char { Nest, Chase, Tell, Attack, Hop, Stunned, Retreat, Gone };
+    enum Step : unsigned char { Nest, Chase, Tell, Attack, Hop, Stunned, Retreat, Gone, Rise };
     enum Effect : unsigned char { Slash, Contact, Warn, Scratch, Catch, Ring, Scatter, Bruise, Mend, Skip, Turn };
 }

@@ -72,6 +72,7 @@ void FThornScene::Prowl(ACampState& State,ACampMode& Host,ACamper* const* People
         if (!T.Wild() || !T.Life) continue;
         const double Time=Now-T.At;
         const bool Boar=T.Kind==DeepWood::Mossback,Light=T.Kind==DeepWood::Wisp;
+        if (T.Phase==Rise && Time<RiseTime) continue;
 
         // Half beaten, the Old Stump calls the two it kept back.
         if (T.Boss && T.Life*2<=T.MaxLife())
@@ -182,7 +183,8 @@ void FThornScene::Prowl(ACampState& State,ACampMode& Host,ACamper* const* People
             }
             continue;
         }
-        if (T.Phase==Nest)
+        if (T.Buried()) { Rouse(State,Host,T,C,*Nearest,I,Now); continue; }
+        if (T.Phase==Nest || T.Phase==Rise)
         {
             C.Next=FMath::Max(C.Next,Now+.6+.45*((I-GladeSize)%4));
             State.Clash(T.Point,Turn,Nearest->Slot,0);

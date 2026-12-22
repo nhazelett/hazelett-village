@@ -147,6 +147,7 @@ private:
     void DrawFence(const class ACamper& Camper);
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
+    void DrawRise(const ACampState& State,const class ACamper& Local,const FThorn& Foe);
     void DrawDeep(const ACampState& State,const class ACamper& Local);
     void DrawCombat(const ACampState& State,const class ACamper& Local);
     void DrawGather(const ACampState& State,const class ACamper& Local);
@@ -286,6 +287,12 @@ public:
     bool HasBowOut() const;
     void BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt);
     void LeaveFight();
+    // The Old Stump's entrance, in StumpRise.cpp.
+    const FThorn* Rising() const;
+    void RiseTick();
+    bool RiseCamera(const ACampState& State,FMinimalViewInfo& View);
+    UFUNCTION(Server,Reliable) void ServerRiseSkip();
+    bool bRiseHold=false;
     void WeaponFrame(const FBladePose& Pose);
     void BladeImpact(uint8 Effect,uint8 Move,double Now);
     double WarningLeft(const FThorn& Thorn,double Now) const;

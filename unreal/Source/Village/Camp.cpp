@@ -218,6 +218,7 @@ void ACamper::Tick(float DeltaSeconds)
     if (IsLocallyControlled())
     {
         LessonTick();
+        RiseTick();
         TrailTick(DeltaSeconds);
         const auto* State=GetWorld()->GetGameState<ACampState>();
         if (bInWood || BattleFraming>0 || BowFrame>0 || StudyFrame>0 || (State && State->Story.HasHunt()))
@@ -462,6 +463,7 @@ void ACampHUD::DrawHUD()
     const auto* Viewer=Cast<ACamper>(PlayerOwner->GetPawn());
     if (!Viewer) return;
     if (Viewer->TrailTime>=0) { DrawCrossing(*Viewer); return; }
+    if (const auto* Foe=Viewer->Rising(); Foe && Stage) { DrawRise(*Stage,*Viewer,*Foe); return; }
     if (Stage && DrawLesson(*Stage,*Viewer)) return;
     if (Viewer->bJournal && !Viewer->FitView)
     {

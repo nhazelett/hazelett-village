@@ -56,7 +56,7 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         const auto& T=State.Pack[I];
         const bool Selected=I+1==Blade.Focus;
         const double Distance=FVector::Dist2D(T.Point,Local.GetActorLocation());
-        if (!T.Life || Distance>2210 || Blade.Down()) continue;
+        if (!T.Life || T.Buried() || Distance>2210 || Blade.Down()) continue;
         FVector2D P;
         if (!PlayerOwner->ProjectWorldLocationToScreen(State.ThornLabel(I),P) ||
             P.X<14 || P.X>W-14 || P.Y<0 || P.Y>H-70) continue;

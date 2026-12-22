@@ -105,6 +105,28 @@ void ACampHUD::DrawCrossing(const ACamper& Local)
     }
 }
 
+void ACampHUD::DrawRise(const ACampState& State,const ACamper& Local,const FThorn& Foe)
+{
+    using namespace BladeRules;
+    const float W=Canvas->SizeX,H=Canvas->SizeY,Unit=FMath::Min(W/1120,H/630);
+    const double Age=State.StageTime()-Foe.At;
+    const float Shut=float(FMath::SmoothStep(0.,.35,Age)*(1.-FMath::SmoothStep(RiseTime-.3,RiseTime,Age)));
+    const float Bar=H*.115f*Shut;
+    const float A=float(FMath::SmoothStep(RiseStand+.15,RiseStand+.55,Age))*Shut;
+    // The lower band opens up to hold the name, clear of the stump itself.
+    const float Foot=Bar+FMath::Max(0.f,122*Unit-H*.115f)*A;
+    DrawRect(FLinearColor::Black,0,0,W,Bar);
+    DrawRect(FLinearColor::Black,0,H-Foot,W,Foot+1);
+    if (Age>.6 && Shut>.9f) Inscribe(Canvas,TEXT("F   Skip"),W-70*Unit,H-36*Unit,14*Unit,Pigment(TEXT("fff1d2"),.72f));
+    if (A<=.01f) return;
+    const float X=W*.5f,Y=H-80*Unit;
+    const auto Gold=Pigment(TEXT("f5c57d"),A);
+    Inscribe(Canvas,Foe.Name(),X,Y,46*Unit,Pigment(TEXT("fff1d2"),A),true);
+    DrawLine(X-170*Unit*A,Y+31*Unit,X+170*Unit*A,Y+31*Unit,Gold,1.5f*Unit);
+    Inscribe(Canvas,Foe.Wild()?FString::Printf(TEXT("Deep Wood    Level %d"),Foe.Level):FString(TEXT("It was never asleep.")),
+        X,Y+50*Unit,18*Unit,Gold);
+}
+
 void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();

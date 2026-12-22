@@ -59,6 +59,7 @@ void ACamper::DeepPilot(float Dt)
         AddMovementInput(Way);
         if (Aim) Look(P+Way*500.);
     };
+    if (Rising()) return;
     const FVector Before=A.Last;
     ON_SCOPE_EXIT { A.Last=P; };
     if (Before.IsZero()) return;
