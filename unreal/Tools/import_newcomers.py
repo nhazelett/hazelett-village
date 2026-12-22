@@ -13,10 +13,12 @@ import unreal as ue
 SOURCE = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Local/Newcomers"
 ROOT = "/Game/Firelight"
 CAST = ROOT + "/Villagers"
-BODIES = {"VillageEzgi": "VillageHazel"}
+BODIES = {"VillageEzgi": "VillageHazel", "VillageBalloonist": "VillageTobin"}
 # Full XYZ spans in local centimetres. Wheeled props face +Y with axles along X.
 PROPS = {"EzgiWagon": ((170, 245), (290, 400), (210, 270)),
-         "EzgiWagonWheel": ((8, 25), (76, 80), (76, 80))}
+         "EzgiWagonWheel": ((8, 25), (76, 80), (76, 80)),
+         "BalloonBasket": ((120, 138), (120, 138), (98, 104)),
+         "BalloonEnvelope": ((422, 460), (422, 460), (654, 694))}
 LIB = ue.EditorAssetLibrary
 
 
@@ -92,6 +94,12 @@ def check_prop(name, obj):
             raise ValueError(f"Unexpected {name} bounds {box}")
     if name == "EzgiWagonWheel" and (box.max + box.min).length() > 1:
         raise ValueError("Wheel must pivot at its hub")
+    # The rope feet and basket floor each sit on their local ground plane.
+    # Sway about the centre of the basket rim without tipping the pilot.
+    if name in ("BalloonBasket", "BalloonEnvelope"):
+        centre = (box.max + box.min) * 0.5
+        if abs(box.min.z) > 1.0 or max(abs(centre.x), abs(centre.y)) > 2.0:
+            raise ValueError(f"Unexpected {name} pivot {box}")
     ue.log(f"NEWCOMER {name} bounds {box}")
 
 
