@@ -200,6 +200,10 @@ struct FFamilyStory
             Glade && HasLesson(*Glade));
     }
     bool HasForge() const;
+    // The Deep Wood's goods go into a player's own sword, in Reforge.cpp.
+    bool Reforges(int32 Seat) const;
+    bool CanReforge(int32 Seat) const;
+    TArray<FString> ReforgeList(int32 Seat) const;
     FVector Soot() const;
     bool CanPetSoot(const FVector& P) const;
     FString ToolGate(const FString& Id,int32 Seat) const;

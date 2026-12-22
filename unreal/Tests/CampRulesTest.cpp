@@ -69,6 +69,23 @@ int main()
         assert(A.Walls.size()==B.Walls.size() && A.Path(100.)==B.Path(100.) && A.Path(100.)!=C.Path(100.));
         assert(DeepWood::Make(91,1).Path(100.)==A.Path(100.) && DeepWood::Make(91,1).Foes.size()<A.Foes.size());
         assert(DeepWood::Health(1)==1. && DeepWood::Harm(1)==1. && DeepWood::Health(9)>DeepWood::Health(8));
+        // One won trip pays for one reforge at that level, tusks aside, and a
+        // sword kept level with the wood never needs more swings.
+        for (int Level=1;Level<DeepWood::TopLevel;++Level)
+        {
+            const auto Cost=DeepWood::Reforge(Level);
+            for (unsigned Seed=1;Seed<=40;++Seed)
+            {
+                int Thorns=0,Glow=0;
+                for (const auto& Foe:DeepWood::Make(Seed*7919u,Level).Foes)
+                {
+                    Thorns+=Foe.Kind==DeepWood::Thornling && !Foe.Hidden;
+                    Glow+=Foe.Kind==DeepWood::Wisp;
+                }
+                assert(Thorns>=Cost.Thorns && Glow>=Cost.Glow && 2+Level/4>=Cost.Heartwood);
+            }
+            assert(DeepWood::Edge(Level)>=DeepWood::Health(Level+1) && DeepWood::Edge(Level)>DeepWood::Edge(Level-1));
+        }
         assert(TrailRules::Safe({0,DeepWood::MidY,93},true) && !TrailRules::Safe({0,DeepWood::MidY,93},false));
         assert(!TrailRules::Safe({0,9000,93},true) && !TrailRules::Safe({0,DeepWood::MidY,20},true));
         std::puts("PASS 120 deep-wood maps stay closed, reachable and the same on every machine");

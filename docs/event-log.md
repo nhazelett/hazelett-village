@@ -178,10 +178,12 @@ The Deep Wood lies past the marker at the end of the Whisperwood path. One trip 
 | `deep_clearing_won` | `clearing_` and its number, from 0 | The last creature in a clearing fell and its brambles opened. Once per clearing per trip. |
 | `deep_fire_lit`, `deep_fire_rest` | `deep_campfire` | A player lit the campfire, or rested at a lit one. |
 | `deep_forage` | `Wild berries` | A player picked a side patch. `amount` is 3. |
-| `deep_loot` | The fallen creature's ID | What it left for the village stock. `details.goods` maps each item name to its count. |
+| `deep_loot` | The fallen creature's ID | What it left for the village stock. `details.goods` maps each item name to its count. Heartwood, Thorns, Wisp glow and Mossback tusks come once for each player on the trip. |
 | `deep_trip_won` | `deep_wood` | The Old Stump at the end fell. `amount` is the level. |
 | `deep_trip_ended` | `deep_wood` | The last player left. Records `finished` or `left`. |
 
 `mossback_defeated` and `wisp_defeated` follow `thornling_defeated`. `foe_attack` gains the attack IDs `mossback_gore`, `mossback_charge`, `wisp_dart` and `wisp_flare`.
 
 `boss_rose` is written when somebody first comes near a buried Old Stump, on Day 8 or in the Deep Wood. The nearest player is `actor` and `old_stump` is `target`. It can appear again after the stump regrows, the clearing resets or the world reloads.
+
+`sword_reforged` is written when a player finishes raising their own sword one level at Tobin's anvil. `target` is `sword`, `details.level` is the new level, `details.name` is the sword's name and `details.spent` maps each item name to the count taken from the village stock.

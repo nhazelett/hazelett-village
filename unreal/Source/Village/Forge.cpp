@@ -113,8 +113,8 @@ void FForgeState::Write(const Obj& Row) const
         Obj P=MakeShared<FJsonObject>();
         P->SetNumberField(TEXT("geodes"),B.Geodes);
         P->SetNumberField(TEXT("missed"),B.Missed);
-        P->SetNumberField(TEXT("choice"),B.Choice);
-        P->SetNumberField(TEXT("work_ms"),B.Work);
+        P->SetNumberField(TEXT("choice"),B.Reforging()?0:B.Choice);
+        P->SetNumberField(TEXT("work_ms"),B.Reforging()?0:B.Work);
         Seq Items;
         for (const auto& T:B.Tools)
         {

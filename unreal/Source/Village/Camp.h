@@ -574,6 +574,9 @@ private:
     void Mine(ACamper& Player,FGatherSite& Site);
     void SmithInput(ACamper& Player,int32 Choice);
     void SmithTick(ACamper& Player);
+    // In Reforge.cpp.
+    void ReforgeStart(ACamper& Player,bool Choose);
+    void ReforgeTick(ACamper& Player);
     bool HunterGift(ACamper& Player,const FStoryTask& Step);
     void HuntTick(ACampState& State,float Dt);
     void HuntEvent(const TCHAR* Verb,ACamper& Player,const FString& Target,const FVector& At,

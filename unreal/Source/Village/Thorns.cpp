@@ -324,8 +324,10 @@ void FThornScene::Swing(ACampState& State,ACampMode& Host,ACamper& Player,double
         const bool Finish=State.Story.Campaign() && T.Phase==Stunned && Blade.Action==Heavy &&
             Player.Skills.Gate(TEXT("finisher")).IsEmpty();
         const bool Keen=State.Story.HasKitchen() && Player.Skills.KeenUntil>State.Story.Kitchen.Time;
-        const int Damage=Finish?(T.Boss || T.Kind==DeepWood::Mossback?FMath::Min(StumpFinish,int(T.Life)):T.Life):
-            FMath::RoundToInt(AttackMove.Damage*(Keen?KeenGain:1.));
+        const double Power=State.Story.HasHunt()?DeepWood::Edge(State.Story.Hunt.For(Player.Slot).Edge):1.;
+        const int Damage=Finish?(T.Boss || T.Kind==DeepWood::Mossback?
+            FMath::Min(FMath::RoundToInt32(StumpFinish*Power),int(T.Life)):T.Life):
+            FMath::RoundToInt32(AttackMove.Damage*Power*(Keen?KeenGain:1.));
         const bool Stun=(Blade.Action==Heavy || Blade.Action==Light4 || Blade.Action==Thrust) && !T.Spin;
         Harm(State,Host,Player,I,Damage,Stun,Finish?TEXT("finisher"):Name,Now);
     }

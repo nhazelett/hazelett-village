@@ -1,5 +1,6 @@
 #include "Hunt.h"
 #include "BladeRules.h"
+#include "DeepWood.h"
 #include "Story.h"
 #include "JsonObjectConverter.h"
 #include "Misc/FileHelper.h"
@@ -268,6 +269,7 @@ void FHunt::Write(const Obj& Row) const
 }
 
 // Saves from before December 21, 2026 hold a medal beside each best score.
+// Saves from before December 22, 2026 have no sword level.
 static void DropMedals(const Obj& Data)
 {
     const TArray<TSharedPtr<FJsonValue>>* List=nullptr;
@@ -276,6 +278,7 @@ static void DropMedals(const Obj& Data)
     {
         const Obj* Archer=nullptr;
         if (!Value->TryGetObject(Archer)) continue;
+        if (!(*Archer)->HasField(TEXT("edge"))) (*Archer)->SetNumberField(TEXT("edge"),0);
         for (const TCHAR* Name:{TEXT("post"),TEXT("mark")})
         {
             const Obj* Best=nullptr;
@@ -296,6 +299,7 @@ bool FHunt::Read(const Obj& Row)
     for (const auto& P:Players)
     {
         if (!CleanName(P.Sword) || P.Owner.Len()>64 || (P.Owner.IsEmpty() && (P.Bow || !P.Sword.IsEmpty())) ||
+            P.Edge<0 || P.Edge>=DeepWood::TopLevel || (P.Owner.IsEmpty() && P.Edge) ||
             !P.Bag.Valid() || P.Hits<0 || P.Hits>R.Hits || P.Post.Score<0 || P.Mark.Score<0) return false;
     }
     TSet<FString> Seen;

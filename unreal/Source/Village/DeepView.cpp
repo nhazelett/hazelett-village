@@ -579,7 +579,8 @@ void ACampHUD::DrawDeep(const ACampState& State,const ACamper& Local)
     if (Use && !Local.Blade.Down() && !Local.Blade.Helping)
     {
         const FString Line=Use==DeepWay::Enter?FString::Printf(TEXT("Into the Deep Wood    Level %d"),
-                Run.Level?Run.Level:FMath::Min(Run.Best+1,DeepWood::TopLevel)):
+                Run.Level?Run.Level:FMath::Min(Run.Best+1,DeepWood::TopLevel))+(State.Story.HasHunt()?
+                    FString::Printf(TEXT("    /    Your sword is level %d"),State.Story.Hunt.For(Local.Slot).Edge+1):FString()):
             Use==DeepWay::Leave?FString(TEXT("Back to the Whisperwood")):
             Use==DeepWay::Rest?FString(Run.Lit?TEXT("Rest by the fire"):TEXT("Light the fire")):
             Use==DeepWay::Pick?FString(TEXT("Pick the berries")):FString(TEXT("Home to Hazelett Village"));
