@@ -71,7 +71,7 @@
       "opens": "Hunting and Wren's Mark",
       "why": "If you can read tracks, you'll always find food, and nothing in the woods will sneak up on you.",
       "scene": {
-        "view": -90,
+        "view": -60,
         "at": {"Wren": [-201, 1008], "Mayor Hale": [-335, 965], "Bramble": [-70, 955]},
         "lines": [
           {"speaker": "Mayor Hale", "line": "Hello there! Are you lost? Are you hungry? Is that an OWL?"},
