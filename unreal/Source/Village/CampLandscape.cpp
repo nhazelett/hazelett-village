@@ -305,7 +305,7 @@ void ACampState::Plant()
         L.Glow=Light(*this,Centre,FLinearColor(1,.49f,.13f),960,386);
         for (int I=0;I<9;++I)
         {
-            auto* Bug=Shape(*this,TEXT("Sphere"),Centre,FVector(.035),TEXT("fff487"),FRotator::ZeroRotator,false);
+            auto* Bug=Shape(*this,TEXT("Sphere"),Centre,FVector(.012),TEXT("fff487"),FRotator::ZeroRotator,false);
             if (auto* Spark=Shader(TEXT("M_Ember"))) Bug->SetMaterial(0,Spark);
             Bug->SetMobility(EComponentMobility::Movable);
             L.Flies.Add(Bug);

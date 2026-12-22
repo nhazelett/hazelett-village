@@ -72,31 +72,31 @@
       "why": "If you can read tracks, you'll always find food, and nothing in the woods will sneak up on you.",
       "scene": {
         "view": -60,
-        "at": {"Wren": [-180, 1890], "owl": [-1500, 2600, 760], "Mayor Hale": [60, 330], "Bramble": [170, 270]},
+        "at": {"Wren": [-180, 1890], "owl": [-560, 1640, 380], "Mayor Hale": [60, 330], "Bramble": [170, 270]},
         "lines": [
           {
             "seconds": 4.6,
-            "cam": {"eye": [[-470, 560, 150], [-420, 640, 165]], "look": ["owl"], "fov": 46},
-            "move": {"owl": [[-900, 1900, 520], [-460, 1380, 330], [-268, 1034, 132]]},
-            "pace": {"owl": 540}
+            "cam": {"eye": [[110, 860, 105], [50, 900, 118]], "look": ["owl"], "fov": 40},
+            "move": {"owl": [[-400, 1330, 250], [-268, 1034, 132]]},
+            "pace": {"owl": 178}
           },
           {
             "seconds": 4.4,
-            "cam": {"eye": [[-420, 1060, 75], [-370, 1010, 120]], "look": ["Wren"], "fov": 42},
+            "cam": {"eye": [[60, 1050, 110], [20, 1090, 125]], "look": ["Wren"], "fov": 42},
             "move": {"Wren": [[-215, 1420]]},
             "pace": {"Wren": 118}
           },
           {
             "speaker": "Wren",
             "line": "Look at this, Pip. Heavy boots, somebody in a great hurry, and a dog who stops to sniff everything.",
-            "cam": {"eye": [[-60, 1190, 105], [-95, 1215, 120]], "look": [[-215, 1400, 15], "Wren"], "fov": 46},
+            "cam": {"eye": [[50, 1240, 120], [25, 1215, 130]], "look": [[-205, 1340, 50], "Wren"], "fov": 50},
             "act": {"Wren": "LookDown"}
           },
           {
             "speaker": "Mayor Hale",
             "line": "Hello there! Are you lost? Are you hungry? Is that an OWL?",
             "seconds": 4.6,
-            "cam": {"eye": [[-560, 900, 170], [-500, 850, 170]], "look": ["Mayor Hale", [-200, 1040, 140]], "fov": 54},
+            "cam": {"eye": [[-60, 1290, 170], [-90, 1260, 170]], "look": ["Mayor Hale", [-200, 1040, 140]], "fov": 54},
             "move": {
               "Mayor Hale": [[90, 700], [-76, 960]],
               "Bramble": [[-60, 560], [-345, 955]],
@@ -118,7 +118,7 @@
           {
             "speaker": "Bramble",
             "line": "I've seen that owl. I never saw anybody with it.",
-            "cam": {"eye": [[-420, 1180, 170], [-380, 1150, 165]], "look": [[-268, 1034, 140], "Bramble"], "fov": 42}
+            "cam": {"eye": [[-130, 780, 165], [-160, 800, 160]], "look": [[-268, 1034, 140], "Bramble"], "fov": 42}
           },
           {
             "speaker": "Wren",

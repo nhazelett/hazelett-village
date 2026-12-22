@@ -301,6 +301,26 @@ void FHuntScene::Show(ACampState& State)
     {
         if (Met && !Roof)
             View.At(TEXT("OwlPost"),TEXT(""),Stop+FVector(-67,26,66),FRotator::ZeroRotator,{.17,.17,1.32},TEXT("855131"),TEXT("Cylinder"));
+        if (Met && !Roof)
+        {
+            // A forked branch lashed across the top gives him something to grip.
+            const FVector Top=Stop+FVector(-67,26,128);
+            View.At(TEXT("OwlBar"),TEXT(""),Top,FRotator(0,28,0),{.075,.62,.075},TEXT("6d4128"));
+            for (int32 Side:{-1,1})
+                View.At(FString::Printf(TEXT("OwlFork%d"),Side),TEXT(""),Top+FRotator(0,28,0).RotateVector(FVector(0,Side*15.,-14)),
+                    FRotator(0,28,Side*47.),{.055,.38,.055},TEXT("7a4a2d"));
+            View.At(TEXT("OwlRope"),TEXT(""),Top-FVector(0,0,3),FRotator::ZeroRotator,{.2,.2,.09},TEXT("cda873"),TEXT("Cylinder"));
+        }
+        // The boot prints Wren is reading when we first see her.
+        if (S.Day==4 && State.StoryScene.Stage.Find(TEXT("Wren")))
+            for (int32 I=0;I<8;++I)
+            {
+                const FRotator Way(0,107,0);
+                const FVector Foot=FVector(-140,1115,2)+Way.RotateVector(FVector(I*34.,I%2?11.:-11.,0));
+                View.At(FString::Printf(TEXT("sole%d"),I),TEXT(""),Foot,Way,{.19,.105,.018},TEXT("4a3324"),TEXT("Cylinder"));
+                View.At(FString::Printf(TEXT("heel%d"),I),TEXT(""),Foot-Way.RotateVector(FVector(14,0,0)),Way,{.085,.09,.018},
+                    TEXT("4a3324"),TEXT("Cylinder"));
+            }
         if (Met && !S.Done(TEXT("watch_hare")))
             for (int32 I=1;I<R.Prints.Num();++I)
                 Tracks(View,FString::Printf(TEXT("print%d"),I),R.Prints[I-1],R.Prints[I],1.);
