@@ -94,8 +94,11 @@ const FMark Backhand[]={
     {.326,{{-39,-10,162},{-113,52,10},{33,63,-5},{-6,-6,12},{-24,20,22},{16,49,124},21}},
     {.405,{{-39,6,149},{-76,57,6},{31,48,0},{-5,-3,12},{-23,18,23},{21,42,119},35}}
 };
+// Carry the outgoing curve through each scheduled link. The sample
+// before zero supplies the incoming tangent for the first segment.
 const FMark Chop[]={
-    {0,{{-39,6,149},{-76,57,6},{31,48,0},{-5,-3,12},{-23,18,23},{21,42,119},35}},
+    {-.035,Trace(Backhand,Link(Light2)-.035)},
+    {0,Trace(Backhand,Link(Light2))},
     {.058,{{-17,9,191},{-6,139,7},{7,25,-16},{-3,0,7},{1,13,24},{38,26,124},58}},
     {.105,{{-11,52,174},{-3,70,8},{-25,-16,9},{-2,8,15},{26,-7,23},{44,1,123},91}},
     {.138,{{-6,80,125},{-1,-18,3},{-38,-41,33},{-4,10,24},{35,-30,22},{34,-23,114},120}},
@@ -106,7 +109,8 @@ const FMark Chop[]={
     {.43,ReadyLine}
 };
 const FMark Wheel[]={
-    {0,{{-5,64,102},{6,-42,-6},{-35,-49,36},{-4,5,24},{33,-29,24},{36,-28,122},123}},
+    {-.035,Trace(Chop,Link(Light3)-.035)},
+    {0,Trace(Chop,Link(Light3))},
     {.075,{{-26,31,114},{-14,-16,14},{-15,-13,26},{-4,-8,26},{7,-19,23},{30,22,117},62}},
     {.156,{{-45,7,134},{-45,6,41},{9,38,10},{3,1,12},{-17,7,19},{10,44,131},21}},
     {.22,{{-59,11,124},{-89,6,73},{-8,15,15},{-5,2,17},{-10,21,22},{22,36,120},47}},
@@ -283,6 +287,10 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         // turning shield first when the attacker is directly behind us.
         CounterYaw=Play==ReturnCut && !First?FMath::UnwindDegrees(PreviousYaw-Yaw):0.;
         if (CounterYaw<-150.) CounterYaw+=360.;
+        // The chop and spin share curves only on an uninterrupted chain.
+        // Keep the backhand's wrist preparation and blend late taps as usual.
+        Linked=!First && (Action==Light2 || Action==Light3) && Play==Action+1 &&
+            FMath::Abs(Frame.Start-Started-Link(Action))<.001;
         Action=Play;
         Started=Frame.Start;
         Source=Last;
@@ -473,7 +481,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
             Current=Trace(Rising,T);
             if (T<OpeningContact) Current=Mix(Source,Current,Ease(0.,OpeningContact,T));
         }
-        else if (Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
+        else if (!Linked && Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
     }
     // Bring the knees up through the pivot. Delay the deep crouch until
     // the front boot is coming down to catch the weight.

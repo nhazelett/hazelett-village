@@ -235,7 +235,7 @@ struct FCampPose final : FAnimInstanceProxy
                 Battle.GuardAge=float(FMath::Max(0.,Now-Owner->Blade.ParryStart));
                 Battle.CatchAge=float(FMath::Max(0.,Now-Owner->CatchAt));
                 Battle.Reaction=Owner->CatchKind;
-                // Pin only the attacking pose on a confirmed contact. The shared
+                // Only a confirmed contact slows the attacking pose. The host
                 // clock, player input and the other seven actors keep running.
                 const double SinceHit=Now-Owner->ContactAt;
                 if (Owner->ContactMove==Battle.Move && BladeRules::Swing(Battle.Move) &&
@@ -250,7 +250,14 @@ struct FCampPose final : FAnimInstanceProxy
                     const double Lift=FMath::Min(Cut.Duration-At,Hold*2.1+.043);
                     const double T=Battle.Time-At;
                     if (Hold>0. && T>=0. && T<Lift)
-                        Battle.Time=float(At+T*FMath::SmoothStep(Hold,Lift,T));
+                    {
+                        // Keep cutting through a light hit. Ease out the delay
+                        // with no catch-up snap or rewind on late confirmation.
+                        if (Battle.Move<=BladeRules::Light4)
+                            Battle.Time-=float(.9*FMath::Min(T,SinceHit)*FMath::Square(1.-T/Lift));
+                        else
+                            Battle.Time=float(At+T*FMath::SmoothStep(Hold,Lift,T));
+                    }
                 }
                 Battle.Recoil=float(1.-FMath::SmoothStep(.02,.25,Now-Owner->Blade.Hurt));
                 Battle.Aid=Owner->Blade.Helping!=0;
