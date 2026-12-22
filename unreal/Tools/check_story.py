@@ -279,7 +279,7 @@ def validate_scene(mission, field, lots, day):
     require(field=='finale' or set(speakers)<=present|{k for b in beats for k in b.get('move',{})}, mid+' speaker without a mark')
     for number,beat in enumerate(beats,1):
         name = f'{mid} beat {number}'
-        require(set(beat)<={'speaker','line','shot','seconds','cam','move','pace','act'}, name+' field')
+        require(set(beat)<={'speaker','line','shot','seconds','cam','move','pace','act','face'}, name+' field')
         if 'line' in beat:
             require(beat.get('speaker') in SPEAKERS and words(beat['line']), name+' dialogue')
         else:
@@ -294,6 +294,7 @@ def validate_scene(mission, field, lots, day):
         present |= set(moves)
         require(set(beat.get('pace',{}))<=set(moves) and all(20<=v<=900 for v in beat.get('pace',{}).values()), name+' pace')
         require(set(beat.get('act',{}))<=present and set(beat.get('act',{}).values())<=ACTS, name+' act')
+        require(set(beat.get('face',{}))<=present and all(map(spot,beat.get('face',{}).values())), name+' face')
         cam = beat.get('cam')
         if cam:
             require(set(cam)=={'eye','look','fov'} and 1<=len(cam['eye'])<=4 and

@@ -36,19 +36,22 @@
             "line": "Sparks! Bramble, look! There are SPARKS coming out of that old forge!",
             "seconds": 4.4,
             "cam": {"eye": [[-6560, -640, 150], [-6720, -700, 150]], "look": ["Mayor Hale"], "fov": 42},
-            "move": {"Mayor Hale": [[-6700, -440], [-7080, -880]], "Bramble": [[-6600, -540], [-6860, -880]]},
+            "move": {
+              "Mayor Hale": [[-6700, -440], [-7080, -880]],
+              "Bramble": [[-6600, -540], [-6640, -760], [-6860, -880]]
+            },
             "pace": {"Mayor Hale": 270, "Bramble": 225}
           },
           {
             "speaker": "Bramble",
             "line": "I see them. Slow down, Barnaby. That fire's been out for longer than I've been walking this road.",
             "seconds": 6,
-            "cam": {"eye": [[-7120, -620, 135], [-7160, -690, 145]], "look": ["Bramble"], "fov": 42}
+            "cam": {"eye": [[-6770, -650, 135], [-6790, -680, 145]], "look": ["Bramble"], "fov": 42}
           },
           {
             "seconds": 3.4,
-            "cam": {"eye": [[-6780, -830, 165], [-6850, -880, 160]], "look": ["Tobin"], "fov": 44},
-            "move": {"Tobin": [[-7010, -1200], [-6978, -1097]]},
+            "cam": {"eye": [[-6960, -740, 175], [-6965, -790, 165]], "look": ["Tobin"], "fov": 48},
+            "move": {"Tobin": [[-6952, -1190], [-6952, -1090], [-6978, -1050]]},
             "pace": {"Tobin": 105}
           },
           {
@@ -73,7 +76,7 @@
           {
             "speaker": "Tobin",
             "line": "A few nights ago I saw lamps on this road. I hadn't seen a light down here in years, so I packed up my hammers and my cat and started walking.",
-            "cam": {"eye": [[-6660, -760, 190], [-6760, -800, 180]], "look": ["Tobin"], "fov": 50}
+            "cam": {"eye": [[-6995, -690, 190], [-6980, -750, 180]], "look": ["Tobin"], "fov": 50}
           },
           {"speaker": "Mayor Hale", "line": "And what is it you do? Exactly?"},
           {
@@ -89,7 +92,8 @@
             "speaker": "Tobin",
             "line": "I'd like that. I want to get this place running again, but look at it. That's a lot of wall for one man.",
             "cam": {"eye": [[-6700, -850, 220], [-6620, -930, 260]], "look": ["Tobin", [-6970, -1420, 130]], "fov": 56},
-            "act": {"Tobin": "LookDown"}
+            "act": {"Tobin": "LookDown"},
+            "face": {"Tobin": [-7060, -1330]}
           },
           {
             "speaker": "Mayor Hale",

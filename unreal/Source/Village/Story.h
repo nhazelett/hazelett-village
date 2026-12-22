@@ -39,6 +39,8 @@ struct FSpokenLine
     TMap<FString,TArray<FVector>> Moves;
     TMap<FString,float> Pace;
     TMap<FString,FString> Acts;
+    // Somebody showing the others a thing turns to it, not to them.
+    TMap<FString,FVector> Facing;
     // How long the beat stays up when nobody presses anything.
     double Length() const { return Seconds>0?Seconds:1.7+Line.Len()/13.5; }
 };

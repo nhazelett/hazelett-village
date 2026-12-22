@@ -127,7 +127,7 @@
           {
             "speaker": "Wren",
             "line": "I also wanted to warn you. The Thornlings have noticed the lights too, and they're coming closer to the road every night.",
-            "cam": {"eye": [[-420, 760, 190], [-470, 860, 190]], "look": ["Wren", [-300, 1900, 120]], "fov": 52},
+            "cam": {"eye": [[-420, 760, 190], [-330, 740, 190]], "look": ["Wren", [-300, 1900, 120]], "fov": 52},
             "act": {"Wren": "Point"}
           },
           {

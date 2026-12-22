@@ -263,6 +263,7 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
     {
         SceneBeat=Page.Index;
         SceneAt=Now;
+        SceneAim=FVector2D::ZeroVector;
         for (const auto& Name:SceneCast)
             if (auto* Person=Speaker(State,Name); Person && Person->Body) Person->Say({},0);
         SceneCast.Reset();
@@ -301,7 +302,8 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         const auto* Actor=Stage.Find(*Name);
         const FVector At=Spot(Name);
         // Listeners stay half open to the camera, so the first shot shows their faces.
-        const FVector Toward=Line.Speaker.IsEmpty()?(Middle-At).GetSafeNormal2D()+Front*.7:
+        const auto* Thing=Line.Facing.Find(Name);
+        const FVector Toward=Thing?*Thing-At:Line.Speaker.IsEmpty()?(Middle-At).GetSafeNormal2D()+Front*.7:
             Talking?Forward:(Here-At).GetSafeNormal2D()+Front*.7;
         const bool Going=Actor && Actor->Moving;
         const float Yaw=Going?Actor->Yaw:float(Toward.Rotation().Yaw);
@@ -375,7 +377,32 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         if (Tall) Head.Z+=9;
         // Drift past the speaker a little, never the same way twice running.
         const double Drift=(Page.Index%2?1:-1)*FMath::Min(Age*3.4,21.);
-        Eye=Head+((Forward*.89+Side*.45)*((Tall?228:196)-Push*.35)+Side*Drift+FVector(0,0,9))*Scale;
+        const double Reach=Tall?228:196;
+        if (SceneAim.IsZero())
+        {
+            // Pick the first angle for this line that nobody else stands in.
+            auto Ends=[&](const FString& Name)
+            {
+                const auto* Actor=Stage.Find(*Name);
+                return FVector(FVector2D(Actor && Actor->Path.Num()?Actor->Path.Last():Spot(Name)),0);
+            };
+            const FVector From=Ends(Line.Speaker);
+            double Best=-1;
+            for (const FVector2D& Turn:{FVector2D(.89,.45),FVector2D(.7,.71),FVector2D(.45,.89)})
+                for (int32 Way:{1,-1})
+                {
+                    const FVector Seat=From+(Forward*Turn.X+Side*(Turn.Y*Way))*Reach*Scale;
+                    double Gap=10000;
+                    for (const auto& Name:SceneCast)
+                        if (Name!=Line.Speaker) Gap=FMath::Min(Gap,FMath::PointDistToSegment(Ends(Name),Seat,From));
+                    if (Best<0 || (Best<45 && Gap>Best+4))
+                    {
+                        Best=Gap;
+                        SceneAim=FVector2D(Turn.X,Turn.Y*Way);
+                    }
+                }
+        }
+        Eye=Head+((Forward*SceneAim.X+Side*SceneAim.Y)*(Reach-Push*.35)+Side*Drift+FVector(0,0,9))*Scale;
         Target=Head+(Side*-11+FVector(0,0,-10))*Scale;
         View.FOV=46;
     }

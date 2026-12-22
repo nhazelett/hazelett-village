@@ -91,7 +91,7 @@ bool Beat(const Json& Row,FSpokenLine& Line)
     double Seconds=0;
     Row->TryGetNumberField(TEXT("seconds"),Seconds);
     Line.Seconds=float(Seconds);
-    const Json *Shot=nullptr,*Moves=nullptr,*Pace=nullptr,*Acts=nullptr;
+    const Json *Shot=nullptr,*Moves=nullptr,*Pace=nullptr,*Acts=nullptr,*Facing=nullptr;
     if (Row->HasField(TEXT("cam")) && (!Row->TryGetObjectField(TEXT("cam"),Shot) || !Camera(*Shot,Line.Camera))) return false;
     if (Line.Line.IsEmpty() && (!Line.Camera.Exists() || Seconds<=0)) return false;
     auto Actor=[](const FString& Name){ return Cast().Contains(Name) || FSceneStage::Prop(Name); };
@@ -115,6 +115,12 @@ bool Beat(const Json& Row,FSpokenLine& Line)
         {
             const FString Name(Pair.Key.ToView());
             if (!Actor(Name) || !Pair.Value->TryGetString(Line.Acts.Add(Name))) return false;
+        }
+    if (Row->TryGetObjectField(TEXT("face"),Facing))
+        for (const auto& Pair:(*Facing)->Values)
+        {
+            const FString Name(Pair.Key.ToView());
+            if (!Actor(Name) || !Spot(Pair.Value,Line.Facing.Add(Name))) return false;
         }
     return Seconds>=0 && Seconds<=30;
 }

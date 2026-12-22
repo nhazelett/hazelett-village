@@ -66,7 +66,7 @@
           {
             "speaker": "Hazel",
             "line": "I'd love to see it. I had a farm two valleys over, until the river moved and took the fields with it.",
-            "cam": {"eye": [[-6900, 140, 150], [-6420, 190, 150], [-6020, 120, 155]], "look": ["Hazel"], "fov": 50},
+            "cam": {"eye": [[-6900, 160, 150], [-6250, 330, 150], [-6260, 700, 155]], "look": ["Hazel"], "fov": 50},
             "move": {
               "Hazel": [[-6300, 60], [-6000, 350], [-6000, 850], [-6150, 1049]],
               "Mayor Hale": [[-6330, -20], [-6100, 330], [-6110, 840], [-6290, 995]],
@@ -77,7 +77,7 @@
           {
             "speaker": "Hazel",
             "line": "I've been walking ever since, looking for new ground and somebody who'd have me. I've got seeds, a watering can and two good hands.",
-            "cam": {"eye": [[-5700, 560, 170], [-5720, 740, 175], [-5860, 860, 170]], "look": ["Hazel"], "fov": 46}
+            "cam": {"eye": [[-6060, 640, 175], [-6090, 760, 170]], "look": ["Hazel"], "fov": 46}
           },
           {
             "speaker": "Bramble",

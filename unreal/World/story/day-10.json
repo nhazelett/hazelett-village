@@ -172,7 +172,7 @@
           {
             "speaker": "The Balloonist",
             "line": "Perfect landing! Nobody say otherwise. How do you do? I'm the Balloonist.",
-            "cam": {"eye": [[-5760, 250, 165], [-5720, 270, 160]], "look": ["The Balloonist"], "fov": 46},
+            "cam": {"eye": [[-5520, 230, 165], [-5540, 250, 160]], "look": ["The Balloonist"], "fov": 46},
             "move": {"The Balloonist": [[-5500, 640, 104], [-5530, 585, 50], [-5550, 500, 0]]},
             "pace": {"The Balloonist": 88}
           },

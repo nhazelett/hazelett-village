@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 void FForgeScene::Show(ACampState& State)
@@ -17,7 +18,9 @@ void FForgeScene::Show(ACampState& State)
     const auto& Mail=FVillagePlan::Get().Lots.FindChecked(TEXT("cottage"));
     const auto T=State.StageTime();
     const bool Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
-    const FVector Anvil=Plot.Local(278,-93,82);
+    // The hammer lies on the anvil, whichever anvil this build has.
+    const auto* Iron=Model(TEXT("Ashgrove"));
+    const FVector Anvil=Plot.Local(278,-93,Iron?Iron->GetBoundingBox().Max.Z-5:82);
     auto Mobile=[](UStaticMeshComponent* M)
     {
         M->SetMobility(EComponentMobility::Movable);
@@ -43,7 +46,7 @@ void FForgeScene::Show(ACampState& State)
         Block(265,78,47,{53,58,10},Oak);
         Block(264,77,59,{45,43,24},TEXT("a74925"));
         Arm=Mobile(Block(267,75,72,{55,69,9},Oak));
-        Grip=Mobile(Block(286,35,87,{9,136,9},TEXT("572f1b")));
+        Grip=Mobile(Block(286,63,87,{9,80,9},TEXT("572f1b")));
         if (Model(TEXT("Ashgrove")))
             Piece(State,TEXT("Ashgrove"),FTransform(FRotator(0,Plot.Facing,0),Plot.Local(278,-93,0)));
         else
@@ -72,7 +75,8 @@ void FForgeScene::Show(ACampState& State)
             }
         for (int32 I=0;I<6;++I)
         {
-            Sparks.Add(Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,{.04,.04,.095},TEXT("ffcf60"),FRotator::ZeroRotator,false)));
+            Sparks.Add(Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,FVector(.014),TEXT("ff9c45"),FRotator::ZeroRotator,false)));
+            if (auto* Ember=Shader(TEXT("M_Ember"))) Sparks.Last()->SetMaterial(0,Ember);
         }
         Stone=Mobile(Block(0,0,0,{57,61,40},TEXT("777986")));
         PaintedOre=Model(TEXT("IronVein"))!=nullptr;
@@ -138,7 +142,7 @@ void FForgeScene::Show(ACampState& State)
     const double Push=Pumping?.5+.5*FMath::Cos(T*7):0;
     const FTransform Lever(FRotator(0,Plot.Facing,8-15*Push),Plot.Local(267,75,76-15*Push));
     Arm->SetWorldLocationAndRotation(Lever.GetLocation(),Lever.GetRotation());
-    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,-40,11}),Lever.GetRotation());
+    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,-12,11}),Lever.GetRotation());
     const auto Glow=FLinearColor(1,.065+.87*Hot,.012+.75*Hot);
     Heat->SetLightColor(Glow);
     Heat->SetIntensity((210.+Hot*1130.)*(1.+.07*FMath::Sin(T*14.)));
@@ -159,6 +163,8 @@ void FForgeScene::Show(ACampState& State)
     {
         const auto V=FMath::Frac(T*1.1+I*.17);
         Sparks[I]->SetWorldLocation(Plot.Local(244+15*FMath::Cos(I+V*4),164+24*FMath::Sin(I+V*6),87+(60+64*Hot)*V));
+        const double Size=.004+.013*FMath::Sin(PI*V);
+        Sparks[I]->SetWorldScale3D(FVector(Size,Size,Size*2.1));
     }
     double Swing=0.;
     for (const auto& B:Forge.Bags)
