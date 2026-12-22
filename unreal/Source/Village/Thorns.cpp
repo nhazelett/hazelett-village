@@ -16,15 +16,19 @@ void FThorn::Grow(int Index,bool Big)
 {
     *this=FThorn();
     Boss=Big;
-    Life=uint8(MaxLife());
+    Life=MaxLife();
     Point=Den(Index);
 }
 
 FString FThorn::Id(int Index) const
 {
     if (Boss) return TEXT("old_stump");
+    if (Wild()) return FString::Printf(TEXT("%s_%02d"),Kind==DeepWood::Mossback?TEXT("mossback"):
+        Kind==DeepWood::Wisp?TEXT("wisp"):TEXT("thornling"),Index+1);
     return Index==0 ? TEXT("thornling_01") : TEXT("thornling_02");
 }
+
+bool FThorn::InDeep(FVector P) { return DeepWood::Inside(P.X-TrailRules::Offset,P.Y); }
 
 bool FThorn::InGlade(FVector P)
 {
@@ -50,9 +54,9 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
     const FString Id=Enemy.Id(Index);
     const FString Target=SeatId(Enemy.Target);
     if (!Player || !Player->bInWood || Player->Blade.Down() || Player->Blade.Waiting || Player->Crossing() ||
-        Now<Player->BladeClock.Invulnerable || !FThorn::InGlade(Player->GetActorLocation()))
+        Now<Player->BladeClock.Invulnerable || !Enemy.Room(Player->GetActorLocation()))
     {
-        Host.BattleEvent(TEXT("foe_attack"),nullptr,Target,Enemy.Point,Hit.Damage,TEXT("miss"),Id);
+        Host.BattleEvent(TEXT("foe_attack"),nullptr,Target,Enemy.Point,Enemy.Damage(),TEXT("miss"),Id,Enemy.Spin);
         return;
     }
     auto& Blade=Player->Blade;
@@ -69,7 +73,7 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
     const bool Held=Blade.Action==Guard && Blade.Start<=Beat;
     const auto Outcome=Resolve(InReach,Enemy.Spin,Safe,Timed,Held,Blade.Energy);
     const TCHAR* Names[]={TEXT("miss"),TEXT("hit"),TEXT("parried"),TEXT("blocked"),TEXT("dodged")};
-    Host.BattleEvent(TEXT("foe_attack"),Player,Target,Enemy.Point,Hit.Damage,Names[Outcome],Id);
+    Host.BattleEvent(TEXT("foe_attack"),Player,Target,Enemy.Point,Enemy.Damage(),Names[Outcome],Id,Enemy.Spin);
     State.Clash(Enemy.Point+FVector(0,0,55),Scratch,Enemy.Target,0);
     switch (Outcome)
     {
@@ -102,7 +106,7 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
         Host.Save(TEXT("defence"));
         break;
     case BladeRules::Hit:
-        Blade.Life=uint8(FMath::Max(0,int(Blade.Life)-Hit.Damage));
+        Blade.Life=uint8(FMath::Max(0,int(Blade.Life)-Enemy.Damage()));
         Blade.Hurt=Now;
         if (Blade.Helping)
         {
@@ -114,8 +118,8 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
             Player->GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestStep"));
             Blade.Action=Ready;
         }
-        Host.BattleEvent(TEXT("player_hit"),Player,Target,P,Hit.Damage,Id,Id);
-        State.Clash(P,Bruise,Player->Slot,Hit.Damage);
+        Host.BattleEvent(TEXT("player_hit"),Player,Target,P,Enemy.Damage(),Id,Id);
+        State.Clash(P,Bruise,Player->Slot,Enemy.Damage());
         if (Blade.Down()) Player->Fell(Host,Now);
         Host.Save(TEXT("combat"));
         break;
@@ -130,6 +134,11 @@ void Place(ACampState& State,FThorn& T,FVector P)
     P.Z=0;
     if (FThorn::InGlade(P) && FThorn::Clear(*State.GetWorld(),T.Point,P)) T.Point=P;
 }
+}
+
+void FThornScene::Land(ACampState& State,ACampMode& Host,FThorn& Foe,int32 Index,ACamper* Player,double Now)
+{
+    Repel(State,Host,Foe,Index,Player,Now);
 }
 
 void FThornScene::Update(ACampState& State,ACampMode& Host,double Now,float Dt)
@@ -148,7 +157,8 @@ void FThornScene::Update(ACampState& State,ACampMode& Host,double Now,float Dt)
     else if (Absent<0) Absent=Now;
     const bool Hunted=Host.StumpAwake();
     const bool ResetNow=!bReset && Absent>=0 && Now-Absent>=Reset;
-    for (int I=0;I<State.Pack.Num();++I)
+    Prowl(State,Host,People,Now,Dt);
+    for (int I=0;I<GladeSize;++I)
     {
         auto& T=State.Pack[I];
         auto& C=Steps[I];
@@ -292,21 +302,27 @@ void FThornScene::Swing(ACampState& State,ACampMode& Host,ACamper& Player,double
     const FString Name(UTF8_TO_TCHAR(AttackMove.Id));
     State.Clash(P,Slash,Player.Slot,Blade.Action);
     int Count=0;
-    const int Preferred=Blade.Focus==2 ? 1 : Blade.Focus==1 ? 0 :
-        int(FVector::DistSquared2D(P,State.Pack[1].Point)<FVector::DistSquared2D(P,State.Pack[0].Point));
-    for (int Order=0;Order<PackSize && Count<AttackMove.Targets;++Order)
+    // The locked foe first, then whoever stands closest.
+    TArray<int32> Near;
+    for (int32 I=0;I<State.Pack.Num();++I) if (State.Pack[I].Life) Near.Add(I);
+    Near.Sort([&](int32 A,int32 B)
     {
-        const int I=Order?1-Preferred:Preferred;
+        if ((A+1==Blade.Focus)!=(B+1==Blade.Focus)) return A+1==Blade.Focus;
+        return FVector::DistSquared2D(P,State.Pack[A].Point)<FVector::DistSquared2D(P,State.Pack[B].Point);
+    });
+    for (int Order=0;Order<Near.Num() && Count<AttackMove.Targets;++Order)
+    {
+        const int I=Near[Order];
         auto& T=State.Pack[I];
         FVector Delta=T.Point-P;
-        if (!T.Life || P.Z>185 || !FThorn::InGlade(P) ||
+        if (!T.Life || P.Z>185 || !FThorn::InFight(P) ||
             !Within(AttackMove,Delta.Size2D(),FMath::UnwindDegrees(Delta.Rotation().Yaw-Blade.Facing)) ||
             !FThorn::Clear(*State.GetWorld(),T.Point,P)) continue;
         ++Count;
         const bool Finish=State.Story.Campaign() && T.Phase==Stunned && Blade.Action==Heavy &&
             Player.Skills.Gate(TEXT("finisher")).IsEmpty();
         const bool Keen=State.Story.HasKitchen() && Player.Skills.KeenUntil>State.Story.Kitchen.Time;
-        const int Damage=Finish?(T.Boss?FMath::Min(StumpFinish,int(T.Life)):T.Life):
+        const int Damage=Finish?(T.Boss || T.Kind==DeepWood::Mossback?FMath::Min(StumpFinish,int(T.Life)):T.Life):
             FMath::RoundToInt(AttackMove.Damage*(Keen?KeenGain:1.));
         const bool Stun=(Blade.Action==Heavy || Blade.Action==Light4 || Blade.Action==Thrust) && !T.Spin;
         Harm(State,Host,Player,I,Damage,Stun,Finish?TEXT("finisher"):Name,Now);
@@ -321,19 +337,21 @@ bool FThornScene::Harm(ACampState& State,ACampMode& Host,ACamper& Player,int32 I
     auto& T=State.Pack[Index];
     const FString Id=T.Id(Index);
     const bool Magic=Name.StartsWith(TEXT("spell_"));
-    T.Life=uint8(FMath::Max(0,int(T.Life)-Damage));
+    T.Life=FMath::Max(0,T.Life-Damage);
     T.Hurt=Now;
     Host.BattleEvent(Magic?TEXT("spell_hit"):TEXT("sword_hit"),&Player,Id,T.Point,Damage,Name);
     if (!Magic) Host.AwardSkill(Player,TEXT("sword_hit"));
     State.Clash(T.Point+FVector(0,0,65),Contact,Player.Slot,Magic?uint8(Heavy):Player.Blade.Action);
     if (T.Life && (!Stun || T.Boss || T.Phase!=Tell)) return false;
     if (T.Phase==Tell || (T.Phase==Attack && !Steps[Index].Contact))
-        Host.BattleEvent(TEXT("foe_attack"),nullptr,SeatId(T.Target),T.Point,T.Strike().Damage,TEXT("interrupted"),Id);
+        Host.BattleEvent(TEXT("foe_attack"),nullptr,SeatId(T.Target),T.Point,T.Damage(),TEXT("interrupted"),Id,T.Spin);
     T.Target=0;
     T.PhaseAt(T.Life?Stunned:Gone,Now);
     if (T.Life) return false;
     State.Clash(T.Point+FVector(0,0,48),Scatter,Player.Slot,0);
-    Host.BattleEvent(T.Boss?TEXT("boss_defeated"):TEXT("thornling_defeated"),&Player,Id,T.Point,0,
+    Host.BattleEvent(T.Boss?TEXT("boss_defeated"):T.Kind==DeepWood::Mossback?TEXT("mossback_defeated"):
+        T.Kind==DeepWood::Wisp?TEXT("wisp_defeated"):TEXT("thornling_defeated"),&Player,Id,T.Point,0,
         Name==TEXT("finisher")?FString(UTF8_TO_TCHAR(Moves[Heavy].Id)):Name);
+    if (T.Wild()) Host.DeepFell(Player,Index);
     return true;
 }

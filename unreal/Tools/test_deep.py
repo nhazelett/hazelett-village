@@ -1,0 +1,138 @@
+"""One whole trip through the deep wood, played alone with real buttons.
+
+The game's own pilot (-DeepPilot, never in a shipping build) walks, blocks,
+rolls and swings. This script only sets the start, watches the logs and reads
+the save. --film writes numbered pictures for a video.
+"""
+import argparse
+import json
+import re
+import shutil
+import time
+
+from test_trail import Trail
+
+OFFSET=327680
+GATE=(5310,-1190)
+FIGHTS=6
+
+
+class Trip(Trail):
+    def __init__(self,seed,render,source=None):
+        super().__init__(1,render,story=False)
+        self.deep=seed
+        x,y=GATE[0]-900,GATE[1]
+        self.seed([(x,y,0)])
+        if source:
+            world=json.loads(source.read_bytes())
+            world['players']['local-1'].update(position=[y/100,.93,-x/100],yaw=0)
+        else:world=json.loads(self.save.read_bytes())
+        world['players']['local-1']['area']='whisperwood'
+        self.save.write_text(json.dumps(world))
+
+    def lines(self,mark):
+        _,log=self.children[1]
+        return [row.split(mark+' ',1)[1] for row in log.read_text(errors='replace').splitlines() if mark+' ' in row]
+
+
+def sample(row):
+    clock,rest=row.split(' ',1)
+    return dict(clock=float(clock),**{k:float(v) for k,v in re.findall(r'(\w+)=(-?[\d.]+)',rest)})
+
+
+def play(g,level,film,limit):
+    extras=['-DeepPilot',f'-DeepSeed={g.deep}']
+    if film:extras+=['-dumpmovie','-UseFixedTimeStep','-FPS=30']
+    g.launch(1,extras)
+    process,log=g.children[1]
+    end=time.monotonic()+limit
+    told=0
+    while process.poll() is None:
+        assert time.monotonic()<end,(log,g.lines('DEEP_SAMPLE')[-1:])
+        steps=g.lines('DEEP_STEP')
+        for line in steps[told:]:print('   ',line,flush=True)
+        told=len(steps)
+        time.sleep(1)
+    assert process.returncode==0,log
+    rows=[sample(r) for r in g.lines('DEEP_SAMPLE')]
+    inside=[r for r in rows if r['in']]
+    assert inside and all(r['level']==level for r in inside if r['level']),rows[-1]
+    # A camper's middle never leaves the trail, the clearings or the pockets.
+    assert max(r['margin'] for r in inside)<20,max(inside,key=lambda r:r['margin'])
+    assert any('home' in s for s in g.lines('DEEP_STEP')),rows[-1]
+    g.children.pop(1)
+    events=g.events()
+    seen=lambda verb:[e for e in events if e['verb']==verb]
+    assert len(seen('deep_trip_won'))==len(seen('deep_trip_started'))==level
+    assert len(seen('deep_clearing_won'))==FIGHTS*level
+    assert len(seen('deep_forage'))==2*level and len(seen('deep_fire_lit'))==level
+    world=json.loads(g.save.read_bytes())
+    assert world['deep_wood']['best']==level and 'trip' not in world['deep_wood'],world['deep_wood']
+    assert world['players']['local-1']['area']=='village'
+    if world.get('story'):
+        stock=world['story']['hunt']['stock']
+        print('    stock',json.dumps(stock)[:600])
+        assert seen('deep_loot') and 'Heartwood' in json.dumps(stock)
+    attacks={}
+    for e in seen('foe_attack'):
+        key=e['details']['attack'],e['details']['result']
+        attacks[key]=attacks.get(key,0)+1
+    print('    attacks',' '.join(f'{a}:{r}={n}' for (a,r),n in sorted(attacks.items())))
+    print(f"PASS level {level} trip, seed {g.deep}, {inside[-1]['clock']:.0f} s in the wood, {rows[-1]['falls']:.0f} falls",flush=True)
+
+
+def back(g):
+    """Set the player beside the marker again for the next level."""
+    world=json.loads(g.save.read_bytes())
+    x,y=GATE[0]-900,GATE[1]
+    world['players']['local-1'].update(area='whisperwood',position=[y/100,.93,-x/100],yaw=0)
+    g.save.write_text(json.dumps(world))
+    g.deep+=1
+
+
+def middle(g):
+    """Close the game inside the wood and open it again. The trip has to carry on."""
+    g.launch(1,['-DeepPilot',f'-DeepSeed={g.deep}'])
+    end=time.monotonic()+400
+    while not any(sample(r)['won'] for r in g.lines('DEEP_SAMPLE')):
+        assert time.monotonic()<end and g.children[1][0].poll() is None,g.children[1][1]
+        time.sleep(.5)
+    g.close(1)
+    before=json.loads(g.save.read_bytes())
+    trip=before['deep_wood']['trip']
+    assert trip['cleared'] and trip['seed']==g.deep and before['players']['local-1']['area']=='whisperwood',before['deep_wood']
+    g.launch(1)
+    g.do(1,'sample')
+    row=json.loads(g.save.read_bytes())
+    g.close(1)
+    after=json.loads(g.save.read_bytes())
+    assert after['deep_wood']==before['deep_wood'] and row['deep_wood']==before['deep_wood'],after['deep_wood']
+    assert after['players']['local-1']['area']=='whisperwood'
+    print('PASS closing and reopening in the middle of a trip',flush=True)
+
+
+if __name__=='__main__':
+    from pathlib import Path
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('seed',type=int,nargs='?',default=20261)
+    parser.add_argument('--levels',type=int,default=1)
+    parser.add_argument('--save',type=Path,help='start from a copy of this world.json')
+    parser.add_argument('--render',action='store_true')
+    parser.add_argument('--film',action='store_true')
+    parser.add_argument('--limit',type=int,default=1500)
+    args=parser.parse_args()
+    game=Trip(args.seed,int(args.render or args.film),args.save)
+    try:
+        if not args.film:middle(game)
+        if not args.film:
+            shutil.copy(game.save,game.save.with_name('middle.json'))
+            world=json.loads(game.save.read_bytes())
+            world.pop('deep_wood')
+            game.save.write_text(json.dumps(world))
+            (game.save.parent/'events.jsonl').unlink()
+            back(game)
+        for step in range(1,args.levels+1):
+            play(game,step,args.film,args.limit)
+            if step<args.levels:back(game)
+    finally:
+        game.stop()

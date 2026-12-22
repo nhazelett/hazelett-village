@@ -6,6 +6,7 @@ into the project's ignored Local folder. import_village_art.py takes it from the
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 import struct
 
@@ -100,11 +101,22 @@ def relax(model,world,arms):
             todo+=nodes[i].get('children',())
 
 
-def fit(source,name,height,destination,arms=()):
+def strides(model,skin):
+    """How far each joint swings: front left with back right, then the other pair."""
+    rows=[]
+    for j in skin['joints']:
+        name=model.info['nodes'][j].get('name','')
+        limb=re.match(r'(front|rear)(Toe|Foot|Horselink|Leg|Lwr)\.([LR])',name)
+        weight=0. if not limb else 1. if limb[2] in ('Toe','Foot') else .8 if limb[2]=='Horselink' else .4
+        rows.append((weight,0.) if limb and (limb[1]=='front')==(limb[3]=='L') else (0.,weight))
+    return rows
+
+
+def fit(source,name,height,destination,arms=(),walks=False):
     model=Model(source)
     world=model.matrices()
     if arms:relax(model,world,arms)
-    points,normals,uvs,faces=[],[],[],[]
+    points,normals,uvs,faces,steps=[],[],[],[],[]
     for index,node in enumerate(model.info['nodes']):
         if 'mesh' not in node:continue
         skin=model.info['skins'][node['skin']] if 'skin' in node else None
@@ -126,6 +138,11 @@ def fit(source,name,height,destination,arms=()):
                 n=move(m,n,0.)
                 length=math.hypot(*n) or 1.
                 normals.append(tuple(v/length for v in n))
+            if walks:
+                swing=strides(model,skin)
+                for joints,weights in blend:
+                    total=sum(weights)
+                    steps.append(tuple(sum(swing[j][k]*w for j,w in zip(joints,weights))/total for k in (0,1))+(0.,1.))
             uvs+=model.read(at['TEXCOORD_0'])
             faces+=[first+i for i, in model.read(part['indices'])]
     low=[min(p[k] for p in points) for k in range(3)]
@@ -137,19 +154,20 @@ def fit(source,name,height,destination,arms=()):
         hips=world[next(i for i,n in enumerate(model.info['nodes']) if n.get('name')=='mixamorig:Hips')]
         centre=hips[12],low[1],hips[14]
     points=[tuple((p[k]-centre[k])*scale for k in range(3)) for p in points]
-    write(destination/(name+'.glb'),name,points,normals,uvs,faces)
+    write(destination/(name+'.glb'),name,points,normals,uvs,faces,steps)
     (destination/('T_'+name+'.jpg')).write_bytes(model.albedo())
     size=[(high[k]-low[k])*scale*100 for k in (0,2,1)]
     print(name,len(points),'vertices','%.0f x %.0f x %.0f cm'%tuple(size))
 
 
-def write(path,name,points,normals,uvs,faces):
+def write(path,name,points,normals,uvs,faces,steps=()):
     blobs=[struct.pack(f'<{len(points)*3}f',*(v for p in points for v in p)),
            struct.pack(f'<{len(points)*3}f',*(v for n in normals for v in n)),
            struct.pack(f'<{len(points)*2}f',*(v for t in uvs for v in t)),
            struct.pack(f'<{len(faces)}I',*faces)]
+    if steps:blobs.append(struct.pack(f'<{len(steps)*4}f',*(v for s in steps for v in s)))
     views,start=[],0
-    for blob,target in zip(blobs,(34962,34962,34962,34963)):
+    for blob,target in zip(blobs,(34962,34962,34962,34963,34962)):
         views.append(dict(buffer=0,byteOffset=start,byteLength=len(blob),target=target))
         start+=len(blob)
     n=len(points)
@@ -162,6 +180,10 @@ def write(path,name,points,normals,uvs,faces):
                    dict(bufferView=2,componentType=5126,count=n,type='VEC2'),
                    dict(bufferView=3,componentType=5125,count=len(faces),type='SCALAR')],
         bufferViews=views,buffers=[dict(byteLength=start)])
+    if steps:
+        # Read by the walking material, like the Thornlings' painted feet.
+        info['accessors'].append(dict(bufferView=4,componentType=5126,count=n,type='VEC4'))
+        info['meshes'][0]['primitives'][0]['attributes']['COLOR_0']=4
     text=json.dumps(info,separators=(',',':')).encode()
     text+=b' '*(-len(text)%4)
     body=b''.join(blobs)
@@ -172,12 +194,17 @@ def write(path,name,points,normals,uvs,faces):
 # Name in Unreal, original, height in metres. The Old Stump is scaled up again in the fight.
 PROPS=(
     ('ThornElder','creatures/old_stump',.8),
+    ('ThornWisp','creatures/wisp_lantern',.78),
     ('NamingPavilion','buildings/naming_pavilion',4.2),
     ('TortoiseTower','characters/tortoise_tower',4.3),
     ('CrackedMatch','magic/test_match',.05),
     ('LonelyWhistle','magic/test_whistle',.072),
     ('StubbornSeed','magic/test_seed',.14),
     ('SlowCandle','magic/test_candle',.19),
+)
+WALKERS=(
+    ('ThornMossback','creatures/mossback',1.45),
+    ('ThornMossbare','creatures/mossback_bare',1.45),
 )
 # The models face +Z. A person's left hand is on +X.
 DOWN=(('LeftArm',(0,0,1),-67),('RightArm',(0,0,1),67),('LeftForeArm',(1,0,0),-14),('RightForeArm',(1,0,0),-14))
@@ -193,4 +220,5 @@ if __name__=='__main__':
     args=parser.parse_args()
     args.destination.mkdir(parents=True,exist_ok=True)
     for name,source,height in PROPS:fit(args.meshy/(source+'.glb'),name,height,args.destination)
+    for name,source,height in WALKERS:fit(args.meshy/(source+'.glb'),name,height,args.destination,walks=True)
     for name,source,height,arms in PEOPLE:fit(args.meshy/(source+'.glb'),name,height,args.destination,arms)

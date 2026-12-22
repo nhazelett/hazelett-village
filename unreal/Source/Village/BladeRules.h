@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include "DeepWood.h"
 
 // The host runs these rules. Timings and centimetres correspond to moveset,
 // combos, feel and critters in the original project. No magic or other species.
@@ -112,7 +113,8 @@ namespace BladeRules
     constexpr double PerfectRoll=.4;
     constexpr double HelpTime=2., RespawnTime=1.5, HelpReach=250.;
     constexpr int Health=100, Strength=100, BlockCost=6, HelpHealth=50;
-    constexpr int PackSize=2, ThornHealth=35;
+    // The glade by the path holds two nests. The rest belong to the deep wood.
+    constexpr int GladeSize=2, PackSize=GladeSize+DeepWood::Crowd, ThornHealth=35;
     constexpr double Reset=70., Regrow=190., Notice=1700., Leash=2010., SafeEnd=-4370.;
     constexpr bool Vitals(double Life,double Energy,bool Wood,int MaxEnergy=Strength,int MaxLife=Health)
     {
@@ -167,6 +169,14 @@ namespace BladeRules
     constexpr Strike StumpSweep{1.05,.36,.55,1.10,270,0,22};
     constexpr int StumpHealth=200, StumpFinish=60, StumpHeart=5;
     constexpr double StumpNotice=900., StumpReach=760.;
+    // A Mossback gores up close and charges from across a clearing. A Wisp
+    // hangs back, darts in, and flares when someone crowds it.
+    constexpr Strike MossGore{.62,.30,.58,.80,215,150,16};
+    constexpr Strike MossCharge{.95,.75,.75,1.05,165,1150,24};
+    constexpr Strike WispDart{.46,.34,.60,.42,135,430,8};
+    constexpr Strike WispFlare{.80,.30,.50,.70,225,0,15};
+    constexpr int MossHealth=140, WispHealth=22;
+    constexpr double DeepNotice=1080., DeepLeash=1750.;
     constexpr double KeenGain=1.2, KeenSeconds=1200.;
     // Local display only. The replicated clock trails the host and the
     // answer must travel back. Never accept a timestamp from the guest.

@@ -95,7 +95,8 @@ void ACampHUD::DrawCrossing(const ACamper& Local)
     }
     Line(-138,-81,-31,-81,1); Line(31,-81,138,-81,1);
     Inscribe(Canvas,TEXT("W R E N ' S   T R A I L"),X,Y-32*Unit,15*Unit,Gold,true);
-    Inscribe(Canvas,Out?TEXT("Whisperwood"):TEXT("Hazelett Village"),X,Y+11*Unit,48*Unit,Pigment(TEXT("fff1d2"),A));
+    Inscribe(Canvas,Local.Destination==DeepWay::Deep || Local.Destination==DeepWay::Fire?TEXT("The Deep Wood"):
+        Out?TEXT("Whisperwood"):TEXT("Hazelett Village"),X,Y+11*Unit,48*Unit,Pigment(TEXT("fff1d2"),A));
     for (int I=-1;I<=1;++I)
     {
         const float L=Unit*(5.f+2.12f*FMath::Sin(T*7.f-I*1.5f));
@@ -107,6 +108,7 @@ void ACampHUD::DrawTrail(const ACamper& Local,int32 Together,int32 Count)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
     const bool Wood=Local.bInWood;
+    if (Wood && State && (Local.InDeep() || Local.DeepUse())) { DrawDeep(*State,Local); return; }
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float Scale=FMath::Clamp(FMath::Min(W/1120.f,H/630.f),.82f,1.4f);
     const auto Gold=Pigment(TEXT("ffda91")),Ink=Pigment(TEXT("0b2022"),.91f);

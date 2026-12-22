@@ -443,7 +443,7 @@ void ACampState::ForestLight(bool Wood)
 {
     if (!Landscape) return;
     auto& L=*Landscape;
-    if (L.SkyShell) L.SkyShell->SetWorldLocation(Wood?FVector(TrailRules::Offset,0,0):FVector::ZeroVector);
+    if (L.SkyShell) L.SkyShell->SetWorldLocation(Wood?FVector(TrailRules::Offset,bDeepView?DeepWood::MidY:0,0):FVector::ZeroVector);
     if(L.SkyShell)L.SkyShell->SetWorldScale3D(FVector(!Wood && Valley?8470.:620.));
     L.Mist->SetFogCutoffDistance(!Wood && Valley?367000.f:19600.f);
     L.Mist->SetFogDensity(Wood?.47f:Valley?.034f:.12f);

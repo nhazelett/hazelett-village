@@ -18,7 +18,12 @@ void ACamper::Interact()
     const auto* PC=Cast<APlayerController>(GetController());
     if (!PC || PC->bShowMouseCursor || FitView || bJournal || Crossing() || InOpening()) return;
     if (bInWood && FindFriend()) { BladeInput(BladeRules::Help); return; }
-    if (AtMarker() && !Blade.Down())
+    if (const uint8 Use=DeepUse())
+    {
+        Locked.Reset();
+        ServerDeep(Use);
+    }
+    else if (AtMarker() && !Blade.Down())
     {
         Locked.Reset();
         ServerTrail(bInWood);
@@ -37,16 +42,24 @@ void ACamper::ServerTrail_Implementation(bool FromWood)
             GetCharacterMovement()->IsMovingOnGround())) return;
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State || (!bInWood && !State->Story.TrailOpen(Slot))) return;
+    BeginCrossing(bInWood?DeepWay::Village:DeepWay::Glade);
+}
+
+void ACamper::BeginCrossing(uint8 To)
+{
     bCrossing=true;
+    Destination=To;
     LeaveFight();
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->DisableMovement();
-    ClientTrailStart(!bInWood);
+    ClientTrailStart(To);
     GetWorldTimerManager().SetTimer(TrailTimer,this,&ACamper::CrossTrail,float(TrailRules::Cover),false);
 }
 
-void ACamper::ClientTrailStart_Implementation(bool ToWood)
+void ACamper::ClientTrailStart_Implementation(uint8 To)
 {
+    const bool ToWood=To!=DeepWay::Village;
+    Destination=To;
     TrailTime=0;
     bBoundForWood=ToWood;
     bArrived=false;
@@ -63,12 +76,15 @@ void ACamper::CrossTrail()
 {
     auto* Host=GetWorld()->GetAuthGameMode<ACampMode>();
     if (!Host || !GetController() || GetController()->GetPawn()!=this) return;
-    const bool Dest=!bInWood;
-    const FRotator Facing(0,Dest?0.:-90.,0);
+    const bool Dest=Destination!=DeepWay::Village;
+    const bool Deep=Destination>DeepWay::Glade;
+    const bool Was=bInWood;
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    const FRotator Facing(0,Destination==DeepWay::Back?180.:Dest?0.:-90.,0);
     for (int N=0;N<15;++N)
     {
         auto Landing=FVillagePlan::Trail().Landing(Dest,N);
-        const FVector Point(Landing.X,Landing.Y,Landing.Z);
+        const FVector Point=Deep && State?DeepLanding(Destination,State->Deep.Seed,N):FVector(Landing.X,Landing.Y,Landing.Z);
         bool Free=true;
         for (TActorIterator<ACamper> It(GetWorld()); It; ++It)
             if (*It!=this && FVector::DistSquared2D(It->GetActorLocation(),Point)<FMath::Square(92.))
@@ -78,7 +94,7 @@ void ACamper::CrossTrail()
         if (!Dest) FreshBlade();
         GetController()->SetControlRotation(FRotator(-9,Facing.Yaw,0));
         ForceNetUpdate();
-        Host->RecordAction(this,Dest?TEXT("area_entered"):TEXT("area_left"));
+        if (Was!=Dest) Host->RecordAction(this,Dest?TEXT("area_entered"):TEXT("area_left"));
         if (!Dest) Host->StoryCredit(*this,TEXT("use"),TEXT("return_trail"));
         Host->Save(TEXT("trail"));
         break;

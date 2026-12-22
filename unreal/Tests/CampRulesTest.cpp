@@ -9,12 +9,70 @@
 #include "../Source/Village/ValleyForage.h"
 #include "../Source/Village/BladeRules.h"
 #include <cassert>
+#include <vector>
 #include <initializer_list>
 #include <cstdio>
 #include <cwchar>
 
+// Walk every reachable square of a deep-wood map with a camper's width. The
+// hedge must hold, and every clearing and pocket must be on foot.
+static void WalkDeepWood(unsigned Seed)
+{
+    using namespace DeepWood;
+    const auto M=Make(Seed,1+int(Seed%8));
+    constexpr double Cell=25.,Camper=36.;
+    constexpr int W=int(2*HalfX/Cell),H=int(2*HalfY/Cell);
+    std::vector<char> Map(std::size_t(W)*H,0);
+    auto At=[&](Spot P)
+    {
+        assert(Inside(P.X,P.Y));
+        return std::size_t((P.Y-MidY+HalfY)/Cell)*W+std::size_t((P.X+HalfX)/Cell);
+    };
+    for (const auto& Post:M.Walls)
+        for (double U=-106;U<=106;U+=12)
+            for (double V=-66;V<=66;V+=12)
+            {
+                if (std::hypot(std::max(0.,std::abs(U)-70.),std::max(0.,std::abs(V)-30.))>Camper) continue;
+                const double C=std::cos(Post.Yaw),S=std::sin(Post.Yaw);
+                Map[At({Post.At.X+U*C-V*S,Post.At.Y+U*S+V*C})]=1;
+            }
+    for (const auto& Stone:M.Rocks)
+        for (double U=-130;U<=130;U+=12)
+            for (double V=-130;V<=130;V+=12)
+                if (std::hypot(U,V)<=70.*Stone.Size+Camper) Map[At({Stone.At.X+U,Stone.At.Y+V})]=1;
+    std::vector<std::size_t> Open{At(M.Glades.front().At)};
+    Map[Open.back()]=2;
+    while (!Open.empty())
+    {
+        const auto Here=Open.back();
+        Open.pop_back();
+        const Spot P{double(Here%W)*Cell-HalfX,double(Here/W)*Cell+MidY-HalfY};
+        assert(M.Margin(P)<60.);
+        for (auto Next:{Here-1,Here+1,Here-W,Here+W})
+            if (!Map[Next]) { Map[Next]=2; Open.push_back(Next); }
+    }
+    assert(M.Glades.size()==Stops && M.Foes.size()<=Crowd && M.Glades.back().Kind==Hollow);
+    for (const auto& G:M.Glades) assert(Map[At(G.At)]==2);
+    for (const auto& K:M.Pockets) assert(Map[At(K.At)]==2 && M.Trail(K.At)>K.Radius+300.);
+    for (const auto& F:M.Foes)
+    {
+        assert(Map[At(F.At)]==2 && Far(F.At,M.Glades[F.Stop].At)<M.Glades[F.Stop].Radius-100.);
+        for (const auto& Stone:M.Rocks) assert(Far(F.At,Stone.At)>70.*Stone.Size+60.);
+    }
+}
+
 int main()
 {
+    for (unsigned Seed=1;Seed<=120;++Seed) WalkDeepWood(Seed*7919u);
+    {
+        const auto A=DeepWood::Make(91,3),B=DeepWood::Make(91,3),C=DeepWood::Make(92,3);
+        assert(A.Walls.size()==B.Walls.size() && A.Path(100.)==B.Path(100.) && A.Path(100.)!=C.Path(100.));
+        assert(DeepWood::Make(91,1).Path(100.)==A.Path(100.) && DeepWood::Make(91,1).Foes.size()<A.Foes.size());
+        assert(DeepWood::Health(1)==1. && DeepWood::Harm(1)==1. && DeepWood::Health(9)>DeepWood::Health(8));
+        assert(TrailRules::Safe({0,DeepWood::MidY,93},true) && !TrailRules::Safe({0,DeepWood::MidY,93},false));
+        assert(!TrailRules::Safe({0,9000,93},true) && !TrailRules::Safe({0,DeepWood::MidY,20},true));
+        std::puts("PASS 120 deep-wood maps stay closed, reachable and the same on every machine");
+    }
     {
         using namespace BladeRules;
         assert(Vitals(0,0,true) && !Vitals(0,0,false) && !Vitals(1.5,1,true));

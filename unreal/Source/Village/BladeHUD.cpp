@@ -65,7 +65,7 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
         const auto Color=TellNow?(T.Spin?Red:Gold):Cream;
         if (Selected || Now-T.Hurt<3.8 || TellNow || Distance<600)
         {
-            const float Span=T.Boss?93.f:37.f;
+            const float Span=T.Boss?93.f:T.Kind==DeepWood::Mossback?61.f:37.f;
             Bar(P.X-Span*S,P.Y,2*Span*S,(T.Boss?7:4)*S,float(T.Life)/T.MaxLife(),Color);
             if (Selected)
             {
@@ -106,8 +106,8 @@ void ACampHUD::DrawCombat(const ACampState& State,const ACamper& Local)
             }
         }
         else if (T.Phase==Stunned) Label(TEXT("Staggered"),P.X,P.Y-17*S,Green);
-        else if (Selected || (Distance<1570 && T.Phase==Nest))
-            Label(T.Boss?TEXT("The Old Stump"):TEXT("Thornling"),P.X,P.Y-17*S,Cream);
+        else if (Selected || (Distance<(T.Wild()?900:1570) && T.Phase==Nest))
+            Label(T.Name(),P.X,P.Y-17*S,Cream);
     }
     const float X=.5f*W,Y=H-126*S;
     if (Blade.Down())

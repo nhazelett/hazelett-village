@@ -41,7 +41,7 @@ TSharedPtr<FJsonObject> FThornScene::Snapshot(const TArray<FThorn>& Pack,double 
 {
     auto Data=MakeShared<FJsonObject>();
     Data->SetNumberField(TEXT("v"),1);
-    for (int32 I=0;I<Pack.Num();++I)
+    for (int32 I=0;I<BladeRules::GladeSize && I<Pack.Num();++I)
     {
         const auto& T=Pack[I];
         auto Row=MakeShared<FJsonObject>();
@@ -66,6 +66,13 @@ bool FThornScene::Restore(const Json& Root,TArray<FThorn>& Pack,double Now)
     for (int32 I=0;I<BladeRules::PackSize;++I)
     {
         auto& T=Pack.AddDefaulted_GetRef();
+        if (I>=BladeRules::GladeSize)
+        {
+            // Empty until a trip into the deep wood fills it.
+            T.Life=0;
+            T.Phase=BladeRules::Gone;
+            continue;
+        }
         T.Point=FThorn::Home(I);
         Steps[I].Next=Now+1.25+I*.6;
         if (!Data) continue;
@@ -79,7 +86,7 @@ bool FThornScene::Restore(const Json& Root,TArray<FThorn>& Pack,double Now)
             !(*Row)->TryGetNumberField(TEXT("x_cm"),X) || !(*Row)->TryGetNumberField(TEXT("y_cm"),Y)) return false;
         T.Point=FVector(X+TrailRules::Offset,Y,0);
         if (!FThorn::InGlade(T.Point)) return false;
-        T.Life=uint8(H);
+        T.Life=int32(H);
         T.Pattern=uint8(K);
         if (!T.Life) T.PhaseAt(BladeRules::Gone,Now+R-BladeRules::Regrow);
     }

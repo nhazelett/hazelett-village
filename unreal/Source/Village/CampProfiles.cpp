@@ -253,6 +253,7 @@ bool FSave::Read(const FString& Path)
     }
     TArray<FThorn> TrialPack;
     if (!FThornScene().Restore(Candidate,TrialPack,0.)) return false;
+    if (!FDeepRun().Restore(Candidate)) return false;
     const Object* OpeningData=nullptr;
     FCampOpening Trial;
     if (Candidate->HasField(TEXT("opening")) &&

@@ -1,5 +1,6 @@
 #pragma once
 #include "CampRules.h"
+#include "DeepWood.h"
 #include "ValleyPaths.h"
 
 // Two play spaces in the same listen server. The saved position is
@@ -14,8 +15,9 @@ namespace TrailRules
     constexpr Point WoodGate{Offset-5520.,-118.,0.};
     constexpr Point Local(Point P,bool Wood) { return {P.X-(Wood?Offset:0.),P.Y,P.Z}; }
     constexpr Point World(Point P,bool Wood) { return {P.X+(Wood?Offset:0.),P.Y,P.Z}; }
-    constexpr bool Safe(Point P,bool Wood,double West=-2900.)
+    inline bool Safe(Point P,bool Wood,double West=-2900.)
     {
+        if (Wood && P.Z>=88 && P.Z<450 && DeepWood::Inside(P.X,P.Y)) return true;
         const double Extent=Wood?6000.:2980.;
         return P.X>(Wood?-Extent:West) && P.X<Extent && P.Y>-Extent && P.Y<Extent && P.Z>=88 && P.Z<450;
     }

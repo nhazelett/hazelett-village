@@ -432,6 +432,12 @@ void ACampMode::RestartPlayer(AController* PC)
     const Object* Old=nullptr;
     bool Wood=false;
     if (Players->TryGetObjectField(Key(Slot),Old)) CampProfiles::Pose(*Old,P,Yaw,Wood,Store.Layout.bOpen);
+    if (Wood && FThorn::InDeep(P))
+    {
+        // The trip ended while this camper was away. Start back at the marker.
+        const auto* State=GetGameState<ACampState>();
+        if (!State || !State->Deep.Level) P=ACamper::DeepLanding(DeepWay::Back,1,Slot-1);
+    }
     if (Old && !Wood && Store.Layout.bOpen) P=ReturnPoint(*GetWorld(),Store.Layout,P,-FMath::RadiansToDegrees(Yaw));
     RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
@@ -446,7 +452,7 @@ void ACampMode::RestartPlayer(AController* PC)
         if (auto* State=GetGameState<ACampState>())
         {
             if (Wood && State->Opening.Active()) State->Opening.Left|=FCampOpening::Bit(Slot);
-            Pawn->Blade.Waiting=Wood && !Pawn->Blade.Down() && FThorn::InGlade(P);
+            Pawn->Blade.Waiting=Wood && !Pawn->Blade.Down() && FThorn::InFight(P);
             State->ForceNetUpdate();
         }
         PC->SetControlRotation(FRotator(-9,Pawn->GetActorRotation().Yaw,0));
@@ -492,7 +498,7 @@ void ACampMode::RecordAction(ACamper* Pawn,const FString& Verb)
 }
 
 void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,FVector At,
-    int32 Amount,const FString& Detail,const FString& Source)
+    int32 Amount,const FString& Detail,const FString& Source,bool Spin)
 {
     if (!bReady || (Player && Slots.FindRef(Player->GetController())!=Player->Slot)) return;
     const bool Wood=At.X>TrailRules::Offset*.5;
@@ -509,9 +515,12 @@ void ACampMode::BattleEvent(const FString& Verb,ACamper* Player,const FString& T
     if (Amount) Data->SetNumberField(TEXT("amount"),Amount);
     if (Verb==TEXT("foe_attack"))
     {
-        const bool Spin=Amount==BladeRules::Spin.Damage || Amount==BladeRules::StumpSweep.Damage;
         if (Source==TEXT("old_stump"))
             Data->SetStringField(TEXT("attack"),Spin?TEXT("stump_sweep"):TEXT("stump_stomp"));
+        else if (Source.StartsWith(TEXT("mossback")))
+            Data->SetStringField(TEXT("attack"),Spin?TEXT("mossback_charge"):TEXT("mossback_gore"));
+        else if (Source.StartsWith(TEXT("wisp")))
+            Data->SetStringField(TEXT("attack"),Spin?TEXT("wisp_flare"):TEXT("wisp_dart"));
         else Data->SetStringField(TEXT("attack"),Spin?TEXT("thornling_spin"):TEXT("thornling_lunge"));
         Data->SetStringField(TEXT("kind"),Spin?TEXT("heavy"):TEXT("light"));
         Data->SetStringField(TEXT("result"),Detail);
@@ -578,6 +587,7 @@ void ACampMode::Save(const FString& Reason)
         Root->SetObjectField(TEXT("baxter"),State->Dog.Snapshot(State->StageTime()));
         if (State->Pack.Num()==BladeRules::PackSize)
             Root->SetObjectField(TEXT("whisperwood"),State->Thorns.Snapshot(State->Pack,State->StageTime()));
+        if (State->Deep.Best || State->Deep.Level) Root->SetObjectField(TEXT("deep_wood"),State->Deep.Snapshot());
         if (State->Opening.Run) Root->SetObjectField(TEXT("opening"),State->Opening.Snapshot(State->StageTime()));
     }
     if (Story.Day) Root->SetObjectField(TEXT("story"),Story.Snapshot());
@@ -613,6 +623,7 @@ void ACampMode::StartPlay()
         }
         State->Story=Story;
         if (bReady) State->Thorns.Restore(Root,State->Pack,State->StageTime());
+        if (bReady && State->Deep.Restore(Root)) State->Thorns.Populate(*State,State->StageTime());
         if (bReady) StartOpening(*State);
         const Object* DogData=nullptr;
         if (bReady && Root->TryGetObjectField(TEXT("baxter"),DogData))

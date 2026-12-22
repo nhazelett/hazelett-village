@@ -675,6 +675,15 @@ void ACamper::Recover(ACampMode& Host,ACamper* Helper)
         State->Clash(GetActorLocation(),BladeRules::Mend,Slot,0);
         Host.BattleEvent(TEXT("player_helped_up"),Helper,FriendId(Slot),GetActorLocation(),Blade.Life);
     }
+    else if (InDeep() && State->Deep.Level)
+    {
+        // The trip goes on. Get up at the campfire, or where the trail began.
+        Blade.Helping=0;
+        FreshBlade();
+        BeginCrossing(State->Deep.Lit?DeepWay::Fire:DeepWay::Deep);
+        BladeClock.Invulnerable=State->StageTime()+3.5;
+        Host.BattleEvent(TEXT("player_respawned"),this,FriendId(Slot),GetActorLocation(),Blade.Life);
+    }
     else
     {
         double Yaw=0.;
@@ -688,7 +697,7 @@ void ACamper::Recover(ACampMode& Host,ACamper* Helper)
         }
         if (!Free) { Blade.Helping=0; return; }
         bCrossing=true;
-        ClientTrailStart(false);
+        ClientTrailStart(DeepWay::Village);
         bInWood=false;
         FreshBlade();
         GetController()->SetControlRotation(FRotator(-9,Yaw,0));

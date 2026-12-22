@@ -142,7 +142,7 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
 
 void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& Directory,int32 Shot)
 {
-    if (!bInWood || State.Pack.Num()!=2) return;
+    if (!bInWood || State.Pack.Num()!=BladeRules::PackSize) return;
     if (!Study)
     {
         Study=MakeShared<FSwordStudy>();
