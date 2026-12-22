@@ -20,7 +20,7 @@ void FForgeScene::Show(ACampState& State)
     const bool Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
     // The hammer lies on the anvil, whichever anvil this build has.
     const auto* Iron=Model(TEXT("Ashgrove"));
-    const FVector Anvil=Plot.Local(278,-93,Iron?Iron->GetBoundingBox().Max.Z-5:82);
+    const FVector Anvil=Plot.Local(278,-93,Iron?Iron->GetBoundingBox().Max.Z-6:82);
     auto Mobile=[](UStaticMeshComponent* M)
     {
         M->SetMobility(EComponentMobility::Movable);

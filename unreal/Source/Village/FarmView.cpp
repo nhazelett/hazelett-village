@@ -210,8 +210,21 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
         Mouth=Head.TransformPosition({0,16,0});
     }
     if ((Entrance && Jaw) || Bunting)
-        View.Shape(TEXT("ribbon"),Mouth-FVector(0,0,16),{5,21,35},
-            TEXT("ec5344"),FRotator(0,Face,180+8*FMath::Sin(Now*11)),TEXT("Cone"));
+    {
+        // A torn end of the Mayor's bunting: a cord with little cloth flags.
+        const TCHAR* Cloth[]={TEXT("d9574a"),TEXT("ecc15a"),TEXT("4f8f86")};
+        const FVector Along=FRotator(0,Face,0).Vector();
+        const FVector Across(-Along.Y,Along.X,0);
+        for (int32 I=0;I<5;++I)
+        {
+            const double Hang=(I-1)*10.;
+            const FVector P=Mouth+Across*Hang-Along*(FMath::Abs(Hang)*.35)-FVector(0,0,1+Hang*Hang*.017);
+            const double Flap=9*FMath::Sin(Now*11+I*1.3);
+            View.Shape(TEXT("cord")+FString::FromInt(I),P,{1.2,10.6,1.2},TEXT("f3e6c8"),FRotator(0,Face,0));
+            View.Shape(TEXT("flag")+FString::FromInt(I),P-FVector(0,0,6),{1.2,8.6,11},Cloth[I%3],
+                FRotator(Flap,Face,180),TEXT("Cone"));
+        }
+    }
     if (Lunch)
     {
         const double U=FMath::SmoothStep(0.,R.ChewSeconds*.41,Now-F.Nibble);

@@ -66,7 +66,7 @@
           {
             "speaker": "Hazel",
             "line": "I'd love to see it. I had a farm two valleys over, until the river moved and took the fields with it.",
-            "cam": {"eye": [[-6900, 160, 150], [-6250, 330, 150], [-6260, 700, 155]], "look": ["Hazel"], "fov": 50},
+            "cam": {"eye": [[-5960, 40, 150], [-5700, 420, 150], [-5780, 740, 155]], "look": ["Hazel"], "fov": 50},
             "move": {
               "Hazel": [[-6300, 60], [-6000, 350], [-6000, 850], [-6150, 1049]],
               "Mayor Hale": [[-6330, -20], [-6100, 330], [-6110, 840], [-6290, 995]],

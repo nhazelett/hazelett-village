@@ -18,7 +18,7 @@ const FSeat Seats[]={
 double Height(const FString& Name)
 {
     static const TMap<FString,double> Tall={{TEXT("wagon"),150.},{TEXT("balloon"),330.},{TEXT("cart"),110.},
-        {TEXT("tortoise"),230.},{TEXT("goat"),52.},{TEXT("owl"),8.},{TEXT("Mags"),176.},{TEXT("Tobin"),132.},
+        {TEXT("tortoise"),230.},{TEXT("goat"),52.},{TEXT("owl"),8.},{TEXT("Mags"),186.},{TEXT("Tobin"),132.},
         {TEXT("Ambrose"),158.}};
     return Tall.FindRef(Name,151.);
 }
@@ -181,6 +181,10 @@ void FSceneStage::Update(ACampState& State)
     if (Playing!=Page.Scene || Page.Index!=Beat)
     {
         const bool Fresh=Playing!=Page.Scene || Page.Index!=Beat+1;
+        // A line clicked through early still ends with everybody in place, so
+        // the next shot never catches them halfway across the grass.
+        if (!Fresh)
+            for (double Left=Playing->Lines[Beat].Length()-(Now-BeatAt);Left>0;Left-=.05) Advance(FMath::Min(Left,.05));
         Playing=Page.Scene;
         Beat=Page.Index;
         if (Fresh) Clock=Now;
