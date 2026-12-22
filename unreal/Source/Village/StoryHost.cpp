@@ -260,7 +260,7 @@ void ACampMode::StoryAdd(ACamper& Player,const FStoryTask& Step,int32 Units,int3
     if (Done && Step.Day>=7)
     {
         LaterGift(Player,Step,Pick);
-        if (!Step.Line.IsEmpty()) Player.ClientNote(Step.Voice+TEXT("    ")+Step.Line);
+        if (!Step.Line.IsEmpty()) Player.ClientNote(Step.Voice+TEXT(": ")+Step.Line);
     }
     if (Done && !Mark->Closed) StoryAdvance(Player.Slot);
     StorySync((!Hold || Done)?TEXT("story"):TEXT(""));
@@ -276,7 +276,7 @@ void ACampMode::StoryCredit(ACamper& Player,const FString& Kind,const FString& I
     {
         if (auto* State=GetGameState<ACampState>()) Story.Town.Flourish=State->StageTime();
         if (Step && Step->Kind==Kind && Player.Skills.Level(TEXT("building"))>=2)
-            Player.ClientNote(Step->Voice+TEXT("    ")+Step->Line);
+            Player.ClientNote(Step->Voice+TEXT(": ")+Step->Line);
         StorySync({});
     }
     if (Step && Story.Working(Mark,Player.Slot) && Step->Kind==Kind && (Step->Material.IsEmpty()?Step->Target:Step->Material)==Item)
@@ -428,7 +428,7 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
         State->Field=Store.Layout;
         State->Refresh();
     }
-    if (!Step->Line.IsEmpty() && Step->Day<7) Player.ClientNote(Step->Voice+TEXT("    ")+Step->Line);
+    if (!Step->Line.IsEmpty() && Step->Day<7) Player.ClientNote(Step->Voice+TEXT(": ")+Step->Line);
     StoryAdd(Player,*Step,Units,Choice);
 }
 

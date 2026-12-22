@@ -311,7 +311,8 @@ def validate_scene(mission, field, lots, day):
             if (row['id'].endswith('_home') and day<7) or (row['id']=='pavilion' and day<9):
                 continue
             require(not any(within(p,25) for p in (cam or {}).get('eye',[])), name+' camera inside '+row['id'])
-            require(row['id']=='forge' or not any(within(p,0) for w in moves.values() for p in w), name+' walks into '+row['id'])
+            require(row['id']=='forge' or not any(within(p,0) and not (row['id']=='pavilion' and len(p)==3 and p[2]==114)
+                                             for w in moves.values() for p in w), name+' walks into '+row['id'])
 
 
 # Everyone who walks into the village for the first time is introduced.

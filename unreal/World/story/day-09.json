@@ -12,8 +12,8 @@
     "pot": {"at_cm": [-7535, -830, 0], "radius_cm": 230},
     "forge": {"at_cm": [-6970, -1075, 0], "radius_cm": 284},
     "pavilion": {"lot": "pavilion", "radius_cm": 300},
-    "rope_a": {"at_cm": [-6440, -450, 0], "radius_cm": 180},
-    "rope_b": {"at_cm": [-6040, -450, 0], "radius_cm": 180},
+    "rope_a": {"at_cm": [-6490, -450, 0], "radius_cm": 180},
+    "rope_b": {"at_cm": [-5990, -450, 0], "radius_cm": 180},
     "outcrop": {"at_cm": [-805, -1365, 0], "radius_cm": 413},
     "stage": {"at_cm": [-6240, -930, 114], "radius_cm": 330},
     "woodpile": {"at_cm": [-7560, 155, 0], "radius_cm": 285}
@@ -111,6 +111,37 @@
           "line": "It's UP! It's straight! And we ALL fit! Go on, get up there and have a look!"
         }
       ],
+      "stand": [-5900, -380],
+      "finale": {
+        "view": 90,
+        "at": {
+          "Mayor Hale": [-6240, -385, 0],
+          "Mags": [-6410, -800, 114],
+          "Hazel": [-6060, -790, 114],
+          "Wren": [-6330, -940, 114],
+          "Bramble": [-6130, -950, 114]
+        },
+        "lines": [
+          {
+            "seconds": 5.6,
+            "cam": {
+              "eye": [[-6640, 140, 95], [-6430, 190, 190], [-6240, 170, 260]],
+              "look": [[-6240, -900, 250]],
+              "fov": 62
+            },
+            "move": {"Mayor Hale": [[-6240, -545, 114], [-6240, -760, 114]]},
+            "pace": {"Mayor Hale": 95},
+            "act": {"Mags": "Wave", "Hazel": "LookUp", "Wren": "LookUp", "Bramble": "LookUp"}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Look at us! The whole village on one stage, and there's room for more!",
+            "seconds": 5,
+            "cam": {"eye": [[-6240, -190, 190], [-6240, -260, 200]], "look": [[-6240, -820, 225]], "fov": 58},
+            "act": {"Mayor Hale": "Excited", "Hazel": "Laugh", "Mags": "Laugh"}
+          }
+        ]
+      },
       "steps": [
         {
           "id": "beams",
@@ -160,8 +191,7 @@
           "teach": ["You do the last bit. It should be you."],
           "stage": "finished"
         }
-      ],
-      "stand": [-5900, -380]
+      ]
     },
     {
       "id": "bell",
