@@ -255,7 +255,10 @@ void FHuntScene::Show(ACampState& State)
     const auto* Guest=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
     const auto* Task=Guest?S.Focus(Guest->Slot):nullptr;
     const bool CatchingUp=Task && Task->Key==TEXT("take_bow");
-    const bool Roof=Night && !CatchingUp && !Seated;
+    // She finishes what she is saying at the lamp before she climbs up to her perch.
+    const auto* Word=Guest?S.Window(Guest->Slot).Speech:nullptr;
+    const bool Speaking=Word && Word->Speaker==TEXT("Wren");
+    const bool Roof=Night && !CatchingUp && !Seated && !Speaking;
     const FVector Perch=Hall.Local(Hall.Depth*.5+34,0,359);
     if (Night && !Wood)
     {
