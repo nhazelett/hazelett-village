@@ -134,6 +134,7 @@ int main()
         R.Put(Wall,{0,-500,Head},{0,-85,18});
         R.Put(Wall,{0,500,Head},{0,85,18});
         assert(R.Aim(Roof,{-60,0,190},{85,0,150},Pick) && Pick.Z==Slab+Storey);
+        assert(!R.Aim(Roof,{-60,0,190},{20,0,18},Pick) || Pick.Z>Slab);
         std::puts("PASS upper storeys, stairs and the opening above them");
     }
     {
