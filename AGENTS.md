@@ -31,6 +31,11 @@ Keep Godot 4.6.1, its tests, original assets and existing saves intact while the
 7. Tests run headless in CI on every PR. Don't skip or disable tests to get green.
 8. Nick, Dec 20, 2026. Anyone can play together. Gameplay, prompts and dialogue must leave the players' relationships up to them. Use the village, campers, players or a person's name. A shared record belongs to the village. Named story characters can still have relatives.
 
+## Use the game's own files (Nick, December 21, 2026)
+- Anything already in the game files on Nick's PC is fair game for Claude and Codex: models, animations, film tracks, sounds, textures. Copy it into your own build folder and use it without asking.
+- Before making a stand-in or testing with placeholder shapes, check whether the real asset is already there. Look at new scenes with the real characters in them.
+- Copy, never move or edit the originals. Private files stay out of GitHub unless Nick has approved committing them. Nick's saves and credentials are not game files.
+
 ## LOCKED: one body per sex (Nick, 2026-12-14)
 - Every character, player or NPC, uses ONE standard male body or ONE standard female body. **Height is the only size control.**
 - Do NOT make, offer or pitch other body sizes or builds: no Lean, Muscular, Large, Heavy, Petite, Stout, belly, weight, width or muscle options, presets or sliders. The larger bodies kept looking wrong; this is settled, not a "Can I try this instead?" topic.
