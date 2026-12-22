@@ -55,7 +55,8 @@ bool Living(FScenePieces& View,const TCHAR* Name,FVector Feet,float Yaw,double T
     if (!Guest || !Guest->Body) return false;
     View.State.StoryScene.Later.Here.Add(Name);
     Guest->Locate(Feet,Yaw);
-    Guest->Take.Apply(*Guest->Body,Walking?140./60+FMath::Fmod(T*235./154.,59./60):FMath::Fmod(T,132./60));
+    const double Stride=(Guest->WalkCmPerSecond>0.f?Guest->WalkCmPerSecond:154.)*Guest->Body->GetComponentScale().Z;
+    Guest->Take.Apply(*Guest->Body,Walking?140./60+FMath::Fmod(T*235./Stride,59./60):FMath::Fmod(T,132./60));
     return true;
 }
 

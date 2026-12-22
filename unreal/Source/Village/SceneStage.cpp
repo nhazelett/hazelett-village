@@ -277,7 +277,12 @@ void FSceneStage::Pose(ACampState& State,const FString& Name,FCampPerformer& Per
     const double Scale=Model.GetComponentScale().Z;
     const double Still=FMath::Fmod(Now+FMath::Abs(Actor->ActAt)*.37+Name.Len()*.41,132./60);
     if (Walk && Cook) Take.Apply(Model,178.+FMath::Fmod(Actor->Travelled/112.,1.));
-    else if (Walk) Take.Apply(Model,140./60+FMath::Fmod(Actor->Travelled/(154.*Scale),59./60));
+    else if (Walk)
+    {
+        // Step at the pace the walk was made for, so the feet don't slide.
+        const double Stride=Band || Person.WalkCmPerSecond<=0.f?154.:Person.WalkCmPerSecond;
+        Take.Apply(Model,140./60+FMath::Fmod(Actor->Travelled/(Stride*Scale),59./60));
+    }
     else if (Motion) Motion->Apply(Model,Loops(Act)?FMath::Fmod(Age,Motion->Length()):Age);
     else
     {
@@ -333,7 +338,8 @@ void FSceneStage::Attend(ACampState& State,const TCHAR* Name,FCampPerformer& Per
     Person.Locate(Step.At,Step.Yaw);
     const auto& Take=Name==FString(TEXT("Clem"))?State.Concert.Standing:Person.Take;
     const double Scale=Person.Body->GetComponentScale().Z;
-    Take.Apply(*Person.Body,Step.Walking?140./60+FMath::Fmod(Now*235./(154.*Scale),59./60):FMath::Fmod(Now,132./60));
+    const double Stride=Person.WalkCmPerSecond>0.f?Person.WalkCmPerSecond:154.;
+    Take.Apply(*Person.Body,Step.Walking?140./60+FMath::Fmod(Now*235./(Stride*Scale),59./60):FMath::Fmod(Now,132./60));
 }
 
 namespace

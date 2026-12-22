@@ -1,4 +1,5 @@
 #include "CampConcert.h"
+#include "CampWardrobe.h"
 #include "CampScenery.h"
 #include "Camp.h"
 #include "CampJournal.h"
@@ -24,9 +25,14 @@
 #include "UnrealClient.h"
 #endif
 
+static FString CampTakePath(const FString& Name)
+{
+    return FPaths::ProjectContentDir()/TEXT("Firelight/Tracks")/(Name+TEXT(".hvp"));
+}
+
 bool FCampTake::Read(const FString& Name)
 {
-    const FString Path=FPaths::ProjectContentDir()/TEXT("Firelight/Tracks")/(Name+TEXT(".hvp"));
+    const FString Path=CampTakePath(Name);
     TArray<uint8> Data;
     if (!FFileHelper::LoadFileToArray(Data,*Path) || Data.Num()<16 || FMemory::Memcmp(Data.GetData(),"HVP1",4)) return false;
     int32 Count;
@@ -52,6 +58,23 @@ bool FCampTake::Read(const FString& Name)
         if (Q.ContainsNaN() || !Q.IsNormalized() || D.ContainsNaN() || D.GetAbsMax()>(Name==TEXT("Stage") ? 3500.f : 1000.f)) return false;
         Samples.Emplace(Q,D);
     }
+    return true;
+}
+
+bool FCampTake::ReplaceWalk(const FString& Name)
+{
+    // This optional take changes the walk alone. Keep the shared idle and
+    // other movements even when the installed local pack is older.
+    if (!FPaths::FileExists(CampTakePath(Name))) return false;
+    const auto Walk=CampWardrobe::Clip(CampWardrobe::Gait::Walk,true);
+    const int32 Last=Walk.First+Walk.Frames;
+    FCampTake Variant;
+    if (Rate!=60 || Last>=Frames || !Variant.Read(Name) || Variant.Rate!=Rate ||
+        Variant.Frames!=Frames || Variant.Joints!=Joints) return false;
+    const int32 FirstSample=Walk.First*Count(), EndSample=Last*Count();
+    for (int32 Joint=0;Joint<Count();++Joint)
+        if (!Variant.Samples[FirstSample+Joint].Equals(Variant.Samples[EndSample+Joint],.0001f)) return false;
+    for (int32 I=FirstSample;I<EndSample+Count();++I) Samples[I]=Variant.Samples[I];
     return true;
 }
 
@@ -123,11 +146,19 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
     }
     if (!FPackageName::DoesPackageExist(Path)) return false;
     const bool Tortoise=Name==TEXT("VillageTortoise");
-    const FString Track=(Name==TEXT("VillageMags") || Tortoise)?Name:
+    FString Track=(Name==TEXT("VillageMags") || Tortoise)?Name:
         (Name==TEXT("VillageWren") || Name==TEXT("VillageHazel") || Name==TEXT("VillageEzgi"))?TEXT("VillageWalk0"):
         Name.StartsWith(TEXT("Village"))?TEXT("VillageWalk1"):
         Name==TEXT("Barnaby")?Model:Name;
     if (!Take.Read(Track)) return false;
+    WalkCmPerSecond=0.f;
+    if (Track==TEXT("VillageWalk0") || Track==TEXT("VillageWalk1"))
+        WalkCmPerSecond=CampWardrobe::Clip(CampWardrobe::Gait::Walk,Track==TEXT("VillageWalk0")).Speed;
+    if (Name==TEXT("VillageEzgi") && Take.ReplaceWalk(TEXT("VillageWalkEzgi")))
+    {
+        Track=TEXT("VillageWalkEzgi");
+        WalkCmPerSecond=118.f;
+    }
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
     const bool Pet=Tortoise || Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
         || Name==TEXT("MeadowDoe") || Name==TEXT("MeadowBoar");
