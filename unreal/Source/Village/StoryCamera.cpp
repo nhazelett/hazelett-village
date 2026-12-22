@@ -306,7 +306,8 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         const FVector Toward=Thing?*Thing-At:Line.Speaker.IsEmpty()?(Middle-At).GetSafeNormal2D()+Front*.7:
             Talking?Forward:(Here-At).GetSafeNormal2D()+Front*.7;
         const bool Going=Actor && Actor->Moving;
-        const float Yaw=Going?Actor->Yaw:float(Toward.Rotation().Yaw);
+        const bool Steady=Actor && Actor->Steady();
+        const float Yaw=Going || Steady?Actor->Yaw:float(Toward.Rotation().Yaw);
         auto* Person=Speaker(State,Name);
         if (LaterDays::Visitor(Name) && !Person)
         {
@@ -315,13 +316,18 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         }
         if (!Person || !Person->Body) continue;
         auto& Model=*Person->Body;
+        if (Actor && Actor->Hidden())
+        {
+            if (Model.IsVisible()) Model.SetVisibility(false);
+            continue;
+        }
         const bool Band=Name==TEXT("Bramble") || Name==TEXT("Clem");
         if (Actor && !Music)
         {
             if (!Model.IsVisible()) Model.SetVisibility(true);
             // Turn on the spot instead of snapping round between lines.
             float& Faced=SceneFacing.FindOrAdd(Name,Yaw);
-            if (Now-SceneAt<.05 && !Page.Index) Faced=Yaw;
+            if ((Now-SceneAt<.05 && !Page.Index) || Steady) Faced=Yaw;
             Faced=float(FRotator::NormalizeAxis(Faced+FMath::FindDeltaAngleDegrees(Faced,Yaw)*
                 float(1.-FMath::Exp(-7.*FMath::Clamp(Now-SceneClock,0.,.1)))));
             Person->Locate(At,Faced);
@@ -453,7 +459,9 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
     {
         const auto& Line=Page.Speech->Line;
         if (LastSpeech!=Line) { LastSpeech=Line; SaidAt=Now; }
-        const FVector At=Visitor?LaterDays::Spot(Who,State.Story):CastMember->Body->GetComponentLocation();
+        // Coming down off the wagon, she already has somewhere to look.
+        const bool Stepping=Who==TEXT("Ezgi") && State.StoryScene.Later.Stepping(Now);
+        const FVector At=Visitor || Stepping?LaterDays::Spot(Who,State.Story):CastMember->Body->GetComponentLocation();
         FVector Forward=(GetActorLocation()-At).GetSafeNormal2D();
         const bool Remote=FVector::Dist2D(At,GetActorLocation())>545.;
         if (Forward.IsNearlyZero() || Remote)
@@ -472,13 +480,13 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         else
         {
             auto& SpeakerMesh=*CastMember->Body;
-            CastMember->Locate(At,Forward.Rotation().Yaw);
-            if (Who!=TEXT("Bramble") && Who!=TEXT("Clem")) Gesture::Play(SpeakerMesh,TEXT("Talk"),Now-SaidAt,Now,TalkBlend);
+            if (!Stepping) CastMember->Locate(At,Forward.Rotation().Yaw);
+            if (!Stepping && Who!=TEXT("Bramble") && Who!=TEXT("Clem")) Gesture::Play(SpeakerMesh,TEXT("Talk"),Now-SaidAt,Now,TalkBlend);
             CastMember->Say(Line,Now-SaidAt);
             if (Who==TEXT("Bramble") || Who==TEXT("Clem")) FCampTake::Stow(SpeakerMesh);
             Scale=SpeakerMesh.GetComponentScale().Z;
             Head=SpeakerMesh.GetBoneLocationByName(TEXT("Head"),EBoneSpaces::WorldSpace);
-            if (Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)
+            if (Stepping || Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)
                 Head=At+FVector(0,0,Scale*((Who==TEXT("Bramble") || Who==TEXT("Clem"))?120:155));
         }
         if (Who==TEXT("Mags")) Head.Z+=9;

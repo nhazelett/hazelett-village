@@ -11,9 +11,20 @@ namespace
 struct FSeat { const TCHAR* Who; const TCHAR* Vehicle; FVector At; };
 // In the vehicle's own frame, facing the way it travels.
 const FSeat Seats[]={
-    {TEXT("Ezgi"),TEXT("wagon"),{-10,108,38}},
-    {TEXT("The Balloonist"),TEXT("balloon"),{0,0,9}},
+    {TEXT("Ezgi"),TEXT("wagon"),{-7,108,38}},
+    {TEXT("The Balloonist"),TEXT("balloon"),{0,0,8}},
+    // The deck inside the tower door, once the tortoise has lain down.
+    {TEXT("Ambrose"),TEXT("tortoise"),{-54.2,-63.6,190}},
     {TEXT("Mags"),TEXT("cart"),{-211,48,0}}};
+
+// Over the rim of the basket and down onto the grass.
+constexpr double ClimbLength=4;
+const FVector ClimbShift(124.5,0,-8);
+
+bool Aboard(const FSceneActor& Actor,const TCHAR* What)
+{
+    return Actor.Vehicle && !FCString::Strcmp(Actor.Vehicle,What);
+}
 
 double Height(const FString& Name)
 {
@@ -68,10 +79,31 @@ bool FSceneStage::Prop(const FString& Name)
         Name==TEXT("goat") || Name==TEXT("owl");
 }
 
+bool FSceneActor::Steady() const
+{
+    return Busy>0 || Aboard(*this,TEXT("balloon")) || Aboard(*this,TEXT("tortoise"));
+}
+
+bool FSceneActor::Hidden() const { return Aboard(*this,TEXT("tortoise")) && Act!=TEXT("Lean"); }
+
 FVector FSceneStage::Subject(const FString& Name,const FVector& Otherwise) const
 {
     const auto* Actor=Find(*Name);
-    return (Actor?Actor->At:Otherwise)+FVector(0,0,Height(Name));
+    FVector At=Actor?Actor->At:Otherwise;
+    // The camera follows somebody climbing, not the place they started from.
+    if (Actor && Actor->Busy>0)
+        At+=FRotator(0,Actor->Yaw,0).RotateVector(ClimbShift)*FMath::SmoothStep(.45,3.3,ClimbLength-Actor->Busy);
+    return At+FVector(0,0,Height(Name));
+}
+
+void FSceneStage::Land(FSceneActor& Actor)
+{
+    Actor.At+=FRotator(0,Actor.Yaw,0).RotateVector(ClimbShift);
+    Actor.Busy=0;
+    Actor.Act.Reset();
+    // The last pose already stands where the next one starts.
+    Actor.From.Reset();
+    Actor.Shown.Reset();
 }
 
 void FSceneStage::Enter(const FCutscene& Film,int32 Index,double Now,bool Fresh)
@@ -93,6 +125,8 @@ void FSceneStage::Enter(const FCutscene& Film,int32 Index,double Now,bool Fresh)
                 }
             // A village opened in the middle of a film picks up from here.
             for (int32 I=0;I<Index;++I)
+            {
+                if (const auto* Act=Film.Lines[I].Acts.Find(Pair.Key); Act && *Act==TEXT("Lie")) Pair.Value.Down=true;
                 if (const auto* Way=Film.Lines[I].Moves.Find(Pair.Key))
                 {
                     const FVector Before=Way->Num()>1?(*Way)[Way->Num()-2]:Pair.Value.At;
@@ -100,27 +134,38 @@ void FSceneStage::Enter(const FCutscene& Film,int32 Index,double Now,bool Fresh)
                     Pair.Value.At=Way->Last();
                     Pair.Value.Vehicle=nullptr;
                 }
+            }
         }
     }
     const auto& Line=Film.Lines[Index];
+    for (auto& Pair:Actors) if (Pair.Value.Busy>0) Land(Pair.Value);
     // Somebody without a mark walks in from the first point of their path.
     for (const auto& Way:Line.Moves)
     {
         auto& Actor=Actors.FindOrAdd(Way.Key);
         if (!Film.Marks.Contains(Way.Key) && !Actor.Vehicle && Actor.At.IsZero() && Actor.Path.IsEmpty())
             Actor.At=Way.Value[0];
+        // Down the stairs and round to the front happens between two shots.
+        if (Aboard(Actor,TEXT("tortoise"))) Actor.At=Way.Value[0];
+        const bool Climbs=Aboard(Actor,TEXT("balloon")) && Line.Acts.FindRef(Way.Key)==TEXT("Climb") && Clip(Way.Key,TEXT("Climb"));
         Actor.Vehicle=nullptr;
         const auto* Pace=Line.Pace.Find(Way.Key);
         Actor.Pace=Pace?*Pace:Prop(Way.Key)?220.:158.;
         // Somebody still on the way hurries, so the next line finds them close.
         if (Actor.Path.Num()) Actor.Pace*=1.5;
-        Actor.Path.Append(Way.Value);
+        if (Climbs)
+        {
+            Actor.Busy=ClimbLength;
+            Actor.Path={Way.Value.Last()};
+        }
+        else Actor.Path.Append(Way.Value);
     }
     for (auto& Pair:Actors)
     {
         const auto* Act=Line.Acts.Find(Pair.Key);
         Pair.Value.Act=Act?*Act:FString();
         Pair.Value.ActAt=Now;
+        if (Pair.Value.Act==TEXT("Lie")) Pair.Value.Down=true;
     }
     BeatAt=Now;
 }
@@ -130,6 +175,13 @@ void FSceneStage::Advance(double Dt)
     for (auto& Pair:Actors)
     {
         auto& Actor=Pair.Value;
+        if (Actor.Busy>0)
+        {
+            Actor.Moving=false;
+            Actor.Busy-=Dt;
+            if (Actor.Busy<=0) Land(Actor);
+            continue;
+        }
         Actor.Moving=!Actor.Path.IsEmpty();
         if (!Actor.Moving) { Actor.Speed=0; continue; }
         const bool Heavy=Prop(Pair.Key) && Pair.Key!=TEXT("goat") && Pair.Key!=TEXT("owl");
@@ -161,7 +213,9 @@ void FSceneStage::Advance(double Dt)
         if (!Under) continue;
         for (const auto& Seat:Seats)
             if (Pair.Key==Seat.Who) Rider.At=Under->At+FRotator(0,Under->Yaw,0).RotateVector(Seat.At);
-        Rider.Yaw=Under->Yaw;
+        // A balloon doesn't turn with the wind, and the tower door is on one side.
+        Rider.Yaw=Aboard(Rider,TEXT("balloon"))?LaterDays::BasketYaw:
+            Under->Yaw-(Aboard(Rider,TEXT("tortoise"))?90.f:0.f);
         Rider.Moving=Under->Moving;
         Rider.Travelled=Under->Travelled;
     }
@@ -207,7 +261,7 @@ void FSceneStage::Pose(ACampState& State,const FString& Name,FCampPerformer& Per
     const FString Usual=Talking?TEXT("Talk"):TEXT("Listen");
     FString Act=Actor->Act.IsEmpty()?Usual:Actor->Act;
     const auto* Motion=Walk?nullptr:Clip(Name,Act);
-    double Age=Now-Actor->ActAt;
+    double Age=Actor->Busy>0?ClimbLength-Actor->Busy:Now-Actor->ActAt;
     if (!Loops(Act) && Age>(Motion?Motion->Length():Span(Act)))
     {
         Act=Usual;

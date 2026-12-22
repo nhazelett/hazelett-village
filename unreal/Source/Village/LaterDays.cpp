@@ -32,7 +32,7 @@ FVector LaterDays::Spot(const FString& Name,const FFamilyStory& Story)
     auto Mark=[&](const TCHAR* Key){ const auto* Task=Book.Task(Key); return Task?Task->Place.Point:FVector::ZeroVector; };
     if (Name==TEXT("Ezgi"))
         // On the wagon step until there is something dry to stand on.
-        return Mark(TEXT("meet_ezgi"))+(Story.Done(TEXT("stones_c"))?FVector(-45,30,0):FVector(20,-72,38));
+        return Mark(TEXT("meet_ezgi"))+(Story.Done(TEXT("stones_c"))?FVector(23,-4.5,0):FVector(23,-72,38));
     if (Name==TEXT("The Balloonist")) return Mark(TEXT("meet_balloon"))+FVector(-70,-60,0);
     return Mark(TEXT("meet_ambrose"))+FVector(25,125,0);
 }

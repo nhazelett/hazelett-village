@@ -18,6 +18,14 @@ struct FSceneActor
     bool Moving=false;
     // Still aboard the wagon, the cart or the balloon.
     const TCHAR* Vehicle=nullptr;
+    // Seconds left of climbing out. The feet move inside the motion itself.
+    double Busy=0;
+    // The tortoise has lain down and stays down.
+    bool Down=false;
+    // Holds the direction of the basket or the doorway instead of turning to talk.
+    bool Steady() const;
+    // Behind the closed half of the tower door until there is something to say.
+    bool Hidden() const;
     FString Act;
     double ActAt=0;
     // The pose being blended away from, so no gesture starts with a snap.
@@ -54,6 +62,7 @@ private:
     double BeatAt=0, Clock=0;
     void Enter(const FCutscene& Film,int32 Index,double Now,bool Fresh);
     void Advance(double Dt);
+    static void Land(FSceneActor& Actor);
 };
 
 // Hands, head and shoulders for somebody standing up. A recorded motion for

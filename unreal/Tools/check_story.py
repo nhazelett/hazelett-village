@@ -249,7 +249,7 @@ def validate_later(data, posted):
 
 
 PROPS = {'wagon','balloon','cart','tortoise','goat','owl'}
-RIDERS = {'wagon':'Ezgi','balloon':'The Balloonist','cart':'Mags'}
+RIDERS = {'wagon':'Ezgi','balloon':'The Balloonist','cart':'Mags','tortoise':'Ambrose'}
 ACTS = set('Talk Excited Listen Wave Point Laugh Shrug LookUp LookDown Greet StepDown Climb Hail Lean Set Soil Heave '
            'Crouch Eat Steal Lie Blink'.split())
 

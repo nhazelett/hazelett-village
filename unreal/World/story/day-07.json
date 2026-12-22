@@ -10,8 +10,8 @@
     "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
     "showroom": {"at_cm": [-5530, -840, 0], "radius_cm": 300},
     "stone_a": {"at_cm": [-5560, -420, 0], "radius_cm": 210},
-    "stone_b": {"at_cm": [-5540, -560, 0], "radius_cm": 210},
-    "stone_c": {"at_cm": [-5510, -700, 0], "radius_cm": 210},
+    "stone_b": {"at_cm": [-5540, -610, 0], "radius_cm": 210},
+    "stone_c": {"at_cm": [-5527, -811, 0], "radius_cm": 210},
     "hazel_door": {"lot": "hazel_home", "radius_cm": 260},
     "mags_door": {"lot": "mags_home", "radius_cm": 260},
     "wren_door": {"lot": "wren_home", "radius_cm": 260}

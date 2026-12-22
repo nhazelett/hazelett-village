@@ -24,7 +24,7 @@
       "scene": {
         "view": 90,
         "at": {
-          "tortoise": [-3150, -1300],
+          "tortoise": [-4216.4, -1300],
           "Mayor Hale": [-5010, -690],
           "Wren": [-4800, -660],
           "Bramble": [-5170, -600]
@@ -34,7 +34,7 @@
             "seconds": 5.4,
             "cam": {"eye": [[-4960, -900, 85], [-5010, -850, 120]], "look": ["tortoise"], "fov": 52},
             "move": {"tortoise": [[-4850, -1300]]},
-            "pace": {"tortoise": 185}
+            "pace": {"tortoise": 66}
           },
           {
             "speaker": "Mayor Hale",
@@ -75,14 +75,16 @@
             "speaker": "Ambrose",
             "line": "Oh! People! Yes, hello! Very friendly. Do forgive me, I was talking to the kettle.",
             "seconds": 6,
-            "cam": {"eye": [[-5010, -840, 165], [-4960, -810, 165]], "look": ["Ambrose"], "fov": 46},
-            "move": {"Ambrose": [[-4500, -1210], [-4560, -1040], [-4825, -995]]},
-            "pace": {"Ambrose": 150}
+            "cam": {"eye": [[-4930, -800, 215], [-4900, -850, 235]], "look": ["Ambrose"], "fov": 38},
+            "act": {"Ambrose": "Lean"}
           },
           {
             "speaker": "Ambrose",
             "line": "I'm Ambrose Thistlewick. I'm a scholar. I study things that shouldn't happen, and then do.",
-            "act": {"Ambrose": "Greet"}
+            "cam": {"eye": [[-5010, -840, 165], [-4960, -810, 165]], "look": ["Ambrose"], "fov": 46},
+            "move": {"Ambrose": [[-4560, -1040], [-4825, -995]]},
+            "pace": {"Ambrose": 150},
+            "seconds": 6
           },
           {
             "speaker": "Mayor Hale",

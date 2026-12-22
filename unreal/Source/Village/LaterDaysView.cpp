@@ -97,49 +97,79 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         if (Rolling && Rolling->Moving && Later.OxWalk.Count())
             Later.OxWalk.Apply(*Later.Ox.Body,FMath::Frac(Rolling->Travelled/165.)*Later.OxWalk.Length());
         else Later.Ox.Take.Apply(*Later.Ox.Body,FMath::Fmod(T,FMath::Max(.1,Later.Ox.Take.Length())));
-        if (!Loose) for (int32 Side:{-1,1}) Block(Side<0?TEXT("tracel"):TEXT("tracer"),{276,Side*44.,72},{262,7,7},TEXT("95673c"));
+        const bool Shafts=CampScenery::Model(TEXT("EzgiWagon"))!=nullptr;
+        if (!Loose) for (int32 Side:{-1,1})
+            Block(Side<0?TEXT("tracel"):TEXT("tracer"),{Shafts?321.:276.,Side*44.,72},{Shafts?172.:262.,7,7},TEXT("95673c"));
     }
-    for (int32 I=0;I<4;++I)
+    if (CampScenery::Model(TEXT("EzgiWagon")) && CampScenery::Model(TEXT("EzgiWagonWheel")))
     {
-        const double Turned=Rolling?FMath::RadiansToDegrees(Rolling->Travelled/39.):0.;
-        const FVector Hub(I%2?92.:-92.,I<2?-84.:84.,39);
-        for (int32 J=0;J<3;++J)
-            Block(*FString::Printf(TEXT("spoke%d%d"),I,J),Hub+FVector(0,I<2?-6.5:6.5,0),{70,2,7},TEXT("a8762c"),TEXT("Cube"),
-                FRotator(-Turned+60*J,0,0));
+        // The coach faces along Y, with the door on its right as it travels.
+        const FTransform Coach(Course.Quaternion()*FRotator(0,-90,0).Quaternion(),Van);
+        View.Part(TEXT("coach"),TEXT("EzgiWagon"),Coach);
+        const FQuat Roll=FRotator(0,0,Rolling?FMath::Fmod(FMath::RadiansToDegrees(Rolling->Travelled/39.),360.):0.).Quaternion();
+        for (int32 I=0;I<4;++I)
+            View.Part(FString::Printf(TEXT("coachwheel%d"),I),TEXT("EzgiWagonWheel"),
+                FTransform(Roll,FVector(I%2?84:-84,I<2?-92:92,39))*Coach);
     }
-    Block(TEXT("floor"),{0,0,62},{296,150,14},TEXT("b98a3d"));
-    Block(TEXT("box"),{0,0,143},{276,134,150},TEXT("e59bb0"));
-    Block(TEXT("belt"),{0,0,106},{282,140,8},TEXT("e8bd5c"));
-    Block(TEXT("crown"),{0,0,222},{300,158,11},TEXT("e8bd5c"));
-    Block(TEXT("roof"),{0,0,229},{282,144,54},TEXT("c56a88"),TEXT("Sphere"));
-    Block(TEXT("door"),{25,69,133},{67,7,126},TEXT("8d4260"));
-    Block(TEXT("knob"),{49,75,132},{7,7,7},TEXT("ffdc84"),TEXT("Sphere"));
-    Block(TEXT("window"),{-75,69,154},{74,7,57},TEXT("ffe2a0"));
-    Block(TEXT("sill"),{-75,75,121},{87,19,7},TEXT("e8bd5c"));
-    Block(TEXT("step"),{10,103,19},{92,54,38},TEXT("b98a3d"));
-    Block(TEXT("shaft"),{190,0,58},{104,10,10},TEXT("95673c"));
-    for (int32 I=0;I<4;++I)
-        Block(*FString::Printf(TEXT("wheel%d"),I),{I%2?92.:-92.,I<2?-84.:84.,39},{78,78,11},TEXT("e8bd5c"),
-            TEXT("Cylinder"),{0,0,90});
-    for (int32 I=0;I<7;++I)
-        Block(*FString::Printf(TEXT("fringe%d"),I),{-126.+I*42,81,209},{27,5,20},I%2?TEXT("fff0ce"):TEXT("d4708f"));
+    else
+    {
+        for (int32 I=0;I<4;++I)
+        {
+            const double Turned=Rolling?FMath::RadiansToDegrees(Rolling->Travelled/39.):0.;
+            const FVector Hub(I%2?92.:-92.,I<2?-84.:84.,39);
+            for (int32 J=0;J<3;++J)
+                Block(*FString::Printf(TEXT("spoke%d%d"),I,J),Hub+FVector(0,I<2?-6.5:6.5,0),{70,2,7},TEXT("a8762c"),TEXT("Cube"),
+                    FRotator(-Turned+60*J,0,0));
+        }
+        Block(TEXT("floor"),{0,0,62},{296,150,14},TEXT("b98a3d"));
+        Block(TEXT("box"),{0,0,143},{276,134,150},TEXT("e59bb0"));
+        Block(TEXT("belt"),{0,0,106},{282,140,8},TEXT("e8bd5c"));
+        Block(TEXT("crown"),{0,0,222},{300,158,11},TEXT("e8bd5c"));
+        Block(TEXT("roof"),{0,0,229},{282,144,54},TEXT("c56a88"),TEXT("Sphere"));
+        Block(TEXT("door"),{25,69,133},{67,7,126},TEXT("8d4260"));
+        Block(TEXT("knob"),{49,75,132},{7,7,7},TEXT("ffdc84"),TEXT("Sphere"));
+        Block(TEXT("window"),{-75,69,154},{74,7,57},TEXT("ffe2a0"));
+        Block(TEXT("sill"),{-75,75,121},{87,19,7},TEXT("e8bd5c"));
+        Block(TEXT("step"),{10,103,19},{92,54,38},TEXT("b98a3d"));
+        Block(TEXT("shaft"),{190,0,58},{104,10,10},TEXT("95673c"));
+        for (int32 I=0;I<4;++I)
+            Block(*FString::Printf(TEXT("wheel%d"),I),{I%2?92.:-92.,I<2?-84.:84.,39},{78,78,11},TEXT("e8bd5c"),
+                TEXT("Cylinder"),{0,0,90});
+        for (int32 I=0;I<7;++I)
+            Block(*FString::Printf(TEXT("fringe%d"),I),{-126.+I*42,81,209},{27,5,20},I%2?TEXT("fff0ce"):TEXT("d4708f"));
+    }
 
     const auto* Lady=Film.Find(TEXT("Ezgi"));
     FSceneActor Off;
     FVector Feet=Lady?Lady->At:FVector::ZeroVector;
     if (Lady && Lady->Moving) Yaw=Lady->Yaw;
+    const bool Dry=S.Done(TEXT("stones_c"));
+    if (S.Day==7 && Dry && Later.Waiting && Later.StepDown.Count() && Later.Guests.Contains(TEXT("Ezgi"))) Later.StepAt=T;
+    Later.Waiting=S.Day==7 && !Dry;
+    const double Since=T-Later.StepAt;
+    const bool Stepping=!Lady && S.Day==7 && Later.Stepping(T);
+    // Facing out of the door the whole way down, then round to whoever is there.
+    if (Stepping) Yaw=90;
     if (!Lady)
     {
         // She walks over when the next job is somewhere else.
         const auto& Way=View.State.StoryScene.Stage.Stroll(TEXT("Ezgi"),LaterDays::Spot(TEXT("Ezgi"),S),Yaw,T,
-            S.Window(1).Task!=nullptr);
+            Stepping || (S.Window(1).Task!=nullptr && !(Since>=0 && Since<6)));
         Feet=Way.At;
         Yaw=Way.Yaw;
         Off.Moving=Way.Walking;
         Off.Travelled=T*235.;
         Lady=&Off;
     }
-    if (!Living(View,TEXT("Ezgi"),Feet,Yaw,T,Lady==&Off && Off.Moving) && !Statue(View,TEXT("ezgi"),TEXT("GuestEzgi"),Feet,Yaw,T,Lady))
+    if (Stepping)
+    {
+        auto& Her=Later.Guests[TEXT("Ezgi")];
+        Later.Here.Add(TEXT("Ezgi"));
+        // The motion starts up on the step. Its last frame stands on the stone.
+        Her.Locate(Van+FVector(-7,108,38),90);
+        Later.StepDown.Apply(*Her.Body,Since);
+    }
+    else if (!Living(View,TEXT("Ezgi"),Feet,Yaw,T,Lady==&Off && Off.Moving) && !Statue(View,TEXT("ezgi"),TEXT("GuestEzgi"),Feet,Yaw,T,Lady))
     {
         FFigure Her{View,TEXT("ezgi-"),Feet,Yaw};
         Her.Stand(TEXT("d9a07c"),TEXT("d15f86"),TEXT("7c3a57"),TEXT("33211f"),true,FMath::Sin(T*1.7)*.7);
@@ -157,7 +187,8 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         const bool Down=S.Done(Steps[I]);
         for (int32 J=0;J<2;++J)
         {
-            const FVector P=Step->Place.Point+FVector(J?27:-24,J?-37:34,Down?4:1);
+            // The last one lies flush with the grass, where her foot comes down.
+            const FVector P=Step->Place.Point+FVector(J?27:-24,J?-37:34,Down?I==2 && J?-5.5:-2:1);
             View.Shape(FString::Printf(TEXT("stone%d%d-%d"),I,J,int(Down)),P,Down?FVector(83,68,13):FVector(98,83,3),
                 Down?J?TEXT("9ba29c"):TEXT("88918e"):TEXT("6a4c36"),FRotator(0,31*I+17*J,0),TEXT("Cylinder"));
         }
@@ -249,24 +280,36 @@ void Balloon(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     const bool Far=!S.Find(TEXT("meet_balloon"));
     const FVector P=Craft?Craft->At:Far?FVector(1900+90*FMath::Sin(T*.05),2700,1850+40*FMath::Sin(T*.21)):FVector(-5480,690,0);
     const double Bob=FMath::Sin(T*.8)*7;
-    View.Shape(TEXT("basket"),P+FVector(0,0,49),{124,124,90},TEXT("a87443"),FRotator::ZeroRotator,TEXT("Cylinder"));
-    View.Shape(TEXT("basketrim"),P+FVector(0,0,96),{136,136,11},TEXT("704326"),FRotator::ZeroRotator,TEXT("Cylinder"));
-    const TCHAR* Dyes[]={TEXT("cf5747"),TEXT("f3cf7c"),TEXT("47817f"),TEXT("f3cf7c")};
-    for (int32 I=0;I<4;++I)
-    {
-        const double A=PI*(.25+.5*I);
-        const FVector From=P+FVector(FMath::Cos(A)*57,FMath::Sin(A)*57,97);
-        const FVector To=P+FVector(FMath::Cos(A)*109,FMath::Sin(A)*109,344+Bob);
-        View.Shape(FString::Printf(TEXT("stay%d"),I),(From+To)*.5,{FVector::Distance(From,To),4,4},TEXT("e4c68e"),(To-From).Rotation());
-        View.Shape(FString::Printf(TEXT("panel%d"),I),P+FVector(0,0,535+Bob),{432,190,472},Dyes[I],FRotator(0,45*I,0),TEXT("Sphere"));
-    }
-    for (int32 I=0;I<2;++I)
-        View.Shape(I?TEXT("burnbarb"):TEXT("burnbara"),P+FVector(0,0,205),{160,5,5},TEXT("5b4a40"),FRotator(0,I?135:45,0));
-    View.Shape(TEXT("burnpot"),P+FVector(0,0,213),{27,27,17},TEXT("5b4a40"),FRotator::ZeroRotator,TEXT("Cylinder"));
-    View.Shape(TEXT("burner"),P+FVector(0,0,235),{20,20,27+5*FMath::Sin(T*9)},TEXT("ffb35c"),FRotator::ZeroRotator,TEXT("Cone"));
     const auto* Flyer=Film.Find(TEXT("The Balloonist"));
+    auto& Later=View.State.StoryScene.Later;
+    if (CampScenery::Model(TEXT("BalloonBasket")) && CampScenery::Model(TEXT("BalloonEnvelope")))
+    {
+        View.Part(TEXT("wicker"),TEXT("BalloonBasket"),FTransform(FRotator(0,LaterDays::BasketYaw-90,0),P));
+        // The ropes give a little in the wind and hang still for the climb.
+        Later.Sway=FMath::FInterpTo(Later.Sway,Flyer && Flyer->Busy>0?0.f:1.f,View.State.GetWorld()->GetDeltaSeconds(),2.f);
+        View.Part(TEXT("envelope"),TEXT("BalloonEnvelope"),FTransform(FRotator(Later.Sway*FMath::Sin(T*.8),
+            LaterDays::BasketYaw-90,Later.Sway*FMath::Sin(T*.57+1)),P+FVector(0,0,98)));
+    }
+    else
+    {
+        View.Shape(TEXT("basket"),P+FVector(0,0,49),{124,124,90},TEXT("a87443"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        View.Shape(TEXT("basketrim"),P+FVector(0,0,96),{136,136,11},TEXT("704326"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        const TCHAR* Dyes[]={TEXT("cf5747"),TEXT("f3cf7c"),TEXT("47817f"),TEXT("f3cf7c")};
+        for (int32 I=0;I<4;++I)
+        {
+            const double A=PI*(.25+.5*I);
+            const FVector From=P+FVector(FMath::Cos(A)*57,FMath::Sin(A)*57,97);
+            const FVector To=P+FVector(FMath::Cos(A)*109,FMath::Sin(A)*109,344+Bob);
+            View.Shape(FString::Printf(TEXT("stay%d"),I),(From+To)*.5,{FVector::Distance(From,To),4,4},TEXT("e4c68e"),(To-From).Rotation());
+            View.Shape(FString::Printf(TEXT("panel%d"),I),P+FVector(0,0,535+Bob),{432,190,472},Dyes[I],FRotator(0,45*I,0),TEXT("Sphere"));
+        }
+        for (int32 I=0;I<2;++I)
+            View.Shape(I?TEXT("burnbarb"):TEXT("burnbara"),P+FVector(0,0,205),{160,5,5},TEXT("5b4a40"),FRotator(0,I?135:45,0));
+        View.Shape(TEXT("burnpot"),P+FVector(0,0,213),{27,27,17},TEXT("5b4a40"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        View.Shape(TEXT("burner"),P+FVector(0,0,235),{20,20,27+5*FMath::Sin(T*9)},TEXT("ffb35c"),FRotator::ZeroRotator,TEXT("Cone"));
+    }
     const FVector Feet=Flyer?Flyer->At:Far?P+FVector(0,0,9):LaterDays::Spot(TEXT("The Balloonist"),S);
-    if (Flyer && Flyer->Moving && !Flyer->Vehicle) Yaw=Flyer->Yaw;
+    if (Flyer?Flyer->Steady() || (Flyer->Moving && !Flyer->Vehicle):Far) Yaw=Flyer?Flyer->Yaw:LaterDays::BasketYaw;
     if (Living(View,TEXT("The Balloonist"),Feet,Yaw,T)) return;
     const double Hop=Flyer && Flyer->Moving && !Flyer->Vehicle?FMath::Abs(FMath::Sin(Flyer->Travelled/31.))*2.5:0.;
     FFigure Pilot{View,TEXT("pilot-"),Feet+FVector(0,0,Hop),Yaw};
@@ -360,16 +403,27 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     {
         View.Shape(FString(TEXT("tortoise-"))+Id,P+At,Size,Hue,Turn,Kind);
     };
-    bool Real=false;
+    bool Real=false,Moves=false;
     auto& Later=View.State.StoryScene.Later;
     if (auto* Alive=Later.Guests.Find(TEXT("tortoise")); Alive && Alive->Body)
     {
-        Real=true;
+        Real=Moves=true;
         Later.Here.Add(TEXT("tortoise"));
-        Alive->Locate(P,180);
+        // The motion carries its own weight, so the feet stay on the ground.
+        Alive->Locate(Beast?Beast->At:Home,180);
+        // Mirrored, so the tower door opens toward the village.
+        Alive->Body->SetWorldScale3D(FVector(-1,1,1));
         const double Rest=Beast?T-Beast->ActAt:99.;
-        Alive->Take.Apply(*Alive->Body,Walking?FMath::Fmod(Beast->Travelled/60.,4.):
-            Beast && Beast->Act==TEXT("Lie") && Rest<4.?4.+Rest:Beast && Beast->Act==TEXT("Blink") && Rest<4.?14.+Rest:8.+FMath::Fmod(T,6.));
+        // One full stride covers 105.6 cm in the 4 second walk.
+        double At=8.+FMath::Fmod(FMath::Max(0.,T-Later.Asleep),6.);
+        if (Beast && !Beast->Down) At=FMath::Fmod(Beast->Travelled/26.4,4.);
+        else if (Beast && Beast->Act==TEXT("Lie") && Rest<4.)
+        {
+            At=4.+Rest;
+            Later.Asleep=T;
+        }
+        else if (Beast && Beast->Act==TEXT("Blink") && Rest<4.) At=14.+Rest;
+        Alive->Take.Apply(*Alive->Body,At);
     }
     else if (CampScenery::Model(TEXT("TortoiseTower")))
     {
@@ -395,7 +449,7 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         Part(TEXT("window"),{41,66,369+Breath},{38,8,47},TEXT("ffd486"),TEXT("Cube"));
         Part(TEXT("pipe"),{93,0,389+Breath},{18,18,113},TEXT("4f5454"),TEXT("Cylinder"));
     }
-    const FVector Flue=Real?FVector(160,50,405):FVector(93,0,452);
+    const FVector Flue=Moves?FVector(143,-55,382):Real?FVector(160,50,405):FVector(93,0,452);
     if (S.Done(TEXT("pick_object")))
         for (int32 I=0;I<4;++I)
         {
@@ -429,10 +483,10 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     }
 
     const auto* Scholar=Film.Find(TEXT("Ambrose"));
-    // He is indoors until the tortoise stops and he comes round to the front.
-    if (Beast && !Scholar) return;
+    // He is indoors until he leans out of the door to say hello.
+    if (Beast && (!Scholar || Scholar->Hidden() || (Scholar->Vehicle && !Moves))) return;
     const FVector Feet=Scholar?Scholar->At:LaterDays::Spot(TEXT("Ambrose"),S);
-    if (Scholar && Scholar->Moving) Yaw=Scholar->Yaw;
+    if (Scholar && (Scholar->Moving || Scholar->Steady())) Yaw=Scholar->Yaw;
     if (Living(View,TEXT("Ambrose"),Feet,Yaw,T) ||
         Statue(View,TEXT("ambrose"),TEXT("GuestAmbrose"),Feet,Yaw,T,Scholar)) return;
     FFigure Him{View,TEXT("ambrose-"),Feet,Yaw};
@@ -630,6 +684,7 @@ void FLaterScene::Arrive(ACampState& State)
         if (Guest.Make(State,Row.Value,FVector::ZeroVector,90)) Guests.Add(Row.Key,Guest);
     }
     if (Ox.Make(State,TEXT("Ox"),FVector::ZeroVector,0)) OxWalk.Read(TEXT("OxWalk"));
+    StepDown.Read(TEXT("SceneStepDownEzgi"));
 }
 
 void FLaterScene::Leave()
