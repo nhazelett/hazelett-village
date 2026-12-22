@@ -144,7 +144,7 @@ The forest view primes the 14 short combat sounds on entry, including a direct r
 
 ## Standalone Windows build
 
-Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add `-CookDir=<project>/Content/Settlers -CookDir=<project>/Content/Firelight` and check the cook log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
+Use Unreal AutomationTool BuildCookRun with the Village project, Win64 Development, build, cook, stage, pak and archive, and the /Engine/Maps/Entry map. Keep the private Grove preview excluded. To include approved characters on a local development machine, add a single `-CookDir=<project>/Content` and check the cook log. AutomationTool keeps only one of two `-CookDir` values, which leaves the villagers out. `DirectoriesToNeverCook` in `Config/DefaultGame.ini` is what keeps `/Game/Grove` out, so check for it in the cooked files if your checkout has it. Also check the log for material or shader failures. Run `python -B Tools/prepare_package.py <Windows-folder>` against the archived Windows directory. Keep Village.exe with the Engine and Village folders. Each build uses its own Saved directory.
 
 ### Family build
 
