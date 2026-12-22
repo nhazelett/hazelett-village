@@ -1,4 +1,4 @@
-"""Import the optional private FBXs in Local/Newcomers into the Firelight pack.
+"""Import optional private models and the tortoise paint in Local/Newcomers into the Firelight pack.
 
 Use the Unreal Python commandlet with Interchange.FeatureFlags.Import.FBX=False.
 Set VILLAGE_MODELS to a comma-separated subset for an incremental import.
@@ -13,12 +13,15 @@ import unreal as ue
 SOURCE = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / "Local/Newcomers"
 ROOT = "/Game/Firelight"
 CAST = ROOT + "/Villagers"
-BODIES = {"VillageEzgi": "VillageHazel", "VillageBalloonist": "VillageTobin"}
+BODIES = {"VillageEzgi": "VillageHazel", "VillageBalloonist": "VillageTobin",
+          "VillageAmbrose": "VillageTobin"}
 # Full XYZ spans in local centimetres. Wheeled props face +Y with axles along X.
 PROPS = {"EzgiWagon": ((170, 245), (290, 400), (210, 270)),
          "EzgiWagonWheel": ((8, 25), (76, 80), (76, 80)),
          "BalloonBasket": ((120, 138), (120, 138), (98, 104)),
          "BalloonEnvelope": ((422, 460), (422, 460), (654, 694))}
+TORTOISE = "VillageTortoise"
+PAINT = f"T_{TORTOISE}"
 LIB = ue.EditorAssetLibrary
 
 
@@ -36,16 +39,19 @@ def load(name):
 
 
 def import_fbx(name, folder, reference, replace):
-    body = reference is not None
+    body = reference is not None or name == TORTOISE
     kind = ue.FBXImportType.FBXIT_SKELETAL_MESH if body else ue.FBXImportType.FBXIT_STATIC_MESH
     ui = configure(ue.FbxImportUI(), automated_import_should_detect_type=False,
                    original_import_type=kind, import_as_skeletal=body, mesh_type_to_import=kind,
                    import_mesh=True, create_physics_asset=False, import_animations=False,
                    import_materials=False, import_textures=False)
     if body:
-        ui.set_editor_property("skeleton", reference.get_editor_property("skeleton"))
+        if reference:
+            ui.set_editor_property("skeleton", reference.get_editor_property("skeleton"))
+        elif LIB.does_asset_exist(f"{folder}/{name}_Skeleton"):
+            ui.set_editor_property("skeleton", load(f"{folder}/{name}_Skeleton"))
         data = ui.get_editor_property("skeletal_mesh_import_data")
-        configure(data, import_morph_targets=True)
+        configure(data, import_morph_targets=reference is not None)
     else:
         data = ui.get_editor_property("static_mesh_import_data")
         configure(data, combine_meshes=True, auto_generate_collision=False, generate_lightmap_u_vs=False)
@@ -103,28 +109,70 @@ def check_prop(name, obj):
     ue.log(f"NEWCOMER {name} bounds {box}")
 
 
+def check_tortoise(mesh):
+    skeleton = mesh.get_editor_property("skeleton")
+    expected = f"{CAST}/{TORTOISE}/{TORTOISE}_Skeleton.{TORTOISE}_Skeleton"
+    if not skeleton or skeleton.get_path_name() != expected:
+        raise ValueError("The tortoise needs its own skeleton")
+    pose = ue.AnimPoseExtensions.get_reference_pose(skeleton)
+    bones = [str(name) for name in ue.AnimPoseExtensions.get_bone_names(pose)]
+    if len(bones) != 34 or bones[0] != "VillageRig" or len(set(bones)) != 34:
+        raise ValueError("Expected a fixed root and 33 tortoise joints")
+    ue.log(f"NEWCOMER {TORTOISE} joints {len(bones) - 1}")
+    return skeleton
+
+
+def tortoise_paint(replace, pending):
+    folder = ROOT + "/Land"
+    path = f"{folder}/{PAINT}"
+    if replace or not LIB.does_asset_exist(path):
+        job = configure(ue.AssetImportTask(), filename=str(SOURCE / (PAINT + ".jpg")),
+                        destination_path=folder, destination_name=PAINT, automated=True,
+                        save=False, replace_existing=replace)
+        ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([job])
+        paint, = [obj for obj in job.get_objects() if isinstance(obj, ue.Texture2D)]
+        pending.append(paint)
+    else:
+        paint = load(path)
+    if not isinstance(paint, ue.Texture2D) or paint.get_path_name() != f"{path}.{PAINT}":
+        raise ValueError(f"Unexpected texture at {path}")
+    ue.log(f"NEWCOMER verified {PAINT}")
+
+
+def folder_for(name):
+    return ROOT + "/Land" if name in PROPS else f"{CAST}/{name}"
+
+
 def main():
     subset = os.getenv("VILLAGE_MODELS", "")
-    known = set(BODIES) | set(PROPS)
+    known = set(BODIES) | set(PROPS) | {TORTOISE}
     selected = {s.strip() for s in subset.split(",")} if subset else known
     replace = os.getenv("VILLAGE_REIMPORT") == "1"
     if not selected <= known or (replace and not subset):
         raise ValueError("Supply an explicit list of known models before replacing a working copy")
     # Check all inputs before making the first package dirty.
+    if TORTOISE in selected and (replace or not LIB.does_asset_exist(f"{ROOT}/Land/{PAINT}")):
+        if not (SOURCE / (PAINT + ".jpg")).is_file():
+            raise FileNotFoundError(PAINT + ".jpg")
     for name in sorted(selected):
-        folder = f"{CAST}/{name}" if name in BODIES else ROOT + "/Land"
+        folder = folder_for(name)
         if replace or not LIB.does_asset_exist(f"{folder}/{name}"):
             if not (SOURCE / (name + ".fbx")).is_file():
                 raise FileNotFoundError(name + ".fbx")
     pending = []
     for name in sorted(selected):
         ref = BODIES.get(name)
-        folder = f"{CAST}/{name}" if ref else ROOT + "/Land"
+        folder = folder_for(name)
         dest = f"{folder}/{name}"
         fresh = replace or not LIB.does_asset_exist(dest)
         reference = load(f"{CAST}/{ref}/{ref}") if ref else None
         obj = import_fbx(name, folder, reference, replace) if fresh else load(dest)
-        if ref:
+        if name == TORTOISE:
+            skeleton = check_tortoise(obj)
+            if fresh:
+                pending.append(skeleton)
+            tortoise_paint(replace, pending)
+        elif ref:
             check_body(name, obj, reference)
         else:
             check_prop(name, obj)
