@@ -115,6 +115,7 @@ void ACamper::BladeInput(uint8 Button)
 {
     const auto* PC=Cast<APlayerController>(GetController());
     if ((!WithBlade() && !Blade.Down()) || bJournal || !PC || PC->bShowMouseCursor || Crossing() || FitView || InOpening()) return;
+    if (Rising() && Button!=BladeRules::Cancel) return;
     const FVector Direction=GetLastMovementInputVector();
     const float Heading=Button==BladeRules::Roll && !Direction.IsNearlyZero() ?
         Direction.Rotation().Yaw : MoveHeading();
@@ -406,7 +407,7 @@ void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (!Host || !State || !GetController() || GetController()->GetPawn()!=this || !Slot ||
         (!WithBlade() && !(bInWood && Blade.Down())) || Crossing() || InOpening() || !FMath::IsFinite(Yaw) ||
-        (!bInWood && Button>Roll && Button!=Cancel) ||
+        (!bInWood && Button>Roll && Button!=Cancel) || (Button!=Cancel && Rising()) ||
         Button<Press || Button>Cancel) return;
     const double Now=State->StageTime();
     const FVector P=GetActorLocation();

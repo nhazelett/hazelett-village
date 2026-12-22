@@ -487,6 +487,7 @@ void ACamper::CalcCamera(float DeltaSeconds,FMinimalViewInfo& Out)
     ShotCaption.Reset();
     Super::CalcCamera(DeltaSeconds,Out);
     auto* State=GetWorld()->GetGameState<ACampState>();
+    if (PC && State && bInWood && IsLocallyControlled() && RiseCamera(*State,Out)) return;
     if (!PC || !State || bInWood || InOpening() || !IsLocallyControlled()) return;
     if (LessonCamera(*State,DeltaSeconds,Out)) return;
     if (WorkshopCamera(Out)) return;

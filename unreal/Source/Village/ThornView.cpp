@@ -23,6 +23,7 @@ struct Briar
     bool Sculpt=false;
     bool Elder=false;
     FString Look;
+    double Risen=-1;
 };
 
 FString Dressed(const FThorn& T,int32 I)
@@ -208,7 +209,26 @@ void ACampState::ShowThorns(float Dt)
         Art.Step+=Speed*Dt*25.;
         const double Stride=FMath::Sin(Art.Step)*Speed;
         const double Bob=(1.-FMath::Abs(FMath::Cos(Art.Step)))*8*Speed;
-        Art.Yaw+=FMath::UnwindDegrees(T.Yaw-Art.Yaw)*FMath::Min(1.,14.*Dt);
+        // Half buried until it is met, then up out of the ground in two heaves.
+        const bool Climbing=T.Phase==Rise && T.Boss;
+        const double Out=T.Buried()?0.:!Climbing || Time>=RiseStand+.4?1.:
+            .42*FMath::SmoothStep(RiseUp,RiseUp+.55,Time)+.58*FMath::SmoothStep(RiseUp+.8,RiseStand,Time);
+        const double Strain=Climbing?FMath::SmoothStep(.35,RiseUp,Time)*(1.-FMath::SmoothStep(RiseStand,RiseStand+.4,Time)):0.;
+        const double Roar=Climbing?FMath::SmoothStep(RiseStand+.05,RiseStand+.3,Time)*(1.-FMath::SmoothStep(RiseTime-.7,RiseTime,Time)):0.;
+        if (Climbing)
+        {
+            for (double Beat:{.35,RiseUp,RiseUp+.8,RiseStand+.05})
+            {
+                if (!(Art.Risen<Beat && Time>=Beat) || Time>Beat+.4) continue;
+                const bool Cry=Beat>RiseStand;
+                CampScenery::Play(*this,Cry?TEXT("BriarWarn"):Beat<1.?TEXT("LeafScatter"):TEXT("BoughCrack"),T.Point,1.f,Cry?.5f:.6f);
+                for (int J=0;J<(Cry?1:2);++J)
+                    Glade->Scatter(*this,T.Point+FRotator(0,J*180+40,0).Vector()*78.+FVector(0,0,14),Beat<1.?9:20,Now+J*.01);
+            }
+            Art.Risen=Time;
+        }
+        else Art.Risen=-1;
+        Art.Yaw+=FMath::UnwindDegrees(T.Yaw-Art.Yaw)*FMath::Min(1.,(T.Buried()?0.:Climbing?(Time<RiseUp?0.:3.2):14.)*Dt);
         const double Twirl=T.Spin && !Boar?360.*Impact-36.*Windup:0.;
         // A sword interruption also stuns, but it sets Hurt on the very
         // same tick. Only a deflected lunge carries through the shield.
@@ -218,7 +238,7 @@ void ACampState::ShowThorns(float Dt)
         const double Throw=FMath::Sin(UE_DOUBLE_PI*FMath::SmoothStep(.07,1.,Fly));
         const double Land=1.-FMath::SmoothStep(.45,1.,Fly);
         const double Heft=Boar?.38:1.;
-        const double Tilt=Heft*3.*FMath::Sin(4*Now+I)+Heft*Windup*17+Hurt*18-
+        const double Tilt=Out*Heft*3.*FMath::Sin(4*Now+I)+9.*Strain*FMath::Sin(2.6*Time)-15.*Roar+Heft*Windup*17+Hurt*18-
             Heft*(Lunging?23.:23.*Land)+53.*Heft*Throw;
         const double Roll=Stun?(29+9*FMath::Sin(17*Time))*FMath::SmoothStep(.0,.37,Fly)-55.*Throw:Stride*3;
         const FVector Dir=FRotator(0,Art.Yaw,0).Vector();
@@ -270,6 +290,12 @@ void ACampState::ShowThorns(float Dt)
                     FVector::Dist(Art.Crown,Art.CaughtCrown));
 #endif
         }
+        if (Out<1. || Strain>0.)
+        {
+            const FVector Shift(3.8*Strain*FMath::Sin(43.*Now),3.8*Strain*FMath::Sin(37.*Now+1.),-128.*(1.-Out));
+            Body.AddToTranslation(Shift);
+            Art.Crown+=Shift;
+        }
         Model->SetWorldTransform(Body);
         const FLinearColor GlowColor=T.Spin?FLinearColor(1,.032f,.011f):FLinearColor(1,.55f,.067f);
         const float Intensity=Wind?float(.48+1.59*Windup):Lunging?float(1.35+Flash*1.91):0.f;
@@ -277,11 +303,12 @@ void ACampState::ShowThorns(float Dt)
         // A Wisp carries its own light between warnings.
         const bool Calm=Wisp && T.Life && Intensity<=0;
         const FLinearColor Flame(.12f,.86f,.78f);
-        Glow->SetLightColor(Calm?Flame:GlowColor);
-        Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f+(Calm?1500.f+240.f*float(FMath::Sin(7.*Now+I)):0.f));
+        const FLinearColor Sap(.42f,.95f,.2f);
+        Glow->SetLightColor(Calm?Flame:Climbing?Sap:GlowColor);
+        Glow->SetIntensity((Intensity+float(Hurt)*1.28f)*1200.f+(Calm?1500.f+240.f*float(FMath::Sin(7.*Now+I)):0.f)+float(Roar)*3400.f);
         if (auto* Mat=Cast<UMaterialInstanceDynamic>(Model->GetMaterial(0)))
         {
-            const auto Color=GlowColor*Intensity+FLinearColor(.71f,1.f,1.45f)*float(Hurt+(Stun?.29:0.))+(Calm?Flame*.62f:FLinearColor(0,0,0,0));
+            const auto Color=GlowColor*Intensity+FLinearColor(.71f,1.f,1.45f)*float(Hurt+(Stun?.29:0.))+(Calm?Flame*.62f:FLinearColor(0,0,0,0))+Sap*float(1.1*Roar);
             Mat->SetVectorParameterValue(TEXT("Edge"),Color);
             for (int J:{1,-1})
             {

@@ -52,14 +52,14 @@ double Spells::Cooldown(int64 Level)
 
 void ACamper::CastPress()
 {
-    if (Skills.School.IsEmpty() || InOpening() || Crossing() || InLesson || bJournal || bFence || FitView ||
+    if (Skills.School.IsEmpty() || InOpening() || Crossing() || InLesson || Rising() || bJournal || bFence || FitView ||
         bTakingNote || !GetController()) return;
     ServerCast(float(GetController()->GetControlRotation().Yaw));
 }
 
 void ACamper::ServerCast_Implementation(float Yaw)
 {
-    if (FMath::IsFinite(Yaw))
+    if (FMath::IsFinite(Yaw) && !Rising())
         if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>()) Host->CastSpell(*this,FMath::UnwindDegrees(Yaw));
 }
 

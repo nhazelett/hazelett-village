@@ -378,7 +378,7 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
     for (int32 I=0;I+1<DeepWood::Stops;++I)
     {
         const double X=(M.Glades[I].At.X+M.Glades[I+1].At.X)*.5;
-        Lamp(State,There(X,M.Path(X)-DeepWood::Lane+18.),90.+FMath::RadiansToDegrees(FMath::Atan(M.Slope(X))));
+        Lamp(State,There(X,M.Path(X)-DeepWood::Lane-78.),90.+FMath::RadiansToDegrees(FMath::Atan(M.Slope(X))));
     }
     const auto &A=M.Glades.front().At,&Z=M.Glades.back().At;
     // Off to the side, so it is not the first thing in front of the camera.
@@ -609,7 +609,10 @@ void ACampHUD::DrawDeep(const ACampState& State,const ACamper& Local)
         TEXT("a cold campfire"),TEXT("the thicket"),TEXT("the wallow"),TEXT("the Old Stump")};
     const auto& Z=M.Glades.back().At;
     const FVector Goal=Next==INDEX_NONE?FDeepRun::Point({Z.X+DeepWay::Out,Z.Y}):FDeepRun::Point(M.Glades[Next].At);
-    const FString Where=Next==INDEX_NONE?TEXT("the way home"):Names[M.Glades[Next].Kind];
+    // Nobody gives the Old Stump away before it stands up.
+    const bool Asleep=State.Pack.ContainsByPredicate([](const FThorn& T){ return T.Wild() && T.Buried(); });
+    const FString Where=Next==INDEX_NONE?TEXT("the way home"):Next==DeepWood::Stops-1 && Asleep?
+        TEXT("a quiet clearing"):Names[M.Glades[Next].Kind];
     const float Wide=262*Scale,Tall=74*Scale,Px=W-Wide-16,Py=16;
     DrawRect(Ink,Px,Py,Wide,Tall);
     DrawRect(Gold,Px,Py,3*Scale,Tall);
