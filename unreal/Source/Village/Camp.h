@@ -584,7 +584,7 @@ private:
     TMap<int32,double> SpellNext;
     bool bDeepBusy=false;
     void DeepClose(ACampState& State,const TCHAR* Reason);
-    void DeepGain(ACamper& Player,const FString& From,const TArray<TPair<FString,int32>>& Goods);
+    void DeepGain(ACamper& Player,ACampState& State,int32 Index);
     void CookEvent(const TCHAR* Verb,int32 Seat,const FString& Food,const FVector& Where,
         const FString& Detail={},int32 Amount=0);
     void FarmTick(ACampState& State);

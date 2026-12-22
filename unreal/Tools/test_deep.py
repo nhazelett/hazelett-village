@@ -21,6 +21,7 @@ class Trip(Trail):
     def __init__(self,seed,render,source=None):
         super().__init__(1,render,story=False)
         self.deep=seed
+        self.owned={}
         x,y=GATE[0]-900,GATE[1]
         self.seed([(x,y,0)])
         if source:
@@ -70,15 +71,32 @@ def play(g,level,film,limit):
     assert world['deep_wood']['best']==level and 'trip' not in world['deep_wood'],world['deep_wood']
     assert world['players']['local-1']['area']=='village'
     if world.get('story'):
-        stock=world['story']['hunt']['stock']
-        print('    stock',json.dumps(stock)[:600])
-        assert seen('deep_loot') and 'Heartwood' in json.dumps(stock)
+        pouch(g,world)
     attacks={}
     for e in seen('foe_attack'):
         key=e['details']['attack'],e['details']['result']
         attacks[key]=attacks.get(key,0)+1
     print('    attacks',' '.join(f'{a}:{r}={n}' for (a,r),n in sorted(attacks.items())))
     print(f"PASS level {level} trip, seed {g.deep}, {inside[-1]['clock']:.0f} s in the wood, {rows[-1]['falls']:.0f} falls",flush=True)
+
+
+def pouch(g,world):
+    """Every creature paid once, and the pouch holds exactly what the log says it got."""
+    rows=[e for e in g.events() if e['verb']=='loot_gained']
+    trips=0
+    paid,total=set(),dict(g.owned)
+    for e in g.events():
+        if e['verb']=='deep_trip_started':trips+=1
+        if e['verb']!='loot_gained':continue
+        key=trips,e['target'],e['actor']
+        assert key not in paid,key
+        paid.add(key)
+        for item,count in e['details']['goods'].items():total[item]=total.get(item,0)+count
+    held={}
+    for item in world['story']['hunt']['players'][0]['pouch']['goods']:
+        held[item['item']]=held.get(item['item'],0)+item['count']
+    print('    pouch',held)
+    assert rows and held==total and held['heartwood']>=2,(held,total)
 
 
 def back(g):
@@ -108,6 +126,10 @@ def middle(g):
     after=json.loads(g.save.read_bytes())
     assert after['deep_wood']==before['deep_wood'] and row['deep_wood']==before['deep_wood'],after['deep_wood']
     assert after['players']['local-1']['area']=='whisperwood'
+    if after.get('story'):
+        assert after['story']['hunt']['players'][0]['pouch']==before['story']['hunt']['players'][0]['pouch']
+        assert after['story']['hunt']['players'][0]['luck']==before['story']['hunt']['players'][0]['luck']
+        assert trip['paid'][1],trip
     print('PASS closing and reopening in the middle of a trip',flush=True)
 
 
@@ -128,6 +150,10 @@ if __name__=='__main__':
             shutil.copy(game.save,game.save.with_name('middle.json'))
             world=json.loads(game.save.read_bytes())
             world.pop('deep_wood')
+            if world.get('story'):
+                game.owned={}
+                for item in world['story']['hunt']['players'][0]['pouch']['goods']:
+                    game.owned[item['item']]=game.owned.get(item['item'],0)+item['count']
             game.save.write_text(json.dumps(world))
             (game.save.parent/'events.jsonl').unlink()
             back(game)

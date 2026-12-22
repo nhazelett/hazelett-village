@@ -70,6 +70,15 @@ struct FPantry
     bool Valid() const;
 };
 
+// How long a player has gone without one rare find.
+USTRUCT()
+struct FLuck
+{
+    GENERATED_BODY()
+    UPROPERTY() FString Roll;
+    UPROPERTY() int32 Misses=0;
+};
+
 USTRUCT()
 struct FTrialBest
 {
@@ -93,6 +102,11 @@ struct FArcher
     UPROPERTY() FTrialBest Post;
     UPROPERTY() FTrialBest Mark;
     UPROPERTY() FPantry Bag;
+    // What creatures left for this player, by the permanent ids in items.json.
+    UPROPERTY() FPantry Pouch;
+    UPROPERTY() TArray<FLuck> Luck;
+    // The pouch and the bag together, under the names players read.
+    TArray<FBagItem> Carried() const;
     // A round is live only while present. Personal bests survive all trips.
     UPROPERTY(Transient) bool Contest=false;
     UPROPERTY(Transient) int32 Points=0;

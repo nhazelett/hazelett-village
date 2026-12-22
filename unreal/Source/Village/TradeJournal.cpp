@@ -11,7 +11,7 @@ void ACamper::TurnPage()
     if (State && State->Story.HasHunt() && TradePage<=0)
     {
         const auto& H=State->Story.Hunt;
-        const int32 Rows=FMath::Max(H.Stock.Goods.Num(),H.For(Slot).Bag.Goods.Num());
+        const int32 Rows=FMath::Max(H.Stock.Goods.Num(),H.For(Slot).Carried().Num());
         if (TradePage>=-1 || (-TradePage-1)*10<Rows)
         {
             --TradePage;

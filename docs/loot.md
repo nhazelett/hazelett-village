@@ -1,8 +1,8 @@
 # The loot bible
 
-Dec 22, 2026 · Fable, for Nick · Status: **design, waiting on Nick's markup. Do not build yet.** Nick's plain-language copy is the Claude Doc "The loot bible". His marks there win over this file.
+Dec 22, 2026 · Fable, for Nick · Status: **approved by Nick, Dec 22, 2026 ("Concur with the whole thing").** Nick's plain-language copy is the Claude Doc "The loot bible". His marks there win over this file.
 
-This is the rulebook for everything players find. Item rows are in [loot/loot.json](loot/loot.json). The game does not read that file yet. Places and creatures come from [biomes.md](biomes.md), decor from [home-decor.md](home-decor.md), outfits from [outfits/](outfits/README.md).
+This is the rulebook for everything players find. Item rows are in [loot/loot.json](loot/loot.json). That file is the design catalog. The game reads `unreal/World/items.json` (the master list of everything that exists today) and `unreal/World/drops.json`. `unreal/Tools/check_loot.py` keeps the three in step. Places and creatures come from [biomes.md](biomes.md), decor from [home-decor.md](home-decor.md), outfits from [outfits/](outfits/README.md).
 
 `python3 docs/loot/check.py` checks the rows against the rules below. `python3 docs/loot/simulate.py` prints every number quoted here.
 
@@ -57,7 +57,7 @@ Overflow goes to a crate at the owner's home, the same way the farm's delivery c
 
 **Trail vest (new).** Creature damage already rises 6% a level and nothing answers it. The vest divides damage by the same curve, so vest level = trip level feels like level 1.
 
-- Worn under any outfit. Clothes stay looks only. Red box outfits keep their single perk.
+- Worn under any outfit and never seen. Upgrading it changes nothing on screen. Clothes stay looks only. Red box outfits keep their single perk.
 - Tobin raises it until Fen arrives. Price: 2 Moss hide and 3 Bramble fiber a level, up to 25.
 
 **Arrow tips.** As in biomes.md.
@@ -160,16 +160,20 @@ First deck: `redbox_01` to `redbox_20` from the outfit catalog and the 12 in loo
 
 ## Build order
 
-1. **L1 Foundation.** Item list, drop tables, roll function, counters, pouches, old saves. The Deep Wood plays the same.
+1. **L1 Foundation.** Item list, drop tables, roll function, counters, pouches, old saves. The Deep Wood plays the same. How it was built:
+   - The pouch, drop tables, counters and `loot_gained` use permanent IDs. The bag and stockpile still hold display names, so the master list also has `old_names`, and a renamed item is found again when an old save opens.
+   - The acorn sits in the pouch until the satchel has slots.
+   - Pouches travel with the rest of the hunt state to every player, as bags do today. Sending each only to its owner can come later.
+   - Geodes keep their own promise in `forge.json` for now. Handing pouch goods to another player is still to build.
 2. **L2 Somewhere to spend it.** Trail vest, found building patterns, Lantern Walk and Rose Arch, the extra heartwood. The three small plushies need decorating (H1) first.
 3. **L3 Red boxes.** Level picker, curve past 25, race, opening, deck.
 4. **L4 Found weapons and parts.**
 5. **L5 onward.** Each new place brings its rows.
 
-## Waiting on Nick
+## Decided by Nick, Dec 22, 2026
 
-1. Creature goods to each player (pick) or to the village pile as today.
-2. One vest with a level (pick) or armor on every piece of clothing. The bible currently puts stats on equipped pieces.
-3. A red box run is 5 levels above the weakest sword (pick) or any amount above.
-4. A sword keeps its level when parts are swapped (pick). The bible currently ties part strength to the sword it came from.
-5. A keepsake for everyone at a red box opening (pick) or nothing.
+1. Creature goods go to each player.
+2. One vest with a level, with no visuals. Clothes are looks only, except red box outfits.
+3. A red box run is 5 or more levels above the weakest sword.
+4. A sword keeps its level when parts are swapped.
+5. Everyone at a red box opening gets a keepsake.

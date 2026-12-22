@@ -12,6 +12,7 @@ from test_forge import DOOR, press
 from test_trail import Trail
 
 GOODS=['Heartwood','Thorns','Wisp glow','Mossback tusk']
+IDS=dict(zip(GOODS,['heartwood','thorns','wisp_glow','mossback_tusk']))
 
 
 def price(level):
@@ -20,7 +21,11 @@ def price(level):
 
 
 def stock(world):
+    """What player one can spend: their own pouch, then the stockpile."""
     totals=dict.fromkeys(GOODS,0)
+    for item in world['story']['hunt']['players'][0].get('pouch',{'goods':[]})['goods']:
+        for name,key in IDS.items():
+            if item['item']==key:totals[name]+=item['count']
     for item in world['story']['hunt']['stock']['goods']:
         if item['item'] in totals:totals[item['item']]+=item['count']
     return totals
@@ -49,8 +54,8 @@ def check(source,render):
         world=json.loads(source.read_bytes())
         archer=world['story']['hunt']['players'][0]
         assert archer['owner'],'player one needs a sword'
-        # An older save has no level yet. Loading it has to give level 1.
-        archer.pop('edge',None)
+        # An older save has no level, pouch or luck. Loading it has to give level 1.
+        for key in ('edge','pouch','luck'):archer.pop(key,None)
         goods=world['story']['hunt']['stock']['goods']
         goods[:]=[v for v in goods if v['item'] not in GOODS]
         start=price(1)
@@ -89,6 +94,24 @@ def check(source,render):
         again=json.loads(g.save.read_bytes())
         assert edge(again)==1 and again['story']['hunt']['players'][0]['sword']==archer['sword']
         print('PASS an older save starts at level 1, letting go early costs nothing, one reforge spends the exact goods once')
+        assert again['story']['hunt']['players'][0]['pouch']=={'goods':[]}
+        # Goods split between the pouch and the stockpile: the pouch goes first.
+        need=price(2)
+        row=lambda item,count:dict(item=item,count=count,fine=False,maker='',origin='',mark=0)
+        again['story']['hunt']['players'][0]['pouch']['goods']=[row('heartwood',need['Heartwood']+1),
+            row('thorns',need['Thorns']-1),row('wisp_glow',need['Wisp glow'])]
+        again['story']['hunt']['stock']['goods']+=[row('Heartwood',5)]
+        (g.save.parent/'events.jsonl').unlink()
+        g.save.write_text(json.dumps(again))
+        g.launch(1)
+        hammer(g,1)
+        assert len(reforged(g))==1
+        g.close(1)
+        last=json.loads(g.save.read_bytes())
+        pouch={v['item']:v['count'] for v in last['story']['hunt']['players'][0]['pouch']['goods']}
+        left={v['item']:v['count'] for v in last['story']['hunt']['stock']['goods'] if v['item'] in GOODS}
+        assert edge(last)==2 and pouch=={'heartwood':1} and left=={'Heartwood':5},(pouch,left)
+        print('PASS the pouch pays before the stockpile')
         print('PASS the sword keeps its name and level after closing and reopening')
     finally:
         g.stop()

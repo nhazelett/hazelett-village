@@ -1,6 +1,7 @@
 #include "Hunt.h"
 #include "BladeRules.h"
 #include "DeepWood.h"
+#include "Loot.h"
 #include "Story.h"
 #include "JsonObjectConverter.h"
 #include "Misc/FileHelper.h"
@@ -113,7 +114,7 @@ bool FHuntRules::Load()
         if (K.Wood) { K.Nest.X+=TrailRules::Offset; K.Bolt.X+=TrailRules::Offset; }
         Kinds.Add(MoveTemp(K));
     }
-    return Kind(TEXT("hare")) && Kind(TEXT("hare"))->Shots==1 && Kind(TEXT("owl")) && !Kind(TEXT("owl"))->Shots;
+    return FLootRules::Get().Valid && Kind(TEXT("hare")) && Kind(TEXT("hare"))->Shots==1 && Kind(TEXT("owl")) && !Kind(TEXT("owl"))->Shots;
 }
 
 FVector FHuntRules::Post() { return FStoryBook::Get().Task(TEXT("spin_post"))->Place.Point; }
@@ -150,6 +151,18 @@ bool FPantry::Valid() const
         if (S.Count<1 || S.Item.IsEmpty() || S.Item.Len()>96 || S.Maker.Len()>64 ||
             S.Origin.Len()>96 || S.Mark<0 || S.Mark>8) return false;
     return true;
+}
+
+TArray<FBagItem> FArcher::Carried() const
+{
+    // The journal lists the end of the list first.
+    auto All=Bag.Goods;
+    for (auto Item:Pouch.Goods)
+    {
+        Item.Item=FLootRules::Get().Name(Item.Item);
+        All.Add(MoveTemp(Item));
+    }
+    return All;
 }
 
 int32 FArcher::Target(double Now,FVector& At,float& Lift) const
@@ -269,7 +282,8 @@ void FHunt::Write(const Obj& Row) const
 }
 
 // Saves from before December 21, 2026 hold a medal beside each best score.
-// Saves from before December 22, 2026 have no sword level.
+// Saves from before December 22, 2026 have no sword level, and ones from before
+// December 23 have no pouch. Goods already at the stockpile stay there.
 static void DropMedals(const Obj& Data)
 {
     const TArray<TSharedPtr<FJsonValue>>* List=nullptr;
@@ -279,6 +293,13 @@ static void DropMedals(const Obj& Data)
         const Obj* Archer=nullptr;
         if (!Value->TryGetObject(Archer)) continue;
         if (!(*Archer)->HasField(TEXT("edge"))) (*Archer)->SetNumberField(TEXT("edge"),0);
+        if (!(*Archer)->HasField(TEXT("pouch")))
+        {
+            auto Empty=MakeShared<FJsonObject>();
+            Empty->SetArrayField(TEXT("goods"),TArray<TSharedPtr<FJsonValue>>());
+            (*Archer)->SetObjectField(TEXT("pouch"),Empty);
+        }
+        if (!(*Archer)->HasField(TEXT("luck"))) (*Archer)->SetArrayField(TEXT("luck"),TArray<TSharedPtr<FJsonValue>>());
         for (const TCHAR* Name:{TEXT("post"),TEXT("mark")})
         {
             const Obj* Best=nullptr;
@@ -296,8 +317,13 @@ bool FHunt::Read(const Obj& Row)
     DropMedals(*Value);
     if (!FJsonObjectConverter::JsonObjectToUStruct((*Value).ToSharedRef(),this,0,CPF_Transient,true) ||
         Players.Num()!=8 || Perch<0 || Perch>8 || !Stock.Valid()) return false;
-    for (const auto& P:Players)
+    const auto& Loot=FLootRules::Get();
+    Loot.Rename(Stock);
+    for (auto& P:Players)
     {
+        Loot.Rename(P.Bag);
+        if (!P.Pouch.Valid() || P.Luck.Num()>256) return false;
+        for (const auto& L:P.Luck) if (L.Roll.IsEmpty() || L.Roll.Len()>128 || L.Misses<0) return false;
         if (!CleanName(P.Sword) || P.Owner.Len()>64 || (P.Owner.IsEmpty() && (P.Bow || !P.Sword.IsEmpty())) ||
             P.Edge<0 || P.Edge>=DeepWood::TopLevel || (P.Owner.IsEmpty() && P.Edge) ||
             !P.Bag.Valid() || P.Hits<0 || P.Hits>R.Hits || P.Post.Score<0 || P.Mark.Score<0) return false;

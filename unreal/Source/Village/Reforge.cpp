@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "DeepWood.h"
+#include "Loot.h"
 
 // What the Deep Wood leaves behind goes into the sword that won it. Tobin's
 // anvil raises the blade one level at a time. The name and the sword stay.
@@ -11,10 +12,18 @@ TArray<FNeed,TInlineAllocator<4>> Needs(int32 Edge)
 {
     const auto P=DeepWood::Reforge(Edge+1);
     TArray<FNeed,TInlineAllocator<4>> Result;
-    for (const FNeed& N:{FNeed{TEXT("Heartwood"),P.Heartwood},FNeed{TEXT("Thorns"),P.Thorns},
-        FNeed{TEXT("Wisp glow"),P.Glow},FNeed{TEXT("Mossback tusk"),P.Tusk}})
+    for (const FNeed& N:{FNeed{TEXT("heartwood"),P.Heartwood},FNeed{TEXT("thorns"),P.Thorns},
+        FNeed{TEXT("wisp_glow"),P.Glow},FNeed{TEXT("mossback_tusk"),P.Tusk}})
         if (N.Count) Result.Add(N);
     return Result;
+}
+
+// Your own pouch first. Goods from before there were pouches are still at the
+// stockpile, and anyone can use those.
+int32 Have(const FHunt& Hunt,int32 Seat,const FNeed& N)
+{
+    const int32 Own=Hunt.For(Seat).Pouch.Count(N.Item);
+    return Own+FMath::Min(MAX_int32-Own,Hunt.Stock.Count(FLootRules::Get().Name(N.Item)));
 }
 }
 
@@ -28,7 +37,7 @@ bool FFamilyStory::Reforges(int32 Seat) const
 bool FFamilyStory::CanReforge(int32 Seat) const
 {
     if (!Reforges(Seat)) return false;
-    for (const auto& N:Needs(Hunt.For(Seat).Edge)) if (Hunt.Stock.Count(N.Item)<N.Count) return false;
+    for (const auto& N:Needs(Hunt.For(Seat).Edge)) if (Have(Hunt,Seat,N)<N.Count) return false;
     return true;
 }
 
@@ -36,7 +45,8 @@ TArray<FString> FFamilyStory::ReforgeList(int32 Seat) const
 {
     TArray<FString> Lines;
     for (const auto& N:Needs(Hunt.For(Seat).Edge))
-        Lines.Add(FString::Printf(TEXT("%s    %d of %d"),N.Item,FMath::Min(Hunt.Stock.Count(N.Item),N.Count),N.Count));
+        Lines.Add(FString::Printf(TEXT("%s    %d of %d"),*FLootRules::Get().Name(N.Item),
+            FMath::Min(Have(Hunt,Seat,N),N.Count),N.Count));
     return Lines;
 }
 
@@ -98,8 +108,11 @@ void ACampMode::ReforgeTick(ACamper& Player)
     auto Spent=MakeShared<FJsonObject>();
     for (const auto& N:Needs(A.Edge))
     {
-        Story.Hunt.Stock.Take(N.Item,N.Count);
-        Spent->SetNumberField(N.Item,N.Count);
+        const FString Name=FLootRules::Get().Name(N.Item);
+        const int32 Own=FMath::Min(A.Pouch.Count(N.Item),N.Count);
+        A.Pouch.Take(N.Item,Own);
+        Story.Hunt.Stock.Take(Name,N.Count-Own);
+        Spent->SetNumberField(Name,N.Count);
     }
     ++A.Edge;
     Bag.Holding=false;

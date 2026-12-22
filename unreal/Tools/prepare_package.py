@@ -105,6 +105,8 @@ def prepare(folder, homecoming=None):
     shutil.copyfile(tools.parent/'World/farm.json', world/'farm.json')
     shutil.copyfile(tools.parent/'World/hunt.json', world/'hunt.json')
     shutil.copyfile(tools.parent/'World/building.json', world/'building.json')
+    shutil.copyfile(tools.parent/'World/items.json', world/'items.json')
+    shutil.copyfile(tools.parent/'World/drops.json', world/'drops.json')
     (world/'story').mkdir(exist_ok=True)
     for day in sorted((tools.parent/'World/story').glob('day-*.json')):
         shutil.copyfile(day, world/'story'/day.name)

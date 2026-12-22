@@ -8,6 +8,7 @@
 #include "../Source/Village/ValleySoil.h"
 #include "../Source/Village/ValleyForage.h"
 #include "../Source/Village/BladeRules.h"
+#include "../Source/Village/LootDice.h"
 #include <cassert>
 #include <vector>
 #include <initializer_list>
@@ -89,6 +90,36 @@ int main()
         assert(TrailRules::Safe({0,DeepWood::MidY,93},true) && !TrailRules::Safe({0,DeepWood::MidY,93},false));
         assert(!TrailRules::Safe({0,9000,93},true) && !TrailRules::Safe({0,DeepWood::MidY,20},true));
         std::puts("PASS 120 deep-wood maps stay closed, reachable and the same on every machine");
+    }
+    {
+        using namespace LootDice;
+        const auto Tusk=Name("mossback/mossback_tusk");
+        assert(Tusk==Name(L"mossback/mossback_tusk") && Tusk!=Name("wisp/wisp_glow"));
+        assert(Roll(91,3,1,Tusk)==Roll(91,3,1,Tusk) && Roll(91,3,1,Tusk)!=Roll(91,3,2,Tusk));
+        assert(Roll(91,3,1,Tusk)!=Roll(91,4,1,Tusk) && Roll(92,3,1,Tusk)!=Roll(91,3,1,Tusk));
+        assert(!Lands(.5,.12,14,16) && Lands(.5,.12,15,16) && Lands(.1,.12,0,16));
+        // Many trips, eight seats: the odds hold and nobody passes the promise.
+        struct { double Chance; int SureBy; double Average; } const Rules[]={{.12,16,0},{.5,4,0},{.025,80,0}};
+        for (auto R:Rules)
+        {
+            // Average tries with a promise: the sum of the chances to still be waiting.
+            double Left=1;
+            for (int I=0;I<R.SureBy;++I) { R.Average+=Left; Left*=1.-R.Chance; }
+            long Tries=0,Finds=0;
+            for (int Seat=1;Seat<=8;++Seat)
+            {
+                int Misses=0;
+                for (int N=0;N<100000;++N)
+                {
+                    ++Tries;
+                    if (Lands(Roll(7919*(N/20+1),N%20,Seat,Tusk),R.Chance,Misses,R.SureBy)) { Misses=0; ++Finds; }
+                    else ++Misses;
+                    assert(Misses<R.SureBy);
+                }
+            }
+            assert(std::abs(double(Tries)/double(Finds)/R.Average-1.)<.02);
+        }
+        std::puts("PASS loot rolls repeat, match their odds within 2 percent and always keep the promise");
     }
     {
         using namespace BladeRules;
