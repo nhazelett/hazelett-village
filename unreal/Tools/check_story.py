@@ -256,7 +256,7 @@ def validate_scene(mission, field):
     require(2<=len(lines)<=12, mid+' length')
     for line in lines:
         require(line.get('speaker') in SPEAKERS and words(line.get('line')), mid+' dialogue')
-        require(line.get('shot','wide') in ('wide','music'), mid+' shot')
+        require(line.get('shot','wide') in ('wide','tall','music'), mid+' shot')
 
 
 # Everyone who walks into the village for the first time is introduced.

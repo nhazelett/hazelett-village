@@ -128,7 +128,8 @@
         "lines": [
           {
             "speaker": "The Balloonist",
-            "line": "Ahoy below! Is that a FESTIVAL? I saw bunting from four miles up! I never pass bunting!"
+            "line": "Ahoy below! Is that a FESTIVAL? I saw bunting from four miles up! I never pass bunting!",
+            "shot": "tall"
           },
           {"speaker": "Mayor Hale", "line": "It's coming DOWN! Mind the lanterns! Mind the PIES!"},
           {

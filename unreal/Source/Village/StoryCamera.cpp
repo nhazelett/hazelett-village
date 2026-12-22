@@ -315,6 +315,13 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         Eye=Middle+Stage*(Spread+392-Push)+FVector(-Stage.Y,Stage.X,0)*62+FVector(0,0,186);
         Target=Middle+FVector(0,0,113);
         View.FOV=52;
+        // Step back and look up when something big is overhead.
+        if (Line.Shot==TEXT("tall"))
+        {
+            Eye+=Stage*368-FVector(0,0,16);
+            Target.Z=305;
+            View.FOV=72;
+        }
     }
     else
     {

@@ -58,7 +58,7 @@ bool Film(const Json& Mission,const TCHAR* Key,FCutscene& Out)
         Out.Marks.Add(FString(Pair.Key.ToView()),P);
     }
     for (const auto& Line:Out.Lines)
-        if (!Line.Shot.IsEmpty() && Line.Shot!=TEXT("wide") && Line.Shot!=TEXT("music")) return false;
+        if (!Line.Shot.IsEmpty() && Line.Shot!=TEXT("wide") && Line.Shot!=TEXT("tall") && Line.Shot!=TEXT("music")) return false;
     Out.View=float(View);
     return true;
 }
