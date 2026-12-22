@@ -137,10 +137,12 @@ bool DeerOrBoar(ACampState& State,FProps& View,FHuntScene::FAnimalView& Rig,cons
 void Tracks(FProps& View,FString Key,FVector From,FVector To,double Size)
 {
     const auto R=(To-From).Rotation();
+    // Scuffed earth under the feet, so the marks stand out from the grass.
+    View.At(Key+TEXT("scuff"),TEXT(""),From+FVector(0,0,2.6),R,FVector(.62,.4,.02)*Size,TEXT("5a3d28"),TEXT("Cylinder"));
     for (int32 I=0;I<4;++I)
     {
-        const auto P=From+R.RotateVector({I<2?9.:-9.,(I%2?1.:-1.)*(I<2?6.:3.),2.4});
-        View.At(Key+FString::FromInt(I),TEXT(""),P,R,FVector(I<2?.16:.085,.067,.017)*Size,
+        const auto P=From+R.RotateVector({I<2?13.:-13.,(I%2?1.:-1.)*(I<2?9.:5.),4.});
+        View.At(Key+FString::FromInt(I),TEXT(""),P,R,FVector(I<2?.23:.13,.095,.02)*Size,
             I<2?TEXT("f5d190"):TEXT("8b6139"));
     }
 }
@@ -335,7 +337,13 @@ void FHuntScene::Show(ACampState& State)
         }
         if (Met && !S.Done(TEXT("watch_hare")))
             for (int32 I=1;I<R.Prints.Num();++I)
-                Tracks(View,FString::Printf(TEXT("print%d"),I),R.Prints[I-1],R.Prints[I],1.);
+            {
+                // One set of prints for each hop, close enough to follow by eye.
+                const FVector From=R.Prints[I-1],Way=R.Prints[I]-From;
+                const int32 Hops=FMath::Max(1,FMath::RoundToInt(Way.Size2D()/58.));
+                for (int32 J=0;J<Hops;++J)
+                    Tracks(View,FString::Printf(TEXT("print%d_%d_"),I,J),From+Way*(double(J)/Hops),R.Prints[I],1.);
+            }
         const double Elapsed=T-H.Spin;
         const double Turn=FMath::Clamp(Elapsed/R.Turn,0.,1.);
         const auto Spin=FRotator(0,H.Heading+360*(Turn-R.Impact/R.Turn),0);

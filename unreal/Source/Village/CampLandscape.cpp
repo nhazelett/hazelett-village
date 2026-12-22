@@ -104,9 +104,10 @@ void Grove(ACampState& Owner)
             const double Patch=FMath::Cos(P.X*.011+P.Y*.014)+FMath::Sin(P.X*.023-P.Y*.003);
             const bool InField=Plot && Plot->Place.Near(P);
             const bool Village=Land.Inside(P);
-            const bool TrackBed=InField || Village || TrailClearing(P);
+            const bool Trodden=TrailClearing(P);
+            const bool TrackBed=InField || Village || Trodden;
             const double Wild=InField?.012:Village?.21:1.;
-            const double H=(R(.68,1.19)+.154*Patch)*(InField?.017:TrackBed?.14:1.);
+            const double H=(R(.68,1.19)+.154*Patch)*(InField?.017:Trodden?.05:TrackBed?.14:1.);
             // Consume every random value in the original order. Moving a
             // lesson must not reseed the surrounding trees and shrubs.
             Put(Grass,P,R(0,360),{R(1.03,1.44),R(.98,1.27),H*.91});

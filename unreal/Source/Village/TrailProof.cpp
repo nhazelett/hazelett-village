@@ -50,7 +50,7 @@ void ACamper::TrailProof(float Dt)
             else
             {
                 if (ProofReaction==5)
-                    PC->SetControlRotation((GetActorLocation()-FHuntRules::Post()).Rotation());
+                    PC->SetControlRotation(FRotator(-9.,(GetActorLocation()-FHuntRules::Post()).Rotation().Yaw,0.));
                 BeginRun();
                 EndRun();
             }
