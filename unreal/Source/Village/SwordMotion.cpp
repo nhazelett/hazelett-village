@@ -344,8 +344,8 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Current.Load.Z+=Breath*.86;
         Current.Hilt.Y+=1.35*FMath::Sin(Beat-.55);
         Current.Guard.Z+=.7*Breath;
-        const double Out=Window(0.,.068,.083,.168,Frame.GuardAge);
-        Current.Guard+=FVector(-9*Out,14*Out,6*Out);
+        const double Out=Window(0.,.052,.07,.15,Frame.GuardAge);
+        Current.Guard+=FVector(-9*Out,14*Out,11*Out);
         Current.Hilt+=FVector(-2*Out,-9*Out,3*Out);
         Current.Face-=15*Out;
         Current.Pitch-=6*Out;
@@ -483,7 +483,20 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
             Current=Trace(Rising,T);
             if (T<OpeningContact) Current=Mix(Source,Current,Ease(0.,OpeningContact,T));
         }
-        else if (!Linked && Since<Blend) Current=Mix(Source,Current,Ease(0.,Blend,Since));
+        else if (!Linked && Since<Blend)
+        {
+            // Lead with the shield. The sword and weight transfer can
+            // finish settling after the rim is already in front.
+            const FSwordLine Target=Current;
+            Current=Mix(Source,Target,Ease(0.,Blend,Since));
+            if (Play==Guard)
+            {
+                const double Lead=1.-FMath::Square(1.-FMath::Clamp(Since/.072,0.,1.));
+                Current.Guard=FMath::Lerp(Source.Guard,Target.Guard,Lead);
+                Current.Face=FMath::Lerp(Source.Face,Target.Face,Lead);
+                Current.Pitch=FMath::Lerp(Source.Pitch,Target.Pitch,Lead);
+            }
+        }
     }
     // Bring the knees up through the pivot. Delay the deep crouch until
     // the front boot is coming down to catch the weight.
