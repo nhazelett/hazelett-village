@@ -126,8 +126,14 @@ void ACamper::WeaponFrame(const FBladePose& Pose)
     if (auto* Mat=Cast<UMaterialInstanceDynamic>(ShieldMesh->GetMaterial(0)))
     {
         const float Ready=Pose.Move==BladeRules::Guard?(Pose.GuardAge<BladeRules::Parry?.78f:.13f):0.f;
-        const float Flare=Pose.Reaction==BladeRules::Ring?2.47f:Pose.Reaction==BladeRules::Catch?.83f:0.f;
-        const float Impact=Flare*(1.f-FMath::SmoothStep(.035f,.24f,Pose.CatchAge));
-        Mat->SetVectorParameterValue(TEXT("Edge"),FLinearColor(2.f,1.35f,.36f)*FMath::Max(Ready,Impact));
+        // A held block absorbs the gold lunge. Only a confirmed parry
+        // changes colour, following the shield through its upward sweep.
+        const FLinearColor Gold(2.f,1.35f,.36f);
+        FLinearColor Rim=Gold*Ready;
+        if (Pose.Reaction==BladeRules::Ring)
+            Rim=FMath::Lerp(FLinearColor(.37f,3.4f,4.5f),Rim,FMath::SmoothStep(.048f,.25f,Pose.CatchAge));
+        else if (Pose.Reaction==BladeRules::Catch)
+            Rim=Gold*FMath::Max(Ready,.63f*(1.f-FMath::SmoothStep(.02f,.155f,Pose.CatchAge)));
+        Mat->SetVectorParameterValue(TEXT("Edge"),Rim);
     }
 }

@@ -369,6 +369,10 @@ private:
     friend class FPlaytestNotes;
     void BladeInput(uint8 Button);
     void AimAtTarget(float Dt);
+    void EaseBladeCamera(float Dt,FMinimalViewInfo& View);
+    FVector BladeOrbit=FVector::ZeroVector;
+    float BladeFov=0;
+    FRotator LockRate=FRotator::ZeroRotator;
     float MoveHeading() const;
     float BattleFraming=0;
     float BowFrame=0,StudyFrame=0;
@@ -379,6 +383,9 @@ private:
     void Defend(ACampMode& Host,double Now,uint8 Button,float Heading,bool Tap);
     void FinishGuard(ACampMode& Host,double Now);
     void BattleStep(float Yaw,double Length,double Duration);
+    static constexpr double RollTravelTime=.55;
+    UPROPERTY() TObjectPtr<class UCurveFloat> RollStop;
+    UPROPERTY() TObjectPtr<class UCurveFloat> RollThrough;
     TSharedPtr<struct FBladeWake> Wake;
     void UpdateWake(const FBladePose& Frame);
     void HideWake();
