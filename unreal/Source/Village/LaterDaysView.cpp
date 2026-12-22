@@ -184,11 +184,16 @@ void Balloon(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         View.Shape(FString::Printf(TEXT("stay%d"),I),(From+To)*.5,{FVector::Distance(From,To),4,4},TEXT("e4c68e"),(To-From).Rotation());
         View.Shape(FString::Printf(TEXT("panel%d"),I),P+FVector(0,0,535+Bob),{432,190,472},Dyes[I],FRotator(0,45*I,0),TEXT("Sphere"));
     }
-    View.Shape(TEXT("burner"),P+FVector(0,0,151+Bob*.3),{24,24,20+5*FMath::Sin(T*9)},TEXT("ffb35c"),FRotator::ZeroRotator,TEXT("Cone"));
+    for (int32 I=0;I<2;++I)
+        View.Shape(I?TEXT("burnbarb"):TEXT("burnbara"),P+FVector(0,0,205),{160,5,5},TEXT("5b4a40"),FRotator(0,I?135:45,0));
+    View.Shape(TEXT("burnpot"),P+FVector(0,0,213),{27,27,17},TEXT("5b4a40"),FRotator::ZeroRotator,TEXT("Cylinder"));
+    View.Shape(TEXT("burner"),P+FVector(0,0,235),{20,20,27+5*FMath::Sin(T*9)},TEXT("ffb35c"),FRotator::ZeroRotator,TEXT("Cone"));
     FFigure Pilot{View,TEXT("pilot-"),LaterDays::Spot(TEXT("The Balloonist"),S),Yaw};
     Pilot.Stand(TEXT("9b6548"),TEXT("8b5b34"),TEXT("44546a"),TEXT("6b3a24"),false,FMath::Sin(T*2)*.6);
     Pilot.Bit(TEXT("cap"),{-2,0,169},{27,26,16},TEXT("6d4327"));
-    Pilot.Bit(TEXT("goggles"),{10,0,168},{6,19,7},TEXT("e8bd5c"),TEXT("Cube"));
+    Pilot.Bit(TEXT("strap"),{-2,0,169},{28,27,4},TEXT("3f2a20"),TEXT("Cylinder"));
+    for (int32 Side:{-1,1})
+        Pilot.Bit(Side<0?TEXT("lensl"):TEXT("lensr"),{10,Side*5.,170},{6,9,8},TEXT("a9d3d6"));
     Pilot.Bit(TEXT("scarf"),{3,0,138},{26,27,10},TEXT("e8e0c8"));
     Pilot.Bit(TEXT("scarftail"),{-17,9,125},{5,11,43},TEXT("e8e0c8"),TEXT("Cube"),{-24.f+7.f*float(FMath::Sin(T*2.2)),0,0});
     if (S.Done(TEXT("sell_one"))) Pilot.Bit(TEXT("bought"),{14,33,88},{7,6,49},TEXT("aab4b7"),TEXT("Cube"),{0,0,22});
