@@ -50,10 +50,13 @@ def agree(group, expected):
 
 
 def harvest(group, seat, target, verb):
+    # A long game can fell the same tree twice. Wait for a new event.
+    count = lambda: sum(e['target'] == target and e['verb'] == verb for e in group.events())
+    before = count()
     for _ in range(6):
         group.do(seat, 'gather '+target)
         time.sleep(.71)
-        if any(e['target'] == target and e['verb'] == verb for e in group.events()):
+        if count() > before:
             return
     raise AssertionError((target, group.seen[seat]))
 
