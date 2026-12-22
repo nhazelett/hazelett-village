@@ -173,6 +173,14 @@ void ACamper::DeepPilot(float Dt)
         if (Fire?Run.Lit:!DeepWood::Fight(G.Kind) || Run.Won(I)) continue;
         if (Fire && Tap(DeepWay::Rest)) return;
         const double X=FMath::Min(G.At.X,Here.X+240.);
+        // Walk around a fire, not through it.
+        const DeepWood::Glade* Hearth=nullptr;
+        for (const auto& Camp:M.Glades) if (Camp.Kind==DeepWood::Fire) Hearth=&Camp;
+        if (Hearth && !Fire && FMath::Abs(Here.X-Hearth->At.X)<230. && Here.X<Hearth->At.X+90.)
+        {
+            Walk(FDeepRun::Point({Here.X+150.,Hearth->At.Y+175.}),true);
+            return;
+        }
         // Come back to the middle of a clearing before taking the trail out.
         Walk(Here.X>G.At.X-300.?FDeepRun::Point(G.At):FDeepRun::Point({X,M.Path(X)}),true);
         return;

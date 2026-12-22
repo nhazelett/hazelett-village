@@ -48,8 +48,8 @@ void ACampMode::StumpFelled(ACamper& Player)
         Player.Blade.Life=uint8(FMath::Min(255,int(Player.Blade.Life)+BladeRules::StumpHeart));
         BattleEvent(TEXT("boss_first"),&Player,TEXT("old_stump"),Player.GetActorLocation(),BladeRules::StumpHeart);
         const auto& Sword=Story.Hunt.For(Player.Slot).Sword;
-        Player.ClientNote(FString::Printf(TEXT("+%d health for good    %s"),BladeRules::StumpHeart,
-            *(Sword.IsEmpty()?FString(TEXT("Your sword")):Sword))+TEXT(" remembers this"));
+        Player.ClientNote(FString::Printf(TEXT("+%d health for good. %s"),BladeRules::StumpHeart,
+            *(Sword.IsEmpty()?FString(TEXT("Your sword")):Sword))+TEXT(" remembers this."));
         Player.ForceNetUpdate();
     }
     StoryCredit(Player,TEXT("defeat"),TEXT("old_stump"));

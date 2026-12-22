@@ -17,6 +17,9 @@ namespace
 using namespace CampScenery;
 using FGrove=UInstancedStaticMeshComponent;
 
+// Benches leave the trail and the places where people get up clear.
+constexpr double Benches[]={56.,304.};
+
 FVector There(double X,double Y,double Z=0) { return FVector(TrailRules::Offset+X,Y,Z); }
 
 // Trunks, hedge and stones stand here on every machine, art or not. The seed
@@ -71,6 +74,7 @@ struct FDeepView
     TArray<FGrove*> Beds;
     FGrove *Tree[3]={},*Bluff=nullptr,*Rock=nullptr,*Shrub=nullptr;
     FGrove *Grass=nullptr,*Bents=nullptr,*Fern=nullptr,*Leaf=nullptr,*Violet=nullptr,*Gravel=nullptr;
+    FGrove *Trail=nullptr,*Mud=nullptr;
     // Props that move with each new map, reused from trip to trip.
     TArray<UActorComponent*> Props;
     TArray<UStaticMeshComponent*> Flames,Fruit[2];
@@ -81,6 +85,7 @@ struct FDeepView
     void Clear();
     void Grow(ACampState& State,const DeepWood::Map& M);
     void Decorate(ACampState& State,const DeepWood::Map& M);
+    void Landmarks(ACampState& State,const DeepWood::Map& M,FRandomStream& R,FPlanting& Plants);
     void Tangle(ACampState& State,int32 Index,FVector At,double Yaw,double Wide);
     UPointLightComponent* Glow(ACampState& State,FVector P,FLinearColor Color,float Power,float Range);
     void Lamp(ACampState& State,FVector P,double Yaw);
@@ -144,14 +149,14 @@ void FDeepView::Tangle(ACampState& State,int32 Index,FVector At,double Yaw,doubl
     for (int32 I=0;I<15;++I)
     {
         const FVector P=At+Face.RotateVector(FVector(R.FRandRange(-26,26),Wide*(I/14.-.5),R.FRandRange(48,118)));
-        auto* Cane=Shape(State,TEXT("Cylinder"),P,{.085,.085,R.FRandRange(1.7,2.7)},I%3?TEXT("4a3524"):TEXT("5f4a2b"),
+        auto* Cane=Shape(State,TEXT("Cylinder"),P,{.17,.17,R.FRandRange(1.7,2.7)},I%3?TEXT("6b4a2e"):TEXT("7d6238"),
             FRotator(R.FRandRange(-20,20),Yaw,R.FRandRange(28,62)*(I%2?1.:-1.)));
         Knots[Index].Add(Cane);
     }
-    for (int32 I=0;I<6;++I)
+    for (int32 I=0;I<9;++I)
     {
-        const FVector P=At+Face.RotateVector(FVector(R.FRandRange(-20,20),Wide*((I+.5)/6.-.5),R.FRandRange(0,26)));
-        const double K=R.FRandRange(.75,1.15);
+        const FVector P=At+Face.RotateVector(FVector(R.FRandRange(-24,24),Wide*((I+.5)/9.-.5),R.FRandRange(0,26)));
+        const double K=R.FRandRange(.95,1.4);
         Knots[Index].Add(Piece(State,I%2?TEXT("bush_wild"):TEXT("ThornDry"),
             FTransform(FRotator(0,R.FRandRange(0,360),0),P,FVector(K)),TEXT("Sphere"),TEXT("3f5a2d")));
     }
@@ -163,7 +168,8 @@ void FDeepView::Begin(ACampState& State)
         {DeepWood::HalfX*.02+8.,DeepWood::HalfY*.02+8.,1.2});
     Floor->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
     Hedge=Solid(State,TEXT("DeepHedge"),TEXT("Cube"),false);
-    Stones=Solid(State,TEXT("DeepStones"),TEXT("Cylinder"),true);
+    // Cover never blocks the camera. It is low enough to look over instead.
+    Stones=Solid(State,TEXT("DeepStones"),TEXT("Cylinder"),false);
     for (int32 I=0;I<DeepWood::Stops;++I)
     {
         Bars[I]=Block(State,FName(*FString::Printf(TEXT("DeepBriar_%d"),I)),TEXT("Cube"),There(0,DeepWood::MidY,-900),{.6,3.8,4});
@@ -204,6 +210,22 @@ void FDeepView::Begin(ACampState& State)
     Leaf=Take(TEXT("LeafLitter"),2220,false);
     Violet=Take(TEXT("Violets"),2150,false);
     Gravel=Take(TEXT("Shingle"),2100,false);
+    auto Ground=[&](const TCHAR* Name)->FGrove*
+    {
+        auto* Surface=Shader(Name);
+        if (!Surface) return nullptr;
+        auto* M=NewObject<FGrove>(&State);
+        M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
+        M->SetMaterial(0,Surface);
+        M->SetCollisionProfileName(TEXT("NoCollision"));
+        M->SetCanEverAffectNavigation(false);
+        M->SetCastShadow(false);
+        M->RegisterComponent();
+        Beds.Add(M);
+        return M;
+    };
+    Trail=Ground(TEXT("M_DeepPath"));
+    Mud=Ground(TEXT("M_DeepMud"));
     for (int32 I=0;I<2;++I)
     {
         const FVector P=G+FVector(70,I?212.:-212.,0);
@@ -243,6 +265,14 @@ void FDeepView::Grow(ACampState& State,const DeepWood::Map& M)
         Posts.Add(FTransform(FRotator(0,FMath::RadiansToDegrees(W.Yaw),0),There(W.At.X,W.At.Y,250),{1.4,.6,5.}));
     for (const auto& R:M.Rocks)
         Rocks.Add(FTransform(FRotator::ZeroRotator,There(R.At.X,R.At.Y,110),{1.4*R.Size,1.4*R.Size,2.2}));
+    for (const auto& G:M.Glades)
+        if (G.Kind==DeepWood::Fire)
+        {
+            const FVector P=There(G.At.X,G.At.Y);
+            Rocks.Add(FTransform(FRotator::ZeroRotator,P+FVector(0,0,45),{1.8,1.8,.9}));
+            for (double Turn:Benches)
+                Posts.Add(FTransform(FRotator(0,Turn+90,0),P+FRotator(0,Turn,0).Vector()*265+FVector(0,0,23),{1.4,.44,.46}));
+        }
     Hedge->AddInstances(Posts,false,true);
     Stones->AddInstances(Rocks,false,true);
     for (int32 I=0;I<DeepWood::Stops-1;++I)
@@ -276,7 +306,8 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
             const int32 Kind=R.RandRange(0,6)%3;
             const double K=R.FRandRange(1.,2.),A=R.FRandRange(0,360),Odd=R.FRand();
             const double Edge=M.Margin({X,Y});
-            if (Edge<190. || Edge>2300. || Odd<.1) continue;
+            // Wide firs stand back so their branches stay out of the view.
+            if (Edge<150.+K*130. || Edge>2300. || Odd<.1) continue;
             const FVector P=There(X,Y);
             if (Odd<.2) { Plants.Put(Bluff,P-FVector(0,0,24),A,1.4*K); continue; }
             if (Tree[Kind]) Plants.Put(Tree[Kind],P-FVector(0,0,13),A,K,1.22);
@@ -301,7 +332,7 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
             {
                 if (Pick<.13) Plants.Put(Gravel,P,A,K*.84);
                 else if (Pick<.32) Plants.Put(Leaf,P,A,K);
-                else if (Pick<.46) Plants.Put(Grass,P,A,K*.95,.6);
+                else if (Pick<.38) Plants.Put(Grass,P,A,K*.95,.6);
                 continue;
             }
             Plants.Put(Grass,P,A,K*1.29,.85);
@@ -312,9 +343,24 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
     for (const auto& Stone:M.Rocks)
     {
         const FVector P=There(Stone.At.X,Stone.At.Y,-20);
-        if (Bluff) Plants.Put(Bluff,P,R.FRandRange(0,360),1.05*Stone.Size);
+        if (Bluff) Plants.Put(Bluff,P,R.FRandRange(0,360),1.05*Stone.Size,.6);
         else Props.Add(Shape(State,TEXT("Cube"),P+FVector(0,0,120),{1.2,1.2,2.3},TEXT("655d54"),FRotator(0,33,5)));
     }
+    // Bare earth where feet have been: all along the trail and in the open.
+    auto Worn=[&](FGrove* Patch,double X,double Y,double Size,double Up=.8)
+    {
+        Plants.Put(Patch,There(X,Y,Up),0,Size*.01);
+    };
+    for (double X=M.Glades.front().At.X-300.;X<M.Glades.back().At.X;X+=140.) Worn(Trail,X,M.Path(X),430.);
+    for (const auto& G:M.Glades) Worn(Trail,G.At.X,G.At.Y,G.Radius*1.75);
+    for (const auto& K:M.Pockets)
+    {
+        const auto& From=M.Glades[K.From].At;
+        const double Way=K.At.Y>From.Y?1.:-1.;
+        for (double Y=0;Y<FMath::Abs(K.At.Y-From.Y);Y+=140.) Worn(Trail,From.X,From.Y+Way*Y,310.);
+    }
+    Worn(Trail,M.Glades.back().At.X+DeepWay::Out-90.,M.Glades.back().At.Y,520.);
+    Landmarks(State,M,R,Plants);
     Plants.Finish();
     if (auto* Mist=Shader(TEXT("M_WhisperMist")))
         for (double X=DeepWood::First;X<9400;X+=900.)
@@ -333,7 +379,8 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
         Lamp(State,There(X,M.Path(X)-DeepWood::Lane+18.),90.+FMath::RadiansToDegrees(FMath::Atan(M.Slope(X))));
     }
     const auto &A=M.Glades.front().At,&Z=M.Glades.back().At;
-    Sign(State,There(A.X-DeepWay::In-60.,A.Y),0,TEXT("Whisperwood"));
+    // Off to the side, so it is not the first thing in front of the camera.
+    Sign(State,There(A.X-290.,A.Y-255.),35,TEXT("Whisperwood"));
     Sign(State,There(Z.X+DeepWay::Out+70.,Z.Y),180,TEXT("Hazelett Village"));
     Lamp(State,There(Z.X+DeepWay::Out+20.,Z.Y-190.),135);
     if (Model(TEXT("Roots")))
@@ -352,15 +399,15 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
         else
             for (int32 I=0;I<12;++I)
                 Props.Add(Shape(State,TEXT("Sphere"),Hearth+FRotator(0,I*30,0).Vector()*80,{.4,.4,.45},TEXT("796b5c")));
-        for (int32 I=0;I<3;++I)
+        for (double Around:Benches)
         {
-            const FRotator Turn(0,I*120+35,0);
+            const FRotator Turn(0,Around,0);
             const FVector P=Hearth+Turn.Vector()*265;
             if (Model(TEXT("log_bench"))) Props.Add(Piece(State,TEXT("log_bench"),FTransform(FRotator(0,Turn.Yaw+90,0),P)));
             else Props.Add(Shape(State,TEXT("Cylinder"),P+FVector(0,0,22),{.42,.42,1.7},TEXT("6d4a30"),FRotator(0,Turn.Yaw+90,90)));
         }
         if (Model(TEXT("firewood_stack")))
-            Props.Add(Piece(State,TEXT("firewood_stack"),FTransform(FRotator(0,200,0),Hearth+FVector(-60,300,0))));
+            Props.Add(Piece(State,TEXT("firewood_stack"),FTransform(FRotator(0,200,0),Hearth+FVector(-85,392,0))));
         auto* Blaze=Shader(TEXT("M_Ember"));
         for (int32 I=0;I<17;++I)
         {
@@ -390,6 +437,62 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
             }
         }
         Glow(State,There(K.At.X,K.At.Y,140),{.55f,.9f,.62f},900,520);
+    }
+}
+
+// Something to know each clearing by. All of it stays at the edges or flat on
+// the ground, and none of it can be bumped into.
+void FDeepView::Landmarks(ACampState& State,const DeepWood::Map& M,FRandomStream& R,FPlanting& Plants)
+{
+    auto Glowcaps=[&](FVector P,int32 Count)
+    {
+        for (int32 I=0;I<Count;++I)
+        {
+            const FVector At=P+FRotator(0,R.FRandRange(0,360),0).Vector()*R.FRandRange(0,58);
+            const double High=R.FRandRange(14,44),Cap=High*.0125;
+            Props.Add(Shape(State,TEXT("Cylinder"),At+FVector(0,0,High*.5),{.045,.045,High*.01},TEXT("d6dcc0"),FRotator::ZeroRotator,false));
+            Props.Add(Shape(State,TEXT("Sphere"),At+FVector(0,0,High),{Cap,Cap,Cap*.55},I%3?TEXT("63d9c8"):TEXT("a2f0d4"),FRotator::ZeroRotator,false));
+        }
+        Glow(State,P+FVector(0,0,62),{.16f,.86f,.72f},1300,420);
+    };
+    for (int32 I=0;I<DeepWood::Stops;++I)
+    {
+        const auto& G=M.Glades[I];
+        const FVector P=There(G.At.X,G.At.Y);
+        auto Rim=[&](double Turn,double In) { return P+FRotator(0,Turn,0).Vector()*(G.Radius-In); };
+        if (G.Kind==DeepWood::Lights)
+            for (double Turn:{62.,118.,241.,299.}) Glowcaps(Rim(Turn+R.FRandRange(-9,9),35),7);
+        else if (G.Kind==DeepWood::Tangle)
+        {
+            Glowcaps(Rim(90,35),6);
+            for (double Turn:{50.,74.,108.,132.,228.,252.,288.,312.})
+                Plants.Put(Shrub,Rim(Turn,15),R.FRandRange(0,360),R.FRandRange(1.7,2.2),1.25);
+        }
+        else if (G.Kind==DeepWood::Tusks || G.Kind==DeepWood::Herd)
+        {
+            // Mud where a Mossback has been rolling.
+            const int32 Pools=G.Kind==DeepWood::Herd?3:1;
+            for (int32 N=0;N<Pools;++N)
+            {
+                const FVector At=P+FRotator(0,N*120+40,0).Vector()*(Pools>1?G.Radius*.34:0.);
+                Plants.Put(Mud,At+FVector(0,0,1.7),0,Pools>1?4.6:6.4);
+            }
+            for (double Turn:{70.,250.}) Plants.Put(Bluff,Rim(Turn,-190)-FVector(0,0,24),R.FRandRange(0,360),1.9);
+        }
+        if (G.Kind!=DeepWood::Briars && G.Kind!=DeepWood::Herd) continue;
+        // A woven ring around each burrow, with the canes leaning outward.
+        const auto Full=DeepWood::Make(uint32(State.Deep.Seed),State.Deep.Level);
+        for (const auto& F:Full.Foes)
+        {
+            if (F.Stop!=I || F.Kind!=DeepWood::Thornling) continue;
+            for (int32 N=0;N<13;++N)
+            {
+                const FRotator Around(0,N*27.7,0);
+                Props.Add(Shape(State,TEXT("Cylinder"),There(F.At.X,F.At.Y,13)+Around.Vector()*82,
+                    {.07,.07,R.FRandRange(.55,.95)},N%3?TEXT("5a4029"):TEXT("76592f"),
+                    FRotator(R.FRandRange(-22,-6),Around.Yaw,R.FRandRange(48,74)*(N%2?1.:-1.)),false));
+            }
+        }
     }
 }
 
@@ -481,7 +584,7 @@ void ACampHUD::DrawDeep(const ACampState& State,const ACamper& Local)
         float TW,TH;
         auto* Font=GEngine->GetSmallFont();
         GetTextSize(Line,TW,TH,Font,1.3f*Scale);
-        const float CX=W*.5f,CY=H-51*Scale,Half=TW*.5f+38*Scale;
+        const float CX=W*.5f,CY=H-90*Scale,Half=TW*.5f+38*Scale;
         DrawRect(Ink,CX-Half,CY-22*Scale,2*Half,44*Scale);
         DrawRect(Gold,CX-Half+13*Scale,CY-13*Scale,26*Scale,26*Scale);
         DrawText(TEXT("E"),Ink,CX-Half+21*Scale,CY-TH*.5f,Font,1.3f*Scale);

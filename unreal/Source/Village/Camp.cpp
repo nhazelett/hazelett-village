@@ -559,7 +559,7 @@ void ACampHUD::DrawHUD()
         return;
     }
     DrawRect(FLinearColor(.02f,.035f,.04f,.83f),16,16,284,54);
-    DrawText(Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   M  map"),FLinearColor(1,.77f,.42f),28,24);
+    DrawText(Viewer->InDeep()?TEXT("WHISPERWOOD   /   THE DEEP WOOD"):Viewer->bInWood?TEXT("WHISPERWOOD   /   WREN'S TRAIL"):TEXT("HAZELETT VILLAGE   /   M  map"),FLinearColor(1,.77f,.42f),28,24);
     DrawText(FString::Printf(TEXT("%s   %d / 8   |   %s   |   J journal   |   Esc"),
         GetNetMode()==NM_Client ? TEXT("Guest") : TEXT("Host"),Count,
         Viewer->bInWood?TEXT("Ctrl lock"):TEXT("V view")),FLinearColor::White,28,45);

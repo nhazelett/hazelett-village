@@ -94,8 +94,9 @@ void ACampHUD::DrawCrossing(const ACamper& Local)
         Line(U,V,U+12,V-5,3);
     }
     Line(-138,-81,-31,-81,1); Line(31,-81,138,-81,1);
-    Inscribe(Canvas,TEXT("W R E N ' S   T R A I L"),X,Y-32*Unit,15*Unit,Gold,true);
-    Inscribe(Canvas,Local.Destination==DeepWay::Deep || Local.Destination==DeepWay::Fire?TEXT("The Deep Wood"):
+    const bool Deep=Local.Destination==DeepWay::Deep || Local.Destination==DeepWay::Fire;
+    Inscribe(Canvas,Deep?TEXT("W H I S P E R W O O D"):TEXT("W R E N ' S   T R A I L"),X,Y-32*Unit,15*Unit,Gold,true);
+    Inscribe(Canvas,Deep?TEXT("The Deep Wood"):
         Out?TEXT("Whisperwood"):TEXT("Hazelett Village"),X,Y+11*Unit,48*Unit,Pigment(TEXT("fff1d2"),A));
     for (int I=-1;I<=1;++I)
     {
