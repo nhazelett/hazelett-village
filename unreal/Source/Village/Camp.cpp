@@ -10,6 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UnrealClient.h"
 #include "Camera/CameraComponent.h"
+#include "Curves/CurveFloat.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InputComponent.h"
@@ -53,6 +54,19 @@ ACamper::ACamper(const FObjectInitializer& Initializer)
 {
     GetCapsuleComponent()->InitCapsuleSize(40,90);
     GetCharacterMovement()->MaxWalkSpeed = CampRules::WalkCm;
+    // Sample normalized distance so frame rate cannot stretch a roll.
+    // The class defaults give every peer the same named curves.
+    const auto Travel=[this](FName Name,float Exit)
+    {
+        auto* Curve=CreateDefaultSubobject<UCurveFloat>(Name);
+        FRichCurveKey Push(0.f,0.f,.55f,.55f,RCIM_Cubic),Land(1.f,1.f,Exit,Exit,RCIM_Cubic);
+        Push.TangentMode=Land.TangentMode=RCTM_User;
+        Curve->FloatCurve.SetKeys({Push,Land});
+        return Curve;
+    };
+    RollStop=Travel(TEXT("RollStop"),0.f);
+    // Match the exit tangent to the speed of the first ordinary stride.
+    RollThrough=Travel(TEXT("RollThrough"),float(CampRules::WalkCm*RollTravelTime/BladeRules::Moves[BladeRules::Dodge].Step));
     GetCharacterMovement()->JumpZVelocity = CampRules::JumpCm;
     GetCharacterMovement()->GravityScale = static_cast<float>(CampRules::GravityCm/980.);
     GetCharacterMovement()->bOrientRotationToMovement = true;

@@ -441,7 +441,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         break;
     }
     case Dodge:
-        Tuck=Window(0.,.128,.398,.57,T);
+        Tuck=Window(0.,.11,.398,.57,T);
         // Roll over the shoulder. Keep both wrists wide of the ribs and
         // sweep the tip from behind to the outside as the boots come down.
         Current=Mix(ReadyLine,{{-43,21,112},{-128.+69.*Ease(.194,.395,T),-7,27},
@@ -452,7 +452,9 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Current.Hilt+=FVector(-14,5,8)*Window(.417,.486,.508,.581,T);
         Current.Guard.X+=12.*Tuck;
         Current.Guard+=FVector(0,19,-8)*Window(.261,.309,.347,.414,T);
-        Turn=-360.*Ease(.045,.519,T);
+        // Tip into the roll with the push, returning to the original
+        // shoulder contact and landing times before the hand plants.
+        Turn=-360.*Ease(.045,.519,T+.016*Window(0.,.04,.065,.128,T));
         Lift.X=31.*Tuck;
         Lift.Y=26.*Tuck;
         break;
@@ -471,7 +473,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         // Sample the outgoing pose once, including interrupted recoveries.
         // A return to the neutral state keeps the previous attack timestamp.
         if (Changed) SwitchAt=Frame.Now;
-        const double Blend=Play==Ready?.204:Play==Guard?.084:
+        const double Blend=Play==Ready?.204:Play==Guard?.084:Play==Dodge?.055:
             Play==Light1?.026:Play==Light2?.062:Play==Light3?.059:Play==Riposte?.066:.081;
         const bool Answer=(Frame.Reaction==Ring && Frame.CatchAge<.68) ||
             (Frame.Reaction==Catch && Frame.CatchAge<.48);
@@ -610,6 +612,13 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
         // Pulling the heels back past the hips splays the knees sideways.
         Goal.X-=Side*Tuck*5.;
         Goal.Y+=Tuck*8.;
+        if (!First && T<.08)
+        {
+            FVector Boot=Frame.World.InverseTransformPosition(Planted[Id]);
+            Boot.Z=Sole;
+            if (Side*Boot.X>0. && Boot.Size2D()<105.)
+                Goal=FMath::Lerp(Boot,Goal,Ease(0.,.08,T));
+        }
         Pitch=23.*Tuck;
     }
     else if (Action==Leap || Action==Heavy)

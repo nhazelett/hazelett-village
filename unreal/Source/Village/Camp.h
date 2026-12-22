@@ -357,6 +357,9 @@ private:
     void Defend(ACampMode& Host,double Now,uint8 Button,float Heading,bool Tap);
     void FinishGuard(ACampMode& Host,double Now);
     void BattleStep(float Yaw,double Length,double Duration);
+    static constexpr double RollTravelTime=.55;
+    UPROPERTY() TObjectPtr<class UCurveFloat> RollStop;
+    UPROPERTY() TObjectPtr<class UCurveFloat> RollThrough;
     TSharedPtr<struct FBladeWake> Wake;
     void UpdateWake(const FBladePose& Frame);
     void HideWake();

@@ -3,6 +3,7 @@
 #include "CampRules.h"
 #include "TrailRules.h"
 #include "Camera/CameraComponent.h"
+#include "Curves/CurveFloat.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -249,15 +250,35 @@ void ACamper::AimAtTarget(float Dt)
 void ACamper::BattleStep(float Yaw,double Length,double Duration)
 {
     if (Length<=.5 || Duration<=0.) return;
-    auto Motion=MakeShared<FRootMotionSource_ConstantForce>();
+    const FVector Direction=FRotator(0,Yaw,0).Vector();
+    TSharedPtr<FRootMotionSource> Motion;
+    if (Blade.Action==BladeRules::Dodge)
+    {
+        // Keep the roll collision swept. If a wall blocks it, never
+        // accelerate to make up the lost distance on the other side.
+        const bool Moving=GetCharacterMovement()->GetCurrentAcceleration().Dot(Direction)>0.;
+        auto Roll=MakeShared<FRootMotionSource_MoveToDynamicForce>();
+        Roll->StartLocation=GetActorLocation();
+        Roll->InitialTargetLocation=Roll->TargetLocation=Roll->StartLocation+Direction*Length;
+        Roll->bRestrictSpeedToExpected=true;
+        const auto* Defaults=GetDefault<ACamper>();
+        Roll->TimeMappingCurve=Moving?Defaults->RollThrough:Defaults->RollStop;
+        Roll->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::ClampVelocity;
+        Roll->FinishVelocityParams.ClampVelocity=Moving?float(CampRules::WalkCm):0.f;
+        Motion=Roll;
+    }
+    else
+    {
+        auto Step=MakeShared<FRootMotionSource_ConstantForce>();
+        Step->Force=Direction*(Length/Duration);
+        Step->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::SetVelocity;
+        Motion=Step;
+    }
     Motion->InstanceName=TEXT("ForestStep");
     Motion->Priority=900;
     Motion->Duration=float(Duration);
     Motion->AccumulateMode=ERootMotionAccumulateMode::Override;
-    Motion->Force=FRotator(0,Yaw,0).Vector()*(Length/Duration);
     Motion->Settings.SetFlag(ERootMotionSourceSettingsFlags::IgnoreZAccumulate);
-    Motion->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::SetVelocity;
-    Motion->FinishVelocityParams.SetVelocity=FVector::ZeroVector;
     GetCharacterMovement()->ApplyRootMotionSource(Motion);
 }
 
@@ -387,7 +408,7 @@ void ACamper::Defend(ACampMode& Host,double Now,uint8 Button,float Heading,bool 
         C.RollOrigin=P;
         C.ParryUntil=-1;
         SetActorRotation(FRotator(0,Blade.Facing,0));
-        BattleStep(Blade.Facing,MoveData.Step,.48);
+        BattleStep(Blade.Facing,MoveData.Step,RollTravelTime);
         Host.BattleEvent(TEXT("player_dodged"),this,FriendId(Slot),P,MoveData.Cost,TEXT("roll"));
     }
     else return;
