@@ -60,7 +60,7 @@
             "speaker": "Bramble",
             "line": "I saw a light moving around in that window. There was nobody holding it.",
             "cam": {
-              "eye": [[-5230, -520, 190], [-5210, -560, 200]],
+              "eye": [[-4975, -440, 180], [-4990, -465, 190]],
               "look": ["Bramble", [-4810, -1234, 369]],
               "fov": 46
             },
@@ -123,7 +123,10 @@
         }
       ],
       "done": [
-        {"speaker": "Ambrose", "line": "You're standing on him? So I am. So we are. How marvellous."},
+        {
+          "speaker": "Ambrose",
+          "line": "Before you ask, yes, he's real, and yes, he knows I live up there. I think he likes the company."
+        },
         {
           "speaker": "Ambrose",
           "line": "No, no, don't go. You've got a... hm. Never mind what you've got. Could you try something for me?"

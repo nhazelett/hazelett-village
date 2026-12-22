@@ -87,14 +87,17 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     auto& Later=View.State.StoryScene.Later;
     if (Later.Ox.Body)
     {
-        // One very patient ox, still in his traces.
+        // One very patient ox, still in his traces. From the next morning he
+        // stands loose behind the wagon.
         Later.Here.Add(TEXT("ox"));
-        Later.Ox.Locate(Van+FRotator(0,Course.Yaw,0).RotateVector({352,0,0}),float(Course.Yaw));
+        const bool Loose=S.Day>7;
+        Later.Ox.Locate(Loose?Van+FVector(-20,-190,0):Van+FRotator(0,Course.Yaw,0).RotateVector({352,0,0}),
+            Loose?180.f:float(Course.Yaw));
         Later.Ox.Body->SetWorldScale3D(FVector(1.12));
         if (Rolling && Rolling->Moving && Later.OxWalk.Count())
             Later.OxWalk.Apply(*Later.Ox.Body,FMath::Frac(Rolling->Travelled/165.)*Later.OxWalk.Length());
         else Later.Ox.Take.Apply(*Later.Ox.Body,FMath::Fmod(T,FMath::Max(.1,Later.Ox.Take.Length())));
-        for (int32 Side:{-1,1}) Block(Side<0?TEXT("tracel"):TEXT("tracer"),{276,Side*44.,72},{262,7,7},TEXT("95673c"));
+        if (!Loose) for (int32 Side:{-1,1}) Block(Side<0?TEXT("tracel"):TEXT("tracer"),{276,Side*44.,72},{262,7,7},TEXT("95673c"));
     }
     for (int32 I=0;I<4;++I)
     {
