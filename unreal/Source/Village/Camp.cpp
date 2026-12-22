@@ -239,6 +239,7 @@ void ACamper::Tick(float DeltaSeconds)
             AimAtTarget(DeltaSeconds);
     }
     if (Audience || Crossing() || bInWood || FitView) bFence=false;
+    if (IsLocallyControlled()) BuildTick(DeltaSeconds);
     if (Audience || Crossing() || bInWood || bFence || Paddling() || HasBowOut() || UsingPost()) Locked.Reset();
     else if (IsLocallyControlled()) GatherTick(DeltaSeconds);
     AnimateTool(DeltaSeconds);
@@ -254,6 +255,7 @@ void ACamper::Tick(float DeltaSeconds)
     {
         if (IsLocallyControlled() && Slot) TrailProof(DeltaSeconds);
         if (IsLocallyControlled() && Slot) DeepPilot(DeltaSeconds);
+        if (IsLocallyControlled() && Slot) BuildPilot(DeltaSeconds);
         return;
     }
     if (FParse::Param(FCommandLine::Get(),TEXT("IntroPeers")))
@@ -537,7 +539,8 @@ void ACampHUD::DrawHUD()
         if (Stage && !Local->FitView && !Local->bInWood)
         {
             DrawGather(*Stage,*Local);
-            if (Local->bFence) DrawFence(*Local);
+            if (Local->bFence && !Local->Building()) DrawFence(*Local);
+            DrawBuilder(*Stage,*Local);
         }
         if (!Local->FitView) DrawTrail(*Local,Together,Count);
         if (Local->bInWood && Stage) DrawCombat(*Stage,*Local);
@@ -597,6 +600,7 @@ void ACampState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
     DOREPLIFETIME(ACampState,Opening);
     DOREPLIFETIME(ACampState,Harvest);
     DOREPLIFETIME(ACampState,Trade);
+    DOREPLIFETIME(ACampState,Built);
     DOREPLIFETIME(ACampState,Story);
     DOREPLIFETIME(ACampState,Dog);
     DOREPLIFETIME(ACampState,Pack);
@@ -674,6 +678,7 @@ void ACampState::BeginPlay()
     else ReceiveHarvest();
     Concert.Begin(*this);
     RefreshFences();
+    RefreshBuilt();
     if (CampScenery::Visible(*this))
     {
         Baxter=MakeShared<FCampDogView>();

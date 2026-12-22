@@ -142,6 +142,7 @@ bool ACampMode::Load(const FString& Path)
     Players=MoveTemp(Saved.Players);
     Story=MoveTemp(Saved.Story);
     Trade=MoveTemp(Saved.Trade);
+    Buildings=MoveTemp(Saved.Buildings);
     Store=MoveTemp(Saved.Store);
     return true;
 }
@@ -162,6 +163,12 @@ void ACampMode::InitGame(const FString& Map,const FString& Options,FString& Erro
     if (!FSkillBook::Get().Valid)
     {
         Error=TEXT("Check World/skills.json. No saved data changed.");
+        CAMP_LOG(Error,TEXT("%s"),*Error);
+        return;
+    }
+    if (!FBuildKit::Get().Valid)
+    {
+        Error=TEXT("Check World/building.json. No saved data changed.");
         CAMP_LOG(Error,TEXT("%s"),*Error);
         return;
     }
@@ -438,7 +445,7 @@ void ACampMode::RestartPlayer(AController* PC)
         const auto* State=GetGameState<ACampState>();
         if (!State || !State->Deep.Level) P=ACamper::DeepLanding(DeepWay::Back,1,Slot-1);
     }
-    if (Old && !Wood && Store.Layout.bOpen) P=ReturnPoint(*GetWorld(),Store.Layout,P,-FMath::RadiansToDegrees(Yaw));
+    if (Old && !Wood && Store.Layout.bOpen) P=Works::Free(Buildings.Pieces,ReturnPoint(*GetWorld(),Store.Layout,P,-FMath::RadiansToDegrees(Yaw)));
     RestartPlayerAtTransform(PC,FTransform(FRotator(0,-FMath::RadiansToDegrees(Yaw),0),P));
     if (auto* Pawn=Cast<ACamper>(PC->GetPawn()))
     {
@@ -592,6 +599,8 @@ void ACampMode::Save(const FString& Reason)
     }
     if (Story.Day) Root->SetObjectField(TEXT("story"),Story.Snapshot());
     Root->SetObjectField(TEXT("trade"),Trade.Snapshot());
+    if (!Buildings.Empty()) Root->SetObjectField(TEXT("building"),Buildings.Snapshot());
+    bBuildUnsaved=false;
     Root->SetObjectField(TEXT("gathering"),Store.Snapshot(Clock()));
     Root->SetStringField(TEXT("last_saved_at"),FDateTime::UtcNow().ToIso8601());
     if (!HomeName.IsEmpty())
@@ -616,6 +625,7 @@ void ACampMode::StartPlay()
     {
         State->Field=Store.Layout;
         State->Trade=Trade;
+        State->Publish(Buildings);
         if (Story.HasHunt())
         {
             Story.Hunt.Resume(State->StageTime());

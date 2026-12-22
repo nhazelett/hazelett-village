@@ -367,7 +367,12 @@ class Mesh:
         T = np.array(self.uvs, np.float32)
         C = (np.clip(np.array(self.colors), 0, 1)*255+.5).astype(np.uint8)
         F = np.array(self.faces, np.uint32)[:, (0, 2, 1)]
-        blobs = [P.tobytes(), N.tobytes(), T.tobytes(), C.tobytes(), F.tobytes()]
+        # Importers disagree about vertex colour spaces and about which way V
+        # runs. The game reads these plain numbers instead: red and green, blue
+        # and the surface, and a zero that shows whether V was turned over.
+        near = np.clip(np.array(self.colors, np.float32), 0, 1)
+        more = [near[:, :2], np.c_[near[:, 2], near[:, 3]].astype(np.float32), np.zeros((len(P), 2), np.float32)]
+        blobs = [P.tobytes(), N.tobytes(), T.tobytes(), C.tobytes(), F.tobytes()]+[np.ascontiguousarray(m).tobytes() for m in more]
         views, at = [], 0
         for i, blob in enumerate(blobs):
             views.append(dict(buffer=0, byteOffset=at, byteLength=len(blob), target=34963 if i == 4 else 34962))
@@ -379,11 +384,13 @@ class Mesh:
                 dict(bufferView=2, componentType=5126, count=count, type='VEC2'),
                 dict(bufferView=3, componentType=5121, normalized=True, count=count, type='VEC4'),
                 dict(bufferView=4, componentType=5125, count=F.size, type='SCALAR')]
+        rows += [dict(bufferView=5+i, componentType=5126, count=count, type='VEC2') for i in range(3)]
         doc = dict(asset=dict(version='2.0', generator='Hazelett Village building kit'), scene=0,
                    scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, name=path.stem)],
                    materials=[dict(name='Kit', pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.85))],
                    meshes=[dict(name=path.stem, primitives=[dict(attributes=dict(
-                       POSITION=0, NORMAL=1, TEXCOORD_0=2, COLOR_0=3), indices=4, material=0)])],
+                       POSITION=0, NORMAL=1, TEXCOORD_0=2, COLOR_0=3,
+                       TEXCOORD_1=5, TEXCOORD_2=6, TEXCOORD_3=7), indices=4, material=0)])],
                    accessors=rows, bufferViews=views, buffers=[dict(byteLength=at)])
         text = json.dumps(doc, separators=(',', ':')).encode()
         text += b' '*(-len(text) % 4)

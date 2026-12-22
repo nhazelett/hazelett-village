@@ -158,6 +158,7 @@ void ACamper::SkipOpening()
 void ACamper::ReplayOpening()
 {
     if (bInWood) { if (Blade.Down()) BladeInput(BladeRules::GetUp); return; }
+    if (Building()) return;
     auto* State=GetWorld()->GetGameState<ACampState>();
     if (State && HasAuthority() && !FitView && !bInWood && !Crossing() && State->Opening.Finished)
         ServerOpening(State->Opening.Run,true);

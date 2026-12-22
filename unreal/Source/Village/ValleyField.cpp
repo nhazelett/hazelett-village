@@ -52,6 +52,14 @@ void Grow(FParcel& Plot,const ACampState& State)
         const FVector Size(Bed.Side*FFarmRules::Get().Square*.71+85.);
         Blocks.Emplace(Bed.At-Size,Bed.At+Size);
     }
+    for(const auto& Piece:State.Works)
+    {
+        const FVector Spot=Works::ToWorld(Piece.At());
+        if((Piece.Kind!=Build::Floor && Piece.Kind!=Build::Stairs && !Build::Edge(Piece.Kind)) || !Plot.Near(Spot) ||
+            Spot.Z>Works::Soil(Spot.X,Spot.Y)+190.)continue;
+        const FVector Size(Piece.Kind==Build::Stairs?250.:170.);
+        Blocks.Emplace(Spot-Size,Spot+Size);
+    }
     const auto Root=XY{Plot.Cell.X*Span,Plot.Cell.Y*Span};
     for(int I=0;I<Rows;I++)for(int J=0;J<Rows;J++)
     {

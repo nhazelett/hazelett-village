@@ -16,6 +16,7 @@
 #include "DeepRun.h"
 #include "VillageSkills.h"
 #include "Story.h"
+#include "Building.h"
 #include "Camp.generated.h"
 
 enum class EVisibilityBasedAnimTickOption : uint8;
@@ -66,6 +67,12 @@ public:
     UPROPERTY(Replicated) FFamilyStory Story;
     FStoryScene StoryScene;
     UFUNCTION() void RefreshFences();
+    // Everything players have built, in Building.h.
+    UPROPERTY(ReplicatedUsing=RefreshBuilt) TArray<FBuiltPiece> Built;
+    std::vector<Build::Piece> Works;
+    TSharedPtr<FWorksView> WorksView;
+    UFUNCTION() void RefreshBuilt();
+    void Publish(const FBuildBook& Book);
     UPROPERTY(ReplicatedUsing=ReceiveHarvest) FHarvestState Harvest;
     UFUNCTION() void ReceiveHarvest();
     bool bNeedLayout=false;
@@ -145,6 +152,10 @@ private:
     void DrawQuest(const FString& Head,const FString& Title,const FString& Why,const FString& Info,
         const FString& Hint,const FString& Toward,const FString& Teaching,float Ratio,float Top);
     void DrawFence(const class ACamper& Camper);
+    void DrawBuilder(const ACampState& State,const class ACamper& Camper);
+    void DrawBuildMenu(const ACampState& State,const class ACamper& Camper);
+    void BuildPicture(int32 Tile,float X,float Y,float Size,float Shade=1.f);
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> BuildSheet;
     void DrawTrail(const class ACamper& Local,int32 Together,int32 Count);
     void DrawCrossing(const class ACamper& Local);
     void DrawRise(const ACampState& State,const class ACamper& Local,const FThorn& Foe);
@@ -232,6 +243,25 @@ public:
     bool bFence=false;
     void TurnPage();
     void FencePress();
+    FBuildHand Builder;
+    bool Building() const { return Builder.On && bFence; }
+    void BuildOpen();
+    void BuildClose();
+    void BuildMenu(bool Show);
+    void BuildPick(int32 Kind,int32 Pattern);
+    void BuildCycle(int32 Way);
+    void BuildClick();
+    void BuildTick(float Dt);
+    void BuildGhost();
+    // The door or gate within arm's reach.
+    int32 NearDoor() const;
+    UFUNCTION(Server,Reliable) void ServerBuild(uint8 Action,const FBuiltPiece& Request);
+    UFUNCTION(Client,Reliable) void ClientBuild(const FString& Line,bool Done);
+#if !UE_BUILD_SHIPPING
+    void BuildOp(const TArray<FString>& Words);
+    void BuildPilot(float Dt);
+    TSharedPtr<struct FBuildPilot> Mason;
+#endif
     void VisitTeacher();
     TWeakObjectPtr<class UStaticMeshComponent> Bundle;
     void ShowBundle();
@@ -509,6 +539,7 @@ public:
     void RecordLook(ACamper* Pawn);
     void Pet(ACamper* Pawn);
     void Fence(ACamper& Player,const FCampFence& Request,bool Take);
+    void Construct(ACamper& Player,uint8 Action,const Build::Piece& Request);
     void MentionUnlock(ACamper& Player);
     void StoryTick(ACampState& State,float Dt);
     void PostHit(ACamper& Player,double Now);
@@ -532,6 +563,10 @@ public:
     void AdvanceOpening(ACampState& State);
 private:
     FTradeLedger Trade;
+    FBuildBook Buildings;
+    bool bBuildUnsaved=false;
+    FTimerHandle BuildSaveTimer;
+    void BuildSave();
     FFamilyStory Story;
     float StoryTime=0, StoryWork=0;
     TMap<int32,float> StudyTime;

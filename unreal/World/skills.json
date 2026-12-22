@@ -27,11 +27,11 @@
       "owner": "bramble",
       "ceiling": "Up to twice as much wood.",
       "unlocks": [
-        {"level": 1, "id": "rough_wood", "name": "Rough floors, walls, doors, roofs and stairs"},
-        {"level": 5, "id": "fence", "name": "Fences, benches, furniture, signs and 3x3 beds"},
-        {"level": 10, "id": "timber", "name": "Timber framing and steeper roofs"},
-        {"level": 15, "id": "windows", "name": "Windows, shutters, porches, lanterns and 4x4 beds"},
-        {"level": 20, "id": "masonry", "name": "Stone walls, chimneys and a third floor"},
+        {"level": 1, "id": "rough_wood", "name": "Floors, walls, doors, roofs and stairs in wood and stone"},
+        {"level": 5, "id": "fence", "name": "Village fences, plain plaster, chevron planks and 3x3 beds"},
+        {"level": 10, "id": "timber", "name": "Curved timber braces, honeycomb wood and fitted boulders"},
+        {"level": 15, "id": "windows", "name": "Stone lanterns, diamond brick and 4x4 beds"},
+        {"level": 20, "id": "masonry", "name": "The compass rose and checkered slate roofs"},
         {"level": 25, "id": "pattern_book", "name": "Pattern book for shared builds"},
         {"level": 30, "id": "trim", "name": "Carved trim and fine furniture"}
       ]
@@ -192,6 +192,7 @@
   ],
   "actions": {
     "tree_felled": {"skill": "building", "units": 4, "seconds": 48},
+    "piece_built": {"skill": "building", "units": 1, "seconds": 12},
     "rock_mined": {"skill": "mining", "units": 4, "seconds": 48},
     "tool_forged": {"skill": "smithing", "units": 1, "seconds": 12},
     "dish_cooked": {"skill": "cooking", "units": 1, "seconds": 12},

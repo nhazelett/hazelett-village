@@ -244,6 +244,17 @@ static void Sow(FValleyScene::Patch& Patch,FIntPoint Cell,const ACampState& Stat
         const FVector Size(Bed.Side*FFarmRules::Get().Square*.71+14.);
         Foundations.Emplace(Bed.At-Size,Bed.At+Size);
     }
+    for(const auto& Piece:State.Works)
+    {
+        const FVector Spot=Works::ToWorld(Piece.At());
+        if(FMath::Abs(Spot.X-Center.X)>1500. || FMath::Abs(Spot.Y-Center.Y)>1500. ||
+            Spot.Z>Works::Soil(Spot.X,Spot.Y)+190.)continue;
+        const bool Wide=Piece.Kind==Build::Floor || Piece.Kind==Build::Stairs;
+        if(!Wide && !Build::Edge(Piece.Kind))continue;
+        const double Along=Piece.Kind==Build::Stairs?200.:Wide?100.:9.;
+        const FVector Size=Piece.Turn%2?FVector(100.,Along,100.):FVector(Along,100.,100.);
+        Foundations.Emplace(Spot-Size,Spot+Size);
+    }
     for(int I=0;I<22;++I)for(int J=0;J<22;++J)
     {
         // Independent seeds keep nearby tufts still when a floor is placed.

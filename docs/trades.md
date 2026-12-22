@@ -21,13 +21,15 @@ Rules that apply to all of them (from the bible): plain materials go straight to
 
 | Level | Unlocks |
 | --- | --- |
-| 1 | Rough wood: floors, walls, doors, roofs, stairs |
-| 5 | Fences, benches, simple furniture, signs, 3 by 3 garden beds |
-| 10 | Timber-frame walls and steeper roofs, rain barrels |
-| 15 | Windows, shutters, porches, lanterns, 4 by 4 garden beds |
-| 20 | Stone walls, chimneys, a third floor, sprinklers |
+| 1 | Floors, walls, doors, roofs and stairs in wood and stone |
+| 5 | Village fences, plain plaster, chevron planks, 3 by 3 garden beds. Later: benches, simple furniture, signs |
+| 10 | Curved timber braces, honeycomb wood, fitted boulders. Later: rain barrels |
+| 15 | Stone lanterns, diamond brick, 4 by 4 garden beds |
+| 20 | The compass rose, checkered slate roofs. Later: chimneys, sprinklers |
 | 25 | Pattern book: save a building and let anyone help raise it. The greenhouse |
 | 30 | Carved trim and fine furniture |
+
+**Building outside the village (Nick, December 22, 2026: "Lots of wood and patterns, lots of stone and patterns").** Past the village, **B** opens the workshop: 15 kinds of piece in 57 patterns across wood, stone, timber and plaster, and brick and tile. The full list, with prices and the level each pattern opens at, is `unreal/World/building.json`. Every kind of piece works from level 1, and a new pattern or two opens at almost every level up to 20. Pieces snap together, corners, gable ends and roof edges finish themselves, and taking a piece down pays back everything it cost. Nobody has to build to get on in the story.
 
 **Forever.** New wood and stone from each region bring new looks. Restorations out in the valley. Automation for other jobs. Record: most trees felled, tallest building.
 

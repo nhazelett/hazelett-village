@@ -1,6 +1,7 @@
 #include "Camp.h"
 #include "CampScenery.h"
 #include "TrailRules.h"
+#include "Valley.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -116,6 +117,13 @@ void ACamper::FencePress()
     if (bJournal) Journal();
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (!State) return;
+    if (Building()) { BuildClose(); return; }
+    // Past the village the same key opens the whole workshop.
+    if (!bFence && State->Field.bOpen && !Vale::InsideGlen({GetActorLocation().X*.01,GetActorLocation().Y*.01}))
+    {
+        BuildOpen();
+        return;
+    }
     if (!bFence)
     {
         const auto Reason=Skills.Gate(TEXT("fence"));
@@ -199,6 +207,7 @@ void ACampHUD::DrawFence(const ACamper& Camper)
     FString Hint=Reason.IsEmpty()?(Take?TEXT("B   Pick up fence"):
         FString::Printf(TEXT("B   Place fence   /   %d wood"),FSkillBook::Get().Workshop.Wood)):Reason;
     Hint+=TEXT("      Esc   Cancel");
+    if (State->Field.bOpen) Hint+=TEXT("      Past the village, B opens the whole workshop");
     float W,H;
     GetTextSize(Hint,W,H,GEngine->GetSmallFont(),1.15f);
     DrawRect(FLinearColor(.02f,.04f,.04f,.96f),Canvas->SizeX*.5f-W*.5f-14,Canvas->SizeY-68,W+28,H+18);

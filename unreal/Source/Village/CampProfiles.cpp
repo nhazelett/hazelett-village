@@ -262,7 +262,7 @@ bool FSave::Read(const FString& Path)
     FCampDog Check;
     if (Candidate->HasField(TEXT("baxter")) &&
         (!Candidate->TryGetObjectField(TEXT("baxter"),DogData) || !Check.Restore(*DogData,0.))) return false;
-    if (!Trade.Restore(Candidate)) return false;
+    if (!Trade.Restore(Candidate) || !Buildings.Restore(Candidate)) return false;
     const Object* Gathering=nullptr;
     if ((Version>=3 || Candidate->HasField(TEXT("gathering"))) &&
         (!Candidate->TryGetObjectField(TEXT("gathering"),Gathering) || !Store.Restore(*Gathering))) return false;

@@ -26,3 +26,5 @@ jobs:
           python3 -B Tools/test_parity.py
           g++ -std=c++20 -Wall -Wextra -Werror Tests/CampRulesTest.cpp -o "$RUNNER_TEMP/camp-rules"
           "$RUNNER_TEMP/camp-rules"
+          g++ -std=c++20 -Wall -Wextra -Werror -Wshadow Tests/BuildRulesTest.cpp -o "$RUNNER_TEMP/build-rules"
+          "$RUNNER_TEMP/build-rules"
