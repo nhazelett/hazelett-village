@@ -253,6 +253,8 @@ struct Look
     Spot Eye,Hit;
     // The player's own quarter turns, added to what the game would pick.
     int Turn=0;
+    // Nothing but sky behind the place the player is looking at.
+    bool Sky=false;
     int Facing() const
     {
         const auto D=Hit-Eye;
@@ -331,6 +333,11 @@ template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vec
     std::vector<int> Rows;
     double Best=1e9;
     bool Found=false;
+    auto Indoors=[&](const Piece& Q)
+    {
+        for (const auto& P:Near) if (P.Kind==Floor && P.X==Q.X && P.Y==Q.Y && P.Z<Q.Z) return true;
+        return false;
+    };
     auto Try=[&](int X,int Y,int Turn)
     {
         Piece Q{0,Kind,Pattern,X,Y,0,Turn&3,false};
@@ -362,7 +369,11 @@ template<class F> bool Suggest(int Kind,int Pattern,const Look& L,const std::vec
             const double Along=std::clamp(P.Dot(Unit),0.,Long+30.);
             const double Off=(P-Unit*Along).Length();
             if (Off>165.) continue;
-            double Score=Off+.14*std::abs(Along-Long);
+            // Against the sky the nearest place wins, not the farthest.
+            double Score=Off+(L.Sky?.05*Along:.14*std::abs(Along-Long));
+            // Rooms come before balconies: over a floor, a storey or a roof
+            // is most likely wanted. Looking farther out still gets the rest.
+            if ((Slope(Kind) || (Kind==Floor && Z>=Soil+Storey/2)) && !Indoors(Q)) Score+=95.;
             if (!Joined && Z==Soil && !Near.empty()) Score+=12.;
             if (Score>=Best || Conflict(Q,Near)) continue;
             Best=Score;

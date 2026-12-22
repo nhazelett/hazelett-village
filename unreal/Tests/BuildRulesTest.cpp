@@ -108,6 +108,17 @@ int main()
         assert(Conflict(Lid,Z.All)==Headroom);
         const auto Landing=Z.Put(Floor,{-500,0,Head},{600,0,262});
         assert(Landing.X==12 && Landing.Z==Slab+Storey);
+        // From outside, the wall top offers the room before a balcony, and a
+        // wall against the sky is the near one.
+        Yard T;
+        for (double X:{0.,200.}) T.Put(Floor,{-500,0,Head},{X,0,0});
+        T.Put(Wall,{-500,0,Head},{-85,0,18});
+        T.Put(Wall,{900,0,Head},{285,0,18});
+        const auto Room=T.Put(Floor,{-700,0,Head},{-110,0,235});
+        assert(Room.X==0 && Room.Z==Slab+Storey);
+        const Look Over{{-700,0,Head},{560,0,560},0,true};
+        Piece Near;
+        assert(Suggest(Wall,0,Over,T.All,[](double,double){ return 0.; },Near) && Near.X==-2 && Near.Z==Slab+Storey);
         std::puts("PASS upper storeys, stairs and the opening above them");
     }
     {

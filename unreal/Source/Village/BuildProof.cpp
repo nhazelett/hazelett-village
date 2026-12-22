@@ -116,7 +116,7 @@ struct FBuildPilot
 {
     std::vector<Build::Piece> List;
     FVector Middle=FVector::ZeroVector;
-    double Radius=0,Rest=.45,Began=-1,Since=0,Stuck=0;
+    double Radius=0,Rest=.45,Began=-1,Since=0,Stuck=0,Lap=0,Was=0;
     int32 At=0,Aimed=0,Asked=0,Stage=0;
     bool Sent=false,Good=true;
 };
@@ -173,7 +173,7 @@ void ACamper::BuildPilot(float Dt)
     {
         const FVector Eye=PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():P;
         FRotator Want=(To-Eye).Rotation();
-        Want.Pitch=FMath::ClampAngle(Want.Pitch,-48.,32.);
+        Want.Pitch=FMath::ClampAngle(Want.Pitch,-48.,58.);
         PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Want,Dt,Rate));
         return FMath::Abs(FRotator::NormalizeAxis(PC->GetControlRotation().Yaw-Want.Yaw))+FMath::Abs(FRotator::NormalizeAxis(PC->GetControlRotation().Pitch-Want.Pitch))<2.5;
     };
@@ -258,10 +258,16 @@ void ACamper::BuildPilot(float Dt)
     const double Face=FMath::RadiansToDegrees(FMath::Atan2(Outside.Y,Outside.X));
     if (M.Stage==2)
     {
-        const double Turned=(Now-M.Since)*26.;
-        Ring(Face+30.+FMath::Min(Turned,330.),M.Radius+380.);
+        // Lead by a little from wherever the walk has got to, all the way
+        // round, then stop square to the door.
+        const double Here=FMath::RadiansToDegrees(FMath::Atan2(P.Y-M.Middle.Y,P.X-M.Middle.X));
+        if (Now-M.Since>.05) M.Lap+=FRotator::NormalizeAxis(Here-M.Was);
+        M.Was=Here;
+        const bool Round=M.Lap>330.;
+        const bool Square=Ring(Round?Face:Here+25.,M.Radius+300.) && Round;
         Look(M.Middle+FVector(0,0,60),3.f);
-        if (Turned>345.) Next(Door?3:6);
+        if (Square) Next(Door?3:6);
+        else if (Now-M.Since>70.) { UE_LOG(LogTemp,Error,TEXT("BUILD_STEP lost on the lap %.0f"),M.Lap); FPlatformMisc::RequestExitWithStatus(false,4); }
         return;
     }
     if (M.Stage<6 && Door)

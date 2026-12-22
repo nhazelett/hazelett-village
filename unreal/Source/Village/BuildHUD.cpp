@@ -196,7 +196,7 @@ void ACamper::BuildTick(float Dt)
         BuildPick(Copy->Kind,Copy->Pattern);
 
     const auto Near=Works::Nearby(State->Works,GetActorLocation(),Far+700.);
-    Build::Look View{Works::ToSpot(From),Works::ToSpot(At),Builder.Turn};
+    Build::Look View{Works::ToSpot(From),Works::ToSpot(At),Builder.Turn,!Seen};
     Builder.Plan=Build::Piece();
     Builder.Good=false;
     if (Build::Suggest(Builder.Kind,Builder.Pattern,View,Near,Works::Soil,Builder.Plan))
