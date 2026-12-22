@@ -510,7 +510,7 @@ void ACampHUD::DrawDeep(const ACampState& State,const ACamper& Local)
     DrawRect(Gold,Px,Py,3*Scale,Tall);
     auto* Font=GEngine->GetSmallFont();
     DrawText(FString::Printf(TEXT("THE DEEP WOOD    LEVEL %d"),Run.Level),Gold,Px+14*Scale,Py+8*Scale,Font,1.05f*Scale);
-    DrawText(FString::Printf(TEXT("Next: %s    %d m"),*Where,FMath::RoundToInt(FVector::Dist2D(Goal,P)*.01)),
+    DrawText(FString::Printf(TEXT("Next: %s    %d m"),*Where,FMath::RoundToInt32(FVector::Dist2D(Goal,P)*.01)),
         FLinearColor(1.f,.93f,.78f),Px+14*Scale,Py+29*Scale,Font,1.05f*Scale);
     for (int32 I=0;I<Fights;++I)
         DrawRect(I<Won?FLinearColor(.4f,.87f,.67f):FLinearColor(.2f,.22f,.2f),Px+(14+38*I)*Scale,Py+55*Scale,32*Scale,6*Scale);
