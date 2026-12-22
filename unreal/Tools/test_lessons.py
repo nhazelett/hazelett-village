@@ -141,7 +141,14 @@ def finish(g,mission,card=False):
         show(g,mission+' card')
         press(g,'click')
         assert sum(e['verb']=='job_card_seen' and e['target']==mission for e in g.events())==1
-    page(g,kind='none',blocked=0)
+    # A newcomer can walk in the moment this mission is over.
+    end=time.monotonic()+15
+    while True:
+        p=page(g)
+        if p.kind=='none' and not p.blocked:break
+        if p.kind=='scene' and p.mission!=mission and p.line==0 and p.total==len(scenes().get((p.mission,'scene'),())):break
+        assert time.monotonic()<end,(mission,p)
+        time.sleep(.06)
 
 
 def pick(g,index,count=3):
