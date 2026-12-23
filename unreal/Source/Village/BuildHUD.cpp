@@ -409,7 +409,7 @@ void ACampHUD::DrawBuildMenu(const ACampState& State,const ACamper& Camper)
     const bool Locked=!P.Known(Level,Learned);
     const int32 Wood=Kit.Wood(B.Kind,Shown),Stone=Kit.Stone(B.Kind,Shown);
     FString Line=FString::Printf(TEXT("%s        %d wood    %d stone"),*Kit.Title(B.Kind,Shown),Wood,Stone);
-    if (Locked && P.Found.Len()) Line=Kit.Title(B.Kind,Shown)+TEXT("        The Old Stump can teach you this one");
+    if (Locked && P.Found.Len()) Line=Kit.Title(B.Kind,Shown)+TEXT("        The Old Stump teaches this");
     else if (Locked) Line+=FString::Printf(TEXT("        Opens at Building level %d"),P.Level);
     Write(Line,200,590,Locked?Dim:Cream,1.2f);
     Write(FString::Printf(TEXT("Village stock   %d wood   %d stone"),State.Field.Wood,State.Field.Stone),690,592,Gold,1.f);

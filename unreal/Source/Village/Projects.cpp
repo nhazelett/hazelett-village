@@ -328,7 +328,7 @@ void FProjectScene::Show(ACampState& State)
         if (Seen)
         {
             Piece(State,TEXT("BK_village_long_table"),FTransform(Turn,P),TEXT("Cube"),TEXT("9b572c"));
-            for (double Y:{-170.,0.,170.}) Glow(State,Local(0,Y,186),Y?Flame:Wisp,4600.f,640.f);
+            for (double Y:{-170.,0.,170.}) Glow(State,Local(0,Y,186),Y?Flame:Wisp,7000.f,700.f);
         }
     }
 }
