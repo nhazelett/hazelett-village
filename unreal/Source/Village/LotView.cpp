@@ -110,11 +110,22 @@ void FLotScene::Refresh(ACampState& State)
                 // Open sides need no clearing, and nobody indoors loses the room they are in.
                 // Standing right against a wall is still outside.
                 const FVector Walls(Plot.Depth*.5,Plot.Width*.5,0);
-                const bool Open=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion") ||
-                    FBox(-Walls,Walls+FVector(0,0,450)).IsInside(To);
+                // The kitchen has a roof and shelves to hide behind, so it clears even for a cook inside.
+                const bool Stall=Lot.Id==TEXT("kitchen");
+                const bool Open=Lot.Id==TEXT("pavilion") ||
+                    (!Stall && FBox(-Walls,Walls+FVector(0,0,450)).IsInside(To));
                 // A talk is framed on purpose, so a house behind the speaker stays.
-                const FBox Core(FVector(12-Walls.X,12-Walls.Y,0),FVector(Walls.X-12,Walls.Y-12,450));
-                const bool Behind=!Pawn->InLesson && Pawn->TalkBlend<=0 && FMath::LineBoxIntersection(Core,From,To,To-From);
+                // Both shoulders count, or a corner could cover all but a sliver of the player.
+                const FVector Eaves=Stall?FVector(30,30,0):FVector::ZeroVector;
+                const FBox Core(-Walls-Eaves,Walls+Eaves+FVector(0,0,450));
+                const FVector Shoulder=FVector::CrossProduct(To-From,FVector::UpVector).GetSafeNormal()*20.;
+                bool Behind=false;
+                if (!Pawn->InLesson && Pawn->TalkBlend<=0)
+                    for (double Side:{-1.,0.,1.})
+                    {
+                        const auto Edge=To+Shoulder*Side;
+                        Behind|=FMath::LineBoxIntersection(Core,From,Edge,Edge-From);
+                    }
                 if (Aiming?Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From):!Open && (Bounds.IsInside(From) || Behind))
                     Obscuring.Add(FName(*Lot.Id));
             }

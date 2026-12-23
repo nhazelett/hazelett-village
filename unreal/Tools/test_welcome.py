@@ -76,8 +76,10 @@ def route(g, seat, start, end, reach):
     for lot in PLAN['lots']:
         if lot['id'] in ('kitchen','pavilion','old_shed'):
             continue
-        turn=math.radians(lot['facing'])
-        houses.append((*lot['at_cm'][:2],math.cos(turn),math.sin(turn),*(side/2+42 for side in lot['footprint_cm'])))
+        # The band house turns with its porch, so keep clear of it both ways round.
+        for porch in (0,PLAN['post']['porch_degrees']) if lot['id']=='band_house' else (0,):
+            turn=math.radians(lot['facing']+porch)
+            houses.append((*lot['at_cm'][:2],math.cos(turn),math.sin(turn),*(side/2+42 for side in lot['footprint_cm'])))
     def within(house,p):
         x,y,c,s,deep,wide=house
         a,b=p[0]-x,p[1]-y
