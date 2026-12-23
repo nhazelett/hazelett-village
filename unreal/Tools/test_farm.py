@@ -375,6 +375,9 @@ def next_morning(g):
 def front_row(g):
     # The same row stands again next morning. Now E cuts it, once, and F
     # has nothing to do there.
+    # Mags holds everyone still while the cart rolls in, so hear them out first.
+    until(g,phase='day',day=6,timeout=25)
+    talk(g,'muddy_wheels')
     aim(g,1,STRAW,185)
     wheat=lambda:sum(v['count'] for v in produce(g.checkpoint()['story'],1) if v['item']=='Wheat')
     had,ready=wheat(),farm(g)
