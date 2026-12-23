@@ -236,7 +236,7 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
     const TCHAR* Lights[]={TEXT("rope_a"),TEXT("rope_b")};
     // The finished pavilion is a stone stage with a high ceiling.
     const bool Tall=CampScenery::Model(TEXT("NamingPavilion"))!=nullptr;
-    const double Door=Tall?278.:Plot.Depth*.5+22,Lift=Tall?181.:0.;
+    const double Door=Tall?278.:Plot.Depth*.5+22,Lift=Tall?201.:0.;
     // Two standing lanterns light the front steps.
     for (int32 I=0;I<2;++I)
     {

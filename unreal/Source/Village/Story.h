@@ -7,6 +7,7 @@
 #include "Hunt.h"
 #include "Kitchen.h"
 #include "LaterDays.h"
+#include "Projects.h"
 #include "SceneStage.h"
 #include "Story.generated.h"
 
@@ -197,6 +198,9 @@ struct FFamilyStory
     UPROPERTY() FHunt Hunt;
     UPROPERTY() FFamilyFarm Farm;
     UPROPERTY() FVillageKitchen Kitchen;
+    UPROPERTY() FVillageProjects Projects;
+    // The board takes goods once the story is told and the wood is open.
+    bool Projecting() const { return Finished && HasHunt() && HasFarm() && FProjectRules::Get().Valid; }
     // In-flight materials returned once when upgrading a pre-choice save.
     int32 ReturnWood=0, ReturnStone=0;
     bool HasLesson(const FStoryTask& Task,int32 Seat=0) const;
@@ -225,10 +229,11 @@ struct FFamilyStory
             Glade && HasLesson(*Glade));
     }
     bool HasForge() const;
-    // The Deep Wood's goods go into a player's own sword, in Reforge.cpp.
-    bool Reforges(int32 Seat) const;
-    bool CanReforge(int32 Seat) const;
-    TArray<FString> ReforgeList(int32 Seat) const;
+    // The Deep Wood's goods go into a player's own gear, in Reforge.cpp.
+    // Gear is the anvil's number for the sword or the trail vest.
+    bool Reforges(int32 Seat,int32 Gear=FSmithBag::Sword) const;
+    bool CanReforge(int32 Seat,int32 Gear=FSmithBag::Sword) const;
+    TArray<FString> ReforgeList(int32 Seat,int32 Gear=FSmithBag::Sword) const;
     FVector Soot() const;
     bool CanPetSoot(const FVector& P) const;
     FString ToolGate(const FString& Id,int32 Seat) const;
@@ -259,6 +264,7 @@ struct FStoryScene
     FGardenScene Garden;
     FKitchenScene Kitchen;
     FLaterScene Later;
+    FProjectScene Projects;
     FSceneStage Stage;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;

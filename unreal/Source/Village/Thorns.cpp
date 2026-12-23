@@ -106,7 +106,9 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
         Host.Save(TEXT("defence"));
         break;
     case BladeRules::Hit:
-        Blade.Life=uint8(FMath::Max(0,int(Blade.Life)-Enemy.Damage()));
+    {
+        const int32 Blow=Enemy.Blow(State.Story.Hunt.For(Player->Slot).Vest);
+        Blade.Life=uint8(FMath::Max(0,int(Blade.Life)-Blow));
         Blade.Hurt=Now;
         if (Blade.Helping)
         {
@@ -118,11 +120,12 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
             Player->GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestStep"));
             Blade.Action=Ready;
         }
-        Host.BattleEvent(TEXT("player_hit"),Player,Target,P,Enemy.Damage(),Id,Id);
-        State.Clash(P,Bruise,Player->Slot,Enemy.Damage());
+        Host.BattleEvent(TEXT("player_hit"),Player,Target,P,Blow,Id,Id);
+        State.Clash(P,Bruise,Player->Slot,Blow);
         if (Blade.Down()) Player->Fell(Host,Now);
         Host.Save(TEXT("combat"));
         break;
+    }
     default: break;
     }
     Player->ForceNetUpdate();

@@ -558,7 +558,9 @@ void ACampHUD::DrawHUD()
             if (Stage->Story.HasKitchen() && !Local->bFence) DrawKitchen(*Stage,*Local);
             if (Stage->Story.HasHunt() && !Local->bFence) DrawHunt(*Stage,*Local);
             if (Stage->Story.HasFarm() && !Local->bInWood && !Local->bFence) DrawFarm(*Stage,*Local);
+            DrawProjects(*Stage,*Local);
         }
+        if (!Local->FitView) DrawPickups(*Local);
         if (!Local->FitView)
             DrawMessages(*Local,QuestFoot+10.f,Canvas->SizeY-(Local->bInWood?155.f:96.f));
     }
@@ -643,6 +645,7 @@ void ACampState::Tick(float Dt)
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);
     if (Story.Day>=9) LaterDays::Floor(*this);
+    if (Story.Projects.Rows.Num()) StoryScene.Projects.Show(*this);
     if (Story.Day>=7 && Story.Campaign() && !Opening.Active()) StoryScene.Later.Show(*this,Dt);
     if (Story.HasKitchen() && !Opening.Active()) StoryScene.Kitchen.Warmth(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)

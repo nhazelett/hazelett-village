@@ -163,6 +163,8 @@ private:
     void DrawCrossing(const class ACamper& Local);
     void DrawRise(const ACampState& State,const class ACamper& Local,const FThorn& Foe);
     void DrawDeep(const ACampState& State,const class ACamper& Local);
+    void DrawPickups(const class ACamper& Local);
+    void DrawProjects(const ACampState& State,const class ACamper& Local);
     void DrawCombat(const ACampState& State,const class ACamper& Local);
     void DrawGather(const ACampState& State,const class ACamper& Local);
     void DrawWardrobe(const class ACamper& Local);
@@ -358,7 +360,19 @@ public:
     bool InDeep() const { return bInWood && FThorn::InDeep(GetActorLocation()); }
     bool DeepGround(FVector Point) const;
     static FVector DeepLanding(uint8 To,int32 Seed,int32 N);
-    UFUNCTION(Server,Reliable) void ServerDeep(uint8 Use);
+    UFUNCTION(Server,Reliable) void ServerDeep(uint8 Use,int32 Level);
+    // The level this player has set the marker to. Zero follows the hardest
+    // one that is open. The host decides what is open.
+    int32 DeepPick=0;
+    int32 DeepLevel() const;
+    bool DeepChoose(int32 Way);
+    bool AtProjects() const;
+    UFUNCTION(Server,Reliable) void ServerProject(int32 Index);
+    // Goods picked up a moment ago, for the list on the right of the screen.
+    struct FPickup { FString Name; int32 Count=0,Total=0; double At=0; uint8 Kind=0; };
+    TArray<FPickup> Pickups;
+    UFUNCTION(Client,Reliable) void ClientPickup(const TArray<FString>& Names,const TArray<int32>& Counts,
+        const TArray<int32>& Totals,uint8 Kind);
     void BeginCrossing(uint8 To);
     bool InOpening() const;
     bool Crossing() const { return bCrossing || TrailTime>=0.; }
@@ -560,6 +574,7 @@ public:
     void CastSpell(ACamper& Player,float Yaw);
     void CookInput(ACamper& Player,uint8 Action,int32 Option,const FString& Food);
     void FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option);
+    void ProjectGive(ACamper& Player,int32 Index);
     void HuntInput(ACamper& Player,uint8 Action,FRotator Aim,const FString& Name);
     void StoryInput(ACamper& Player,const FString& Step,int32 Choice,bool Press);
     void SceneInput(ACamper& Player,const FString& Step,int32 Cursor,bool Skip);
@@ -568,7 +583,7 @@ public:
     void RecordAction(ACamper* Pawn,const FString& Verb);
     void BattleEvent(const FString& Verb,ACamper* Player,const FString& Target,
         FVector At,int32 Amount=0,const FString& Detail=TEXT(""),const FString& Source=TEXT(""),bool Spin=false);
-    void DeepAct(ACamper& Player,uint8 Use,int32 Which);
+    void DeepAct(ACamper& Player,uint8 Use,int32 Which,int32 Level);
     void DeepFell(ACamper& Player,int32 Index);
     void DeepTick(ACampState& State);
     void OpeningAction(ACamper* Pawn,int32 Run,bool Replay);
@@ -594,7 +609,9 @@ private:
     TMap<int32,double> SpellNext;
     bool bDeepBusy=false;
     void DeepClose(ACampState& State,const TCHAR* Reason);
-    void DeepGain(ACamper& Player,const FString& From,const TArray<TPair<FString,int32>>& Goods);
+    void ProjectMorning(const ACampState& State);
+    int32 LastDawn=-1;
+    void DeepGain(ACamper& Player,ACampState& State,int32 Index);
     void CookEvent(const TCHAR* Verb,int32 Seat,const FString& Food,const FVector& Where,
         const FString& Detail={},int32 Amount=0);
     void FarmTick(ACampState& State);
@@ -622,7 +639,7 @@ private:
     void SmithInput(ACamper& Player,int32 Choice);
     void SmithTick(ACamper& Player);
     // In Reforge.cpp.
-    void ReforgeStart(ACamper& Player,bool Choose);
+    void ReforgeStart(ACamper& Player,int32 Choose);
     void ReforgeTick(ACamper& Player);
     bool HunterGift(ACamper& Player,const FStoryTask& Step);
     void HuntTick(ACampState& State,float Dt);

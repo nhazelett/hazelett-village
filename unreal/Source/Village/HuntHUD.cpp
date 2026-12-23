@@ -156,7 +156,8 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
     DrawRect(Gold,X,Top,902*S,3*S);
     const bool Book=Camper.TradePage==-1;
     const int32 Start=FMath::Max(0,-2-Camper.TradePage)*10;
-    const bool More=Start+10<FMath::Max(A.Bag.Goods.Num(),H.Stock.Goods.Num());
+    const auto Carried=A.Carried();
+    const bool More=Start+10<FMath::Max(Carried.Num(),H.Stock.Goods.Num());
     Text(Book?TEXT("FIELD JOURNAL    /    BESTIARY"):TEXT("FIELD JOURNAL    /    THE HUNT"),28,21,680,Cream,1.62f);
     Text(FString::Printf(TEXT("Hunting   %lld"),Camper.Skills.Level(TEXT("hunting"))),720,23,152,Gold,1.32f);
     if (Book)
@@ -184,16 +185,17 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
     }
     else
     {
-        Text(A.Owner+TEXT("    /    ")+(A.Sword.IsEmpty()?TEXT("Iron sword"):A.Sword)+(A.Edge?FString::Printf(TEXT("    Level %d"),A.Edge+1):FString()),28,73,429,Mint,1.28f);
+        Text(A.Owner+TEXT("    /    ")+(A.Sword.IsEmpty()?TEXT("Iron sword"):A.Sword)+(A.Edge?FString::Printf(TEXT("    Level %d"),A.Edge+1):FString())+
+            (A.Vest?FString::Printf(TEXT("    /    Vest level %d"),A.Vest+1):FString()),28,73,429,Mint,1.28f);
         Text(TEXT("Change the name any time at Tobin's anvil"),475,73,381,Cream);
         Text(R.Trial.Name+FString::Printf(TEXT("     /     Best %d"),A.Mark.Score),
             28,113,401,Gold,1.25f);
         Text(TEXT("C   Beside Wren on the trail"),28,143,409,Cream);
         for (int I=0;I<2;++I)
         {
-            const auto& List=I?A.Bag.Goods:H.Stock.Goods;
+            const auto& List=I?Carried:H.Stock.Goods;
             const float Left=28+I*432;
-            Text(I?TEXT("IN YOUR BAG"):TEXT("AT THE STOCKPILE"),Left,195,398,Gold);
+            Text(I?TEXT("IN YOUR POUCH AND BAG"):TEXT("AT THE STOCKPILE"),Left,195,398,Gold);
             if (Start>=List.Num()) Text(Start?TEXT("-"):TEXT("Nothing yet"),Left,229,398,Mint);
             for (int J=0;J<FMath::Min(10,List.Num()-Start);++J)
             {

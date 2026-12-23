@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 import build_kit_patterns as art
+import build_kit_projects as props
 from build_kit_patterns import DARK, OAK, PINE, ink, pick, rect, shade
 from build_kit_shapes import GLOW, METAL, PLASTER, STONE, STRAW, TILE, WOOD, Mesh, Region, Tile
 
@@ -226,6 +227,7 @@ def cover(mesh, pattern, region, flip=False, lining=True):
     frame = pitch(flip)
     look = art.style(pattern, 'wood')
     thick = pattern in ('thatch', 'moss')
+    leafy = pattern == 'leaves'
     sheet = art.tiles(pattern, W, SLOPE)
     lo, hi = min(p[1] for p in region.outline), max(p[1] for p in region.outline)
     left, right = min(p[0] for p in region.outline), max(p[0] for p in region.outline)
@@ -241,7 +243,7 @@ def cover(mesh, pattern, region, flip=False, lining=True):
                 mesh.tile(Tile(poly, tile.tone, tile.kind, tile.grain, tile.high+(2 if thick else 0), tile.gap, tile.bevel, tile.dome, tile.tilt, tile.key),
                           region, frame, DECK, i)
     base = {'moss': '4a3b26', 'thatch': '8a6a38', 'slate': '39424f', 'clay': '6e3a26'}.get(pattern)
-    mesh.flat(region, frame, DECK, ink(base) if base else shade(look['back'], .9), STRAW if thick else WOOD)
+    mesh.flat(region, frame, DECK, ink(base) if base else shade(look['back'], .9), STRAW if thick or leafy else WOOD)
     if lining:
         O, U, V, N = frame
         for poly, _ in region.cut(region.outline):
@@ -333,8 +335,9 @@ def fascia(mesh, pattern, a, b, v, flip=False):
 def caps(mesh, pattern, a, b, up, n):
     """Ridge tiles in the roof's own material, folded over the crest."""
     colors = dict(shake=art.CEDAR, scallop=PINE, slate=art.BLUE, clay=[ink('b9623f'), ink('a95636')], thatch=[ink('b88f4b'), ink('a98142')],
-                  moss=[ink('6b4a2f'), ink('5d3f28')], scaletile=[ink('2f5f62'), ink('356b66')], checkroof=[ink('4a5668'), ink('566377')])[pattern]
-    kind = STRAW if pattern == 'thatch' else TILE if pattern in ('clay', 'scaletile', 'checkroof') else STONE if pattern == 'slate' else WOOD
+                  moss=[ink('6b4a2f'), ink('5d3f28')], scaletile=[ink('2f5f62'), ink('356b66')], checkroof=[ink('4a5668'), ink('566377')],
+                  leaves=[ink('7a5a34'), ink('6b4a2f')], toadstool=[ink('efe0c2'), ink('e0cfae')])[pattern]
+    kind = STRAW if pattern == 'thatch' else TILE if pattern in ('clay', 'scaletile', 'checkroof', 'toadstool') else STONE if pattern == 'slate' else WOOD
     way = (b-a)/n
     up = up/math.sqrt(up @ up)
     side = np.cross(way, up)
@@ -497,7 +500,7 @@ def leaf(pattern, family, wide, high, hinge):
 
 
 def gate(pattern, family):
-    if pattern in ('willow', 'lattice', 'sunrise'):
+    if pattern in ('willow', 'lattice', 'sunrise', 'briar'):
         return leaf(pattern, family, 180, 112, True)
     mesh = Mesh()
     n = 9
@@ -551,7 +554,7 @@ def fence(pattern, family):
             mesh.box((s*12, 0, 134), (6, W, 12), DARK[0], bevel=1.2)
         for i in range(8):
             mesh.box((15.6, -87.5+25*i, 134), (3, 4, 4), IRON, METAL, bevel=1)
-    elif pattern in ('willow', 'lattice'):
+    elif pattern in ('willow', 'lattice', 'briar'):
         region = Region(rect(0, 0, W, 104))
         sheet = art.tiles(pattern, W, H)
         for face, cut in ((front(), region), (back(), region)):
@@ -606,6 +609,8 @@ def lantern(pattern):
                 mesh.box((sx*14, sy*14, 140), (7.5, 7.5, 28), art.WARM[1], STONE, along=2, bevel=1.4)
         for w, z, h in ((56, 158, 9), (40, 167, 10), (22, 176, 9), (9, 184, 10)):
             mesh.box((0, 0, z), (w, w, h), art.BLUE[z % 4], STONE, bevel=2.6)
+    elif pattern == 'wisplight':
+        return props.wisp_lamp(1.)
     else:
         mesh.box((0, 0, 8), (30, 30, 16), art.WARM[0], STONE, bevel=2.6)
         mesh.round((0, 0, 14), (0, 0, 168), 5.4, IRON, 10, METAL, taper=.72)
@@ -653,6 +658,8 @@ def make(name, pattern, family):
         return post(pattern)
     if shape == 'footing':
         return footing()
+    if shape == 'village':
+        return props.VILLAGE[pattern]()
     return roof(shape, pattern)
 
 
@@ -663,6 +670,7 @@ def jobs():
     book = json.loads((ROOT/'World/building.json').read_text(encoding='utf-8'))
     rows = [('footing-stone', '', '')]
     rows += [('post-'+k, k, '') for k in ('log', 'timber', 'painted', 'chalet', 'stone', 'brick')]
+    rows += [('village-'+k, k, '') for k in props.VILLAGE]
     for p in book['patterns']:
         shapes = list(p['shapes'])
         # The game closes gable ends and roof edges by itself.

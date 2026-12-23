@@ -152,6 +152,7 @@ void ACampMode::FarmTick(ACampState& State)
         }
     }
     if (Ready) StorySync(TEXT("garden_bed"));
+    ProjectMorning(State);
     // Only completed campaigns run in free time. Each story sleep has
     // already counted its morning, even if the next page ships later.
     if (Story.Finished && F.FreeStart)

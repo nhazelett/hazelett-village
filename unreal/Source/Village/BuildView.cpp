@@ -70,6 +70,7 @@ void FWorksView::Refresh()
 
     TMap<FString,TArray<FTransform>> Next;
     TMap<int32,FVector> Lamps,Earth;
+    TSet<int32> Wisps;
     const bool Seen=CampScenery::Visible(State);
     auto Show=[&](const FString& Name,const FTransform& Pose)
     {
@@ -91,7 +92,8 @@ void FWorksView::Refresh()
         if (P.Kind==Build::Lantern)
         {
             const auto& Name=FBuildKit::Get().Patterns[P.Pattern].Id;
-            const FVector Flame=Name==TEXT("post")?FVector(0,34,160):Name==TEXT("beacon")?FVector(0,0,140):FVector(0,0,188);
+            const FVector Flame=Name==TEXT("post") || Name==TEXT("wisplight")?FVector(0,34,160):Name==TEXT("beacon")?FVector(0,0,140):FVector(0,0,188);
+            if (Name==TEXT("wisplight")) Wisps.Add(P.Id);
             Lamps.Add(P.Id,At+FRotator(0,90.*P.Turn,0).RotateVector(Flame));
         }
         if (!Build::OnGround(P.Kind) || P.Kind==Build::Lantern) continue;
@@ -170,7 +172,7 @@ void FWorksView::Refresh()
         auto* Light=NewObject<UPointLightComponent>(&State);
         Light->SetMobility(EComponentMobility::Movable);
         Light->SetWorldLocation(Row.Value);
-        Light->SetLightColor(FLinearColor(1,.483f,.135f));
+        Light->SetLightColor(Wisps.Contains(Row.Key)?FLinearColor(.30f,1.f,.72f):FLinearColor(1,.483f,.135f));
         Light->SetIntensity(2600.f);
         Light->SetAttenuationRadius(720.f);
         Light->SetCastShadows(false);

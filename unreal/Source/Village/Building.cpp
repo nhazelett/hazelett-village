@@ -82,6 +82,7 @@ bool FBuildKit::Load()
             P.Shapes|=1u<<Index;
         }
         (*Row)->TryGetStringField(TEXT("post"),P.Post);
+        (*Row)->TryGetStringField(TEXT("found"),P.Found);
         if (P.Family==INDEX_NONE || (P.Post.IsEmpty() && (P.Shapes & (1u<<Build::Wall)))) return false;
         Patterns.Add(P);
     }
@@ -297,6 +298,8 @@ FString Refuse(const ACampState& State,const ACamper& Player,const Build::Piece&
     const auto& Kit=FBuildKit::Get();
     if (!State.Field.bOpen || !Kit.Has(P.Kind,P.Pattern)) return TEXT("You can't build that yet.");
     const auto& Pattern=Kit.Patterns[P.Pattern];
+    if (!Pattern.Known(Player.Skills.Level(TEXT("building")),State.Story.Hunt.For(Player.Slot).Patterns) && Pattern.Found.Len())
+        return Pattern.Name+TEXT(" has to be found in the Deep Wood first.");
     if (Player.Skills.Level(TEXT("building"))<Pattern.Level)
         return FString::Printf(TEXT("%s needs Building level %d."),*Pattern.Name,Pattern.Level);
     if (int32(State.Works.size())>=Kit.Limit) return TEXT("The village has all the pieces it can hold.");

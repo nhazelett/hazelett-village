@@ -113,10 +113,13 @@ void ACamper::BuildCycle(int32 Way)
     const auto& Kit=FBuildKit::Get();
     const int32 N=Kit.Patterns.Num();
     const int64 Level=Skills.Level(TEXT("building"));
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State) return;
+    const auto& Learned=State->Story.Hunt.For(Slot).Patterns;
     for (int32 I=1;I<=N;++I)
     {
         const int32 P=(Builder.Pattern+Way*I+N*I)%N;
-        if (!Kit.Has(Builder.Kind,P) || Kit.Patterns[P].Level>Level) continue;
+        if (!Kit.Has(Builder.Kind,P) || !Kit.Patterns[P].Known(Level,Learned)) continue;
         BuildPick(Builder.Kind,P);
         return;
     }
@@ -140,7 +143,9 @@ void ACamper::BuildClick()
         if (Hot.Area.IsInside(FVector2f(X,Y)))
         {
             BuildPick(Hot.Kind,Hot.Pattern);
-            if (Hot.Pattern!=INDEX_NONE && FBuildKit::Get().Patterns[Hot.Pattern].Level<=Skills.Level(TEXT("building")))
+            const auto* State=GetWorld()->GetGameState<ACampState>();
+            if (State && Hot.Pattern!=INDEX_NONE && FBuildKit::Get().Patterns[Hot.Pattern].Known(
+                Skills.Level(TEXT("building")),State->Story.Hunt.For(Slot).Patterns))
                 BuildMenu(false);
             return;
         }
@@ -366,6 +371,7 @@ void ACampHUD::DrawBuildMenu(const ACampState& State,const ACamper& Camper)
     TArray<FBuildHot> Spots;
     Works::Layout(Screen,B.Kind,Spots);
     const int64 Level=Camper.Skills.Level(TEXT("building"));
+    const auto& Learned=State.Story.Hunt.For(Camper.Slot).Patterns;
     int32 Shown=B.Pattern,Family=INDEX_NONE;
     for (const auto& Hot:Spots)
     {
@@ -386,24 +392,25 @@ void ACampHUD::DrawBuildMenu(const ACampState& State,const ACamper& Camper)
             Family=P.Family;
             DrawText(Kit.Families[Family].Name,Gold,A.X,A.Y-16*Z,Font,1.f*Z);
         }
-        const bool Locked=P.Level>Level;
+        const bool Locked=!P.Known(Level,Learned);
         if (Over) Shown=Hot.Pattern;
         if (Over || Hot.Pattern==B.Pattern) DrawRect(Hot.Pattern==B.Pattern?Gold:Cream,A.X-2*Z,A.Y-2*Z,Size.X+4*Z,Size.Y+4*Z);
         DrawRect(Hide,A.X,A.Y,Size.X,Size.Y);
         BuildPicture(Hot.Pattern,A.X+4*Z,A.Y,60*Z,Locked?.22f:1.f);
         if (Locked)
         {
-            const FString Mark=FString::Printf(TEXT("Lv %d"),P.Level);
+            const FString Mark=P.Found.Len()?FString(TEXT("Find it")):FString::Printf(TEXT("Lv %d"),P.Level);
             float W=0,H=0;
             GetTextSize(Mark,W,H,Font,1.f*Z);
             DrawText(Mark,Cream,A.X+(Size.X-W)*.5f,A.Y+(Size.Y-H)*.5f,Font,1.f*Z);
         }
     }
     const auto& P=Kit.Patterns[Shown];
-    const bool Locked=P.Level>Level;
+    const bool Locked=!P.Known(Level,Learned);
     const int32 Wood=Kit.Wood(B.Kind,Shown),Stone=Kit.Stone(B.Kind,Shown);
     FString Line=FString::Printf(TEXT("%s        %d wood    %d stone"),*Kit.Title(B.Kind,Shown),Wood,Stone);
-    if (Locked) Line+=FString::Printf(TEXT("        Opens at Building level %d"),P.Level);
+    if (Locked && P.Found.Len()) Line=Kit.Title(B.Kind,Shown)+TEXT("        The Old Stump teaches this");
+    else if (Locked) Line+=FString::Printf(TEXT("        Opens at Building level %d"),P.Level);
     Write(Line,200,590,Locked?Dim:Cream,1.2f);
     Write(FString::Printf(TEXT("Village stock   %d wood   %d stone"),State.Field.Wood,State.Field.Stone),690,592,Gold,1.f);
 }

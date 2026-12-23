@@ -116,18 +116,19 @@
         "view": 90,
         "at": {
           "Mayor Hale": [-6240, -385, 0],
-          "Mags": [-6410, -800, 114],
-          "Hazel": [-6060, -790, 114],
-          "Wren": [-6330, -940, 114],
-          "Bramble": [-6130, -950, 114],
-          "Tobin": [-6500, -910, 114],
-          "Clem": [-5985, -930, 114]
+          "Mags": [-6411, -840, 114],
+          "Hazel": [-6091, -800, 114],
+          "Wren": [-6337, -940, 114],
+          "Bramble": [-6143, -940, 114],
+          "Tobin": [-6510, -790, 114],
+          "Clem": [-5954, -800, 114],
+          "Ezgi": [-6014, -830, 114]
         },
         "lines": [
           {
             "seconds": 5.6,
             "cam": {
-              "eye": [[-6640, 140, 95], [-6430, 190, 190], [-6240, 170, 260]],
+              "eye": [[-6400, 140, 95], [-6340, 190, 190], [-6240, 170, 260]],
               "look": [[-6240, -900, 250]],
               "fov": 62
             },
@@ -139,15 +140,16 @@
               "Wren": "LookUp",
               "Bramble": "LookUp",
               "Clem": "Wave",
-              "Tobin": "LookUp"
+              "Tobin": "LookUp",
+              "Ezgi": "LookUp"
             }
           },
           {
             "speaker": "Mayor Hale",
             "line": "Look at us! The whole village on one stage, and there's room for more!",
             "seconds": 5,
-            "cam": {"eye": [[-6240, -200, 165], [-6240, -250, 172]], "look": [[-6240, -820, 215]], "fov": 62},
-            "act": {"Mayor Hale": "Excited", "Hazel": "Laugh", "Mags": "Laugh", "Clem": "Laugh"},
+            "cam": {"eye": [[-6240, -200, 215], [-6240, -250, 215]], "look": [[-6240, -820, 235]], "fov": 62},
+            "act": {"Mayor Hale": "Excited", "Hazel": "Laugh", "Mags": "Laugh", "Clem": "Laugh", "Ezgi": "Excited"},
             "face": {"Mayor Hale": [-6240, -200]}
           }
         ]
@@ -321,7 +323,7 @@
           "confirm": "This is for good. You can still do every job, but this is what they'll call you."
         }
       ],
-      "stand": [-6240, -1010, 114]
+      "stand": [-6240, -850, 114]
     }
   ]
 }

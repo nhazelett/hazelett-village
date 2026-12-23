@@ -55,7 +55,7 @@ def exercise(paths):
         refused(g,host,'host-alias')
         refused(g,guest,'slot-spoof','?Slot=3')
         assert locked==g.homes['Novice'].read_bytes()
-        cases=['unknown-item','over-cap','unknown-tool','bad-xp','bad-unlock','missing-receipt','future-story']
+        cases=['unknown-item','unknown-pouch','unknown-pattern','bad-vest','over-cap','unknown-tool','bad-xp','bad-unlock','missing-receipt','future-story']
         if json.loads(seed)['story']['format']==2:
             cases+=['missing-mailbox','bad-claim']
         for reason in cases:
@@ -63,12 +63,15 @@ def exercise(paths):
             personal=doc['players'][slot(1)]
             hunter=doc['story']['hunt']['players'][0]
             if reason=='unknown-item':hunter['bag']['goods'][0]['item']='Imaginary ore'
+            if reason=='unknown-pouch':hunter['pouch']={'goods':[dict(item='imaginary_ore',count=1,fine=False,maker='',origin='',mark=0)]}
+            if reason=='unknown-pattern':hunter['patterns']=['imaginary_wall']
+            if reason=='bad-vest':hunter['vest']=900
             if reason=='over-cap':personal['vitals']['stamina']=9999
             if reason=='unknown-tool':doc['story']['smiths'][0]['heads'][0]['id']='nonexistent'
             if reason=='bad-xp':personal['skills']['building']['xp']=999999
             if reason=='bad-unlock':personal['pending_unlocks']=['made_up']
             if reason=='missing-receipt':doc['story']['progress'][-1]['ending'][0]=0
-            if reason=='future-story':doc['story']['format']=5
+            if reason=='future-story':doc['story']['format']=99
             if reason=='missing-mailbox':doc['story']['homes']=[]
             if reason=='bad-claim':
                 claim=next(s for s in doc['story']['progress'] if s['step']=='claim_home')
