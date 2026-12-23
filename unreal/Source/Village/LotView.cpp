@@ -83,16 +83,17 @@ void FLotScene::Refresh(ACampState& State)
                 Build(State,Lot,Sign,Staff==Lot.Id);
         }
     }
-    // The shoulder camera can fall inside the cottage while aiming out
-    // into the meadow. Only clear the archer's own sightline to their pawn.
+    // The camera behind a player can fall inside a house. Clear away any wall
+    // it lands in, and for an archer whatever stands between them and the lens.
     if (Story.HasHunt())
     {
         const auto* PC=State.GetWorld()->GetFirstPlayerController();
         const auto* Pawn=PC && PC->IsLocalController()?Cast<ACamper>(PC->GetPawn()):nullptr;
         TSet<FName> Obscuring;
-        if (Pawn && PC->PlayerCameraManager && PC->GetViewTarget()==Pawn && Pawn->HasBowOut())
+        if (Pawn && PC->PlayerCameraManager && PC->GetViewTarget()==Pawn)
         {
             const auto Eye=PC->PlayerCameraManager->GetCameraLocation();
+            const bool Aiming=Pawn->HasBowOut();
             const auto Chest=Pawn->GetActorLocation()+FVector(0,0,48);
             for (const auto& Lot:Sites.Lots)
             {
@@ -101,9 +102,13 @@ void FLotScene::Refresh(ACampState& State)
                 const FRotator Turn(0,Facing,0);
                 const auto From=Turn.UnrotateVector(Eye-Plot.Centre);
                 const auto To=Turn.UnrotateVector(Chest-Plot.Centre);
-                const FVector Margin(Plot.Depth*.5+19,Plot.Width*.5+19,0);
+                // Porches and eaves reach a little past the walls.
+                const double Reach=Aiming?19.:48.;
+                const FVector Margin(Plot.Depth*.5+Reach,Plot.Width*.5+Reach,0);
                 const FBox Bounds(-Margin,Margin+FVector(0,0,450));
-                if (Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From))
+                // Open sides need no clearing, and nobody indoors loses the room they are in.
+                const bool Open=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion") || Bounds.IsInside(To);
+                if (Aiming?Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From):!Open && Bounds.IsInside(From))
                     Obscuring.Add(FName(*Lot.Id));
             }
         }

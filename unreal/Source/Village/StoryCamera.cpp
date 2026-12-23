@@ -498,6 +498,10 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
             if (LaterDays::Visitor(Who)) Angle=115.f;
             Forward=FRotator(0,Angle,0).Vector();
         }
+        // Until her cart is out of the mud its roof is right beside Mags.
+        // Whichever way she is met, look at her from the clear side.
+        if (Who==TEXT("Mags") && !State.Story.Done(TEXT("push_cart")))
+            Forward=FRotator(0,FMath::Clamp(FRotator::NormalizeAxis(Forward.Rotation().Yaw),-55.,55.),0).Vector();
         const FVector Right(-Forward.Y,Forward.X,0);
         double Scale=1.;
         FVector Head=At+FVector(0,0,157);
