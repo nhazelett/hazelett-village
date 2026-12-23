@@ -3,7 +3,8 @@
 Use the Unreal Python commandlet with Interchange.FeatureFlags.Import.FBX=False.
 Set VILLAGE_MODELS to a comma-separated subset for an incremental import.
 Existing packages are checked in place. To replace an earlier working copy,
-supply both an explicit subset and VILLAGE_REIMPORT=1.
+supply both an explicit subset and VILLAGE_REIMPORT=1. The optional speech
+update for the existing VillageMags is opt-in even on a first pass.
 """
 import os
 from pathlib import Path
@@ -14,12 +15,13 @@ SOURCE = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir())) / 
 ROOT = "/Game/Firelight"
 CAST = ROOT + "/Villagers"
 BODIES = {"VillageEzgi": "VillageHazel", "VillageBalloonist": "VillageTobin",
-          "VillageAmbrose": "VillageTobin"}
+          "VillageAmbrose": "VillageTobin", "VillageMags": "VillageHazel"}
 # Full XYZ spans in local centimetres. Wheeled props face +Y with axles along X.
 PROPS = {"EzgiWagon": ((170, 245), (290, 400), (210, 270)),
          "EzgiWagonWheel": ((8, 25), (76, 80), (76, 80)),
          "BalloonBasket": ((120, 138), (120, 138), (98, 104)),
-         "BalloonEnvelope": ((422, 460), (422, 460), (654, 694))}
+         "BalloonEnvelope": ((422, 460), (422, 460), (654, 694)),
+         "TobinPack": ((40, 46), (25, 31), (49, 53))}
 TORTOISE = "VillageTortoise"
 PAINT = f"T_{TORTOISE}"
 LIB = ue.EditorAssetLibrary
@@ -102,7 +104,7 @@ def check_prop(name, obj):
         raise ValueError("Wheel must pivot at its hub")
     # The rope feet and basket floor each sit on their local ground plane.
     # Sway about the centre of the basket rim without tipping the pilot.
-    if name in ("BalloonBasket", "BalloonEnvelope"):
+    if name in ("BalloonBasket", "BalloonEnvelope", "TobinPack"):
         centre = (box.max + box.min) * 0.5
         if abs(box.min.z) > 1.0 or max(abs(centre.x), abs(centre.y)) > 2.0:
             raise ValueError(f"Unexpected {name} pivot {box}")
@@ -146,7 +148,11 @@ def folder_for(name):
 def main():
     subset = os.getenv("VILLAGE_MODELS", "")
     known = set(BODIES) | set(PROPS) | {TORTOISE}
-    selected = {s.strip() for s in subset.split(",")} if subset else known
+    selected = {s.strip() for s in subset.split(",")} if subset else known - {"VillageMags"}
+    # The smith's separate hand prop is optional in existing body-only workspaces.
+    if not subset and not (SOURCE / "TobinPack.fbx").is_file() and not LIB.does_asset_exist(
+            f"{ROOT}/Land/TobinPack"):
+        selected.discard("TobinPack")
     replace = os.getenv("VILLAGE_REIMPORT") == "1"
     if not selected <= known or (replace and not subset):
         raise ValueError("Supply an explicit list of known models before replacing a working copy")

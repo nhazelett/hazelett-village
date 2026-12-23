@@ -10,6 +10,7 @@ class UPoseableMeshComponent;
 struct FCampTake
 {
     bool Read(const FString& Name);
+    bool ReplaceWalk(const FString& Name);
     double Length() const { return Rate ? double(Frames-1)/Rate : 0.; }
     void Apply(UPoseableMeshComponent& Model, double Seconds) const;
     static void Stow(UPoseableMeshComponent& Model);
@@ -28,6 +29,8 @@ struct FCampPerformer
     UPoseableMeshComponent* Body=nullptr;
     UAudioComponent* Voice=nullptr;
     FCampTake Take;
+    // Travel per second of the walk at unit scale, zero for other kinds of takes.
+    float WalkCmPerSecond=0.f;
     bool Make(ACampState& Owner, const FString& Name, FVector At, float Facing, const TCHAR* Part=nullptr);
     void Locate(FVector At, float Facing);
     void Say(const FString& Words,double Seconds);
