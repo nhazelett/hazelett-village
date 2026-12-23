@@ -24,11 +24,67 @@
       "why": "Whatever's cooking in that cart, it's stuck in the mud.",
       "scene": {
         "view": -75,
-        "at": {"Mags": [-5088, -364], "Bramble": [-4935, -385], "Mayor Hale": [-4808, -440]},
+        "at": {"cart": [-4150, -364], "Mayor Hale": [-5700, -600], "Bramble": [-5640, -700]},
         "lines": [
-          {"speaker": "Bramble", "line": "Easy now. That wheel's in up to the axle."},
-          {"speaker": "Mags", "line": "Oh, I know it is, love. I've been telling it so for an hour. I'm Mags. I cook."},
-          {"speaker": "Mayor Hale", "line": "You COOK? In THAT? Is that an OVEN on there?"},
+          {
+            "seconds": 5,
+            "cam": {"eye": [[-5120, -700, 120], [-4960, -740, 150]], "look": ["cart"], "fov": 46},
+            "move": {"cart": [[-5299, -364]]},
+            "pace": {"cart": 165}
+          },
+          {
+            "speaker": "Mags",
+            "line": "Not far now, old girl. Can you smell that? Somebody up there is growing carrots. FRESH ones.",
+            "seconds": 5.4,
+            "cam": {"eye": [[-4960, -690, 165], [-5060, -700, 165]], "look": ["Mags"], "fov": 52}
+          },
+          {
+            "seconds": 2.4,
+            "cam": {"eye": [[-5570, -650, 150], [-5530, -645, 138]], "look": [[-5372, -440, 30]], "fov": 52}
+          },
+          {
+            "seconds": 5.2,
+            "cam": {
+              "eye": [[-5030, -815, 152], [-5075, -780, 154]],
+              "look": [[-5160, -340, 152], [-5135, -330, 152]],
+              "fov": 56
+            },
+            "act": {"Mags": "Heave"}
+          },
+          {
+            "speaker": "Mags",
+            "line": "Oh, petal, I'm sorry. I thought that puddle was shallow.",
+            "cam": {"eye": [[-5030, -690, 178], [-5048, -660, 178]], "look": ["Mags"], "fov": 42},
+            "move": {"Mags": [[-5088, -364]]},
+            "act": {"Mags": "Shrug"},
+            "face": {"Mags": [-5200, -700]}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Hold on! We're coming! Nobody lift anything until we get there!",
+            "seconds": 5,
+            "cam": {"eye": [[-4890, -800, 150], [-4950, -745, 150]], "look": ["Mayor Hale"], "fov": 48},
+            "move": {"Mayor Hale": [[-5330, -640], [-4808, -450]], "Bramble": [[-5300, -720], [-4935, -420]]},
+            "pace": {"Mayor Hale": 300, "Bramble": 270}
+          },
+          {
+            "speaker": "Bramble",
+            "line": "Easy now. That wheel's in up to the axle.",
+            "cam": {"eye": [[-5080, -830, 168], [-5062, -800, 165]], "look": [[-4960, -400, 148]], "fov": 54},
+            "act": {"Bramble": "LookDown"},
+            "face": {"Bramble": [-5230, -540]}
+          },
+          {
+            "speaker": "Mags",
+            "line": "Oh, I know it is, love. I've been telling it so all morning. I'm Mags. I cook.",
+            "act": {"Mags": "Wave"}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "You COOK? In THAT? Is that an OVEN on there?",
+            "cam": {"eye": [[-5060, -890, 170], [-5080, -860, 168]], "look": [[-5060, -380, 138]], "fov": 66},
+            "act": {"Mayor Hale": "Point"}
+          },
           {
             "speaker": "Mags",
             "line": "It is! I've been feeding people off this cart for twenty years. Market towns, harvest crews, anywhere there's hungry folk and a flat bit of ground."
@@ -40,12 +96,21 @@
           },
           {
             "speaker": "Mayor Hale",
-            "line": "That's Hazel! We've got a farmer and a hunter, and not one of us can cook! Bramble burns WATER!"
+            "line": "That's Hazel! We've got a farmer and a hunter, and not one of us can cook! Bramble burns WATER!",
+            "act": {"Mayor Hale": "Excited"}
           },
-          {"speaker": "Bramble", "line": "I do. It's true."},
+          {
+            "speaker": "Bramble",
+            "line": "I do. It's true.",
+            "cam": {"eye": [[-4990, -815, 165], [-4980, -790, 165]], "look": [[-4955, -415, 150]], "fov": 54},
+            "act": {"Bramble": "Shrug"},
+            "face": {"Bramble": [-5050, -640]}
+          },
           {
             "speaker": "Mags",
-            "line": "Well, we can't have that. Get me out of this puddle and I'll make supper for the lot of you."
+            "line": "Well, we can't have that. Get me out of this puddle and I'll make supper for the lot of you.",
+            "shot": "wide",
+            "act": {"Mayor Hale": "Excited"}
           }
         ]
       },
@@ -75,7 +140,10 @@
       "why": "Mags would stay, if somebody gave her somewhere to stay.",
       "brief": [
         {"speaker": "Mags", "line": "I've never had a proper stand. Always on the move."},
-        {"speaker": "Mags", "line": "That nice old man with the banjo says he'll build it before I've finished saying no."},
+        {
+          "speaker": "Mags",
+          "line": "That nice old man with the banjo says he'll build it before I've finished saying no."
+        },
         {"speaker": "Mags", "line": "Would you pick how it looks? I couldn't choose to save my life."}
       ],
       "done": [{"speaker": "Mags", "line": "My own stand. Look at that. Don't look at me, look at the stand."}],
@@ -169,7 +237,10 @@
       "last": true,
       "why": "A shop with an empty shelf is just a wall.",
       "brief": [
-        {"speaker": "Mags", "line": "Last thing. My stand needs something on the shelf, and I want the first one to be yours."},
+        {
+          "speaker": "Mags",
+          "line": "Last thing. My stand needs something on the shelf, and I want the first one to be yours."
+        },
         {"speaker": "Mags", "line": "Pick berries from the meadow. Red, blue or gold. Taste them, then bake me a pie."}
       ],
       "done": [{"speaker": "Mags", "line": "There. Your name on the shelf. Big enough to read from the road."}],

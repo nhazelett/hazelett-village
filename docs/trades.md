@@ -22,9 +22,9 @@ Rules that apply to all of them (from the bible): plain materials go straight to
 | Level | Unlocks |
 | --- | --- |
 | 1 | Floors, walls, doors, roofs and stairs in wood and stone |
-| 5 | Village fences, plain plaster, chevron planks, 3 by 3 garden beds. Later: benches, simple furniture, signs |
+| 5 | Village fences, plain plaster, chevron planks, 3 by 3 gardens. Later: benches, simple furniture, signs |
 | 10 | Curved timber braces, honeycomb wood, fitted boulders. Later: rain barrels |
-| 15 | Stone lanterns, diamond brick, 4 by 4 garden beds |
+| 15 | Stone lanterns, diamond brick, 4 by 4 gardens |
 | 20 | The compass rose, checkered slate roofs. Later: chimneys, sprinklers |
 | 25 | Pattern book: save a building and let anyone help raise it. The greenhouse |
 | 30 | Carved trim and fine furniture |
@@ -119,21 +119,21 @@ A rock the player cannot mine yet says what level it needs. Deeper bands of The 
 
 Full design, decided by Nick on Dec 20: [farming.md](farming.md).
 
-**The loop.** (Hazel's first lesson uses a bed she has already built.) Put down a bed anywhere, plant it, water it with one splash, come back tomorrow and pull it up. No hoeing, no rows, no seasons: everything grows all year. Your beds are yours and so is the harvest, but friends can water or harvest for you while you're away.
+**The loop.** (Hazel's first lesson uses a garden she has already built.) Put down a garden anywhere, plant it, water it with one splash, come back tomorrow and pull it up. No hoeing, no rows, no seasons: everything grows all year. Your beds are yours and so is the harvest, but friends can water or harvest for you while you're away.
 
 **What levels give.** Better plants and more of them: more per harvest, up to double, and better odds of a plant coming up Fine or Prize (visibly bigger, worth more to Mags and at the fair).
 
 | Level | Unlocks |
 | --- | --- |
-| 1 | Small beds, the starter vegetables |
+| 1 | Small gardens, the starter vegetables |
 | 5 | Berries and herbs |
 | 10 | Flowers, which are also dyes |
 | 15 | Grain and pumpkins |
-| 20 | Farm animals. Ripening: leave a bed in longer for a guaranteed best harvest |
+| 20 | Farm animals. Ripening: leave a garden longer for a guaranteed best harvest |
 | 25 | Fruit trees and beehives |
 | 30 | Giant vegetables for the fair |
 
-Bigger beds, the rain barrel, sprinklers and the greenhouse come from Building.
+Bigger gardens, the rain barrel, sprinklers and the greenhouse come from Building.
 
 **A greener valley.** Grey, tired ground turns green around a planted garden over a few days, for good, and each healed patch brings something back. The player does nothing extra for it.
 

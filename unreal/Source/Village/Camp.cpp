@@ -639,8 +639,10 @@ void ACampState::Tick(float Dt)
     UpdateDeep(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->StoryTick(*this,Dt);
     Dog.WithButtons=Story.Day==5 && (Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep);
+    if (Story.Day && !Opening.Active()) StoryScene.Stage.Update(*this);
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);
+    if (Story.Day>=9) LaterDays::Floor(*this);
     if (Story.Day>=7 && Story.Campaign() && !Opening.Active()) StoryScene.Later.Show(*this,Dt);
     if (Story.HasKitchen() && !Opening.Active()) StoryScene.Kitchen.Warmth(*this);
     if (auto* Host=GetWorld()->GetAuthGameMode<ACampMode>(); Host && Pack.Num()==BladeRules::PackSize)

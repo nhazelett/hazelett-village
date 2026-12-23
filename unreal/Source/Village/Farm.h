@@ -188,7 +188,8 @@ struct FGardenScene
     FCampPerformer Hazel, Buttons;
     bool HasCrate=false, HasStrawHat=false;
     TMap<FString,class UStaticMeshComponent*> Models;
-    TArray<class UStaticMeshComponent*> Fixtures;
+    TArray<class UStaticMeshComponent*> Fixtures, Canvas;
+    bool Tented=true;
     void Show(class ACampState& State);
 };
 namespace Garden

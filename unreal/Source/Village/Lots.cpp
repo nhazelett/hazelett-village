@@ -230,8 +230,10 @@ bool FWorkSites::Read(const Json& Row)
         FLotState Lot;
         const Json* Data=nullptr;
         FString Stage;
-        if (!Item->TryGetObject(Data) || !(*Data)->TryGetStringField(TEXT("id"),Lot.Id) ||
-            !FVillagePlan::Get().Lots.Contains(Lot.Id) || Find(Lot.Id) ||
+        // Tobin lives at his forge. An older save can still hold a house for him.
+        if (!Item->TryGetObject(Data) || !(*Data)->TryGetStringField(TEXT("id"),Lot.Id)) return false;
+        if (Lot.Id==TEXT("tobin_home")) continue;
+        if (!FVillagePlan::Get().Lots.Contains(Lot.Id) || Find(Lot.Id) ||
             !(*Data)->TryGetStringField(TEXT("stage"),Stage) || (Lot.Stage=FVillagePlan::Stage(Stage))<0 ||
             !(*Data)->TryGetNumberField(TEXT("quarters"),Lot.Quarters) || Lot.Quarters<0 || Lot.Quarters>4 ||
             !(*Data)->TryGetNumberField(TEXT("wood"),Lot.Wood) || Lot.Wood<0 || Lot.Wood>100000 ||

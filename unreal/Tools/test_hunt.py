@@ -84,7 +84,7 @@ def weapons(g,guest):
     g.do(guest,'tap')
     assert not g.actors('sword_attack') and not g.actors('bow_fired')
     for seat in g.children:
-        go(g,seat,PAGE['targets']['fire']['at_cm'][:2],565)
+        go(g,seat,PAGE['targets']['fire']['at_cm'][:2],220)
         work(g,seat)
         if seat==guest:
             # The pop-up a camper sees the moment the sword is theirs.

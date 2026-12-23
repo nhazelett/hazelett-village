@@ -45,7 +45,7 @@ A player's **total level** (all skills added up) shows on the name tag next to t
 
 - XP to go from level L to L+1: `100 + 20 x (L - 1)`, capped at 2,000. The cap is reached at level 96 and stays there.
 - A normal action gives 10 XP at material tier 1. A tier T material gives `10 x (1 + 0.5 x (T - 1))`. Better materials come from farther out and deeper down, so the pace holds as long as the player keeps moving outward. Staying on starter trees at level 100 is allowed, just slow.
-- Specialty (chosen at the Naming Ceremony): 2 times XP in that one job.
+- Specialty (chosen on Choosing Day): 2 times XP in that one job.
 - Fresh Start: 3 times XP in any skill where the player is under 80% of the family average. Mentor: 1.25 times for both players when two work the same job within 15 m and are 10 or more levels apart.
 - Level bonus curve, used by every skill: `bonus(L) = L / (L + 40)`. Level 10 is 20% of the way to the ceiling, level 40 is half, level 100 is 71%, level 400 is 91%. Each skill says what its ceiling is (for example, Building's ceiling is double wood per tree).
 

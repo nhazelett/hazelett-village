@@ -1,7 +1,10 @@
 #include "LaterDays.h"
 #include "Camp.h"
+#include "CampScenery.h"
 #include "TrailRules.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerState.h"
 
@@ -11,6 +14,8 @@ FVector LaterDays::Grindstone()
 }
 
 FVector LaterDays::WrenSeat() { return FVector(-262,-86,0); }
+
+FVector LaterDays::Tower() { return FVector(-4775,-1300,0); }
 
 bool LaterDays::AtStone(const FVector& P) { return FVector::Dist2D(P,Grindstone())<=165.; }
 
@@ -22,12 +27,39 @@ bool LaterDays::Visitor(const FString& Name)
 FVector LaterDays::Spot(const FString& Name,const FFamilyStory& Story)
 {
     const auto& Book=FStoryBook::Get();
+    if (const auto* Now=Story.Current())
+        if (const auto* Step=Book.Task(Now->Key); Step && Step->Giver==Name && Step->Stand.Num()) return Step->Stand[0];
     auto Mark=[&](const TCHAR* Key){ const auto* Task=Book.Task(Key); return Task?Task->Place.Point:FVector::ZeroVector; };
     if (Name==TEXT("Ezgi"))
         // On the wagon step until there is something dry to stand on.
-        return Mark(TEXT("meet_ezgi"))+(Story.Done(TEXT("stones_c"))?FVector(-45,30,0):FVector(20,-72,38));
+        return Mark(TEXT("meet_ezgi"))+(Story.Done(TEXT("stones_c"))?FVector(23,-72+StepOut,StoneTop):FVector(23,-72,38));
     if (Name==TEXT("The Balloonist")) return Mark(TEXT("meet_balloon"))+FVector(-70,-60,0);
     return Mark(TEXT("meet_ambrose"))+FVector(25,125,0);
+}
+
+void LaterDays::Floor(ACampState& State)
+{
+    const auto* Lot=State.Story.Sites.Find(TEXT("pavilion"));
+    if (State.StageFloor.Num() || !State.Story.Campaign() || !Lot || Lot->Stage<2) return;
+    const auto& Plot=Lot->Plot();
+    // The model is round, a little ahead of the middle of its lot. The steps
+    // are walked as a slope, so nobody catches a foot on them.
+    constexpr double Ahead=45,Wide=370,Run=160;
+    const double Slope=FMath::RadiansToDegrees(FMath::Atan2(Stage,Run));
+    const FVector Middle=Plot.Local(Ahead,0,0);
+    State.StageFloor.Add(CampScenery::Block(State,TEXT("StageFloor"),TEXT("Cylinder"),Middle+FVector(0,0,Stage*.5),
+        FVector(Wide*.02,Wide*.02,Stage*.01)));
+    const FRotator Down(-Slope,Plot.Facing,0);
+    auto* Steps=CampScenery::Block(State,TEXT("StageSteps"),TEXT("Cube"),
+        Plot.Local(460,0,Stage*.5)-Down.RotateVector(FVector(0,0,10)),FVector(FMath::Sqrt(Run*Run+Stage*Stage)*.01,2.2,.2));
+    Steps->SetWorldRotation(Down);
+    State.StageFloor.Add(Steps);
+    if (!State.HasAuthority()) return;
+    // Anybody standing where the floor goes up is set down in front of it.
+    for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
+        if (It->GetActorLocation().Z<Stage+60 && FVector::Dist2D(It->GetActorLocation(),Middle)<Wide+150)
+            It->SetActorLocation(Plot.Local(640,FMath::Clamp(It->GetActorLocation().X-Plot.Centre.X,-150.,150.),
+                It->GetActorLocation().Z+4),false,nullptr,ETeleportType::TeleportPhysics);
 }
 
 bool ACampMode::StumpAwake() const

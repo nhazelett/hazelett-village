@@ -14,6 +14,11 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     const auto& K=S.Kitchen;
     const auto& R=FKitchenRules::Get();
     const auto Start=FStoryBook::Get().Task(TEXT("push_cart"))->Place.Point+FVector(-159,-174,0);
+    // She is still on the road until the morning's film brings her in.
+    const auto* Film=V.State.StoryScene.Stage.Find(TEXT("cart"));
+    const bool Coming=S.Day==6 && !S.Find(TEXT("push_cart"));
+    if (Cook.Body && Cook.Body->IsVisible()==Coming) Cook.Body->SetVisibility(!Coming);
+    if (Coming) return;
     const auto* Push=S.Find(TEXT("push_cart"));
     const double Ratio=Push?double(Push->Score(1))/Push->Need:0.;
     const auto Path=R.CartPark.At();
@@ -30,13 +35,24 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     const auto At=U>0?Drive(Progress):Start-FVector(143*Ratio,0,14*(1.-Ratio));
     const auto Forward=(Drive(Progress+.002)-Drive(Progress-.002)).GetSafeNormal2D();
     const double Angle=U>0?(Forward*-1).Rotation().Yaw:0;
-    const auto Pose=FTransform(FRotator(0,Angle,-6*(1-Ratio)),At);
+    // The near wheel drops into the puddle over the last few steps.
+    const double Sunk=Film?1.-FMath::SmoothStep(10.,95.,FVector::Dist2D(Film->At,Start)):0.;
+    // Two good heaves lift the bar end. The wheel stays where it is.
+    double Rock=0.;
+    if (const auto* Her=V.State.StoryScene.Stage.Find(TEXT("Mags")); Film && Her && Her->Act==TEXT("Heave"))
+    {
+        const double Age=V.State.StageTime()-Her->ActAt;
+        const double Grip=FMath::SmoothStep(.45,.8,Age)*(1.-FMath::SmoothStep(2.7,3.,Age));
+        Rock=Grip*(4.2+2.2*FMath::Sin((Age-.75)*2*PI/.98-PI*.5));
+    }
+    const auto Pose=Film?FTransform(FRotator(Film->Moving?.7*FMath::Sin(Film->Travelled/37.):Rock,Film->Yaw+180.,-6*Sunk),
+        Film->At-FVector(0,0,14*Sunk)):FTransform(FRotator(0,Angle,-6*(1-Ratio)),At);
     V.Part(TEXT("cart"),TEXT("KitchenCart"),Pose,TEXT("734126"),TEXT("Cube"),{2.96,1.89,1.36});
     V.Shape(TEXT("pushbar"),Pose.TransformPosition({162,0,108}),{9,172,9},TEXT("764629"),Pose.Rotator());
     for (int Sgn:{-1,1})
         V.Shape(TEXT("bracket")+FString::FromInt(Sgn),Pose.TransformPosition({143,70.*Sgn,108}),
             {39,9,9},TEXT("542d21"),Pose.Rotator());
-    double Distance=143*Ratio;
+    double Distance=Film?Film->Travelled:143*Ratio;
     for (int N=0;N<12 && Progress>0;++N)
         Distance+=FVector::Dist2D(Drive(Progress*N/12.),Drive(Progress*(N+1)/12.));
     for (int X:{-1,1}) for (int Y:{-1,1})
@@ -47,15 +63,18 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     // Leave the ruts on the verge as the cart rolls out onto the lane.
     if (!S.Done(TEXT("stall_3")))
     {
-        V.Shape(TEXT("mud"),Start+FVector(0,0,1),{408,219,8},TEXT("745034"),FRotator(0,-5,0),TEXT("Sphere"));
+        V.Shape(TEXT("mud"),Start+FVector(0,0,1),{408,219,8},TEXT("4b3323"),FRotator(0,-5,0),TEXT("Sphere"));
         for (int I=0;I<7;++I)
         {
             const auto Id=TEXT("rut")+FString::FromInt(I);
             V.Shape(Id,Start+FVector(-145+54*I,67*FMath::Cos(17.*I),2),{118,86,9},
-                I%2?TEXT("805439"):TEXT("67402a"),FRotator(0,47*I,0),TEXT("Sphere"));
+                I%2?TEXT("5b3d2a"):TEXT("422a1d"),FRotator(0,47*I,0),TEXT("Sphere"));
             V.Shape(Id+TEXT("spot"),Start+FVector(296-12*I,102*FMath::Sin(9.*I),2),
                 {16.+6*(I%3),12,5},TEXT("745034"),FRotator(0,-17*I,0),TEXT("Sphere"));
         }
+        // Standing water round the wheel that went in.
+        V.Shape(TEXT("puddle"),Start+FVector(-70,-74,1),{250,130,23},TEXT("6c8a94"),FRotator(0,-6,0),TEXT("Sphere"));
+        V.Shape(TEXT("ripple"),Start+FVector(-64,-80,2),{165,80,23.5},TEXT("a8c1c7"),FRotator(0,9,0),TEXT("Sphere"));
         for (int I:{-1,1})
             V.Shape(TEXT("track")+FString::FromInt(I),Start+FVector(79,68*I,5),
                 {342,15,6},TEXT("513526"),FRotator::ZeroRotator,TEXT("Sphere"));

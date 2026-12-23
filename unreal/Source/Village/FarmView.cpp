@@ -128,7 +128,16 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
     const auto* Sow=S.Find(TEXT("sow_pouch"));
     double Walk=0,Curl=0,Jaw=0,Lean=0,Face=154,Scale=1.17;
     auto At=Crow+FVector(43,103,0);
-    if (Entrance)
+    const auto* Film=View.State.StoryScene.Stage.Find(TEXT("goat"));
+    const bool Bunting=Film && (Film->Act==TEXT("Eat") || (Film->Moving && Film->Act==TEXT("Steal")));
+    if (Film)
+    {
+        At=Film->At;
+        Face=Film->Yaw;
+        Walk=Film->Moving?Film->Pace>260?1.:.6:0.;
+        Jaw=Film->Act==TEXT("Eat");
+    }
+    else if (Entrance)
     {
         const double U=FMath::Clamp(Age/R.ScoutSeconds,0.,1.);
         At=FMath::Lerp(R.Road.At(),Ribbon,U);
@@ -200,9 +209,22 @@ void Goat(FFieldView& View,double Now,FCampPerformer& Billy,const TCHAR* Hat)
             }
         Mouth=Head.TransformPosition({0,16,0});
     }
-    if (Entrance && Jaw)
-        View.Shape(TEXT("ribbon"),Mouth-FVector(0,0,16),{5,21,35},
-            TEXT("ec5344"),FRotator(0,Face,180+8*FMath::Sin(Now*11)),TEXT("Cone"));
+    if ((Entrance && Jaw) || Bunting)
+    {
+        // A torn end of the Mayor's bunting: a cord with little cloth flags.
+        const TCHAR* Cloth[]={TEXT("d9574a"),TEXT("ecc15a"),TEXT("4f8f86")};
+        const FVector Along=FRotator(0,Face,0).Vector();
+        const FVector Across(-Along.Y,Along.X,0);
+        for (int32 I=0;I<5;++I)
+        {
+            const double Hang=(I-1)*10.;
+            const FVector P=Mouth+Across*Hang-Along*(FMath::Abs(Hang)*.35)-FVector(0,0,1+Hang*Hang*.017);
+            const double Flap=9*FMath::Sin(Now*11+I*1.3);
+            View.Shape(TEXT("cord")+FString::FromInt(I),P,{1.2,10.6,1.2},TEXT("f3e6c8"),FRotator(0,Face,0));
+            View.Shape(TEXT("flag")+FString::FromInt(I),P-FVector(0,0,6),{1.2,8.6,11},Cloth[I%3],
+                FRotator(Flap,Face,180),TEXT("Cone"));
+        }
+    }
     if (Lunch)
     {
         const double U=FMath::SmoothStep(0.,R.ChewSeconds*.41,Now-F.Nibble);
@@ -249,6 +271,16 @@ void FGardenScene::Show(ACampState& State)
         Block(Tent+FVector(0,0,187),{316,13,14},TEXT("643a2b"));
         Block(Tent+FVector(-41,0,6),{170,90,12},TEXT("285856"));
         Block(Seed+FVector(0,0,77),{84,160,9},TEXT("a35f32"));
+        for (auto* Part:Fixtures)
+            if (FVector::Dist2D(Part->GetComponentLocation(),Tent)<205.) Canvas.Add(Part);
+    }
+    // The tent comes down as soon as her house has a look of its own.
+    const auto* House=S.Sites.Find(TEXT("hazel_home"));
+    const bool Camp=!House || (!House->Stage && !S.Look(House->Plot()));
+    if (Camp!=Tented)
+    {
+        Tented=Camp;
+        for (auto* Part:Canvas) Part->SetVisibility(Camp);
     }
     FFieldView V{{State,Models,{}}};
     if (Hazel.Body)
@@ -268,6 +300,24 @@ void FGardenScene::Show(ACampState& State)
         else if (!S.Done(TEXT("show_harvest"))) { Point=Crow+FVector(-20,-181,0); Heading=154; }
         Hazel.Locate(Point,Heading);
         Hazel.Take.Apply(*Hazel.Body,Walk?140./60+FMath::Fmod(Now*1.64,59./60):FMath::Fmod(Now,132./60));
+    }
+    // Dry soil runs out of her hand and back onto the field. The hand's path
+    // comes from the motion, measured from her feet.
+    if (const auto* Actor=State.StoryScene.Stage.Find(TEXT("Hazel")); Actor && Actor->Act==TEXT("Soil") && Hazel.Body)
+    {
+        const TArray<FVector> Palm={{-4.6,51.1,72.1},{-2.9,52.2,70.},{-2.1,51.8,64.6},{-4.5,50.3,52.6}};
+        for (int32 I=0;I<18;++I)
+        {
+            const double U=I/18.*3.;
+            const double Age=Now-Actor->ActAt-(3.08+U*.18);
+            if (Age<0 || Age>.6) continue;
+            const int32 Step=FMath::Min(int32(U),2);
+            FVector Grain=FMath::Lerp(Palm[Step],Palm[Step+1],U-Step);
+            Grain+=FVector(3.5*FMath::Sin(I*2.4)*(1+2*Age),3.*FMath::Cos(I*3.1)*(1+2*Age),-3.-490*Age*Age);
+            if (Grain.Z<1.) continue;
+            V.Shape(TEXT("grain")+FString::FromInt(I),Actor->Placed.TransformPosition(Grain),FVector(1.6+.9*FMath::Sin(I*1.7)),
+                TEXT("8d7355"),FRotator::ZeroRotator,TEXT("Sphere"));
+        }
     }
     V.Basket(TEXT("bushel"),FTransform(Seed+FVector(6,37,82)));
     V.Part(TEXT("can"),TEXT("WateringCan"),FTransform(FRotator(0,162,0),Seed+FVector(2,-38,82)));

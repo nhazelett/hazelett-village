@@ -25,6 +25,7 @@ jobs:
           python3 -B Tools/check_story.py
           python3 -B Tools/check_loot.py
           python3 -B Tools/test_parity.py
+          python3 -B Tools/test_newcomers.py -v
           g++ -std=c++20 -Wall -Wextra -Werror Tests/CampRulesTest.cpp -o "$RUNNER_TEMP/camp-rules"
           "$RUNNER_TEMP/camp-rules"
           g++ -std=c++20 -Wall -Wextra -Werror -Wshadow Tests/BuildRulesTest.cpp -o "$RUNNER_TEMP/build-rules"

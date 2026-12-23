@@ -2,6 +2,7 @@
 #include "ScenePieces.h"
 #include "TrailRules.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -47,32 +48,130 @@ struct FFigure
 
 float Toward(FVector From,FVector To) { return float((To-From).Rotation().Yaw); }
 
+// A newcomer with a finished body stands, walks and talks like the rest.
+bool Living(FScenePieces& View,const TCHAR* Name,FVector Feet,float Yaw,double T,bool Walking=false)
+{
+    auto* Guest=View.State.StoryScene.Later.Guests.Find(Name);
+    if (!Guest || !Guest->Body) return false;
+    View.State.StoryScene.Later.Here.Add(Name);
+    Guest->Locate(Feet,Yaw);
+    const double Stride=(Guest->WalkCmPerSecond>0.f?Guest->WalkCmPerSecond:154.)*Guest->Body->GetComponentScale().Z;
+    Guest->Take.Apply(*Guest->Body,Walking?140./60+FMath::Fmod(T*235./Stride,59./60):FMath::Fmod(T,132./60));
+    Guest->Body->RefreshBoneTransforms();
+    return true;
+}
+
+// A still figure sways a little as it talks or walks, so it never looks parked.
+bool Statue(FScenePieces& View,const TCHAR* Id,const TCHAR* Model,FVector Feet,float Yaw,double T,const FSceneActor* Actor)
+{
+    if (!CampScenery::Model(Model)) return false;
+    const bool Step=Actor && Actor->Moving && !Actor->Vehicle;
+    const double Beat=Step?Actor->Travelled/31.:T*1.5;
+    const FRotator Turn(Step?-2.:FMath::Sin(Beat)*.7,Yaw-90.+FMath::Sin(Beat*.7)*(Step?3.:1.6),FMath::Sin(Beat)*(Step?3.:.8));
+    View.Part(Id,Model,FTransform(Turn,Feet+FVector(0,0,Step?FMath::Abs(FMath::Sin(Beat))*2.5:0.),
+        FVector(1,1,1+FMath::Sin(T*1.7)*.003)));
+    return true;
+}
+
 void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
 {
-    const FVector Van(-5500,-1020,0);
+    if (S.Day==7 && !S.Find(TEXT("meet_ezgi"))) return;
+    const auto& Film=View.State.StoryScene.Stage;
+    const auto* Rolling=Film.Find(TEXT("wagon"));
+    const double Rock=Rolling && Rolling->Moving?FMath::Sin(Rolling->Travelled/43.)*.9:0.;
+    const FVector Van=Rolling?Rolling->At:FVector(-5500,-1020,0);
+    const FRotator Course(Rock*.5,Rolling?Rolling->Yaw:0.f,Rock);
     auto Block=[&](const TCHAR* Id,FVector P,FVector Size,Tint Hue,Tint Kind=TEXT("Cube"),FRotator Turn=FRotator::ZeroRotator)
     {
-        View.Shape(FString(TEXT("van-"))+Id,Van+P,Size,Hue,Turn,Kind);
+        View.Shape(FString(TEXT("van-"))+Id,Van+Course.RotateVector(P),Size,Hue,
+            (Course.Quaternion()*Turn.Quaternion()).Rotator(),Kind);
     };
-    Block(TEXT("floor"),{0,0,62},{296,150,14},TEXT("b98a3d"));
-    Block(TEXT("box"),{0,0,143},{276,134,150},TEXT("e59bb0"));
-    Block(TEXT("belt"),{0,0,106},{282,140,8},TEXT("e8bd5c"));
-    Block(TEXT("crown"),{0,0,222},{300,158,11},TEXT("e8bd5c"));
-    Block(TEXT("roof"),{0,0,229},{282,144,54},TEXT("c56a88"),TEXT("Sphere"));
-    Block(TEXT("door"),{25,69,133},{67,7,126},TEXT("8d4260"));
-    Block(TEXT("knob"),{49,75,132},{7,7,7},TEXT("ffdc84"),TEXT("Sphere"));
-    Block(TEXT("window"),{-75,69,154},{74,7,57},TEXT("ffe2a0"));
-    Block(TEXT("sill"),{-75,75,121},{87,19,7},TEXT("e8bd5c"));
-    Block(TEXT("step"),{10,103,19},{92,54,38},TEXT("b98a3d"));
-    Block(TEXT("shaft"),{190,0,58},{104,10,10},TEXT("95673c"));
-    for (int32 I=0;I<4;++I)
-        Block(*FString::Printf(TEXT("wheel%d"),I),{I%2?92.:-92.,I<2?-84.:84.,39},{78,78,11},TEXT("e8bd5c"),
-            TEXT("Cylinder"),{0,0,90});
-    for (int32 I=0;I<7;++I)
-        Block(*FString::Printf(TEXT("fringe%d"),I),{-126.+I*42,81,209},{27,5,20},I%2?TEXT("fff0ce"):TEXT("d4708f"));
+    auto& Later=View.State.StoryScene.Later;
+    if (Later.Ox.Body)
+    {
+        // One very patient ox, still in his traces. From the next morning he
+        // stands loose behind the wagon.
+        Later.Here.Add(TEXT("ox"));
+        const bool Loose=S.Day>7;
+        Later.Ox.Locate(Loose?Van+FVector(-20,-190,0):Van+FRotator(0,Course.Yaw,0).RotateVector({352,0,0}),
+            Loose?180.f:float(Course.Yaw));
+        Later.Ox.Body->SetWorldScale3D(FVector(1.12));
+        if (Rolling && Rolling->Moving && Later.OxWalk.Count())
+            Later.OxWalk.Apply(*Later.Ox.Body,FMath::Frac(Rolling->Travelled/165.)*Later.OxWalk.Length());
+        else Later.Ox.Take.Apply(*Later.Ox.Body,FMath::Fmod(T,FMath::Max(.1,Later.Ox.Take.Length())));
+        const bool Shafts=CampScenery::Model(TEXT("EzgiWagon"))!=nullptr;
+        if (!Loose) for (int32 Side:{-1,1})
+            Block(Side<0?TEXT("tracel"):TEXT("tracer"),{Shafts?321.:276.,Side*44.,72},{Shafts?172.:262.,7,7},TEXT("95673c"));
+    }
+    if (CampScenery::Model(TEXT("EzgiWagon")) && CampScenery::Model(TEXT("EzgiWagonWheel")))
+    {
+        // The coach faces along Y, with the door on its right as it travels.
+        const FTransform Coach(Course.Quaternion()*FRotator(0,-90,0).Quaternion(),Van);
+        View.Part(TEXT("coach"),TEXT("EzgiWagon"),Coach);
+        const FQuat Roll=FRotator(0,0,Rolling?FMath::Fmod(FMath::RadiansToDegrees(Rolling->Travelled/39.),360.):0.).Quaternion();
+        for (int32 I=0;I<4;++I)
+            View.Part(FString::Printf(TEXT("coachwheel%d"),I),TEXT("EzgiWagonWheel"),
+                FTransform(Roll,FVector(I%2?84:-84,I<2?-92:92,39))*Coach);
+    }
+    else
+    {
+        for (int32 I=0;I<4;++I)
+        {
+            const double Turned=Rolling?FMath::RadiansToDegrees(Rolling->Travelled/39.):0.;
+            const FVector Hub(I%2?92.:-92.,I<2?-84.:84.,39);
+            for (int32 J=0;J<3;++J)
+                Block(*FString::Printf(TEXT("spoke%d%d"),I,J),Hub+FVector(0,I<2?-6.5:6.5,0),{70,2,7},TEXT("a8762c"),TEXT("Cube"),
+                    FRotator(-Turned+60*J,0,0));
+        }
+        Block(TEXT("floor"),{0,0,62},{296,150,14},TEXT("b98a3d"));
+        Block(TEXT("box"),{0,0,143},{276,134,150},TEXT("e59bb0"));
+        Block(TEXT("belt"),{0,0,106},{282,140,8},TEXT("e8bd5c"));
+        Block(TEXT("crown"),{0,0,222},{300,158,11},TEXT("e8bd5c"));
+        Block(TEXT("roof"),{0,0,229},{282,144,54},TEXT("c56a88"),TEXT("Sphere"));
+        Block(TEXT("door"),{25,69,133},{67,7,126},TEXT("8d4260"));
+        Block(TEXT("knob"),{49,75,132},{7,7,7},TEXT("ffdc84"),TEXT("Sphere"));
+        Block(TEXT("window"),{-75,69,154},{74,7,57},TEXT("ffe2a0"));
+        Block(TEXT("sill"),{-75,75,121},{87,19,7},TEXT("e8bd5c"));
+        Block(TEXT("step"),{10,103,19},{92,54,38},TEXT("b98a3d"));
+        Block(TEXT("shaft"),{190,0,58},{104,10,10},TEXT("95673c"));
+        for (int32 I=0;I<4;++I)
+            Block(*FString::Printf(TEXT("wheel%d"),I),{I%2?92.:-92.,I<2?-84.:84.,39},{78,78,11},TEXT("e8bd5c"),
+                TEXT("Cylinder"),{0,0,90});
+        for (int32 I=0;I<7;++I)
+            Block(*FString::Printf(TEXT("fringe%d"),I),{-126.+I*42,81,209},{27,5,20},I%2?TEXT("fff0ce"):TEXT("d4708f"));
+    }
 
-    const FVector Feet=LaterDays::Spot(TEXT("Ezgi"),S);
-    if (!View.Real(TEXT("ezgi"),TEXT("GuestEzgi"),Feet,Yaw,FVector(1,1,1+FMath::Sin(T*1.7)*.003)))
+    const auto* Lady=Film.Find(TEXT("Ezgi"));
+    FSceneActor Off;
+    FVector Feet=Lady?Lady->At:FVector::ZeroVector;
+    if (Lady && Lady->Moving) Yaw=Lady->Yaw;
+    const bool Dry=S.Done(TEXT("stones_c"));
+    if (S.Day==7 && Dry && Later.Waiting && Later.StepDown.Count() && Later.Guests.Contains(TEXT("Ezgi"))) Later.StepAt=T;
+    Later.Waiting=S.Day==7 && !Dry;
+    const double Since=T-Later.StepAt;
+    const bool Stepping=!Lady && S.Day==7 && Later.Stepping(T);
+    // Facing out of the door the whole way down, then round to whoever is there.
+    if (Stepping) Yaw=90;
+    if (!Lady)
+    {
+        // She walks over when the next job is somewhere else.
+        const auto& Way=View.State.StoryScene.Stage.Stroll(TEXT("Ezgi"),LaterDays::Spot(TEXT("Ezgi"),S),Yaw,T,
+            Stepping || (S.Window(1).Task!=nullptr && !(Since>=0 && Since<6)));
+        Feet=Way.At;
+        Yaw=Way.Yaw;
+        Off.Moving=Way.Walking;
+        Off.Travelled=T*235.;
+        Lady=&Off;
+    }
+    if (Stepping)
+    {
+        auto& Her=Later.Guests[TEXT("Ezgi")];
+        Later.Here.Add(TEXT("Ezgi"));
+        // The motion starts up on the step. Its last frame stands on the stone.
+        Her.Locate(Van+FVector(-7,108,38),90);
+        Later.StepDown.Apply(*Her.Body,Since);
+    }
+    else if (!Living(View,TEXT("Ezgi"),Feet,Yaw,T,Lady==&Off && Off.Moving) && !Statue(View,TEXT("ezgi"),TEXT("GuestEzgi"),Feet,Yaw,T,Lady))
     {
         FFigure Her{View,TEXT("ezgi-"),Feet,Yaw};
         Her.Stand(TEXT("d9a07c"),TEXT("d15f86"),TEXT("7c3a57"),TEXT("33211f"),true,FMath::Sin(T*1.7)*.7);
@@ -90,7 +189,7 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         const bool Down=S.Done(Steps[I]);
         for (int32 J=0;J<2;++J)
         {
-            const FVector P=Step->Place.Point+FVector(J?27:-24,J?-37:34,Down?4:1);
+            const FVector P=Step->Place.Point+FVector(J?27:-24,J?-37:34,Down?LaterDays::StoneTop-6.5:1);
             View.Shape(FString::Printf(TEXT("stone%d%d-%d"),I,J,int(Down)),P,Down?FVector(83,68,13):FVector(98,83,3),
                 Down?J?TEXT("9ba29c"):TEXT("88918e"):TEXT("6a4c36"),FRotator(0,31*I+17*J,0),TEXT("Cylinder"));
         }
@@ -134,24 +233,39 @@ void Forge(FScenePieces& View,const FFamilyStory& S,double T)
 void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Scene)
 {
     const auto& Plot=FVillagePlan::Get().Lots.FindChecked(TEXT("pavilion"));
-    const TCHAR* Knots[]={TEXT("rope_a"),TEXT("rope_b")};
-    // The finished pavilion has a stone floor and a higher ceiling than the simple frame.
+    const TCHAR* Lights[]={TEXT("rope_a"),TEXT("rope_b")};
+    // The finished pavilion is a stone stage with a high ceiling.
     const bool Tall=CampScenery::Model(TEXT("NamingPavilion"))!=nullptr;
-    const double Door=Tall?178.:Plot.Depth*.5+22,Lift=Tall?76.:0.;
+    const double Door=Tall?278.:Plot.Depth*.5+22,Lift=Tall?181.:0.;
+    // Two standing lanterns light the front steps.
     for (int32 I=0;I<2;++I)
     {
-        const auto* Step=FStoryBook::Get().Task(Knots[I]);
-        if (!Step || !S.Done(Knots[I])) continue;
+        const auto* Step=FStoryBook::Get().Task(Lights[I]);
+        if (!Step || !S.Done(Lights[I])) continue;
         const FVector P=Step->Place.Point;
-        const FVector Top=Plot.Local(0,I?-Plot.Width*.5:Plot.Width*.5,241);
-        const FVector Rope=Top-P;
-        View.Shape(FString::Printf(TEXT("peg%d"),I),P+FVector(0,0,18),{10,10,40},TEXT("7b4c30"),FRotator::ZeroRotator,TEXT("Cylinder"));
-        View.Shape(FString::Printf(TEXT("rope%d"),I),(P+Top)*.5+FVector(0,0,12),{Rope.Size(),4,4},TEXT("dfbc80"),Rope.Rotation());
+        const FString Id=FString::Printf(TEXT("stagelight%d"),I);
+        View.Shape(Id+TEXT("foot"),P+FVector(0,0,11),{58,58,22},TEXT("8b9390"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        View.Shape(Id+TEXT("pole"),P+FVector(0,0,120),{13,13,210},TEXT("6d4329"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        View.Shape(Id+TEXT("shelf"),P+FVector(0,0,226),{45,45,7},TEXT("4b2f22"));
+        View.Shape(Id+TEXT("glow"),P+FVector(0,0,250),{29,29,42+1.5*FMath::Sin(T*7+I)},TEXT("ffb550"));
+        for (int32 J=0;J<4;++J)
+            View.Shape(Id+FString::FromInt(J),P+FVector(J%2?17:-17,J<2?17:-17,250),{4,4,44},TEXT("4b2f22"));
+        View.Shape(Id+TEXT("cap"),P+FVector(0,0,285),{57,57,29},TEXT("527277"),FRotator::ZeroRotator,TEXT("Cone"));
     }
     if (S.Done(TEXT("roof_ribbon")))
-        for (int32 I=0;I<3;++I)
-            View.Shape(FString::Printf(TEXT("ribbon%d"),I),Plot.Local(Door,(I-1)*17,(Tall?246:212)-FMath::Abs(I-1)*7),
-                {4,11,62},I==1?TEXT("f1c75d"):TEXT("c14f45"),FRotator(0,Plot.Facing,(I-1)*24+float(FMath::Sin(T*1.6+I))*4));
+    {
+        // A bow over the steps, small enough to leave the bell in view.
+        const double Tie=Tall?366.:247.;
+        const FRotator Front(0,Plot.Facing,0);
+        View.Shape(TEXT("bowknot"),Plot.Local(Door+3,0,Tie),{11,14,14},TEXT("f1c75d"),Front,TEXT("Sphere"));
+        for (int32 Side:{-1,1})
+        {
+            const FString Id=Side<0?TEXT("bowl"):TEXT("bowr");
+            View.Shape(Id+TEXT("loop"),Plot.Local(Door,Side*20,Tie+5),{7,36,20},TEXT("c14f45"),FRotator(0,Plot.Facing,Side*-17.f),TEXT("Sphere"));
+            View.Shape(Id+TEXT("tail"),Plot.Local(Door,Side*9,Tie-17),{2.5,9,31},TEXT("c14f45"),
+                FRotator(0,Plot.Facing,Side*(16.f+3.f*float(FMath::Sin(T*1.6+Side)))));
+        }
+    }
     if (!S.Done(TEXT("thumbprint"))) return;
     const bool Ring=S.Day==9 && (S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep);
     if (Ring && Scene.RangAt<0)
@@ -171,24 +285,45 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
 
 void Balloon(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
 {
-    const FVector P(-5480,690,0);
+    // Until the balloon lands it is a speck on the horizon, coming this way.
+    const auto& Film=View.State.StoryScene.Stage;
+    const auto* Craft=Film.Find(TEXT("balloon"));
+    const bool Far=!S.Find(TEXT("meet_balloon"));
+    const FVector P=Craft?Craft->At:Far?FVector(1900+90*FMath::Sin(T*.05),2700,1850+40*FMath::Sin(T*.21)):FVector(-5480,690,0);
     const double Bob=FMath::Sin(T*.8)*7;
-    View.Shape(TEXT("basket"),P+FVector(0,0,49),{124,124,90},TEXT("a87443"),FRotator::ZeroRotator,TEXT("Cylinder"));
-    View.Shape(TEXT("basketrim"),P+FVector(0,0,96),{136,136,11},TEXT("704326"),FRotator::ZeroRotator,TEXT("Cylinder"));
-    const TCHAR* Dyes[]={TEXT("cf5747"),TEXT("f3cf7c"),TEXT("47817f"),TEXT("f3cf7c")};
-    for (int32 I=0;I<4;++I)
+    const auto* Flyer=Film.Find(TEXT("The Balloonist"));
+    auto& Later=View.State.StoryScene.Later;
+    if (CampScenery::Model(TEXT("BalloonBasket")) && CampScenery::Model(TEXT("BalloonEnvelope")))
     {
-        const double A=PI*(.25+.5*I);
-        const FVector From=P+FVector(FMath::Cos(A)*57,FMath::Sin(A)*57,97);
-        const FVector To=P+FVector(FMath::Cos(A)*109,FMath::Sin(A)*109,344+Bob);
-        View.Shape(FString::Printf(TEXT("stay%d"),I),(From+To)*.5,{FVector::Distance(From,To),4,4},TEXT("e4c68e"),(To-From).Rotation());
-        View.Shape(FString::Printf(TEXT("panel%d"),I),P+FVector(0,0,535+Bob),{432,190,472},Dyes[I],FRotator(0,45*I,0),TEXT("Sphere"));
+        View.Part(TEXT("wicker"),TEXT("BalloonBasket"),FTransform(FRotator(0,LaterDays::BasketYaw-90,0),P));
+        // The ropes give a little in the wind and hang still for the climb.
+        Later.Sway=FMath::FInterpTo(Later.Sway,Flyer && Flyer->Busy>0?0.f:1.f,View.State.GetWorld()->GetDeltaSeconds(),2.f);
+        View.Part(TEXT("envelope"),TEXT("BalloonEnvelope"),FTransform(FRotator(Later.Sway*FMath::Sin(T*.8),
+            LaterDays::BasketYaw-90,Later.Sway*FMath::Sin(T*.57+1)),P+FVector(0,0,98)));
     }
-    for (int32 I=0;I<2;++I)
-        View.Shape(I?TEXT("burnbarb"):TEXT("burnbara"),P+FVector(0,0,205),{160,5,5},TEXT("5b4a40"),FRotator(0,I?135:45,0));
-    View.Shape(TEXT("burnpot"),P+FVector(0,0,213),{27,27,17},TEXT("5b4a40"),FRotator::ZeroRotator,TEXT("Cylinder"));
-    View.Shape(TEXT("burner"),P+FVector(0,0,235),{20,20,27+5*FMath::Sin(T*9)},TEXT("ffb35c"),FRotator::ZeroRotator,TEXT("Cone"));
-    FFigure Pilot{View,TEXT("pilot-"),LaterDays::Spot(TEXT("The Balloonist"),S),Yaw};
+    else
+    {
+        View.Shape(TEXT("basket"),P+FVector(0,0,49),{124,124,90},TEXT("a87443"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        View.Shape(TEXT("basketrim"),P+FVector(0,0,96),{136,136,11},TEXT("704326"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        const TCHAR* Dyes[]={TEXT("cf5747"),TEXT("f3cf7c"),TEXT("47817f"),TEXT("f3cf7c")};
+        for (int32 I=0;I<4;++I)
+        {
+            const double A=PI*(.25+.5*I);
+            const FVector From=P+FVector(FMath::Cos(A)*57,FMath::Sin(A)*57,97);
+            const FVector To=P+FVector(FMath::Cos(A)*109,FMath::Sin(A)*109,344+Bob);
+            View.Shape(FString::Printf(TEXT("stay%d"),I),(From+To)*.5,{FVector::Distance(From,To),4,4},TEXT("e4c68e"),(To-From).Rotation());
+            View.Shape(FString::Printf(TEXT("panel%d"),I),P+FVector(0,0,535+Bob),{432,190,472},Dyes[I],FRotator(0,45*I,0),TEXT("Sphere"));
+        }
+        for (int32 I=0;I<2;++I)
+            View.Shape(I?TEXT("burnbarb"):TEXT("burnbara"),P+FVector(0,0,205),{160,5,5},TEXT("5b4a40"),FRotator(0,I?135:45,0));
+        View.Shape(TEXT("burnpot"),P+FVector(0,0,213),{27,27,17},TEXT("5b4a40"),FRotator::ZeroRotator,TEXT("Cylinder"));
+        View.Shape(TEXT("burner"),P+FVector(0,0,235),{20,20,27+5*FMath::Sin(T*9)},TEXT("ffb35c"),FRotator::ZeroRotator,TEXT("Cone"));
+    }
+    const FVector Feet=Flyer?Flyer->At:Far?P+FVector(0,0,9):LaterDays::Spot(TEXT("The Balloonist"),S);
+    if (Flyer?Flyer->Steady() || (Flyer->Moving && !Flyer->Vehicle):Far) Yaw=Flyer?Flyer->Yaw:LaterDays::BasketYaw;
+    if (Living(View,TEXT("The Balloonist"),Feet,Yaw,T)) return;
+    const double Hop=Flyer && Flyer->Moving && !Flyer->Vehicle?FMath::Abs(FMath::Sin(Flyer->Travelled/31.))*2.5:0.;
+    FFigure Pilot{View,TEXT("pilot-"),Feet+FVector(0,0,Hop),Yaw};
     Pilot.Stand(TEXT("9b6548"),TEXT("8b5b34"),TEXT("44546a"),TEXT("6b3a24"),false,FMath::Sin(T*2)*.6);
     Pilot.Bit(TEXT("cap"),{-2,0,169},{27,26,16},TEXT("6d4327"));
     Pilot.Bit(TEXT("strap"),{-2,0,169},{28,27,4},TEXT("3f2a20"),TEXT("Cylinder"));
@@ -201,7 +336,8 @@ void Balloon(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
 
 void Festival(FScenePieces& View,const FFamilyStory& S,double T)
 {
-    if (S.Done(TEXT("hang_records")))
+    // The finished hall mesh includes the board inside the open doors.
+    if (S.Done(TEXT("hang_records")) && !View.State.StoryScene.Village.Exteriors.Contains(TEXT("town_hall")))
     {
         const auto& Hall=FVillagePlan::Get().Lots.FindChecked(TEXT("town_hall"));
         const FRotator Turn(0,Hall.Facing,0);
@@ -266,13 +402,47 @@ void Ring(ACampState& State,FScenePieces& View,double T)
 
 void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
 {
-    const FVector P(-5990,-1260,0);
+    if (S.Day==11 && !S.Find(TEXT("meet_ambrose"))) return;
+    const auto& Film=View.State.StoryScene.Stage;
+    const auto* Beast=Film.Find(TEXT("tortoise"));
+    const bool Walking=Beast && Beast->Moving;
+    const FVector Home=LaterDays::Tower();
+    // Long slow steps. The whole tower leans into each one.
+    const double Tread=Beast?Beast->Travelled/58.:0.;
+    const FVector P=Beast?Beast->At+FVector(0,0,Walking?FMath::Abs(FMath::Sin(Tread))*7.:0.):Home;
     const double Breath=FMath::Sin(T*.6)*3;
     auto Part=[&](const TCHAR* Id,FVector At,FVector Size,Tint Hue,Tint Kind=TEXT("Sphere"),FRotator Turn=FRotator::ZeroRotator)
     {
         View.Shape(FString(TEXT("tortoise-"))+Id,P+At,Size,Hue,Turn,Kind);
     };
-    const bool Real=View.Real(TEXT("tortoise"),TEXT("TortoiseTower"),P,180.f,FVector(1,1,1+Breath*.002));
+    bool Real=false,Moves=false;
+    auto& Later=View.State.StoryScene.Later;
+    if (auto* Alive=Later.Guests.Find(TEXT("tortoise")); Alive && Alive->Body)
+    {
+        Real=Moves=true;
+        Later.Here.Add(TEXT("tortoise"));
+        // The motion carries its own weight, so the feet stay on the ground.
+        Alive->Locate(Beast?Beast->At:Home,180);
+        // Mirrored, so the tower door opens toward the village.
+        Alive->Body->SetWorldScale3D(FVector(-1,1,1));
+        const double Rest=Beast?T-Beast->ActAt:99.;
+        // One full stride covers 105.6 cm in the 4 second walk.
+        double At=8.+FMath::Fmod(FMath::Max(0.,T-Later.Asleep),6.);
+        if (Beast && !Beast->Down) At=FMath::Fmod(Beast->Travelled/26.4,4.);
+        else if (Beast && Beast->Act==TEXT("Lie") && Rest<4.)
+        {
+            At=4.+Rest;
+            Later.Asleep=T;
+        }
+        else if (Beast && Beast->Act==TEXT("Blink") && Rest<4.) At=14.+Rest;
+        Alive->Take.Apply(*Alive->Body,At);
+    }
+    else if (CampScenery::Model(TEXT("TortoiseTower")))
+    {
+        Real=true;
+        View.Part(TEXT("tortoise"),TEXT("TortoiseTower"),FTransform(FRotator(Walking?FMath::Sin(Tread)*1.6:0.,90.,
+            Walking?FMath::Sin(Tread*2.)*1.1:0.),P,FVector(1,1,1+Breath*.002)));
+    }
     if (!Real)
     {
         Part(TEXT("shell"),{0,0,109+Breath},{448,284,206},TEXT("66704d"));
@@ -291,37 +461,47 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         Part(TEXT("window"),{41,66,369+Breath},{38,8,47},TEXT("ffd486"),TEXT("Cube"));
         Part(TEXT("pipe"),{93,0,389+Breath},{18,18,113},TEXT("4f5454"),TEXT("Cylinder"));
     }
-    const FVector Flue=Real?FVector(160,50,405):FVector(93,0,452);
+    const FVector Flue=Moves?FVector(143,-55,382):Real?FVector(160,50,405):FVector(93,0,452);
     if (S.Done(TEXT("pick_object")))
         for (int32 I=0;I<4;++I)
         {
             const double U=FMath::Frac(T*.13+I*.25);
             Part(*FString::Printf(TEXT("smoke%d"),I),Flue+FVector(U*43,FMath::Sin(T+I)*9,U*170),FVector(16+U*39),TEXT("d9d2e6"));
         }
-    // The stove and the bench stand on the grass for visitors.
-    Part(TEXT("stove"),{133,205,42},{56,51,68},TEXT("454c50"),TEXT("Cube"));
-    Part(TEXT("stovedoor"),{133,233,40},{31,5,27},S.Done(TEXT("pick_object"))?TEXT("ff9c4c"):TEXT("272d30"),TEXT("Cube"));
-    Part(TEXT("benchtop"),{-73,191,61},{151,49,8},TEXT("9b6a43"),TEXT("Cube"));
-    for (int32 I=0;I<2;++I) Part(I?TEXT("benchr"):TEXT("benchl"),{I?-10.:-136.,191,28},{9,43,57},TEXT("6f4730"),TEXT("Cube"));
-    const auto* Pick=S.Find(TEXT("pick_object"));
-    const int32 Taken=Pick && Pick->Closed && Pick->Picks.Num()?Pick->Picks[0]:0;
-    auto Object=[&](int32 Number,const TCHAR* Id,const TCHAR* Name,double X)
+    // The stove and the bench stand on the grass for visitors, once he has
+    // stopped and somebody has carried them out.
+    if (!Beast)
     {
-        return Taken==Number || View.Real(FString(TEXT("object-"))+Id,Name,P+FVector(X,191,65),90.f);
-    };
-    if (!Object(1,TEXT("match"),TEXT("CrackedMatch"),-126))
-    {
-        Part(TEXT("match"),{-126,191,68},{21,3,3},TEXT("e5bd84"),TEXT("Cube"));
-        Part(TEXT("matchhead"),{-115,191,68},{6,5,5},TEXT("c9432f"));
+        Part(TEXT("stove"),{133,205,42},{56,51,68},TEXT("454c50"),TEXT("Cube"));
+        Part(TEXT("stovedoor"),{133,233,40},{31,5,27},S.Done(TEXT("pick_object"))?TEXT("ff9c4c"):TEXT("272d30"),TEXT("Cube"));
+        Part(TEXT("benchtop"),{-73,191,61},{151,49,8},TEXT("9b6a43"),TEXT("Cube"));
+        for (int32 I=0;I<2;++I) Part(I?TEXT("benchr"):TEXT("benchl"),{I?-10.:-136.,191,28},{9,43,57},TEXT("6f4730"),TEXT("Cube"));
+        const auto* Pick=S.Find(TEXT("pick_object"));
+        const int32 Taken=Pick && Pick->Closed && Pick->Picks.Num()?Pick->Picks[0]:0;
+        auto Object=[&](int32 Number,const TCHAR* Id,const TCHAR* Name,double X)
+        {
+            return Taken==Number || View.Real(FString(TEXT("object-"))+Id,Name,P+FVector(X,191,65),90.f);
+        };
+        if (!Object(1,TEXT("match"),TEXT("CrackedMatch"),-126))
+        {
+            Part(TEXT("match"),{-126,191,68},{21,3,3},TEXT("e5bd84"),TEXT("Cube"));
+            Part(TEXT("matchhead"),{-115,191,68},{6,5,5},TEXT("c9432f"));
+        }
+        if (!Object(2,TEXT("whistle"),TEXT("LonelyWhistle"),-90)) Part(TEXT("whistle"),{-90,193,69},{22,7,7},TEXT("eee2c4"),TEXT("Cylinder"),{90,0,0});
+        if (!Object(3,TEXT("seed"),TEXT("StubbornSeed"),-55)) Part(TEXT("seed"),{-55,191,69},{9,8,11},TEXT("775239"));
+        if (!Object(4,TEXT("candle"),TEXT("SlowCandle"),-21)) Part(TEXT("candle"),{-21,191,74},{9,9,18},TEXT("f3e7c9"),TEXT("Cylinder"));
+        for (int32 I=0;I<3;++I)
+            Part(*FString::Printf(TEXT("cup%d"),I),{119.+I*14,205.-I*4,80.+I*7},{12,12,9},I%2?TEXT("d8b56b"):TEXT("77a4aa"),TEXT("Cylinder"),{0,0,I*9.f});
     }
-    if (!Object(2,TEXT("whistle"),TEXT("LonelyWhistle"),-90)) Part(TEXT("whistle"),{-90,193,69},{22,7,7},TEXT("eee2c4"),TEXT("Cylinder"),{90,0,0});
-    if (!Object(3,TEXT("seed"),TEXT("StubbornSeed"),-55)) Part(TEXT("seed"),{-55,191,69},{9,8,11},TEXT("775239"));
-    if (!Object(4,TEXT("candle"),TEXT("SlowCandle"),-21)) Part(TEXT("candle"),{-21,191,74},{9,9,18},TEXT("f3e7c9"),TEXT("Cylinder"));
-    for (int32 I=0;I<3;++I)
-        Part(*FString::Printf(TEXT("cup%d"),I),{119.+I*14,205.-I*4,80.+I*7},{12,12,9},I%2?TEXT("d8b56b"):TEXT("77a4aa"),TEXT("Cylinder"),{0,0,I*9.f});
 
-    if (View.Real(TEXT("ambrose"),TEXT("GuestAmbrose"),LaterDays::Spot(TEXT("Ambrose"),S),Yaw,FVector(1,1,1+FMath::Sin(T*1.2)*.003))) return;
-    FFigure Him{View,TEXT("ambrose-"),LaterDays::Spot(TEXT("Ambrose"),S),Yaw};
+    const auto* Scholar=Film.Find(TEXT("Ambrose"));
+    // He is indoors until he leans out of the door to say hello.
+    if (Beast && (!Scholar || Scholar->Hidden() || (Scholar->Vehicle && !Moves))) return;
+    const FVector Feet=Scholar?Scholar->At:LaterDays::Spot(TEXT("Ambrose"),S);
+    if (Scholar && (Scholar->Moving || Scholar->Steady())) Yaw=Scholar->Yaw;
+    if (Living(View,TEXT("Ambrose"),Feet,Yaw,T) ||
+        Statue(View,TEXT("ambrose"),TEXT("GuestAmbrose"),Feet,Yaw,T,Scholar)) return;
+    FFigure Him{View,TEXT("ambrose-"),Feet,Yaw};
     Him.Stand(TEXT("d8a88a"),TEXT("635e95"),TEXT("494365"),TEXT("d9d4ca"),true,FMath::Sin(T*1.2)*.6);
     Him.Bit(TEXT("beard"),{10,0,138},{15,19,37},TEXT("e5e0d5"));
     Him.Bit(TEXT("hatbrim"),{0,0,171},{45,45,5},TEXT("494577"),TEXT("Cylinder"));
@@ -503,9 +683,41 @@ void Flash(FScenePieces& View,const FCastMark& Mark,int32 Number,double Age)
 }
 }
 
+void FLaterScene::Arrive(ACampState& State)
+{
+    if (Tried) return;
+    Tried=true;
+    for (const auto& Row:{TPair<const TCHAR*,const TCHAR*>(TEXT("Ezgi"),TEXT("VillageEzgi")),
+        TPair<const TCHAR*,const TCHAR*>(TEXT("The Balloonist"),TEXT("VillageBalloonist")),
+        TPair<const TCHAR*,const TCHAR*>(TEXT("Ambrose"),TEXT("VillageAmbrose")),
+        TPair<const TCHAR*,const TCHAR*>(TEXT("tortoise"),TEXT("VillageTortoise"))})
+    {
+        FCampPerformer Guest;
+        if (Guest.Make(State,Row.Value,FVector::ZeroVector,90))
+        {
+            if (Row.Key==FString(TEXT("Ezgi"))) Guest.Body->SetWorldScale3D(FVector(LaterDays::EzgiScale));
+            Guests.Add(Row.Key,Guest);
+        }
+    }
+    if (Ox.Make(State,TEXT("Ox"),FVector::ZeroVector,0)) OxWalk.Read(TEXT("OxWalk"));
+    StepDown.Read(TEXT("SceneStepDownEzgi"));
+}
+
+void FLaterScene::Leave()
+{
+    auto Seen=[this](const FString& Name,FCampPerformer& Guest)
+    {
+        if (Guest.Body && Guest.Body->IsVisible()!=Here.Contains(Name)) Guest.Body->SetVisibility(Here.Contains(Name));
+    };
+    for (auto& Row:Guests) Seen(Row.Key,Row.Value);
+    Seen(TEXT("ox"),Ox);
+}
+
 void FLaterScene::Show(ACampState& State,float Dt)
 {
     if (!CampScenery::Visible(State)) return;
+    Arrive(State);
+    Here.Reset();
     const auto& S=State.Story;
     const double T=State.StageTime();
     FScenePieces View{State,Models};
@@ -523,6 +735,7 @@ void FLaterScene::Show(ACampState& State,float Dt)
     {
         if (S.Day==8 || S.Done(TEXT("claws_a"))) Claws(View,S);
         if (S.Day>=11) OddPlace(View,S,T);
+        Leave();
         return;
     }
     auto Look=[&](const TCHAR* Name)
@@ -539,6 +752,7 @@ void FLaterScene::Show(ACampState& State,float Dt)
     if (S.Day>=10) Festival(View,S,T);
     if (S.Day==10 && Night) Ring(State,View,T);
     if (S.Day>=11) Tortoise(View,S,T,Look(TEXT("Ambrose")));
+    Leave();
 
     const bool Lit=S.Day>=10 && S.Phase>=FFamilyStory::Dusk && S.Done(TEXT("string_c"));
     if (Lit && !Lamps.Num())

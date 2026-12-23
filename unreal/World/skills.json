@@ -28,9 +28,9 @@
       "ceiling": "Up to twice as much wood.",
       "unlocks": [
         {"level": 1, "id": "rough_wood", "name": "Floors, walls, doors, roofs and stairs in wood and stone"},
-        {"level": 5, "id": "fence", "name": "Village fences, plain plaster, chevron planks and 3x3 beds"},
+        {"level": 5, "id": "fence", "name": "Village fences, plain plaster, chevron planks and 3x3 gardens"},
         {"level": 10, "id": "timber", "name": "Curved timber braces, honeycomb wood and fitted boulders"},
-        {"level": 15, "id": "windows", "name": "Stone lanterns, diamond brick and 4x4 beds"},
+        {"level": 15, "id": "windows", "name": "Stone lanterns, diamond brick and 4x4 gardens"},
         {"level": 20, "id": "masonry", "name": "The compass rose and checkered slate roofs"},
         {"level": 25, "id": "pattern_book", "name": "Pattern book for shared builds"},
         {"level": 30, "id": "trim", "name": "Carved trim and fine furniture"}
@@ -91,7 +91,7 @@
       "owner": "hazel",
       "ceiling": "Up to twice the harvest.",
       "unlocks": [
-        {"level": 1, "id": "starter_seeds", "name": "2x2 beds and starter vegetables"},
+        {"level": 1, "id": "starter_seeds", "name": "2x2 gardens and starter vegetables"},
         {"level": 5, "id": "berries", "name": "Berries and herbs"},
         {"level": 10, "id": "flowers", "name": "Flowers and dyes"},
         {"level": 15, "id": "grain", "name": "Grain and pumpkins"},
@@ -221,7 +221,7 @@
     },
     "tobin": {
       "name": "Tobin",
-      "line": "{item}. Got a spot on the bench for you. Don't tell the cat."
+      "line": "{item}. Got a spot on the bench for you, any time."
     },
     "wren": {
       "name": "Wren",

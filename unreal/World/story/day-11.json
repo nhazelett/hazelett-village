@@ -8,8 +8,8 @@
   "bed": "cabin_door",
   "targets": {
     "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
-    "tower": {"at_cm": [-5990, -1080, 0], "radius_cm": 300},
-    "bench": {"at_cm": [-5990, -1080, 0], "radius_cm": 300},
+    "tower": {"at_cm": [-4850, -1120, 0], "radius_cm": 300},
+    "bench": {"at_cm": [-4850, -1120, 0], "radius_cm": 300},
     "odd_place": {"area": "whisperwood", "at_cm": [1450, 830, 0], "radius_cm": 420},
     "band": {"at_cm": [-8480, 193, 0], "radius_cm": 439}
   },
@@ -23,39 +23,93 @@
       "why": "A house walked in overnight, and everyone else is too nervous to knock.",
       "scene": {
         "view": 90,
-        "at": {"Mayor Hale": [-6100, -800], "Wren": [-5830, -870], "Bramble": [-6190, -680]},
+        "at": {
+          "tortoise": [-4216.4, -1300],
+          "Mayor Hale": [-5010, -690],
+          "Wren": [-4800, -660],
+          "Bramble": [-5170, -600]
+        },
         "lines": [
           {
+            "seconds": 5.4,
+            "cam": {"eye": [[-4960, -900, 85], [-5010, -850, 120]], "look": ["tortoise"], "fov": 52},
+            "move": {"tortoise": [[-4775, -1300]]},
+            "pace": {"tortoise": 66}
+          },
+          {
             "speaker": "Mayor Hale",
-            "line": "There's a house on that tortoise. That was NOT there last night. Nobody panic. I'm not panicking."
+            "line": "That is a tortoise. There's a house on that tortoise. Nobody panic. I'm not panicking.",
+            "seconds": 6,
+            "cam": {"eye": [[-4860, -960, 150], [-4900, -940, 150]], "look": ["Mayor Hale"], "fov": 48},
+            "act": {"Mayor Hale": "LookUp", "Wren": "LookUp", "Bramble": "LookUp"}
+          },
+          {
+            "seconds": 4.2,
+            "cam": {
+              "eye": [[-5420, -660, 70], [-5400, -690, 100]],
+              "look": [[-4825, -1300, 330], [-4825, -1300, 190]],
+              "fov": 56
+            },
+            "act": {"tortoise": "Lie"}
           },
           {
             "speaker": "Wren",
-            "line": "I followed its tracks this morning. It walked right through the middle of the Whisperwood, and nothing in there went near it."
+            "line": "I found its tracks this morning. It walked right through the middle of the Whisperwood, and nothing in there went near it."
           },
-          {"speaker": "Bramble", "line": "I saw a light moving around in that window. There was nobody holding it."},
-          {"speaker": "Mayor Hale", "line": "H-hello? We're friendly! Are YOU friendly?"},
+          {
+            "speaker": "Bramble",
+            "line": "I saw a light moving around in that window. There was nobody holding it.",
+            "cam": {
+              "eye": [[-5060, -430, 185], [-4960, -560, 215]],
+              "look": ["Bramble", [-4735, -1234, 310]],
+              "fov": 46
+            },
+            "act": {"Bramble": "Point"}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "H-hello? We're friendly! Are YOU friendly?",
+            "act": {"Mayor Hale": "Wave"}
+          },
           {
             "speaker": "Ambrose",
-            "line": "Oh! People! Yes, hello! Very friendly. I'm Ambrose Thistlewick. I'm a scholar. I study things that shouldn't happen, and then do."
+            "line": "Oh! People! Yes, hello! Very friendly. Do forgive me, I was talking to the kettle.",
+            "seconds": 6,
+            "cam": {"eye": [[-4930, -800, 215], [-4900, -850, 235]], "look": ["Ambrose"], "fov": 38},
+            "act": {"Ambrose": "Lean"}
           },
-          {"speaker": "Mayor Hale", "line": "Do you mean MAGIC? Real magic? I thought that was only in stories."},
+          {
+            "speaker": "Ambrose",
+            "line": "I'm Ambrose Thistlewick. I'm a scholar. I study things that shouldn't happen, and then do.",
+            "cam": {"eye": [[-5010, -840, 165], [-4960, -810, 165]], "look": ["Ambrose"], "fov": 46},
+            "move": {"Ambrose": [[-4485, -1040], [-4825, -995]]},
+            "pace": {"Ambrose": 150},
+            "seconds": 6
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Do you mean MAGIC? Real magic? I thought that was only in stories.",
+            "act": {"Mayor Hale": "Shrug"}
+          },
           {
             "speaker": "Ambrose",
             "line": "I never say that word out loud. It gets shy. But yes, I've been looking for it for forty years, and I've seen it twice."
           },
           {
             "speaker": "Ambrose",
-            "line": "Then three nights ago my kettle started humming, all by itself, and it wouldn't stop until I turned toward your lights."
+            "line": "Then three nights ago my kettle started humming, all by itself, and it wouldn't stop until I turned toward your lights.",
+            "cam": {"eye": [[-5080, -760, 175], [-5010, -770, 175]], "look": ["Ambrose"], "fov": 42}
           },
           {"speaker": "Wren", "line": "Is it dangerous? We've only just got everybody settled in."},
           {
             "speaker": "Ambrose",
-            "line": "Only to eyebrows. I won't touch a thing without asking, I promise. I'd just like to meet whoever lit those lamps."
+            "line": "Only to eyebrows. I won't touch a thing without asking, I promise. I'd just like to meet whoever lit those lamps.",
+            "act": {"Ambrose": "Laugh"}
           },
           {
             "speaker": "Bramble",
-            "line": "That'd be our friend here. Go on and talk to him. We'll be right behind you. A little way behind you."
+            "line": "That'd be our friend here. Go on and talk to him. We'll be right behind you. A little way behind you.",
+            "shot": "tall"
           }
         ]
       },
@@ -71,7 +125,10 @@
         }
       ],
       "done": [
-        {"speaker": "Ambrose", "line": "You're standing on him? So I am. So we are. How marvellous."},
+        {
+          "speaker": "Ambrose",
+          "line": "Before you ask, yes, he's real, and yes, he knows I live up there. I think he likes the company."
+        },
         {
           "speaker": "Ambrose",
           "line": "No, no, don't go. You've got a... hm. Never mind what you've got. Could you try something for me?"
@@ -117,7 +174,10 @@
           "speaker": "Ambrose",
           "line": "It isn't the object, you see. It never was. It's this place. All those lamps. All those people. It woke something up."
         },
-        {"speaker": "Ambrose", "line": "And it picked you. Or you picked it. I'll need another forty years for that one."}
+        {
+          "speaker": "Ambrose",
+          "line": "And it picked you. Or you picked it. I'll need another forty years for that one."
+        }
       ],
       "steps": [
         {
@@ -176,7 +236,10 @@
       ],
       "done": [
         {"speaker": "Ambrose", "line": "You did it! I felt it from here! He felt it! He put his head OUT!"},
-        {"speaker": "Ambrose", "line": "I can teach you more. When you like. There's no hurry. I've only just stopped hurrying."}
+        {
+          "speaker": "Ambrose",
+          "line": "I can teach you more. When you like. There's no hurry. I've only just stopped hurrying."
+        }
       ],
       "job_card": {
         "title": "Your gift",

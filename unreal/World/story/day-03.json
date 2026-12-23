@@ -3,8 +3,8 @@
   "day": 3,
   "fade_seconds": 3,
   "hint": "There are sparks coming from the old forge.",
-  "entrance": "Don't touch the cat",
-  "night": "There are three of them playing by the fire tonight. Soot has gone to sleep in the bass case.",
+  "entrance": "The old forge",
+  "night": "There are three of them playing by the fire tonight, and Tobin hasn't missed a note.",
   "bed": "cabin_door",
   "targets": {
     "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
@@ -21,15 +21,56 @@
       "why": "Stone tools chip, and this is the only forge for miles.",
       "scene": {
         "view": 90,
-        "at": {"Tobin": [-6970, -860], "Mayor Hale": [-7100, -735], "Bramble": [-6845, -725]},
+        "at": {"Tobin": [-6990, -1325], "Mayor Hale": [-6080, -330], "Bramble": [-5970, -400]},
         "lines": [
           {
+            "seconds": 4.5,
+            "cam": {
+              "eye": [[-6330, -330, 430], [-6560, -560, 330], [-6700, -690, 250]],
+              "look": [[-6970, -1400, 240], [-6970, -1330, 150]],
+              "fov": 54
+            }
+          },
+          {
             "speaker": "Mayor Hale",
-            "line": "Good morning! We saw sparks! Are you all right in there? Is that your cat?"
+            "line": "Sparks! Bramble, look! There are SPARKS coming out of that old forge!",
+            "seconds": 4.4,
+            "cam": {
+              "eye": [[-6800, -540, 150], [-6730, -640, 165]],
+              "look": ["Mayor Hale", [-6970, -1400, 290]],
+              "fov": 50
+            },
+            "move": {
+              "Mayor Hale": [[-6700, -440], [-7080, -880]],
+              "Bramble": [[-6600, -540], [-6640, -760], [-6860, -880]]
+            },
+            "pace": {"Mayor Hale": 270, "Bramble": 225}
+          },
+          {
+            "speaker": "Bramble",
+            "line": "I see them. Slow down, Barnaby. That fire's been out for longer than I've been walking this road.",
+            "seconds": 6,
+            "cam": {"eye": [[-6955, -640, 150], [-6935, -665, 152]], "look": ["Bramble"], "fov": 42}
+          },
+          {
+            "seconds": 3.4,
+            "cam": {"eye": [[-6960, -740, 175], [-6965, -790, 165]], "look": ["Tobin"], "fov": 48},
+            "move": {"Tobin": [[-6952, -1190], [-6952, -1090], [-6978, -1050]]},
+            "pace": {"Tobin": 105}
           },
           {
             "speaker": "Tobin",
-            "line": "That's Soot. He's fine. I'm Tobin. My father ran this forge, and I learned to hold a hammer right where you're standing."
+            "line": "Morning. I didn't mean to wake anybody. I wanted to see if the chimney still worked before I came and said hello."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "You didn't wake us, we were thrilled! I'm Barnaby Hale, I'm the Mayor, and this is Bramble. Is this your forge?",
+            "act": {"Mayor Hale": "Wave"}
+          },
+          {
+            "speaker": "Tobin",
+            "line": "It was my father's. I'm Tobin. I learned to hold a hammer right where you're standing, back when I needed both hands to lift one.",
+            "act": {"Tobin": "Point"}
           },
           {"speaker": "Bramble", "line": "I always wondered whose it was. It's been cold as long as I've known it."},
           {
@@ -38,33 +79,53 @@
           },
           {
             "speaker": "Tobin",
-            "line": "A few nights ago I saw lamps on this road. I hadn't seen a light down here in years, so I packed up the cat and started walking."
+            "line": "A few nights ago I saw lamps on this road. I hadn't seen a light down here in years, so I packed up my hammers and my cat and started walking.",
+            "cam": {"eye": [[-6785, -925, 175], [-6800, -950, 172]], "look": ["Tobin"], "fov": 50}
           },
           {"speaker": "Mayor Hale", "line": "And what is it you do? Exactly?"},
           {
             "speaker": "Tobin",
             "line": "I'm a blacksmith. Axes, picks, hinges, nails. If it's made of iron, I can make it, and if it's broken I can mend it."
           },
-          {"speaker": "Mayor Hale", "line": "A BLACKSMITH! Well we need tools! You'll fit right in!"},
+          {
+            "speaker": "Mayor Hale",
+            "line": "A BLACKSMITH! Well we need tools! You'll fit right in!",
+            "act": {"Mayor Hale": "Excited", "Bramble": "Laugh"}
+          },
           {
             "speaker": "Tobin",
-            "line": "I'd like that. I want to get this place running again, but it's a big job for one man and a cat."
+            "line": "I'd like that. I want to get this place running again, but look at it. That's a lot of wall for one man.",
+            "cam": {"eye": [[-6700, -850, 220], [-6620, -930, 260]], "look": ["Tobin", [-6970, -1420, 130]], "fov": 56},
+            "face": {"Tobin": [-6760, -1030]}
           },
-          {"speaker": "Mayor Hale", "line": "Then you'll have help! We have the best help there is!"}
+          {
+            "speaker": "Mayor Hale",
+            "line": "Then you'll have help! We have the best help there is!",
+            "shot": "wide",
+            "act": {"Mayor Hale": "Excited"}
+          }
         ]
       },
       "brief": [
-        {"speaker": "Tobin", "line": "That's my spot, Soot. I need it. Don't you start purring."},
+        {
+          "speaker": "Tobin",
+          "line": "Good, you're here. The Mayor tells me you put that cabin back together, so you'll do."
+        },
         {
           "speaker": "Tobin",
           "line": "Most of the walls have come down, but the chimney's sound and so is the anvil. We can work with that."
         },
         {
           "speaker": "Tobin",
-          "line": "I'll lay the walls. You pick how they look. And stop looking at the cat, he likes it."
+          "line": "I'll lay the stone myself. You pick how it looks. My father would've wanted it to look like something."
         }
       ],
-      "done": [{"speaker": "Tobin", "line": "Walls. Chimney. Cat. Good enough."}],
+      "done": [
+        {
+          "speaker": "Tobin",
+          "line": "Four walls and a chimney. It hasn't looked like this since I was a boy. Thank you."
+        }
+      ],
       "steps": [
         {"id": "soot", "type": "talk", "target": "forge", "scope": "shared", "text": "Talk to Tobin at the old forge."},
         {
@@ -136,11 +197,25 @@
       ],
       "finale": {
         "view": 180,
-        "at": {"Tobin": [202, 188]},
+        "at": {"Tobin": [-430, 330]},
         "lines": [
-          {"speaker": "Tobin", "line": "Evening. I could hear you two all the way up at the forge. You're good."},
+          {
+            "seconds": 4.2,
+            "cam": {"eye": [[560, 470, 185], [500, 400, 170]], "look": ["Tobin"], "fov": 44},
+            "move": {"Tobin": [[-60, 300], [202, 188]]},
+            "pace": {"Tobin": 158}
+          },
+          {
+            "speaker": "Tobin",
+            "line": "Evening. I could hear you two all the way up at the forge. You're good.",
+            "shot": "wide"
+          },
           {"speaker": "Clem", "line": "Well, thank you! Come and sit down. What's in the big case?"},
-          {"speaker": "Tobin", "line": "It's a bass. I play a little bit. I was wondering if you'd mind some company."},
+          {
+            "speaker": "Tobin",
+            "line": "It's a bass. I play a little bit. I was wondering if you'd mind some company.",
+            "act": {"Tobin": "Shrug"}
+          },
           {
             "speaker": "Bramble",
             "line": "There's always room in our band. Clem and I have been playing together for years, we'd be honored if you played along."

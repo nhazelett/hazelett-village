@@ -72,6 +72,7 @@ void FLotScene::Refresh(ACampState& State)
         Shown=Key;
         for (const auto& Part:Parts) if (Part.IsValid()) Part->DestroyComponent();
         Parts.Reset();
+        Exteriors.Reset();
         if (Body.IsValid()) Body->DestroyComponent();
         Body.Reset();
         for (const auto& Lot:Sites.Lots)
@@ -131,7 +132,8 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     // The frame goes up by hand. Once the roof is on, show the finished pavilion.
     if (Lot.Id==TEXT("pavilion") && Lot.Stage>=2 && CampScenery::Model(TEXT("NamingPavilion")))
     {
-        auto* Real=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),Plot.Local(45,0,0)));
+        auto* Real=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),Plot.Local(45,0,0),
+            FVector(1.75,1.75,1.35)));
         Real->ComponentTags.Add(FName(*Lot.Id));
         Parts.Add(Real);
         return;
@@ -168,6 +170,27 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
         Birch=*Design->Wall;
         Shingle=*Design->Roof;
         Eave=*Design->Trim;
+    }
+    // The host already saves and replicates the choice and build stage.
+    // The optional art pack is visual only. Preserve signs, work and fallback shapes.
+    if (Lot.Stage==3 && Design && !Sign && !Staff)
+    {
+        const FString Asset=TEXT("VillageLot_")+Design->Id;
+        if (auto* Model=CampScenery::Model(Asset))
+        {
+            auto* Exterior=NewObject<UStaticMeshComponent>(&State);
+            Exterior->SetCollisionProfileName(TEXT("NoCollision"));
+            Exterior->SetGenerateOverlapEvents(false);
+            Exterior->SetCanEverAffectNavigation(false);
+            Exterior->SetStaticMesh(Model);
+            Exterior->SetWorldTransform(FTransform(FRotator(0,Plot.Facing,Tilt),Plot.Centre));
+            Exterior->ComponentTags.Add(FName(*Lot.Id));
+            Exterior->RegisterComponent();
+            Parts.Add(Exterior);
+            Exteriors.Add(Lot.Id);
+            CAMP_LOG(Display,TEXT("LOT exterior %s %s"),*Lot.Id,*Asset);
+            return;
+        }
     }
     const bool Loft=Design && Design->Shape==TEXT("loft");
     const bool Double=Design && Design->Shape==TEXT("double");

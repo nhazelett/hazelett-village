@@ -30,10 +30,10 @@ FFarmUse ACamper::GardenUse(const FFamilyStory& S,bool Lesson) const
     {
         if (BedSide)
             return {MovingBed?Garden::Move:Garden::Place,MovingBed,BedSide,
-                FString::Printf(TEXT("F   %s %d x %d bed"),MovingBed?TEXT("Move"):TEXT("Place"),BedSide,BedSide)};
+                FString::Printf(TEXT("F   %s %d x %d garden"),MovingBed?TEXT("Move"):TEXT("Place"),BedSide,BedSide)};
         if (Key==TEXT("sow_pouch")) return {Garden::Sow,P.FirstBed,0,TEXT("F   Plant your mystery seed")};
-        if (Key==TEXT("first_splash")) return {Garden::Water,P.FirstBed,0,TEXT("F   Water the whole bed")};
-        if (Key==TEXT("pull_roots")) return {Garden::Pull,P.FirstBed,0,TEXT("F   Harvest your bed")};
+        if (Key==TEXT("first_splash")) return {Garden::Water,P.FirstBed,0,TEXT("F   Water the whole garden")};
+        if (Key==TEXT("pull_roots")) return {Garden::Pull,P.FirstBed,0,TEXT("F   Harvest your garden")};
         if (Key==TEXT("raise_crow")) return {Garden::Raise,0,0,TEXT("F   Build the scarecrow")};
         if (Key==TEXT("dress_crow"))
         {

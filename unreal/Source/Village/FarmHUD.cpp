@@ -158,7 +158,7 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
         if (!Person.Feed.Num()) Write(TEXT("No visitors yet."),482,385,354,Brown,15,false,true);
         for (int32 J=0;J<FMath::Min(4,Person.Feed.Num());++J)
             Write(Person.Feed[Person.Feed.Num()-1-J],482,376+J*20,360,Brown,14);
-        Write(TEXT("Z   New bed or size        F   Place        U   Move        Y   Pack empty bed        T   Choose        E   Tend"),38,483,820,Cream,14,true,true);
+        Write(TEXT("Z   New garden or size        F   Place        U   Move        Y   Pack empty garden        T   Choose        E   Tend"),38,483,820,Cream,14,true,true);
         Write(TEXT("T   Skills          K   Bestiary and supplies          J  /  Esc   Close board"),38,507,820,Gold,14,true,true);
         return;
     }
@@ -179,8 +179,8 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
         const bool Clear=FMath::Abs(Here.Z-92.-Aim.Z)<125. && F.Space(State.Field,Aim,Facing,Use.Option,Use.Id);
         const auto Half=Use.Option*R.Square*.5;
         const auto* Reason=FVillagePlan::Get().ClearFor(Aim,Half,Half,Facing);
-        Top=Clear?Use.Hint:Reason?Reason:State.Field.bOpen?TEXT("Try level, clear ground off the road."):TEXT("Leave room for the other beds.");
-        Hint=Use.Id?TEXT("U   Cancel move"):TEXT("Z   Bed size     /     Building 5 and 15 unlock larger beds");
+        Top=Clear?Use.Hint:Reason?Reason:State.Field.bOpen?TEXT("Try level, clear ground off the road."):TEXT("Leave room for the other gardens.");
+        Hint=Use.Id?TEXT("U   Cancel move"):TEXT("Z   Garden size     /     Building 5 and 15 unlock larger gardens");
     }
     else if (Help.Action==Garden::Pick || Help.Action==Garden::Donate || Help.Action==Garden::Claim)
     {
@@ -203,7 +203,7 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
     else if (!Use.Action && S.Done(TEXT("show_harvest")) &&
         (Person.Delivery.Goods.Num() || (S.Day==5 && FVector::Dist2D(Here,R.SeedTable.At())<1250)))
     {
-        Top=TEXT("Z   New bed      /      J then T   Garden board");
+        Top=TEXT("Z   New garden      /      J then T   Garden board");
         if (Person.Delivery.Goods.Num()) Hint=TEXT("A harvest is waiting in your crate.");
     }
     if (Top.IsEmpty()) return;

@@ -94,8 +94,8 @@
       "id": "hazel_home",
       "name": "Hazel's home",
       "kind": "house",
-      "at_cm": [-6650, 1160, 0],
-      "facing": 180,
+      "at_cm": [-7350, 1110, 0],
+      "facing": 0,
       "footprint_cm": [320, 340],
       "bundle": 2,
       "looks": [
@@ -126,32 +126,11 @@
       ]
     },
     {
-      "id": "tobin_home",
-      "name": "Tobin's home",
-      "kind": "house",
-      "at_cm": [-7100, -790, 0],
-      "facing": 180,
-      "footprint_cm": [320, 340],
-      "bundle": 2,
-      "looks": [
-        {"id": "low_stone", "label": "Low and Solid", "picture": "gable", "wall": "9d9587", "roof": "4a4f57", "trim": "46342a"},
-        {
-          "id": "anvil_house",
-          "label": "The Second Chimney",
-          "picture": "double",
-          "wall": "a68f76",
-          "roof": "6d4436",
-          "trim": "44302a"
-        },
-        {"id": "cat_loft", "label": "The Cat's Loft", "picture": "loft", "wall": "ab9b84", "roof": "56604f", "trim": "493427"}
-      ]
-    },
-    {
       "id": "wren_home",
       "name": "Wren's home",
       "kind": "house",
-      "at_cm": [-7160, 710, 0],
-      "facing": 180,
+      "at_cm": [-6050, 800, 0],
+      "facing": -90,
       "footprint_cm": [320, 340],
       "bundle": 2,
       "looks": [
@@ -176,11 +155,11 @@
     },
     {
       "id": "pavilion",
-      "name": "Naming Pavilion",
+      "name": "Village Pavilion",
       "kind": "house",
-      "at_cm": [-6500, -640, 0],
-      "facing": 180,
-      "footprint_cm": [420, 420],
+      "at_cm": [-6240, -960, 0],
+      "facing": 90,
+      "footprint_cm": [780, 780],
       "bundle": 2
     }
   ]

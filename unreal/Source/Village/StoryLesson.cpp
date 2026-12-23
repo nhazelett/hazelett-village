@@ -112,6 +112,10 @@ FVector FFamilyStory::Teacher(const FString& Name) const
 {
     const auto& Plan=FVillagePlan::Get();
     const auto& Book=FStoryBook::Get();
+    // Whoever has the next job waits where the work is.
+    if (const auto* Mark=Current(); Mark && Phase==Daytime)
+        if (const auto* Task=Book.Task(Mark->Key); Task && Task->Giver==Name && Task->Stand.Num() &&
+            Mark->Key!=TEXT("steady_wall")) return Task->Stand[0];
     if (Name==TEXT("Mayor Hale"))
     {
         if (Current() && Current()->Key==TEXT("steady_wall"))
@@ -124,7 +128,7 @@ FVector FFamilyStory::Teacher(const FString& Name) const
     if (Name==TEXT("Tobin"))
     {
         const auto& R=FForgeRules::Get();
-        if ((Day==4 && !Done(TEXT("take_sword"))) || Phase==Night) return R.Stage;
+        if (Phase==Night) return R.Stage;
         return Plan.Lots[TEXT("forge")].Local(R.Smith.X,R.Smith.Y,R.Smith.Z);
     }
     if (Name==TEXT("Wren") && Day>=8 && (Phase==Night || Phase==Sleep)) return LaterDays::WrenSeat();
