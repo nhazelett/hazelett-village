@@ -55,15 +55,18 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     // Leave the ruts on the verge as the cart rolls out onto the lane.
     if (!S.Done(TEXT("stall_3")))
     {
-        V.Shape(TEXT("mud"),Start+FVector(0,0,1),{408,219,8},TEXT("745034"),FRotator(0,-5,0),TEXT("Sphere"));
+        V.Shape(TEXT("mud"),Start+FVector(0,0,1),{408,219,8},TEXT("4b3323"),FRotator(0,-5,0),TEXT("Sphere"));
         for (int I=0;I<7;++I)
         {
             const auto Id=TEXT("rut")+FString::FromInt(I);
             V.Shape(Id,Start+FVector(-145+54*I,67*FMath::Cos(17.*I),2),{118,86,9},
-                I%2?TEXT("805439"):TEXT("67402a"),FRotator(0,47*I,0),TEXT("Sphere"));
+                I%2?TEXT("5b3d2a"):TEXT("422a1d"),FRotator(0,47*I,0),TEXT("Sphere"));
             V.Shape(Id+TEXT("spot"),Start+FVector(296-12*I,102*FMath::Sin(9.*I),2),
                 {16.+6*(I%3),12,5},TEXT("745034"),FRotator(0,-17*I,0),TEXT("Sphere"));
         }
+        // Standing water round the wheel that went in.
+        V.Shape(TEXT("puddle"),Start+FVector(-70,-74,1),{236,118,18},TEXT("55686b"),FRotator(0,-6,0),TEXT("Sphere"));
+        V.Shape(TEXT("ripple"),Start+FVector(-64,-80,2),{150,70,18.5},TEXT("7f9496"),FRotator(0,9,0),TEXT("Sphere"));
         for (int I:{-1,1})
             V.Shape(TEXT("track")+FString::FromInt(I),Start+FVector(79,68*I,5),
                 {342,15,6},TEXT("513526"),FRotator::ZeroRotator,TEXT("Sphere"));

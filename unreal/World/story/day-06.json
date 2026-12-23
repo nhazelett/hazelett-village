@@ -24,7 +24,7 @@
       "why": "Whatever's cooking in that cart, it's stuck in the mud.",
       "scene": {
         "view": -75,
-        "at": {"cart": [-4150, -364], "Mayor Hale": [-5950, -470], "Bramble": [-5850, -560]},
+        "at": {"cart": [-4150, -364], "Mayor Hale": [-5700, -600], "Bramble": [-5640, -700]},
         "lines": [
           {
             "seconds": 5,
@@ -36,33 +36,40 @@
             "speaker": "Mags",
             "line": "Not far now, old girl. Can you smell that? Somebody up there is growing carrots. FRESH ones.",
             "seconds": 5.4,
-            "cam": {"eye": [[-4960, -690, 165], [-5060, -700, 165]], "look": ["Mags"], "fov": 42}
+            "cam": {"eye": [[-4960, -690, 165], [-5060, -700, 165]], "look": ["Mags"], "fov": 52}
           },
-          {
-            "seconds": 2.4,
-            "cam": {"eye": [[-5540, -560, 45], [-5510, -580, 55]], "look": ["cart"], "fov": 50}
-          },
+          {"seconds": 2.4, "cam": {"eye": [[-5540, -560, 45], [-5510, -580, 55]], "look": ["cart"], "fov": 50}},
           {
             "seconds": 5.2,
-            "cam": {"eye": [[-5030, -740, 112], [-5075, -705, 118]], "look": [[-5150, -340, 100], [-5120, -330, 118]], "fov": 52},
+            "cam": {
+              "eye": [[-5030, -800, 132], [-5075, -765, 136]],
+              "look": [[-5150, -340, 142], [-5120, -330, 138]],
+              "fov": 52
+            },
             "act": {"Mags": "Heave"}
           },
           {
             "speaker": "Mags",
             "line": "Oh, petal, I'm sorry. I thought that puddle was shallow.",
-            "cam": {"eye": [[-4870, -600, 160], [-4900, -590, 158]], "look": ["Mags"], "fov": 38},
+            "cam": {"eye": [[-5030, -690, 178], [-5048, -660, 178]], "look": ["Mags"], "fov": 42},
             "move": {"Mags": [[-5088, -364]]},
-            "act": {"Mags": "Shrug"}
+            "act": {"Mags": "Shrug"},
+            "face": {"Mags": [-5200, -700]}
           },
           {
             "speaker": "Mayor Hale",
             "line": "Hold on! We're coming! Nobody lift anything until we get there!",
-            "seconds": 4.4,
+            "seconds": 5,
             "cam": {"eye": [[-5010, -640, 150], [-4950, -700, 150]], "look": ["Mayor Hale"], "fov": 48},
             "move": {"Mayor Hale": [[-5330, -640], [-4808, -450]], "Bramble": [[-5300, -720], [-4935, -420]]},
             "pace": {"Mayor Hale": 300, "Bramble": 270}
           },
-          {"speaker": "Bramble", "line": "Easy now. That wheel's in up to the axle.", "act": {"Bramble": "LookDown"}},
+          {
+            "speaker": "Bramble",
+            "line": "Easy now. That wheel's in up to the axle.",
+            "cam": {"eye": [[-5080, -830, 168], [-5062, -800, 165]], "look": [[-4960, -400, 148]], "fov": 54},
+            "act": {"Bramble": "LookDown"}
+          },
           {
             "speaker": "Mags",
             "line": "Oh, I know it is, love. I've been telling it so all morning. I'm Mags. I cook.",
@@ -71,7 +78,11 @@
           {
             "speaker": "Mayor Hale",
             "line": "You COOK? In THAT? Is that an OVEN on there?",
-            "cam": {"eye": [[-5000, -720, 170], [-5080, -700, 170]], "look": ["Mayor Hale", "cart"], "fov": 50},
+            "cam": {
+              "eye": [[-5000, -720, 170], [-5080, -700, 170]],
+              "look": ["Mayor Hale", [-5290, -364, 145]],
+              "fov": 58
+            },
             "act": {"Mayor Hale": "Point"}
           },
           {
@@ -88,7 +99,12 @@
             "line": "That's Hazel! We've got a farmer and a hunter, and not one of us can cook! Bramble burns WATER!",
             "act": {"Mayor Hale": "Excited"}
           },
-          {"speaker": "Bramble", "line": "I do. It's true.", "act": {"Bramble": "Shrug"}},
+          {
+            "speaker": "Bramble",
+            "line": "I do. It's true.",
+            "cam": {"eye": [[-4990, -815, 165], [-4980, -790, 165]], "look": [[-4955, -415, 150]], "fov": 54},
+            "act": {"Bramble": "Shrug"}
+          },
           {
             "speaker": "Mags",
             "line": "Well, we can't have that. Get me out of this puddle and I'll make supper for the lot of you.",
