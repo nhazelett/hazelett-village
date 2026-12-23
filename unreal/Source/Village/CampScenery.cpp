@@ -57,6 +57,8 @@ bool Dress(UStaticMeshComponent& Part,const FString& Name,UMaterialInterface* Pa
     UStaticMesh* Asset=Model(Name);
     if (!Asset) return false;
     Part.SetStaticMesh(Asset);
+    // The building kit carries its colours and its glow in its own material.
+    if (Name.StartsWith(TEXT("BK_"))) return true;
     FString Surface=Name;
     if(Name.Len()==6 && (Name.StartsWith(TEXT("Roots")) || Name.StartsWith(TEXT("Crown"))) &&
         Name[5]>='3' && Name[5]<='7')

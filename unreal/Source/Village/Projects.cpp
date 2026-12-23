@@ -297,7 +297,7 @@ void FProjectScene::Show(ACampState& State)
             Solid(TEXT("WalkLamp"),TEXT("Cylinder"),Lamp.Key+FVector(0,0,100),{.34,.34,2.});
             if (!Seen) continue;
             Piece(State,TEXT("BK_village_wisp_lamp"),FTransform(Turn,Lamp.Key),TEXT("Cylinder"),TEXT("5d3823"));
-            Glow(State,Lamp.Key+Turn.RotateVector(FVector(0,34,160)),Wisp,6200.f,900.f);
+            Glow(State,Lamp.Key+Turn.RotateVector(FVector(0,34,160)),Wisp,4600.f,860.f);
         }
     }
     if (Projects.Stands(TEXT("rose_arch")) && !Built.Contains(TEXT("rose_arch")))
@@ -310,7 +310,7 @@ void FProjectScene::Show(ACampState& State)
         if (Seen)
         {
             Piece(State,TEXT("BK_village_rose_arch"),FTransform(P),TEXT("Cube"),TEXT("8a5533"));
-            Glow(State,P+FVector(0,0,300),Wisp,6200.f,900.f);
+            Glow(State,P+FVector(0,0,300),Wisp,4600.f,860.f);
         }
     }
     if (Projects.Stands(TEXT("long_table")) && !Built.Contains(TEXT("long_table")))
@@ -328,7 +328,7 @@ void FProjectScene::Show(ACampState& State)
         if (Seen)
         {
             Piece(State,TEXT("BK_village_long_table"),FTransform(Turn,P),TEXT("Cube"),TEXT("9b572c"));
-            for (double Y:{-170.,0.,170.}) Glow(State,Local(0,Y,186),Y?Flame:Wisp,7000.f,700.f);
+            for (double Y:{-170.,0.,170.}) Glow(State,Local(0,Y,186),Y?Flame:Wisp,5200.f,680.f);
         }
     }
 }
