@@ -35,6 +35,24 @@ bool ReplaceWorld(IFileManager& FS,const FString& Temp,const FString& Path)
     return FS.Move(*Path,*Temp,true);
 #endif
 }
+// A virus scan, backup or anything else reading a save makes Windows refuse
+// to replace it for a few milliseconds. Wait for it, up to a quarter second.
+template<typename F> bool Persist(const TCHAR* Step,F&& Try)
+{
+    uint32 Code=0;
+    for (int32 I=0;I<12;++I)
+    {
+        if (I) FPlatformProcess::Sleep(FMath::Min(.003f*I,.03f));
+        if (Try())
+        {
+            if (I) CAMP_LOG(Display,TEXT("Camp save %s took %d tries, last error %u"),Step,I+1,Code);
+            return true;
+        }
+        Code=FPlatformMisc::GetLastError();
+    }
+    CAMP_LOG(Error,TEXT("Camp save could not %s, error %u"),Step,Code);
+    return false;
+}
 FString Key(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
 // A guest can log out on a stump. If the host played until it grew back,
 // return them on the nearest clear side without delaying the tree for days.
@@ -95,8 +113,9 @@ Object EventHeader(int32 Day,const FString& Actor,const FString& Verb)
 void AppendEvent(const FString& Dir,const Object& Row,const Object& Details)
 {
     Row->SetObjectField(TEXT("details"),Details);
-    if (!FFileHelper::SaveStringToFile(Encode(Row)+TEXT("\n"),*(Dir/TEXT("events.jsonl")),
-        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
+    const FString Line=Encode(Row)+TEXT("\n");
+    if (!Persist(TEXT("add an event"),[&]{ return FFileHelper::SaveStringToFile(Line,*(Dir/TEXT("events.jsonl")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append); }))
         CAMP_LOG(Error,TEXT("Camp event write failed"));
 }
 }
@@ -110,8 +129,14 @@ bool CampProfiles::Commit(const Object& Data,const FString& Path,bool Backup)
 {
     auto& FS=IFileManager::Get();
     const FString Temp=Path+TEXT(".tmp"), Text=Encode(Data);
-    return !Text.IsEmpty() && FFileHelper::SaveStringToFile(Text,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        && (!Backup || FS.Copy(*(Path+TEXT(".bak")),*Path)==COPY_OK) && ReplaceWorld(FS,Temp,Path);
+    if (Text.IsEmpty())
+    {
+        CAMP_LOG(Error,TEXT("Camp save could not be encoded"));
+        return false;
+    }
+    return Persist(TEXT("write"),[&]{ return FFileHelper::SaveStringToFile(Text,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); })
+        && (!Backup || Persist(TEXT("copy"),[&]{ return FS.Copy(*(Path+TEXT(".bak")),*Path)==COPY_OK; }))
+        && Persist(TEXT("replace"),[&]{ return ReplaceWorld(FS,Temp,Path); });
 }
 
 bool ACampMode::TestWorld(FString& Id)
@@ -613,6 +638,8 @@ void ACampMode::Save(const FString& Reason)
     if (!CampProfiles::Commit(Root,Dir/TEXT("world.json"),bPrimaryValid))
     {
         CAMP_LOG(Error,TEXT("Camp save failed, check disk space and write access"));
+        // Try again soon instead of waiting for the next minute.
+        GetWorldTimerManager().SetTimer(RetryTimer,this,&ACampMode::AutoSave,2.f,false);
         return;
     }
     bPrimaryValid=true;

@@ -674,7 +674,7 @@ private:
     TMap<int32,TSharedPtr<CampProfiles::FVisit>> Visits;
     void VisitEvent(int32 Seat,const FString& Direction,bool Joined=false);
     void SaveProfiles(const FString& Reason);
-    FTimerHandle SaveTimer;
+    FTimerHandle SaveTimer,RetryTimer;
     void AutoSave();
     void Capture(AController* PC, int32 Slot);
     void Event(const FString& Verb, int32 Slot=0, const FString& Reason=TEXT(""),const FGatherSite* Site=nullptr,TSharedPtr<FJsonObject> Payload=nullptr,const FString& Source=TEXT(""));
