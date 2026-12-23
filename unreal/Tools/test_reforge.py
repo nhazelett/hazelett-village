@@ -54,6 +54,7 @@ def vest(g):
     level=archer['edge']
     g.save.write_text(json.dumps(world))
     g.launch(1)
+    g.wait(1,g.ready)
     raised=lambda:[e for e in g.events() if e['verb']=='vest_raised']
     # One bill was put in, so the second try has nothing to spend.
     for _ in range(2):
@@ -131,6 +132,7 @@ def check(source,render):
         (g.save.parent/'events.jsonl').unlink()
         g.save.write_text(json.dumps(again))
         g.launch(1)
+        g.wait(1,g.ready)
         hammer(g,1)
         assert len(reforged(g))==1
         g.close(1)

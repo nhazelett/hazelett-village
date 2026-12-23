@@ -398,7 +398,7 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
         }
         if (Open && !Camper.bInWood && Hint.IsEmpty() && Story.Projecting() && FProjectRules::Get().Plans.ContainsByPredicate(
             [&](const auto& Project){ const auto* Row=Story.Projects.Find(Project.Id); return !Row || !Row->Paid; }))
-            Hint=TEXT("The noticeboard shows what the village could build next");
+            Hint=TEXT("See the village projects on the noticeboard");
         Ratio=1;
     }
     else if (Story.Phase==FFamilyStory::Sleep)

@@ -4,7 +4,7 @@
     {
       "id": "lantern_walk",
       "name": "The Lantern Walk",
-      "does": "Wisp lamps along the road, all the way to the Whisperwood",
+      "does": "Wisp lamps from the village road to the Whisperwood",
       "done": "The Lantern Walk is lit. Follow the lamps out to the Whisperwood.",
       "goods": [{"item": "wisp_glow", "count": 30, "at_once": 3}]
     },

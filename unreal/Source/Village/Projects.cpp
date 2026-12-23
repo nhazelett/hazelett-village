@@ -289,7 +289,7 @@ void FProjectScene::Show(ACampState& State)
             const double X=-5130.+590.*I,Side=I%2?1.:-1.;
             Lamps.Emplace(FVector(X,Plan.LaneY(X)+Side*238.,0),Side>0?180.:0.);
         }
-        for (const auto& P:{FVector(205,1060,0),FVector(-235,1350,0),FVector(190,1700,0),FVector(-300,1990,0),FVector(95,2550,0)})
+        for (const auto& P:{FVector(-245,1040,0),FVector(-235,1420,0),FVector(190,1760,0),FVector(-300,2060,0),FVector(95,2550,0)})
             Lamps.Emplace(P,P.X>0?90.:-90.);
         for (const auto& Lamp:Lamps)
         {
@@ -315,7 +315,7 @@ void FProjectScene::Show(ACampState& State)
     if (Projects.Stands(TEXT("long_table")) && !Built.Contains(TEXT("long_table")))
     {
         Built.Add(TEXT("long_table"));
-        const FVector P(-7930,850,0);
+        const FVector P(-8010,850,0);
         const FRotator Turn(0,90,0);
         auto Local=[&](double A,double B,double Z){ return P+Turn.RotateVector(FVector(A,B,Z)); };
         Solid(TEXT("LongTable"),TEXT("Cube"),P+FVector(0,0,40),{.96,5.74,.8},90);

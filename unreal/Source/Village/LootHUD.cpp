@@ -93,9 +93,17 @@ void ACampHUD::DrawProjects(const ACampState& State,const ACamper& Local)
         const auto* Row=Village.Find(Plan.Id);
         return 55.+(Row && Row->Paid?22.:Plan.Goods.Num()*24.);
     };
-    double High=74;
-    for (const auto& Plan:Rules.Plans) High+=Tall(Plan);
-    FPage Page(Canvas->SizeX-(Wide+15)*Scale,96*Scale,Scale);
+    double High=52;
+    bool Wanted=false;
+    for (const auto& Plan:Rules.Plans)
+    {
+        const auto* Row=Village.Find(Plan.Id);
+        High+=Tall(Plan);
+        Wanted|=!Row || !Row->Paid;
+    }
+    if (Wanted) High+=22;
+    // The wood, stone and iron counts end 103 pixels down at every size.
+    FPage Page(Canvas->SizeX-(Wide+15)*Scale,112,Scale);
     Leather(Page,0,Wide,High,1);
     Page.Box(17,40,Wide-34,1.5,Dye(0xc8924b,.8f));
     double T=52;
@@ -139,5 +147,5 @@ void ACampHUD::DrawProjects(const ACampState& State,const ACamper& Local)
         }
         T+=Tall(Plan);
     }
-    Write(TEXT("Press a number to give a few from your pouch."),17,High-14,Wide-34,Dye(0xffdd92),13.f,false,false);
+    if (Wanted) Write(TEXT("Press a number to give a few from your pouch."),17,High-14,Wide-34,Dye(0xffdd92),13.f,false,false);
 }
