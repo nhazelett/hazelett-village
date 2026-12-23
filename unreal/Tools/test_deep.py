@@ -66,7 +66,6 @@ def play(g,level,film,limit,trips=None):
     # A camper's middle never leaves the trail, the clearings or the pockets.
     assert max(r['margin'] for r in inside)<20,max(inside,key=lambda r:r['margin'])
     assert any('home' in s for s in g.lines('DEEP_STEP')),rows[-1]
-    g.children.pop(1)
     events=g.events()
     seen=lambda verb:[e for e in events if e['verb']==verb]
     assert len(seen('deep_trip_won'))==len(seen('deep_trip_started'))==trips
@@ -77,6 +76,7 @@ def play(g,level,film,limit,trips=None):
     assert world['players']['local-1']['area']=='village'
     if world.get('story'):
         pouch(g,world)
+    g.children.pop(1)
     attacks={}
     for e in seen('foe_attack'):
         key=e['details']['attack'],e['details']['result']

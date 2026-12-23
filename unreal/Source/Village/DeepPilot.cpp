@@ -95,6 +95,8 @@ void ACamper::DeepPilot(float Dt)
     if (!InDeep())
     {
         const FVector Gate(TrailRules::Offset+DeepWood::GateX,DeepWood::GateY,93);
+        // One press of the picker a frame. Go in once it shows the right level.
+        if (Pick && !Run.Level && DeepLevel()!=Pick && DeepUse()==DeepWay::Enter) return;
         if (!Tap(DeepWay::Enter)) Walk(Gate,true);
         return;
     }
