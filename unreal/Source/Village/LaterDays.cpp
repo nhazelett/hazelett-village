@@ -15,7 +15,7 @@ FVector LaterDays::Grindstone()
 
 FVector LaterDays::WrenSeat() { return FVector(-262,-86,0); }
 
-FVector LaterDays::Tower() { return FVector(-4850,-1300,0); }
+FVector LaterDays::Tower() { return FVector(-4775,-1300,0); }
 
 bool LaterDays::AtStone(const FVector& P) { return FVector::Dist2D(P,Grindstone())<=165.; }
 

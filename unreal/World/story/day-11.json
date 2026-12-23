@@ -33,7 +33,7 @@
           {
             "seconds": 5.4,
             "cam": {"eye": [[-4960, -900, 85], [-5010, -850, 120]], "look": ["tortoise"], "fov": 52},
-            "move": {"tortoise": [[-4850, -1300]]},
+            "move": {"tortoise": [[-4775, -1300]]},
             "pace": {"tortoise": 66}
           },
           {
@@ -47,7 +47,7 @@
             "seconds": 4.2,
             "cam": {
               "eye": [[-5420, -660, 70], [-5400, -690, 100]],
-              "look": [[-4900, -1300, 330], [-4900, -1300, 190]],
+              "look": [[-4825, -1300, 330], [-4825, -1300, 190]],
               "fov": 56
             },
             "act": {"tortoise": "Lie"}
@@ -60,8 +60,8 @@
             "speaker": "Bramble",
             "line": "I saw a light moving around in that window. There was nobody holding it.",
             "cam": {
-              "eye": [[-4975, -440, 180], [-4990, -465, 190]],
-              "look": ["Bramble", [-4810, -1234, 369]],
+              "eye": [[-5060, -430, 185], [-4960, -560, 215]],
+              "look": ["Bramble", [-4735, -1234, 310]],
               "fov": 46
             },
             "act": {"Bramble": "Point"}
@@ -82,7 +82,7 @@
             "speaker": "Ambrose",
             "line": "I'm Ambrose Thistlewick. I'm a scholar. I study things that shouldn't happen, and then do.",
             "cam": {"eye": [[-5010, -840, 165], [-4960, -810, 165]], "look": ["Ambrose"], "fov": 46},
-            "move": {"Ambrose": [[-4560, -1040], [-4825, -995]]},
+            "move": {"Ambrose": [[-4485, -1040], [-4825, -995]]},
             "pace": {"Ambrose": 150},
             "seconds": 6
           },

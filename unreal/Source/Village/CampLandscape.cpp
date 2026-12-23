@@ -181,7 +181,7 @@ void Grove(ACampState& Owner)
             auto Point=FVector(X+R(-148,148),Land.Centre.Y+Side*R(654,1340),0);
             // Ambrose's tortoise, Ezgi's wagon and the balloon all come this way.
             struct FWay { FVector From,To; double Room; };
-            const FWay Ways[]={{{-3150,-1300,0},{-4850,-1300,0},430},{{-5700,-1020,0},{-5000,-1020,0},290},
+            const FWay Ways[]={{{-3150,-1300,0},{-4775,-1300,0},430},{{-5700,-1020,0},{-5000,-1020,0},290},
                 {{-4300,1150,0},{-5480,690,0},430},{{-5420,-660,0},{-4900,-1300,0},200}};
             auto Blocks=[&](const FWay& Way){ return FMath::PointDistToSegment(Point,Way.From,Way.To)<Way.Room; };
             for (int32 Try=0;Try<12 && Algo::AnyOf(Ways,Blocks);++Try) Point.Y+=Side*130.;

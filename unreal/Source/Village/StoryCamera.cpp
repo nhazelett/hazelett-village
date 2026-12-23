@@ -497,7 +497,9 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         }
         if (Who==TEXT("Mags")) Head.Z+=9;
         const FVector Aim=Head+FVector(0,0,-6*Scale)+Right*9*Scale;
-        const FVector Eye=Head+(Forward*(Who==TEXT("Mags")?201.:174.)+Right*36+FVector(0,0,11))*Scale;
+        // Up on the stage, stay close and low so the roof never cuts across a face.
+        const bool Raised=At.Z>60.;
+        const FVector Eye=Head+(Forward*(Raised?142.:Who==TEXT("Mags")?201.:174.)+Right*36+FVector(0,0,Raised?-16.:11.))*Scale;
         if (TalkBlend<.2f || FVector::Dist(TalkTarget,Aim)>70.) { TalkTarget=Aim; TalkEye=Eye; }
         else
         {

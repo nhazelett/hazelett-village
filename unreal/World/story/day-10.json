@@ -156,8 +156,8 @@
             "speaker": "Mayor Hale",
             "line": "It's coming DOWN! Mind the lanterns! Mind the PIES!",
             "seconds": 3.8,
-            "cam": {"eye": [[-5560, 250, 150], [-5480, 300, 150]], "look": ["Mayor Hale"], "fov": 44},
-            "move": {"Mayor Hale": [[-5660, 430]], "Bramble": [[-5390, 410]]},
+            "cam": {"eye": [[-5560, 250, 150], [-5480, 300, 150]], "look": ["Mayor Hale"], "fov": 52},
+            "move": {"Mayor Hale": [[-5660, 430]], "Bramble": [[-5740, 370]]},
             "pace": {"Mayor Hale": 230, "Bramble": 240},
             "act": {"Mayor Hale": "Excited"}
           },

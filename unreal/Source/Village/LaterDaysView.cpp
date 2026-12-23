@@ -57,6 +57,7 @@ bool Living(FScenePieces& View,const TCHAR* Name,FVector Feet,float Yaw,double T
     Guest->Locate(Feet,Yaw);
     const double Stride=(Guest->WalkCmPerSecond>0.f?Guest->WalkCmPerSecond:154.)*Guest->Body->GetComponentScale().Z;
     Guest->Take.Apply(*Guest->Body,Walking?140./60+FMath::Fmod(T*235./Stride,59./60):FMath::Fmod(T,132./60));
+    Guest->Body->RefreshBoneTransforms();
     return true;
 }
 
@@ -252,9 +253,19 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
         View.Shape(Id+TEXT("cap"),P+FVector(0,0,285),{57,57,29},TEXT("527277"),FRotator::ZeroRotator,TEXT("Cone"));
     }
     if (S.Done(TEXT("roof_ribbon")))
-        for (int32 I=0;I<3;++I)
-            View.Shape(FString::Printf(TEXT("ribbon%d"),I),Plot.Local(Door,(I-1)*24,(Tall?331:212)-FMath::Abs(I-1)*9),
-                {5,15,83},I==1?TEXT("f1c75d"):TEXT("c14f45"),FRotator(0,Plot.Facing,(I-1)*24+float(FMath::Sin(T*1.6+I))*4));
+    {
+        // A bow over the steps, small enough to leave the bell in view.
+        const double Tie=Tall?366.:247.;
+        const FRotator Front(0,Plot.Facing,0);
+        View.Shape(TEXT("bowknot"),Plot.Local(Door+3,0,Tie),{11,14,14},TEXT("f1c75d"),Front,TEXT("Sphere"));
+        for (int32 Side:{-1,1})
+        {
+            const FString Id=Side<0?TEXT("bowl"):TEXT("bowr");
+            View.Shape(Id+TEXT("loop"),Plot.Local(Door,Side*20,Tie+5),{7,36,20},TEXT("c14f45"),FRotator(0,Plot.Facing,Side*-17.f),TEXT("Sphere"));
+            View.Shape(Id+TEXT("tail"),Plot.Local(Door,Side*9,Tie-17),{2.5,9,31},TEXT("c14f45"),
+                FRotator(0,Plot.Facing,Side*(16.f+3.f*float(FMath::Sin(T*1.6+Side)))));
+        }
+    }
     if (!S.Done(TEXT("thumbprint"))) return;
     const bool Ring=S.Day==9 && (S.Phase==FFamilyStory::Night || S.Phase==FFamilyStory::Sleep);
     if (Ring && Scene.RangAt<0)
