@@ -323,6 +323,11 @@ void ACamper::TrailProof(float Dt)
                 for (const auto& Lot:Sites.Lots)
                     List+=FString::Printf(TEXT(" %s,%d,%d,%d,%d,%d"),*Lot.Id,Lot.Stage,Lot.Wood,
                         Lot.Stone,Lot.Contributors,Lot.Quarters);
+                FString Designs;
+                for (const auto& Lot:Sites.Lots)
+                    if (const auto* Look=State->Story.Look(Lot.Plot()))
+                        Designs+=FString::Printf(TEXT(" %s=%s"),*Lot.Id,*Look->Id);
+                UE_LOG(LogTemp,Display,TEXT("LOT_LOOKS %d %d%s"),Slot,TrailCommand,*Designs);
                 const auto Post=State->Story.Posted();
                 UE_LOG(LogTemp,Display,TEXT("LOT_SAMPLE %d %d %s %s %d%s"),Slot,TrailCommand,
                     Sites.Sign()?*Sites.Sign()->Id:TEXT("-"),Post.IsEmpty()?TEXT("-"):*Post,Sites.Load(Slot),*List);

@@ -101,6 +101,7 @@ struct FWorkSites
 struct FLotScene
 {
     FString Shown;
+    TSet<FString> Exteriors;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     TWeakObjectPtr<class UPoseableMeshComponent> Body;
     TWeakObjectPtr<class UStaticMeshComponent> Handle, Head;
