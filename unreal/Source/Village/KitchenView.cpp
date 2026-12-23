@@ -37,7 +37,15 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     const double Angle=U>0?(Forward*-1).Rotation().Yaw:0;
     // The near wheel drops into the puddle over the last few steps.
     const double Sunk=Film?1.-FMath::SmoothStep(10.,95.,FVector::Dist2D(Film->At,Start)):0.;
-    const auto Pose=Film?FTransform(FRotator(Film->Moving?.7*FMath::Sin(Film->Travelled/37.):0.,Film->Yaw+180.,-6*Sunk),
+    // Two good heaves lift the bar end. The wheel stays where it is.
+    double Rock=0.;
+    if (const auto* Her=V.State.StoryScene.Stage.Find(TEXT("Mags")); Film && Her && Her->Act==TEXT("Heave"))
+    {
+        const double Age=V.State.StageTime()-Her->ActAt;
+        const double Grip=FMath::SmoothStep(.45,.8,Age)*(1.-FMath::SmoothStep(2.7,3.,Age));
+        Rock=Grip*(4.2+2.2*FMath::Sin((Age-.75)*2*PI/.98-PI*.5));
+    }
+    const auto Pose=Film?FTransform(FRotator(Film->Moving?.7*FMath::Sin(Film->Travelled/37.):Rock,Film->Yaw+180.,-6*Sunk),
         Film->At-FVector(0,0,14*Sunk)):FTransform(FRotator(0,Angle,-6*(1-Ratio)),At);
     V.Part(TEXT("cart"),TEXT("KitchenCart"),Pose,TEXT("734126"),TEXT("Cube"),{2.96,1.89,1.36});
     V.Shape(TEXT("pushbar"),Pose.TransformPosition({162,0,108}),{9,172,9},TEXT("764629"),Pose.Rotator());
@@ -65,8 +73,8 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
                 {16.+6*(I%3),12,5},TEXT("745034"),FRotator(0,-17*I,0),TEXT("Sphere"));
         }
         // Standing water round the wheel that went in.
-        V.Shape(TEXT("puddle"),Start+FVector(-70,-74,1),{236,118,18},TEXT("55686b"),FRotator(0,-6,0),TEXT("Sphere"));
-        V.Shape(TEXT("ripple"),Start+FVector(-64,-80,2),{150,70,18.5},TEXT("7f9496"),FRotator(0,9,0),TEXT("Sphere"));
+        V.Shape(TEXT("puddle"),Start+FVector(-70,-74,1),{250,130,23},TEXT("6c8a94"),FRotator(0,-6,0),TEXT("Sphere"));
+        V.Shape(TEXT("ripple"),Start+FVector(-64,-80,2),{165,80,23.5},TEXT("a8c1c7"),FRotator(0,9,0),TEXT("Sphere"));
         for (int I:{-1,1})
             V.Shape(TEXT("track")+FString::FromInt(I),Start+FVector(79,68*I,5),
                 {342,15,6},TEXT("513526"),FRotator::ZeroRotator,TEXT("Sphere"));

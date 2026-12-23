@@ -38,13 +38,16 @@
             "seconds": 5.4,
             "cam": {"eye": [[-4960, -690, 165], [-5060, -700, 165]], "look": ["Mags"], "fov": 52}
           },
-          {"seconds": 2.4, "cam": {"eye": [[-5540, -560, 45], [-5510, -580, 55]], "look": ["cart"], "fov": 50}},
+          {
+            "seconds": 2.4,
+            "cam": {"eye": [[-5570, -650, 150], [-5530, -645, 138]], "look": [[-5372, -440, 30]], "fov": 52}
+          },
           {
             "seconds": 5.2,
             "cam": {
-              "eye": [[-5030, -800, 132], [-5075, -765, 136]],
-              "look": [[-5150, -340, 142], [-5120, -330, 138]],
-              "fov": 52
+              "eye": [[-5030, -815, 152], [-5075, -780, 154]],
+              "look": [[-5160, -340, 152], [-5135, -330, 152]],
+              "fov": 56
             },
             "act": {"Mags": "Heave"}
           },
@@ -60,7 +63,7 @@
             "speaker": "Mayor Hale",
             "line": "Hold on! We're coming! Nobody lift anything until we get there!",
             "seconds": 5,
-            "cam": {"eye": [[-5010, -640, 150], [-4950, -700, 150]], "look": ["Mayor Hale"], "fov": 48},
+            "cam": {"eye": [[-4890, -800, 150], [-4950, -745, 150]], "look": ["Mayor Hale"], "fov": 48},
             "move": {"Mayor Hale": [[-5330, -640], [-4808, -450]], "Bramble": [[-5300, -720], [-4935, -420]]},
             "pace": {"Mayor Hale": 300, "Bramble": 270}
           },
@@ -68,7 +71,8 @@
             "speaker": "Bramble",
             "line": "Easy now. That wheel's in up to the axle.",
             "cam": {"eye": [[-5080, -830, 168], [-5062, -800, 165]], "look": [[-4960, -400, 148]], "fov": 54},
-            "act": {"Bramble": "LookDown"}
+            "act": {"Bramble": "LookDown"},
+            "face": {"Bramble": [-5230, -540]}
           },
           {
             "speaker": "Mags",
@@ -78,11 +82,7 @@
           {
             "speaker": "Mayor Hale",
             "line": "You COOK? In THAT? Is that an OVEN on there?",
-            "cam": {
-              "eye": [[-5000, -720, 170], [-5080, -700, 170]],
-              "look": ["Mayor Hale", [-5290, -364, 145]],
-              "fov": 58
-            },
+            "cam": {"eye": [[-5060, -890, 170], [-5080, -860, 168]], "look": [[-5060, -380, 138]], "fov": 66},
             "act": {"Mayor Hale": "Point"}
           },
           {
@@ -103,7 +103,8 @@
             "speaker": "Bramble",
             "line": "I do. It's true.",
             "cam": {"eye": [[-4990, -815, 165], [-4980, -790, 165]], "look": [[-4955, -415, 150]], "fov": 54},
-            "act": {"Bramble": "Shrug"}
+            "act": {"Bramble": "Shrug"},
+            "face": {"Bramble": [-5050, -640]}
           },
           {
             "speaker": "Mags",

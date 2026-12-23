@@ -81,7 +81,8 @@ bool FSceneStage::Prop(const FString& Name)
 
 bool FSceneActor::Steady() const
 {
-    return Busy>0 || Aboard(*this,TEXT("balloon")) || Aboard(*this,TEXT("tortoise"));
+    // Mags keeps both paws on the bar and her face to the cart.
+    return Busy>0 || Aboard(*this,TEXT("balloon")) || Aboard(*this,TEXT("tortoise")) || Aboard(*this,TEXT("cart"));
 }
 
 bool FSceneActor::Hidden() const { return Aboard(*this,TEXT("tortoise")) && Act!=TEXT("Lean"); }
