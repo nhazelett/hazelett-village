@@ -103,7 +103,7 @@ void FForgeScene::Show(ACampState& State)
     if (Pack)
     {
         // Everything he walked in with, set down beside him while they talk.
-        Pack->SetWorldTransform(FTransform(FRotator(0,-62,0),FVector(-6912,-1078,0),FVector(.83)));
+        Pack->SetWorldTransform(FTransform(FRotator(0,-62,0),FVector(-6912,-1048,0),FVector(.83)));
         Pack->SetVisibility(Story.Day==3 && State.StoryScene.Stage.Find(TEXT("Tobin")) && State.StoryScene.Stage.Find(TEXT("Mayor Hale")));
     }
     const auto StoneAt=Story.Soot();
@@ -176,8 +176,8 @@ void FForgeScene::Show(ACampState& State)
     double Swing=0.;
     for (const auto& B:Forge.Bags)
         if (B.Holding) Swing=FMath::Max(Swing,.5-.5*FMath::Cos(.0112*B.Work));
-    Hammer->SetWorldLocation(Anvil+FVector(0,0,15+47*Swing));
-    Shaft->SetWorldLocationAndRotation(Anvil+FVector(-22,0,15+31*Swing),FRotator(0,Plot.Facing,-37*Swing));
+    Hammer->SetWorldLocation(Anvil+FVector(0,0,10+47*Swing));
+    Shaft->SetWorldLocationAndRotation(Anvil+FVector(-22,0,10+31*Swing),FRotator(0,Plot.Facing,-37*Swing));
     if ((Forge.Ring>LastRing && T-Forge.Ring<1.) || (Night && T-LastRing>13.))
     {
         Play(State,TEXT("ShieldStars"),Anvil,Night?.31f:.63f,.81f);

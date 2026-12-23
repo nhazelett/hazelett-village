@@ -138,12 +138,11 @@ void Tracks(FProps& View,FString Key,FVector From,FVector To,double Size)
 {
     const auto R=(To-From).Rotation();
     // Scuffed earth under the feet, so the marks stand out from the grass.
-    View.At(Key+TEXT("scuff"),TEXT(""),From+FVector(0,0,2.6),R,FVector(.62,.4,.02)*Size,TEXT("5a3d28"),TEXT("Cylinder"));
+    View.At(Key+TEXT("scuff"),TEXT(""),From-FVector(0,0,.5),R,FVector(.42*Size,.28*Size,.02),TEXT("7a5a38"),TEXT("Cylinder"));
     for (int32 I=0;I<4;++I)
     {
-        const auto P=From+R.RotateVector({I<2?13.:-13.,(I%2?1.:-1.)*(I<2?9.:5.),4.});
-        View.At(Key+FString::FromInt(I),TEXT(""),P,R,FVector(I<2?.23:.13,.095,.02)*Size,
-            I<2?TEXT("f5d190"):TEXT("8b6139"));
+        const auto P=From+R.RotateVector({I<2?13.:-13.,(I%2?1.:-1.)*(I<2?7.:4.),-.2});
+        View.At(Key+FString::FromInt(I),TEXT(""),P,R,FVector((I<2?.21:.12)*Size,.08*Size,.02),TEXT("382418"),TEXT("Cylinder"));
     }
 }
 }
@@ -314,7 +313,7 @@ void FHuntScene::Show(ACampState& State)
             View.At(TEXT("OwlRope"),TEXT(""),Top-FVector(0,0,3),FRotator::ZeroRotator,{.2,.2,.09},TEXT("cda873"),TEXT("Cylinder"));
         }
         // The prints Wren is reading when we first see her, down the bare middle
-        // of the road. A pale pressed rim lifts each one off the dirt.
+        // of the road. Everything stays nearly flush, so they read as pressed in.
         if (S.Day==4 && State.StoryScene.Stage.Find(TEXT("Wren")))
         {
             const FRotator Way(0,97,0);
@@ -322,9 +321,9 @@ void FHuntScene::Show(ACampState& State)
             {
                 const FVector Foot=FVector(-105,1105,0)+Way.RotateVector(FVector(Along,Across,0));
                 const FString Key=Part+FString::FromInt(I);
-                View.At(Key+TEXT("rim"),TEXT(""),Foot+FVector(0,0,1.6),Way,FVector(Size.X+.045,Size.Y+.045,.02),
-                    TEXT("c79f6c"),TEXT("Cylinder"));
-                View.At(Key,TEXT(""),Foot+FVector(0,0,2.4),Way,FVector(Size.X,Size.Y,.02),TEXT("3f2a1d"),TEXT("Cylinder"));
+                View.At(Key+TEXT("rim"),TEXT(""),Foot+FVector(0,0,-.6),Way,FVector(Size.X+.022,Size.Y+.022,.02),
+                    TEXT("9a6b45"),TEXT("Cylinder"));
+                View.At(Key,TEXT(""),Foot+FVector(0,0,-.35),Way,FVector(Size.X,Size.Y,.02),TEXT("3f2a1d"),TEXT("Cylinder"));
             };
             for (int32 I=0;I<8;++I)
             {
@@ -335,7 +334,7 @@ void FHuntScene::Show(ACampState& State)
             for (int32 I=0;I<11;++I)
                 Dent(TEXT("paw"),I,I*23.,34.*FMath::Sin(I*1.1)+(I%2?5.:-5.),{.062,.056});
         }
-        if (Met && !S.Done(TEXT("watch_hare")))
+        if (Met && !S.Done(TEXT("watch_hare")) && !State.StoryScene.Stage.Find(TEXT("Wren")))
             for (int32 I=1;I<R.Prints.Num();++I)
             {
                 // One set of prints for each hop, close enough to follow by eye.
