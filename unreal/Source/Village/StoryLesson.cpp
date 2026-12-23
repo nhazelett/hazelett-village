@@ -108,14 +108,22 @@ const FHouseLook* FFamilyStory::Look(const FPlot& Plot) const
     return nullptr;
 }
 
+const FStoryTask* FFamilyStory::Placed() const
+{
+    // Nobody leaves the spot until their closing words are over.
+    bool Ending=false;
+    const auto* Mark=Reading(1,Ending);
+    if (!Ending) Mark=Current();
+    return Mark?FStoryBook::Get().Task(Mark->Key):nullptr;
+}
+
 FVector FFamilyStory::Teacher(const FString& Name) const
 {
     const auto& Plan=FVillagePlan::Get();
     const auto& Book=FStoryBook::Get();
     // Whoever has the next job waits where the work is.
-    if (const auto* Mark=Current(); Mark && Phase==Daytime)
-        if (const auto* Task=Book.Task(Mark->Key); Task && Task->Giver==Name && Task->Stand.Num() &&
-            Mark->Key!=TEXT("steady_wall")) return Task->Stand[0];
+    if (const auto* Task=Placed(); Task && Task->Giver==Name && Task->Stand.Num() &&
+        Task->Key!=TEXT("steady_wall")) return Task->Stand[0];
     if (Name==TEXT("Mayor Hale"))
     {
         if (Current() && Current()->Key==TEXT("steady_wall"))

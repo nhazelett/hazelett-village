@@ -238,6 +238,8 @@ struct FFamilyStory
     FString Posted() const;
     const FStoryDay* Page() const;
     const FStoryMark* Current() const;
+    // The job that decides where its giver stands right now.
+    const FStoryTask* Placed() const;
     const FStoryMark* Focus(int32 Seat) const;
     const FStoryMark* Find(const FString& Key) const;
     const TCHAR* PhaseName() const;

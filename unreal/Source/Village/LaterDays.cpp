@@ -27,8 +27,7 @@ bool LaterDays::Visitor(const FString& Name)
 FVector LaterDays::Spot(const FString& Name,const FFamilyStory& Story)
 {
     const auto& Book=FStoryBook::Get();
-    if (const auto* Now=Story.Current())
-        if (const auto* Step=Book.Task(Now->Key); Step && Step->Giver==Name && Step->Stand.Num()) return Step->Stand[0];
+    if (const auto* Step=Story.Placed(); Step && Step->Giver==Name && Step->Stand.Num()) return Step->Stand[0];
     auto Mark=[&](const TCHAR* Key){ const auto* Task=Book.Task(Key); return Task?Task->Place.Point:FVector::ZeroVector; };
     if (Name==TEXT("Ezgi"))
         // On the wagon step until there is something dry to stand on.
