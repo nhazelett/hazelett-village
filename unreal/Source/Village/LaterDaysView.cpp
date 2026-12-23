@@ -336,7 +336,8 @@ void Balloon(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
 
 void Festival(FScenePieces& View,const FFamilyStory& S,double T)
 {
-    if (S.Done(TEXT("hang_records")))
+    // The finished hall mesh includes the board inside the open doors.
+    if (S.Done(TEXT("hang_records")) && !View.State.StoryScene.Village.Exteriors.Contains(TEXT("town_hall")))
     {
         const auto& Hall=FVillagePlan::Get().Lots.FindChecked(TEXT("town_hall"));
         const FRotator Turn(0,Hall.Facing,0);

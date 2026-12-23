@@ -36,9 +36,11 @@ void FForgeScene::Show(ACampState& State)
         const TCHAR* Slate=TEXT("363949");
         const TCHAR* Copper=TEXT("cf6437");
         const TCHAR* Oak=TEXT("784630");
-        Block(-106,-79,214,{83,74,416},Slate);
-        Block(-106,-79,416,{99,91,20},Copper);
-        Block(-106,-79,435,{79,75,22},Slate);
+        // Only the temporary forge needs a block chimney.
+        for (auto* Section:{Block(-106,-79,214,{83,74,416},Slate),
+                            Block(-106,-79,416,{99,91,20},Copper),
+                            Block(-106,-79,435,{79,75,22},Slate)})
+            Chimney.Add(Section);
         // Coal bed with the bellows on one side and anvil on the other.
         Block(244,164,36,{63,92,72},Slate);
         for (int S:{-1,1}) Block(244,164+44*S,81,{64,10,19},Copper);
@@ -106,6 +108,9 @@ void FForgeScene::Show(ACampState& State)
         Pack->SetWorldTransform(FTransform(FRotator(0,-62,0),FVector(-6912,-1048,0),FVector(.83)));
         Pack->SetVisibility(Story.Day==3 && State.StoryScene.Stage.Find(TEXT("Tobin")) && State.StoryScene.Stage.Find(TEXT("Mayor Hale")));
     }
+    const bool Built=State.StoryScene.Village.Exteriors.Contains(TEXT("forge"));
+    for (auto* Section:Chimney)
+        if (Section->bHiddenInGame!=Built) Section->SetHiddenInGame(Built);
     const auto StoneAt=Story.Soot();
     Stone->SetWorldLocation(StoneAt+FVector(0,0,20));
     const auto Purr=Forge.Purr>=0?FMath::Clamp(1.-(T-Forge.Purr)/2.,0.,1.):0.;

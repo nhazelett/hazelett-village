@@ -77,7 +77,7 @@ struct FForgeScene
     UStaticMeshComponent *Bass=nullptr, *Pack=nullptr, *Cat=nullptr, *Head=nullptr, *Tail=nullptr, *Stone=nullptr;
     UStaticMeshComponent *Coal=nullptr, *Arm=nullptr, *Hammer=nullptr, *Shaft=nullptr;
     class UPointLightComponent* Heat=nullptr;
-    TArray<UStaticMeshComponent*> Smoke, Sparks;
+    TArray<UStaticMeshComponent*> Smoke, Sparks, Chimney;
     TMap<FString,TArray<UStaticMeshComponent*>> Veins;
     bool Ready=false, Playing=false, PaintedOre=false;
     double LastRing=-1;
