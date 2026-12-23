@@ -34,17 +34,17 @@
           {
             "speaker": "Mayor Hale",
             "line": "Sparks! Bramble, look! There are SPARKS coming out of that old forge!",
-            "seconds": 4.4,
-            "cam": {
-              "eye": [[-6800, -540, 150], [-6730, -640, 165]],
-              "look": ["Mayor Hale", [-6970, -1400, 290]],
-              "fov": 50
-            },
+            "seconds": 4,
+            "cam": {"eye": [[-7060, -560, 150], [-7090, -600, 152]], "look": ["Mayor Hale"], "fov": 46},
             "move": {
               "Mayor Hale": [[-6700, -440], [-7080, -880]],
               "Bramble": [[-6600, -540], [-6640, -760], [-6860, -880]]
             },
             "pace": {"Mayor Hale": 270, "Bramble": 225}
+          },
+          {
+            "seconds": 2.8,
+            "cam": {"eye": [[-6700, -820, 150], [-6730, -880, 165]], "look": [[-6970, -1400, 165]], "fov": 52}
           },
           {
             "speaker": "Bramble",
@@ -95,7 +95,7 @@
           {
             "speaker": "Tobin",
             "line": "I'd like that. I want to get this place running again, but look at it. That's a lot of wall for one man.",
-            "cam": {"eye": [[-6700, -850, 220], [-6620, -930, 260]], "look": ["Tobin", [-6970, -1420, 130]], "fov": 56},
+            "cam": {"eye": [[-6700, -850, 220], [-6620, -930, 260]], "look": ["Tobin", [-6974, -1200, 130]], "fov": 56},
             "face": {"Tobin": [-6760, -1030]}
           },
           {

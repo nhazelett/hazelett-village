@@ -151,7 +151,7 @@
             "speaker": "Mayor Hale",
             "line": "You're staying for supper. Both of you! What does an owl eat? No, don't tell me!",
             "shot": "wide",
-            "act": {"Mayor Hale": "Excited", "Wren": "Laugh"}
+            "act": {"Mayor Hale": "Excited"}
           }
         ]
       },

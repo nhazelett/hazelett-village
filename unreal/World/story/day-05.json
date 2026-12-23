@@ -53,11 +53,7 @@
           {
             "speaker": "Hazel",
             "line": "I'm so sorry. I'll sew every bit of it back on, I promise. I'm Hazel, and he's mine, I'm afraid. I'm a farmer.",
-            "cam": {
-              "eye": [[-7345, -500, 142], [-7362, -455, 148]],
-              "look": [[-7440, -165, 118], [-7420, -178, 128]],
-              "fov": 48
-            },
+            "cam": {"eye": [[-7590, -330, 145], [-7580, -310, 148]], "look": [[-7435, -165, 122]], "fov": 50},
             "act": {"Hazel": "Greet", "Mayor Hale": "Greet"},
             "face": {"Hazel": [-7499, -139], "Mayor Hale": [-7390, -190]}
           },
@@ -76,8 +72,8 @@
             "cam": {"eye": [[-5960, 40, 150], [-5700, 420, 150], [-5780, 740, 155]], "look": ["Hazel"], "fov": 50},
             "move": {
               "Hazel": [[-6300, 60], [-6000, 350], [-6000, 850], [-6150, 1049]],
-              "Mayor Hale": [[-6330, -20], [-6100, 330], [-6110, 840], [-6290, 995]],
-              "Bramble": [[-6330, 130], [-5950, 480], [-6005, 985]]
+              "Mayor Hale": [[-6330, -20], [-6110, 330], [-6240, 760], [-6290, 995]],
+              "Bramble": [[-6330, 130], [-5950, 480], [-5930, 960]]
             },
             "pace": {"Hazel": 238, "Mayor Hale": 205, "Bramble": 238}
           },
@@ -97,7 +93,7 @@
             "line": "I've grown pumpkins in gravel and beans on a barn roof. Ground like this just needs somebody to look after it.",
             "cam": {
               "eye": [[-6290, 1290, 76], [-6276, 1258, 92]],
-              "look": [[-6150, 1049, 62], [-6150, 1049, 138]],
+              "look": [[-6150, 1049, 80], [-6150, 1049, 138]],
               "fov": 54
             },
             "act": {"Hazel": "Soil"},
