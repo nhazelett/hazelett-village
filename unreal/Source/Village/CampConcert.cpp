@@ -1,5 +1,7 @@
 #include "CampConcert.h"
 #include "CampWardrobe.h"
+#include "CampDrape.h"
+#include "Misc/Crc.h"
 #include "CampScenery.h"
 #include "Camp.h"
 #include "CampJournal.h"
@@ -58,6 +60,8 @@ bool FCampTake::Read(const FString& Name)
         if (Q.ContainsNaN() || !Q.IsNormalized() || D.ContainsNaN() || D.GetAbsMax()>(Name==TEXT("Stage") ? 3500.f : 1000.f)) return false;
         Samples.Emplace(Q,D);
     }
+    SourceKey=Rate==60 && Count==33 ? FCrc::MemCrc32(Data.GetData(),Data.Num()) : 0;
+    WalkKey=SourceKey;
     return true;
 }
 
@@ -75,6 +79,7 @@ bool FCampTake::ReplaceWalk(const FString& Name)
     for (int32 Joint=0;Joint<Count();++Joint)
         if (!Variant.Samples[FirstSample+Joint].Equals(Variant.Samples[EndSample+Joint],.0001f)) return false;
     for (int32 I=FirstSample;I<EndSample+Count();++I) Samples[I]=Variant.Samples[I];
+    WalkKey=Variant.SourceKey;
     return true;
 }
 
@@ -103,6 +108,12 @@ void FCampTake::Apply(UPoseableMeshComponent& Model, double Seconds) const
         FTransform3f Motion;
         Motion.Blend(Samples[First*Joints.Num()+I],Samples[(First+1)*Joints.Num()+I],Frame-First);
         Model.BoneSpaceTransforms[Bone]=Bind[Bone]*Bind[0]*FTransform(Motion)*RootInverse;
+    }
+    if (auto* Cloth=Cast<UCampDrape>(&Model))
+    {
+        const auto Walk=CampWardrobe::Clip(CampWardrobe::Gait::Walk,true);
+        const bool InWalk=Frame>=Walk.First && Frame<=Walk.First+Walk.Frames;
+        Cloth->Sample(InWalk ? WalkKey : SourceKey,Frame);
     }
     Model.MarkRefreshTransformDirty();
 }
@@ -178,8 +189,18 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         Coat->SetTextureParameterValue(TEXT("Albedo"),Paint);
         Mat=Coat;
     }
-    Body=NewObject<UPoseableMeshComponent>(&Owner);
-    Body->SetSkinnedAssetAndUpdate(Mesh);
+    if (Name==TEXT("VillageEzgi") && Mesh->GetMorphTargets().Num()>6)
+    {
+        auto* Cloth=NewObject<UCampDrape>(&Owner);
+        Cloth->SetSkinnedAssetAndUpdate(Mesh);
+        Cloth->Fit(FPaths::ProjectContentDir()/TEXT("Firelight/Tracks/VillageEzgiDrape.bin"));
+        Body=Cloth;
+    }
+    else
+    {
+        Body=NewObject<UPoseableMeshComponent>(&Owner);
+        Body->SetSkinnedAssetAndUpdate(Mesh);
+    }
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Body->SetBoundsScale(2.f);
     for (int32 I=0; I<Mesh->GetMaterials().Num(); ++I) Body->SetMaterial(I,Mat);

@@ -22,6 +22,7 @@ private:
     TArray<FName> Joints;
     TArray<FTransform3f> Samples;
     int32 Frames=0, Rate=0;
+    uint32 SourceKey=0, WalkKey=0;
 };
 
 struct FCampPerformer
