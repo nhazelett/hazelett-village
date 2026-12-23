@@ -22,7 +22,7 @@ Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id opt
 FIELD=PAGE['targets']['field']['at_cm'][:2]
 SPOTS=[(FIELD[0]+x,FIELD[1]-86+y,0)
        for x,rows in [(-120,(-282,-128,58,212)),(-405,(-357,-172,191,366))] for y in rows]
-PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK,READ=range(1,15)
+PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK,READ,REAP=range(1,16)
 
 
 def board(g,seat,visible):
@@ -191,8 +191,16 @@ def scarecrow(g):
     snap(g,face(g,1,STRAW),-14)
     for bundle in range(3):
         until(g,focus='cut_straw',score=bundle)
+        # The lesson owns the front row. E must neither cut nor count here.
+        assert farm(g).action!=REAP,farm(g)
+        step(g,1,'use')
+        request(g,1,REAP,100+bundle)
+        until(g,focus='cut_straw',score=bundle)
         step(g,1)
     agree(g,'raise_crow')
+    story=saved(g)['story']
+    assert not g.actors('wheat_harvested') and not story['farm']['reaped']
+    assert not [v for v in produce(story,1) if v['item']=='Wheat']
     snap(g,face(g,1,STRAW),-14)
     for seat in g.children:
         aim(g,seat,CROW,205)
@@ -364,6 +372,22 @@ def next_morning(g):
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
     print('PASS',g.count,'short sack filled three squares, one watering, empty until morning, hat back and potato harvest ready after cold restart',flush=True)
 
+def front_row(g):
+    # The same row stands again next morning. Now E cuts it, once, and F
+    # has nothing to do there.
+    aim(g,1,STRAW,185)
+    wheat=lambda:sum(v['count'] for v in produce(g.checkpoint()['story'],1) if v['item']=='Wheat')
+    had,ready=wheat(),farm(g)
+    assert ready.action==REAP and ready.id in (100,101,102),ready
+    step(g,1)
+    assert not g.actors('wheat_harvested')
+    step(g,1,'use')
+    sync(g,lambda f:f.id!=ready.id)
+    request(g,1,REAP,ready.id)
+    assert len(g.actors('wheat_harvested'))==1 and wheat()==had+1
+    print('PASS the front row belongs to F in the lesson and to E from the next morning',flush=True)
+
+
 def check(count, render):
     g=Battle(count,render,story=False)
     g.seed(SPOTS)
@@ -373,6 +397,7 @@ def check(count, render):
         scarecrow(g)
         harvest(g)
         next_morning(g)
+        front_row(g)
     finally:
         g.stop()
     g.check_logs()
