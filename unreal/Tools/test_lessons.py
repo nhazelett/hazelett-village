@@ -69,16 +69,34 @@ def film(g,mission,field='scene'):
     ended=lambda:sum(e['verb']=='scene_finished' and e['target']==mission for e in g.events())
     before=ended()
     if field=='scene' and before:return
-    for index in range(len(lines)):
-        page(g,kind='scene',mission=mission,line=index,total=len(lines),blocked=1)
-        if index in (0,1,len(lines)-1) or lines[index].get('shot'):show(g,f'{mission} {field} {index+1}',1.1)
-        press(g,['f','space','click'][index%3])
+    page(g,kind='scene',mission=mission,line=0,total=len(lines),blocked=1)
+    seen=-1
+    stop=time.monotonic()+len(lines)*12
+    while True:
+        now=page(g)
+        if now.kind!='scene':break
+        assert time.monotonic()<stop and (now.mission,now.total,now.blocked)==(mission,len(lines),1) and now.line>=seen,now
+        if now.line==seen:
+            time.sleep(.08)
+            continue
+        seen=now.line
+        if seen==0:
+            # A film plays by itself. Leave the first beat alone to prove it.
+            show(g,f'{mission} {field} 1',1.1)
+            row=lines[0]
+            end=time.monotonic()+row.get('seconds',1.7+len(row.get('line',''))/13.5)+6
+            while page(g).line==0:
+                assert time.monotonic()<end,'the first beat never ended'
+                time.sleep(.2)
+            continue
+        if seen in (1,len(lines)-1) or 'cam' in lines[seen]:show(g,f'{mission} {field} {seen+1}',1.1)
+        press(g,['f','space','click'][seen%3])
     end=time.monotonic()+8
     while ended()==before:
         assert time.monotonic()<end,(mission,field)
         time.sleep(.1)
     assert ended()==before+1
-    print('PASS',mission,field,len(lines),'lines')
+    print('PASS',mission,field,len(lines),'beats, the first by itself')
 
 
 def start(g,mission):

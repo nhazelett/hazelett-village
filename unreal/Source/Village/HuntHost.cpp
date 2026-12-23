@@ -223,7 +223,7 @@ void ACampMode::ResolvePost(ACamper& Player,ACampState& State,double Beat)
         Evade?TEXT("roll"):Block?TEXT("block"):Near?TEXT("clip"):TEXT("miss"));
     if (Credit)
     {
-        Player.ClientNote(A.Hits==R.Hits && A.Roll && A.Block ? Task->Giver+TEXT("    ")+Task->Line :
+        Player.ClientNote(A.Hits==R.Hits && A.Roll && A.Block ? Task->Giver+TEXT(": ")+Task->Line :
             Evade?TEXT("Roll counted!"):TEXT("Block counted!"));
         StoryAdd(Player,*Task,1);
     }

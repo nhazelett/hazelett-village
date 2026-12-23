@@ -132,7 +132,8 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     // The frame goes up by hand. Once the roof is on, show the finished pavilion.
     if (Lot.Id==TEXT("pavilion") && Lot.Stage>=2 && CampScenery::Model(TEXT("NamingPavilion")))
     {
-        auto* Real=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),Plot.Local(45,0,0)));
+        auto* Real=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),Plot.Local(45,0,0),
+            FVector(1.75,1.75,1.35)));
         Real->ComponentTags.Add(FName(*Lot.Id));
         Parts.Add(Real);
         return;

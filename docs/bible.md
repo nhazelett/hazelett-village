@@ -18,7 +18,7 @@ The game should make the family swell with emotion and feel proud, the way Outer
 - **Restraint.** Cozy most of the time, quiet before the swell, short scenes.
 - **Expressive cutscenes.** Custom body acting (Meshy text-to-motion or Nick's phone-video mocap), real camera work (close-ups, cuts), and swappable face expressions (eyes and mouth) since model faces are painted on. Everyone sees the same scene.
 
-Planned big beats: the first duet, the Naming Ceremony, the full-band night, Coralad coming home.
+Planned big beats: the first duet, Choosing Day, the full-band night, Coralad coming home.
 
 ## World and tone
 
@@ -145,7 +145,7 @@ Seven jobs to start: farmer, builder, hunter, miner, smith, cook, clothier. You 
 - No grind walls, and no daily chores the game punishes you for skipping.
 - Some cosmetics are earned through jobs.
 
-**Open:** nothing big. Specialty is chosen at the Naming Ceremony (below).
+**Open:** nothing big. Specialty is chosen on Choosing Day (below).
 
 **Skills, techniques and clean work (proposed, Dec 19, 2026).** The full rules for levels, a new technique every 5 levels, clean work, feats, villager challenges, and where health and stamina come from are in [progression.md](progression.md). How each job plays is in [trades.md](trades.md). The eleven-day tutorial is in [tutorial-missions.md](tutorial-missions.md).
 
@@ -172,9 +172,11 @@ Seven jobs to start: farmer, builder, hunter, miner, smith, cook, clothier. You 
 - **Exclusive rewards:** each job has decor, cosmetics and pet gear you can only get by leveling it.
 - **Villagers notice:** the quiet jobs get the most villager thank-yous, because the village eats and builds with them every day.
 
-### The Naming Ceremony (decided)
+### Choosing Day (decided)
 
-After your first few sessions, once you've tried the jobs, you take your oath at the village and are named its smith, cook, clothier or whatever you choose. Villagers gather, there's a little moment by the fire, and it goes in the town chronicle: "[Player] was named Village Cook." Your specialty is permanent from then on, and your title shows on your name tag.
+It is called Choosing Day, never a naming ceremony, because it announces jobs and not names (Nick, 2026-12-22).
+
+After your first few sessions, once you've tried the jobs, you take your oath at the village and become its smith, cook, clothier or whatever you choose. Villagers gather, there's a little moment by the fire, and it goes in the town chronicle: "[Player] was named Village Cook." Your specialty is permanent from then on, and your title shows on your name tag.
 
 ## Pets and companions
 
@@ -196,7 +198,7 @@ Getting new pets is a reward for the less exciting jobs:
 - **Builder:** builds pet houses, which raise how happy (and helpful) pets are.
 - **Clothier:** makes collars, scarves and little outfits for pets.
 
-* **Your first pet comes at the Naming Ceremony,** matched to your specialty: smith gets a little fire salamander, farmer a goose, hunter a hawk, miner a ferret, cook a cat, clothier a lamb, builder a beaver.
+* **Your first pet comes on Choosing Day,** matched to your specialty: smith gets a little fire salamander, farmer a goose, hunter a hawk, miner a ferret, cook a cat, clothier a lamb, builder a beaver.
 * **More pets come from the world:** shy rare critters in each place (a fox kit in the forest, an owl, a glowing cave salamander) that you befriend over a few visits by leaving food the cook made. Sometimes a run ends with a lost animal you can bring home.
 * **The village dog has puppies** once the village is happy enough, and family members can adopt them.
 * **Pets follow you,** can be named and petted, wear collars and scarves from the clothier, and help a little (the hawk spots loot, the cat keeps mice out of the pantry). They never die for good.
@@ -217,7 +219,7 @@ As the village grows, villagers move in. They live off what the family makes, an
 ### Family-made characters (Nick, 2026-12-10)
 
 - **Baxter**, modeled on a real family dog, is THE village dog. He never goes on adventures. He hops out of the wagon after the Mayor, lies beside a player at every bonfire, lounges around the village (more spots as it grows), and can be petted.
-- **Ezgi** sells ready-made homes. Her outfit deliberately clashes with the frontier style: she is glamorous and a bit extravagant, arrives in a far-too-fancy wagon, and is never toned down. Perfect for players who hate building.
+- **Ezgi** sells ready-made homes. She is tiny, 152 cm (Nick, 2026-12-22). Her outfit deliberately clashes with the frontier style: she is glamorous and a bit extravagant, arrives in a far-too-fancy wagon, and is never toned down. Perfect for players who hate building.
 - **Coralad** (a family member's in-game lumberjack) always carries his axe. He lives alone in a cabin in the wilds; a quest chain invites him to the village around when the better wood tier opens, and from then on he chops and keeps the stockpile full of plain wood so nobody grinds it.
 - **The Bitten Moon** (lore): the moon has a big bite out of it. Villagers carve Bitten Moon charms and each tells a different tale of what bit it. Never answered.
 - **The Fiddlebow** (oddity weapon): a fiddle that launches arrows from its strings; each shot plucks a note and hit streaks play a phrase of the campfire song. A gift from Clem.
@@ -289,7 +291,7 @@ The world remembers what the family does, and between sessions Nick and Claude a
 - **The tutorial is solo; play together starts after it (DECIDED, Nick 2026-12-21).** Each player does the 11-day tutorial alone in their own world, about 3 to 4 hours (15 to 20 minutes a day). Finishing it opens hosting and joining. Joiners land in the host's village and bring their personal things (look, skills, bag, named tools, first tastes, best scores, journal); the village itself (buildings, villagers, records, stockpile, story) stays the host's, and each player's own village stays saved. Spec: docs/solo-tutorial.md.
 - **Late joiners (Claude rec, awaiting Nick).** Village progress is shared, so a late joiner walks into the grown village and keeps everything. Family requests are pure "we did it" (no who-did-most), and rewards go to every family member, even if offline. Personal job levels get catch-up: a Fresh Start bonus (much faster XP until you near the family average) and a Mentor bonus (both learn faster when a high-level player works beside a low one). Each new arrival gets a short personal welcome arc from Bramble so they have their own first evening.
 - **Late joiners (DECIDED, Nick 2026-12-09):** all of the above approved. Plus: players can optionally replay story missions they missed (tracked per player). Replays give personal item rewards only; they never re-trigger village unlocks (no duplicate characters moving in, no second cabin).
-- **The Mayor (Nick, 2026-12-09).** A main village character who guides the story and CELEBRATES the players. Lovable, charismatic, makes players feel good about being there. Organizes ceremonies (Naming Ceremony, milestones). HUMAN, not beast-folk, not cartoony: Ted Lasso energy (earnest, folksy, relentlessly believes in people, self-deprecating humor, original character, no likeness). Working name: Mayor Barnaby Hale (Claude pitch). Arrives at the end of Bramble's chain (Bramble wrote to him: "there's a family out here worth building a town for"). Remembers everyone's name and real deeds from the event log, keeps a scrapbook of the village, gets choked up at ceremonies, never criticizes. Look: concept image via ChatGPT first.
+- **The Mayor (Nick, 2026-12-09).** A main village character who guides the story and CELEBRATES the players. Lovable, charismatic, makes players feel good about being there. Organizes ceremonies (Choosing Day, milestones). HUMAN, not beast-folk, not cartoony: Ted Lasso energy (earnest, folksy, relentlessly believes in people, self-deprecating humor, original character, no likeness). Working name: Mayor Barnaby Hale (Claude pitch). Arrives at the end of Bramble's chain (Bramble wrote to him: "there's a family out here worth building a town for"). Remembers everyone's name and real deeds from the event log, keeps a scrapbook of the village, gets choked up at ceremonies, never criticizes. Look: concept image via ChatGPT first.
 - **First cast art approved (Nick, 2026-12-09).** Concept sheets for Mayor Barnaby Hale, Old Bramble, Hazel (+goat), Tobin Ashgrove (+cat), Wren (+owl), Mags in repo docs/characters/. Mags is a full furry horned beast-folk (Nick prefers this over human-with-bunny-ears). DECIDED: NPCs may be fully furry creature-folk like Mags; player beast-folk stay on the shared player body and get a full animal head, neck ruff and parts on the Head socket (updated 2026-12-11).
 - **Villagers interact with each other (Nick, 2026-12-09, wanted).** E.g. music starts, one villager takes another by the hand, they run to the fire and dance together. Plan: villagers have friendships/couples; events (music starts, festival, rain) trigger small scripted paired moments: hand-in-hand walk (follower's hand pinned to leader's with IK), partner dance, toast with mugs, hug on arrival, kids chasing each other, two old-timers arguing over checkers. Start with 3-4 paired moments, add more with drops. Cost is mostly paired animations (free packs have few; may need custom/Meshy/hand-keyed), not code. Also: players can join (take a villager's hand, dance emote with a partner).
 - **Fishing (Nick, 2026-12-09: must have).** A fishing minigame. Claude rec: a cozy hobby anyone can do (not an 8th job), skill levels up by doing. Cast, wait for the bobber, a short tension-and-reel minigame. Fish vary by spot (village pond, forest river, mountain lake), time of day, weather and season. A fish collection page in the journal, rare and legendary fish (a named old lunker people talk about), fish feed the cook's recipes, trophy fish as decor, a dock and fishing hut to build, a family fishing derby festival. Great solo and side-by-side activity.
@@ -352,13 +354,13 @@ The world remembers what the family does, and between sessions Nick and Claude a
 The story runs in 21 chapters across five acts. The full script, mission list, village growth table and schedules are in the story script ([Claude Doc](https://claude.ai/artifact/3swh2MMy2NUPf1yKGD1mQx); repo copy `docs/story-script.md`). Where an older line in this bible disagrees with this section (arrival order, timed days, who lives where), this section wins.
 
 - **Story days.** Chapters 1 to 11 have no day and night timer. One chapter is one story day: a morning entrance, 3 to 4 missions, then the moment the day's last mission is done night falls, everyone walks to the fire, and going to bed starts the next chapter. Something is new at the fire every night. The regular cycle (about 30 minutes of day, 10 of night) takes over after chapter 11.
-- **Order.** Act I, a fire: 1 the first evening, 2 the Mayor's morning, 3 Tobin and the forge, 4 swords, Wren and the Whisperwood, 5 Hazel, 6 Mags, 7 Ezgi (Tully slips in), 8 the Old Stump, 9 the Naming Ceremony. Act II, magic wakes: 10 the first festival, 11 Ambrose. Act III, a village: 12 Gus, 13 Fen, 14 Mort, 15 Hamish. Act IV, a valley: 16 Coralad, 17 the broken bridge, 18 the museum and the valley's backstory, 19 the full circle and first winter. Act V, legacy: 20 Tully, 21 the Hearth Tree. Then open-ended.
+- **Order.** Act I, a fire: 1 the first evening, 2 the Mayor's morning, 3 Tobin and the forge, 4 swords, Wren and the Whisperwood, 5 Hazel, 6 Mags, 7 Ezgi (Tully slips in), 8 the Old Stump, 9 Choosing Day. Act II, magic wakes: 10 the first festival, 11 Ambrose. Act III, a village: 12 Gus, 13 Fen, 14 Mort, 15 Hamish. Act IV, a valley: 16 Coralad, 17 the broken bridge, 18 the museum and the valley's backstory, 19 the full circle and first winter. Act V, legacy: 20 Tully, 21 the Hearth Tree. Then open-ended.
 - **Combat early.** Every player has a name-etched sword and the Whisperwood is open by day 4, because people will like the combat and grinding bores some.
 - **Magic right after the first festival.** The festival's lights and music are what draw the wizard in. Once the family has magic, the game encourages combat on purpose.
 - **The band.** Solo, duet (chapter 1), trio with Tobin (3), four with Mags (6), all five when Wren comes down (8). Wren arrives in chapter 4 but listens from the Band House roof until the family beats the Old Stump. That night is the full band night.
 - **The start is sparse.** Day one is the fire, Bramble's log and the supply crate. Nothing appears before its chapter, and only one lot is staked "Coming soon" at a time.
-- **Villagers build their own places.** Bramble and Clem build the Band House just inside the village entrance, its door looking straight down the street at the fire. The Mayor builds his own cottage across the road. Buildings go up in four stages (staked, framed, roofed, finished), one stage overnight. The whole village raises the Naming Pavilion and the Town Hall together. Players never have to build any of these.
-- **Homes.** Mags, Tobin and Wren each get their own house through Ezgi, as does Hazel. The Mayor's cottage and the Town Hall are two buildings.
+- **Villagers build their own places.** Bramble and Clem build the Band House just inside the village entrance, its door looking straight down the street at the fire. The Mayor builds his own cottage across the road. Buildings go up in four stages (staked, framed, roofed, finished), one stage overnight. The whole village raises the Village Pavilion and the Town Hall together. Players never have to build any of these.
+- **Homes.** Hazel, Mags and Wren each get one house through Ezgi. Tobin lives at his forge (Nick, 2026-12-22). The Mayor's cottage and the Town Hall are two buildings.
 - **Schedules.** Nobody wanders. Every character has a home, a work spot, a lunch spot and a fire seat, and walks only when the part of the day changes. If two villagers meet, the newer arrival stops and says hello. The walk to the fire has a fixed order: Bramble first, then Clem, then the rest of the band, then everyone else, and the Mayor last.
 - **Wren's entrance.** The Mayor is delighted when she appears behind him, never startled.
 - **The valley's past is a mystery (Nick, 2026-12-21).** Characters can wonder about it. Nobody explains it. Later parts of the game may add to it.
@@ -430,6 +432,6 @@ Villagers play music around the campfire, each on their own instrument: fiddle, 
 - **Whisperwood Stag (DECIDED, Nick 2026-12-12; built v0.6.34).** A quiet glowing stag at the Whisperwood edge at dusk, after the family has seen the whales. No quest marker, no reward, never hunted: players just come across it. Music and ambience hush while it is near. The first close encounter makes a shared Smoke Memory. Kneeling is optional.
 - **Ground and footsteps (Nick 2026-12-12).** Short meadow grass stays easy to see through. Boots use the softer recordings on grass and dirt.
 - **Made with Suno,** using its stems feature to split each song into separate instruments, one per musician. Songs must be made on a paid Suno plan so we own them (free-plan songs are non-commercial only, per [Suno's help center](https://help.suno.com/en/articles/2416769)).
-- **More songs over time:** festival songs, a night song, a song that plays at the Naming Ceremony.
+- **More songs over time:** festival songs, a night song, a song that plays on Choosing Day.
 
 **Title idea:** "It Takes a Village" (Nick). It fits the theme perfectly. Catch: [an unreleased Steam game already uses that exact name](https://store.steampowered.com/app/2856980/It_Takes_a_Village), so it's fine for the family, but we'd need a twist on it if we ever sell.

@@ -29,9 +29,17 @@
           "speaker": "Mayor Hale",
           "line": "First, the Town Hall. An office! With a desk! I shall still work from the bench, naturally."
         },
-        {"speaker": "Mayor Hale", "line": "Pick how it looks, and then the ropes again. We're getting good at ropes."}
+        {
+          "speaker": "Mayor Hale",
+          "line": "Pick how it looks, and then we all lift again. We're getting good at lifting."
+        }
       ],
-      "done": [{"speaker": "Mayor Hale", "line": "There! Every record, up on the wall, where nobody can sit on it! That was mostly me."}],
+      "done": [
+        {
+          "speaker": "Mayor Hale",
+          "line": "There! Every record, up on the wall, where nobody can sit on it! That was mostly me."
+        }
+      ],
       "steps": [
         {
           "id": "pick_hall",
@@ -67,7 +75,8 @@
           "teach": ["A little to the left. No, MY left. Splendid!"],
           "stage": "finished"
         }
-      ]
+      ],
+      "stand": [-8490, -740]
     },
     {
       "id": "proud",
@@ -76,7 +85,10 @@
       "opens": "Contests and ribbons",
       "why": "You've made something this week that nobody else could have. Show it off!",
       "brief": [
-        {"speaker": "Mayor Hale", "line": "Now, the contests! I'm the judge. I love everything, so I'm also the worst judge."},
+        {
+          "speaker": "Mayor Hale",
+          "line": "Now, the contests! I'm the judge. I love everything, so I'm also the worst judge."
+        },
         {"speaker": "Mayor Hale", "line": "That's why we use the real numbers. It's all on the board. No arguing!"},
         {"speaker": "Mayor Hale", "line": "Enter one thing. Whatever you're proudest of."}
       ],
@@ -114,7 +126,8 @@
             {"id": "mark", "label": "Best shot", "picture": "c79a4b", "detail": "Your score at Wren's Mark"}
           ]
         }
-      ]
+      ],
+      "stand": [-8490, -740]
     },
     {
       "id": "wish_list",
@@ -124,32 +137,77 @@
       "why": "That balloon carries things you can't get anywhere else, and it won't stay long.",
       "scene": {
         "view": -90,
-        "at": {"Mayor Hale": [-5640, 440], "Bramble": [-5395, 430]},
+        "at": {"balloon": [-3300, 1500, 1250], "Mayor Hale": [-6050, 230], "Bramble": [-6130, 320]},
         "lines": [
           {
-            "speaker": "The Balloonist",
-            "line": "Ahoy below! Is that a FESTIVAL? I saw bunting from four miles up! I never pass bunting!",
-            "shot": "tall"
+            "seconds": 4.8,
+            "cam": {"eye": [[-5880, 330, 120], [-5820, 360, 135]], "look": ["balloon"], "fov": 42},
+            "move": {"balloon": [[-4350, 1130, 680], [-5480, 690, 0]]},
+            "pace": {"balloon": 245}
           },
-          {"speaker": "Mayor Hale", "line": "It's coming DOWN! Mind the lanterns! Mind the PIES!"},
           {
             "speaker": "The Balloonist",
-            "line": "Perfect landing! Nobody say otherwise. How do you do? I'm the Balloonist."
+            "line": "Ahoy below! Is that a FESTIVAL? I saw your lanterns from four miles up! I never fly past a party!",
+            "seconds": 6,
+            "cam": {"eye": [[-5790, 240, 130], [-5760, 270, 150]], "look": ["The Balloonist"], "fov": 27},
+            "act": {"The Balloonist": "Hail"}
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "It's coming DOWN! Mind the lanterns! Mind the PIES!",
+            "seconds": 3.8,
+            "cam": {"eye": [[-5560, 250, 150], [-5480, 300, 150]], "look": ["Mayor Hale"], "fov": 52},
+            "move": {"Mayor Hale": [[-5660, 430]], "Bramble": [[-5740, 370]]},
+            "pace": {"Mayor Hale": 230, "Bramble": 240},
+            "act": {"Mayor Hale": "Excited"}
+          },
+          {
+            "seconds": 3.6,
+            "cam": {
+              "eye": [[-5990, 130, 75], [-5950, 150, 95]],
+              "look": [[-5480, 690, 420], [-5480, 690, 260]],
+              "fov": 64
+            }
+          },
+          {
+            "speaker": "The Balloonist",
+            "line": "Perfect landing! Nobody say otherwise. How do you do? I'm the Balloonist.",
+            "cam": {"eye": [[-5520, 230, 165], [-5540, 250, 160]], "look": ["The Balloonist"], "fov": 46},
+            "move": {"The Balloonist": [[-5500, 640, 104], [-5530, 585, 50], [-5550, 500, 0]]},
+            "pace": {"The Balloonist": 88},
+            "act": {"The Balloonist": "Climb"},
+            "seconds": 6.4
           },
           {"speaker": "Bramble", "line": "Haven't you got a name?"},
           {
             "speaker": "The Balloonist",
-            "line": "I did, but the balloon got more famous than I was. I fly from town to town and trade. I've been over deserts, islands and one very angry goose."
+            "line": "I did, but the balloon got more famous than I was. I fly from town to town and trade. I've been over deserts, islands and one very angry goose.",
+            "act": {"The Balloonist": "Laugh"}
           },
           {"speaker": "Mayor Hale", "line": "What do you trade in? We've got turnips! We've got SO many turnips!"},
           {
             "speaker": "The Balloonist",
             "line": "One of a kind things. The world's full of stuff that comes by the dozen. I look for the piece somebody made with their own two hands."
           },
-          {"speaker": "Mayor Hale", "line": "Then have I got somebody for YOU! They've been making things all WEEK!"},
+          {"speaker": "Bramble", "line": "That's a long way to come for something homemade."},
           {
             "speaker": "The Balloonist",
-            "line": "Wonderful! Send them over. I can stay until the wind changes, and I brought a full purse."
+            "line": "It's the only thing worth the trip! I take it to somebody three countries over, and I tell them exactly who made it and where."
+          },
+          {
+            "speaker": "Mayor Hale",
+            "line": "Then have I got somebody for YOU! They've been making things all WEEK!",
+            "act": {"Mayor Hale": "Excited"}
+          },
+          {
+            "speaker": "The Balloonist",
+            "line": "Wonderful! Send them over. I can stay until the wind changes, and I brought a full purse.",
+            "act": {"The Balloonist": "LookUp"},
+            "cam": {
+              "eye": [[-5560, 170, 95], [-5600, 190, 90]],
+              "look": ["The Balloonist", [-5500, 640, 300]],
+              "fov": 60
+            }
           }
         ]
       },
@@ -214,8 +272,14 @@
       "last": true,
       "why": "It's getting dark, and nobody's dancing yet.",
       "brief": [
-        {"speaker": "Clem", "line": "Look at this street. Ten days ago you couldn't have found it with a map and a dog."},
-        {"speaker": "Clem", "line": "Three strings of lanterns, all the way down. I want them to see us from the next valley."},
+        {
+          "speaker": "Clem",
+          "line": "Look at this street. Ten days ago you couldn't have found it with a map and a dog."
+        },
+        {
+          "speaker": "Clem",
+          "line": "Three strings of lanterns, all the way down. I want them to see us from the next valley."
+        },
         {"speaker": "Clem", "line": "Hang the last one and I'll start playing. I've got a good one."}
       ],
       "done": [
@@ -256,7 +320,8 @@
           "text": "Hang the last string by the road.",
           "teach": ["Last one. Then look back the way you came."]
         }
-      ]
+      ],
+      "stand": [-7990, 160]
     }
   ]
 }

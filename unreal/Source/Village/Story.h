@@ -7,6 +7,7 @@
 #include "Hunt.h"
 #include "Kitchen.h"
 #include "LaterDays.h"
+#include "SceneStage.h"
 #include "Story.generated.h"
 
 struct FStoryPlace
@@ -17,9 +18,31 @@ struct FStoryPlace
     bool Near(const FVector& P) const { return FVector::Dist2D(P,Point)<=Radius; }
 };
 
+// Where the camera travels during one beat of a film, and what it watches.
+// A subject is a person or a prop by name. Without a name it is a fixed point.
+struct FSceneShot
+{
+    struct FSubject { FString Name; FVector Point=FVector::ZeroVector; };
+    TArray<FVector> Eye;
+    TArray<FSubject> Look;
+    float Lens=46;
+    bool Exists() const { return !Eye.IsEmpty(); }
+};
+
+// A line of conversation. In a film it is also one beat of the action, and
+// a beat without words lets the camera and the actors tell it.
 struct FSpokenLine
 {
     FString Speaker, Line, Shot;
+    float Seconds=0;
+    FSceneShot Camera;
+    TMap<FString,TArray<FVector>> Moves;
+    TMap<FString,float> Pace;
+    TMap<FString,FString> Acts;
+    // Somebody showing the others a thing turns to it, not to them.
+    TMap<FString,FVector> Facing;
+    // How long the beat stays up when nobody presses anything.
+    double Length() const { return Seconds>0?Seconds:1.7+Line.Len()/13.5; }
 };
 
 // A short film before a mission or after it. Marks hold each speaker's spot.
@@ -41,9 +64,9 @@ struct FLessonCard
 
 // A house has four looks at most. The oath has seven titles.
 constexpr int32 StoryPicks=8;
-constexpr int32 StoryLines=12;
+constexpr int32 StoryLines=28;
 // Raise this whenever a saved story changes shape. The profile reader refuses anything newer.
-constexpr int32 StoryFormat=5;
+constexpr int32 StoryFormat=6;
 
 struct FStoryTask
 {
@@ -52,6 +75,8 @@ struct FStoryTask
     FString Why, First;
     TArray<FSpokenLine> Brief, DoneLines;
     FCutscene Scene, Finale;
+    // Where the giver waits during this mission. Empty means their usual spot.
+    TArray<FVector> Stand;
     // Whoever says Line, when that is not the giver. Confirm is asked before
     // a choice that lasts. Details are the smaller words under each option.
     FString Voice, Confirm;
@@ -222,6 +247,7 @@ struct FFamilyStory
     bool AddNewSteps();
     bool RetireBedLesson(bool Talks);
     bool RetireLandClaim(int32 Format);
+    void RetireTobinsHouse();
 };
 
 struct FStoryScene
@@ -233,6 +259,7 @@ struct FStoryScene
     FGardenScene Garden;
     FKitchenScene Kitchen;
     FLaterScene Later;
+    FSceneStage Stage;
     FString Shown;
     TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
     void Refresh(class ACampState& State);

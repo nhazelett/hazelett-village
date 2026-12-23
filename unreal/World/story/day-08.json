@@ -18,7 +18,7 @@
     "old_stump": {"area": "whisperwood", "at_cm": [370, 960, 0], "radius_cm": 620},
     "band": {"at_cm": [-8480, 193, 0], "radius_cm": 439}
   },
-  "lots": [{"id": "mags_home", "stage": "finished"}, {"id": "tobin_home", "stage": "roofed"}, {"id": "wren_home", "stage": "framed"}],
+  "lots": [{"id": "mags_home", "stage": "finished"}, {"id": "wren_home", "stage": "framed"}],
   "missions": [
     {
       "id": "big_tracks",
@@ -29,11 +29,17 @@
       "brief": [
         {"speaker": "Wren", "line": "I haven't slept. Pip hasn't slept. Something was walking in there all night."},
         {"speaker": "Wren", "line": "The Thornlings on the road weren't hunting. They were leaving."},
-        {"speaker": "Wren", "line": "There are marks on the trees, three sets, past the glade. Find them. Look, don't fight."}
+        {
+          "speaker": "Wren",
+          "line": "There are marks on the trees, three sets, past the glade. Find them. Look, don't fight."
+        }
       ],
       "done": [
         {"speaker": "Wren", "line": "You saw how high the last one was."},
-        {"speaker": "Wren", "line": "That's the Old Stump. I've walked around it for years. I'm done walking around it."}
+        {
+          "speaker": "Wren",
+          "line": "That's the Old Stump. I've walked around it for years. I'm done walking around it."
+        }
       ],
       "steps": [
         {
@@ -145,7 +151,10 @@
       ],
       "done": [
         {"speaker": "Wren", "line": "...You did it. I had a whole thing ready for if you didn't."},
-        {"speaker": "Tobin", "line": "Give me the sword. There. 'Felled Old Stump, Whisperwood.' First line. Leave room."},
+        {
+          "speaker": "Tobin",
+          "line": "Give me the sword. There. 'Felled Old Stump, Whisperwood.' First line. Leave room."
+        },
         {"speaker": "Wren", "line": "Go on ahead to the fire. I'll come down tonight. Don't make it a thing."}
       ],
       "job_card": {

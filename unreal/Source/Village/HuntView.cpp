@@ -137,11 +137,12 @@ bool DeerOrBoar(ACampState& State,FProps& View,FHuntScene::FAnimalView& Rig,cons
 void Tracks(FProps& View,FString Key,FVector From,FVector To,double Size)
 {
     const auto R=(To-From).Rotation();
+    // Scuffed earth under the feet, so the marks stand out from the grass.
+    View.At(Key+TEXT("scuff"),TEXT(""),From-FVector(0,0,.5),R,FVector(.42*Size,.28*Size,.02),TEXT("7a5a38"),TEXT("Cylinder"));
     for (int32 I=0;I<4;++I)
     {
-        const auto P=From+R.RotateVector({I<2?9.:-9.,(I%2?1.:-1.)*(I<2?6.:3.),2.4});
-        View.At(Key+FString::FromInt(I),TEXT(""),P,R,FVector(I<2?.16:.085,.067,.017)*Size,
-            I<2?TEXT("f5d190"):TEXT("8b6139"));
+        const auto P=From+R.RotateVector({I<2?13.:-13.,(I%2?1.:-1.)*(I<2?7.:4.),-.2});
+        View.At(Key+FString::FromInt(I),TEXT(""),P,R,FVector((I<2?.21:.12)*Size,.08*Size,.02),TEXT("382418"),TEXT("Cylinder"));
     }
 }
 }
@@ -291,13 +292,63 @@ void FHuntScene::Show(ACampState& State)
     }
     FVector Owl=Roof?Hall.Local(Hall.Depth*.5+32,47,351):Stop+FVector(-67,26,132);
     double Yaw=Roof?Hall.Facing:-62.,Flight=0.;
+    if (const auto* Bird=S.Day==4?State.StoryScene.Stage.Find(TEXT("owl")):nullptr)
+    {
+        Owl=Bird->At;
+        Yaw=Bird->Yaw;
+        Flight=Bird->Moving?1.:0.;
+    }
     if (!Wood)
     {
         if (Met && !Roof)
             View.At(TEXT("OwlPost"),TEXT(""),Stop+FVector(-67,26,66),FRotator::ZeroRotator,{.17,.17,1.32},TEXT("855131"),TEXT("Cylinder"));
-        if (Met && !S.Done(TEXT("watch_hare")))
+        if (Met && !Roof)
+        {
+            // A forked branch lashed across the top gives him something to grip.
+            const FVector Top=Stop+FVector(-67,26,128);
+            View.At(TEXT("OwlBar"),TEXT(""),Top,FRotator(0,28,0),{.075,.62,.075},TEXT("6d4128"));
+            for (int32 Side:{-1,1})
+                View.At(FString::Printf(TEXT("OwlFork%d"),Side),TEXT(""),Top+FRotator(0,28,0).RotateVector(FVector(0,Side*15.,-14)),
+                    FRotator(0,28,Side*47.),{.055,.38,.055},TEXT("7a4a2d"));
+            View.At(TEXT("OwlRope"),TEXT(""),Top-FVector(0,0,3),FRotator::ZeroRotator,{.2,.2,.09},TEXT("cda873"),TEXT("Cylinder"));
+        }
+        // The prints Wren is reading when we first see her, down the bare middle
+        // of the road. Everything stays nearly flush, so they read as pressed in.
+        if (S.Day==4 && State.StoryScene.Stage.Find(TEXT("Wren")))
+        {
+            const FRotator Way(0,97,0);
+            auto Dent=[&](const TCHAR* Part,int32 I,double Along,double Across,FVector2D Size)
+            {
+                const FVector Foot=FVector(-105,1105,0)+Way.RotateVector(FVector(Along,Across,0));
+                const FString Key=Part+FString::FromInt(I);
+                View.At(Key+TEXT("rim"),TEXT(""),Foot+FVector(0,0,-.6),Way,FVector(Size.X+.022,Size.Y+.022,.02),
+                    TEXT("9a6b45"),TEXT("Cylinder"));
+                View.At(Key,TEXT(""),Foot+FVector(0,0,-.35),Way,FVector(Size.X,Size.Y,.02),TEXT("3f2a1d"),TEXT("Cylinder"));
+            };
+            for (int32 I=0;I<8;++I)
+            {
+                Dent(TEXT("sole"),I,I*34.,I%2?11.:-11.,{.19,.105});
+                Dent(TEXT("heel"),I,I*34.-15.,I%2?11.:-11.,{.085,.09});
+            }
+            // The dog wanders from one side of the boots to the other.
+            for (int32 I=0;I<11;++I)
+                Dent(TEXT("paw"),I,I*23.,34.*FMath::Sin(I*1.1)+(I%2?5.:-5.),{.062,.056});
+        }
+        if (Met && !S.Done(TEXT("watch_hare")) && !State.StoryScene.Stage.Find(TEXT("Wren")))
             for (int32 I=1;I<R.Prints.Num();++I)
-                Tracks(View,FString::Printf(TEXT("print%d"),I),R.Prints[I-1],R.Prints[I],1.);
+            {
+                // One set of prints for each hop, close enough to follow by eye.
+                const FVector From=R.Prints[I-1],Way=R.Prints[I]-From;
+                const int32 Hops=FMath::Max(1,FMath::RoundToInt(Way.Size2D()/58.));
+                const FVector Across=FVector(-Way.Y,Way.X,0).GetSafeNormal();
+                for (int32 J=0;J<Hops;++J)
+                {
+                    // No two hops are quite alike.
+                    const double Odd=FMath::Sin(I*7.3+J*2.4), Even=FMath::Cos(I*3.1+J*4.7);
+                    const FVector Foot=From+Way*((J+.2*Even)/Hops)+Across*(8.*Odd);
+                    Tracks(View,FString::Printf(TEXT("print%d_%d_"),I,J),Foot,Foot+Way+Across*(Way.Size2D()*.3*Even),.94+.12*Odd);
+                }
+            }
         const double Elapsed=T-H.Spin;
         const double Turn=FMath::Clamp(Elapsed/R.Turn,0.,1.);
         const auto Spin=FRotator(0,H.Heading+360*(Turn-R.Impact/R.Turn),0);

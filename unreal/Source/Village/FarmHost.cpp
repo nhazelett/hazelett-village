@@ -320,7 +320,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         if (!Story.Finished) for (const auto& Grower:F.People) if (!Grower.FirstBed) ++Reserve;
         if (!Bed && F.Beds.Num()+Reserve>=R.BedLimit)
         {
-            Player.ClientNote(TEXT("Pick up an empty bed first."));
+            Player.ClientNote(TEXT("Pack up an empty garden first."));
             return;
         }
         const int32 Side=Bed?Bed->Side:Option;
@@ -331,7 +331,7 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         {
             const auto* Reason=FVillagePlan::Get().ClearFor(At,Side*R.Square*.5,Side*R.Square*.5,Facing);
             Player.ClientNote(Reason?Reason:Store.Layout.bOpen?
-                TEXT("Try level, dry ground clear of roads, trees and other beds."):TEXT("Try clear ground away from other beds."));
+                TEXT("Try level, dry ground clear of roads, trees and other gardens."):TEXT("Try clear ground away from other gardens."));
             return;
         }
         if (!Bed)

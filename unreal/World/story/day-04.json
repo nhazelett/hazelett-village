@@ -2,14 +2,14 @@
   "format": 1,
   "day": 4,
   "fade_seconds": 3,
-  "hint": "Tobin's been up all night. He has something for you by the fire.",
+  "hint": "Tobin's been up all night at the forge. He has something for you.",
   "entrance": "A hunter on the trail",
   "night": "The band has come down to the fire to play. Wren is up on the Band House roof, keeping an eye on the road.",
   "bed": "cabin_door",
   "targets": {
     "cabin_door": {"at_cm": [-6690, 395, 0], "radius_cm": 270},
-    "fire": {"at_cm": [-170, -200, 0], "radius_cm": 610},
-    "quintain": {"at_cm": [-6200, -1310, 0], "radius_cm": 253},
+    "fire": {"at_cm": [-6970, -1075, 0], "radius_cm": 284},
+    "quintain": {"at_cm": [-5640, -1420, 0], "radius_cm": 253},
     "feathers": {"at_cm": [-201, 1008, 0], "radius_cm": 241},
     "lesson": {"at_cm": [-826, 1696, 0], "radius_cm": 500},
     "waystone": {"border": true},
@@ -49,8 +49,8 @@
           "type": "use",
           "target": "fire",
           "scope": "each",
-          "text": "Take your sword by the fire and give it a name.",
-          "teach": ["It's by the fire. Tap F to pick it up. Then it needs a name."]
+          "text": "Take your sword at the forge and give it a name.",
+          "teach": ["I've got it right here. Tap F to take it. Then it needs a name."]
         },
         {
           "id": "spin_post",
@@ -72,26 +72,72 @@
       "why": "If you can read tracks, you'll always find food, and nothing in the woods will sneak up on you.",
       "scene": {
         "view": -60,
-        "at": {"Wren": [-201, 1008], "Mayor Hale": [-335, 965], "Bramble": [-70, 955]},
+        "at": {"Wren": [-180, 1890], "owl": [-560, 1640, 380], "Mayor Hale": [60, 330], "Bramble": [170, 270]},
         "lines": [
-          {"speaker": "Mayor Hale", "line": "Hello there! Are you lost? Are you hungry? Is that an OWL?"},
+          {
+            "seconds": 4.6,
+            "cam": {"eye": [[110, 860, 105], [50, 900, 118]], "look": ["owl"], "fov": 40},
+            "move": {"owl": [[-400, 1330, 250], [-268, 1034, 132]]},
+            "pace": {"owl": 178}
+          },
+          {
+            "seconds": 4.8,
+            "cam": {"eye": [[60, 1050, 110], [20, 1090, 125]], "look": ["Wren"], "fov": 42},
+            "move": {"Wren": [[-144, 1386]]},
+            "pace": {"Wren": 118}
+          },
+          {
+            "seconds": 3.9,
+            "cam": {"eye": [[20, 1120, 140], [-10, 1140, 122]], "look": [[-108, 1180, 0], [-140, 1362, 62]], "fov": 52},
+            "act": {"Wren": "Crouch"}
+          },
           {
             "speaker": "Wren",
-            "line": "Good morning! I'm not lost, but thank you for asking. I'm Wren, and this is Pip. We live out in the woods."
+            "line": "Look at this, Pip. Heavy boots, somebody in a great hurry, and a dog who stops to sniff everything.",
+            "cam": {"eye": [[-56, 1162, 122], [-76, 1180, 126]], "look": [[-144, 1386, 136]], "fov": 46},
+            "act": {"Wren": "LookDown"}
           },
-          {"speaker": "Mayor Hale", "line": "In the WOODS? On purpose?"},
+          {
+            "speaker": "Mayor Hale",
+            "line": "Hello there! Are you lost? Are you hungry? Is that an OWL?",
+            "seconds": 4.6,
+            "cam": {"eye": [[-60, 1290, 170], [-90, 1260, 170]], "look": ["Mayor Hale", [-160, 990, 140]], "fov": 58},
+            "move": {
+              "Mayor Hale": [[90, 700], [-50, 945]],
+              "Bramble": [[-60, 560], [-345, 955]],
+              "Wren": [[-201, 1008]]
+            },
+            "pace": {"Mayor Hale": 255, "Bramble": 205, "Wren": 140}
+          },
           {
             "speaker": "Wren",
-            "line": "On purpose! I'm a hunter. My mother taught me to follow tracks before I could read, and I've been doing it ever since."
+            "line": "Good morning! I'm not lost, but thank you for asking. I'm Wren, and this is Pip. We live out in the woods.",
+            "act": {"Wren": "Wave"}
           },
-          {"speaker": "Bramble", "line": "I've seen that owl. I never saw anybody with it."},
+          {"speaker": "Mayor Hale", "line": "In the WOODS? On purpose?", "act": {"Mayor Hale": "Shrug"}},
+          {
+            "speaker": "Wren",
+            "line": "On purpose! I'm a hunter. My mother taught me to follow tracks before I could read, and I've been doing it ever since.",
+            "act": {"Wren": "Laugh"}
+          },
+          {
+            "speaker": "Bramble",
+            "line": "I've seen that owl. I never saw anybody with it.",
+            "cam": {
+              "eye": [[-130, 780, 165], [-160, 800, 160]],
+              "look": [[-300, 1000, 158], [-338, 962, 162]],
+              "fov": 50
+            }
+          },
           {
             "speaker": "Wren",
             "line": "That means I was doing it right. I've been watching your lamps go up, and it looked friendly down here, so I thought I'd come and say hello."
           },
           {
             "speaker": "Wren",
-            "line": "I also wanted to warn you. The Thornlings have noticed the lights too, and they're coming closer to the road every night."
+            "line": "I also wanted to warn you. The Thornlings have noticed the lights too, and they're coming closer to the road every night.",
+            "cam": {"eye": [[-420, 760, 190], [-395, 750, 190]], "look": ["Wren", [-225, 1100, 142]], "fov": 52},
+            "act": {"Wren": "Point"}
           },
           {
             "speaker": "Mayor Hale",
@@ -103,7 +149,9 @@
           },
           {
             "speaker": "Mayor Hale",
-            "line": "You're staying for supper. Both of you! What does an owl eat? No, don't tell me!"
+            "line": "You're staying for supper. Both of you! What does an owl eat? No, don't tell me!",
+            "shot": "wide",
+            "act": {"Mayor Hale": "Excited", "Wren": "Laugh"}
           }
         ]
       },

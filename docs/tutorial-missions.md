@@ -150,7 +150,7 @@ Players build their own beds after this, out in their own build area. The job ca
 | --- | --- | --- | --- |
 | 7.1 | Something to step on | Lay six path stones from the road to her wagon. | She steps onto each stone the moment it lands, narrating, and never touches the mud. Paths make everyone walk a little faster from now on. |
 | 7.2 | Hazel's forever home | Pick one of three homes with Hazel. Each player brings one gift, anything at all. | Hazel reacts to each gift for what it is, and it goes on display inside. |
-| 7.3 | Three more front doors | Pick a home each for Mags, Tobin and Wren. | One appears each morning for three days. |
+| 7.3 | Two more front doors | Pick a home each for Mags and Wren. Tobin stays at his forge. | One appears each morning. |
 | 7.4 | A home of your own (optional) | Pick a starter home for your homestead, or take a Housewarming Key and build your own. | |
 
 **Night:** the first lit window that is not the fire. Tully is on the road, unannounced. **Hint:** something big is moving in there.
@@ -167,14 +167,14 @@ Players build their own beds after this, out in their own build area. The job ca
 
 **Night:** the walk home. All five play. No speech. **Hint:** the Mayor rehearsing to Baxter.
 
-## Day 9: The Mayor. The Naming Ceremony
+## Day 9: The Mayor. Choosing Day
 
 **Teaches:** choosing. **New systems:** specialty, titles, the first pet.
 
 | # | Mission | What the family does | The fun part |
 | --- | --- | --- | --- |
 | 9.1 | Try your hand | Each player does one small job for any four villagers. | A lap of everything learned so far, chosen by the player. This is where players find out which job they liked. |
-| 9.2 | Raise the pavilion | Carry beams, hold ropes, and heave each wall up together. | A barn-raising with every villager on a rope. |
+| 9.2 | Raise the pavilion | Carry beams, then lift it together. Set two big lanterns by the steps. | A barn-raising, and a stage big enough for everybody to stand on. |
 | 9.3 | A bell worth ringing | Bring ore. Everyone on the bellows. Tobin casts the bell. | Each player presses a thumbprint into the mould. The prints are on the bell for good. |
 | 9.4 | Take your oath | Each player picks their specialty. The game asks twice, because it is forever. | Title on the name tag, first pet, a line in the Chronicle. |
 
@@ -236,7 +236,7 @@ For whoever lays out the village: these are the lots the first eleven days use, 
 | 5 | Hazel's field, on grey ground | Garden plots placed by the family | Village edge, a different side from the forge |
 | 6 | Mags' stand | Raised | First lot on the street |
 | 7 | Ezgi's wagon spot, six path stones from the road | She parks | At the street entrance |
-| 7 to 10 | Four homes: Hazel, Mags, Tobin, Wren | Ezgi | Home district. Wren's nearest the wood |
-| 9 | Naming Pavilion | Barn-raising | In sight of the fire |
+| 7 to 10 | Three homes: Hazel, Mags, Wren | Ezgi | Home district. Wren's nearest the wood |
+| 9 | Village Pavilion | Barn-raising | In sight of the fire |
 | 10 | Town Hall | Barn-raising | Beside the Mayor's cottage |
 | 11 | Ambrose's tortoise | Walks in | Village edge, on grass |

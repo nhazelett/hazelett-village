@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 void FForgeScene::Show(ACampState& State)
@@ -17,7 +18,9 @@ void FForgeScene::Show(ACampState& State)
     const auto& Mail=FVillagePlan::Get().Lots.FindChecked(TEXT("cottage"));
     const auto T=State.StageTime();
     const bool Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
-    const FVector Anvil=Plot.Local(278,-93,82);
+    // The hammer lies on the anvil, whichever anvil this build has.
+    const auto* Iron=Model(TEXT("Ashgrove"));
+    const FVector Anvil=Plot.Local(278,-93,Iron?Iron->GetBoundingBox().Max.Z-6:82);
     auto Mobile=[](UStaticMeshComponent* M)
     {
         M->SetMobility(EComponentMobility::Movable);
@@ -45,7 +48,7 @@ void FForgeScene::Show(ACampState& State)
         Block(265,78,47,{53,58,10},Oak);
         Block(264,77,59,{45,43,24},TEXT("a74925"));
         Arm=Mobile(Block(267,75,72,{55,69,9},Oak));
-        Grip=Mobile(Block(286,35,87,{9,136,9},TEXT("572f1b")));
+        Grip=Mobile(Block(286,63,87,{9,80,9},TEXT("572f1b")));
         if (Model(TEXT("Ashgrove")))
             Piece(State,TEXT("Ashgrove"),FTransform(FRotator(0,Plot.Facing,0),Plot.Local(278,-93,0)));
         else
@@ -74,7 +77,8 @@ void FForgeScene::Show(ACampState& State)
             }
         for (int32 I=0;I<6;++I)
         {
-            Sparks.Add(Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,{.04,.04,.095},TEXT("ffcf60"),FRotator::ZeroRotator,false)));
+            Sparks.Add(Mobile(Shape(State,TEXT("Sphere"),Plot.Centre,FVector(.014),TEXT("ff9c45"),FRotator::ZeroRotator,false)));
+            if (auto* Ember=Shader(TEXT("M_Ember"))) Sparks.Last()->SetMaterial(0,Ember);
         }
         Stone=Mobile(Block(0,0,0,{57,61,40},TEXT("777986")));
         PaintedOre=Model(TEXT("IronVein"))!=nullptr;
@@ -84,6 +88,7 @@ void FForgeScene::Show(ACampState& State)
             Head=Mobile(Piece(State,TEXT("SootHead"),FTransform::Identity,TEXT("Sphere"),TEXT("ef9f4a")));
             Tail=Mobile(Piece(State,TEXT("SootTail"),FTransform::Identity,TEXT("Sphere"),TEXT("cf6e32")));
         }
+        if (Model(TEXT("TobinPack"))) Pack=Mobile(Piece(State,TEXT("TobinPack"),FTransform::Identity));
         Tobin.Make(State,TEXT("VillageTobin"),Rules.Stage,Rules.Facing,TEXT("VillageBass"));
         if (Tobin.Body)
         {
@@ -96,6 +101,12 @@ void FForgeScene::Show(ACampState& State)
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+112,77,50),{.1,.1,1},Oak,R);
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+112,77,111),{.46,.37,.32},TEXT("276166"),R);
         Shape(State,TEXT("Cube"),Mail.Local(Mail.Depth*.5+135,77,116),{.052,.29,.058},TEXT("e8b557"),R);
+    }
+    if (Pack)
+    {
+        // Everything he walked in with, set down beside him while they talk.
+        Pack->SetWorldTransform(FTransform(FRotator(0,-62,0),FVector(-6912,-1048,0),FVector(.83)));
+        Pack->SetVisibility(Story.Day==3 && State.StoryScene.Stage.Find(TEXT("Tobin")) && State.StoryScene.Stage.Find(TEXT("Mayor Hale")));
     }
     const bool Built=State.StoryScene.Village.Exteriors.Contains(TEXT("forge"));
     for (auto* Section:Chimney)
@@ -143,7 +154,7 @@ void FForgeScene::Show(ACampState& State)
     const double Push=Pumping?.5+.5*FMath::Cos(T*7):0;
     const FTransform Lever(FRotator(0,Plot.Facing,8-15*Push),Plot.Local(267,75,76-15*Push));
     Arm->SetWorldLocationAndRotation(Lever.GetLocation(),Lever.GetRotation());
-    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,-40,11}),Lever.GetRotation());
+    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,-12,11}),Lever.GetRotation());
     const auto Glow=FLinearColor(1,.065+.87*Hot,.012+.75*Hot);
     Heat->SetLightColor(Glow);
     Heat->SetIntensity((210.+Hot*1130.)*(1.+.07*FMath::Sin(T*14.)));
@@ -164,12 +175,14 @@ void FForgeScene::Show(ACampState& State)
     {
         const auto V=FMath::Frac(T*1.1+I*.17);
         Sparks[I]->SetWorldLocation(Plot.Local(244+15*FMath::Cos(I+V*4),164+24*FMath::Sin(I+V*6),87+(60+64*Hot)*V));
+        const double Size=.004+.013*FMath::Sin(PI*V);
+        Sparks[I]->SetWorldScale3D(FVector(Size,Size,Size*2.1));
     }
     double Swing=0.;
     for (const auto& B:Forge.Bags)
         if (B.Holding) Swing=FMath::Max(Swing,.5-.5*FMath::Cos(.0112*B.Work));
-    Hammer->SetWorldLocation(Anvil+FVector(0,0,15+47*Swing));
-    Shaft->SetWorldLocationAndRotation(Anvil+FVector(-22,0,15+31*Swing),FRotator(0,Plot.Facing,-37*Swing));
+    Hammer->SetWorldLocation(Anvil+FVector(0,0,10+47*Swing));
+    Shaft->SetWorldLocationAndRotation(Anvil+FVector(-22,0,10+31*Swing),FRotator(0,Plot.Facing,-37*Swing));
     if ((Forge.Ring>LastRing && T-Forge.Ring<1.) || (Night && T-LastRing>13.))
     {
         Play(State,TEXT("ShieldStars"),Anvil,Night?.31f:.63f,.81f);
@@ -196,8 +209,7 @@ void FForgeScene::Show(ACampState& State)
             Bellows.Apply(*Tobin.Body,Push*Bellows.Length());
             return;
         }
-        if (Story.Day==4 && !Story.Done(TEXT("take_sword"))) Tobin.Locate(Rules.Stage,Rules.Facing);
-        else Tobin.Locate(P,Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0));
-        Tobin.Take.Apply(*Tobin.Body,FMath::Fmod(T,132./60));
+        const float Facing=Plot.Facing+(Lot.Quarters<4?FRotator::NormalizeAxis((StoneAt-P).Rotation().Yaw-Plot.Facing)*.38:0);
+        State.StoryScene.Stage.Attend(State,TEXT("Tobin"),Tobin,Facing);
     }
 }

@@ -66,9 +66,14 @@ def route(g, seat, start, end, reach):
         for i in range(int((x-r)//300),int((x+r)//300)+1):
             for j in range(int((y-r)//300),int((y+r)//300)+1):
                 boxes.setdefault((i,j),[]).append((x,y,r*r))
+    stage=next(l for l in PLAN['lots'] if l['id']=='pavilion')['at_cm']
+    def rim(a,b):
+        # The finished pavilion is a raised floor with steps only at the front.
+        gap=math.dist((a,b),(stage[0],stage[1]+45))
+        return getattr(g,'floor',False) and 325<gap<440 and not (abs(a-stage[0])<=75 and b>stage[1])
     def free(p):
         a,b=p
-        return PLAN['district']['west_edge_cm']+80<a<2880 and abs(b)<2880 and all((a-x)**2+(b-y)**2>=r for x,y,r in boxes.get((a//300,b//300),()))
+        return not rim(a,b) and PLAN['district']['west_edge_cm']+80<a<2880 and abs(b)<2880 and all((a-x)**2+(b-y)**2>=r for x,y,r in boxes.get((a//300,b//300),()))
     def visible(p):
         n=math.ceil(math.dist(p,start)/22)
         return all(free((start[0]+(p[0]-start[0])*i/n,start[1]+(p[1]-start[1])*i/n)) for i in range(2,n+1))
