@@ -1,0 +1,112 @@
+#include "../Source/Village/SwordFeedback.h"
+#if defined(NDEBUG)
+#error Enable assertions for the sword feedback tests.
+#endif
+#include <cassert>
+#include <cstdio>
+
+using namespace BladeRules;
+
+constexpr bool ConfirmedWave()
+{
+    SwordFeedback::HeavySwing Host,Guest;
+    if (Host.Observe(Slash,Heavy,1.)) return false;
+    if (Guest.Observe(Contact,Heavy,1.)) return false;
+    if (!Host.Observe(Contact,Heavy,1.)) return false;
+    if (Host.Observe(Contact,Heavy,1.)) return false;
+    if (Guest.Observe(Slash,Heavy,2.)) return false;
+    if (Guest.Observe(Contact,Heavy,2.2)) return false;
+    if (Guest.Observe(Slash,Light4,3.)) return false;
+    if (Guest.Observe(Contact,Light4,3.)) return false;
+    return !Guest.Observe(Slash,Heavy,4.) && Guest.Observe(Contact,Heavy,4.05);
+}
+static_assert(ConfirmedWave());
+
+constexpr bool ReadyOnly()
+{
+    SwordFeedback::Preparation Cue;
+    for (int Key:{Press,Raise,Roll})
+    {
+        Cue.Request(Key,100.,true,1.);
+        Cue.Request(Key==Press?Release:Lower,100.,true,1.);
+        if (Cue.Button!=Key || Cue.Sample(1.,.016,true)<=0. || Cue.Sample(1.08,.016,true)!=1.) return false;
+        if (Cue.Sample(1.1,.016,false)!=0. || Cue.Sample(1.12,.016,true)!=0.) return false;
+        Cue.Request(Key,100.,false,2.);
+        if (Cue.Button) return false;
+        Cue.Request(Key,100.,true,2.);
+        Cue.Request(Cancel,100.,true,2.08);
+        if (Cue.Sample(2.1,.016,true)!=0.) return false;
+        Cue.Request(Key,100.,true,3.);
+        if (Cue.Sample(3.2,.016,true)>=.5 || Cue.Sample(3.25,.016,true)!=0.) return false;
+    }
+    Cue.Request(Roll,Moves[Dodge].Cost-1,true,4.);
+    if (Cue.Button) return false;
+    Cue.Request(Press,Moves[Light1].Cost-1,true,5.);
+    if (Cue.Button) return false;
+    Cue.Request(Raise,0.,true,6.);
+    return Cue.Button==Raise && Cue.Sample(5.9,.016,true)==0.;
+}
+static_assert(ReadyOnly());
+
+constexpr bool DelayedStrike()
+{
+    SwordFeedback::ContactPose Pose;
+    const float First=Pose.Sample(Heavy,.5f,.483f,1.,1.484,1.5);
+    const float Second=Pose.Sample(Heavy,.517f,First,1.,1.484,1.517);
+    return First>=.483f && Second>=First && Second<=.517f &&
+        Pose.Sample(Heavy,.57f,Second,1.,1.484,1.57)==.57f;
+}
+static_assert(DelayedStrike());
+
+int main()
+{
+    // Compare the rendered animation clock with monotonic samples of the
+    // host clock. A receipt just between two frames must never turn a
+    // planted boot or a descending blade back toward its wind-up.
+    constexpr double Start=12.75;
+    assert(ReadyOnly());
+    std::puts("PASS guest preparation, release, cancel, denied action, energy, timeout and clock reset");
+    assert(ConfirmedWave() && DelayedStrike());
+    std::puts("PASS one ground wave for two targets, none for a miss, spell or another player");
+    int Runs=0;
+    for (int Hz:{24,30,40,50,60,75,90,120,144})
+    for (int Act=Light1;Act<=ReturnCut;++Act)
+    for (int N=0;N<3 && Moves[Act].Contact(N)>0.;++N)
+    for (int Lag=0;Lag<=140;++Lag)
+    for (int Phase=0;Phase<4;++Phase)
+    {
+        const auto& Cut=Moves[Act];
+        const double Beat=Cut.Contact(N);
+        const double Stamp=Start+Beat+Lag*.001;
+        const double End=std::min(Cut.Duration,LastContact(Act)+ContactHold(Act)*2.1+.043);
+        SwordFeedback::ContactPose Pose;
+        float Previous=0.f;
+        for (int I=0;I<=int(Cut.Duration*Hz)+1;++I)
+        {
+            const double Time=(I+Phase*.25)/Hz;
+            const float Raw=float(Time);
+            const float Shown=Pose.Sample(Act,Raw,Previous,Start,Stamp,Start+Time);
+            assert(std::isfinite(Shown) && Shown>=Previous-1.e-6f && Shown<=Raw+1.e-6f);
+            if (Start+Time<Stamp || Raw>=End || Act==Leap)
+                assert(Shown==Raw);
+            if (Lag==0 && Act>Light4 && Act!=Leap && Time>=Beat && Time<=Beat+ContactHold(Act))
+                assert(std::abs(Shown-Beat)<1.e-6);
+            Previous=Shown;
+        }
+        ++Runs;
+    }
+    std::printf("PASS %d contact schedules, 24-144 Hz, four frame offsets, zero to 140 ms late, no steps backward\n",Runs);
+    SwordFeedback::ContactPose Pose;
+    const double Hit=Start+Moves[Heavy].First;
+    assert(Pose.Sample(Heavy,.5f,.483f,Start,Hit+.064,Start+.5)>=.483f);
+    SwordFeedback::ContactPose OnTime;
+    float Frame=OnTime.Sample(Heavy,.433f,.417f,Start,Hit,Start+.433);
+    assert(std::abs(Frame-.42f)<1.e-6f);
+    Frame=OnTime.Sample(Heavy,.5f,Frame,Start,Hit,Start+.5);
+    assert(std::abs(Frame-.437901f)<.00001f);
+    assert(Pose.Sample(Guard,.05f,.5f,Start,Hit,Hit)==.05f);
+    assert(Pose.Sample(Dodge,.01f,.5f,Start,Hit,Hit)==.01f);
+    assert(Pose.Sample(Heavy,.421f,.417f,Start,Start-.1,Start+.421)==.421f);
+    assert(Pose.Sample(Ready,.05f,.5f,Start,Hit,Hit)==.05f);
+    std::puts("PASS late heavy, on-time hold, immediate defense, old contact and return to ready");
+}

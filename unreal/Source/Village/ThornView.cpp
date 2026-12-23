@@ -147,7 +147,7 @@ void ACampState::ShowThorns(float Dt)
     if (!CampScenery::Visible(*this) || Pack.Num()!=PackSize) return;
     if (!Glade) Glade=MakeShared<FThornView>();
     const double Now=StageTime();
-    UpdateSparks(Now);
+    UpdateSparks(GetWorld()->GetTimeSeconds());
     FVector Watcher=FVector::ZeroVector;
     for (TActorIterator<ACamper> It(GetWorld());It;++It) if (It->IsLocallyControlled()) Watcher=It->GetActorLocation();
     for (int I=0;I<Pack.Num();++I)

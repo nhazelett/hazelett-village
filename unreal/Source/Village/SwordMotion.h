@@ -21,11 +21,14 @@ struct FSwordLine
 struct FSwordMotion
 {
     FSwordLine Source{},Last{};
-    double Started=-10,Evaluated=-10,Stand=1,SwitchAt=-10;
+    double Started=-10,Stand=1;
+    // Uncorrected world time for stance, step placement and breathing only.
+    double LocalNow=0,Evaluated=-10,SwitchAt=-10;
     double AlertUntil=-10,Intent=0,BreathPhase=0,Delta=0,Resting=0;
     FVector Knuckles[2]{},Shafts[2]{},UpperArm[2]{};
     double Swivel[2]{};
-    int Action=-1;
+    int Action=-1,Request=0;
+    double Prepare=0.;
     double Turn=0,Height=0,Bank=0,InAir=0,Tuck=0,WristTurn=0;
     double PreviousYaw=0,CounterYaw=0;
     FVector Lift=FVector::ZeroVector;

@@ -139,15 +139,18 @@ const FMark Skewer[]={
 
 // Lift from the back heel, draw a high arc, accelerate into the landing.
 // The rising part and the leap are anticipation, there is only one hit.
+// Start unwinding just after the apex. Lead with the shoulder and
+// give the blade room to descend through the last four frames at 60 Hz.
+// The contact, planted stance and follow-through stay on their old beats.
 const FMark Breaker[]={
     {0,GatherLine},
     {.055,{{-52,16,109},{-62,-54,33},{23,42,34},{-7,-5,27},{-28,23,24},{30,36,137},54}},
     {.133,{{-5,68,150},{-9,2,10},{-32,-27,4},{-4,7,6},{28,-18,21},{45,-2,123},85}},
     {.21,{{-8,30,186},{0,96,13},{-27,-51,-17},{-3,4,5},{31,-28,19},{36,-32,111},120}},
-    {.288,{{-30,-10,187},{-24,126,0},{15,23,-22},{-6,-3,6},{17,-21,25},{23,34,111},49}},
-    {.337,{{-33,-15,187},{-34,151,-19},{24,51,-24},{-7,-6,10},{3,16,27},{12,40,132},20}},
-    {.374,{{-28,28,184},{-23,106,-26},{-7,19,-7},{-6,3,12},{13,-11,28},{36,26,128},54}},
-    {.397,{{-15,69,167},{-12,47,-26},{-27,-15,18},{-6,8,19},{27,-25,29},{42,1,121},93}},
+    {.271,{{-30,-10,187},{-24,126,0},{15,23,-22},{-6,-3,6},{17,-21,25},{23,34,111},49}},
+    {.309,{{-33,-15,187},{-34,151,-19},{24,51,-24},{-7,-6,10},{3,16,27},{12,40,132},20}},
+    {.346,{{-28,28,184},{-23,106,-26},{-7,19,-7},{-6,3,12},{13,-11,28},{36,26,128},54}},
+    {.383,{{-15,69,167},{-12,47,-26},{-27,-15,18},{-6,8,19},{27,-25,29},{42,1,121},93}},
     {.42,{{-4,89,122},{4,-29,-28},{-41,-46,38},{-6,11,30},{36,-33,29},{36,-26,127},119}},
     {.475,{{16,74,110},{29,-58,-35},{-49,-72,55},{-7,16,38},{38,-34,26},{29,-44,138},147}},
     {.563,{{29,61,107},{55,-58,-54},{-48,-84,54},{-4,14,36},{38,-34,26},{19,-45,140},153}},
@@ -275,10 +278,11 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     using namespace BladeRules;
     const int Play=Frame.Move;
     const double T=Frame.Time;
-    const double Dt=Frame.Now-Evaluated;
+    const double Dt=LocalNow-Evaluated;
     Delta=FMath::Clamp(Dt,0.,.1);
     const bool Changed=Action!=Play || Started!=Frame.Start;
-    First=Action<0 || Dt<0. || Dt>.28 || FVector::DistSquared(Frame.World.GetLocation(),Takeoff.GetLocation())>900.*900.;
+    const bool ResetStance=Action<0 || Dt<0. || FVector::DistSquared(Frame.World.GetLocation(),Takeoff.GetLocation())>900.*900.;
+    First=ResetStance || Dt>.28;
     const double Yaw=Frame.World.Rotator().Yaw;
     if (Changed || First)
     {
@@ -300,16 +304,18 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     PreviousYaw=Yaw;
     Turn=Height=Bank=InAir=Tuck=WristTurn=0.;
     Lift=FVector::ZeroVector;
-    if (First) AlertUntil=-10.;
+    // A long frame can invalidate foot anchors without ending the ready
+    // stance. Keep the stage clock for the actual action and its contacts.
+    if (ResetStance) AlertUntil=-10.;
     const bool Alert=Play!=Ready || Frame.Threat || Frame.Charging>.02;
-    if (Alert) AlertUntil=Frame.Now+(Play!=Ready?2.45:1.18);
-    const double Desired=Frame.Now<AlertUntil?1.:0.;
+    if (Alert) AlertUntil=LocalNow+(Play!=Ready?2.45:1.18);
+    const double Desired=LocalNow<AlertUntil?1.:0.;
     Intent=First?Desired:FMath::FInterpConstantTo(Intent,Desired,Dt,Desired>0.?4.6:1.37);
     const double Set=Ease(0.,1.,Intent);
     const bool Braced=(Play==Ready || Play==Guard) && !Frame.Down && !Frame.Aid &&
         Frame.Charging<.08 && !(Frame.CatchAge<.64 && (Frame.Reaction==Ring || Frame.Reaction==Catch));
     Resting=First?double(Braced):FMath::FInterpConstantTo(Resting,double(Braced),Dt,Braced?5.6:10.);
-    if (First) BreathPhase=FMath::Fmod(Frame.Now*1.76,4.*UE_DOUBLE_PI);
+    if (First) BreathPhase=FMath::Fmod(LocalNow*1.76,4.*UE_DOUBLE_PI);
     else BreathPhase+=Dt*FMath::Lerp(1.76,2.34,Set);
     const double Beat=BreathPhase;
     const double Breath=FMath::Sin(Beat);
@@ -388,7 +394,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     case Heavy:
     {
         Current=Trace(Breaker,T);
-        WristTurn=-43.*Window(.383,.421,.427,.486,T);
+        WristTurn=-43.*Window(.362,.421,.427,.486,T);
         Height=Elevation(Play,T);
         InAir=Window(.064,.165,.321,.42,T);
         Lift.X=InAir*(27.+22.*Ease(.125,.237,T));
@@ -434,10 +440,11 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     case ReturnCut:
     {
         Current=Trace(Slider,T);
-        // Start the pivot during the wind-up. Leave the last part of the
-        // turn to the shoulders instead of stacking both peak speeds.
-        const double U=FMath::Clamp(T/.128,0.,1.);
-        Turn=CounterYaw*(1.-Ease(0.,1.,U+.62*U*(1.-U)));
+        // The hips lead, then ease off as the shoulders accelerate. Finish
+        // facing the attacker on contact, even after a near half-turn.
+        const double U=FMath::Clamp(T/Moves[ReturnCut].First,0.,1.);
+        const double Lead=U*(1.+1.2*FMath::Square(1.-U));
+        Turn=CounterYaw*(1.-Ease(0.,1.,Lead));
         break;
     }
     case Dodge:
@@ -472,12 +479,12 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     {
         // Sample the outgoing pose once, including interrupted recoveries.
         // A return to the neutral state keeps the previous attack timestamp.
-        if (Changed) SwitchAt=Frame.Now;
+        if (Changed) SwitchAt=LocalNow;
         const double Blend=Play==Ready?.204:Play==Guard?.084:Play==Dodge?.055:
             Play==Light1?.026:Play==Light2?.062:Play==Light3?.059:Play==Riposte?.066:.081;
         const bool Answer=(Frame.Reaction==Ring && Frame.CatchAge<.68) ||
             (Frame.Reaction==Catch && Frame.CatchAge<.48);
-        const double Since=Play==Ready?(Answer?1.:Frame.Now-SwitchAt):T;
+        const double Since=Play==Ready?(Answer?1.:LocalNow-SwitchAt):T;
         if (Play==Light1 && Source.Hilt.X>19. && Source.Edge.X>41.)
         {
             Current=Trace(Rising,T);
@@ -498,13 +505,44 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
             }
         }
     }
+    // Lead with the weapon hand, the rim, or the knees. Keep both boot
+    // targets, the action clock and the actual cut in the confirmed pose.
+    if (Play==Ready && Prepare>0. && !First && Frame.CatchAge>.64f)
+    {
+        if (Request==Press && Current.Hilt.X<0.)
+        {
+            // Charge is replicated before the host starts a heavy. Let
+            // that gather take over without dropping the hand to idle.
+            const double Lead=Prepare*(1.-Ease(.04,.63,Frame.Charging));
+            const auto& Draw=SlashRight[1].Line;
+            Current.Hilt=FMath::Lerp(Current.Hilt,Draw.Hilt,.51*Lead);
+            Current.Edge=FMath::Lerp(Current.Edge,Draw.Edge,.29*Lead);
+            Current.Spine.Y+=5.*Lead;
+            Current.Load.Z+=3.*Lead;
+        }
+        else if (Request==Raise)
+        {
+            Current.Guard=FMath::Lerp(Current.Guard,Wall.Guard,.61*Prepare);
+            Current.Face=FMath::Lerp(Current.Face,Wall.Face,.61*Prepare);
+            Current.Pitch=FMath::Lerp(Current.Pitch,Wall.Pitch,.61*Prepare);
+            Current.Spine.Z+=4.*Prepare;
+            Current.Load.Z+=3.*Prepare;
+        }
+        else if (Request==Roll)
+        {
+            Current.Spine.Z+=8.*Prepare;
+            Current.Load.Z+=4.5*Prepare;
+            Current.Guard+=FVector(6.,0.,3.)*Prepare;
+            Current.Hilt+=FVector(-5.,0.,3.)*Prepare;
+        }
+    }
     // Bring the knees up through the pivot. Delay the deep crouch until
     // the front boot is coming down to catch the weight.
     if (Play==ReturnCut)
         Current.Load.Z-=18.*Ease(38.,112.,FMath::Abs(CounterYaw))*Window(.012,.068,.081,.139,T);
     Settle(Frame,Current);
     Last=Current;
-    Evaluated=Frame.Now;
+    Evaluated=LocalNow;
     return Current;
 }
 
@@ -540,7 +578,7 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
         Fixed=true;
         Stepping=-1;
     }
-    if (Stepping>=0 && Frame.Now>=StepAt+StepLength)
+    if (Stepping>=0 && LocalNow>=StepAt+StepLength)
     {
         Hold[Stepping]=Landing;
         Stepping=-1;
@@ -566,7 +604,7 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
             const double Gap=FVector::Dist2D(Hold[I],Spot[I]);
             if (Gap<3.7) continue;
             Stepping=I;
-            StepAt=Frame.Now;
+            StepAt=LocalNow;
             StepLength=FMath::Clamp((Guarding?.084:Recover?.074:.123)+Gap*.0025,.105,Recover?.176:.219);
             Leaving=Hold[I];
             Landing=Spot[I];
@@ -574,7 +612,7 @@ void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
         }
     }
     if (Stepping<0) return;
-    const double U=Ease(0.,StepLength,Frame.Now-StepAt);
+    const double U=Ease(0.,StepLength,LocalNow-StepAt);
     const double Bell=4.*U*(1.-U);
     Hold[Stepping]=FMath::Lerp(Leaving,Landing,U);
     Lift[Stepping]=Bell*FMath::Clamp(2.3+FVector::Dist2D(Leaving,Landing)*.23,3.,10.);
@@ -722,11 +760,15 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
                 const auto Take=Takeoff.InverseTransformPosition(Planted[Id]);
                 const auto StartFoot=FQuat(Axis,FMath::DegreesToRadians(-CounterYaw)).RotateVector(Take);
                 const double Arc=Ease(38.,112.,FMath::Abs(CounterYaw));
-                const double StepOut=Ease(Right?0.:.009,Right?.129:.16,T);
+                const double StepOut=Ease(0.,Right?Stop:.16,T);
                 const FVector Finish(Side*Stride.Base.Z,Right?Stride.Base.X:Stride.Base.Y,Sole);
-                Goal=FMath::Lerp(Local,FMath::Lerp(StartFoot,Finish,StepOut),Arc);
+                // Draw the knees in through the turn, then catch the weight
+                // over the lead boot. Keep the original landing footprint.
+                const double TuckIn=1.-.29*Window(0.,.047,.068,.119,T);
+                Goal=FMath::Lerp(Local,FMath::Lerp(StartFoot,Finish,StepOut)*TuckIn,Arc);
                 Goal.Z=Sole;
-                Raise=FMath::Lerp(Raise,(Right?58.:38.)*StepOut*(1.-StepOut),Arc);
+                const double Spring=(Right?58.:38.)*StepOut*(1.-StepOut)+2.6*Window(0.,.027,.032,.069,T);
+                Raise=FMath::Lerp(Raise,Spring,Arc);
                 Pitch=Raise*FMath::Lerp(1.18,-.36,StepOut);
             }
         }

@@ -23,6 +23,8 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 
+void TrackSwordLight(int32 Frame,const FBladeWake* Trail,const FBladeSparks* Effects);
+
 // Player inputs at 60 Hz. This is only entered by a Development test host.
 // The camera can move independently, but cannot set a pose, a hit or an outcome.
 struct FSwordStudy
@@ -166,6 +168,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
                     if (!Stage || !GetMesh() || !GetMesh()->GetSkeletalMeshAsset() || !BladeMesh || !ShieldMesh) return;
                     if (Study->Frame==1) StudyRig(*GetMesh());
                     TrackBody(*this,*BladeMesh,*ShieldMesh,Study->Frame-1,Stage->StageTime());
+                    TrackSwordLight(Study->Frame-1,Wake.Get(),Stage->Sparks.Get());
                 });
         if (FParse::Param(FCommandLine::Get(),TEXT("SwordCamera")))
         {
