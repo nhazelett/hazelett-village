@@ -4,6 +4,6 @@
     {"creature": "thornling", "always": [{"item": "thorns", "count": 1}], "rolls": [{"item": "thorns", "count": 1, "chance": 0, "chance_per_level": 0.04, "sure_by": 25}, {"item": "bramble_fiber", "count": 1, "chance": 0.5, "sure_by": 4}]},
     {"creature": "wisp", "always": [{"item": "wisp_glow", "count": 1}], "rolls": []},
     {"creature": "mossback", "always": [{"item": "moss_hide", "count": 1}, {"item": "boar_meat", "count": 2}], "rolls": [{"item": "mossback_tusk", "count": 1, "chance": 0.3, "chance_per_level": 0.02, "sure_by": 5}]},
-    {"creature": "old_stump", "always": [{"item": "heartwood", "count": 2, "one_more_every": 4}], "rolls": [{"item": "old_stump_acorn", "count": 1, "chance": 0.12, "sure_by": 16, "first_is_sure": true}]}
+    {"creature": "old_stump", "always": [{"item": "heartwood", "count": 3, "one_more_every": 4}], "rolls": [{"item": "old_stump_acorn", "count": 1, "chance": 0.12, "sure_by": 16, "first_is_sure": true}], "pattern": {"chance": 0.1667, "sure_by": 8, "spare": "heartwood", "count": 2}}
   ]
 }

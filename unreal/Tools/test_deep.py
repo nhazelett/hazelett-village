@@ -22,6 +22,7 @@ class Trip(Trail):
         super().__init__(1,render,story=False)
         self.deep=seed
         self.owned={}
+        self.known=[]
         x,y=GATE[0]-900,GATE[1]
         self.seed([(x,y,0)])
         if source:
@@ -41,8 +42,12 @@ def sample(row):
     return dict(clock=float(clock),**{k:float(v) for k,v in re.findall(r'(\w+)=(-?[\d.]+)',rest)})
 
 
-def play(g,level,film,limit):
+def play(g,level,film,limit,trips=None):
+    """One trip at this level. trips counts every trip so far, this one too."""
+    trips=trips or level
+    best=max(level,json.loads(g.save.read_bytes()).get('deep_wood',{}).get('best',0))
     extras=['-DeepPilot',f'-DeepSeed={g.deep}']
+    if best>level:extras.append(f'-DeepLevel={level}')
     if film:extras+=['-dumpmovie','-UseFixedTimeStep','-FPS=30']
     g.launch(1,extras)
     process,log=g.children[1]
@@ -64,11 +69,11 @@ def play(g,level,film,limit):
     g.children.pop(1)
     events=g.events()
     seen=lambda verb:[e for e in events if e['verb']==verb]
-    assert len(seen('deep_trip_won'))==len(seen('deep_trip_started'))==level
-    assert len(seen('deep_clearing_won'))==FIGHTS*level
-    assert len(seen('deep_forage'))==2*level and len(seen('deep_fire_lit'))==level
+    assert len(seen('deep_trip_won'))==len(seen('deep_trip_started'))==trips
+    assert len(seen('deep_clearing_won'))==FIGHTS*trips
+    assert len(seen('deep_forage'))==2*trips and len(seen('deep_fire_lit'))==trips
     world=json.loads(g.save.read_bytes())
-    assert world['deep_wood']['best']==level and 'trip' not in world['deep_wood'],world['deep_wood']
+    assert world['deep_wood']['best']==best and 'trip' not in world['deep_wood'],world['deep_wood']
     assert world['players']['local-1']['area']=='village'
     if world.get('story'):
         pouch(g,world)
@@ -92,11 +97,16 @@ def pouch(g,world):
         assert key not in paid,key
         paid.add(key)
         for item,count in e['details']['goods'].items():total[item]=total.get(item,0)+count
+    hunter=world['story']['hunt']['players'][0]
+    found=[e['details']['pattern'] for e in g.events() if e['verb']=='pattern_found']
+    assert sorted(hunter['patterns'])==sorted(g.known+found) and len(set(hunter['patterns']))==len(hunter['patterns']),(hunter['patterns'],found)
     held={}
     for item in world['story']['hunt']['players'][0]['pouch']['goods']:
         held[item['item']]=held.get(item['item'],0)+item['count']
-    print('    pouch',held)
-    assert rows and held==total and held['heartwood']>=2,(held,total)
+    shown=[row.split(' ',3) for row in g.lines('LOOT_SHOWN')]
+    assert shown,'nothing on screen'
+    print('    pouch',held,'patterns',hunter['patterns'],'lines shown',len(shown))
+    assert rows and held==total and held['heartwood']>=3,(held,total)
 
 
 def back(g):
@@ -138,6 +148,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('seed',type=int,nargs='?',default=20261)
     parser.add_argument('--levels',type=int,default=1)
+    parser.add_argument('--easier',action='store_true',help='then pick level 1 again at the marker')
     parser.add_argument('--save',type=Path,help='start from a copy of this world.json')
     parser.add_argument('--render',action='store_true')
     parser.add_argument('--film',action='store_true')
@@ -152,6 +163,7 @@ if __name__=='__main__':
             world.pop('deep_wood')
             if world.get('story'):
                 game.owned={}
+                game.known=world['story']['hunt']['players'][0]['patterns']
                 for item in world['story']['hunt']['players'][0]['pouch']['goods']:
                     game.owned[item['item']]=game.owned.get(item['item'],0)+item['count']
             game.save.write_text(json.dumps(world))
@@ -160,5 +172,9 @@ if __name__=='__main__':
         for step in range(1,args.levels+1):
             play(game,step,args.film,args.limit)
             if step<args.levels:back(game)
+        if args.easier and args.levels>1:
+            back(game)
+            play(game,1,args.film,args.limit,args.levels+1)
+            print('PASS an easier trip can be picked and keeps the best')
     finally:
         game.stop()

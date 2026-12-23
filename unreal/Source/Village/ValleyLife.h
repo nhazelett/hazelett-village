@@ -140,11 +140,14 @@ struct Light
 {
     double Phase,Night,Dusk;
 };
+constexpr double Dawn=46.;
+// Goes up by one at every sunrise.
+inline int Morning(double Seconds) { return int(std::floor((Seconds+Dawn)/Day)); }
 inline Light Sky(double Seconds)
 {
     // Like Hazelett's first sky, five minutes apiece with soft dawn and
     // dusk. Leave the opening's own timed light cues completely independent.
-    const double Phase=std::fmod(Seconds+46.,Day)/Day;
+    const double Phase=std::fmod(Seconds+Dawn,Day)/Day;
     const double Sun=std::sin(2.*Pi*Phase);
     return {Phase,Vale::Smooth(.34,-.34,Sun),1.-Vale::Smooth(.035,.61,std::abs(Sun))};
 }

@@ -35,6 +35,9 @@ struct FLootTable
     FString Creature;
     TArray<FLootGoods> Always;
     TArray<FLootRoll> Rolls;
+    // A building pattern the player does not know yet. When they know them
+    // all, the same roll pays the spare goods.
+    FLootRoll Pattern;
 };
 
 // World/items.json and World/drops.json. See docs/loot.md.
@@ -53,6 +56,10 @@ struct FLootRules
     // Everything one player gets from one creature. Moves their promises along.
     TArray<TPair<FString,int32>> Drops(const FLootTable& Table,int32 Level,int32 Seed,int32 Creature,
         int32 Seat,FArcher& Player) const;
+    // The pattern this creature taught one player, or nothing. Adds the spare
+    // goods to the list when there is nothing left to learn.
+    FString Pattern(const FLootTable& Table,int32 Seed,int32 Creature,int32 Seat,FArcher& Player,
+        TArray<TPair<FString,int32>>& Goods) const;
 private:
     bool Load();
 };

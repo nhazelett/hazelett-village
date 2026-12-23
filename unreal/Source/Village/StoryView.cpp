@@ -382,6 +382,12 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             Info=TEXT("The goods you brought back from the Deep Wood will make it hit harder.");
             Hint=TEXT("Press 3 at his anvil, then hold F");
         }
+        else if (Open && !Camper.bInWood && Story.CanReforge(Camper.Slot,FSmithBag::Vest))
+        {
+            Title=TEXT("Tobin can work on your trail vest");
+            Info=TEXT("With the goods you brought back, he can make it take more of the sting out of a hit.");
+            Hint=TEXT("Press 4 at his anvil, then hold F");
+        }
         else
         {
             // Hale has no more introductions to make. This is his last word on it.
@@ -390,6 +396,9 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
                 Page->Practice?TEXT("Practice complete"):FString::Printf(
                     TEXT("Explore the village. The valley and visits open after Day %d."),Plan.TutorialDays);
         }
+        if (Open && !Camper.bInWood && Hint.IsEmpty() && Story.Projecting() && FProjectRules::Get().Plans.ContainsByPredicate(
+            [&](const auto& Project){ const auto* Row=Story.Projects.Find(Project.Id); return !Row || !Row->Paid; }))
+            Hint=TEXT("The noticeboard shows what the village could build next");
         Ratio=1;
     }
     else if (Story.Phase==FFamilyStory::Sleep)
@@ -431,11 +440,17 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
     const FString Teach=Show && !Step->Teach.IsEmpty()?FString::Join(Step->Teach,TEXT(" ")):FString();
     DrawQuest(Head,Title,Show?Step->Why:FString(),Info,Hint,Toward,Teach,Ratio,Y);
     if (Story.HasForge() && Forge && Forge->Place.Near(P) && (Making || Story.Done(*Forge->Key)) &&
-        (Bag.Tools.Num()<FForgeRules::Get().Recipes.Num() || Story.Reforges(Camper.Slot)))
+        (Bag.Tools.Num()<FForgeRules::Get().Recipes.Num() || Story.Reforges(Camper.Slot) || Story.Reforges(Camper.Slot,FSmithBag::Vest)))
     {
-        const bool Sword=Story.Reforges(Camper.Slot);
-        const auto List=Sword?Story.ReforgeList(Camper.Slot):TArray<FString>();
-        const float Tall=84+(Sword?27+20*((List.Num()+1)/2):0);
+        // His recipes, then the two things of yours that he can keep raising.
+        TArray<TPair<int32,TArray<FString>>,TInlineAllocator<2>> Yours;
+        float Tall=84;
+        for (const int32 Gear:{FSmithBag::Sword,FSmithBag::Vest})
+            if (Story.Reforges(Camper.Slot,Gear))
+            {
+                const auto& Row=Yours.Emplace_GetRef(Gear,Story.ReforgeList(Camper.Slot,Gear));
+                Tall+=27+20*((Row.Value.Num()+1)/2);
+            }
         // Keep the recipe list off the left-hand dialogue feed.
         const float Left=(W-32)/Scale-312;
         DrawRect(Paper,16+Left*Scale,112,312*Scale,Tall*Scale);
@@ -451,13 +466,16 @@ void ACampHUD::DrawStory(const ACampState& State,const ACamper& Camper)
             const auto Cost=FString::Printf(TEXT("%d iron    %.1f s"),Recipe.Iron,Recipe.Millis*.001);
             Text(Label+(Tool?Tool->Quality:Cost),Left+14,Top+I*23,1.08f,Tool?Mint:I==Bag.Choice?Gold:Cream,282);
         }
-        if (Sword)
+        float Down=Top+73;
+        for (const auto& [Gear,List]:Yours)
         {
-            const bool Ready=Story.CanReforge(Camper.Slot);
-            Text(FString::Printf(TEXT("3    %s to level %d"),Archer.Sword.IsEmpty()?TEXT("Your sword"):*Archer.Sword,Archer.Edge+2),
-                Left+14,Top+73,1.08f,Bag.Reforging()?Gold:Ready?Cream:Cream*.62f,282);
+            const bool Ready=Story.CanReforge(Camper.Slot,Gear),Vest=Gear==FSmithBag::Vest;
+            Text(FString::Printf(TEXT("%d    %s to level %d"),Gear,Vest?TEXT("Your trail vest"):
+                Archer.Sword.IsEmpty()?TEXT("Your sword"):*Archer.Sword,(Vest?Archer.Vest:Archer.Edge)+2),
+                Left+14,Down,1.08f,Bag.Choice==Gear?Gold:Ready?Cream:Cream*.62f,282);
             for (int32 J=0;J<List.Num();++J)
-                Text(List[J],Left+32+J%2*138,Top+96+J/2*20,.96f,Ready?Mint:Cream*.75f,130);
+                Text(List[J],Left+32+J%2*138,Down+23+J/2*20,.96f,Ready?Mint:Cream*.75f,130);
+            Down+=27+20*((List.Num()+1)/2);
         }
     }
     if (!Camper.bInWood)

@@ -1,4 +1,5 @@
 #include "Loot.h"
+#include "Building.h"
 #include "DeepWood.h"
 #include "Hunt.h"
 #include "LootDice.h"
@@ -99,6 +100,14 @@ bool FLootRules::Load()
             if (!(R.PerLevel>=0 && R.PerLevel<=1) || !(R.Chance+R.PerLevel>0)) return false;
             T.Rolls.Add(MoveTemp(R));
         }
+        const Obj* Page=nullptr;
+        if ((*Row)->TryGetObjectField(TEXT("pattern"),Page))
+        {
+            auto& R=T.Pattern;
+            if (!Word(*Page,TEXT("spare"),R.Item) || !Find(R.Item) || Find(R.Item)->Shared() ||
+                !Whole(*Page,TEXT("count"),R.Count,1,99) || !Whole(*Page,TEXT("sure_by"),R.SureBy,1,1000) ||
+                !(*Page)->TryGetNumberField(TEXT("chance"),R.Chance) || !(R.Chance>0 && R.Chance<=1)) return false;
+        }
         Tables.Add(MoveTemp(T));
     }
     return Table(TEXT("thornling")) && Table(TEXT("wisp")) && Table(TEXT("mossback")) && Table(TEXT("old_stump"));
@@ -158,4 +167,35 @@ TArray<TPair<FString,int32>> FLootRules::Drops(const FLootTable& T,int32 Level,i
         else ++Luck->Misses;
     }
     return Out;
+}
+
+FString FLootRules::Pattern(const FLootTable& T,int32 Seed,int32 Creature,int32 Seat,FArcher& Player,
+    TArray<TPair<FString,int32>>& Goods) const
+{
+    const auto& R=T.Pattern;
+    if (!R.SureBy) return {};
+    const FString Key=T.Creature+TEXT("/pattern");
+    auto* Luck=Player.Luck.FindByPredicate([&](const auto& L){ return L.Roll==Key; });
+    if (!Luck)
+    {
+        Luck=&Player.Luck.AddDefaulted_GetRef();
+        Luck->Roll=Key;
+    }
+    if (!LootDice::Lands(LootDice::Roll(Seed,Creature,Seat,LootDice::Name(*Key)),R.Chance,Luck->Misses,R.SureBy))
+    {
+        ++Luck->Misses;
+        return {};
+    }
+    Luck->Misses=0;
+    TArray<FString> New;
+    for (const auto& P:FBuildKit::Get().Patterns)
+        if (P.Found==T.Creature && !Player.Patterns.Contains(P.Id)) New.Add(P.Id);
+    if (New.IsEmpty())
+    {
+        for (auto& Row:Goods) if (Row.Key==R.Item) { Row.Value+=R.Count; return {}; }
+        Goods.Emplace(R.Item,R.Count);
+        return {};
+    }
+    const double Which=LootDice::Roll(Seed,Creature,Seat,LootDice::Name(*(Key+TEXT("/which"))));
+    return Player.Patterns.Add_GetRef(New[FMath::Min(int32(Which*New.Num()),New.Num()-1)]);
 }

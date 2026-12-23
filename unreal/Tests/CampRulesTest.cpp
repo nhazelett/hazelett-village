@@ -72,7 +72,7 @@ int main()
         assert(DeepWood::Health(1)==1. && DeepWood::Harm(1)==1. && DeepWood::Health(9)>DeepWood::Health(8));
         // One won trip pays for one reforge at that level, tusks aside, and a
         // sword kept level with the wood never needs more swings.
-        for (int Level=1;Level<DeepWood::TopLevel;++Level)
+        for (int Level=1;Level<DeepWood::TopGear;++Level)
         {
             const auto Cost=DeepWood::Reforge(Level);
             for (unsigned Seed=1;Seed<=40;++Seed)
@@ -83,10 +83,20 @@ int main()
                     Thorns+=Foe.Kind==DeepWood::Thornling && !Foe.Hidden;
                     Glow+=Foe.Kind==DeepWood::Wisp;
                 }
-                assert(Thorns>=Cost.Thorns && Glow>=Cost.Glow && 2+Level/4>=Cost.Heartwood);
+                assert(Thorns>=Cost.Thorns && Glow>=Cost.Glow && 3+Level/4>Cost.Heartwood);
             }
             assert(DeepWood::Edge(Level)>=DeepWood::Health(Level+1) && DeepWood::Edge(Level)>DeepWood::Edge(Level-1));
         }
+        // A vest at the level of the trip makes every blow land as it did on
+        // the first one. Past the last vest and sword, each level is steeper.
+        for (int Level=1;Level<=DeepWood::TopGear;++Level)
+            assert(DeepWood::Harm(Level)==DeepWood::Guarded(Level-1) && DeepWood::Steep(Level)==1.);
+        for (int Level=DeepWood::TopGear;Level<DeepWood::TopLevel;++Level)
+        {
+            assert(std::abs(DeepWood::Health(Level+1)/DeepWood::Health(Level)-1.035)<1.e-9);
+            assert(std::abs(DeepWood::Harm(Level+1)/DeepWood::Harm(Level)-1.035)<1.e-9);
+        }
+        assert(DeepWood::Guarded(200)==DeepWood::Harm(DeepWood::TopGear) && DeepWood::Health(900)==DeepWood::Health(DeepWood::TopLevel));
         assert(TrailRules::Safe({0,DeepWood::MidY,93},true) && !TrailRules::Safe({0,DeepWood::MidY,93},false));
         assert(!TrailRules::Safe({0,9000,93},true) && !TrailRules::Safe({0,DeepWood::MidY,20},true));
         std::puts("PASS 120 deep-wood maps stay closed, reachable and the same on every machine");

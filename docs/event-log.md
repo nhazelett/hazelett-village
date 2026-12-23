@@ -188,3 +188,16 @@ The Deep Wood lies past the marker at the end of the Whisperwood path. One trip 
 `boss_rose` is written when somebody first comes near a buried Old Stump, on Day 8 or in the Deep Wood. The nearest player is `actor` and `old_stump` is `target`. It can appear again after the stump regrows, the clearing resets or the world reloads.
 
 `sword_reforged` is written when a player finishes raising their own sword one level at Tobin's anvil. `target` is `sword`, `details.level` is the new level, `details.name` is the sword's name and `details.spent` maps each item name to the count spent. The player's own pouch pays first, then the village stock.
+
+### Loot, version 1 (December 23, 2026)
+
+Each row holds `v` (1) in `details`. Items are permanent IDs from `World/items.json`.
+
+| Verb | `target` | Written when |
+| --- | --- | --- |
+| `vest_raised` | `trail_vest` | A player raised their own trail vest one level at Tobin's anvil. `level` is the new level and `spent` maps each item to its count. |
+| `pattern_found` | The fallen creature's ID | A player learned a building pattern. `pattern` is its ID in `World/building.json` and `creature` is what taught it. |
+| `project_given` | The project's ID in `World/projects.json` | A player gave goods at the noticeboard. `goods` is this gift, `total` is everything given so far and `complete` says whether it was the last one needed. |
+| `project_done` | The project's ID | A paid project went up at sunrise. `players` is the village size its price was set for. No `actor`. |
+
+`player_hit` reports the damage after the trail vest. `foe_attack` still reports the blow before it.

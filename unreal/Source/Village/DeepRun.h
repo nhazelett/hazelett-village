@@ -34,6 +34,8 @@ struct FDeepRun
     // stockpile, then one row for each player. Host only.
     static constexpr int32 Payees=9;
     uint32 Paid[Payees]={};
+    // Any level up to one past the hardest trip won is open.
+    int32 Hardest() const;
     bool Won(int32 Stop) const { return Cleared & (1<<Stop); }
     const DeepWood::Map& Map() const { return Layout(Seed); }
     static const DeepWood::Map& Layout(int32 Seed);

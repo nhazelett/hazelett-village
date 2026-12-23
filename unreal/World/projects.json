@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "projects": [
+    {
+      "id": "lantern_walk",
+      "name": "The Lantern Walk",
+      "does": "Wisp lamps along the road, all the way to the Whisperwood",
+      "done": "The Lantern Walk is lit. Follow the lamps out to the Whisperwood.",
+      "goods": [{"item": "wisp_glow", "count": 30, "at_once": 3}]
+    },
+    {
+      "id": "rose_arch",
+      "name": "The Rose Arch",
+      "does": "Climbing roses over the road into the village",
+      "done": "The Rose Arch is up, over the road into the village.",
+      "goods": [{"item": "thorns", "count": 60, "at_once": 6}, {"item": "bramble_fiber", "count": 20, "at_once": 2}]
+    },
+    {
+      "id": "long_table",
+      "name": "The Long Table",
+      "does": "One table with room for everybody, near the woodpile",
+      "done": "The Long Table is ready, near the woodpile. There's room for everybody.",
+      "goods": [{"item": "heartwood", "count": 12, "at_once": 2}, {"item": "mossback_tusk", "count": 6, "at_once": 1}]
+    }
+  ]
+}

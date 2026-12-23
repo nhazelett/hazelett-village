@@ -79,7 +79,7 @@ Overflow goes to a crate at the owner's home, the same way the farm's delivery c
 
 Set odds from how many of the creature a trip holds. The three small plushies all land about once every 3 trips.
 
-**Change to the Old Stump:** `3 + level/4` heartwood instead of `2 + level/4`. Today heartwood exactly equals the sword price, so a solo player who reforges to 25 ends with 0 heartwood and about 220 Thorns, 65 Wisp glow, 33 tusks, 139 Bramble fiber and 68 Moss hide. One more each trip is what makes heartwood furniture possible.
+**The Old Stump** drops `3 + level/4` heartwood. At the old `2 + level/4` it exactly equalled the sword price, so a solo player who reforged to 25 ended with 0 heartwood and about 220 Thorns, 65 Wisp glow, 33 tusks, 139 Bramble fiber and 68 Moss hide. One more each trip is what pays for the Long Table and later for heartwood furniture.
 
 ## Sharing
 
@@ -165,8 +165,13 @@ First deck: `redbox_01` to `redbox_20` from the outfit catalog and the 12 in loo
    - The acorn sits in the pouch until the satchel has slots.
    - Pouches travel with the rest of the hunt state to every player, as bags do today. Sending each only to its owner can come later.
    - Geodes keep their own promise in `forge.json` for now. Handing pouch goods to another player is still to build.
-2. **L2 Somewhere to spend it.** Trail vest, found building patterns, Lantern Walk and Rose Arch, the extra heartwood. The three small plushies need decorating (H1) first.
-3. **L3 Red boxes.** Level picker, curve past 25, race, opening, deck.
+2. **L2 Somewhere to spend it.** Trail vest, found building patterns, the three village projects, the extra heartwood, the level picker and the curve past 25. The three small plushies need decorating (H1) first. How it was built:
+   - The vest is `FArcher.Vest`, raised with key 4 at the anvil. `FThorn::Blow` is the only place it changes a hit.
+   - Six patterns in `World/building.json` have `"found": "old_stump"`. The Old Stump's `pattern` row in `drops.json` rolls for one the player does not know, 1 in 6 and sure by the 8th win. When all six are known it pays 2 Heartwood.
+   - `World/projects.json` lists the projects. A number key at the noticeboard gives a few of each good. The price is set by the number of named players when the first goods go in, and the project goes up at the next sunrise. Hearth does not count projects yet.
+   - The marker offers every level up to one past the best, with 1 and 2. Swords and vests stop at 25 and trips at 150.
+   - Goods show on the right of the screen with the new total.
+3. **L3 Red boxes.** Race, opening, deck, and the dare from level 25.
 4. **L4 Found weapons and parts.**
 5. **L5 onward.** Each new place brings its rows.
 

@@ -11,7 +11,9 @@ namespace DeepWood
 {
     constexpr double MidY=18000., HalfX=12400., HalfY=7000.;
     constexpr double Lane=160., Hedge=30., First=-8900., Stride=2540.;
-    constexpr int Stops=8, Crowd=24, TopLevel=25;
+    constexpr int Stops=8, Crowd=24;
+    // Tobin can raise a sword or a vest this far. The wood goes deeper.
+    constexpr int TopGear=25, TopLevel=150;
     // Where the old path runs out, and where that marker sets you down.
     constexpr double GateX=5310., GateY=-1190., Touch=230.;
 
@@ -41,10 +43,12 @@ namespace DeepWood
         int Below(int N) { return int(Next()%std::uint32_t(N)); }
     };
 
-    inline double Health(int Level) { return 1.+.12*(std::clamp(Level,1,TopLevel)-1); }
+    // Past the best gear, everything in the wood grows 3.5% a level.
+    inline double Steep(int Level) { return std::pow(1.035,std::clamp(Level,TopGear,TopLevel)-TopGear); }
+    inline double Health(int Level) { return (1.+.12*(std::clamp(Level,1,TopGear)-1))*Steep(Level); }
     // A sword gains a little more with each level than the wood does, so a
     // reforged blade always feels better than the one it was.
-    inline double Edge(int Extra) { return 1.+.15*std::clamp(Extra,0,TopLevel-1); }
+    inline double Edge(int Extra) { return 1.+.15*std::clamp(Extra,0,TopGear-1); }
     // What it takes to bring a sword from this level to the next. One won trip
     // at the same level pays for it. Every fifth level also wants a tusk.
     struct Price { int Heartwood,Thorns,Glow,Tusk; };
@@ -52,7 +56,12 @@ namespace DeepWood
     {
         return {2+Level/4,6+(Level/3<3?Level/3:3),4,(Level+1)%5?0:1};
     }
-    inline double Harm(int Level) { return 1.+.06*(std::clamp(Level,1,TopLevel)-1); }
+    inline double Harm(int Level) { return (1.+.06*(std::clamp(Level,1,TopGear)-1))*Steep(Level); }
+    // A trail vest answers that. At the same level as the trip, a blow lands
+    // as hard as it did on the very first one. It never makes health higher.
+    struct Lining { int Hide,Fiber; };
+    constexpr Lining Vest{2,3};
+    inline double Guarded(int Extra) { return Harm(std::clamp(Extra+1,1,TopGear)); }
     inline bool Inside(double X,double Y) { return std::abs(X)<HalfX && std::abs(Y-MidY)<HalfY; }
 
     struct Map

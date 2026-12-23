@@ -48,9 +48,11 @@ struct FSmithBag
     int32 Missed=0; // Host and save only
     const FIronHead* Tool(const FString& Id) const;
     const FHeadRecipe* Recipe() const;
-    // Three on the anvil is the player's own sword. It has no recipe row.
-    static constexpr int32 Sword=3, SwordMillis=4200;
-    bool Reforging() const { return Choice==Sword; }
+    // Three on the anvil is the player's own sword and four is their trail
+    // vest. Neither has a recipe row.
+    static constexpr int32 Sword=3, Vest=4, GearMillis=4200;
+    static constexpr bool Gear(int32 N) { return N==Sword || N==Vest; }
+    bool Reforging() const { return Gear(Choice); }
 };
 
 USTRUCT()

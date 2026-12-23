@@ -185,7 +185,8 @@ void ACampHUD::DrawBestiary(const ACampState& State,const ACamper& Camper)
     }
     else
     {
-        Text(A.Owner+TEXT("    /    ")+(A.Sword.IsEmpty()?TEXT("Iron sword"):A.Sword)+(A.Edge?FString::Printf(TEXT("    Level %d"),A.Edge+1):FString()),28,73,429,Mint,1.28f);
+        Text(A.Owner+TEXT("    /    ")+(A.Sword.IsEmpty()?TEXT("Iron sword"):A.Sword)+(A.Edge?FString::Printf(TEXT("    Level %d"),A.Edge+1):FString())+
+            (A.Vest?FString::Printf(TEXT("    /    Vest level %d"),A.Vest+1):FString()),28,73,429,Mint,1.28f);
         Text(TEXT("Change the name any time at Tobin's anvil"),475,73,381,Cream);
         Text(R.Trial.Name+FString::Printf(TEXT("     /     Best %d"),A.Mark.Score),
             28,113,401,Gold,1.25f);

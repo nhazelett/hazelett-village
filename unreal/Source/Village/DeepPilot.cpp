@@ -43,6 +43,8 @@ void ACamper::DeepPilot(float Dt)
             Now-A.Began,int(InDeep()),Run.Level,Run.Best,int(Run.Cleared),int(Run.Lit),int(Run.Picked),Alive,int(Blade.Life),A.Falls,
             P.X-TrailRules::Offset,P.Y,InDeep() && Run.Level?Run.Map().Margin({P.X-TrailRules::Offset,P.Y}):0.);
     }
+    static const int32 Pick=[]{ int32 N=0; FParse::Value(FCommandLine::Get(),TEXT("DeepLevel="),N); return N; }();
+    if (Pick && !Run.Level && DeepLevel()!=Pick) DeepChoose(Pick<DeepLevel()?-1:1);
     // Give the world a moment on screen before the first step.
     if (Now-A.Began<2.5) return;
     auto Look=[&](FVector To)

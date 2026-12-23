@@ -749,6 +749,129 @@ def chalet(W, H, floor):
     return tiles
 
 
+def ring_of(centre, r, n, turn=0.):
+    return [(centre[0]+r*math.cos(turn+2*math.pi*k/n), centre[1]+r*math.sin(turn+2*math.pi*k/n)) for k in range(n)]
+
+
+def briar(W, H, floor):
+    """Bent canes that cross like a hedge, with leaves and a few berries."""
+    canes = [ink(t) for t in ('5a3b3a', '6b4640', '4c3335', '74503f')]
+    greens = [ink(t) for t in ('587a3c', '6d8c46', '476a35')]
+    n, steps = 5, 24
+    for up in (0, 1):
+        for i in range(-n, 2*n+1):
+            def spot(k):
+                t = k/steps
+                drift = t if up else 1-t
+                # Every cane sways by the same amount at both edges, so the sheet repeats.
+                return i*W/n+drift*W+9*math.sin(2*math.pi*(t*2+(i % n)/n)), t*H
+            for k in range(steps):
+                p, q = spot(k), spot(k+1)
+                if max(p[0], q[0]) < -4 or min(p[0], q[0]) > W+4:
+                    continue
+                q = (q[0]+(q[0]-p[0])*.08, q[1]+(q[1]-p[1])*.08)
+                yield Tile(bar(p, q, 6.4 if up else 5.2), pick(('cane', up, i % n), canes), WOOD, lean(p, q),
+                           6.2 if up else 3.6, 0, 1.7, key=('cane', up, i % n))
+                if k % 4 == 1:
+                    # A thorn, then a leaf on the other side.
+                    a = lean(p, q)
+                    side = 1 if (k//4+i) % 2 else -1
+                    base = (p[0]-math.sin(a)*side*2, p[1]+math.cos(a)*side*2)
+                    tip = (base[0]-math.sin(a)*side*8+math.cos(a)*3, base[1]+math.cos(a)*side*8+math.sin(a)*3)
+                    yield Tile([base, (base[0]+math.cos(a)*5, base[1]+math.sin(a)*5), tip] if side > 0 else
+                               [base, tip, (base[0]+math.cos(a)*5, base[1]+math.sin(a)*5)],
+                               ink('d6b58a'), WOOD, a, 5. if up else 3., 0, .3, key=('thorn', up, i % n, k))
+                    b = a-side*1.1
+                    c = (p[0]+math.cos(b)*9, p[1]+math.sin(b)*9)
+                    blade = [(c[0]+x*math.cos(b)-y*math.sin(b), c[1]+x*math.sin(b)+y*math.cos(b))
+                             for x, y in ((-9, 0), (-3, -4.6), (4, -3.8), (10, 0), (4, 3.8), (-3, 4.6))]
+                    yield Tile(blade, pick(('leaf', up, i % n, k), greens, .1), STRAW, b, 7.4 if up else 5.2, 0, .8, .9,
+                               key=('leaf', up, i % n, k))
+                if k % 12 == 7 and (i+up) % 2:
+                    yield Tile(ring_of((p[0]+4, p[1]), 3.6, 9), ink('b23a48'), TILE, 0, 8.6, 0, 1.6, 1.2, key=('berry', up, i % n, k))
+
+
+def leaves(W, H, floor):
+    """Broad leaves laid like shingles, green turning to gold."""
+    colors = [ink(t) for t in ('6f8a3f', '8a9a45', 'b99a3e', 'c98a35', 'c06f32', '7c9445')]
+    across, rows = 8, 9
+    w, h = W/across, H/rows
+    for j in range(rows):
+        for i in range(-1, across+1):
+            u, v = (i+.5+(j % 2)*.5)*w, j*h
+            key = ('leafy', i % across, j)
+            tone = pick(key, colors, .07)
+            half = [(0, -h*.42), (w*.2, -h*.12), (w*.5, h*.18), (w*.56, h*.62), (w*.5, h*1.3)]
+            # Two halves folded on the rib.
+            for s in (-1, 1):
+                poly = [(u+s*x, v+y) for x, y in half]+[(u, v+h*1.3)]
+                yield Tile(poly if s > 0 else poly[::-1], shade(tone, 1.04 if s > 0 else .9), STRAW, math.pi/2, 5.4, .1, .9,
+                           tilt=4./(h*1.7), key=(*key, s))
+            yield Tile(bar((u, v-h*.36), (u, v+h*.6), 1.6), shade(tone, 1.35), WOOD, math.pi/2, 6.6, 0, .4, tilt=4./(h*1.7), key=(*key, 'rib'))
+
+
+def toadstool(W, H, floor):
+    """Round red caps with cream spots."""
+    across, rows = 5, 6
+    w, h = W/across, H/rows
+    caps = [ink(t) for t in ('b8402f', 'c44c38', 'a83628')]
+    for j in range(rows):
+        for i in range(-1, across+1):
+            u, v = (i+.5+(j % 2)*.5)*w, j*h
+            key = ('cap', i % across, j)
+            r = w/2
+            foot = [(u+r*math.cos(t), v+r*.86*(1+math.sin(t))-h*.3) for t in (math.pi+math.pi*k/9 for k in range(10))]
+            slope = 4.6/(h*1.7)
+            yield Tile(foot+[(u+r, v+h*1.3), (u-r, v+h*1.3)], pick(key, caps, .05), TILE, math.pi/2, 6.4, .2, 3.2, tilt=slope, key=key)
+            draw = random.Random(repr(key))
+            for k, (x, y, size) in enumerate(((-.24, .1, 4.6), (.2, .32, 5.6), (-.12, .56, 3.8), (.3, -.02, 3.1), (-.36, .42, 2.8))):
+                c = (u+(x+draw.uniform(-.05, .05))*w, v+(y+draw.uniform(-.05, .05))*h)
+                yield Tile(ring_of(c, size*draw.uniform(.85, 1.15), 9, .3), ink('f1e6cd'), PLASTER, 0, 8., 0, 1.1, .7, tilt=slope, key=(*key, k))
+
+
+def heartwood(W, H, floor):
+    """Slices of the Old Stump. Dark rim, warm rings, and an amber heart."""
+    rings = [ink(t) for t in ('4b2a22', '8a4a2c', 'a8602f', 'c27a38')]
+    for i, (u, v, r) in enumerate(pack(W, H, 'heartwood', 5., 27.)):
+        key = ('slice', i)
+        n = 14 if r > 12 else 9
+        draw = random.Random(repr(key))
+        turn, lift = draw.uniform(0, 1), 3.2+draw.uniform(-.5, .5)
+        for du in (-W, 0, W):
+            for dv in (-H, 0, H):
+                c = (u+du, v+dv)
+                if not (-r < c[0] < W+r and -r < c[1] < H+r):
+                    continue
+                yield Tile(ring_of(c, r, n, turn), shade(rings[0], draw.uniform(.95, 1.1)), WOOD, 0, lift, 0, 1., key=key)
+                if r < 8:
+                    yield Tile(ring_of(c, r*.7, n, turn), rings[2], END, 0, lift+.5, 0, .5, key=(*key, 0))
+                    continue
+                for k, part in enumerate((.86, .66, .46)):
+                    yield Tile(ring_of(c, r*part, n, turn+k*.2), pick((*key, k), [rings[1+k % 3]], .06), END, 0, lift+.45*(k+1), 0, .5, key=(*key, k))
+                yield Tile(ring_of(c, r*.24, n, turn), ink('f0a94a'), TILE, 0, lift+2., 0, .7, .5, key=(*key, 'heart'))
+
+
+def mossstone(W, H, floor):
+    """Fieldstone the wood has started to take back."""
+    greens = [ink(t) for t in ('5f7d3a', '52702f', '6f8d45', '4a6631')]
+    draw = random.Random('mossy')
+    for i, poly in cells(W, H, 38, 'mossstone', 2, 1.45):
+        key = ('mossy', i)
+        yield Tile(soften(poly, 4.5), pick(key, GREY+WARM[:1], .08), STONE, 0, 4.+random.Random(repr(key)).uniform(-.9, .9), 1., 2., 1., key=key)
+    for i in range(34 if floor else 46):
+        # Most of it grows near the ground, where the damp is.
+        u, v = draw.uniform(0, W), draw.uniform(0, H) if floor else H*draw.random()**2.2
+        r = draw.uniform(4, 13)
+        turn, tone = draw.uniform(0, 3), draw.choice(greens)
+        n = 9
+        wobble = [draw.uniform(.72, 1.1) for _ in range(n)]
+        for du in (-W, 0, W):
+            c = (u+du, v)
+            if -r < c[0] < W+r:
+                yield Tile([(c[0]+r*wobble[k]*math.cos(turn+2*math.pi*k/n), c[1]+r*.72*wobble[k]*math.sin(turn+2*math.pi*k/n)) for k in range(n)],
+                           tone, STRAW, 0, 7., 0, 2.2, 1.6, key=('patch', i))
+
+
 # Colour behind the joints, the trim around openings and the corner post.
 STYLE = dict(
     wood=dict(back=ink('4a2f20'), kind=WOOD, trim=DARK, post='timber'),
@@ -762,7 +885,9 @@ SPECIAL = dict(
     chalet=dict(back=ink('efe3c6'), trim=[ink('2f6a6a'), ink('2a6062')], post='chalet'),
     nogged=dict(back=ink('b3a48e')), scaletile=dict(back=ink('24484a'), post='stone'), mosaic=dict(post='stone'),
     boulder=dict(back=ink('4c4a49')), ledge=dict(back=ink('4c4a49')), limewash=dict(back=ink('eadfc6')),
-    lattice=dict(back=None))
+    lattice=dict(back=None), briar=dict(back=None),
+    heartwood=dict(back=ink('33201c')), mossstone=dict(back=ink('4a5136')), toadstool=dict(back=ink('5a231c')),
+    leaves=dict(back=ink('4c5a2c')))
 
 
 def style(pattern, family):

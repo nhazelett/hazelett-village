@@ -94,6 +94,8 @@ struct FArcher
     UPROPERTY() FString Sword;
     // How many times Tobin has reforged it. A new sword is level 1.
     UPROPERTY() int32 Edge=0;
+    // The trail vest under their clothes. It never shows, and counts the same way.
+    UPROPERTY() int32 Vest=0;
     UPROPERTY() bool Bow=false;
     UPROPERTY() int32 Hits=0;
     UPROPERTY() bool Block=false;
@@ -105,6 +107,8 @@ struct FArcher
     // What creatures left for this player, by the permanent ids in items.json.
     UPROPERTY() FPantry Pouch;
     UPROPERTY() TArray<FLuck> Luck;
+    // Building patterns found out in the wild, by id. Each one only once.
+    UPROPERTY() TArray<FString> Patterns;
     // The pouch and the bag together, under the names players read.
     TArray<FBagItem> Carried() const;
     // A round is live only while present. Personal bests survive all trips.
@@ -167,6 +171,10 @@ struct FHunt
     UPROPERTY(Transient) double Now=0;
     void Begin();
     const FArcher& For(int32 Seat) const;
+    // What one player can spend of a creature's goods: their own pouch, then
+    // the stockpile. Goods from before there were pouches are still there.
+    int32 Carries(int32 Seat,const FString& Id) const;
+    void Spend(int32 Seat,const FString& Id,int32 Count);
     FWildlife* Find(const FString& Id);
     void Write(const TSharedPtr<FJsonObject>& Row) const;
     bool Read(const TSharedPtr<FJsonObject>& Row);

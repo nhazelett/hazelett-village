@@ -121,6 +121,8 @@ bool Carry(const Object& From,const FFamilyStory& Source,int32 A,Object To,FFami
     Archer.Bag=Hunter.Bag;
     Archer.Pouch=Hunter.Pouch;
     Archer.Luck=Hunter.Luck;
+    Archer.Vest=Hunter.Vest;
+    Archer.Patterns=Hunter.Patterns;
     auto& Cook=Dest.Kitchen.People[B-1];
     const auto& Learned=Source.Kitchen.For(A);
     Cook.Name=Name;

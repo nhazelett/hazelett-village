@@ -283,7 +283,7 @@ void FHunt::Write(const Obj& Row) const
 
 // Saves from before December 21, 2026 hold a medal beside each best score.
 // Saves from before December 22, 2026 have no sword level, and ones from before
-// December 23 have no pouch. Goods already at the stockpile stay there.
+// December 23 have no pouch, vest or found patterns. Goods already at the stockpile stay there.
 static void DropMedals(const Obj& Data)
 {
     const TArray<TSharedPtr<FJsonValue>>* List=nullptr;
@@ -299,6 +299,8 @@ static void DropMedals(const Obj& Data)
             Empty->SetArrayField(TEXT("goods"),TArray<TSharedPtr<FJsonValue>>());
             (*Archer)->SetObjectField(TEXT("pouch"),Empty);
         }
+        if (!(*Archer)->HasField(TEXT("vest"))) (*Archer)->SetNumberField(TEXT("vest"),0);
+        if (!(*Archer)->HasField(TEXT("patterns"))) (*Archer)->SetArrayField(TEXT("patterns"),TArray<TSharedPtr<FJsonValue>>());
         if (!(*Archer)->HasField(TEXT("luck"))) (*Archer)->SetArrayField(TEXT("luck"),TArray<TSharedPtr<FJsonValue>>());
         for (const TCHAR* Name:{TEXT("post"),TEXT("mark")})
         {
@@ -325,7 +327,9 @@ bool FHunt::Read(const Obj& Row)
         if (!P.Pouch.Valid() || P.Luck.Num()>256) return false;
         for (const auto& L:P.Luck) if (L.Roll.IsEmpty() || L.Roll.Len()>128 || L.Misses<0) return false;
         if (!CleanName(P.Sword) || P.Owner.Len()>64 || (P.Owner.IsEmpty() && (P.Bow || !P.Sword.IsEmpty())) ||
-            P.Edge<0 || P.Edge>=DeepWood::TopLevel || (P.Owner.IsEmpty() && P.Edge) ||
+            P.Edge<0 || P.Edge>=DeepWood::TopGear || P.Vest<0 || P.Vest>=DeepWood::TopGear ||
+            (P.Owner.IsEmpty() && (P.Edge || P.Vest || P.Patterns.Num())) || P.Patterns.Num()>250 ||
+            TSet<FString>(P.Patterns).Num()!=P.Patterns.Num() ||
             !P.Bag.Valid() || P.Hits<0 || P.Hits>R.Hits || P.Post.Score<0 || P.Mark.Score<0) return false;
     }
     TSet<FString> Seen;

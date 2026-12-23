@@ -14,9 +14,12 @@ struct FBuildFamily { FString Id,Name; };
 struct FBuildPattern
 {
     FString Id,Name,Post;
+    // The creature that teaches it. Empty for the ones that come with skill.
+    FString Found;
     int32 Family=0,Level=1;
     double Wood=0,Stone=0;
     uint32 Shapes=0;
+    bool Known(int64 Skill,const TArray<FString>& Learned) const { return Found.IsEmpty()?Skill>=Level:Learned.Contains(Id); }
 };
 
 // World/building.json, read once on each machine.

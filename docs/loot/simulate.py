@@ -22,7 +22,7 @@ def cast(level):
 def trip(level, spare=0):
     thornlings, wisps, mossbacks = cast(level)
     return {
-        'heartwood': 2 + level // 4 + spare,
+        'heartwood': 3 + level // 4 + spare,
         'thorns': sum(1 + (R.random() < .04 * level) for _ in range(thornlings)),
         'glow': wisps,
         'tusk': sum(R.random() < .3 + .02 * level for _ in range(mossbacks)),
@@ -102,10 +102,10 @@ def chain_hits(life, power):
 
 def main():
     print('SWORD 1 TO 25, ONE PLAYER, 20,000 CLIMBS')
-    for spare in (0, 1):
+    for spare in (-1, 0):
         runs = [climb(spare) for _ in range(20000)]
         left = {i: round(statistics.mean(r[2][i] for r in runs)) for i in runs[0][2]}
-        print(f'  heartwood +{spare}: {statistics.mean(r[0] for r in runs):.1f} trips,',
+        print(f'  heartwood {3 + spare} + level/4: {statistics.mean(r[0] for r in runs):.1f} trips,',
               f'{sum(r[1] > 0 for r in runs) / len(runs):.1%} hit a trip that paid for no level, left over {left}')
 
     runs = [vest_keeps_up() for _ in range(20000)]
