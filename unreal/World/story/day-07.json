@@ -45,7 +45,7 @@
             "speaker": "Mayor Hale",
             "line": "Bramble. BRAMBLE. That is the PINKEST wagon I have ever seen!",
             "seconds": 4.6,
-            "cam": {"eye": [[-5060, -330, 150], [-5110, -340, 150]], "look": ["Mayor Hale"], "fov": 46},
+            "cam": {"eye": [[-5110, -425, 150], [-5135, -405, 150]], "look": ["Mayor Hale"], "fov": 50},
             "act": {"Mayor Hale": "Point"}
           },
           {"seconds": 4.6, "cam": {"eye": [[-5400, -520, 125], [-5320, -590, 140]], "look": ["wagon"], "fov": 60}},

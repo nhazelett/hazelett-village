@@ -53,7 +53,7 @@
           {
             "speaker": "Hazel",
             "line": "I'm so sorry. I'll sew every bit of it back on, I promise. I'm Hazel, and he's mine, I'm afraid. I'm a farmer.",
-            "cam": {"eye": [[-7590, -330, 145], [-7580, -310, 148]], "look": [[-7435, -165, 122]], "fov": 50},
+            "cam": {"eye": [[-7590, -330, 145], [-7580, -310, 148]], "look": [[-7435, -165, 140]], "fov": 54},
             "act": {"Hazel": "Greet", "Mayor Hale": "Greet"},
             "face": {"Hazel": [-7499, -139], "Mayor Hale": [-7390, -190]}
           },
@@ -84,7 +84,7 @@
           },
           {
             "speaker": "Bramble",
-            "line": "You won't find much here. It's all gone grey. Nothing's come up out there in years.",
+            "line": "You won't find much here. It's all worn out. Nothing you could eat's come up out there in years.",
             "cam": {"eye": [[-6330, 700, 190], [-6345, 755, 190]], "look": ["Bramble", [-6080, 1080, 128]], "fov": 56},
             "act": {"Bramble": "Point"}
           },
@@ -93,7 +93,7 @@
             "line": "I've grown pumpkins in gravel and beans on a barn roof. Ground like this just needs somebody to look after it.",
             "cam": {
               "eye": [[-6290, 1290, 76], [-6276, 1258, 92]],
-              "look": [[-6150, 1049, 80], [-6150, 1049, 138]],
+              "look": [[-6150, 1049, 92], [-6150, 1049, 138]],
               "fov": 54
             },
             "act": {"Hazel": "Soil"},
@@ -124,7 +124,7 @@
         },
         {
           "speaker": "Hazel",
-          "line": "This ground's gone grey because nobody's grown anything in it. Once we start planting and watering, the life comes back into it."
+          "line": "Nobody's looked after this ground in years, so all it grows is grass. Once we start planting and watering, the life comes back into it."
         },
         {
           "speaker": "Hazel",
@@ -253,7 +253,7 @@
           "I built this garden for you. Out in your own build area, you'll build gardens yourself, then plant and water them just like today.",
           "Put gardens on level ground, away from paths and water. Crops grow overnight. Some take a few days.",
           "Building unlocks bigger gardens. Farming grows bigger harvests and more Prize crops.",
-          "Farming heals tired grey land, and life comes back to it."
+          "Farming heals tired land, and life comes back to it."
         ],
         "closing": "Plant something. Watch the valley wake up."
       },

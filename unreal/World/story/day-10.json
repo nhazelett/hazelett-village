@@ -137,7 +137,7 @@
       "why": "That balloon carries things you can't get anywhere else, and it won't stay long.",
       "scene": {
         "view": -90,
-        "at": {"balloon": [-3300, 1500, 1250], "Mayor Hale": [-6050, 230], "Bramble": [-6090, 400]},
+        "at": {"balloon": [-3300, 1500, 1250], "Mayor Hale": [-6050, 230], "Bramble": [-6090, 110]},
         "lines": [
           {
             "seconds": 4.8,
@@ -205,7 +205,7 @@
             "act": {"The Balloonist": "LookUp"},
             "cam": {
               "eye": [[-5560, 170, 95], [-5600, 190, 90]],
-              "look": ["The Balloonist", [-5500, 640, 300]],
+              "look": ["The Balloonist", [-5530, 540, 185]],
               "fov": 60
             }
           }

@@ -107,7 +107,10 @@ void FLotScene::Refresh(ACampState& State)
                 const FVector Margin(Plot.Depth*.5+Reach,Plot.Width*.5+Reach,0);
                 const FBox Bounds(-Margin,Margin+FVector(0,0,450));
                 // Open sides need no clearing, and nobody indoors loses the room they are in.
-                const bool Open=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion") || Bounds.IsInside(To);
+                // Standing right against a wall is still outside.
+                const FVector Walls(Plot.Depth*.5,Plot.Width*.5,0);
+                const bool Open=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion") ||
+                    FBox(-Walls,Walls+FVector(0,0,450)).IsInside(To);
                 if (Aiming?Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From):!Open && Bounds.IsInside(From))
                     Obscuring.Add(FName(*Lot.Id));
             }
