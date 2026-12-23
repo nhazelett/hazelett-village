@@ -350,6 +350,8 @@ bool ACampHUD::DrawLesson(const ACampState& State,const ACamper& Camper)
     using namespace VillageInk;
     const auto View=Camper.LessonWindow(State.Story);
     if (!View.Task) return false;
+    // Nothing over the picture while Ezgi finds the first stone with her foot.
+    if (Camper.Alighting(State,View)) return true;
     const auto& Task=*View.Task;
     const float W=Canvas->SizeX,H=Canvas->SizeY,S=FMath::Min(W/1000.f,H/650.f);
     if (View.Speech)

@@ -61,7 +61,7 @@
           {
             "speaker": "Ezgi",
             "line": "Lost? I've never been lost in my life. I'm Ezgi. I design homes.",
-            "act": {"Ezgi": "Greet"}
+            "act": {"Ezgi": "Excited"}
           },
           {
             "speaker": "Mayor Hale",
@@ -82,7 +82,7 @@
           {
             "speaker": "Mayor Hale",
             "line": "Then you've come to the right place! I'm Barnaby Hale, I'm the Mayor! Come down, come down!",
-            "act": {"Mayor Hale": "Greet"}
+            "act": {"Mayor Hale": "Excited"}
           },
           {
             "speaker": "Ezgi",

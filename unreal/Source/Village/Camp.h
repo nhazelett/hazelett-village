@@ -304,6 +304,9 @@ public:
     int32 SureOf=0;
     FStoryTask Chat;
     FLessonView LessonWindow(const FFamilyStory& S) const;
+    // While Ezgi climbs down, the camera watches her feet and the card waits.
+    bool Alighting(const ACampState& State,const FLessonView& Page) const;
+    bool bAlighting=false;
     UFUNCTION(Client,Reliable) void ClientTeacher(const FString& Speaker,const FString& Words);
     FVector2D LessonCursor=FVector2D(-1,-1);
     bool LessonKey(FKey Key,bool Repeat=false);

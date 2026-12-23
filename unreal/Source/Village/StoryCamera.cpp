@@ -103,6 +103,12 @@ FLessonView ACamper::LessonWindow(const FFamilyStory& S) const
     return {&Chat,&Chat.Brief[0],nullptr,0,1};
 }
 
+bool ACamper::Alighting(const ACampState& State,const FLessonView& Page) const
+{
+    return Page.Speech && !Page.Scene && Page.Speech->Speaker==TEXT("Ezgi") &&
+        State.StoryScene.Later.Stepping(State.StageTime());
+}
+
 bool ACamper::LessonKey(FKey Key,bool Repeat)
 {
     const auto* State=GetWorld()->GetGameState<ACampState>();
@@ -441,6 +447,20 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         SceneFacing.Reset();
         SceneBeat=INDEX_NONE;
     }
+    // Ezgi's first step onto the ground gets a shot of its own. The words wait.
+    if (Alighting(State,Page))
+    {
+        if (!bAlighting) UE_LOG(LogTemp,Display,TEXT("STEP_DOWN %d"),Slot);
+        bAlighting=true;
+        const FVector Step=LaterDays::Spot(TEXT("Ezgi"),State.Story);
+        View.Location=FVector(Step.X+157,Step.Y+300,112);
+        View.Rotation=(FVector(Step.X,Step.Y-28,92)-View.Location).Rotation();
+        View.FOV=56;
+        HideForShot();
+        return true;
+    }
+    const bool Landed=bAlighting;
+    bAlighting=false;
     const FString Who=Page.Speech?Page.Speech->Speaker:FString();
     auto* CastMember=Speaker(State,Who);
     const bool Visitor=LaterDays::Visitor(Who) && !CastMember;
@@ -457,6 +477,8 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         LastSpeech.Reset();
         if (Speak) TalkBlend=0;
     }
+    // From the wide shot, cut straight to the face.
+    if (Landed && Speak) TalkBlend=1;
     TalkBlend=FMath::Clamp(TalkBlend+Dt*(Speak?2.15f:-3.1f),0.f,1.f);
     if (!Speak && TalkBlend<=0) return false;
     const double Now=State.StageTime();
@@ -464,9 +486,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
     {
         const auto& Line=Page.Speech->Line;
         if (LastSpeech!=Line) { LastSpeech=Line; SaidAt=Now; }
-        // Coming down off the wagon, she already has somewhere to look.
-        const bool Stepping=Who==TEXT("Ezgi") && State.StoryScene.Later.Stepping(Now);
-        const FVector At=Visitor || Stepping?LaterDays::Spot(Who,State.Story):CastMember->Body->GetComponentLocation();
+        const FVector At=Visitor?LaterDays::Spot(Who,State.Story):CastMember->Body->GetComponentLocation();
         FVector Forward=(GetActorLocation()-At).GetSafeNormal2D();
         const bool Remote=FVector::Dist2D(At,GetActorLocation())>545.;
         if (Forward.IsNearlyZero() || Remote)
@@ -485,14 +505,14 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         else
         {
             auto& SpeakerMesh=*CastMember->Body;
-            if (!Stepping) CastMember->Locate(At,Forward.Rotation().Yaw);
-            if (!Stepping && Who!=TEXT("Bramble") && Who!=TEXT("Clem")) Gesture::Play(SpeakerMesh,TEXT("Talk"),Now-SaidAt,Now,TalkBlend);
+            CastMember->Locate(At,Forward.Rotation().Yaw);
+            if (Who!=TEXT("Bramble") && Who!=TEXT("Clem")) Gesture::Play(SpeakerMesh,TEXT("Talk"),Now-SaidAt,Now,TalkBlend);
             CastMember->Say(Line,Now-SaidAt);
             if (Who==TEXT("Bramble") || Who==TEXT("Clem")) FCampTake::Stow(SpeakerMesh);
             SpeakerMesh.RefreshBoneTransforms();
             Scale=SpeakerMesh.GetComponentScale().Z;
             Head=SpeakerMesh.GetBoneLocationByName(TEXT("Head"),EBoneSpaces::WorldSpace);
-            if (Stepping || Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)
+            if (Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)
                 Head=At+FVector(0,0,Scale*((Who==TEXT("Bramble") || Who==TEXT("Clem"))?120:155));
         }
         if (Who==TEXT("Mags")) Head.Z+=9;
@@ -500,7 +520,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
         // Up on the stage, stay close and low so the roof never cuts across a face.
         const bool Raised=At.Z>60.;
         const FVector Eye=Head+(Forward*(Raised?142.:Who==TEXT("Mags")?201.:174.)+Right*36+FVector(0,0,Raised?-16.:11.))*Scale;
-        if (TalkBlend<.2f || FVector::Dist(TalkTarget,Aim)>70.) { TalkTarget=Aim; TalkEye=Eye; }
+        if (Landed || TalkBlend<.2f || FVector::Dist(TalkTarget,Aim)>70.) { TalkTarget=Aim; TalkEye=Eye; }
         else
         {
             TalkTarget=FMath::VInterpTo(TalkTarget,Aim,Dt,4.f);
