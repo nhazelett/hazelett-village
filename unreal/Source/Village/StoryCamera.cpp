@@ -105,8 +105,12 @@ FLessonView ACamper::LessonWindow(const FFamilyStory& S) const
 
 bool ACamper::Alighting(const ACampState& State,const FLessonView& Page) const
 {
-    return Page.Speech && !Page.Scene && Page.Speech->Speaker==TEXT("Ezgi") &&
-        State.StoryScene.Later.Stepping(State.StageTime());
+    if (!Page.Speech || Page.Scene || Page.Speech->Speaker!=TEXT("Ezgi")) return false;
+    const auto& Later=State.StoryScene.Later;
+    // The words can arrive a moment before the step itself has started.
+    const bool Next=Later.Waiting && Later.StepDown.Count() && Later.Guests.Contains(TEXT("Ezgi")) &&
+        State.Story.Day==7 && State.Story.Done(TEXT("stones_c"));
+    return Next || Later.Stepping(State.StageTime());
 }
 
 bool ACamper::LessonKey(FKey Key,bool Repeat)
