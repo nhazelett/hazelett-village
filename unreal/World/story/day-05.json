@@ -53,7 +53,11 @@
           {
             "speaker": "Hazel",
             "line": "I'm so sorry. I'll sew every bit of it back on, I promise. I'm Hazel, and he's mine, I'm afraid. I'm a farmer.",
-            "cam": {"eye": [[-7345, -500, 142], [-7362, -455, 148]], "look": [[-7440, -165, 118], [-7420, -178, 128]], "fov": 48},
+            "cam": {
+              "eye": [[-7345, -500, 142], [-7362, -455, 148]],
+              "look": [[-7440, -165, 118], [-7420, -178, 128]],
+              "fov": 48
+            },
             "act": {"Hazel": "Greet", "Mayor Hale": "Greet"},
             "face": {"Hazel": [-7499, -139], "Mayor Hale": [-7390, -190]}
           },
@@ -75,7 +79,7 @@
               "Mayor Hale": [[-6330, -20], [-6100, 330], [-6110, 840], [-6290, 995]],
               "Bramble": [[-6330, 130], [-5950, 480], [-6005, 985]]
             },
-            "pace": {"Hazel": 238, "Mayor Hale": 250, "Bramble": 238}
+            "pace": {"Hazel": 238, "Mayor Hale": 205, "Bramble": 238}
           },
           {
             "speaker": "Hazel",
@@ -85,14 +89,19 @@
           {
             "speaker": "Bramble",
             "line": "You won't find much here. It's all gone grey. Nothing's come up out there in years.",
-            "cam": {"eye": [[-6330, 700, 190], [-6330, 800, 230]], "look": ["Bramble", [-6600, 1900, 20]], "fov": 56},
+            "cam": {"eye": [[-6330, 700, 190], [-6345, 755, 190]], "look": ["Bramble", [-6080, 1080, 128]], "fov": 56},
             "act": {"Bramble": "Point"}
           },
           {
             "speaker": "Hazel",
             "line": "I've grown pumpkins in gravel and beans on a barn roof. Ground like this just needs somebody to look after it.",
-            "cam": {"eye": [[-6037, 794, 122], [-6056, 832, 126]], "look": [[-6150, 1049, 92], [-6150, 1049, 136]], "fov": 50},
-            "act": {"Hazel": "Soil"}
+            "cam": {
+              "eye": [[-6290, 1290, 76], [-6276, 1258, 92]],
+              "look": [[-6150, 1049, 62], [-6150, 1049, 138]],
+              "fov": 54
+            },
+            "act": {"Hazel": "Soil"},
+            "face": {"Hazel": [-6235, 1230]}
           },
           {
             "speaker": "Mayor Hale",
