@@ -645,6 +645,7 @@ void ACampState::Tick(float Dt)
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);
     if (Story.Day>=9) LaterDays::Floor(*this);
+    if (Story.Day) StoryScene.Village.Harden(*this);
     if (Story.Projects.Rows.Num()) StoryScene.Projects.Show(*this);
     if (Story.Day>=7 && Story.Campaign() && !Opening.Active()) StoryScene.Later.Show(*this,Dt);
     if (Story.HasKitchen() && !Opening.Active()) StoryScene.Kitchen.Warmth(*this);

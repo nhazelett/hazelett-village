@@ -107,6 +107,9 @@ struct FLotScene
     TWeakObjectPtr<class UStaticMeshComponent> Handle, Head;
     FCampTake Swing;
     void Refresh(ACampState& State);
+    // Nobody walks through a finished house.
+    void Harden(ACampState& State);
 private:
+    TMap<FString,TWeakObjectPtr<class UStaticMeshComponent>> Solid;
     void Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff);
 };
