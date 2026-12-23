@@ -43,6 +43,8 @@
     {"id": "leek_seeds", "name": "Leek seeds", "kind": "seeds"},
     {"id": "squash", "name": "Squash", "kind": "plain_goods"},
     {"id": "squash_seeds", "name": "Squash seeds", "kind": "seeds"},
+    {"id": "wheat", "name": "Wheat", "kind": "plain_goods"},
+    {"id": "wheat_seeds", "name": "Wheat seeds", "kind": "seeds"},
     {"id": "wild_berries", "name": "Wild berries", "kind": "plain_goods"},
     {"id": "mystery_seeds", "name": "Bramble's pouch", "kind": "seeds"},
     {"id": "brambleberry", "name": "Brambleberry", "kind": "plain_goods"},

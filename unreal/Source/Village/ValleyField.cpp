@@ -1,4 +1,5 @@
 #include "ValleyScene.h"
+#include "WheatFields.h"
 #include "ValleyFalls.h"
 #include "ValleyLife.h"
 #include "Camp.h"
@@ -66,7 +67,7 @@ void Grow(FParcel& Plot,const ACampState& State)
         const int X=Plot.Cell.X*Rows+I,Y=Plot.Cell.Y*Rows+J;
         const double Coin=Vale::Hash(X-125,Y+84);
         const XY P=Root+XY{(I+.5+.437*Vale::Hash(X,Y))*Step,(J+.5+.434*Vale::Hash(X+158,Y-81))*Step};
-        if(Vale::InsideGlen(P,1.5) || P.Box()>906. || Vale::Scoured(P) || Vale::InMill(P,1.86) || (P-Vale::Beacon).Len()<7.1)continue;
+        if(Grain::Cultivated(P,.68) || Vale::InsideGlen(P,1.5) || P.Box()>906. || Vale::Scoured(P) || Vale::InMill(P,1.86) || (P-Vale::Beacon).Len()<7.1)continue;
         if(A.Sample(P,&Vale::Vertex::Bank)<1.75 || Vale::OnBridge(P,1.8) || Vale::OnPier(P,1.8))continue;
         if(A.Sample(P,&Vale::Vertex::Path)<5.3 && Vale::PathEdge(P)<1.25)continue;
         if(Blocks.ContainsByPredicate([&](const auto& B)

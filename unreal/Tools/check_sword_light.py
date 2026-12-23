@@ -1,0 +1,78 @@
+"""Check sword.log from a complete review_swordplay.py --render take.
+
+Run after the usual timing, grip and contact checks. Counts sample the
+game thread after actor updates, not pixels or time to the display.
+"""
+import argparse
+from pathlib import Path
+import re
+from typing import NamedTuple
+
+
+class Light(NamedTuple):
+    frame: int
+    strips: int
+    echoes: int
+    sheet: int
+    quads: int
+    wisps: int
+    stones: int
+    guards: int
+    parries: int
+    cuts: int
+    waves: int
+    slams: int
+    lamps: int
+
+    def visible(self):
+        # The mint curl uses quads in the shared sheet. A heavy wave
+        # belongs to the wave pool. Neither needs a second component.
+        return (self.strips+self.echoes+self.sheet+self.stones+self.guards+
+                self.parries+self.cuts+self.waves+self.lamps)
+
+
+def check(text):
+    command=next(s for s in text.splitlines() if 'LogInit: Command Line:' in s)
+    assert '-SwordTrace' in command and '-SwordStop=' not in command and '-FPS=60' in command
+    shot=int(re.search(r'-SwordStudy=(\d+)',command)[1])
+    count=int(re.search(r'SWORD_REVIEW frames=(\d+)',text)[1])
+    rows=[Light(*map(int,s.split())) for s in re.findall(r'SWORD_LIGHT ([^\r\n]+)',text)]
+    views=[tuple(map(float,s.split())) for s in re.findall(r'SWORD_VIEW ([^\r\n]+)',text)]
+    assert len(rows)==len(views)==count and count>0,(len(rows),len(views),count)
+    assert all(r.frame==v[0]==k for k,(r,v) in enumerate(zip(rows,views,strict=True)))
+    assert all(0<=r.wisps<=r.quads<=192*r.sheet and 0<=r.slams<=r.waves for r in rows)
+    peak=max(r.visible() for r in rows)
+    print(f'Take {shot}, {count} frames, peaks {peak} visible components, '
+          f'{max(r.quads for r in rows)} nontransparent quads')
+    if '-SwordBare' in command:
+        assert peak==0
+        print('PASS no sword light with --bare')
+        return
+
+    def response(label,field,cues):
+        # Count each onset once. A wave that outlives its spawning tick
+        # is a single response, as is a heavy that hits two targets.
+        starts=[r.frame for r in rows if getattr(r,field) and
+                (not r.frame or not getattr(rows[r.frame-1],field))]
+        assert len(starts)==len(cues) and all(0<=j-i<=1 for i,j in zip(cues,starts,strict=True)),(label,cues,starts)
+        if cues:
+            print(f'PASS {label} confirmations {cues}, first visible frames {starts}')
+
+    response('Heavy','slams',[int(v[0]) for v in views if v[3]==6 and v[4]==0.])
+    response('Parry','parries',[int(v[0]) for v in views if v[1]==5 and v[2]==0.])
+    response('Perfect roll','wisps',[int(v[0]) for v in views if v[1]==9 and v[2]==0.])
+    if shot in (13,14):
+        response('Block','guards',[int(v[0]) for v in views if v[1]==4 and v[2]==0.])
+        assert not any(r.cuts or r.slams for r in rows)
+    if shot in (1,2,9,10):
+        assert any(r.strips for r in rows)
+        assert not any(r.cuts or r.guards or r.parries or r.slams for r in rows)
+        print('PASS miss has a trail and no hit streak, rim or heavy wave')
+    assert rows[-1].visible()==0,rows[-1]
+    print('PASS all visible sword effects cleared by the end of the take')
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('log',type=Path)
+    check(parser.parse_args().log.read_text(errors='replace'))

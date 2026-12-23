@@ -35,6 +35,29 @@ bool ReplaceWorld(IFileManager& FS,const FString& Temp,const FString& Path)
     return FS.Move(*Path,*Temp,true);
 #endif
 }
+// A virus scan, backup or anything else reading a save makes Windows refuse
+// to replace it for a few milliseconds. This runs on the game thread, so
+// play only waits a frame or two. Closing the game can wait for longer.
+template<typename F> bool Persist(const TCHAR* Step,double Patience,F&& Try)
+{
+    const double Began=FPlatformTime::Seconds();
+    uint32 Code=0;
+    for (int32 Tries=1;;++Tries)
+    {
+        const bool Done=Try();
+        if (!Done) Code=FPlatformMisc::GetLastError();
+        const double Spent=FPlatformTime::Seconds()-Began;
+        if (Done && Tries>1)
+            CAMP_LOG(Display,TEXT("Camp save %s took %d tries and %.0f ms, last error %u"),Step,Tries,Spent*1000.,Code);
+        if (Done) return true;
+        if (Spent>=Patience)
+        {
+            CAMP_LOG(Error,TEXT("Camp save could not %s in %d tries and %.0f ms, error %u"),Step,Tries,Spent*1000.,Code);
+            return false;
+        }
+        FPlatformProcess::Sleep(.002f);
+    }
+}
 FString Key(int32 Slot) { return FString::Printf(TEXT("local-%d"), Slot); }
 // A guest can log out on a stump. If the host played until it grew back,
 // return them on the nearest clear side without delaying the tree for days.
@@ -95,8 +118,9 @@ Object EventHeader(int32 Day,const FString& Actor,const FString& Verb)
 void AppendEvent(const FString& Dir,const Object& Row,const Object& Details)
 {
     Row->SetObjectField(TEXT("details"),Details);
-    if (!FFileHelper::SaveStringToFile(Encode(Row)+TEXT("\n"),*(Dir/TEXT("events.jsonl")),
-        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
+    const FString Line=Encode(Row)+TEXT("\n");
+    if (!Persist(TEXT("add an event"),.02,[&]{ return FFileHelper::SaveStringToFile(Line,*(Dir/TEXT("events.jsonl")),
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append); }))
         CAMP_LOG(Error,TEXT("Camp event write failed"));
 }
 }
@@ -106,12 +130,18 @@ void CampProfiles::LogPreview(const FString& Dir,int32 Day)
     AppendEvent(Dir,EventHeader(Day,TEXT("world"),TEXT("preview_created")),MakeShared<FJsonObject>());
 }
 
-bool CampProfiles::Commit(const Object& Data,const FString& Path,bool Backup)
+bool CampProfiles::Commit(const Object& Data,const FString& Path,bool Backup,double Patience)
 {
     auto& FS=IFileManager::Get();
     const FString Temp=Path+TEXT(".tmp"), Text=Encode(Data);
-    return !Text.IsEmpty() && FFileHelper::SaveStringToFile(Text,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-        && (!Backup || FS.Copy(*(Path+TEXT(".bak")),*Path)==COPY_OK) && ReplaceWorld(FS,Temp,Path);
+    if (Text.IsEmpty())
+    {
+        CAMP_LOG(Error,TEXT("Camp save could not be encoded"));
+        return false;
+    }
+    return Persist(TEXT("write"),Patience,[&]{ return FFileHelper::SaveStringToFile(Text,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); })
+        && (!Backup || Persist(TEXT("copy"),Patience,[&]{ return FS.Copy(*(Path+TEXT(".bak")),*Path)==COPY_OK; }))
+        && Persist(TEXT("replace"),Patience,[&]{ return ReplaceWorld(FS,Temp,Path); });
 }
 
 bool ACampMode::TestWorld(FString& Id)
@@ -610,9 +640,11 @@ void ACampMode::Save(const FString& Reason)
             if ((Seat==1 || Visits.Contains(Seat)) && Players->TryGetObjectField(Key(Seat),Row))
                 (*Row)->SetNumberField(TEXT("profile_revision"),double(CampProfiles::Revision(*Row)+1));
         }
-    if (!CampProfiles::Commit(Root,Dir/TEXT("world.json"),bPrimaryValid))
+    if (!CampProfiles::Commit(Root,Dir/TEXT("world.json"),bPrimaryValid,Reason==TEXT("shutdown")?1.:.03))
     {
         CAMP_LOG(Error,TEXT("Camp save failed, check disk space and write access"));
+        // Try again soon instead of waiting for the next minute.
+        GetWorldTimerManager().SetTimer(RetryTimer,this,&ACampMode::AutoSave,2.f,false);
         return;
     }
     bPrimaryValid=true;

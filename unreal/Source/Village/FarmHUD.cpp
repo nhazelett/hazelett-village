@@ -90,9 +90,11 @@ struct FNoticeboard : VillageInk::FPage
         Paper(462,68,246,-1,0xffefca,0x236a60);
         Paper(43,329,125,-1,0xe1e5b7,0x246951);
         Paper(456,333,125,1,0xffe5ad,0xc74c2b);
-        for (double L:{60.,480.})
-            for (int J=0;J<8;++J)
-                Box(L,112+24*J,352,J?1:1.6,J?Dye(0xdcbb82):Dye(0xa6703a));
+        // Nine crops share the left sheet and eight gifts fit on the right.
+        for (int J=0;J<FFarmRules::Get().Crops.Num();++J)
+            Box(60,112+22*J,352,J?1:1.6,J?Dye(0xdcbb82):Dye(0xa6703a));
+        for (int J=0;J<8;++J)
+            Box(480,112+24*J,352,J?1:1.6,J?Dye(0xdcbb82):Dye(0xa6703a));
         Box(29,469,838,52,Dye(0x3c2119,.78f));
         Box(29,469,838,1.6,Dye(0xcb8851));
         Canvas.K2_DrawTriangle(nullptr,MoveTemp(Art));
@@ -125,18 +127,20 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
         Write(TEXT("Heaviest harvests"),69,93,338,Pine,19,true,true);
         Write(TEXT("On our scarecrow"),490,93,336,Rust,19,true,true);
         int32 Entries=0,Gifts=0;
-        for (int32 I=0;I<F.People.Num();++I)
+        for (int32 I=0;I<R.Crops.Num();++I)
         {
             const int32 Holder=F.Record(I+1);
-            const auto& G=F.People[I];
             if (Holder)
             {
                 const auto& Best=F.People[Holder-1];
-                const double Down=124+Entries++*24;
+                const double Down=123+Entries++*22;
                 Write(R.Crops[I].Name,66,Down,104,Brown,15,true);
                 Write(FString::Printf(TEXT("%d g"),Best.Best[I]),173,Down,82,Pine,15,true);
                 Write(Best.Name,264,Down,145,Brown);
             }
+        }
+        for (const auto& G:F.People)
+        {
             if (G.Gift.Count)
             {
                 const double Down=124+Gifts++*24;
@@ -181,6 +185,11 @@ void ACampHUD::DrawFarm(const ACampState& State,const ACamper& Camper)
         const auto* Reason=FVillagePlan::Get().ClearFor(Aim,Half,Half,Facing);
         Top=Clear?Use.Hint:Reason?Reason:State.Field.bOpen?TEXT("Try level, clear ground off the road."):TEXT("Leave room for the other gardens.");
         Hint=Use.Id?TEXT("U   Cancel move"):TEXT("Z   Garden size     /     Building 5 and 15 unlock larger gardens");
+    }
+    else if (Help.Action==Garden::Reap)
+    {
+        Top=Help.Hint;
+        Hint=R.Seed(Garden::Wheat)+FString::Printf(TEXT("   +%d"),R.SeedsPerFind);
     }
     else if (Help.Action==Garden::Pick || Help.Action==Garden::Donate || Help.Action==Garden::Claim)
     {

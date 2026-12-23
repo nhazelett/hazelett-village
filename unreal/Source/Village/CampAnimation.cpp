@@ -1,4 +1,5 @@
 #include "CampAnimation.h"
+#include "SwordMotion.h"
 #include "RiverPose.h"
 #include "Camp.h"
 #include "CampFitting.h"
@@ -29,6 +30,7 @@ struct FCampPose final : FAnimInstanceProxy
     FRiverPose River;
     FTransform Handle=FTransform::Identity;
     FBladePose Battle;
+    SwordFeedback::ContactPose ContactPose;
 
     void SeatHandle(const FCompactPose& Pose)
     {
@@ -199,7 +201,7 @@ struct FCampPose final : FAnimInstanceProxy
     virtual void PreUpdate(UAnimInstance* Instance,float DeltaSeconds) override
     {
         FAnimInstanceProxy::PreUpdate(Instance,DeltaSeconds);
-        const auto* Anim = CastChecked<UCampAnimation>(Instance);
+        auto* Anim = CastChecked<UCampAnimation>(Instance);
         Sequence = Anim->Motion;
         PortraitRig = Anim->bPortraitRig;
         if (const auto* Owner = Cast<ACamper>(Instance->GetOwningActor()))
@@ -216,6 +218,8 @@ struct FCampPose final : FAnimInstanceProxy
             if (const auto* Stage=Owner->GetWorld()->GetGameState<ACampState>(); Battle.Equipped && Stage)
             {
                 const double Now=Stage->StageTime();
+                const float Previous=Battle.Move==Owner->Blade.Action && Battle.Start==Owner->Blade.Start
+                    ? Battle.Time : 0.f;
                 Battle.Move=Owner->Blade.Action;
                 Battle.Twists=!Stage->Story.Campaign() || Owner->Skills.Gate(TEXT("flourish")).IsEmpty();
                 Battle.Down=Owner->Blade.Down();
@@ -235,30 +239,8 @@ struct FCampPose final : FAnimInstanceProxy
                 Battle.GuardAge=float(FMath::Max(0.,Now-Owner->Blade.ParryStart));
                 Battle.CatchAge=float(FMath::Max(0.,Now-Owner->CatchAt));
                 Battle.Reaction=Owner->CatchKind;
-                // Only a confirmed contact slows the attacking pose. The host
-                // clock, player input and the other seven actors keep running.
-                const double SinceHit=Now-Owner->ContactAt;
-                if (Owner->ContactMove==Battle.Move && BladeRules::Swing(Battle.Move) &&
-                    Owner->ContactAt>=Battle.Start && SinceHit>=0. && SinceHit<.245)
-                {
-                    const auto& Cut=BladeRules::Moves[Battle.Move];
-                    double At=Cut.First;
-                    for (double Beat:{Cut.Second,Cut.Third})
-                        if (Beat>0. && FMath::Abs(Owner->ContactAt-Battle.Start-Beat)<
-                            FMath::Abs(Owner->ContactAt-Battle.Start-At)) At=Beat;
-                    const double Hold=BladeRules::ContactHold(Battle.Move);
-                    const double Lift=FMath::Min(Cut.Duration-At,Hold*2.1+.043);
-                    const double T=Battle.Time-At;
-                    if (Hold>0. && T>=0. && T<Lift)
-                    {
-                        // Keep cutting through a light hit. Ease out the delay
-                        // with no catch-up snap or rewind on late confirmation.
-                        if (Battle.Move<=BladeRules::Light4)
-                            Battle.Time-=float(.9*FMath::Min(T,SinceHit)*FMath::Square(1.-T/Lift));
-                        else
-                            Battle.Time=float(At+T*FMath::SmoothStep(Hold,Lift,T));
-                    }
-                }
+                if (Owner->ContactMove==Battle.Move)
+                    Battle.Time=ContactPose.Sample(Battle.Move,Battle.Time,Previous,Battle.Start,Owner->ContactAt,Now);
                 Battle.Recoil=float(1.-FMath::SmoothStep(.02,.25,Now-Owner->Blade.Hurt));
                 Battle.Aid=Owner->Blade.Helping!=0;
             }
@@ -272,6 +254,19 @@ struct FCampPose final : FAnimInstanceProxy
                 StrokeTime=Owner->HelpFrame;
                 StrokeWeight=FMath::SmoothStep(0.f,1.f,Owner->HelpBlend);
                 Battle.Equipped=Battle.Archery=false;
+            }
+            // Copy only the local wind-up into the animation proxy. A
+            // confirmed transition blends from its last evaluated pose.
+            if (Battle.Equipped && !Battle.Motion) Battle.Motion=MakeShared<FSwordMotion>();
+            if (Battle.Motion)
+            {
+                Battle.Motion->LocalNow=Owner->GetWorld()->GetTimeSeconds();
+                const bool Waiting=Battle.Equipped && Owner->bInWood && !Owner->HasAuthority() &&
+                    Owner->IsLocallyControlled() && Battle.Move==BladeRules::Ready &&
+                    !Battle.Aid && !Battle.Down && Battle.Recoil==0.f &&
+                    (Owner->Blade.Charge<0. || Anim->PendingBlade.Button==BladeRules::Press);
+                Battle.Motion->Prepare=Anim->PendingBlade.Sample(Battle.Motion->LocalNow,DeltaSeconds,Waiting);
+                Battle.Motion->Request=Anim->PendingBlade.Button;
             }
             River.Read(*Owner,World,DeltaSeconds,StrokeWeight);
             const float Phase = FMath::Fmod(Owner->GetGameTimeSinceCreation()+.13f*(Owner->GetUniqueID()%23),3.57f);

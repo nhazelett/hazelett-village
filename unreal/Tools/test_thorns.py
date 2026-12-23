@@ -58,6 +58,8 @@ class Battle(Trail):
 
 
 def check(count, render, script):
+    from test_hunt import EDGE
+    from test_welcome import go
     group = Battle(count, render, script, story=False)
     group.seed([(-84, 1699, 90), (-4530, -92, 0), (-4409, 45, 0), (570, 620, 90),
                 (-587, 317, 0), (-532, -330, 0), (700, 365, 0), (-70, -735, 0)])
@@ -143,6 +145,8 @@ def check(count, render, script):
         print('PASS holding R brought only the downed guest back to the fire with full health and stamina', flush=True)
 
         # Engage from the host. The other forest player sees the same damage.
+        # The host waits by the lane, eleven metres short of the gate, so walk up to it.
+        go(group, 1, EDGE['at_cm'][:2], 221)
         group.do(1, 'use', lambda s: s.loading)
         group.agree(5)
         blade(1, lambda s: s.lock != 0, op='focus')

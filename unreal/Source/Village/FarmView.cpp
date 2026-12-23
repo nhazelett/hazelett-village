@@ -18,6 +18,20 @@ struct FFieldView : FScenePieces
         const auto& Rules=FFarmRules::Get();
         const auto& C=Rules.Crops[Crop-1];
         auto Turn=FRotator(0,Yaw,0);
+        if (Crop==Garden::Wheat)
+        {
+            // A small tied sheaf in a delivery crate or the shared basket.
+            for (int I=-1;I<=1;++I)
+            {
+                const auto Axis=FRotator(0,Yaw,I*13.);
+                const auto Key=Id+FString::FromInt(I);
+                const auto Tilt=Axis.RotateVector(FVector(0,0,Scale));
+                Shape(Key,P+Tilt*12.,FVector(4,4,26)*Scale,TEXT("be8033"),Axis,TEXT("Cylinder"));
+                Shape(Key+TEXT("ear"),P+Tilt*28.,FVector(6,6,14)*Scale,TEXT("f4bb49"),Axis,TEXT("Sphere"));
+            }
+            Shape(Id+TEXT("tie"),P+FVector(0,0,10)*Scale,FVector(13,13,5)*Scale,TEXT("854023"),Turn,TEXT("Cylinder"));
+            return;
+        }
         Part(Id,C.Name,FTransform(Turn,P,FVector(Scale*Rules.Scale(Grade))),
             Grade==Garden::Prize?TEXT("ffbc34"):Grade==Garden::Fine?TEXT("94ce59"):TEXT("589347"));
     }
@@ -36,7 +50,7 @@ struct FFieldView : FScenePieces
             for (int K:{-1,1})
                 Shape(N+FString::FromInt(K),Place(J*(W-5),K*(W-5),13),{10,10,26},TEXT("825031"),Turn);
         }
-        if (!B.Grown() && !Close) return;
+        if ((!B.Grown() && !Close) || (B.Grown() && B.Crop==Garden::Wheat)) return;
         for (int32 J=0;J<B.Plants;++J)
         {
             const float Unit=FFarmRules::Get().Square;
@@ -339,32 +353,6 @@ void FGardenScene::Show(ACampState& State)
     if (S.Done(TEXT("show_harvest")))
         V.Crate(TEXT("share"),FVillagePlan::Get().Basket,S.Hunt.Stock,HasCrate);
     const TCHAR* Hat=HasStrawHat?TEXT("DaisyHat"):TEXT("StrawHat");
-    // Long dry grass at the edge of the field, then three tied bundles.
-    const auto* Straw=FStoryBook::Get().Task(TEXT("cut_straw"));
-    if (Straw && S.Day==5 && !S.Done(TEXT("raise_crow")))
-    {
-        const auto* Work=S.Find(TEXT("cut_straw"));
-        const int32 Cut=Work?Work->Score(1):0;
-        for (int32 I=0;I<3;++I)
-        {
-            const double Turn=I*UE_TWO_PI/3+.4;
-            const auto P=Straw->Place.Point+FVector(FMath::Cos(Turn)*92,FMath::Sin(Turn)*92,0);
-            const auto Tag=TEXT("straw")+FString::FromInt(I);
-            if (I<Cut)
-            {
-                V.Shape(Tag+TEXT("sheaf"),P+FVector(0,0,15),{31,31,92},TEXT("dcb95f"),FRotator(90,57*I,0),TEXT("Cylinder"));
-                V.Shape(Tag+TEXT("tie"),P+FVector(0,0,15),{34,34,9},TEXT("8a5b30"),FRotator(90,57*I,0),TEXT("Cylinder"));
-                continue;
-            }
-            for (int32 J=0;J<11;++J)
-            {
-                const double Around=J*2.4,Reach=6.+J*2.7,High=74.+J%4*13;
-                const auto Foot=P+FVector(FMath::Cos(Around)*Reach,FMath::Sin(Around)*Reach,High*.5);
-                V.Shape(Tag+FString::FromInt(J),Foot,{7,7,High},J%3?TEXT("d3b159"):TEXT("e6cb7c"),
-                    FRotator(9*FMath::Cos(Around)+3*FMath::Sin(Now*1.3+J),0,9*FMath::Sin(Around)),TEXT("Cone"));
-            }
-        }
-    }
     if (S.Done(TEXT("raise_crow")))
     {
         const FTransform Base(FRotator(0,90,0),Crow);
@@ -447,6 +435,7 @@ void FGardenScene::Show(ACampState& State)
                 TEXT("Sphere"),{.49,.39,.07});
         }
     }
+    ShowWheat(State,Local);
     for (const auto& B:F.Beds) V.Plot(B,Close(B.At));
     Goat(V,Now,Buttons,Hat);
     if (S.Done(TEXT("show_harvest")))

@@ -1,5 +1,7 @@
 #include "Camp.h"
+#include "CampAnimation.h"
 #include "CampJournal.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "CampRules.h"
 #include "TrailRules.h"
 #include "Camera/CameraComponent.h"
@@ -118,6 +120,13 @@ void ACamper::BladeInput(uint8 Button)
     const FVector Direction=GetLastMovementInputVector();
     const float Heading=Button==BladeRules::Roll && !Direction.IsNearlyZero() ?
         Direction.Rotation().Yaw : MoveHeading();
+    if (!HasAuthority() && IsLocallyControlled() && GetMesh())
+        if (auto* Anim=Cast<UCampAnimation>(GetMesh()->GetAnimInstance()))
+        {
+            const bool Free=bInWood && Blade.Action==BladeRules::Ready && !Blade.Down() &&
+                !Blade.Helping && Blade.Charge<0. && GetCharacterMovement()->IsMovingOnGround();
+            Anim->PendingBlade.Request(Button,Blade.Energy,Free,GetWorld()->GetTimeSeconds());
+        }
     ServerBlade(Button,Heading);
 }
 

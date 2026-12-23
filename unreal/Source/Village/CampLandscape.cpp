@@ -3,6 +3,7 @@
 #include "Algo/AnyOf.h"
 #include "TrailRules.h"
 #include "ValleyScene.h"
+#include "WheatFields.h"
 #include "ValleyGuides.h"
 #include "ValleyLife.h"
 #include "Components/AudioComponent.h"
@@ -102,7 +103,7 @@ void Grove(ACampState& Owner)
                 continue;
             }
             const double Patch=FMath::Cos(P.X*.011+P.Y*.014)+FMath::Sin(P.X*.023-P.Y*.003);
-            const bool InField=Plot && Plot->Place.Near(P);
+            const bool InField=Plot && (Plot->Place.Near(P) || Grain::Fields[0].Contains({P.X*.01,P.Y*.01},.35));
             const bool Village=Land.Inside(P);
             const bool Trodden=TrailClearing(P);
             const bool TrackBed=InField || Village || Trodden;

@@ -236,6 +236,7 @@ struct FWhisperView
     UAudioComponent* Music=nullptr;
     UAudioComponent* Breeze=nullptr;
     TArray<TStrongObjectPtr<USoundWave>> CombatCues;
+    TStrongObjectPtr<UMaterialInterface> SwordWake,SwordEcho;
     int Last=-1;
     TArray<int> Bag;
     double Next=0;
@@ -325,6 +326,14 @@ void ACampState::UpdateTrail(float Dt)
     {
         bWoodView=Wood;
         ForestLight(Wood);
+        // Load the trail and afterimage during travel. Otherwise their
+        // first synchronous material loads can stall a parry or a roll.
+        // A muted client renders them too. Release both on the way out.
+        if (Trail)
+        {
+            Trail->SwordWake.Reset(Wood?CampScenery::Shader(TEXT("M_SwordWake")):nullptr);
+            Trail->SwordEcho.Reset(Wood?CampScenery::Shader(TEXT("M_SwordEcho")):nullptr);
+        }
         if (Trail && Trail->Music)
         {
             if (Wood)

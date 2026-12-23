@@ -22,7 +22,7 @@ Farm=namedtuple('Farm','checksum winner trophy hat patches visible action id opt
 FIELD=PAGE['targets']['field']['at_cm'][:2]
 SPOTS=[(FIELD[0]+x,FIELD[1]-86+y,0)
        for x,rows in [(-120,(-282,-128,58,212)),(-405,(-357,-172,191,366))] for y in rows]
-PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK,READ=range(1,15)
+PLACE,SOW,WATER,PULL,RAISE,DRESS,HAT,CARRY,MOVE,PACK,CLAIM,DONATE,PICK,READ,REAP=range(1,16)
 
 
 def board(g,seat,visible):
@@ -117,6 +117,12 @@ def restart(g,key,phase='day',same=True):
     return after
 
 
+def lesson_bed(view,seat):
+    # Guests can arrive in any order. A bed ID is not a seat number.
+    bed, = (b for b in view.plots.values() if b.owner==seat)
+    return bed
+
+
 def sow(g):
     agree(g,'sow_pouch',day=5)
     roll(g)
@@ -129,19 +135,19 @@ def sow(g):
     places=[(b.x,b.y) for b in s.plots.values()]
     assert all(math.dist(p,q)>=160 for i,p in enumerate(places) for q in places[:i]),places
     assert len(g.actors('bed_ready'))==g.count and not g.actors('bed_placed')
-    own=next(b.id for b in s.plots.values() if b.owner==guest)
+    own=lesson_bed(s,guest).id
     for op,bed,option in ((PLACE,0,2),(PLACE,0,DATA['sizes'][1]['side']),(MOVE,own,0),(PACK,own,0)):
         request(g,guest,op,bed,option)
     assert s.checksum==sync(g).checksum
     talk(g,'mystery_seeds')
-    b=s.plots[1]
+    b=lesson_bed(s,1)
     aim(g,1,(b.x,b.y),190)
     if g.count>1:
         for op in (SOW,MOVE,PACK):
-            request(g,guest,op,1)
+            request(g,guest,op,b.id)
         assert s.checksum==sync(g).checksum
     for seat in g.children:
-        b=next(b for b in s.plots.values() if b.owner==seat)
+        b=lesson_bed(s,seat)
         yaw=aim(g,seat,(b.x,b.y),190)
         if seat==1:
             snap(g,yaw,-18)
@@ -152,7 +158,7 @@ def sow(g):
     assert not now.visible
     # A friend's splash gives the owner credit and can't be spent twice.
     if g.count>1:
-        b=now.plots[1]
+        b=lesson_bed(now,1)
         aim(g,guest,(b.x,b.y),220)
         request(g,guest,WATER,b.id)
         until(g,score=1)
@@ -160,6 +166,8 @@ def sow(g):
     else:
         work(g)
     for seat in range(2,g.count+1):
+        b=lesson_bed(now,seat)
+        aim(g,seat,(b.x,b.y),190)
         work(g,seat)
     agree(g,'cut_straw')
     wet=sync(g,lambda f:all(b.wet for b in f.plots.values()))
@@ -183,8 +191,16 @@ def scarecrow(g):
     snap(g,face(g,1,STRAW),-14)
     for bundle in range(3):
         until(g,focus='cut_straw',score=bundle)
+        # The lesson owns the front row. E must neither cut nor count here.
+        assert farm(g).action!=REAP,farm(g)
+        step(g,1,'use')
+        request(g,1,REAP,100+bundle)
+        until(g,focus='cut_straw',score=bundle)
         step(g,1)
     agree(g,'raise_crow')
+    story=saved(g)['story']
+    assert not g.actors('wheat_harvested') and not story['farm']['reaped']
+    assert not [v for v in produce(story,1) if v['item']=='Wheat']
     snap(g,face(g,1,STRAW),-14)
     for seat in g.children:
         aim(g,seat,CROW,205)
@@ -211,14 +227,14 @@ def scarecrow(g):
     finish(g,'keep_watch')
     talk(g,'first_harvest')
     ripe=sync(g,lambda f:f.winner!=0)
-    assert {b.id for b in ripe.plots.values() if b.grade==2}=={ripe.winner}
+    assert [b.owner for b in ripe.plots.values() if b.grade==2]==[ripe.winner]
     assert len({b.crop for b in ripe.plots.values()})==g.count
     assert all(b.amount and b.grams for b in ripe.plots.values())
     if g.render:
         time.sleep(.4)
         assert farm(g).visible==g.count
         g.shot(1)
-    big=ripe.plots[ripe.winner]
+    big=lesson_bed(ripe,ripe.winner)
     yaw=aim(g,1,[big.x,big.y],212)
     snap(g,yaw,-23)
     restart(g,'pull_roots')
@@ -229,7 +245,7 @@ def harvest(g):
     ripe=sync(g)
     if g.count>1:
         # A guest leaves. Pull the crop for them and verify a delivery on rejoining.
-        b=ripe.plots[2]
+        b=lesson_bed(ripe,2)
         g.close(2)
         until(g,present=(1<<g.count)-3)
         aim(g,1,[b.x,b.y])
@@ -241,10 +257,10 @@ def harvest(g):
         g.launch(2)
         g.agree(0)
         until(g,2,score=1)
-        assert not sync(g).plots[2].plants
+        assert not sync(g).plots[b.id].plants
     for seat in sorted(g.children):
         if seat==2: continue
-        b=ripe.plots[seat]
+        b=lesson_bed(ripe,seat)
         aim(g,seat,[b.x,b.y],213)
         work(g,seat)
     agree(g,'show_harvest')
@@ -262,7 +278,8 @@ def harvest(g):
         step(g,2,'use')
         assert not saved(g)['story']['farm']['people'][1]['delivery']['goods']
     record=saved(g)['story']
-    for seat,b in ripe.plots.items():
+    for b in ripe.plots.values():
+        seat=b.owner
         assert record['farm']['people'][seat-1]['best'][b.crop-1]==b.grams
         found=produce(record,seat)
         assert len(found)==1 and found[0]['count']==b.amount and found[0]['item']==DATA['crops'][b.crop-1]['name']
@@ -273,9 +290,13 @@ def harvest(g):
     assert {e['target'] for e in records}=={e['target'] for e in g.actors('crop_harvested')}
     assert not any(v['item'] in NAMES for v in record['hunt']['stock']['goods'])
     print('PASS',g.count,'records and personal harvests. Offline helpers and crate checked when playing together.',flush=True)
-    for seat in sorted(g.children):
-        yaw=aim(g,seat,TABLE,120)
+    for index,seat in enumerate(sorted(g.children)):
+        aim(g,seat,TABLE,120)
         work(g,seat)
+        # Keep a clear approach to the same small display for the last
+        # four campers. Everyone still walks up to it and hands in a crop.
+        if index+4<g.count:
+            go(g,seat,(TABLE[0]+(index-1.5)*200,TABLE[1]-480),90)
     finish(g,'first_harvest',card=True)
     agree(g,'-',phase='night')
     if g.render:
@@ -283,7 +304,7 @@ def harvest(g):
         time.sleep(4.25)
         g.shot(1)
     night=restart(g,'-','night')
-    assert night.trophy==ripe.plots[night.winner].crop and not night.hat and not night.visible
+    assert night.trophy==lesson_bed(ripe,night.winner).crop and not night.hat and not night.visible
     snap(g,face(g,1,STAND),-9)
     g.do(1,'journal')
     g.do(1,'select')
@@ -313,7 +334,7 @@ def produce(story,seat):
 def next_morning(g):
     # A short sack plants three of four spaces. Neither watering again
     # nor picking up an occupied bed may change it.
-    b=farm(g).plots[1]
+    b=lesson_bed(farm(g),1)
     yaw=aim(g,1,(b.x,b.y),187)
     assert farm(g).action==SOW,farm(g)
     for _ in range(3):
@@ -324,9 +345,9 @@ def next_morning(g):
     assert farm(g).action==WATER
     step(g,1,'use')
     before=sync(g)
-    assert not before.visible and before.plots[1].plants==3 and before.plots[1].wet
-    request(g,1,WATER,1)
-    request(g,1,PACK,1)
+    assert not before.visible and before.plots[b.id].plants==3 and before.plots[b.id].wet
+    request(g,1,WATER,b.id)
+    request(g,1,PACK,b.id)
     assert before.checksum==sync(g).checksum
     restart(g,'-','night')
     for seat in sorted(g.children):
@@ -339,8 +360,8 @@ def next_morning(g):
         until(g,day=6,phase='morning')
     else:
         until(g,day=5,phase='morning',finished=1)
-    after=sync(g,lambda f:f.hat and f.plots[1].amount>0)
-    potato=after.plots[1]
+    after=sync(g,lambda f:f.hat and f.plots[b.id].amount>0)
+    potato=after.plots[b.id]
     assert potato.crop==2 and 6<=potato.amount<=12
     assert len(g.actors('hat_returned'))==1
     g.stop()
@@ -351,6 +372,25 @@ def next_morning(g):
     assert all(e['details']['source']=='primary' for e in g.actors('world_loaded'))
     print('PASS',g.count,'short sack filled three squares, one watering, empty until morning, hat back and potato harvest ready after cold restart',flush=True)
 
+def front_row(g):
+    # The same row stands again next morning. Now E cuts it, once, and F
+    # has nothing to do there.
+    # Mags holds everyone still while the cart rolls in, so hear them out first.
+    until(g,phase='day',day=6,timeout=25)
+    talk(g,'muddy_wheels')
+    aim(g,1,STRAW,185)
+    wheat=lambda:sum(v['count'] for v in produce(g.checkpoint()['story'],1) if v['item']=='Wheat')
+    had,ready=wheat(),farm(g)
+    assert ready.action==REAP and ready.id in (100,101,102),ready
+    step(g,1)
+    assert not g.actors('wheat_harvested')
+    step(g,1,'use')
+    sync(g,lambda f:f.id!=ready.id)
+    request(g,1,REAP,ready.id)
+    assert len(g.actors('wheat_harvested'))==1 and wheat()==had+1
+    print('PASS the front row belongs to F in the lesson and to E from the next morning',flush=True)
+
+
 def check(count, render):
     g=Battle(count,render,story=False)
     g.seed(SPOTS)
@@ -360,6 +400,7 @@ def check(count, render):
         scarecrow(g)
         harvest(g)
         next_morning(g)
+        front_row(g)
     finally:
         g.stop()
     g.check_logs()
