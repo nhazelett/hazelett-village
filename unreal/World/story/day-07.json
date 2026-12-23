@@ -48,14 +48,7 @@
             "cam": {"eye": [[-5060, -330, 150], [-5110, -340, 150]], "look": ["Mayor Hale"], "fov": 46},
             "act": {"Mayor Hale": "Point"}
           },
-          {
-            "seconds": 4.6,
-            "cam": {
-              "eye": [[-5250, -1330, 430], [-5130, -1130, 390], [-5050, -880, 330]],
-              "look": ["wagon"],
-              "fov": 52
-            }
-          },
+          {"seconds": 4.6, "cam": {"eye": [[-5400, -520, 125], [-5320, -590, 140]], "look": ["wagon"], "fov": 60}},
           {
             "speaker": "Ezgi",
             "line": "Whoa, whoa! Good boy! Oh, look at it. Look at this place! It's nothing BUT potential!",
@@ -73,7 +66,8 @@
           {
             "speaker": "Mayor Hale",
             "line": "HOMES? We need homes! We've got a hunter sleeping on a ROOF!",
-            "act": {"Mayor Hale": "Excited"}
+            "act": {"Mayor Hale": "Excited"},
+            "cam": {"eye": [[-5325, -555, 168], [-5345, -585, 165]], "look": [[-5560, -850, 128]], "fov": 58}
           },
           {"speaker": "Ezgi", "line": "ON it? Oh, that's awful. Oh, I love it. Tell me everything."},
           {"speaker": "Bramble", "line": "How'd you hear about us? We're not on any map."},
@@ -93,7 +87,7 @@
           {
             "speaker": "Ezgi",
             "line": "Into THAT? In THESE? Somebody is going to have to put something down for me to step on.",
-            "cam": {"eye": [[-5420, -470, 165], [-5440, -520, 150]], "look": [[-5510, -810, 60], "Ezgi"], "fov": 56},
+            "cam": {"eye": [[-5420, -470, 165], [-5440, -520, 150]], "look": [[-5510, -870, 108], "Ezgi"], "fov": 60},
             "act": {"Ezgi": "LookDown"}
           }
         ]
