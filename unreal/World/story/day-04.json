@@ -101,9 +101,9 @@
             "speaker": "Mayor Hale",
             "line": "Hello there! Are you lost? Are you hungry? Is that an OWL?",
             "seconds": 4.6,
-            "cam": {"eye": [[-60, 1290, 170], [-90, 1260, 170]], "look": ["Mayor Hale", [-200, 1040, 140]], "fov": 54},
+            "cam": {"eye": [[-60, 1290, 170], [-90, 1260, 170]], "look": ["Mayor Hale", [-160, 990, 140]], "fov": 58},
             "move": {
-              "Mayor Hale": [[90, 700], [-76, 960]],
+              "Mayor Hale": [[90, 700], [-50, 945]],
               "Bramble": [[-60, 560], [-345, 955]],
               "Wren": [[-201, 1008]]
             },
@@ -123,7 +123,11 @@
           {
             "speaker": "Bramble",
             "line": "I've seen that owl. I never saw anybody with it.",
-            "cam": {"eye": [[-130, 780, 165], [-160, 800, 160]], "look": [[-300, 1000, 158], [-338, 962, 162]], "fov": 50}
+            "cam": {
+              "eye": [[-130, 780, 165], [-160, 800, 160]],
+              "look": [[-300, 1000, 158], [-338, 962, 162]],
+              "fov": 50
+            }
           },
           {
             "speaker": "Wren",
@@ -132,7 +136,7 @@
           {
             "speaker": "Wren",
             "line": "I also wanted to warn you. The Thornlings have noticed the lights too, and they're coming closer to the road every night.",
-            "cam": {"eye": [[-420, 760, 190], [-330, 740, 190]], "look": ["Wren", [-300, 1900, 120]], "fov": 52},
+            "cam": {"eye": [[-420, 760, 190], [-395, 750, 190]], "look": ["Wren", [-225, 1100, 142]], "fov": 52},
             "act": {"Wren": "Point"}
           },
           {

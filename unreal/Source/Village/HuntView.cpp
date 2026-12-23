@@ -340,8 +340,14 @@ void FHuntScene::Show(ACampState& State)
                 // One set of prints for each hop, close enough to follow by eye.
                 const FVector From=R.Prints[I-1],Way=R.Prints[I]-From;
                 const int32 Hops=FMath::Max(1,FMath::RoundToInt(Way.Size2D()/58.));
+                const FVector Across=FVector(-Way.Y,Way.X,0).GetSafeNormal();
                 for (int32 J=0;J<Hops;++J)
-                    Tracks(View,FString::Printf(TEXT("print%d_%d_"),I,J),From+Way*(double(J)/Hops),R.Prints[I],1.);
+                {
+                    // No two hops are quite alike.
+                    const double Odd=FMath::Sin(I*7.3+J*2.4), Even=FMath::Cos(I*3.1+J*4.7);
+                    const FVector Foot=From+Way*((J+.2*Even)/Hops)+Across*(8.*Odd);
+                    Tracks(View,FString::Printf(TEXT("print%d_%d_"),I,J),Foot,Foot+Way+Across*(Way.Size2D()*.3*Even),.94+.12*Odd);
+                }
             }
         const double Elapsed=T-H.Spin;
         const double Turn=FMath::Clamp(Elapsed/R.Turn,0.,1.);
