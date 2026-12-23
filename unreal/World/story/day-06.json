@@ -36,7 +36,7 @@
             "speaker": "Mags",
             "line": "Not far now, old girl. Can you smell that? Somebody up there is growing carrots. FRESH ones.",
             "seconds": 5.4,
-            "cam": {"eye": [[-4960, -690, 165], [-5060, -700, 165]], "look": ["Mags"], "fov": 52}
+            "cam": {"eye": [[-5110, -700, 165], [-5230, -700, 165]], "look": ["Mags"], "fov": 52}
           },
           {
             "seconds": 2.4,
