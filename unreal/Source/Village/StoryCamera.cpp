@@ -343,6 +343,11 @@ bool ACamper::SceneCamera(ACampState& State,const FLessonView& Page,FMinimalView
         Head=Model.GetBoneLocationByName(TEXT("Head"),EBoneSpaces::WorldSpace);
         if (Head.Z-Foot.Z<85*Scale || Head.Z-Foot.Z>210*Scale || FVector::Dist2D(Foot,Head)>80*Scale)
             Head=Foot+FVector(0,0,Scale*(Band && !Actor?120:155));
+        // Follow the person, not every nod, or the whole village sways behind them.
+        const FVector Rise=Head-Foot;
+        if (SceneAim.IsZero()) SceneHead=Rise;
+        else SceneHead=FMath::Lerp(SceneHead,Rise,1.-FMath::Exp(-1.6*FMath::Clamp(Now-SceneClock,0.,.1)));
+        Head=Foot+SceneHead;
     }
     SceneClock=Now;
     const double Age=Now-SceneAt;
@@ -484,6 +489,7 @@ bool ACamper::LessonCamera(ACampState& State,float Dt,FMinimalViewInfo& View)
             if (!Stepping && Who!=TEXT("Bramble") && Who!=TEXT("Clem")) Gesture::Play(SpeakerMesh,TEXT("Talk"),Now-SaidAt,Now,TalkBlend);
             CastMember->Say(Line,Now-SaidAt);
             if (Who==TEXT("Bramble") || Who==TEXT("Clem")) FCampTake::Stow(SpeakerMesh);
+            SpeakerMesh.RefreshBoneTransforms();
             Scale=SpeakerMesh.GetComponentScale().Z;
             Head=SpeakerMesh.GetBoneLocationByName(TEXT("Head"),EBoneSpaces::WorldSpace);
             if (Stepping || Head.Z-At.Z<85*Scale || Head.Z-At.Z>210*Scale || FVector::Dist2D(At,Head)>80*Scale)

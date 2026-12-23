@@ -45,7 +45,7 @@
             "speaker": "Mayor Hale",
             "line": "Good morning! Was that a GOAT? In my BUNTING? What a wonderful goat!",
             "seconds": 4.8,
-            "cam": {"eye": [[-7270, -20, 160], [-7330, -10, 160]], "look": ["Mayor Hale"], "fov": 44},
+            "cam": {"eye": [[-7300, -330, 152], [-7345, -345, 152]], "look": ["Mayor Hale"], "fov": 44},
             "move": {"Mayor Hale": [[-7499, -139]], "Bramble": [[-7610, -10]]},
             "pace": {"Mayor Hale": 240, "Bramble": 215},
             "act": {"Mayor Hale": "Excited"}

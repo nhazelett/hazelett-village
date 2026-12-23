@@ -312,6 +312,9 @@ void FSceneStage::Pose(ACampState& State,const FString& Name,FCampPerformer& Per
         Model.MarkRefreshTransformDirty();
     }
     Actor->Shown=Bones;
+    // The camera poses people after everything has ticked. Left for the next
+    // tick, the village's own idle would be back before anybody saw this.
+    Model.RefreshBoneTransforms();
 }
 
 const FSceneStage::FStroll& FSceneStage::Stroll(const TCHAR* Name,const FVector& Goal,float Facing,double Now,bool Jump)

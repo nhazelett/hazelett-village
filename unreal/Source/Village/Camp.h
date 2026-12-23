@@ -297,6 +297,7 @@ public:
     int32 SceneBeat=INDEX_NONE, FilmBeat=INDEX_NONE;
     // Which side of the speaker this line's close-up is taken from.
     FVector2D SceneAim=FVector2D::ZeroVector;
+    FVector SceneHead=FVector::ZeroVector;
     double SceneAt=0, SceneClock=0, FilmAt=0;
     int32 CardIndex=0, DesignIndex=0;
     // A lasting choice waits here for its second yes.
