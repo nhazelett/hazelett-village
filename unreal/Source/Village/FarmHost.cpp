@@ -400,8 +400,13 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         Data->SetBoolField(TEXT("delivery"),Crate);
         Event(TEXT("wheat_harvested"),Seat,TEXT(""),&Site,Data);
         AwardSkill(Player,TEXT("crop_harvested"));
-        Player.ClientNote(FString::Printf(TEXT("%s   /   %s     +   %s x%d"),*Crop.Name,
-            Crate?TEXT("Delivery crate"):TEXT("Bag"),*R.Seed(Garden::Wheat),R.SeedsPerFind));
+        const auto Seeds=FString::Printf(TEXT("+%d %s"),R.SeedsPerFind,*R.Seed(Garden::Wheat));
+        if (Crate)
+        {
+            Player.ClientNote(TEXT("Your bag is full. The wheat went to the delivery crate."));
+            Player.ClientNote(Seeds);
+        }
+        else Player.ClientNote(TEXT("Wheat added to your bag   ")+Seeds);
     }
     else if (Action==Garden::Pick)
     {

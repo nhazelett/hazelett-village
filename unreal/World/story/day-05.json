@@ -179,7 +179,7 @@
         },
         {
           "speaker": "Hazel",
-          "line": "So first we need straw to stuff him with. There's plenty of long dry grass at the edge of the field."
+          "line": "So first we need straw to stuff him with. Some old wheat has seeded itself along the edge of the field, and dry wheat stalks make good straw."
         },
         {
           "speaker": "Hazel",
@@ -195,7 +195,7 @@
           "scope": "shared",
           "text": "Cut three bundles of straw for the scarecrow.",
           "amount": 3,
-          "teach": ["Tap F to cut the long dry grass. We need enough for his arms, his legs and his belly."]
+          "teach": ["Tap F to cut the wheat. We need enough straw for his arms, his legs and his belly."]
         },
         {
           "id": "raise_crow",
