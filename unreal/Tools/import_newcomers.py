@@ -8,6 +8,8 @@ update for the existing VillageMags is opt-in even on a first pass.
 """
 import os
 from pathlib import Path
+import struct
+import zlib
 
 import unreal as ue
 
@@ -88,10 +90,23 @@ def check_body(name, obj, reference):
     for a, b in zip(actual, expected):
         if a.get_editor_property("material_interface") != b.get_editor_property("material_interface"):
             raise ValueError(f"{name} needs the same material as {reference.get_name()}")
-    if shapes(obj) != shapes(reference) or len(shapes(obj)) < 6:
-        raise ValueError(f"Speech shapes for {name} do not match {reference.get_name()}")
+    speech = shapes(reference)
+    expected = set(speech)
+    if name == "VillageEzgi" and shapes(obj) - speech:
+        tracks = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_content_dir())) / "Firelight/Tracks"
+        data = (tracks / "VillageEzgiDrape.bin").read_bytes()
+        if len(data) < 16:
+            raise ValueError("Missing garment header")
+        magic, tag, width, runs = struct.unpack_from("<4sIII", data)
+        if (magic != b"HVD1" or not 1 <= width <= 96 or not 1 <= runs <= 32
+                or tag != zlib.crc32(data[16:])):
+            raise ValueError("Invalid garment file")
+        expected.update(f"Drape_{tag:08X}_{i:03d}" for i in range(width))
+        ue.log(f"NEWCOMER {name} garment channels {width}")
+    if shapes(obj) != expected or len(speech) < 6:
+        raise ValueError(f"Unexpected speech or garment shapes for {name}")
     rig = obj.get_editor_property("skeleton").get_name()
-    ue.log(f"NEWCOMER {name} shared rig {rig}, slots {slots(obj)}, {len(shapes(obj))} speech shapes")
+    ue.log(f"NEWCOMER {name} shared rig {rig}, slots {slots(obj)}, {len(speech)} speech shapes")
 
 
 def check_prop(name, obj):
