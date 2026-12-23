@@ -234,8 +234,8 @@ void FDeepView::Begin(ACampState& State)
         else Shape(State,TEXT("Cube"),P+FVector(0,0,145),{1.2,1.2,3.4},TEXT("655d54"),Lean);
     }
     Lamp(State,G+FVector(-60,-262,0),135);
-    // In front of the stone, or the stone hides it from the path.
-    Sign(State,G+FVector(-125,232,0),180,TEXT("Deep Wood"));
+    // In front of the stone, and low enough to read under the last trail lamp.
+    Sign(State,G+FVector(-125,205,-55),180,TEXT("Deep Wood"));
     Props.Reset();
     Tangle(State,DeepWood::Stops,G+FVector(80,0,0),0,330);
 }
