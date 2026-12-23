@@ -19,6 +19,10 @@ void KitchenCart(FScenePieces& V,FCampPerformer& Cook,double Clock)
     const bool Coming=S.Day==6 && !S.Find(TEXT("push_cart"));
     if (Cook.Body && Cook.Body->IsVisible()==Coming) Cook.Body->SetVisibility(!Coming);
     if (Coming) return;
+    // The cart is parked on the ground her own house goes up on. It is put
+    // away once the building starts.
+    const auto* Home=S.Sites.Find(TEXT("mags_home"));
+    if (!Film && Home && Home->Stage>0 && S.Done(TEXT("stall_3"))) return;
     const auto* Push=S.Find(TEXT("push_cart"));
     const double Ratio=Push?double(Push->Score(1))/Push->Need:0.;
     const auto Path=R.CartPark.At();

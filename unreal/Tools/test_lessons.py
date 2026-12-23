@@ -152,7 +152,12 @@ def finish(g,mission,card=False):
     show(g,mission+' ending')
     for n in range(p.line,p.total):
         page(g,line=n,kind='speech')
-        press(g)
+        # Keys do nothing while Ezgi is still climbing down. Try again until the line moves on.
+        for wait in range(80):
+            if wait%8==0:press(g)
+            here=page(g)
+            if (here.kind,here.mission,here.line)!=('speech',mission,n):break
+            time.sleep(.1)
     film(g,mission,'finale')
     if card:
         page(g,kind='card',mission=mission)

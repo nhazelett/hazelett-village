@@ -71,9 +71,23 @@ def route(g, seat, start, end, reach):
         # The finished pavilion is a raised floor with steps only at the front.
         gap=math.dist((a,b),(stage[0],stage[1]+45))
         return getattr(g,'floor',False) and 325<gap<440 and not (abs(a-stage[0])<=75 and b>stage[1])
+    # Finished houses are solid. A lot still being worked on is where the walk starts or ends.
+    houses=[]
+    for lot in PLAN['lots']:
+        if lot['id'] in ('kitchen','pavilion','old_shed'):
+            continue
+        # The band house turns with its porch, so keep clear of it both ways round.
+        for porch in (0,PLAN['post']['porch_degrees']) if lot['id']=='band_house' else (0,):
+            turn=math.radians(lot['facing']+porch)
+            houses.append((*lot['at_cm'][:2],math.cos(turn),math.sin(turn),*(side/2+42 for side in lot['footprint_cm'])))
+    def within(house,p):
+        x,y,c,s,deep,wide=house
+        a,b=p[0]-x,p[1]-y
+        return abs(a*c+b*s)<deep and abs(b*c-a*s)<wide
+    houses=[h for h in houses if not within(h,start) and not within(h,end)]
     def free(p):
         a,b=p
-        return not rim(a,b) and PLAN['district']['west_edge_cm']+80<a<2880 and abs(b)<2880 and all((a-x)**2+(b-y)**2>=r for x,y,r in boxes.get((a//300,b//300),()))
+        return not rim(a,b) and not any(within(h,p) for h in houses) and PLAN['district']['west_edge_cm']+80<a<2880 and abs(b)<2880 and all((a-x)**2+(b-y)**2>=r for x,y,r in boxes.get((a//300,b//300),()))
     def visible(p):
         n=math.ceil(math.dist(p,start)/22)
         return all(free((start[0]+(p[0]-start[0])*i/n,start[1]+(p[1]-start[1])*i/n)) for i in range(2,n+1))

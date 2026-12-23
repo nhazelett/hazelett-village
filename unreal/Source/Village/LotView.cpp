@@ -6,6 +6,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInterface.h"
@@ -83,8 +84,8 @@ void FLotScene::Refresh(ACampState& State)
                 Build(State,Lot,Sign,Staff==Lot.Id);
         }
     }
-    // The camera behind a player can fall inside a house. Clear away any wall
-    // it lands in, and for an archer whatever stands between them and the lens.
+    // The camera behind a player can fall inside a house or behind one. Clear
+    // away any house it lands in and any that stands between them and the lens.
     if (Story.HasHunt())
     {
         const auto* PC=State.GetWorld()->GetFirstPlayerController();
@@ -109,9 +110,26 @@ void FLotScene::Refresh(ACampState& State)
                 // Open sides need no clearing, and nobody indoors loses the room they are in.
                 // Standing right against a wall is still outside.
                 const FVector Walls(Plot.Depth*.5,Plot.Width*.5,0);
-                const bool Open=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion") ||
-                    FBox(-Walls,Walls+FVector(0,0,450)).IsInside(To);
-                if (Aiming?Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From):!Open && Bounds.IsInside(From))
+                // The kitchen has a roof and shelves to hide behind, so it clears even for a cook inside.
+                const bool Stall=Lot.Id==TEXT("kitchen");
+                const bool Open=Lot.Id==TEXT("pavilion") ||
+                    (!Stall && FBox(-Walls,Walls+FVector(0,0,450)).IsInside(To));
+                // A talk is framed on purpose, so a house behind the speaker stays.
+                // Both shoulders count, or a corner could cover all but a sliver of the player.
+                const FVector Eaves=Stall?FVector(30,30,0):FVector::ZeroVector;
+                const FBox Core(-Walls-Eaves,Walls+Eaves+FVector(0,0,450));
+                const FVector Shoulder=FVector::CrossProduct(To-From,FVector::UpVector).GetSafeNormal()*20.;
+                bool Behind=false;
+                if (!Pawn->InLesson && Pawn->TalkBlend<=0)
+                    for (double Side:{-1.,0.,1.})
+                    {
+                        const auto Edge=To+Shoulder*Side;
+                        Behind|=FMath::LineBoxIntersection(Core,From,Edge,Edge-From);
+                        // The awning hangs out over the counter, above the heads of the customers.
+                        if (Stall) Behind|=FMath::LineBoxIntersection(FBox(FVector(Walls.X,-Walls.Y-30,175),
+                            FVector(Walls.X+110,Walls.Y+30,330)),From,Edge,Edge-From);
+                    }
+                if (Aiming?Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From):!Open && (Bounds.IsInside(From) || Behind))
                     Obscuring.Add(FName(*Lot.Id));
             }
         }
@@ -121,6 +139,18 @@ void FLotScene::Refresh(ACampState& State)
                 const bool Hide=Obscuring.Contains(Part->ComponentTags[0]);
                 if (Hide!=bool(Part->bHiddenInGame)) Part->SetHiddenInGame(Hide);
             }
+        // Nor should the lens end up inside a villager. A talk sets its own distance.
+        const bool Roaming=Pawn && PC->PlayerCameraManager && PC->GetViewTarget()==Pawn && !Pawn->InLesson && Pawn->TalkBlend<=0;
+        const auto Lens=Roaming?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;
+        TArray<UPoseableMeshComponent*> People;
+        State.GetComponents(People);
+        for (auto* Person:People)
+        {
+            const auto Gap=Lens-Person->GetComponentLocation();
+            const double Big=FMath::Max(1.,Person->GetComponentScale().Z);
+            const bool Inside=Roaming && Gap.Size2D()<90.*Big && Gap.Z>-20. && Gap.Z<230.*Big;
+            if (Inside!=bool(Person->bHiddenInGame)) Person->SetHiddenInGame(Inside);
+        }
     }
     if (!Body.IsValid()) return;
     const double T=.7*15+FMath::Fmod(State.StageTime()*.78,.68);
@@ -129,6 +159,36 @@ void FLotScene::Refresh(ACampState& State)
     const auto Tool=Swing.At(Swing.Find(TEXT("Instrument")),T)*Body->GetComponentTransform();
     Handle->SetWorldLocationAndRotation(Tool.TransformPosition({40,0,0}),Tool.GetRotation());
     Head->SetWorldLocationAndRotation(Tool.TransformPosition({76,0,0}),Tool.GetRotation());
+}
+
+void FLotScene::Harden(ACampState& State)
+{
+    constexpr double Inset=12, Tall=400;
+    const auto& Story=State.Story;
+    if (!Story.Campaign()) return;
+    for (const auto& Lot:Story.Sites.Lots)
+    {
+        // The kitchen and the pavilion are open, and the old shed is a ruin.
+        if (Lot.Stage<3 || Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion") || Lot.Id==TEXT("old_shed") ||
+            !FVillagePlan::Get().Lots.Contains(Lot.Id)) continue;
+        const auto& Plot=Lot.Plot();
+        const FRotator Turn(0,Plot.Facing+(Lot.Id==TEXT("band_house")?Story.Town.Porch*FVillagePlan::Get().Porch:0.),0);
+        const FVector Half(Plot.Depth*.5-Inset,Plot.Width*.5-Inset,Tall*.5);
+        auto& Wall=Solid.FindOrAdd(Lot.Id);
+        if (!Wall.IsValid())
+            Wall=CampScenery::Block(State,FName(*(TEXT("LotWall_")+Lot.Id)),TEXT("Cube"),
+                Plot.Centre+FVector(0,0,Half.Z),Half*.02);
+        if (!Wall->GetComponentRotation().Equals(Turn,.1)) Wall->SetWorldRotation(Turn);
+        if (!State.HasAuthority()) continue;
+        // Anybody caught inside, by the last nail or by an older save, is put on the doorstep.
+        for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
+        {
+            const FVector P=Turn.UnrotateVector(It->GetActorLocation()-Plot.Centre);
+            if (FMath::Abs(P.X)>=Half.X || FMath::Abs(P.Y)>=Half.Y || P.Z<0 || P.Z>=Tall) continue;
+            const FVector Step=Plot.Door+Turn.RotateVector(FVector(0,FMath::Clamp(P.Y,-150.,150.),0));
+            It->SetActorLocation(FVector(Step.X,Step.Y,It->GetActorLocation().Z+4),false,nullptr,ETeleportType::TeleportPhysics);
+        }
+    }
 }
 
 void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff)
