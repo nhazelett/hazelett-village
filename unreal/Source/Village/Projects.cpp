@@ -258,8 +258,8 @@ void Glow(ACampState& State,FVector At,FLinearColor Hue,float Power,float Radius
     Light->SetIntensity(Power);
     Light->SetAttenuationRadius(Radius);
     Light->SetCastShadows(false);
-    Light->SetMaxDrawDistance(5200.f);
-    Light->SetMaxDistanceFadeRange(900.f);
+    Light->MaxDrawDistance=5200.f;
+    Light->MaxDistanceFadeRange=900.f;
     Light->RegisterComponent();
 }
 const FLinearColor Wisp(.30f,1.f,.72f),Flame(1.f,.56f,.20f);
