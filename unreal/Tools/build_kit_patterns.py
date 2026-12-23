@@ -830,8 +830,8 @@ def toadstool(W, H, floor):
 
 
 def heartwood(W, H, floor):
-    """Slices of the Old Stump. Dark rim, warm rings, and an amber heart."""
-    rings = [ink(t) for t in ('4b2a22', '8a4a2c', 'a8602f', 'c27a38')]
+    """Slices of the Old Stump. A rim of bark and rings that go light and dark by turns."""
+    rings = [ink(t) for t in ('5c3a27', 'c48f55', 'a8713c', 'd3a263')]
     for i, (u, v, r) in enumerate(pack(W, H, 'heartwood', 5., 27.)):
         key = ('slice', i)
         n = 14 if r > 12 else 9
@@ -842,13 +842,13 @@ def heartwood(W, H, floor):
                 c = (u+du, v+dv)
                 if not (-r < c[0] < W+r and -r < c[1] < H+r):
                     continue
-                yield Tile(ring_of(c, r, n, turn), shade(rings[0], draw.uniform(.95, 1.1)), WOOD, 0, lift, 0, 1., key=key)
+                yield Tile(ring_of(c, r, n, turn), shade(rings[0], draw.uniform(.93, 1.12)), WOOD, 0, lift, 0, 1., key=key)
                 if r < 8:
                     yield Tile(ring_of(c, r*.7, n, turn), rings[2], END, 0, lift+.5, 0, .5, key=(*key, 0))
                     continue
                 for k, part in enumerate((.86, .66, .46)):
                     yield Tile(ring_of(c, r*part, n, turn+k*.2), pick((*key, k), [rings[1+k % 3]], .06), END, 0, lift+.45*(k+1), 0, .5, key=(*key, k))
-                yield Tile(ring_of(c, r*.24, n, turn), ink('f0a94a'), TILE, 0, lift+2., 0, .7, .5, key=(*key, 'heart'))
+                yield Tile(ring_of(c, r*.24, n, turn), ink('8f5a31'), END, 0, lift+2., 0, .7, .5, key=(*key, 'heart'))
 
 
 def mossstone(W, H, floor):
@@ -886,7 +886,7 @@ SPECIAL = dict(
     nogged=dict(back=ink('b3a48e')), scaletile=dict(back=ink('24484a'), post='stone'), mosaic=dict(post='stone'),
     boulder=dict(back=ink('4c4a49')), ledge=dict(back=ink('4c4a49')), limewash=dict(back=ink('eadfc6')),
     lattice=dict(back=None), briar=dict(back=None),
-    heartwood=dict(back=ink('33201c')), mossstone=dict(back=ink('4a5136')), toadstool=dict(back=ink('5a231c')),
+    heartwood=dict(back=ink('7d5233')), mossstone=dict(back=ink('4a5136')), toadstool=dict(back=ink('5a231c')),
     leaves=dict(back=ink('4c5a2c')))
 
 

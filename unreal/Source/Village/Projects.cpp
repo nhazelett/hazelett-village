@@ -262,7 +262,7 @@ void Glow(ACampState& State,FVector At,FLinearColor Hue,float Power,float Radius
     Light->MaxDistanceFadeRange=900.f;
     Light->RegisterComponent();
 }
-const FLinearColor Wisp(.30f,1.f,.72f),Flame(1.f,.56f,.20f);
+const FLinearColor Wisp(.42f,1.f,.76f),Flame(1.f,.56f,.20f);
 }
 
 // Posts and tabletops are solid on every machine. The art is only where
@@ -284,7 +284,7 @@ void FProjectScene::Show(ACampState& State)
         Built.Add(TEXT("lantern_walk"));
         TArray<TPair<FVector,double>> Lamps;
         // Side to side along the lane, then out from the fire to the marker.
-        for (int32 I=0;I<8;++I)
+        for (int32 I=1;I<8;++I)
         {
             const double X=-5130.+590.*I,Side=I%2?1.:-1.;
             Lamps.Emplace(FVector(X,Plan.LaneY(X)+Side*238.,0),Side>0?180.:0.);
@@ -297,19 +297,20 @@ void FProjectScene::Show(ACampState& State)
             Solid(TEXT("WalkLamp"),TEXT("Cylinder"),Lamp.Key+FVector(0,0,100),{.34,.34,2.});
             if (!Seen) continue;
             Piece(State,TEXT("BK_village_wisp_lamp"),FTransform(Turn,Lamp.Key),TEXT("Cylinder"),TEXT("5d3823"));
-            Glow(State,Lamp.Key+Turn.RotateVector(FVector(0,34,160)),Wisp,2300.f,560.f);
+            Glow(State,Lamp.Key+Turn.RotateVector(FVector(0,34,160)),Wisp,6200.f,900.f);
         }
     }
     if (Projects.Stands(TEXT("rose_arch")) && !Built.Contains(TEXT("rose_arch")))
     {
         Built.Add(TEXT("rose_arch"));
-        const double X=Plan.Entrance()-150.;
+        // Past the waymark, so neither one hides the other from either side.
+        const double X=Plan.Entrance()+500.;
         const FVector P(X,Plan.LaneY(X),0);
         for (int32 Side:{-1,1}) Solid(TEXT("RoseArch"),TEXT("Cube"),P+FVector(0,Side*246.,110),{.98,.34,2.2});
         if (Seen)
         {
             Piece(State,TEXT("BK_village_rose_arch"),FTransform(P),TEXT("Cube"),TEXT("8a5533"));
-            Glow(State,P+FVector(0,0,300),Wisp,2300.f,620.f);
+            Glow(State,P+FVector(0,0,300),Wisp,6200.f,900.f);
         }
     }
     if (Projects.Stands(TEXT("long_table")) && !Built.Contains(TEXT("long_table")))
@@ -327,7 +328,7 @@ void FProjectScene::Show(ACampState& State)
         if (Seen)
         {
             Piece(State,TEXT("BK_village_long_table"),FTransform(Turn,P),TEXT("Cube"),TEXT("9b572c"));
-            for (double Y:{-170.,0.,170.}) Glow(State,Local(0,Y,186),Y?Flame:Wisp,1500.f,430.f);
+            for (double Y:{-170.,0.,170.}) Glow(State,Local(0,Y,186),Y?Flame:Wisp,4600.f,640.f);
         }
     }
 }
