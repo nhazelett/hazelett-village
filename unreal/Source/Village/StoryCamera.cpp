@@ -130,7 +130,8 @@ bool ACamper::LessonKey(FKey Key,bool Repeat)
         }
         return false;
     }
-    if (Repeat) return true;
+    // Nobody can skip a line they haven't been shown yet.
+    if (Repeat || Alighting(*State,Page)) return true;
     const bool Left=Key==EKeys::Left || Key==EKeys::A;
     const bool Right=Key==EKeys::Right || Key==EKeys::D;
     const bool Click=Key==EKeys::LeftMouseButton;

@@ -125,6 +125,9 @@ void FLotScene::Refresh(ACampState& State)
                     {
                         const auto Edge=To+Shoulder*Side;
                         Behind|=FMath::LineBoxIntersection(Core,From,Edge,Edge-From);
+                        // The awning hangs out over the counter, above the heads of the customers.
+                        if (Stall) Behind|=FMath::LineBoxIntersection(FBox(FVector(Walls.X,-Walls.Y-30,175),
+                            FVector(Walls.X+110,Walls.Y+30,330)),From,Edge,Edge-From);
                     }
                 if (Aiming?Bounds.IsInside(From) || FMath::LineBoxIntersection(Bounds,From,To,To-From):!Open && (Bounds.IsInside(From) || Behind))
                     Obscuring.Add(FName(*Lot.Id));
@@ -144,7 +147,8 @@ void FLotScene::Refresh(ACampState& State)
         for (auto* Person:People)
         {
             const auto Gap=Lens-Person->GetComponentLocation();
-            const bool Inside=Roaming && Gap.Size2D()<75. && Gap.Z>-20. && Gap.Z<210.;
+            const double Big=FMath::Max(1.,Person->GetComponentScale().Z);
+            const bool Inside=Roaming && Gap.Size2D()<90.*Big && Gap.Z>-20. && Gap.Z<230.*Big;
             if (Inside!=bool(Person->bHiddenInGame)) Person->SetHiddenInGame(Inside);
         }
     }
