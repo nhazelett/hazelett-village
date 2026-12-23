@@ -20,7 +20,7 @@ struct XY
     constexpr double Sq() const {return Dot(*this);}
     double Len() const {return std::sqrt(Sq());}
     double Box() const {return std::max(std::abs(X),std::abs(Y));}
-    XY Turn() const {return {-Y,X};}
+    constexpr XY Turn() const {return {-Y,X};}
 };
 
 constexpr double Sat(double U){return std::clamp(U,0.,1.);}
