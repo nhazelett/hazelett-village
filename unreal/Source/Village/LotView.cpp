@@ -136,6 +136,17 @@ void FLotScene::Refresh(ACampState& State)
                 const bool Hide=Obscuring.Contains(Part->ComponentTags[0]);
                 if (Hide!=bool(Part->bHiddenInGame)) Part->SetHiddenInGame(Hide);
             }
+        // Nor should the lens end up inside a villager. A talk sets its own distance.
+        const bool Roaming=Pawn && PC->PlayerCameraManager && PC->GetViewTarget()==Pawn && !Pawn->InLesson && Pawn->TalkBlend<=0;
+        const auto Lens=Roaming?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;
+        TArray<UPoseableMeshComponent*> People;
+        State.GetComponents(People);
+        for (auto* Person:People)
+        {
+            const auto Gap=Lens-Person->GetComponentLocation();
+            const bool Inside=Roaming && Gap.Size2D()<75. && Gap.Z>-20. && Gap.Z<210.;
+            if (Inside!=bool(Person->bHiddenInGame)) Person->SetHiddenInGame(Inside);
+        }
     }
     if (!Body.IsValid()) return;
     const double T=.7*15+FMath::Fmod(State.StageTime()*.78,.68);
