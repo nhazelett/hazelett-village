@@ -1,4 +1,5 @@
 #include "CampProfiles.h"
+#include "Building.h"
 #include "CampRules.h"
 #include "TrailRules.h"
 #include "Loot.h"
@@ -52,6 +53,18 @@ bool KnownBag(const FPantry& Bag)
         for (const auto& Kind:FHuntRules::Get().Kinds)
             if (Kind.Shots && Kind.Special==Item.Item && Item.Mark && Item.Origin==Kind.Place) Known=true;
         if (!Known) return false;
+    }
+    return true;
+}
+
+// Only patterns that a creature can teach.
+bool KnownPatterns(const FArcher& Hunter)
+{
+    const auto& Kit=FBuildKit::Get();
+    for (const auto& Id:Hunter.Patterns)
+    {
+        const int32 I=Kit.FindPattern(Id);
+        if (I==INDEX_NONE || Kit.Patterns[I].Found.IsEmpty()) return false;
     }
     return true;
 }
@@ -208,7 +221,7 @@ bool CheckProfile(const Object& Row,const FFamilyStory& Story,int32 Seat)
     }
     const auto& Hunter=Story.Hunt.For(Seat);
     const auto& Bow=FHuntRules::Get().Trial;
-    if (!SameName(Hunter.Owner,Name) || !Hunter.Bow || !KnownBag(Hunter.Bag) || !KnownPouch(Hunter) ||
+    if (!SameName(Hunter.Owner,Name) || !Hunter.Bow || !KnownBag(Hunter.Bag) || !KnownPouch(Hunter) || !KnownPatterns(Hunter) ||
         Hunter.Mark.Score>Bow.Rounds*Bow.Hit+Bow.Seconds*Bow.TimeBonus) return false;
     const auto& Cook=Story.Kitchen.For(Seat);
     if (!Cook.Tastes.Contains(Cooking::First()) || !SameName(Cook.Name,Name)) return false;
