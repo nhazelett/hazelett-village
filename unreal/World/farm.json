@@ -18,6 +18,7 @@
     {"id":"radish","name":"Radish","plural":"radishes","days":1,"amount":1,"grams":58,"seeds":0},
     {"id":"beet","name":"Beet","plural":"beets","days":1,"amount":1,"grams":194,"seeds":0},
     {"id":"leek","name":"Leek","plural":"leeks","days":1,"amount":1,"grams":316,"seeds":0},
-    {"id":"squash","name":"Squash","plural":"squash","days":1,"amount":1,"grams":1820,"seeds":0}
+    {"id":"squash","name":"Squash","plural":"squash","days":1,"amount":1,"grams":1820,"seeds":0},
+    {"id":"wheat","name":"Wheat","plural":"wheat","days":1,"amount":1,"grams":240,"seeds":0}
   ]
 }

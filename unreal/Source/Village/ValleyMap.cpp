@@ -1,6 +1,7 @@
 #include "Camp.h"
 #include "VillageCanvas.h"
 #include "ValleyPaths.h"
+#include "WheatFields.h"
 #include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -139,6 +140,46 @@ void ACampHUD::DrawValleyMap(const ACampState& State,const ACamper& Camper)
     P.Tri({48,41},{48,61},{40,67},Cream);
     P.Tri({48,41},{48,61},{56,67},Gold);
     Write(TEXT("N"),36,30,24,Ink,15,true,true);
+    auto Spike=[&](V At,FLinearColor Colour)
+    {
+        P.Oval(At.X,At.Y,8.,10.,Spruce);
+        P.Stroke(At+V(0,7),At-V(0,7),1.7,Colour);
+        for (int I=-1;I<=1;I+=2)
+            for (int J:{-2,2})
+                P.Tri(At+V(0,J+2),At+V(4.8*I,J-2),At+V(4.3*I,J+1),Colour);
+        P.Tri(At+V(0,-8),At+V(2,-4),At+V(-2,-4),Cream);
+    };
+    // Point at the nearest standing row. Keep a muted ear at a cut
+    // field until morning, and keep the local compass arrow readable.
+    const auto PlayerSpot=LandMarker(Where);
+    TOptional<FVector> GrainDirection;
+    for (const auto& Field:Grain::Fields)
+    {
+        if (Field.Key==1) continue;
+        bool Ripe=false;
+        for (int32 I=0;I<Field.Count();++I)
+        {
+            if (!Garden::StandingWheat(State.Story,State.Works,Field,I)) continue;
+            const auto Row=Field.At(I);
+            const FVector Delta(Row.X*100.-Where.X,Row.Y*100.-Where.Y,0.);
+            if (!GrainDirection || Delta.SizeSquared()<GrainDirection->SizeSquared()) GrainDirection=Delta;
+            Ripe=true;
+        }
+        const auto Spot=OnPaper(Field.Centre.X,Field.Centre.Y);
+        auto Icon=Spot;
+        if ((Spot-PlayerSpot).SizeSquared()<25.*25.)
+        {
+            Icon+=V(Spot.X>PlayerSpot.X+6.?30.:-30.,-6.);
+            P.Stroke(Spot,Icon,1.8,Spruce);
+            P.Oval(Spot.X,Spot.Y,2.6,2.6,Gold);
+        }
+        Spike(Icon,Ripe?Gold:Sage);
+    }
+    P.Box(29,532,GrainDirection?180:85,24,Spruce);
+    Spike({42,544},Gold);
+    Canvas->K2_DrawTriangle(nullptr,MoveTemp(P.Art));
+    Write(FFarmRules::Get().Crops[Garden::Wheat-1].Name,51,544,60,Cream,14,true,true);
+    if (GrainDirection) Write(Bearing(*GrainDirection),112,544,91,Gold,14,true,true);
     const FGardenBed* Nearest=nullptr;
     for (const auto& Bed:State.Story.Farm.Beds)
     {
@@ -181,7 +222,7 @@ void ACampHUD::DrawValleyMap(const ACampState& State,const ACamper& Camper)
         const auto Spot=LandMarker(Peer->GetActorLocation());
         P.Oval(Spot.X,Spot.Y,6,6,Ink);P.Oval(Spot.X,Spot.Y,4,4,Shade);
     }
-    const auto A=LandMarker(Where);
+    const auto A=PlayerSpot;
     const auto View=FRotator(0,PlayerOwner->GetControlRotation().Yaw,0.).Vector();
     const V Fwd(-View.X,-View.Y),Side(-Fwd.Y,Fwd.X);
     P.Tri(A+Side*9,A+Fwd*18,A-Side*9,Ink);

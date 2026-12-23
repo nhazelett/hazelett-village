@@ -1,5 +1,6 @@
 #include "Farm.h"
 #include "Story.h"
+#include "WheatFields.h"
 #include "ValleyGrove.h"
 #include "ValleySoil.h"
 #include "JsonObjectConverter.h"
@@ -23,7 +24,8 @@ bool FFarmRules::Load()
     FString Source;
     if (!FFileHelper::LoadFileToString(Source,*(FPaths::ProjectDir()/TEXT("World/farm.json"))) ||
         !FJsonObjectConverter::JsonObjectStringToUStruct(Source,this,0,0,true) ||
-        Format!=1 || Crops.Num()!=8 || Sizes.IsEmpty() || Sizes.Num()>4 ||
+        Format!=1 || Crops.Num()!=Garden::Wheat || Crops.Last().Id!=TEXT("wheat") || Crops.Last().Seeds ||
+        Sizes.IsEmpty() || Sizes.Num()>4 ||
         Square<30 || Square>90 || Clearance<20 || Clearance>150 || Reach<200 || Reach>400 ||
         Border<2000 || Border>3000 || BedLimit<8 || BedLimit>128 || BagLimit<8 || BagLimit>500 ||
         HealingDays<2 || HealingDays>30 || DaySeconds<60 || DaySeconds>86400 ||
@@ -167,6 +169,7 @@ bool FFamilyFarm::SetValley(bool Open)
     if(!Open)
     {
         if(Picked.Num()!=R.Bushes.Num())return false;
+        for (int32 Id:Reaped) if (Id/100!=1) return false;
         for(const auto& B:Beds)if(!FVillagePlan::Get().OnGround(B.At,R.Border))return false;
         for(const auto& Patch:Patches)if(!FVillagePlan::Get().OnGround(Patch.At,R.Border))return false;
         return true;
@@ -309,21 +312,47 @@ bool FFamilyFarm::Read(const TSharedPtr<FJsonObject>& Row)
     if (!Row->HasField(TEXT("farm"))) return true;
     const auto& R=FFarmRules::Get();
     const TSharedPtr<FJsonObject>* Data=nullptr;
-    if (!R.Valid || !Row->TryGetObjectField(TEXT("farm"),Data) ||
-        !FJsonObjectConverter::JsonObjectToUStruct((*Data).ToSharedRef(),this,0,CPF_Transient,true) ||
-        Format!=1 || !Started() || Winner<0 || Winner>8 || Rotation<0 || Rotation>=R.Crops.Num() ||
+    if (!R.Valid || !Row->TryGetObjectField(TEXT("farm"),Data)) return false;
+    // Upgrade the in-memory copy only. An old farm has no cut wheat
+    // and exactly eight columns of personal records.
+    auto Input=(*Data).ToSharedRef();
+    int32 Version=0;
+    if (!Input->TryGetNumberField(TEXT("format"),Version) || (Version!=1 && Version!=2)) return false;
+    if (Version==1)
+    {
+        if (Input->HasField(TEXT("reaped"))) return false;
+        Input=MakeShared<FJsonObject>(*Input);
+        Input->SetArrayField(TEXT("reaped"),{});
+    }
+    if (!FJsonObjectConverter::JsonObjectToUStruct(Input,this,0,CPF_Transient,true) ||
+        !Started() || Winner<0 || Winner>8 || Rotation<0 || Rotation>=Garden::Mysteries ||
         LastId<0 || LastId==MAX_int32 || Day<0 || Day>MAX_int32 || FreeStart<0 ||
         Beds.Num()>R.BedLimit || (Picked.Num()!=R.Bushes.Num() &&
-            Picked.Num()!=R.Bushes.Num()+FValleyGrove::Get().Berries.Num()) || Trophy<0 || Trophy>R.Crops.Num()) return false;
+            Picked.Num()!=R.Bushes.Num()+FValleyGrove::Get().Berries.Num()) || Trophy<0 || Trophy>Garden::Mysteries) return false;
+    if (Version==1)
+    {
+        for (auto& P:People)
+        {
+            if (P.Best.Num()!=Garden::Mysteries) return false;
+            P.Best.Add(0);
+        }
+        Format=2;
+    }
+    TSet<int32> Cuts;
+    for (int32 Id:Reaped)
+    {
+        if (!Grain::Find(Id) || Cuts.Contains(Id)) return false;
+        Cuts.Add(Id);
+    }
     for (int32 When:Picked) if (When<-1 || When>Day) return false;
     TSet<int32> Ids;
     for (const auto& B:Beds)
     {
-        if (!B.Valid(Day) || Ids.Contains(B.Id) || B.Id>LastId) return false;
+        if (!B.Valid(Day) || (Version==1 && B.Crop>Garden::Mysteries) || Ids.Contains(B.Id) || B.Id>LastId) return false;
         Ids.Add(B.Id);
         if (B.Mystery && (People[B.Owner-1].FirstBed!=B.Id ||
             (B.Grown() && (!Winner || (B.Best==Garden::Prize)!=(B.Owner==Winner) ||
-                B.Crop!=1+(Rotation+B.Owner-1)%R.Crops.Num())))) return false;
+                B.Crop!=1+(Rotation+B.Owner-1)%Garden::Mysteries)))) return false;
     }
     for (int32 I=0;I<8;++I)
     {
@@ -331,7 +360,7 @@ bool FFamilyFarm::Read(const TSharedPtr<FJsonObject>& Row)
         const auto* Bed=Find(P.FirstBed);
         if (P.Name.Len()>64 || P.Best.Num()!=R.Crops.Num() || P.Quality<0 || P.Quality>Garden::Prize ||
             P.FirstBed<0 || P.FirstBed>LastId || (Bed && Bed->Owner!=I+1) ||
-            (!Bed && P.FirstBed && !P.Harvest) || (P.Harvest && P.Harvest!=1+(Rotation+I)%R.Crops.Num()) ||
+            (!Bed && P.FirstBed && !P.Harvest) || (P.Harvest && P.Harvest!=1+(Rotation+I)%Garden::Mysteries) ||
             (P.Harvest && ((P.Quality==Garden::Prize)!=(Winner==I+1) || (Bed && Bed->Mystery))) ||
             P.Gift.Count!=int32(!P.Gift.Item.IsEmpty()) || P.Gift.Item.Len()>96 ||
             !P.Delivery.Valid() || P.Feed.Num()>8) return false;

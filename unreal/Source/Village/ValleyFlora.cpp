@@ -1,4 +1,5 @@
 #include "ValleyScene.h"
+#include "WheatFields.h"
 #include "ValleyFalls.h"
 #include "ValleyGrove.h"
 #include "ValleyLife.h"
@@ -180,6 +181,8 @@ bool FValleyScene::IsFelled(int32 Site) const
     return Timber && Timber->Cleared.Contains(Site);
 }
 
+static bool InWheat(const FVector& At) { return Grain::Cultivated({At.X*.01,At.Y*.01},1.); }
+
 void FValleyScene::Prune(const ACampState& State,const TArray<FVector>& Changed)
 {
     auto* M=Bushes.Get();
@@ -193,7 +196,7 @@ void FValleyScene::Prune(const ACampState& State,const TArray<FVector>& Changed)
         for(const auto& P:Changed)if(FVector::DistSquared2D(P,At)<FMath::Square(420.)){Close=true;break;}
         if(!Close)continue;
         FTransform Pose=All[I];
-        if(Works::Covers(State.Works,At,95.))Pose.SetScale3D(FVector(.001));
+        if(InWheat(At) || Works::Covers(State.Works,At,95.))Pose.SetScale3D(FVector(.001));
         M->UpdateInstanceTransform(I,Pose,false,false,true);
         Moved=true;
     }
@@ -216,7 +219,11 @@ void Woods(ACampState& State)
         auto* Brush=CampScenery::Shader(TEXT("M_ValeHedge"));
         if(auto* Bushes=Garden(State,TEXT("bush_wild"),6800,false,Brush))
         {
-            Bushes->AddInstances(A.Brush,false,false,false);
+            // Prune finds a bush by its number, so a bush in the wheat
+            // shrinks away and keeps its place in the list.
+            auto Shrubs=A.Brush;
+            for(auto& Placement:Shrubs)if(InWheat(Placement.GetLocation()))Placement.SetScale3D(FVector(.001));
+            Bushes->AddInstances(Shrubs,false,false,false);
             State.Valley->Bushes=Bushes;
         }
         Forest.Slots.SetNum(A.FirstLoose);
@@ -283,7 +290,7 @@ static void Sow(FValleyScene::Patch& Patch,FIntPoint Cell,const ACampState& Stat
         // Independent seeds keep nearby tufts still when a floor is placed.
         R.Initialize(57113+Cell.X*122411+Cell.Y*8779+I*27179+J*433);
         const XY P=Root+XY{(I+R.FRandRange(.1,.9))*24./22.,(J+R.FRandRange(.1,.9))*24./22.};
-        if(Vale::InsideGlen(P,-.35) || Vale::Scoured(P) || Vale::OnBridge(P,1.) || Vale::OnPier(P,.51) || (P-Vale::Beacon).Len()<5.25 || Vale::InMill(P,.35))continue;
+        if(Grain::Cultivated(P,.26) || Vale::InsideGlen(P,-.35) || Vale::Scoured(P) || Vale::OnBridge(P,1.) || Vale::OnPier(P,.51) || (P-Vale::Beacon).Len()<5.25 || Vale::InMill(P,.35))continue;
         if (Foundations.ContainsByPredicate([&](const FBox& B)
             {return P.X*100.>=B.Min.X && P.X*100.<=B.Max.X && P.Y*100.>=B.Min.Y && P.Y*100.<=B.Max.Y;})) continue;
         const double Path=Vale::PathEdge(P);

@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "WheatFields.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
@@ -92,7 +93,7 @@ void ACampMode::FarmGrowth()
     {
         if (!Bed.Watered || Bed.Grown()) continue;
         if (Bed.Mystery ? !F.Winner : F.Day-Bed.Planted+1.e-9<R.Crops[Bed.Crop-1].Days) continue;
-        const int32 Kind=Bed.Mystery?1+(F.Rotation+Bed.Owner-1)%R.Crops.Num():Bed.Crop;
+        const int32 Kind=Bed.Mystery?1+(F.Rotation+Bed.Owner-1)%Garden::Mysteries:Bed.Crop;
         Bed.Ripen(Kind,F.Winner==Bed.Owner,Dice);
         FarmEvent(TEXT("crop_grown"),0,Bed.At,&Bed,{},Bed.Plants);
     }
@@ -108,6 +109,7 @@ void ACampMode::FarmMorning()
 {
     auto& F=Story.Farm;
     ++F.Day;
+    F.Reaped.Reset();
     if (!F.HatBack && Story.Done(TEXT("mend_hat")))
     {
         F.HatBack=true;
@@ -124,7 +126,7 @@ void ACampMode::FarmTick(ACampState& State)
     if (!Story.HasHunt() || !R.Valid) return;
     if (!F.Started())
     {
-        F.Rotation=FMath::RandHelper(R.Crops.Num());
+        F.Rotation=FMath::RandHelper(Garden::Mysteries);
         F.Picked.Init(-1,R.Bushes.Num());
         F.People.SetNum(8);
         for (auto& Person:F.People) Person.Best.Init(0,R.Crops.Num());
@@ -164,6 +166,7 @@ void ACampMode::FarmTick(ACampState& State)
             F.Day+=(Now-F.FreeStart)/double(R.DaySeconds);
             F.FreeStart=Now;
             bool Change=FMath::FloorToInt(F.Day)!=FMath::FloorToInt(Before);
+            if (Change) F.Reaped.Reset();
             for (const auto& Bed:F.Beds)
                 if (!Bed.Mystery && Bed.Watered && !Bed.Grown() &&
                     F.Day-Bed.Planted+1.e-9>=R.Crops[Bed.Crop-1].Days) Change=true;
@@ -375,6 +378,30 @@ void ACampMode::FarmInput(ACamper& Player,uint8 Action,int32 Id,int32 Option)
         FarmEvent(Claiming?TEXT("produce_collected"):TEXT("produce_shared"),Seat,At,nullptr,Item.Item,Count);
         Player.ClientNote((Claiming?TEXT("Back in your bag    "):TEXT("Shared at the fire    "))+Item.Item);
         RemoveFrom(From,Option,Count);
+    }
+    else if (Action==Garden::Reap)
+    {
+        const auto* Field=Grain::Find(Id);
+        const auto* State=GetGameState<ACampState>();
+        if (!Field || Option || !State || Garden::RipeWheat(Story,State->Works,Here,Store.Layout.bOpen)!=Id) return;
+        const auto Centre=Field->At(Id-Field->Id(0));
+        const auto& Crop=R.Crops[Garden::Wheat-1];
+        const bool Crate=F.Room(Bag)<Crop.Amount;
+        F.Reaped.Add(Id);
+        (Crate?P.Delivery:Bag).Store(Crop.Name,Crop.Amount,false,NameFor(Player),Garden::Grade(Garden::Normal));
+        Bag.Store(R.Seed(Garden::Wheat),R.SeedsPerFind);
+        FGatherSite Site;
+        Site.Id=FString::Printf(TEXT("wheat_%d"),Id);
+        Site.Point={Centre.X*100.,Centre.Y*100.,Field->Key==1?0.:Vale::Ground(Centre)*100.};
+        auto Data=MakeShared<FJsonObject>();
+        Data->SetStringField(TEXT("crop"),Crop.Id);
+        Data->SetNumberField(TEXT("amount"),Crop.Amount);
+        Data->SetNumberField(TEXT("seeds"),R.SeedsPerFind);
+        Data->SetBoolField(TEXT("delivery"),Crate);
+        Event(TEXT("wheat_harvested"),Seat,TEXT(""),&Site,Data);
+        AwardSkill(Player,TEXT("crop_harvested"));
+        Player.ClientNote(FString::Printf(TEXT("%s   /   %s     +   %s x%d"),*Crop.Name,
+            Crate?TEXT("Delivery crate"):TEXT("Bag"),*R.Seed(Garden::Wheat),R.SeedsPerFind));
     }
     else if (Action==Garden::Pick)
     {

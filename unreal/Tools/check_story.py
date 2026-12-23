@@ -482,7 +482,10 @@ def validate_farm(farm, day, west):
     require(farm['format']==1 and [(s['side'],s['building']) for s in farm['sizes']]==[(2,1),(3,5),(4,15)],
             'garden sizes and Building gates')
     crops = farm['crops']
-    require(len(crops)==len({c['id'] for c in crops})==len({c['name'] for c in crops})==8,'different mysteries')
+    require(len(crops)==len({c['id'] for c in crops})==len({c['name'] for c in crops})==9,'distinct crops')
+    require([c['id'] for c in crops[:8]]==['cabbage','potato','carrot','turnip','radish','beet','leek','squash'],
+            'preserve the eight mystery seeds and their saved indices')
+    require(crops[8]['id']=='wheat' and crops[8]['name']=='Wheat' and not crops[8]['seeds'],'field wheat')
     require({c['id'] for c in crops if c['seeds']}=={'cabbage','carrot','potato'},'starter packets')
     require(all(c['days']==1 and c['amount']>=1 and c['grams']>0 and c['seeds']>=0 for c in crops),'crop days')
     odds = [farm[k] for k in ('fine','prize','fineGain','prizeGain')]
@@ -504,6 +507,7 @@ def check_farm(folder, day):
     validate_farm(farm,day,west)
     for section, i, field, value in [('sizes',1,'building',1),('crops',2,'id','potato'),
                                    ('crops',0,'days',0),('bushes',1,'x',40000),
+                                   ('crops',8,'id','hay'),('crops',8,'seeds',1),
                                    (None,0,'prizeGain',1),(None,0,'reach',90)]:
         bad=deepcopy(farm)
         (bad[section][i] if section else bad)[field]=value
@@ -512,7 +516,7 @@ def check_farm(folder, day):
         except ValueError:
             continue
         raise AssertionError('accepted invalid field data '+field)
-    print('PASS six bad garden edits rejected, including an unreachable bed and invalid level gate')
+    print('PASS eight bad garden edits rejected, including an unreachable bed and invalid level gate')
     xp=json.loads((folder/'skills.json').read_bytes())['actions']
     require(all(xp[a]['skill']=='farming' for a in ('crop_planted','crop_harvested','bed_watered','farm_help',
                                                     'bush_picked')), 'garden skill')

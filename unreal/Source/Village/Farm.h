@@ -1,12 +1,16 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Hunt.h"
+#include <vector>
 #include "Farm.generated.h"
 
 namespace Garden
 {
-    enum : uint8 { None, Place, Sow, Water, Pull, Raise, Dress, Hat, Carry, Move, Pack, Claim, Donate, Pick, ReadBoard };
+    enum : uint8 { None, Place, Sow, Water, Pull, Raise, Dress, Hat, Carry, Move, Pack, Claim, Donate, Pick, ReadBoard, Reap };
     enum : uint8 { Normal, Fine, Prize };
+    // The first eight IDs are the saved day-five rotation. Field seeds
+    // never take a mystery slot or change which camper grew which prize.
+    constexpr int32 Mysteries=8, Wheat=Mysteries+1;
     // The two points on the can's curved handle, in mesh space (cm).
     inline const FVector Strap{0,3,38}, RearGrip{0,-19,20};
     const TCHAR* Grade(int32 Quality);
@@ -146,7 +150,7 @@ USTRUCT()
 struct FFamilyFarm
 {
     GENERATED_BODY()
-    UPROPERTY() int32 Format=1;
+    UPROPERTY() int32 Format=2;
     UPROPERTY() int32 LastId=0;
     UPROPERTY() int32 Winner=0;
     UPROPERTY() int32 Rotation=0;
@@ -158,6 +162,7 @@ struct FFamilyFarm
     UPROPERTY() TArray<FGardener> People;
     UPROPERTY() TArray<FGreenPatch> Patches;
     UPROPERTY() TArray<int32> Picked;
+    UPROPERTY() TArray<int32> Reaped;  // Stable field sections cut this farm day.
     UPROPERTY(Transient) double Arrived=-1;
     UPROPERTY(Transient) double Nibble=-1;
     UPROPERTY(Transient) double Reveal=-1;
@@ -183,6 +188,8 @@ struct FFarmUse
 };
 struct FFamilyStory;
 struct FStoryTask;
+namespace Grain { struct Field; }
+namespace Build { struct Piece; }
 struct FGardenScene
 {
     FCampPerformer Hazel, Buttons;
@@ -190,10 +197,15 @@ struct FGardenScene
     TMap<FString,class UStaticMeshComponent*> Models;
     TArray<class UStaticMeshComponent*> Fixtures, Canvas;
     bool Tented=true;
+    TSharedPtr<struct FWheatView> Wheat;
+    void ShowWheat(class ACampState& State,const class ACamper* Local);
     void Show(class ACampState& State);
 };
 namespace Garden
 {
+    using FWorks=std::vector<Build::Piece>;
+    bool StandingWheat(const FFamilyStory& Story,const FWorks& Works,const Grain::Field& Field,int32 Index);
+    int32 RipeWheat(const FFamilyStory& Story,const FWorks& Works,FVector Here,bool Open);
     TArray<FBagItem> Gifts(const FFamilyStory& S,int32 Seat);
     FVector Delivery(const FFamilyStory& S,int32 Seat);
     FVector Stand();

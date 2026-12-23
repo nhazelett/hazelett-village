@@ -7,6 +7,8 @@
 #include "../Source/Village/TrailRules.h"
 #include "../Source/Village/ValleySoil.h"
 #include "../Source/Village/ValleyForage.h"
+#include "../Source/Village/WheatFields.h"
+#include "../Source/Village/ValleyLife.h"
 #include "../Source/Village/BladeRules.h"
 #include "../Source/Village/LootDice.h"
 #include <cassert>
@@ -62,8 +64,41 @@ static void WalkDeepWood(unsigned Seed)
     }
 }
 
+static void WheatFields()
+{
+    const auto& Land=Vale::Land();
+    assert(!Grain::Find(-1) && !Grain::Find(0));
+    assert(Grain::Fields[0].Contains({-63.,15.3}));
+    assert(Grain::Fields[0].Across==3);
+    for (const auto& F:Grain::Fields)
+    {
+        assert(F.Count()>0 && F.Count()<100 && std::abs(F.Right.Sq()-1.)<.00001);
+        assert(!Grain::Find(F.Id(F.Count())));
+        for (int I=0;I<F.Count();++I)
+        {
+            assert(Grain::Find(F.Id(I))==&F);
+            const auto Centre=F.At(I);
+            assert(F.Contains(Centre));
+            // Every corner is within the existing 239 cm hand reach.
+            for (int X=-2;X<=2;++X) for (int Y=-2;Y<=2;++Y)
+            {
+                const auto P=Centre+F.Right*(X*F.Width*.25)+F.Right.Turn()*(Y*F.Length*.25);
+                assert((P-Centre).Len()<2.39 && std::abs(Vale::Ground(P)-Vale::Ground(Centre))<1.);
+                assert(F.Contains(P,.001));
+                assert(Vale::InsideGlen(P)==(F.Key==1));
+                if (F.Key==1) continue;
+                assert(Vale::PathEdge(P)>1.2 && Land.Sample(P,&Vale::Vertex::Bank)>2.);
+                assert(!ValeLife::Clearing(P) && !Vale::InMill(P,.6) && !Vale::OnBridge(P,1.));
+            }
+        }
+    }
+    ValeForage::Visit([](const ValeForage::Find& Item){ assert(!Grain::Cultivated(Item.P,.22)); });
+}
+
 int main()
 {
+    WheatFields();
+    std::puts("PASS wheat reach, field IDs and clearance from paths, water, wildlife and trail finds");
     for (unsigned Seed=1;Seed<=120;++Seed) WalkDeepWood(Seed*7919u);
     {
         const auto A=DeepWood::Make(91,3),B=DeepWood::Make(91,3),C=DeepWood::Make(92,3);

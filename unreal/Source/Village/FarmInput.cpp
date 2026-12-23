@@ -100,6 +100,9 @@ FFarmUse ACamper::GardenUse(const FFamilyStory& S,bool Lesson) const
         for (int32 I=0;I<F.Picked.Num();++I)
             if (Near(R.Bush(I)) && F.Picked[I]<FMath::FloorToInt(F.Day))
                 return {Garden::Pick,I,0,TEXT("E   Pick wild berries   /   Look for seeds")};
+    if (const auto* State=GetWorld()->GetGameState<ACampState>())
+        if (const int32 Id=Garden::RipeWheat(S,State->Works,Here,State->Field.bOpen))
+            return {Garden::Reap,Id,0,TEXT("E   Harvest    /    ")+R.Crops[Garden::Wheat-1].Name};
     return {};
 }
 

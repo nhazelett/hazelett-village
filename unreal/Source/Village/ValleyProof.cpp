@@ -2,6 +2,7 @@
 #if !UE_BUILD_SHIPPING
 #include "Camp.h"
 #include "ValleyGrove.h"
+#include "WheatFields.h"
 #include "ValleyMovement.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
@@ -39,6 +40,15 @@ void ValeView::Probe(ACampState& State,int32 Slot,int32 Serial,const TArray<FStr
                 I+FFarmRules::Get().Bushes.Num(),P.X,P.Y,P.Z);
         }
         FFileHelper::SaveStringToFile(Rows,*(Dir/TEXT("grove.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        Rows.Reset();
+        for (const auto& F:Grain::Fields)
+            for (int I=0;I<F.Count();++I)
+            {
+                const auto P=Land(F.At(I));
+                Rows+=FString::Printf(TEXT("%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.6f,%.6f\n"),
+                    F.Id(I),P.X,P.Y,P.Z,F.Width*50.,F.Length*50.,F.Right.X,F.Right.Y);
+            }
+        FFileHelper::SaveStringToFile(Rows,*(Dir/TEXT("wheat.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
     }
     const int32 Nearest=Field.Nearest(Here);
     const int32 I=Words.Num()==3?Field.Find(Words[2]):Nearest;
