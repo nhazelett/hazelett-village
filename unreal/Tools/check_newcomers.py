@@ -8,6 +8,7 @@ import argparse
 import math
 from pathlib import Path
 import struct
+import zlib
 
 TRACKS = Path(__file__).resolve().parents[1] / "Content/Firelight/Tracks"
 HEADER = struct.Struct("<4sIII")
@@ -135,6 +136,50 @@ def check_walk(data, shared):
                 raise ValueError(f"sliding support foot {name} after frame {140 + i}")
 
 
+def check_drape(data):
+    """Return the set of fitted (take checksum, first sample, length) intervals."""
+    if len(data) < HEADER.size:
+        raise ValueError("short garment header")
+    magic, tag, width, count = HEADER.unpack_from(data)
+    offset = HEADER.size
+    if (magic != b"HVD1" or not 1 <= width <= 96 or not 1 <= count <= 32
+            or tag != zlib.crc32(data[offset:])):
+        raise ValueError("invalid garment header or checksum")
+    spans = set()
+    for _ in range(count):
+        if offset + 12 > len(data):
+            raise ValueError("short interval")
+        key, first, frames = struct.unpack_from("<III", data, offset)
+        offset += 12
+        end = offset + frames * width * 4
+        if frames < 2 or first + frames > 36000 or end > len(data):
+            raise ValueError("invalid garment interval")
+        if any(k == key and start < first + frames and first < start + n for k, start, n in spans):
+            raise ValueError("overlapping garment intervals")
+        spans.add((key, first, frames))
+        values = memoryview(data)[offset:end]
+        if any(not -1 <= w <= 1 for w, in struct.iter_unpack("<f", values)):
+            raise ValueError("invalid garment weight")
+        if values[:width * 4] != values[-width * 4:]:
+            raise ValueError("open garment seam")
+        offset = end
+    if offset != len(data):
+        raise ValueError("trailing garment data")
+    return spans
+
+
+def fitted_takes(tracks, references):
+    base = zlib.crc32((references / "VillageWalk0.hvp").read_bytes())
+    yield base, 0, 133
+    yield base, 140, 60
+    personal = tracks / "VillageWalkEzgi.hvp"
+    if personal.exists():
+        yield zlib.crc32(personal.read_bytes()), 140, 60
+    for name, rig, action, duration in catalog():
+        if rig == "0" and (action in SHARED or action == "StepDownEzgi"):
+            yield zlib.crc32((tracks / (name + ".hvp")).read_bytes()), 0, int(duration * 60) + 1
+
+
 def read(directory, name, duration=None):
     return decode((directory / (name + ".hvp")).read_bytes(), duration)
 
@@ -164,6 +209,15 @@ def main():
         except (OSError, ValueError) as error:
             raise SystemExit(f"{walk.name}: {error}") from error
         print("PASS VillageWalkEzgi walk interval, loop, stance speed and shared activities")
+    garment = args.tracks / "VillageEzgiDrape.bin"
+    if garment.exists():
+        try:
+            spans = check_drape(garment.read_bytes())
+            if set(fitted_takes(args.tracks, args.references)) - spans:
+                raise ValueError("missing or stale fit for one or more takes")
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"{garment.name}: {error}") from error
+        print(f"PASS {len(spans)} fitted garment intervals, take checksums, weights and seams")
     print(f"PASS {total} takes, HVP1 data, rigs, timing, seams, standing poses, support feet and tower")
 
 

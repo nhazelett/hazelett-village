@@ -1,6 +1,7 @@
 """Exercise the private pack checker using synthetic HVP1 frames only."""
 import struct
 import unittest
+import zlib
 
 import check_newcomers as pack
 
@@ -82,6 +83,26 @@ class ArrivalTest(unittest.TestCase):
                 set_sample(frame, 0, IDLE[:-1] + (5.,))
                 pack.check_walk(data, shared)
             data = original
+
+    def test_garment(self):
+        def interval(first, samples):
+            return struct.pack("<III", 7, first, len(samples)) + b"".join(
+                struct.pack("<2f", *sample) for sample in samples)
+
+        def file(payload, runs=1, width=2):
+            return pack.HEADER.pack(b"HVD1", zlib.crc32(payload), width, runs) + payload
+
+        samples = [(1, 0), (-1, .4), (1, 0)]
+        a = interval(0, samples)
+        b = interval(140, samples)
+        self.assertEqual(pack.check_drape(file(a + b, 2)), {(7, 0, 3), (7, 140, 3)})
+        for bad in (b"x", file(a)[:-1], file(a[:-1]), file(a, 2), file(a)[:16] + b, file(a, width=97),
+                    file(a + b), file(a + a, 2), file(interval(2**32 - 1, samples)),
+                    file(interval(0, samples[:1])), file(interval(0, samples[:2])),
+                    file(interval(0, [(0, 0), (2, 0), (0, 0)])),
+                    file(interval(0, [(0, 0), (0, float("nan")), (0, 0)]))):
+            with self.subTest(size=len(bad)), self.assertRaises(ValueError):
+                pack.check_drape(bad)
 
     def test_tower(self):
         names = tuple(f"joint_{i:02}" for i in range(1, 34))
