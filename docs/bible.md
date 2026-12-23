@@ -81,6 +81,8 @@ Combat must be beautiful and exciting, and look different every time.
 
 ### Weapons and red boxes (Nick, 2026-12-12)
 
+The full loot design (approved by Nick, Dec 22, 2026) is in [loot.md](loot.md). Where it differs from this section, loot.md wins.
+
 - **Swords come in quality tiers** (Nick made levels 1 to 150 in Meshy). They're smith quality tiers, not level locks. Levels 100 to 150 are ultra-powerful long blades: very long, thin and single-edged, with much more reach. Keep them original: no names from other games in prompts or docs.
 - **Hammers** are big two-handed weapons. They're slower but hit harder, they hit several enemies in one swing, and they can stun.
 - **Shields** already exist with the sword (block and parry). New shield models are just more looks, so they're a lower priority than new weapon types.
@@ -88,16 +90,16 @@ Combat must be beautiful and exciting, and look different every time.
 **Smithing: take swords apart, build your own (Nick, 2026-12-12).** A found sword can be kept whole or taken apart at the Blacksmith. Taking it apart destroys the sword but adds its blade, guard, grip and pommel to your parts. Then you can forge your own sword from any mix of parts.
 
 - Each part does something you can feel: the blade sets damage and reach, the guard sets the parry/block window, the grip sets swing speed and stamina, and the pommel adds one small perk.
-- Part strength comes from the sword it came from (its tier). Better materials from deeper runs upgrade parts.
+- Your sword keeps its level when you swap parts (Nick, 2026-12-22). A part changes how it handles and looks.
 - A forged sword carries a "Made by [player]" tag. The smith job levels by forging and taking swords apart.
 - Red box swords can be taken apart too, so you choose: keep the unique sword, or harvest its parts.
 
 **Red boxes.** A glowing red chest that holds a rare, unique item. It's the hunt the family stays up all night for, and you should get to shout "Got a red box!"
 
 - **It's a race.** One box drops in the world, and the first player to grab it keeps it. No shared copies. Racing for it is the fun.
-- **You earn it by punching above your weight.** No red boxes before run level 25, for anyone. Past that, they only drop when the run is harder than the weakest player in the group (solo, that's you), so solo it should be a struggle. A strong friend can carry a newer player into those places and help farm boxes, and that's intended.
+- **You earn it by punching above your weight.** No red boxes before run level 25, for anyone. Past that, they only drop when the run is at least 5 levels above the weakest sword in the group (solo, that's yours; Nick, 2026-12-22), so solo it should be a struggle. A strong friend can carry a newer player into those places and help farm boxes, and that's intended.
 - **Rare, but never dry.** Expect one every 2 to 3 hard runs. A hidden counter guarantees one by the 4th.
-- **Opening it is a moment.** You carry it home unopened, and a villager opens it while everyone watches. The opener is the Blacksmith, the Miner, or a character we haven't made yet (not Clem). Nick decides.
+- **Opening it is a moment.** You carry it home unopened, and a villager opens it while everyone watches. Everyone there gets a small keepsake (Nick, 2026-12-22). The opener is the Blacksmith, the Miner, or a character we haven't made yet (not Clem). Nick decides.
 - **Unique items with real perks**, and each find gets a line in the town chronicle.
 - **Never sold for real money**, even if the game is sold someday.
 
@@ -311,7 +313,7 @@ The world remembers what the family does, and between sessions Nick and Claude a
 - **Mounts (DECIDED, Nick 2026-12-09):** a TON of options, Palworld-style variety: horses, elk, bears, foxes, fire creatures and more. Purely cosmetic: all mounts move the same, no stat benefits. Collect them (run rewards, taming in the wild, festivals, quests, hunter/farmer unlocks). Art plan: a few shared body types (horse-like, bear-like, canine/fox, big cat, creature) each with one set of gait animations, then many looks per body type (Meshy is a good fit), so the roster grows cheaply. Flying mounts: maybe late game; would need map edges, sightlines and streaming planned for it.
 - **Flying (DECIDED, Nick 2026-12-09):** comes once the world feels too big to get around. Plan map edges and streaming for it ahead of time.
 - **NPC dialogue (Claude rec, awaiting Nick).** Layered: (1) text bubbles with name + portrait for everyday lines (supports {name}/deed templates, easy to change per drop); (2) a short voiced greeting/reaction per character when a bubble opens; (3) full ElevenLabs voice acting for key scenes (Mayor's welcome, ceremonies, wagon arrival), written without player names, optionally with each family member's name recorded once for ceremonies. ElevenLabs output is commercial-OK only when made on a PAID plan (free plan = non-commercial, attribution required).
-- **Player equipment (DECIDED, Nick 2026-12-09).** High customization, cute outfits. Slots: head, face, neck, top, outerwear, hands, belt, legs, feet, satchel (the bag; bigger satchels from the clothier; satchel instead of a backpack), back (quiver, instrument, rod, shield), two charms. Every item has 2-3 dyeable color zones (dyes from clothier + farmer flowers). Wardrobe: stats come from equipped gear, but each slot's LOOK can be set to anything you've unlocked, so cute outfits never conflict with strong gear. Layer rules (coat hides top, cloak hides satchel strap). All clothing fitted to the shared player body.
+- **Player equipment (DECIDED, Nick 2026-12-09).** High customization, cute outfits. Slots: head, face, neck, top, outerwear, hands, belt, legs, feet, satchel (the bag; bigger satchels from the clothier; satchel instead of a backpack), back (quiver, instrument, rod, shield), two charms. Every item has 2-3 dyeable color zones (dyes from clothier + farmer flowers). Wardrobe: protection comes from one trail vest worn under everything. You upgrade it and it never shows (Nick, 2026-12-22). Clothes are looks only, except red box outfits, which keep their perk. So cute outfits never conflict with strong gear. Layer rules (coat hides top, cloak hides satchel strap). All clothing fitted to the shared player body.
 - **Clothing quality (DECIDED, Nick 2026-12-16).** Players and NPCs use the same wardrobe standards. Review each piece on its own before approving an outfit. Check the plain silhouette at gameplay distance and inspect the front, side, back and load-bearing details up close. Seams, hems, straps and fastenings must explain how the garment is made and held in place.
 - **Materials and fit.** Test new materials and changed layers in Blender before cutting the garment. Record attachment points, motion, contact and recovery on a sample over the intended underlayer. Check leather, fabric and metal under neutral light, daylight and dusk in Godot. Fit shared pieces to both approved bodies and supported heights. Preserve approved cuts and waist references.
 - **Boots and layers.** Check left and right foot shape, heel, ankle, instep, toe room, sole, closure and ground contact. Test boots with trouser cuffs and skirts. Test tucked and loose tops, belts, suspenders, coats, scarves, beards, hair and headwear together. Respect the equipment slots and dye zones. Swapping or removing a piece must restore any hidden layers and skin.

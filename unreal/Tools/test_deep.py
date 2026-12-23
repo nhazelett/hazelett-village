@@ -21,6 +21,8 @@ class Trip(Trail):
     def __init__(self,seed,render,source=None):
         super().__init__(1,render,story=False)
         self.deep=seed
+        self.owned={}
+        self.known=[]
         x,y=GATE[0]-900,GATE[1]
         self.seed([(x,y,0)])
         if source:
@@ -40,8 +42,12 @@ def sample(row):
     return dict(clock=float(clock),**{k:float(v) for k,v in re.findall(r'(\w+)=(-?[\d.]+)',rest)})
 
 
-def play(g,level,film,limit):
+def play(g,level,film,limit,trips=None):
+    """One trip at this level. trips counts every trip so far, this one too."""
+    trips=trips or level
+    best=max(level,json.loads(g.save.read_bytes()).get('deep_wood',{}).get('best',0))
     extras=['-DeepPilot',f'-DeepSeed={g.deep}']
+    if best>level:extras.append(f'-DeepLevel={level}')
     if film:extras+=['-dumpmovie','-UseFixedTimeStep','-FPS=30']
     g.launch(1,extras)
     process,log=g.children[1]
@@ -60,25 +66,47 @@ def play(g,level,film,limit):
     # A camper's middle never leaves the trail, the clearings or the pockets.
     assert max(r['margin'] for r in inside)<20,max(inside,key=lambda r:r['margin'])
     assert any('home' in s for s in g.lines('DEEP_STEP')),rows[-1]
-    g.children.pop(1)
     events=g.events()
     seen=lambda verb:[e for e in events if e['verb']==verb]
-    assert len(seen('deep_trip_won'))==len(seen('deep_trip_started'))==level
-    assert len(seen('deep_clearing_won'))==FIGHTS*level
-    assert len(seen('deep_forage'))==2*level and len(seen('deep_fire_lit'))==level
+    assert len(seen('deep_trip_won'))==len(seen('deep_trip_started'))==trips
+    assert len(seen('deep_clearing_won'))==FIGHTS*trips
+    assert len(seen('deep_forage'))==2*trips and len(seen('deep_fire_lit'))==trips
     world=json.loads(g.save.read_bytes())
-    assert world['deep_wood']['best']==level and 'trip' not in world['deep_wood'],world['deep_wood']
+    assert world['deep_wood']['best']==best and 'trip' not in world['deep_wood'],world['deep_wood']
     assert world['players']['local-1']['area']=='village'
     if world.get('story'):
-        stock=world['story']['hunt']['stock']
-        print('    stock',json.dumps(stock)[:600])
-        assert seen('deep_loot') and 'Heartwood' in json.dumps(stock)
+        pouch(g,world)
+    g.children.pop(1)
     attacks={}
     for e in seen('foe_attack'):
         key=e['details']['attack'],e['details']['result']
         attacks[key]=attacks.get(key,0)+1
     print('    attacks',' '.join(f'{a}:{r}={n}' for (a,r),n in sorted(attacks.items())))
     print(f"PASS level {level} trip, seed {g.deep}, {inside[-1]['clock']:.0f} s in the wood, {rows[-1]['falls']:.0f} falls",flush=True)
+
+
+def pouch(g,world):
+    """Every creature paid once, and the pouch holds exactly what the log says it got."""
+    rows=[e for e in g.events() if e['verb']=='loot_gained']
+    trips=0
+    paid,total=set(),dict(g.owned)
+    for e in g.events():
+        if e['verb']=='deep_trip_started':trips+=1
+        if e['verb']!='loot_gained':continue
+        key=trips,e['target'],e['actor']
+        assert key not in paid,key
+        paid.add(key)
+        for item,count in e['details']['goods'].items():total[item]=total.get(item,0)+count
+    hunter=world['story']['hunt']['players'][0]
+    found=[e['details']['pattern'] for e in g.events() if e['verb']=='pattern_found']
+    assert sorted(hunter['patterns'])==sorted(g.known+found) and len(set(hunter['patterns']))==len(hunter['patterns']),(hunter['patterns'],found)
+    held={}
+    for item in world['story']['hunt']['players'][0]['pouch']['goods']:
+        held[item['item']]=held.get(item['item'],0)+item['count']
+    shown=[row.split(' ',3) for row in g.lines('LOOT_SHOWN')]
+    assert shown,'nothing on screen'
+    print('    pouch',held,'patterns',hunter['patterns'],'lines shown',len(shown))
+    assert rows and held==total and held['heartwood']>=3,(held,total)
 
 
 def back(g):
@@ -108,6 +136,10 @@ def middle(g):
     after=json.loads(g.save.read_bytes())
     assert after['deep_wood']==before['deep_wood'] and row['deep_wood']==before['deep_wood'],after['deep_wood']
     assert after['players']['local-1']['area']=='whisperwood'
+    if after.get('story'):
+        assert after['story']['hunt']['players'][0]['pouch']==before['story']['hunt']['players'][0]['pouch']
+        assert after['story']['hunt']['players'][0]['luck']==before['story']['hunt']['players'][0]['luck']
+        assert trip['paid'][1],trip
     print('PASS closing and reopening in the middle of a trip',flush=True)
 
 
@@ -116,6 +148,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('seed',type=int,nargs='?',default=20261)
     parser.add_argument('--levels',type=int,default=1)
+    parser.add_argument('--easier',action='store_true',help='then pick level 1 again at the marker')
     parser.add_argument('--save',type=Path,help='start from a copy of this world.json')
     parser.add_argument('--render',action='store_true')
     parser.add_argument('--film',action='store_true')
@@ -128,11 +161,20 @@ if __name__=='__main__':
             shutil.copy(game.save,game.save.with_name('middle.json'))
             world=json.loads(game.save.read_bytes())
             world.pop('deep_wood')
+            if world.get('story'):
+                game.owned={}
+                game.known=world['story']['hunt']['players'][0]['patterns']
+                for item in world['story']['hunt']['players'][0]['pouch']['goods']:
+                    game.owned[item['item']]=game.owned.get(item['item'],0)+item['count']
             game.save.write_text(json.dumps(world))
             (game.save.parent/'events.jsonl').unlink()
             back(game)
         for step in range(1,args.levels+1):
             play(game,step,args.film,args.limit)
             if step<args.levels:back(game)
+        if args.easier and args.levels>1:
+            back(game)
+            play(game,1,args.film,args.limit,args.levels+1)
+            print('PASS an easier trip can be picked and keeps the best')
     finally:
         game.stop()

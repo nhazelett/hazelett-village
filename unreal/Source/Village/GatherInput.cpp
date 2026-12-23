@@ -118,7 +118,8 @@ void ACampHUD::DrawGather(const ACampState& State,const ACamper& Local)
     if (!Teacher.IsEmpty())
     {
         const FString Talk=TEXT("G   Talk to ")+Teacher;
-        const float Top=State.Story.HasHunt()?H-197:H-111;
+        // Wren's own lessons put a line at 162 of their scaled pixels.
+        const float Top=State.Story.HasHunt()?H-162*FMath::Clamp(FMath::Min(W/1080.f,H/655.f),.7f,1.34f)-46:H-111;
         DrawRect(Ink,W*.5f-115,Top,230,32);
         DrawText(Talk,Gold,W*.5f-100,Top+7,GEngine->GetSmallFont(),1.12f);
     }

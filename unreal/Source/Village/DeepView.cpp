@@ -234,7 +234,8 @@ void FDeepView::Begin(ACampState& State)
         else Shape(State,TEXT("Cube"),P+FVector(0,0,145),{1.2,1.2,3.4},TEXT("655d54"),Lean);
     }
     Lamp(State,G+FVector(-60,-262,0),135);
-    Sign(State,G+FVector(40,250,0),180,TEXT("Deep Wood"));
+    // In front of the stone, and low enough to read under the last trail lamp.
+    Sign(State,G+FVector(-125,205,-55),180,TEXT("Deep Wood"));
     Props.Reset();
     Tangle(State,DeepWood::Stops,G+FVector(80,0,0),0,330);
 }
@@ -579,8 +580,7 @@ void ACampHUD::DrawDeep(const ACampState& State,const ACamper& Local)
     if (Use && !Local.Blade.Down() && !Local.Blade.Helping)
     {
         const FString Line=Use==DeepWay::Enter?FString::Printf(TEXT("Into the Deep Wood    Level %d"),
-                Run.Level?Run.Level:FMath::Min(Run.Best+1,DeepWood::TopLevel))+(State.Story.HasHunt()?
-                    FString::Printf(TEXT("    /    Your sword is level %d"),State.Story.Hunt.For(Local.Slot).Edge+1):FString()):
+                Run.Level?Run.Level:Local.DeepLevel()):
             Use==DeepWay::Leave?FString(TEXT("Back to the Whisperwood")):
             Use==DeepWay::Rest?FString(Run.Lit?TEXT("Rest by the fire"):TEXT("Light the fire")):
             Use==DeepWay::Pick?FString(TEXT("Pick the berries")):FString(TEXT("Home to Hazelett Village"));
@@ -592,6 +592,31 @@ void ACampHUD::DrawDeep(const ACampState& State,const ACamper& Local)
         DrawRect(Gold,CX-Half+13*Scale,CY-13*Scale,26*Scale,26*Scale);
         DrawText(TEXT("E"),Ink,CX-Half+21*Scale,CY-TH*.5f,Font,1.3f*Scale);
         DrawText(Line,Gold,CX-Half+52*Scale,CY-TH*.5f,Font,1.3f*Scale);
+        if (Use==DeepWay::Enter)
+        {
+            // How ready you are, and the choice while nobody has gone in yet.
+            TArray<TPair<FString,FLinearColor>,TInlineAllocator<2>> Rows;
+            const FLinearColor Cream(1.f,.93f,.78f);
+            if (State.Story.HasHunt())
+            {
+                const auto& Hunter=State.Story.Hunt.For(Local.Slot);
+                Rows.Emplace(FString::Printf(TEXT("Your sword is level %d and your trail vest is level %d"),Hunter.Edge+1,Hunter.Vest+1),Cream);
+            }
+            if (!Run.Level && Run.Hardest()>1)
+            {
+                const int32 Pick=Local.DeepLevel();
+                Rows.Emplace(Pick==Run.Hardest()?TEXT("1    Easier"):Pick==1?TEXT("2    Harder"):TEXT("1    Easier        2    Harder"),Gold);
+            }
+            float Up=CY-22*Scale;
+            for (int32 I=Rows.Num()-1;I>=0;--I)
+            {
+                float RW,RH;
+                GetTextSize(Rows[I].Key,RW,RH,Font,1.08f*Scale);
+                Up-=RH+12*Scale;
+                DrawRect(Ink,CX-RW*.5f-16*Scale,Up,RW+32*Scale,RH+9*Scale);
+                DrawText(Rows[I].Key,Rows[I].Value,CX-RW*.5f,Up+4.5f*Scale,Font,1.08f*Scale);
+            }
+        }
     }
     if (!Local.InDeep() || !Run.Level) return;
 

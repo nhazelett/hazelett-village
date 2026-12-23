@@ -30,6 +30,12 @@ struct FDeepRun
     UPROPERTY() uint8 Cleared=0;
     UPROPERTY() uint8 Picked=0;
     UPROPERTY() bool Lit=false;
+    // One bit for each creature that has already paid out. Row zero is the
+    // stockpile, then one row for each player. Host only.
+    static constexpr int32 Payees=9;
+    uint32 Paid[Payees]={};
+    // Any level up to one past the hardest trip won is open.
+    int32 Hardest() const;
     bool Won(int32 Stop) const { return Cleared & (1<<Stop); }
     const DeepWood::Map& Map() const { return Layout(Seed); }
     static const DeepWood::Map& Layout(int32 Seed);

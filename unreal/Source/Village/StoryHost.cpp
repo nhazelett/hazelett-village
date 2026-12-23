@@ -288,7 +288,9 @@ void ACamper::StoryInput(int32 Choice,bool Press)
     const auto* State=GetWorld()->GetGameState<ACampState>();
     if (Press && bJournal && KitchenPress(Choice)) return;
     if (!State || !State->Story.Day || (Press && (FitView || bJournal || bFence || Crossing() || InOpening()))) return;
+    if (Press && Choice && Choice<=2 && DeepChoose(Choice==1?-1:1)) return;
     if (Press && LessonInput(false,Choice)) return;
+    if (Press && Choice && AtProjects()) { ServerProject(Choice-1); return; }
     if (Press && KitchenPress(Choice)) return;
     const auto* Mark=State->Story.Focus(Slot);
     if (Press && !Choice && GardenPress(true)) return;
@@ -305,7 +307,7 @@ void ACamper::StoryInput(int32 Choice,bool Press)
     // New arrivals can still use the forge after the family has moved on.
     if (Press && Forge && S.HasForge() && S.Done(*Forge->Key) && Forge->Place.Near(GetActorLocation()) &&
         (!Mark || !FStoryBook::Get().Task(Mark->Key)->Place.Near(GetActorLocation())) &&
-        (S.Forge.Bag(Slot).Tools.Num()<FForgeRules::Get().Recipes.Num() || S.Reforges(Slot)))
+        (S.Forge.Bag(Slot).Tools.Num()<FForgeRules::Get().Recipes.Num() || S.Reforges(Slot) || S.Reforges(Slot,FSmithBag::Vest)))
         ServerStory(Forge->Key,Choice,true);
     else ServerStory(Mark?Mark->Key:TEXT("bed"),Choice,Press);
 }

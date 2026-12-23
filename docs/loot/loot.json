@@ -1,0 +1,845 @@
+{
+ "format": 1,
+ "date": "2026-12-22",
+ "status": "Design data. The game does not read this file yet.",
+ "items": [
+  {
+   "id": "thorns",
+   "name": "Thorns",
+   "kind": "foe_goods",
+   "source": "Thornling",
+   "place": "Whisperwood",
+   "opens": "Day 8",
+   "goes_to": "pouch",
+   "strength": "Sword levels, barbed arrow tips",
+   "home": "Bramble arch and thorn-twig wreath",
+   "village": "The Rose Arch over the village entrance (Hazel grafts roses onto them)",
+   "status": "in_game"
+  },
+  {
+   "id": "bramble_fiber",
+   "name": "Bramble fiber",
+   "kind": "foe_goods",
+   "source": "Thornling",
+   "place": "Whisperwood",
+   "opens": "Day 8",
+   "goes_to": "pouch",
+   "strength": "Lining for the trail vest, net arrows",
+   "home": "Hammock, rope rug, hanging baskets",
+   "village": "Ropes and bunting for the festivals",
+   "status": "in_game"
+  },
+  {
+   "id": "wisp_glow",
+   "name": "Wisp glow",
+   "kind": "foe_goods",
+   "source": "Wisp",
+   "place": "Whisperwood",
+   "opens": "Day 8",
+   "goes_to": "pouch",
+   "strength": "Sword levels, glow arrows, simple runes",
+   "home": "Glow jars and a star-glass window",
+   "village": "The Lantern Walk: lamps all the way to the Whisperwood marker",
+   "status": "in_game"
+  },
+  {
+   "id": "moss_hide",
+   "name": "Moss hide",
+   "kind": "foe_goods",
+   "source": "Mossback",
+   "place": "Whisperwood",
+   "opens": "Day 8",
+   "goes_to": "pouch",
+   "strength": "Trail vest levels",
+   "home": "Moss rug and a mossy armchair",
+   "village": "Saddle pads for Gus and his stable",
+   "status": "in_game"
+  },
+  {
+   "id": "mossback_tusk",
+   "name": "Mossback tusk",
+   "kind": "foe_goods",
+   "source": "Mossback",
+   "place": "Whisperwood",
+   "opens": "Day 8",
+   "goes_to": "pouch",
+   "strength": "Every fifth sword level, tusk grips and pommels",
+   "home": "Tusk wall mount, coat hooks",
+   "village": "Drinking horns for the Long Table",
+   "status": "in_game"
+  },
+  {
+   "id": "heartwood",
+   "name": "Heartwood",
+   "kind": "foe_goods",
+   "source": "The Old Stump",
+   "place": "Whisperwood",
+   "opens": "Day 8",
+   "goes_to": "pouch",
+   "strength": "Sword levels, the best early grips",
+   "home": "Heartwood furniture and carved wall panels",
+   "village": "The Long Table by the fire",
+   "status": "in_game"
+  },
+  {
+   "id": "gloomwing_leather",
+   "name": "Gloomwing leather",
+   "kind": "foe_goods",
+   "source": "Gloomwing",
+   "place": "The Deep",
+   "opens": "Chapter 14",
+   "goes_to": "pouch",
+   "strength": "Trail vest levels, light sword grips",
+   "home": "Bat-wing umbrella stand, folding screen",
+   "village": "Awnings for the market stalls",
+   "status": "designed"
+  },
+  {
+   "id": "spores",
+   "name": "Glow spores",
+   "kind": "foe_goods",
+   "source": "Sporeling",
+   "place": "The Deep",
+   "opens": "Chapter 14",
+   "goes_to": "pouch",
+   "strength": "Dream bait for shy cave animals",
+   "home": "Mushroom lamps, glowing dyes",
+   "village": "Glowcap beds along the paths at night",
+   "status": "designed"
+  },
+  {
+   "id": "crystal_shards",
+   "name": "Crystal shards",
+   "kind": "foe_goods",
+   "source": "Crystal crawler",
+   "place": "The Deep",
+   "opens": "Chapter 14",
+   "goes_to": "pouch",
+   "strength": "Sword inlays, stronger runes",
+   "home": "Crystal chandelier, shelf crystals",
+   "village": "Crystal street lamps around the square",
+   "status": "designed"
+  },
+  {
+   "id": "ember_core",
+   "name": "Ember core",
+   "kind": "foe_goods",
+   "source": "Cinderback",
+   "place": "The Deep",
+   "opens": "Chapter 14",
+   "goes_to": "pouch",
+   "strength": "Sword levels past 25, fire arrows",
+   "home": "A fireplace that never goes out",
+   "village": "The Great Forge: Tobin can work bigger metal",
+   "status": "designed"
+  },
+  {
+   "id": "ash_fang",
+   "name": "Ash fang",
+   "kind": "foe_goods",
+   "source": "Ashwolf",
+   "place": "Amber Highlands",
+   "opens": "Chapter 17",
+   "goes_to": "pouch",
+   "strength": "Sword levels past 25, guards and charms",
+   "home": "Fang wind chime, wolf-hide throw",
+   "village": "Warning horns for the new bridge",
+   "status": "designed"
+  },
+  {
+   "id": "old_silver",
+   "name": "Old silver",
+   "kind": "foe_goods",
+   "source": "Barrow wight",
+   "place": "Amber Highlands",
+   "opens": "Chapter 17",
+   "goes_to": "pouch",
+   "strength": "Silver arrow tips, engraved guards",
+   "home": "Candlesticks and a silver mirror",
+   "village": "A silver tongue for the village bell",
+   "status": "designed"
+  },
+  {
+   "id": "wolf_mane",
+   "name": "The pack leader's mane",
+   "kind": "foe_goods",
+   "source": "Wolf Hollow leader",
+   "place": "Amber Highlands",
+   "opens": "Chapter 17",
+   "goes_to": "pouch",
+   "strength": "A mane collar for the trail vest",
+   "home": "Mane-trimmed bed",
+   "village": "A mantle for whoever leads a group hunt",
+   "status": "proposed"
+  },
+  {
+   "id": "frost_glow",
+   "name": "Frost glow",
+   "kind": "foe_goods",
+   "source": "Rime wisp",
+   "place": "Frostreach",
+   "opens": "Chapter 19",
+   "goes_to": "pouch",
+   "strength": "Frost arrows, cold-proof lining",
+   "home": "Lamp with falling snow inside",
+   "village": "Ice lanterns for the winter festival",
+   "status": "designed"
+  },
+  {
+   "id": "troll_hide",
+   "name": "Troll hide",
+   "kind": "foe_goods",
+   "source": "Frost troll",
+   "place": "Frostreach",
+   "opens": "Chapter 19",
+   "goes_to": "pouch",
+   "strength": "Trail vest levels, the toughest grips and boots",
+   "home": "Giant rug",
+   "village": "A drum for the band you can hear across the valley",
+   "status": "designed"
+  },
+  {
+   "id": "tail_tuft",
+   "name": "Tail tuft",
+   "kind": "animal_special",
+   "source": "Hare",
+   "place": "Home Meadows",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Pom-pom hat, plushie stuffing",
+   "village": "",
+   "status": "in_game"
+  },
+  {
+   "id": "long_tail_feather",
+   "name": "Long tail feather",
+   "kind": "animal_special",
+   "source": "Pheasant",
+   "place": "Home Meadows",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Feathered hat",
+   "village": "Quills for the Chronicle",
+   "status": "in_game"
+  },
+  {
+   "id": "fine_hide",
+   "name": "Fine hide",
+   "kind": "animal_special",
+   "source": "Doe",
+   "place": "Home Meadows",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "Soft sword grip",
+   "home": "Rug with that doe's markings",
+   "village": "",
+   "status": "in_game"
+  },
+  {
+   "id": "antlers",
+   "name": "Antlers",
+   "kind": "animal_special",
+   "source": "Stag",
+   "place": "Home Meadows",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Wall mount, chandelier",
+   "village": "Antler lamps for the hall",
+   "status": "in_game"
+  },
+  {
+   "id": "tusk",
+   "name": "Tusk",
+   "kind": "animal_special",
+   "source": "Boar",
+   "place": "Home Meadows",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "Boar pommel",
+   "home": "Trophy plaque",
+   "village": "",
+   "status": "in_game"
+  },
+  {
+   "id": "fern_ears",
+   "name": "Fern ears",
+   "kind": "animal_special",
+   "source": "Fernhopper",
+   "place": "Whisperwood",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Fern hat, green dye",
+   "village": "",
+   "status": "in_game"
+  },
+  {
+   "id": "moss_antlers",
+   "name": "Moss antlers",
+   "kind": "animal_special",
+   "source": "Mossdeer",
+   "place": "Whisperwood",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Living planter, mossy chandelier",
+   "village": "",
+   "status": "in_game"
+  },
+  {
+   "id": "big_tusk",
+   "name": "Big tusk",
+   "kind": "animal_special",
+   "source": "Whisperwood boar",
+   "place": "Whisperwood",
+   "opens": "Day 4",
+   "goes_to": "satchel",
+   "strength": "Heavy pommel",
+   "home": "Trophy plaque",
+   "village": "",
+   "status": "in_game"
+  },
+  {
+   "id": "green_head_feather",
+   "name": "Green head feather",
+   "kind": "animal_special",
+   "source": "Mallard duck",
+   "place": "Riverbanks",
+   "opens": "After day 11",
+   "goes_to": "satchel",
+   "strength": "Fishing lure",
+   "home": "Hat band",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "crayfish_shell",
+   "name": "Crayfish shell",
+   "kind": "animal_special",
+   "source": "Crayfish",
+   "place": "Riverbanks",
+   "opens": "After day 11",
+   "goes_to": "satchel",
+   "strength": "Bait for rare fish",
+   "home": "Shell bowl",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "curled_horns",
+   "name": "Curled horns",
+   "kind": "animal_special",
+   "source": "Rock ram",
+   "place": "Old Ridge",
+   "opens": "After day 11",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Drinking horn",
+   "village": "The horn that calls a group hunt",
+   "status": "designed"
+  },
+  {
+   "id": "speckled_feather",
+   "name": "Speckled feather",
+   "kind": "animal_special",
+   "source": "Grouse",
+   "place": "Old Ridge",
+   "opens": "After day 11",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Speckled hat, dream catcher",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "fur_scrap",
+   "name": "Warm fur scrap",
+   "kind": "animal_special",
+   "source": "Marmot",
+   "place": "Old Ridge",
+   "opens": "After day 11",
+   "goes_to": "satchel",
+   "strength": "Warm mittens",
+   "home": "Patchwork pillow",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "bear_fur",
+   "name": "Thick bear fur",
+   "kind": "animal_special",
+   "source": "Black bear",
+   "place": "Far Cabin wilds",
+   "opens": "Chapter 16",
+   "goes_to": "satchel",
+   "strength": "Warm coat",
+   "home": "Bear rug",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "elk_antlers",
+   "name": "Huge antlers",
+   "kind": "animal_special",
+   "source": "Great elk",
+   "place": "Amber Highlands",
+   "opens": "Chapter 17",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Great antler mount",
+   "village": "Arch over the hall door",
+   "status": "designed"
+  },
+  {
+   "id": "shagback_horns",
+   "name": "Shagback horns",
+   "kind": "animal_special",
+   "source": "Shagback",
+   "place": "Amber Highlands",
+   "opens": "Chapter 17",
+   "goes_to": "satchel",
+   "strength": "Horn guard",
+   "home": "Horned headboard",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "gold_tail_feather",
+   "name": "Golden tail feather",
+   "kind": "animal_special",
+   "source": "Golden pheasant",
+   "place": "Amber Highlands",
+   "opens": "Chapter 17",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Festival hat, golden quill set",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "white_fur",
+   "name": "White fur",
+   "kind": "animal_special",
+   "source": "Snow hare",
+   "place": "Frostreach",
+   "opens": "Chapter 19",
+   "goes_to": "satchel",
+   "strength": "Warmest mittens",
+   "home": "White fur trim and pillow",
+   "village": "",
+   "status": "designed"
+  },
+  {
+   "id": "great_curled_horns",
+   "name": "Great curled horns",
+   "kind": "animal_special",
+   "source": "Woolly ram",
+   "place": "Frostreach",
+   "opens": "Chapter 19",
+   "goes_to": "satchel",
+   "strength": "",
+   "home": "Mantelpiece horns",
+   "village": "A winter horn for the watchtower",
+   "status": "designed"
+  },
+  {
+   "id": "heavy_fur",
+   "name": "Heavy fur",
+   "kind": "animal_special",
+   "source": "Musk ox",
+   "place": "Frostreach",
+   "opens": "Chapter 19",
+   "goes_to": "satchel",
+   "strength": "Winter coat",
+   "home": "Fur bedspread",
+   "village": "Coats for every villager (Fen's mission)",
+   "status": "designed"
+  },
+  {
+   "id": "plushie_thornling",
+   "name": "Thornling plushie",
+   "kind": "plushie",
+   "source": "Thornling",
+   "place": "",
+   "opens": "After day 11",
+   "goes_to": "decor",
+   "does": "A small plushie for a shelf or a bed. Can be given away.",
+   "status": "designed"
+  },
+  {
+   "id": "plushie_wisp",
+   "name": "Wisp plushie",
+   "kind": "plushie",
+   "source": "Wisp",
+   "place": "",
+   "opens": "After day 11",
+   "goes_to": "decor",
+   "does": "A small plushie for a shelf or a bed. Can be given away.",
+   "status": "designed"
+  },
+  {
+   "id": "plushie_mossback",
+   "name": "Mossback plushie",
+   "kind": "plushie",
+   "source": "Mossback",
+   "place": "",
+   "opens": "After day 11",
+   "goes_to": "decor",
+   "does": "A small plushie for a shelf or a bed. Can be given away.",
+   "status": "designed"
+  },
+  {
+   "id": "plushie_old_stump_giant",
+   "name": "Giant Old Stump plushie",
+   "kind": "plushie",
+   "source": "The Old Stump",
+   "place": "",
+   "opens": "After day 11",
+   "goes_to": "decor",
+   "does": "Sits on the floor. You can lean against it.",
+   "status": "designed"
+  },
+  {
+   "id": "old_stump_acorn",
+   "name": "The Old Stump's acorn",
+   "kind": "living",
+   "source": "The Old Stump",
+   "place": "",
+   "opens": "Day 8",
+   "goes_to": "satchel",
+   "does": "Plant it and a great oak grows over weeks.",
+   "status": "in_game"
+  },
+  {
+   "id": "boar_meat",
+   "name": "Boar meat",
+   "kind": "plain_goods",
+   "source": "Boar, Mossback",
+   "place": "",
+   "opens": "Day 4",
+   "goes_to": "village_stock",
+   "does": "Cooks into dishes. The first taste of each dish gives +1 stamina for good.",
+   "status": "in_game"
+  },
+  {
+   "id": "found_weapon",
+   "name": "Found weapon",
+   "kind": "weapon",
+   "source": "Run bosses",
+   "place": "",
+   "opens": "After day 11",
+   "goes_to": "satchel",
+   "does": "A whole sword or hammer with a shape, a name and a past. Keep it or take it apart.",
+   "status": "proposed"
+  },
+  {
+   "id": "found_pattern",
+   "name": "Found pattern",
+   "kind": "pattern",
+   "source": "Run bosses and side patches",
+   "place": "",
+   "opens": "After day 11",
+   "goes_to": "journal",
+   "does": "A building, furniture, clothing or cooking pattern you cannot learn any other way. Learned once, yours for good, never dropped twice.",
+   "status": "proposed"
+  },
+  {
+   "id": "rune_simple",
+   "name": "Simple rune",
+   "kind": "rune",
+   "source": "Wisp",
+   "place": "",
+   "opens": "Day 11",
+   "goes_to": "satchel",
+   "does": "Changes the shape of one spell: wider, chained or lingering.",
+   "status": "designed"
+  },
+  {
+   "id": "red_box",
+   "name": "Red box",
+   "kind": "red_box",
+   "source": "Hard runs, level 25 and up",
+   "place": "",
+   "opens": "Run level 25",
+   "goes_to": "satchel",
+   "does": "Holds one one-of-a-kind item. Opened at home with everyone watching.",
+   "status": "designed"
+  },
+  {
+   "id": "quartz_charm",
+   "name": "Quartz charm",
+   "kind": "charm",
+   "source": "Geodes, Home Meadows",
+   "place": "",
+   "opens": "Chapter 14",
+   "goes_to": "satchel",
+   "does": "A soft light around you at night",
+   "status": "proposed"
+  },
+  {
+   "id": "garnet_charm",
+   "name": "Garnet charm",
+   "kind": "charm",
+   "source": "Geodes, Old Ridge",
+   "place": "",
+   "opens": "Chapter 14",
+   "goes_to": "satchel",
+   "does": "Well Fed lasts 5 minutes longer",
+   "status": "proposed"
+  },
+  {
+   "id": "moonstone_charm",
+   "name": "Moonstone charm",
+   "kind": "charm",
+   "source": "Geodes, Whisperwood",
+   "place": "",
+   "opens": "Chapter 14",
+   "goes_to": "satchel",
+   "does": "Fine animals glow from twice as far away",
+   "status": "proposed"
+  },
+  {
+   "id": "amber_charm",
+   "name": "Amber charm",
+   "kind": "charm",
+   "source": "Geodes, Amber Highlands",
+   "place": "",
+   "opens": "Chapter 14",
+   "goes_to": "satchel",
+   "does": "You walk a little faster on roads",
+   "status": "proposed"
+  },
+  {
+   "id": "frost_opal_charm",
+   "name": "Frost opal charm",
+   "kind": "charm",
+   "source": "Geodes, Frostreach",
+   "place": "",
+   "opens": "Chapter 14",
+   "goes_to": "satchel",
+   "does": "Cold weather never drains your stamina",
+   "status": "proposed"
+  },
+  {
+   "id": "bitten_moon_charm",
+   "name": "Bitten Moon charm",
+   "kind": "charm",
+   "source": "A villager's friendship gift",
+   "place": "",
+   "opens": "Chapter 14",
+   "goes_to": "satchel",
+   "does": "Fish bite sooner at night",
+   "status": "proposed"
+  }
+ ],
+ "drops": [
+  {
+   "creature": "Thornling",
+   "place": "Whisperwood",
+   "always": [
+    [
+     "thorns",
+     1
+    ]
+   ],
+   "sometimes": [
+    {
+     "item": "bramble_fiber",
+     "chance": 0.5,
+     "sure_by": 4
+    }
+   ],
+   "rare": [
+    {
+     "item": "plushie_thornling",
+     "chance": 0.025,
+     "sure_by": 80
+    }
+   ]
+  },
+  {
+   "creature": "Wisp",
+   "place": "Whisperwood",
+   "always": [
+    [
+     "wisp_glow",
+     1
+    ]
+   ],
+   "sometimes": [
+    {
+     "item": "rune_simple",
+     "chance": 0.03,
+     "sure_by": 60
+    }
+   ],
+   "rare": [
+    {
+     "item": "plushie_wisp",
+     "chance": 0.04,
+     "sure_by": 50
+    }
+   ]
+  },
+  {
+   "creature": "Mossback",
+   "place": "Whisperwood",
+   "always": [
+    [
+     "moss_hide",
+     1
+    ],
+    [
+     "boar_meat",
+     2
+    ]
+   ],
+   "sometimes": [
+    {
+     "item": "mossback_tusk",
+     "chance": 0.3,
+     "sure_by": 5
+    }
+   ],
+   "rare": [
+    {
+     "item": "plushie_mossback",
+     "chance": 0.1,
+     "sure_by": 20
+    }
+   ]
+  },
+  {
+   "creature": "The Old Stump",
+   "place": "Whisperwood",
+   "always": [
+    [
+     "heartwood",
+     3
+    ]
+   ],
+   "sometimes": [
+    {
+     "item": "found_weapon",
+     "chance": 0.2,
+     "sure_by": 8
+    },
+    {
+     "item": "found_pattern",
+     "chance": 0.167,
+     "sure_by": 8
+    }
+   ],
+   "rare": [
+    {
+     "item": "old_stump_acorn",
+     "chance": 0.12,
+     "sure_by": 16
+    },
+    {
+     "item": "plushie_old_stump_giant",
+     "chance": 0.125,
+     "sure_by": 16
+    }
+   ]
+  }
+ ],
+ "red_box": {
+  "first_run_level": 25,
+  "levels_above_weakest": 5,
+  "chance": 0.31,
+  "sure_by": 4,
+  "counter": "per_village",
+  "draw": "deck",
+  "deck": [
+   {
+    "id": "box_grandmothers_ladle",
+    "name": "Grandmother's Ladle",
+    "kind": "Hammer",
+    "perk": "Every third hit rings like a dinner bell and pulls nearby creatures toward you",
+    "status": "proposed"
+   },
+   {
+    "id": "box_the_long_goodbye",
+    "name": "The Long Goodbye",
+    "kind": "Sword",
+    "perk": "Your last hit on a boss lands three more times on its own",
+    "status": "proposed"
+   },
+   {
+    "id": "box_second_sunrise",
+    "name": "Second Sunrise",
+    "kind": "Sword",
+    "perk": "The blade glows with the time of day. A parry at night lights the whole clearing",
+    "status": "proposed"
+   },
+   {
+    "id": "box_nettle_and_kettle",
+    "name": "Nettle and Kettle",
+    "kind": "Sword and shield",
+    "perk": "Blocking fills the kettle. When it whistles, your next hit scalds",
+    "status": "proposed"
+   },
+   {
+    "id": "box_the_quiet_bell",
+    "name": "The Quiet Bell",
+    "kind": "Hammer",
+    "perk": "No sound when it hits. Stunned creatures stay stunned a little longer",
+    "status": "proposed"
+   },
+   {
+    "id": "box_moth_kings_lamp",
+    "name": "Moth King's Lamp",
+    "kind": "Lantern for your home",
+    "perk": "Every moth and firefly in the valley visits it at night",
+    "status": "proposed"
+   },
+   {
+    "id": "box_the_door_to_somewhere",
+    "name": "The Door to Somewhere",
+    "kind": "House door",
+    "perk": "Hang it on any house. It opens onto the campfire",
+    "status": "proposed"
+   },
+   {
+    "id": "box_a_very_small_whale",
+    "name": "A Very Small Whale",
+    "kind": "Pet",
+    "perk": "A sky whale the size of a loaf. Follows you, hums when the band plays",
+    "status": "proposed"
+   },
+   {
+    "id": "box_the_uninvited_chair",
+    "name": "The Uninvited Chair",
+    "kind": "Furniture",
+    "perk": "Moves to a new spot in your house each morning. Nobody ever sees it move",
+    "status": "proposed"
+   },
+   {
+    "id": "box_brambles_first_banjo",
+    "name": "Bramble's First Banjo",
+    "kind": "Instrument",
+    "perk": "Hang it by the fire and the band learns a song only your village has",
+    "status": "proposed"
+   },
+   {
+    "id": "box_the_unfinished_map",
+    "name": "The Unfinished Map",
+    "kind": "Wall map",
+    "perk": "Draws one real secret place in the valley each week",
+    "status": "proposed"
+   },
+   {
+    "id": "box_weathervane_of_the_four_winds",
+    "name": "Weathervane of the Four Winds",
+    "kind": "Roof piece",
+    "perk": "Pick tomorrow's sky",
+    "status": "proposed"
+   }
+  ],
+  "also": "The 20 red box outfits in docs/outfits/catalog.json, redbox_01 to redbox_20"
+ }
+}

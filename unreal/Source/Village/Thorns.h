@@ -85,6 +85,11 @@ struct FThorn
         return Boss?(Spin?BladeRules::StumpSweep:BladeRules::StumpStomp):Spin?BladeRules::Spin:BladeRules::Lunge;
     }
     int32 Damage() const { return FMath::RoundToInt32(Strike().Damage*DeepWood::Harm(Level)); }
+    // What one blow costs a player whose vest has been raised this many times.
+    int32 Blow(int32 Vest) const
+    {
+        return FMath::Max(1,FMath::RoundToInt32(Strike().Damage*DeepWood::Harm(Level)/DeepWood::Guarded(Vest)));
+    }
     int32 MaxLife() const
     {
         const int32 Base=Boss?BladeRules::StumpHealth:Kind==DeepWood::Mossback?BladeRules::MossHealth:

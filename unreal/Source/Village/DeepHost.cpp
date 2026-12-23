@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "TrailRules.h"
+#include "Loot.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -41,6 +42,9 @@ Json FDeepRun::Snapshot() const
     Trip->SetNumberField(TEXT("cleared"),Cleared);
     Trip->SetNumberField(TEXT("picked"),Picked);
     Trip->SetBoolField(TEXT("fire"),Lit);
+    TArray<TSharedPtr<FJsonValue>> Rows;
+    for (uint32 Bits:Paid) Rows.Add(MakeShared<FJsonValueNumber>(double(Bits)));
+    Trip->SetArrayField(TEXT("paid"),Rows);
     Row->SetObjectField(TEXT("trip"),Trip);
     return Row;
 }
@@ -60,6 +64,19 @@ bool FDeepRun::Restore(const Json& Root)
             !Whole(*Trip,TEXT("level"),1,FMath::Min(B+1,double(DeepWood::TopLevel)),L) ||
             !Whole(*Trip,TEXT("cleared"),0,255,C) || !Whole(*Trip,TEXT("picked"),0,3,P) ||
             !(*Trip)->TryGetBoolField(TEXT("fire"),F)) return false;
+        // Trips saved before December 23, 2026 paid the stockpile only.
+        const TArray<TSharedPtr<FJsonValue>>* Rows=nullptr;
+        if ((*Trip)->HasField(TEXT("paid")))
+        {
+            if (!(*Trip)->TryGetArrayField(TEXT("paid"),Rows) || Rows->Num()!=Payees) return false;
+            for (int32 I=0;I<Payees;++I)
+            {
+                double Bits=0;
+                if (!(*Rows)[I]->TryGetNumber(Bits) || !(Bits>=0 && Bits<=MAX_uint32) ||
+                    Bits!=FMath::FloorToDouble(Bits)) return false;
+                Paid[I]=uint32(Bits);
+            }
+        }
         Seed=int32(S);
         Level=int32(L);
         Cleared=uint8(C);
@@ -128,17 +145,38 @@ bool ACampState::DeepOpen() const
     return !Story.Campaign() || Story.Finished || Story.Done(TEXT("fell_stump"));
 }
 
-void ACamper::ServerDeep_Implementation(uint8 Use)
+int32 FDeepRun::Hardest() const { return FMath::Min(Best+1,DeepWood::TopLevel); }
+
+int32 ACamper::DeepLevel() const
+{
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State) return 0;
+    const int32 Top=State->Deep.Hardest();
+    return DeepPick?FMath::Clamp(DeepPick,1,Top):Top;
+}
+
+// Only while nobody is out there. A trip under way keeps its level.
+bool ACamper::DeepChoose(int32 Way)
+{
+    const auto* State=GetWorld()->GetGameState<ACampState>();
+    if (!State || State->Deep.Level || State->Deep.Hardest()<2 || DeepUse()!=DeepWay::Enter) return false;
+    DeepPick=FMath::Clamp(DeepLevel()+Way,1,State->Deep.Hardest());
+    // Back at the top, keep following it as harder trips open.
+    if (DeepPick==State->Deep.Hardest()) DeepPick=0;
+    return true;
+}
+
+void ACamper::ServerDeep_Implementation(uint8 Use,int32 Level)
 {
     auto* Host=GetWorld()->GetAuthGameMode<ACampMode>();
     int32 Which=0;
     if (!Host || !Slot || !GetController() || GetController()->GetPawn()!=this || Crossing() || InOpening() ||
         Blade.Down() || Blade.Attacking() || Blade.Action==BladeRules::Dodge ||
         !GetCharacterMovement()->IsMovingOnGround() || Use==DeepWay::None || DeepUse(&Which)!=Use) return;
-    Host->DeepAct(*this,Use,Which);
+    Host->DeepAct(*this,Use,Which,Level);
 }
 
-void ACampMode::DeepAct(ACamper& Player,uint8 Use,int32 Which)
+void ACampMode::DeepAct(ACamper& Player,uint8 Use,int32 Which,int32 Level)
 {
     auto* State=GetGameState<ACampState>();
     if (!bReady || !State || Slots.FindRef(Player.GetController())!=Player.Slot) return;
@@ -150,11 +188,12 @@ void ACampMode::DeepAct(ACamper& Player,uint8 Use,int32 Which)
         if (!Run.Level)
         {
             Run.Seed=FMath::RandRange(1,MAX_int32-1);
-            Run.Level=FMath::Min(Run.Best+1,DeepWood::TopLevel);
+            Run.Level=FMath::Clamp(Level?Level:Run.Hardest(),1,Run.Hardest());
 #if !UE_BUILD_SHIPPING
             FParse::Value(FCommandLine::Get(),TEXT("DeepSeed="),Run.Seed);
 #endif
             Run.Cleared=Run.Picked=0;
+            FMemory::Memzero(Run.Paid);
             Run.Lit=bDeepBusy=false;
             State->Thorns.Populate(*State,State->StageTime());
             BattleEvent(TEXT("deep_trip_started"),&Player,TEXT("deep_wood"),P,Run.Level);
@@ -204,36 +243,95 @@ void ACampMode::DeepAct(ACamper& Player,uint8 Use,int32 Which)
     Save(TEXT("deep"));
 }
 
-void ACampMode::DeepGain(ACamper& Player,const FString& From,const TArray<TPair<FString,int32>>& Goods)
+// Everyone out here gets a full set in their own pouch, even from the ground.
+// Plain goods go to the village once. A creature never pays anyone twice.
+void ACampMode::DeepGain(ACamper& Player,ACampState& State,int32 Index)
 {
-    // Before the bow lesson the village has no shared store to fill.
+    // Before the bow lesson there is nowhere to keep any of it.
     if (!Story.HasHunt()) return;
-    FString Line;
-    auto List=MakeShared<FJsonObject>();
-    // Every player out here has a sword to feed, so the smith's goods come
-    // home once for each of them.
-    int32 Party=0;
-    for (TActorIterator<ACamper> It(GetWorld());It;++It) if (It->Slot && It->InDeep()) ++Party;
-    const TSet<FString> Smith={TEXT("Heartwood"),TEXT("Thorns"),TEXT("Wisp glow"),TEXT("Mossback tusk")};
-    for (const auto& Found:Goods)
-    {
-        TPair<FString,int32> Item=Found;
-        if (Item.Value<=0) continue;
-        if (Smith.Contains(Item.Key)) Item.Value*=FMath::Max(1,Party);
-        Story.Hunt.Stock.Store(Item.Key,Item.Value);
-        List->SetNumberField(Item.Key,Item.Value);
-        Line+=(Line.IsEmpty()?TEXT(""):TEXT("    "))+Item.Key+FString::Printf(TEXT(" x%d"),Item.Value);
-    }
-    if (Line.IsEmpty()) return;
+    const auto& T=State.Pack[Index];
+    const auto& Rules=FLootRules::Get();
+    const auto* Table=Rules.Table(T.Boss?TEXT("old_stump"):T.Kind==DeepWood::Mossback?TEXT("mossback"):
+        T.Kind==DeepWood::Wisp?TEXT("wisp"):TEXT("thornling"));
+    const int32 Creature=Index-BladeRules::GladeSize;
+    if (!Table || Creature<0 || Creature>=32) return;
+    auto& Run=State.Deep;
+    const uint32 Bit=1u<<Creature;
     FGatherSite Site;
-    Site.Id=From;
-    Site.Point=Player.GetActorLocation()-FVector(TrailRules::Offset,0,0);
-    auto Data=MakeShared<FJsonObject>();
-    Data->SetStringField(TEXT("area"),TEXT("whisperwood"));
-    Data->SetObjectField(TEXT("goods"),List);
-    Event(TEXT("deep_loot"),Player.Slot,TEXT(""),&Site,Data);
+    Site.Id=T.Id(Index);
+    TArray<FString> Shared;
+    TArray<int32> Added,Now;
+    if (!(Run.Paid[0]&Bit))
+    {
+        Run.Paid[0]|=Bit;
+        TArray<TPair<FString,int32>> Goods;
+        for (const auto& G:Table->Always)
+            if (Rules.Find(G.Item)->Shared()) Goods.Emplace(G.Item,G.Count+(G.Every?T.Level/G.Every:0));
+        auto Row=MakeShared<FJsonObject>();
+        for (const auto& Item:Goods)
+        {
+            const FString Name=Rules.Name(Item.Key);
+            Story.Hunt.Stock.Store(Name,Item.Value);
+            Row->SetNumberField(Name,Item.Value);
+            Shared.Add(Name);
+            Added.Add(Item.Value);
+            Now.Add(Story.Hunt.Stock.Count(Name));
+        }
+        if (Goods.Num())
+        {
+            Site.Point=Player.GetActorLocation()-FVector(TrailRules::Offset,0,0);
+            auto Data=MakeShared<FJsonObject>();
+            Data->SetStringField(TEXT("area"),TEXT("whisperwood"));
+            Data->SetObjectField(TEXT("goods"),Row);
+            Event(TEXT("deep_loot"),Player.Slot,TEXT(""),&Site,Data);
+        }
+    }
     for (TActorIterator<ACamper> It(GetWorld());It;++It)
-        if (It->Slot && It->InDeep()) It->ClientNote(Line+TEXT("    to the village"));
+    {
+        const int32 Seat=It->Slot;
+        if (!Seat || !It->InDeep() || !Story.Hunt.Players.IsValidIndex(Seat-1)) continue;
+        if (!(Run.Paid[Seat]&Bit))
+        {
+            Run.Paid[Seat]|=Bit;
+            auto& Hunter=Story.Hunt.Players[Seat-1];
+            auto Goods=Rules.Drops(*Table,T.Level,Run.Seed,Creature,Seat,Hunter);
+            const FString Found=Rules.Pattern(*Table,Run.Seed,Creature,Seat,Hunter,Goods);
+            auto Row=MakeShared<FJsonObject>();
+            TArray<FString> Names;
+            TArray<int32> Counts,Totals;
+            for (const auto& Item:Goods)
+            {
+                Hunter.Pouch.Store(Item.Key,Item.Value);
+                Row->SetNumberField(Item.Key,Item.Value);
+                Names.Add(Rules.Name(Item.Key));
+                Counts.Add(Item.Value);
+                Totals.Add(Hunter.Pouch.Count(Item.Key));
+            }
+            It->ClientPickup(Names,Counts,Totals,0);
+            Site.Point=It->GetActorLocation()-FVector(TrailRules::Offset,0,0);
+            auto Data=MakeShared<FJsonObject>();
+            Data->SetNumberField(TEXT("v"),1);
+            Data->SetStringField(TEXT("area"),TEXT("whisperwood"));
+            Data->SetStringField(TEXT("creature"),Table->Creature);
+            Data->SetNumberField(TEXT("level"),T.Level);
+            Data->SetObjectField(TEXT("goods"),Row);
+            Event(TEXT("loot_gained"),Seat,TEXT(""),&Site,Data);
+            if (!Found.IsEmpty())
+            {
+                const auto& Kit=FBuildKit::Get();
+                const FString Name=Kit.Patterns[Kit.FindPattern(Found)].Name;
+                auto Page=MakeShared<FJsonObject>();
+                Page->SetNumberField(TEXT("v"),1);
+                Page->SetStringField(TEXT("area"),TEXT("whisperwood"));
+                Page->SetStringField(TEXT("pattern"),Found);
+                Page->SetStringField(TEXT("creature"),Table->Creature);
+                Event(TEXT("pattern_found"),Seat,TEXT(""),&Site,Page);
+                It->ClientPickup({Name},{1},{Hunter.Patterns.Num()},2);
+                It->ClientNote(FString::Printf(TEXT("You found a building pattern: %s. It's in your building menu for good."),*Name));
+            }
+        }
+        if (Shared.Num()) It->ClientPickup(Shared,Added,Now,1);
+    }
     StorySync(TEXT("deep"));
 }
 
@@ -242,12 +340,7 @@ void ACampMode::DeepFell(ACamper& Player,int32 Index)
     auto* State=GetGameState<ACampState>();
     if (!State || !State->Pack.IsValidIndex(Index)) return;
     const auto& T=State->Pack[Index];
-    TArray<TPair<FString,int32>> Goods;
     if (T.Boss)
-    {
-        Goods.Emplace(TEXT("Heartwood"),2+T.Level/4);
-        // The first acorn is certain. After that it is a lucky find.
-        if (!State->Deep.Best || FMath::FRand()<.12) Goods.Emplace(TEXT("The Old Stump's acorn"),1);
         for (int32 I=BladeRules::GladeSize;I<State->Pack.Num();++I)
         {
             auto& Friend=State->Pack[I];
@@ -258,20 +351,7 @@ void ACampMode::DeepFell(ACamper& Player,int32 Index)
             Friend.Hidden=false;
             Friend.PhaseAt(BladeRules::Gone,State->StageTime());
         }
-    }
-    else if (T.Kind==DeepWood::Mossback)
-    {
-        Goods.Emplace(TEXT("Boar meat"),2);
-        Goods.Emplace(TEXT("Moss hide"),1);
-        if (FMath::FRand()<.3+.02*T.Level) Goods.Emplace(TEXT("Mossback tusk"),1);
-    }
-    else if (T.Kind==DeepWood::Wisp) Goods.Emplace(TEXT("Wisp glow"),1);
-    else
-    {
-        Goods.Emplace(TEXT("Thorns"),1+int32(FMath::FRand()<.04*T.Level));
-        if (FMath::FRand()<.5) Goods.Emplace(TEXT("Bramble fiber"),1);
-    }
-    DeepGain(Player,T.Id(Index),Goods);
+    DeepGain(Player,*State,Index);
 }
 
 void ACampMode::DeepClose(ACampState& State,const TCHAR* Reason)
@@ -280,6 +360,7 @@ void ACampMode::DeepClose(ACampState& State,const TCHAR* Reason)
     const int32 Level=Run.Level;
     Run.Seed=Run.Level=0;
     Run.Cleared=Run.Picked=0;
+    FMemory::Memzero(Run.Paid);
     Run.Lit=bDeepBusy=false;
     State.Thorns.Populate(State,State.StageTime());
     BattleEvent(TEXT("deep_trip_ended"),nullptr,TEXT("deep_wood"),
@@ -318,7 +399,7 @@ void ACampMode::DeepTick(ACampState& State)
             const bool Harder=Run.Level>Run.Best;
             Run.Best=FMath::Max(Run.Best,Run.Level);
             Line=Harder && Run.Best<DeepWood::TopLevel?
-                FString::Printf(TEXT("The Old Stump is down. The deep wood will be level %d next time."),Run.Best+1):
+                FString::Printf(TEXT("The Old Stump is down. Level %d of the Deep Wood is open now."),Run.Best+1):
                 FString(TEXT("The Old Stump is down. The way home is open."));
             BattleEvent(TEXT("deep_trip_won"),nullptr,TEXT("deep_wood"),At,Run.Level);
         }
@@ -326,8 +407,11 @@ void ACampMode::DeepTick(ACampState& State)
             if (It->Slot && It->InDeep())
             {
                 It->ClientNote(Line);
-                if (I==DeepWood::Stops-1 && Story.CanReforge(It->Slot))
-                    It->ClientNote(TEXT("You have what Tobin needs to reforge your sword. Take it to his anvil."));
+                if (I!=DeepWood::Stops-1) continue;
+                const bool Sword=Story.CanReforge(It->Slot),Vest=Story.CanReforge(It->Slot,FSmithBag::Vest);
+                if (Sword || Vest)
+                    It->ClientNote(FString::Printf(TEXT("You have what Tobin needs for your %s. Take it to his anvil."),
+                        Sword && Vest?TEXT("sword and your trail vest"):Sword?TEXT("sword"):TEXT("trail vest")));
             }
         State.ForceNetUpdate();
         Save(TEXT("deep"));

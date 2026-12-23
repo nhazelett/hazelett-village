@@ -28,7 +28,7 @@ void ACamper::Interact()
     if (const uint8 Use=DeepUse())
     {
         Locked.Reset();
-        ServerDeep(Use);
+        ServerDeep(Use,DeepLevel());
     }
     else if (AtMarker() && !Blade.Down())
     {

@@ -529,6 +529,7 @@ TSharedPtr<FJsonObject> FFamilyStory::Snapshot() const
     Hunt.Write(Row);
     Farm.Write(Row);
     Kitchen.Write(Row);
+    Projects.Write(Row);
     Row->SetArrayField(TEXT("progress"),History);
     return Row;
 }
@@ -617,7 +618,7 @@ bool FFamilyStory::Restore(const Json& Root)
     if (Find(TEXT("take_sword")) && !HasHunt()) return false;
     if (!Farm.Read(*Row) || ((Find(TEXT("set_bed")) || Find(TEXT("sow_pouch"))) && !HasFarm()) ||
         (Farm.Started() && !HasFarm())) return false;
-    if (!Kitchen.Read(*Row,*this)) return false;
+    if (!Kitchen.Read(*Row,*this) || !Projects.Read(*Row)) return false;
     if (HasFarm())
     {
         if (Done(TEXT("mend_hat"))!=(Farm.Winner>0) || (Done(TEXT("show_harvest")) && !Farm.Trophy)) return false;

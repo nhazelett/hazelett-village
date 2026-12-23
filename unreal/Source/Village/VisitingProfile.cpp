@@ -1,6 +1,8 @@
 #include "CampProfiles.h"
+#include "Building.h"
 #include "CampRules.h"
 #include "TrailRules.h"
+#include "Loot.h"
 #include "GameFramework/Controller.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
@@ -51,6 +53,30 @@ bool KnownBag(const FPantry& Bag)
         for (const auto& Kind:FHuntRules::Get().Kinds)
             if (Kind.Shots && Kind.Special==Item.Item && Item.Mark && Item.Origin==Kind.Place) Known=true;
         if (!Known) return false;
+    }
+    return true;
+}
+
+// Only patterns that a creature can teach.
+bool KnownPatterns(const FArcher& Hunter)
+{
+    const auto& Kit=FBuildKit::Get();
+    for (const auto& Id:Hunter.Patterns)
+    {
+        const int32 I=Kit.FindPattern(Id);
+        if (I==INDEX_NONE || Kit.Patterns[I].Found.IsEmpty()) return false;
+    }
+    return true;
+}
+
+// Only things from the master list travel, and never plain village goods.
+bool KnownPouch(const FArcher& Hunter)
+{
+    for (const auto& Stack:Hunter.Pouch.Goods)
+    {
+        const auto* Item=FLootRules::Get().Find(Stack.Item);
+        if (!Item || Item->Shared() || Stack.Fine || Stack.Mark || !Stack.Maker.IsEmpty() ||
+            !Stack.Origin.IsEmpty()) return false;
     }
     return true;
 }
@@ -106,6 +132,10 @@ bool Carry(const Object& From,const FFamilyStory& Source,int32 A,Object To,FFami
     Archer.Post=Hunter.Post;
     Archer.Mark=Hunter.Mark;
     Archer.Bag=Hunter.Bag;
+    Archer.Pouch=Hunter.Pouch;
+    Archer.Luck=Hunter.Luck;
+    Archer.Vest=Hunter.Vest;
+    Archer.Patterns=Hunter.Patterns;
     auto& Cook=Dest.Kitchen.People[B-1];
     const auto& Learned=Source.Kitchen.For(A);
     Cook.Name=Name;
@@ -191,7 +221,7 @@ bool CheckProfile(const Object& Row,const FFamilyStory& Story,int32 Seat)
     }
     const auto& Hunter=Story.Hunt.For(Seat);
     const auto& Bow=FHuntRules::Get().Trial;
-    if (!SameName(Hunter.Owner,Name) || !Hunter.Bow || !KnownBag(Hunter.Bag) ||
+    if (!SameName(Hunter.Owner,Name) || !Hunter.Bow || !KnownBag(Hunter.Bag) || !KnownPouch(Hunter) || !KnownPatterns(Hunter) ||
         Hunter.Mark.Score>Bow.Rounds*Bow.Hit+Bow.Seconds*Bow.TimeBonus) return false;
     const auto& Cook=Story.Kitchen.For(Seat);
     if (!Cook.Tastes.Contains(Cooking::First()) || !SameName(Cook.Name,Name)) return false;
