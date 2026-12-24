@@ -134,6 +134,26 @@ void TrackBody(ACamper& Hero,UStaticMeshComponent& Edge,UStaticMeshComponent& Gu
         Skin->GetMorphTarget(TEXT("BladeGrip")),*Handles);
     const auto& Metal=Edge.GetComponentTransform();
     const auto Cut=Metal.TransformPosition({0,0,59.46});
+    // Measure the evaluated sockets against the actual game or study
+    // camera. Local bone coordinates alone cannot detect a clipped dive.
+    if (auto* PC=Cast<APlayerController>(Hero.GetController()))
+    {
+        int Width=0,Height=0;
+        PC->GetViewportSize(Width,Height);
+        if (Width>0 && Height>0)
+        {
+            FString Bounds;
+            const auto Mark=[&](FVector World)
+            {
+                FVector2D Pixel;
+                const bool Seen=PC->ProjectWorldLocationToScreen(World,Pixel,true);
+                Bounds+=FString::Printf(TEXT(" %.4f %.4f"),Seen?Pixel.X/Width:-1.,Seen?Pixel.Y/Height:-1.);
+            };
+            for (int J:{2,12,16,5}) Mark(Skin->GetSocketLocation(Keys[J]));
+            Mark(Metal.TransformPosition({0,0,81.45}));
+            UE_LOG(LogTemp,Display,TEXT("SWORD_BOUNDS %d%s"),Frame,*Bounds);
+        }
+    }
     const auto Sharp=Metal.GetUnitAxis(EAxis::X);
     const auto Flat=Metal.GetUnitAxis(EAxis::Y);
     UE_LOG(LogTemp,Display,TEXT("SWORD_EDGE %d %.3f %.3f %.3f %.5f %.5f %.5f %.5f %.5f %.5f"),
@@ -159,7 +179,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         // encounter. The unskipped entrance takes another 270 frames.
         switch (Shot)
         {
-        case 3: case 4: S.Stop=267; break;
+        case 3: case 4: case 32: S.Stop=267; break;
         case 5: case 6: S.Stop=337; break;
         case 7: case 8: S.Stop=315; break;
         case 9: case 10: S.Stop=696; break;
@@ -173,6 +193,8 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         case 23: S.Stop=870; break;
         case 24: case 25: S.Stop=376; break;
         case 26: case 27: S.Stop=408; break;
+        case 28: case 29: S.Stop=165; break;
+        case 30: case 31: S.Stop=396; break;
         default: break;
         }
         int32 Finish=0;
@@ -352,6 +374,32 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==179) AttackRelease();
         if (K==184) EndRun();
     }
+    if (K>=0 && (Shot==30 || Shot==31))
+    {
+        // Stay square to the camera heading. Sidestep behind a raised
+        // shield, cut back the other way and fight while retreating.
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        const float Side=Shot==30?1.f:-1.f;
+        if (K==10 || K==199) RaiseShield();
+        if (K==80 || K==245) LowerShield();
+        if (K>=23 && K<166) Right(K<81?Side:-Side);
+        if (K>=212 && K<323) Forward(-1.f);
+        if (K==80 || K==100 || K==121 || K==141 ||
+            K==245 || K==265 || K==286 || K==306) Click();
+    }
+    if (K>=0 && (Shot==28 || Shot==29))
+    {
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if (K==12) BeginWalk();
+        const auto& Foe=State.Pack[0];
+        if (S.Last<0 && Foe.Target==Slot && (Foe.Phase==BladeRules::Tell || Foe.Phase==BladeRules::Attack) &&
+            Foe.At+Foe.Strike().Contact()-Now<(Shot==28?.497:.182))
+        {
+            BeginRun();
+            EndRun();
+            S.Last=K;
+        }
+    }
     if (K>=0 && Shot>=13 && Shot<=16)
     {
         // The same approach and lunge twice. Once already braced and once
@@ -407,7 +455,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==66) EndRun();
         if (K==187 || K==229) Click(); // Continue the rising cut even if the slam cleared the pack.
     }
-    if (K>=0 && ((Shot>2 && Shot<=6) || Shot==26 || Shot==27))
+    if (K>=0 && ((Shot>2 && Shot<=6) || Shot==26 || Shot==27 || Shot==32))
     {
         // The first pair runs its normal encounter. Follow the target we can see.
         const auto& A=State.Pack[0];
@@ -415,11 +463,14 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==12) BeginWalk();
         if (K>=13 && K<55 && A.Life && FVector::Dist2D(A.Point,GetActorLocation())>144.)
             AddMovementInput((A.Point-GetActorLocation()).GetSafeNormal2D());
-        if (Shot<=4)
+        if (Shot<=4 || Shot==32)
         {
             if (K==35 || K==48 || K==68 || K==88) Click();
-            if (K==127) AttackPress();
-            if (K==152) AttackRelease();
+            // Both endings remain available. Hold before recovery
+            // for the twist, or pause past the link for Skybreak.
+            const int32 HoldAt=Shot==32?127:143;
+            if (K==HoldAt) AttackPress();
+            if (K==HoldAt+25) AttackRelease();
             if (K==225 && (A.Life || B.Life)) Click();
         }
         else
@@ -458,13 +509,17 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
             return FMath::SmoothStep(A,B,Age)*(1.-FMath::SmoothStep(C,D,Age));
         };
         const double Rise=Blade.Action==BladeRules::Light3?24.*Lift(-.08,.037,.12,.31):
-            246.*SwordFeedback::AirView(Blade.Action,Age,Blade.LinkedFrom);
+            FMath::Max(246.*SwordFeedback::AirView(Blade.Action,Age,Blade.LinkedFrom),
+                .71*BladeRules::Elevation(Blade.Action,Age,Blade.LinkedFrom));
         const FVector Subject=GetActorLocation()+FVector(29,0,16+1.01*Rise);
         S.Follow=FMath::Lerp(S.Follow,Subject,.36);
         const double Travel=FMath::Min(1.,GetVelocity().Size2D()/1020.);
         const double Heading=Shot<=2?-23.:0.;
         const FRotator Aim(-11.-4.*Travel,Heading+(Side?-144.+16.*Progress:-36.-17.*Progress),0);
-        Cam->SetActorLocationAndRotation(S.Follow-Aim.Vector()*(429+Travel*51+Rise*1.98),Aim);
+        // Keep the length of the boom while the study camera is
+        // still settling. The near boot lands before the eye catches up.
+        const double Boom=FMath::Max(Rise,S.Follow.Z-GetActorLocation().Z-16.);
+        Cam->SetActorLocationAndRotation(S.Follow-Aim.Vector()*(429+Travel*51+Boom*1.98),Aim);
         Cam->GetCameraComponent()->FieldOfView=74.f;
         if (S.Detail)
         {
@@ -478,7 +533,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         else if (Shot>=17)
         {
             const FRotator Lens(-8.,Side?-123.:-63.,0.);
-            Cam->SetActorLocationAndRotation(S.Follow-Lens.Vector()*(478.+Travel*92.+Rise*2.09),Lens);
+            Cam->SetActorLocationAndRotation(S.Follow-Lens.Vector()*(478.+Travel*92.+Boom*2.09),Lens);
             Cam->GetCameraComponent()->FieldOfView=63.f;
         }
         else if (Shot>=13)
@@ -523,6 +578,8 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         const auto* Arm=FindComponentByClass<USpringArmComponent>();
         const auto* Lens=FindComponentByClass<UCameraComponent>();
         const auto Rest=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame);
+        if (CatchKind==BladeRules::Skip && FMath::Abs(Now-CatchAt)<.00001)
+            UE_LOG(LogTemp,Display,TEXT("SWORD_ROLL %d %d"),K,int(Blade.Response==BladeRules::ReturnCut));
         if (Arm && Lens)
             UE_LOG(LogTemp,Display,TEXT("SWORD_VIEW %d %d %.4f %d %.4f %.3f %.3f %.3f %.3f"),
                 K,CatchKind,Now-CatchAt,ContactMove,Now-ContactAt,

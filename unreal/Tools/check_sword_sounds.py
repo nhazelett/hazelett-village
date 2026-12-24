@@ -38,8 +38,8 @@ def check(directory, pair, parry, air=None):
     # on which the action issued the cue, including both shield contacts.
     cases = [
         (pair, [('SilkCut', 1.048, 37), ('CrossWind', 1.096, 60),
-                ('FalconDive', 1.048, 105), ('BoughCrack', 1., 114), ('SilkCut', .79, 148),
-                 ('FalconDive', 1., 177), ('BoughCrack', .83, 187)]),
+                ('FalconDive', 1.048, 105), ('BoughCrack', 1., 114), ('SilkCut', .79, 164),
+                 ('FalconDive', 1., 193), ('BoughCrack', .83, 203)]),
         (parry, [('ShieldStars', 1., 89), ('BoughCrack', 1., 104), ('BoughCrack', 1., 113),
                  ('SilverSlip', 1., 139), ('ShieldStars', 1., 243), ('BoughCrack', 1., 258)]),
     ]

@@ -270,6 +270,7 @@ struct FCampPose final : FAnimInstanceProxy
             if (Battle.Motion)
             {
                 Battle.Motion->LocalNow=Owner->GetWorld()->GetTimeSeconds();
+                Battle.Motion->TravelAxis=World.InverseTransformVectorNoScale(Owner->GetVelocity()).GetSafeNormal2D();
                 const bool Waiting=Battle.Equipped && Owner->bInWood && !Owner->HasAuthority() &&
                     Owner->IsLocallyControlled() && Battle.Move==BladeRules::Ready &&
                     !Battle.Aid && !Battle.Down && Battle.Recoil==0.f &&
@@ -309,7 +310,11 @@ struct FCampPose final : FAnimInstanceProxy
         }
         Labor(Output.Pose);
         const bool Moving=Clip(State,PortraitRig).Speed>0;
-        const bool Grounded=!Airborne && StrokeWeight==0 && !River.Swimming;
+        // The forward gait's contact solver would anchor a step in
+        // the wrong direction before the combat rig can steer it.
+        const bool Redirect=Battle.Equipped && Battle.Motion && Battle.Speed>25.f &&
+            Battle.Motion->TravelAxis.Y<.91;
+        const bool Grounded=!Airborne && StrokeWeight==0 && !River.Swimming && !Redirect;
         CampFitting::KeepContact(Output.Pose,PortraitRig,Feet,World,Elapsed,
             Grounded && Transition>0,Grounded && Moving);
         CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f || StrokeWeight>0.f);

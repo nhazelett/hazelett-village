@@ -97,8 +97,14 @@ void Repel(ACampState& State,ACampMode& Host,FThorn& Enemy,int Index,ACamper* Pl
         State.Clash(P,Catch,Player->Slot,0);
         break;
     case Evaded:
-        State.Clash(P,Skip,Player->Slot,0);
-        if (!InRoll(Beat,Clock.NextRoll,PerfectRoll)) break;
+        // Carry the actual answer window with the cosmetic cue.
+        // An early roll is still safe. Supply the attacker only for a close call.
+        if (!InRoll(Beat,Clock.NextRoll,PerfectRoll))
+        {
+            State.Clash(P,Skip,Player->Slot,0);
+            break;
+        }
+        State.Clash(P,Skip,Player->Slot,Index+1);
         Blade.CounterUntil=Now+Counter;
         Blade.Response=ReturnCut;
         Host.BattleEvent(TEXT("perfect_dodge"),Player,Id,P);

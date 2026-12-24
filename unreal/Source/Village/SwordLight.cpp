@@ -706,7 +706,7 @@ struct FRimFlash
 
     void Update(ACampState& State,double Now,bool Seen)
     {
-        const double T=(Now-Birth)/(bParry?.286:.166);
+        const double T=(Now-Birth)/(bParry?.357:.199);
         if (!Seen || T<0. || T>=1.)
         {
             Mesh.Hide();
@@ -725,37 +725,46 @@ struct FRimFlash
             Spot=Guard->GetComponentLocation();
             Orient(Guard->GetComponentTransform().GetUnitAxis(EAxis::Y));
         }
-        constexpr int Bands=2,Steps=49,Width=5;
+        constexpr int Bands=3,Steps=43,Width=9;
         if (!Mesh.Create(State,Spot,Bands*Steps*Width)) return;
         const double Ease=1.-FMath::Pow(1.-T,2.7);
-        const double Fade=1.-FMath::SmoothStep(.08,1.,T);
+        const double Fade=1.-FMath::SmoothStep(.12,1.,T);
         const FVector Out=Up.Cross(Across);
-        const auto Ink=bParry?FLinearColor(.074f,.67f,1.f):FLinearColor(1.f,.43f,.085f);
+        const auto Ink=bParry?FLinearColor(.055f,.63f,1.f):FLinearColor(1.f,.38f,.042f);
         const bool Block=Guard.IsValid();
-        const double Press=FMath::SmoothStep(0.,.54,T);
+        const double Press=FMath::SmoothStep(0.,.50,T);
         for (int J=0;J<Bands;++J)
         {
-            const double Radius=Block?42.-13.*Press:(bParry?19.+72.*Ease:34.-19.*Press+6.*T)*(J?.73:1.);
-            const double Sweep=Block?1.91:bParry?(J?1.64:2.16):2.13;
-            const double Phase=Block?(J?-2.33:.81):bParry?(-1.15+1.37*Ease+(J?.54:0.)):(J?1.41:-1.71);
-            const FVector Horizontal=bParry?Across*.85-Out*.53:Across;
-            const FVector Vertical=bParry?Up*.96+Out*.28:Up;
+            // Two half-rims squeeze onto the face of the oak. On
+            // a parry they part upward, the smaller streak following
+            // the inside of the deflection. Leave the middle open.
+            const double Depth=J==2?.63:J==1?.81:1.;
+            const double Radius=Block?(J==2?29.+16.*Ease:54.-23.*Press):
+                (bParry?27.+111.*Ease:42.-24.*Press+6.*T)*Depth;
+            const double Sweep=Block?(J==2?4.6:2.73):bParry?(J==2?1.47:J==1?2.07:2.46):2.13;
+            const double Phase=Block?((J==0?.19:J==1?3.33:-.28)+.36*Ease):
+                bParry?(-1.33+1.54*Ease+(J==2?.72:J==1?.24:0.)):(J==1?1.41:-1.71);
+            const FVector Horizontal=bParry?Across*.73-Out*.685:Across;
+            const FVector Vertical=bParry?Up*.94+Out*.34:Up;
             for (int I=0;I<Steps;++I)
             {
                 const double U=I/double(Steps-1);
                 const double A=Phase+U*Sweep;
                 const FVector Ray=Horizontal*FMath::Cos(A)+Vertical*FMath::Sin(A);
                 const double Life=FMath::Sin(U*UE_DOUBLE_PI)*Fade;
-                const double Rise=Block?11.-9.*Press:bParry?Radius*(.12+.26*Ease):4.-13.*Press;
+                const double Rise=Block?(J==2?5.+27.*Ease:17.-11.*Press):
+                    bParry?Radius*(.19+.2*Ease)+U*15.:4.-13.*Press;
                 const FVector Center=Spot+Ray*Radius+Out*Rise;
-                constexpr double Gap[]={-1.,-.26,-.036,.045,.28};
-                constexpr double Power[]={0.,.079,.69,.24,0.};
-                const double Size=(Block?20.:J?12.:bParry?25.:17.)*Life;
+                constexpr double Gap[]={-1.,-.60,-.39,-.27,-.11,-.036,.026,.08,.31};
+                constexpr double Power[]={0.,.058,.16,.084,.29,.76,.85,.18,0.};
+                const double Size=(Block?24.:J==2?11.:J==1?20.:bParry?36.:17.)*Life;
+                const double Intensity=Block?(J==2?.42:.94):bParry?(J==2?.55:J==1?.6:1.):(J==2?0.:.83);
                 for (int Q=0;Q<Width;++Q)
                 {
-                    const auto Hue=FMath::Lerp(Ink,FLinearColor::White,Q==2?(bParry?.49f:.32f):.0f);
-                    Mesh.Put((J*Steps+I)*Width+Q,Center+Ray*Gap[Q]*Size,Hue,
-                        Power[Q]*Life*(Block?(J?.83:1.):(bParry?1.:.78)*(J?.45:1.)));
+                    const auto Hue=FMath::Lerp(Ink,FLinearColor::White,Q==6?.85f:Q==5?.44f:Q==2?.18f:.0f);
+                    const auto Open=Out*((1.-FMath::Abs(U*2.-1.))*(Block?-1.12:.35));
+                    Mesh.Put((J*Steps+I)*Width+Q,Center+(Ray+Open)*Gap[Q]*Size,Hue,
+                        Power[Q]*Life*Intensity);
                 }
             }
         }
@@ -1005,6 +1014,18 @@ struct FBladeSparks
     FCleave Cuts[6];
     int Stone=0,Wave=0,Rim=0,Cut=0;
     FShard Pieces[Capacity];
+#if !UE_BUILD_SHIPPING
+    void CountVisible(int32& Quads,int32& Wisps) const
+    {
+        const auto& Colors=Mesh.Colors;
+        for (int32 I=0;I+3<Colors.Num();I+=4)
+            if (Colors[I].A || Colors[I+1].A || Colors[I+2].A || Colors[I+3].A)
+            {
+                ++Quads;
+                if (Pieces[I/4].Wisp) ++Wisps;
+            }
+    }
+#endif
     SwordFeedback::HeavySwing Swings[CampRules::Capacity+1];
     int Next=0;
     double End=-1;
@@ -1019,12 +1040,12 @@ struct FBladeSparks
             P.Start=Position;
             P.Streak=.026;
             P.Hue=FMath::Lerp(Hue,FLinearColor::White,R.FRandRange(0.f,.74f));
-            P.Wisp=Slip && I<22?uint8(I+1):0;
+            P.Wisp=Slip && I<44?uint8(I+1):0;
             if (P.Wisp)
             {
-                P.Life=.218;
+                P.Life=I<22?.302:.256;
                 P.Velocity=Forward;
-                P.Hue=FMath::Lerp(Hue,FLinearColor::White,.18f);
+                P.Hue=FMath::Lerp(Hue,FLinearColor::White,I<22?.12f:.025f);
             }
             else if (Slip)
             {
@@ -1202,8 +1223,11 @@ void ACampState::Burst(FVector At,uint8 Kind,int32 OwnerSlot,int32 Style)
         CampScenery::Play(*this,TEXT("OakGuard"),At,.52f,.78f);
         CampScenery::Play(*this,TEXT("ShieldStars"),At,.79f,1.f);
     }
-    if (Kind==Skip) CampScenery::Play(*this,TEXT("SilverSlip"),At,.84f,1.f);
+    const bool Perfect=Kind==Skip && Style>0;
+    if (Perfect) CampScenery::Play(*this,TEXT("SilverSlip"),At,.84f,1.f);
 #if !UE_BUILD_SHIPPING
+    if (Perfect && FParse::Param(FCommandLine::Get(),TEXT("CounterTrace")))
+        UE_LOG(LogTemp,Display,TEXT("COUNTER_SLIP %d %d %d"),OwnerSlot,Style,int(Local));
     if (FParse::Param(FCommandLine::Get(),TEXT("SwordBare"))) return;
 #endif
     if (!Sparks) Sparks=MakeShared<FBladeSparks>();
@@ -1213,10 +1237,10 @@ void ACampState::Burst(FVector At,uint8 Kind,int32 OwnerSlot,int32 Style)
     {
         Sparks->Rims[Sparks->Rim].Begin(At,Normal,Now,Kind==Ring,Block);
         Sparks->Rim=(Sparks->Rim+1)%UE_ARRAY_COUNT(Sparks->Rims);
-        Sparks->End=FMath::Max(Sparks->End,Now+.286);
+        Sparks->End=FMath::Max(Sparks->End,Now+.357);
         const bool bParry=Kind==Ring;
         Spray=bParry?Normal*.28+Normal.Cross(FVector::UpVector)*.66+FVector::UpVector:Normal*.36;
-        const int Count=bParry?(Local?29:18):(Local?14:9);
+        const int Count=bParry?(Local?43:25):(Local?22:13);
         Sparks->Throw(At,Spray,Now,Count,bParry?FLinearColor(.12f,.74f,1.f):FLinearColor(1,.46f,.08f),false,true);
         return;
     }
@@ -1230,11 +1254,11 @@ void ACampState::Burst(FVector At,uint8 Kind,int32 OwnerSlot,int32 Style)
         Sparks->Cuts[Sparks->Cut].Begin(At,Edge,Push,Now,Style);
         Sparks->Cut=(Sparks->Cut+1)%UE_ARRAY_COUNT(Sparks->Cuts);
     }
-    const auto Hue=Kind==Skip?FLinearColor(.11f,.99f,.84f):Kind==Bruise?FLinearColor(.94f,.19f,.09f):
+    const auto Hue=Perfect?FLinearColor(.06f,1.f,.73f):Kind==Skip?FLinearColor(.35f,.53f,.44f):Kind==Bruise?FLinearColor(.94f,.19f,.09f):
         FLinearColor(1.f,Strong?.42f:.59f,.068f);
     const int Extra=FMath::RoundToInt32(Mastery*(Local?19.:8.));
-    const int Count=Kind==Skip?(Local?30:26):Strong?(Local?40:22)+Extra:(Local?21:13)+Extra;
-    Sparks->Throw(At,Spray,Now,Count,Hue,Kind==Skip,Kind==Contact,Strong,Strong && Style==Heavy);
+    const int Count=Perfect?(Local?58:48):Kind==Skip?7:Strong?(Local?40:22)+Extra:(Local?21:13)+Extra;
+    Sparks->Throw(At,Spray,Now,Count,Hue,Perfect,Kind==Contact,Strong,Strong && Style==Heavy);
     if (Strong && !Jab)
     {
         Sparks->Chips.Break(At,Spray,Now,Local?18:10);
@@ -1286,20 +1310,28 @@ void ACampState::UpdateSparks(double Now)
         const double Fade=1.-T/P.Life;
         if (P.Wisp)
         {
-            // A glancing dodge sheds one mint stroke away from the roll.
-            // Join both halves at a bright vein, thinning toward each end.
-            const auto Back=(F*FVector::DotProduct(F,P.Velocity)-P.Velocity).GetSafeNormal(.015,-R);
-            const auto Across=F.Cross(Back)*(P.Wisp<=11?1.:-1.);
-            // Bend sideways in a head-on view to keep the stroke from folding over itself.
-            const auto Lift=FMath::Abs(Back.Dot(U))>.68?R:U;
+            // Two curved leaves peel away from the place the enemy
+            // missed. Only the host-confirmed counter window earns
+            // this flash. Keep it clear of the rolling silhouette.
+            const bool Inner=P.Wisp>22;
+            const int Half=(P.Wisp-1)%22;
+            // Grow along the actual roll. A camera orbit can turn
+            // the ribbon edge-on but cannot reverse the stroke.
+            const auto Back=-P.Velocity.GetSafeNormal2D(UE_SMALL_NUMBER,FVector::XAxisVector);
+            const auto Side=FVector::UpVector.Cross(Back);
             const double Drift=1.-Fade*Fade;
+            const double Length=(Inner?.76:1.)*(93.+94.*Drift);
+            const auto Lead=Back*Length+Side*((Inner?-1.:1.)*(46.+23.*Drift))+FVector(0,0,11.);
+            const auto Curl=FVector::UpVector*(Inner?-12.-23.*Drift:27.+34.*Drift)+
+                Side*(Inner?-22.:31.);
             const auto Strip=[&](int Core,int Rim,double Along)
             {
                 const double Shape=4.*Along*(1.-Along);
-                const auto Center=P.Start+Back*(Along*(48.+50.*Drift)+17.*Drift)+
-                    Lift*(Shape*(14.+17.*Drift))+U*(Drift*16.);
-                const auto Edge=Center+Across*((P.Wisp<=11?7.5:4.)*Shape*Fade);
-                Light.Mesh.Put(Core,Center,P.Hue,Shape*Fade*Fade);
+                const auto Tangent=Lead+Curl*(4.-8.*Along);
+                const auto Across=F.Cross(Tangent).GetSafeNormal(UE_SMALL_NUMBER,R)*(Half<11?1.:-1.);
+                const auto Center=P.Start+Lead*Along+Curl*Shape+FVector(0,0,25.*Drift-8.);
+                const auto Edge=Center+Across*((Half<11?15.:6.)*(Inner?.79:1.)*Shape*Fade);
+                Light.Mesh.Put(Core,Center,P.Hue,Shape*Fade*(Inner?.81:1.));
                 Light.Mesh.Put(Rim,Edge,P.Hue,0.);
             };
             const int Segment=(P.Wisp-1)%11;
@@ -1322,6 +1354,14 @@ void ACampState::UpdateSparks(double Now)
         Light.Mesh.Begin(Faces);
     }
     Light.Mesh.Push();
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(),TEXT("CounterTrace")) && Light.Mesh.Component->IsVisible())
+    {
+        int32 Quads=0,Wisps=0;
+        Light.CountVisible(Quads,Wisps);
+        if (Wisps>0) UE_LOG(LogTemp,Display,TEXT("COUNTER_MESH %d"),Wisps);
+    }
+#endif
 }
 
 #if !UE_BUILD_SHIPPING
@@ -1355,16 +1395,7 @@ void TrackSwordLight(int32 Frame,const FBladeWake* Trail,const FBladeSparks* Eff
     if (Effects)
     {
         Sheet=Shown(Effects->Mesh.Component);
-        if (Sheet)
-        {
-            const auto& Colors=Effects->Mesh.Colors;
-            for (int32 I=0;I+3<Colors.Num();I+=4)
-                if (Colors[I].A || Colors[I+1].A || Colors[I+2].A || Colors[I+3].A)
-                {
-                    ++Quads;
-                    if (Effects->Pieces[I/4].Wisp) ++Wisps;
-                }
-        }
+        if (Sheet) Effects->CountVisible(Quads,Wisps);
         if (Shown(Effects->Chips.Mesh.Component))
         {
             ++Stones;
@@ -1385,6 +1416,17 @@ void TrackSwordLight(int32 Frame,const FBladeWake* Trail,const FBladeSparks* Eff
             {
                 if (P.bParry) ++Parries;
                 else ++Guards;
+                // Measure the bright part on the evaluated mesh, in
+                // shield space. Exclude the jab and transparent edges.
+                if (P.bParry || P.Guard.IsValid())
+                {
+                    double Range=0.;
+                    const FVector Origin=P.Spot-P.Mesh.Component->GetComponentLocation();
+                    for (int I=0;I<P.Mesh.Positions.Num();++I)
+                        if (P.Mesh.Colors[I].A>=64)
+                            Range=FMath::Max(Range,FVector::DistSquared(Origin,P.Mesh.Positions[I]));
+                    UE_LOG(LogTemp,Display,TEXT("SWORD_RIM %d %d %.2f"),Frame,int(P.bParry),FMath::Sqrt(Range));
+                }
             }
         for (const auto& P:Effects->Cuts) Cuts+=Shown(P.Mesh.Component);
         for (const auto& P:Effects->Waves)

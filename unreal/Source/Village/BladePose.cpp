@@ -465,9 +465,32 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
             // Blend hip and ankle targets, then solve the knee. Interpolating
             // all three positions independently can halve a thigh mid-step.
             const auto PivotLeg=FMath::Lerp(Rig.At(Leg.High),StartLeg,Weight);
-            auto Foot=FMath::Lerp(Rig.At(Leg.Ankle),Knee.End,LegWeight);
+            auto Walking=Rig.At(Leg.Ankle);
+            auto Heading=Rig.Rotation(Leg.Ankle);
+            const FVector Lane=Flow.FootAxis;
+            const double Change=1.-FMath::SmoothStep(.75,.995,Lane.Y);
+            if (Change>0. && (Move==Ready || Move==Guard || Stride>0.))
+            {
+                // Redirect the measured push of each ankle along the
+                // actual path. Pass one boot ahead of the other when
+                // sidestepping, keeping the knees off the same line.
+                const double Lateral=FMath::Abs(Lane.X);
+                const double Pace=FMath::Clamp(Walking.Y+6.,-36.,35.);
+                const double Across=Side*18.+Pace*Lane.X;
+                const double ForeStep=Side*Lane.X*16.;
+                const double Along=-6.+Pace*Lane.Y+ForeStep;
+                FVector Place(FMath::Lerp(Walking.X,Side*FMath::Max(-5.,Side*Across),Lateral),
+                    Along,Walking.Z);
+                // Lift without trailing a heel high behind a braced,
+                // backward step. Recheck the actual sole after blending.
+                Place.Z=FMath::Min(Place.Z,12.+(Place.Z-11.)*.68);
+                Walking=FMath::Lerp(Walking,Place,Change);
+                const double Open=-(Side*6.+Lane.X*21.);
+                Heading=FQuat::Slerp(Heading,TurnAxis(Z,Open),Change*.86);
+            }
+            auto Foot=FMath::Lerp(Walking,Knee.End,LegWeight);
             const auto Direction=FMath::Lerp(FVector(Side*.074,1,0),Pole,LegWeight);
-            Boot=FQuat::Slerp(Rig.Rotation(Leg.Ankle),Boot,LegWeight);
+            Boot=FQuat::Slerp(Heading,Boot,LegWeight);
             if (Move==Ready || Move==Guard || Stride>0.)
                 Foot.Z-=FMath::Min(0.,BootFloor(Carry(Boot,Ankle,Foot),Side,Portrait));
             Knee=Chain(Thigh,Shin,Ankle,PivotLeg,Foot,Direction);

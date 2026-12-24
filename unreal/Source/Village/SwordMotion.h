@@ -22,6 +22,7 @@ struct FSwordMotion
 {
     FSwordLine Source{},Last{};
     double Started=-10,Stand=1,StrideWeight=0;
+    FVector TravelAxis=FVector::YAxisVector,FootAxis=FVector::YAxisVector;
     // Uncorrected world time for stance, step placement and breathing only.
     double LocalNow=0,Evaluated=-10,SwitchAt=-10;
     double AlertUntil=-10,Intent=0,BreathPhase=0,Delta=0,Resting=0;
