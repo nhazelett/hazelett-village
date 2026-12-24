@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "LotWork.h"
+#include "VillageSquare.h"
 #include "CampJournal.h"
 #include "CampScenery.h"
 #include "Components/PoseableMeshComponent.h"
@@ -12,6 +13,31 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+
+// Garden beds, cottages and fences in an older save may occupy the
+// newly covered ground. In that case keep the original stage and its
+// steps until that ground is free. Both layouts have the same entrance.
+bool VillageSquare::ClearRear(const ACampState& State)
+{
+    const auto* Plot=FVillagePlan::Get().Lots.Find(TEXT("pavilion"));
+    if (!Plot) return false;
+    const auto Centre=Orchestra(*Plot);
+    constexpr double Reach=Radius*Across+22.;
+    for (const auto& Bed:State.Story.Farm.Beds)
+    {
+        const auto Delta=FRotator(0,Bed.Facing,0).UnrotateVector(Centre-Bed.At).GetAbs()-FVector(Bed.Extent());
+        if (Delta.ComponentMax(FVector::ZeroVector).SizeSquared2D()<=Reach*Reach) return false;
+    }
+    for (const auto& Fence:State.Trade.Fences)
+    {
+        const auto Half=Fence.Along();
+        const auto P=Fence.Point();
+        if (FMath::PointDistToSegmentSquared(Centre,P-Half,P+Half)<=FMath::Square(Reach+10.)) return false;
+    }
+    for (const auto& Home:State.Story.Town.Homes)
+        if (FVector::DistSquared2D(Home.At,Centre)<=FMath::Square(Reach+214.)) return false;
+    return true;
+}
 
 void ACamper::ShowBundle()
 {
@@ -64,6 +90,8 @@ void FLotScene::Refresh(ACampState& State)
     const auto& Sites=Story.Sites;
     const auto Staff=Story.Posted();
     FString Key=Staff+FString::FromInt(Story.Town.Porch)+(Story.Campaign()?TEXT("C"):TEXT("P"));
+    const bool Compact=Story.Day>=9 && !VillageSquare::ClearRear(State);
+    if (Compact) Key+=TEXT("small");
     if (Story.Done(TEXT("push_cart"))) Key+=TEXT("+");
     if (const auto* Vote=Story.Find(TEXT("pick_shingles")))
         for (int Pick:Vote->Picks) Key+=FString::FromInt(Pick);
@@ -87,6 +115,7 @@ void FLotScene::Refresh(ACampState& State)
             FString Stamp=FString::Printf(TEXT("%d%d%d%d%d"),Lot.Stage,Lot.Quarters,int(Sign),
                 int(Staff==Lot.Id),int(Story.Campaign()));
             if (Look) Stamp+=Look->Id;
+            if (Compact && Lot.Id==TEXT("pavilion")) Stamp+=TEXT("small");
             if (Lot.Id==TEXT("band_house")) Stamp+=FString::FromInt(Story.Town.Porch);
             if (Lot.Id==TEXT("cabin"))
                 if (const auto* Vote=Story.Find(TEXT("pick_shingles")))
@@ -146,19 +175,20 @@ void FLotScene::Refresh(ACampState& State)
                 const auto To=Turn.UnrotateVector(Chest-Plot.Centre);
                 // Porches and eaves reach a little past the walls.
                 const double Reach=Aiming?19.:48.;
+                const auto Roof=FVector(0,0,Lot.Id==TEXT("town_hall")?845.:450.);
                 const FVector Margin(Plot.Depth*.5+Reach,Plot.Width*.5+Reach,0);
-                const FBox Bounds(-Margin,Margin+FVector(0,0,450));
+                const FBox Bounds(-Margin,Margin+Roof);
                 // Open sides need no clearing, and nobody indoors loses the room they are in.
                 // Standing right against a wall is still outside.
                 const FVector Walls(Plot.Depth*.5,Plot.Width*.5,0);
                 // The kitchen has a roof and shelves to hide behind, so it clears even for a cook inside.
                 const bool Stall=Lot.Id==TEXT("kitchen");
                 const bool Open=Lot.Id==TEXT("pavilion") ||
-                    (!Stall && FBox(-Walls,Walls+FVector(0,0,450)).IsInside(To));
+                    (!Stall && FBox(-Walls,Walls+Roof).IsInside(To));
                 // A talk is framed on purpose, so a house behind the speaker stays.
                 // Both shoulders count, or a corner could cover all but a sliver of the player.
                 const FVector Eaves=Stall?FVector(30,30,0):FVector::ZeroVector;
-                const FBox Core(-Walls-Eaves,Walls+Eaves+FVector(0,0,450));
+                const FBox Core(-Walls-Eaves,Walls+Eaves+Roof);
                 const FVector Shoulder=FVector::CrossProduct(To-From,FVector::UpVector).GetSafeNormal()*20.;
                 bool Behind=false;
                 if (!Pawn->InLesson && Pawn->TalkBlend<=0)
@@ -207,6 +237,45 @@ void FLotScene::Harden(ACampState& State)
     constexpr double Inset=12, Tall=400;
     const auto& Story=State.Story;
     if (!Story.Campaign()) return;
+    // The original floor and sloped entrance are the front of the
+    // stage. Add the same solid walk and rear deck on every machine,
+    // including the headless host. No test for the private art here.
+    if (State.StageFloor.Num()>=2 && !VillageSquare::ClearRear(State))
+    {
+        // Replication may put the garden or fences one frame behind
+        // the building. Leave the original floor and ramp in place.
+        while (State.StageFloor.Num()>2) State.StageFloor.Pop()->DestroyComponent();
+    }
+    else if (State.StageFloor.Num()==2)
+    {
+        using namespace VillageSquare;
+        const auto& Plot=FVillagePlan::Get().Lots.FindChecked(TEXT("pavilion"));
+        const double Z=LaterDays::Stage;
+        const auto Back=Orchestra(Plot);
+        const auto Bridge=Plot.Local((WalkStart+WalkEnd)*.5,0,Z*.5);
+        auto* Deck=CampScenery::Block(State,TEXT("StageBack"),TEXT("Cylinder"),Back+FVector(0,0,Z*.5),
+            FVector(Radius*Along*.02,Radius*Across*.02,Z*.01));
+        auto* Walk=CampScenery::Block(State,TEXT("StageWalk"),TEXT("Cube"),Bridge,
+            FVector(WalkStart-WalkEnd,WalkWidth,Z)*.01);
+        const FRotator Facing(0,Plot.Facing,0);
+        Deck->SetWorldRotation(Facing);
+        Walk->SetWorldRotation(Facing);
+        State.StageFloor.Add(Deck);
+        State.StageFloor.Add(Walk);
+        if (State.HasAuthority())
+        {
+            for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
+            {
+                const auto Here=It->GetActorLocation();
+                if (Here.Z<0. || Here.Z>=Z+60) continue;
+                const auto D=Facing.UnrotateVector(Here-Back);
+                const auto W=Facing.UnrotateVector(Here-Bridge).GetAbs();
+                if (FMath::Square(D.X/Along)+FMath::Square(D.Y/Across)<FMath::Square(Radius+28.) ||
+                    (W.X<(WalkStart-WalkEnd)*.5+28. && W.Y<WalkWidth*.5+28.))
+                    It->SetActorLocation({Here.X,Here.Y,Here.Z+Z+2.},false,nullptr,ETeleportType::TeleportPhysics);
+            }
+        }
+    }
     for (const auto& Lot:Story.Sites.Lots)
     {
         // The kitchen and the pavilion are open, and the old shed is a ruin.
@@ -239,13 +308,22 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     const bool Market=Lot.Id==TEXT("kitchen") || Lot.Id==TEXT("pavilion");
     if (Lot.Id==TEXT("kitchen") && !State.Story.Done(TEXT("push_cart"))) return;
     // The frame goes up by hand. Once the roof is on, show the finished pavilion.
-    if (Lot.Id==TEXT("pavilion") && Lot.Stage>=2 && CampScenery::Model(TEXT("NamingPavilion")))
+    if (Lot.Id==TEXT("pavilion") && State.Story.Campaign() && Lot.Stage>=2)
     {
-        auto* Real=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),Plot.Local(45,0,0),
-            FVector(1.75,1.75,1.35)));
-        Real->ComponentTags.Add(FName(*Lot.Id));
-        Parts.Add(Real);
-        return;
+        if (VillageSquare::ClearRear(State))
+        {
+            LotWork::Stage(State,*this,Plot);
+            return;
+        }
+        if (CampScenery::Model(TEXT("NamingPavilion")))
+        {
+            auto* Real=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),
+                Plot.Local(45,0,0),FVector(1.75,1.75,1.35)));
+            Real->ComponentTags.Add(FName(*Lot.Id));
+            Parts.Add(Real);
+            CAMP_LOG(Display,TEXT("LOT pavilion kept clear for saved work"));
+            return;
+        }
     }
     if (Lot.Id==TEXT("band_house")) Plot.Facing+=State.Story.Town.Porch*FVillagePlan::Get().Porch;
     const double D=Plot.Depth*.5,W=Plot.Width*.5;
@@ -299,7 +377,9 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
             Exterior->SetGenerateOverlapEvents(false);
             Exterior->SetCanEverAffectNavigation(false);
             Exterior->SetStaticMesh(Model);
-            Exterior->SetWorldTransform(FTransform(FRotator(0,Plot.Facing,0),Plot.Centre));
+            const auto Scale=Lot.Id==TEXT("town_hall")?
+                FVector(VillageSquare::HallDepth,VillageSquare::HallScale,VillageSquare::HallScale):FVector::OneVector;
+            Exterior->SetWorldTransform(FTransform(FRotator(0,Plot.Facing,0),Plot.Centre,Scale));
             Exterior->ComponentTags.Add(FName(*Lot.Id));
             Exterior->RegisterComponent();
             Parts.Add(Exterior);

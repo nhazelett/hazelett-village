@@ -144,8 +144,15 @@ void FVillageScene::Show(ACampState& State)
             auto OxPose=Stage.At(Stage.Find(TEXT("Ox")),CampOpening::Dawn);
             if (Town.Porch || Story.Day>=3)
             {
-                OxPose.AddToTranslation(Plan.Wagon-CartPose.GetLocation());
-                CartPose.SetTranslation(Plan.Wagon);
+                // Park across the meadow instead of pointing the ox
+                // into the Band House. Rotate the traces with the cart.
+                const FQuat Park=FRotator(0,-90,0).Quaternion();
+                const auto Hitch=OxPose.GetLocation()-CartPose.GetLocation();
+                const auto Bay=Plan.Wagon+FVector(0,177,0);
+                CartPose.SetTranslation(Bay);
+                OxPose.SetTranslation(Bay+Park.RotateVector(Hitch));
+                OxPose.SetRotation(Park*OxPose.GetRotation());
+                CartPose.SetRotation(Park*CartPose.GetRotation());
             }
             if (Model(TEXT("OpenWagon"))) Cart=Piece(State,TEXT("OpenWagon"),CartPose);
             if (Cart.IsValid()) Parts.Add(Cart.Get());

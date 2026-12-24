@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "VillageSquare.h"
 #include "VillageCanvas.h"
 #include "CanvasItem.h"
 #include "Fonts/FontMeasure.h"
@@ -254,8 +255,16 @@ void ACampHUD::DrawVillageMap(const ACampState& State,const ACamper& Camper)
         // The repair shed only exists in Building Practice.
         if (Plot.Id==TEXT("old_shed") && !(S.Page() && S.Page()->Practice)) continue;
         const auto Colour=S.Sites.Find(Plot.Id)?Spruce:Rust;
-        const auto Point=At(Plot.Centre),Door=At(Plot.Door);
-        const V D=At(Plot.Local(Plot.Depth*.5,0,0))-Point,A=At(Plot.Local(0,Plot.Width*.5,0))-Point;
+        auto Centre=Plot.Centre;
+        auto Half=FVector(Plot.Depth*.5,Plot.Width*.5,0);
+        if (Plot.Id==TEXT("pavilion") && VillageSquare::ClearRear(State))
+        {
+            Centre=VillageSquare::Orchestra(Plot);
+            Half=FVector(VillageSquare::Along,VillageSquare::Across,0)*VillageSquare::Radius;
+        }
+        const auto Point=At(Centre),Door=At(Plot.Door);
+        const FRotator Turn(0,Plot.Facing,0);
+        const V D=At(Centre+Turn.Vector()*Half.X)-Point,A=At(Centre+Turn.RotateVector({0,Half.Y,0}))-Point;
         P.Stroke(Point,Door,5,Cream);
         P.Quad(Point-D-A,Point+D-A,Point+D+A,Point-D+A,Colour);
         P.Quad(Point-D,Point+D,Point+D+A,Point-D+A,Dye(0xd98650));

@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "VillageSquare.h"
 #include "CampScenery.h"
 #include "Algo/AnyOf.h"
 #include "TrailRules.h"
@@ -84,6 +85,8 @@ void Grove(ACampState& Owner)
             if (!Kind.Wood && FVector::DistSquared2D(P,Kind.Nest)<FMath::Square(90.)) return true;
         return false;
     };
+    const auto* Pavilion=Land.Lots.Find(TEXT("pavilion"));
+    const auto Stage=Pavilion?VillageSquare::Orchestra(*Pavilion):Land.Centre;
     // The bend and two cart tracks follow the dirt shader, in centimetres.
     for (int32 I=0;I<=34-FMath::FloorToInt(Land.West/92.)+2;++I)
         for (int32 Y=-34;Y<=34;++Y)
@@ -104,7 +107,7 @@ void Grove(ACampState& Owner)
             }
             const double Patch=FMath::Cos(P.X*.011+P.Y*.014)+FMath::Sin(P.X*.023-P.Y*.003);
             const bool InField=Plot && (Plot->Place.Near(P) || Grain::Fields[0].Contains({P.X*.01,P.Y*.01},.35));
-            const bool Village=Land.Inside(P);
+            const bool Village=Land.Inside(P) || (Pavilion && FVector::DistSquared2D(P,Stage)<FMath::Square(754.));
             const bool Trodden=TrailClearing(P);
             const bool TrackBed=InField || Village || Trodden;
             const double Wild=InField?.012:Village?.21:1.;
@@ -182,10 +185,19 @@ void Grove(ACampState& Owner)
             auto Point=FVector(X+R(-148,148),Land.Centre.Y+Side*R(654,1340),0);
             // Ambrose's tortoise, Ezgi's wagon and the balloon all come this way.
             struct FWay { FVector From,To; double Room; };
-            const FWay Ways[]={{{-3150,-1300,0},{-4775,-1300,0},430},{{-5700,-1020,0},{-5000,-1020,0},290},
+            const FWay Ways[]={{{-3150,-1460,0},{-4980,-1460,0},695},{{-5700,-1020,0},{-5000,-1020,0},290},
                 {{-4300,1150,0},{-5480,690,0},430},{{-5420,-660,0},{-4900,-1300,0},200}};
             auto Blocks=[&](const FWay& Way){ return FMath::PointDistToSegment(Point,Way.From,Way.To)<Way.Room; };
-            for (int32 Try=0;Try<12 && Algo::AnyOf(Ways,Blocks);++Try) Point.Y+=Side*130.;
+            // The second row of trees is separate from the ground cover.
+            // Clear a full ring around the practice target, including the
+            // shoulder camera, without changing the random stream.
+            auto Crowded=[&]()
+            {
+                return Algo::AnyOf(Ways,Blocks) ||
+                    (Hunting.Valid && FVector::DistSquared2D(Point,Hunting.Post())<FMath::Square(562.)) ||
+                    (Pavilion && FVector::DistSquared2D(Point,Stage)<FMath::Square(995.));
+            };
+            for (int32 Try=0;Try<17 && Crowded();++Try) Point.Y+=Side*130.;
             Put(R(.0,1.)<.28?Oak:Fir,Point, R(0,360),FVector(R(.43,.79)));
         }
     for (int X:{-246,0,215}) Thicket({double(X),3512.+FMath::Abs(X)*.6,0});

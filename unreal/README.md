@@ -61,6 +61,10 @@ The campaign renders each site from the host’s lot stage. On an observed finis
 
 Use `python -B Tools/test_exteriors.py --peers 4 --render 2 --choice 2` with the illustrated Development setup. The host completes the hall, the second visible player joins late and all four reload. Check that the hall appears only after the vote and work, that only the witness sees a reveal and that the choice survives a cold restart.
 
+
+The square keeps its old meeting points. The hall and cottage face the square and the pavilion extends behind the original steps. The deck and timber walk are walkable. An old fence, bed or home on that ground keeps the compact stage in place.
+
+Use `python -B Tools/test_square.py --peers 4 --render 2` to walk onto the apron, stand under the bell through a cold reload and come down the same stairs. Run the same script with `--prior garden`, `--prior fence` and `--prior empty` to load examples of occupied and clear ground before joining. These tests use disposable worlds.
 To check the story change in a Development package, run `python -B Tools/test_lessons.py 2 --render 1` to restart during the conversation and the Band House choice. `Tools/test_claim_upgrade.py` takes paths to older format 2 snapshots from an isolated Day 2 run under `Saved/Tests/<id>`. It opens a copy twice and checks the choice, stockpile, buildings and any saved mailboxes. Use `Tools/test_story_upgrade.py` for format 1 campaigns.
 
 Open `Try-Building.cmd` in a Development package. It keeps its own two-day save. Gather wood with E if the stockpile is empty. Use F at the pile, carry the bundle to the gold flag and press F again. Brace the frame, vote on the roof and sleep by the fire. The second day has four shed repairs and the cabin door.
