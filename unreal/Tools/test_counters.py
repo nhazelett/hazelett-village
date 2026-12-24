@@ -49,6 +49,8 @@ def check(count, render, lag=0, follow=None):
     extras=[f'-PktLag={lag}', '-PktLagVariance=4'] if lag else []
     if follow:
         extras.append('-BladeFlow')
+    elif render:
+        extras.append('-CounterTrace')
     try:
         group.start(extras)
         group.agree(6, True)
@@ -124,6 +126,21 @@ def check(count, render, lag=0, follow=None):
                     text=path.read_text(errors='replace')
                     assert f'PktLag set to {lag}' in text and 'PktLagVariance set to 4' in text
     group.check_logs()
+    if render:
+        # Guest two rolled through the second attack. Both guests in
+        # the wood see the same counter, but only guest two owns it. The
+        # host stayed at camp. No one sees it replay on restart.
+        assert len(group.logs)==2*count
+        for i,path in enumerate(group.logs):
+            seat=i%count+1
+            text=path.read_text(errors='replace').splitlines()
+            cues=[s.split('COUNTER_SLIP ')[1] for s in text if 'COUNTER_SLIP ' in s]
+            mesh=[int(s.split('COUNTER_MESH ')[1]) for s in text if 'COUNTER_MESH ' in s]
+            if i<count and seat in (2,3) and seat<=render:
+                assert cues==[f'2 2 {int(seat==2)}'] and max(mesh,default=0)==44,(path.name,cues,mesh)
+            else:
+                assert not cues and not mesh,(path.name,cues,mesh)
+        print('PASS counter strokes confined to rendered forest views, none after rejoin')
     if lag:
         for path in group.logs:
             log=path.read_text(errors='replace')

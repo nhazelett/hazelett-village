@@ -363,6 +363,11 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     const bool OnLanding=(Play==Heavy && Frame.Time>=SlamContact) || (Play==Leap && Frame.Time>=AirPlant);
     const double Travel=(Free || OnLanding || (Cutting && !OwnStep)) ? Jog : 0.;
     StrideWeight=First?Travel:FMath::FInterpConstantTo(StrideWeight,Travel,Dt,12.);
+    // Follow the surface velocity, including a blocked step or a
+    // reversal while guarding. Keep the gait on its original beat.
+    if (First || Jog<.012 || (!Free && !Cutting && !OnLanding))
+        FootAxis=FVector::YAxisVector;
+    else FootAxis=FMath::Lerp(FootAxis,TravelAxis,1.-FMath::Exp(-26.*Delta));
     if (Play==Ready)
     {
         const double Sprint=Ease(188.,520.,Frame.Speed);

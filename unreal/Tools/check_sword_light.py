@@ -83,7 +83,27 @@ def check(text):
 
     response('Heavy','slams',[int(v[0]) for v in views if v[3]==6 and v[4]==0.])
     response('Parry','parries',[int(v[0]) for v in views if v[1]==5 and v[2]==0.])
-    response('Perfect roll','wisps',[int(v[0]) for v in views if v[1]==9 and v[2]==0.])
+    rolls=[int(v[0]) for v in views if v[1]==9 and v[2]==0.]
+    safe=[tuple(map(int,s.split())) for s in re.findall(r'SWORD_ROLL ([^\r\n]+)',text)]
+    assert [k for k,_ in safe]==rolls
+    response('Perfect roll','wisps',[k for k,perfect in safe if perfect])
+    if shot in (28,29):
+        assert len(rolls)==1
+        mint=[r for r in rows if r.wisps]
+        if shot==29:
+            assert len(mint)>=14 and max(r.wisps for r in mint)==44
+        else:
+            assert not mint
+        print('PASS early roll stays quiet' if shot==28 else 'PASS mint strokes for the counter window')
+    if 13<=shot<=16:
+        parry=shot>=15
+        rims=[tuple(map(float,s.split())) for s in re.findall(r'SWORD_RIM ([^\r\n]+)',text)]
+        radii=[cm for k,turned,cm in rims if cm>0 and turned==parry]
+        if parry:
+            assert len(radii)>=12 and max(radii)>108 and radii[0]<65,radii
+        else:
+            assert len(radii)>=6 and radii[0]>49 and min(radii)<39,radii
+        print('PASS shield light, bright radius in cm',round(radii[0]),round(min(radii)),round(max(radii)))
     if shot in (13,14):
         response('Block','guards',[int(v[0]) for v in views if v[1]==4 and v[2]==0.])
         assert not any(r.cuts or r.slams for r in rows)

@@ -23,7 +23,7 @@ struct Briar
     bool Sculpt=false;
     bool Elder=false;
     FString Look;
-    double Risen=-1;
+    double Risen=-1,Missed=-10.,Overhead=-10.;
 };
 
 FString Dressed(const FThorn& T,int32 I)
@@ -139,6 +139,24 @@ void ACampState::Clash_Implementation(FVector Point,uint8 Kind,int32 Slot,int32 
                 Point.Z+=Elevation(Blade.Action,StageTime()-Blade.Start,Blade.LinkedFrom);
                 break;
             }
+    // A close roll can take both silhouettes across the exact same
+    // patch of ground. Let the missed blow carry the Thornling over
+    // the tucked shoulder. The cue identifies the attacker, even in
+    // a crowd. This has no effect on either collision capsule.
+    if (Kind==Skip && Glade && Damage>0 && Damage<=PackSize && Pack.IsValidIndex(Damage-1))
+    {
+        auto& Art=Glade->Cast[Damage-1];
+        const auto& Foe=Pack[Damage-1];
+        if (Art.Alive && Foe.Life && !Foe.Boss && Foe.Kind!=DeepWood::Wisp &&
+            Foe.Kind!=DeepWood::Mossback && FVector::DistSquared2D(Foe.Point,Point)<FMath::Square(268.))
+        {
+            const double Now=StageTime();
+            if (Now-Art.Missed>.56) Art.Missed=Now;
+            // Extend the same ascent if the roll met the attack.
+            // Never replay a jump that has already started to land.
+            if (Now-Art.Missed<.16) Art.Overhead=Now;
+        }
+    }
     if (Sound) CampScenery::Play(*this,Sound,Point,Volume,Pitch);
     if (Glade && Kind==Contact && (Damage==Heavy || Damage==Light4 || Damage==Riposte))
         Glade->Hold(*this,Point,Damage);
@@ -164,7 +182,12 @@ void ACampState::ShowThorns(float Dt)
     const double Now=StageTime();
     UpdateSparks(GetWorld()->GetTimeSeconds());
     FVector Watcher=FVector::ZeroVector;
-    for (TActorIterator<ACamper> It(GetWorld());It;++It) if (It->IsLocallyControlled()) Watcher=It->GetActorLocation();
+    TArray<const ACamper*,TInlineAllocator<8>> Rolling;
+    for (TActorIterator<ACamper> It(GetWorld());It;++It)
+    {
+        if (It->IsLocallyControlled()) Watcher=It->GetActorLocation();
+        if (It->bInWood && It->Blade.Action==Dodge) Rolling.Add(*It);
+    }
     for (int I=0;I<Pack.Num();++I)
     {
         const auto& T=Pack[I];
@@ -207,7 +230,7 @@ void ACampState::ShowThorns(float Dt)
         const bool Visible=bWoodView && (T.Life || Finish<1.);
         Model->SetVisibility(Visible);
         Glow->SetVisibility(Visible);
-        if (!Visible) { Art.Last=T.Point; Art.Parried=Art.Struck=-10; continue; }
+        if (!Visible) { Art.Last=T.Point; Art.Overhead=Art.Missed=Art.Parried=Art.Struck=-10; continue; }
         const double Time=FMath::Max(0.,Now-T.At);
         const auto& Move=T.Strike();
         const bool Lunging=T.Phase==Attack,Wind=T.Phase==Tell,Stun=T.Phase==Stunned;
@@ -278,11 +301,29 @@ void ACampState::ShowThorns(float Dt)
         // pivot is at the ground. The server keeps the actual target in reach.
         const double Jump=Lunging && !T.Spin?FMath::Sin(UE_DOUBLE_PI*Impact):0.;
         const double FlyHeight=48.*FMath::Sin(UE_DOUBLE_PI*Lunge.Impact)*Land+27.*Throw;
-        const FRotator R(Roll+Hurt*(I?-14:14),Art.Yaw-90.+Twirl+Back*.7+74.*Throw,Tilt+Back*.89);
+        // If the roll crosses the wind-up, start the jump before the
+        // blow lands. The attempted roll alone cannot light a counter.
+        if ((Wind || Lunging) && T.Target && !T.Boss && !Wisp && !Boar && Now-Art.Missed>.56)
+            for (const auto* It:Rolling)
+                if (It->Slot==T.Target)
+                {
+                    const FVector To=Art.Last-It->GetActorLocation();
+                    const FVector Way=FRotator(0,It->Blade.Facing,0).Vector();
+                    const double Forward=To.Dot(Way);
+                    const double Side=FMath::Abs(To.Dot(FVector::UpVector.Cross(Way)));
+                    if (Forward>12. && Forward<184. && Side<93. && Now-It->Blade.Start<.36)
+                        Art.Missed=Now+FMath::Clamp(Forward/940.-.139,-.068,.066);
+                    break;
+                }
+        const double Over=Now-Art.Missed;
+        const double Fall=FMath::Max(Art.Missed+.151,Art.Overhead+.126);
+        const double Bank=T.Life && !Stun?FMath::SmoothStep(.0,.116,Over)*(1.-FMath::SmoothStep(Fall,Fall+.193,Now)):0.;
+        const double Tip=Bank*(36.-53.*FMath::SmoothStep(.131,.347,Over));
+        const FRotator R(Roll+Hurt*(I?-14:14)+Tip,Art.Yaw-90.+Twirl+Back*.7+74.*Throw,Tilt+Back*.89+Bank*26.);
         const FVector Pivot=FVector::UpVector*(Art.Sculpt?46.*Big*(Jump+Land):0.);
         const FVector P=Art.Last-Dir*(21.*Windup+17.*Hurt+Back+32.*Throw)+
             FVector::UpVector.Cross(Dir)*(33.*Throw)+Pivot-R.RotateVector(Pivot)+
-            FVector(0,0,(Wisp?58.+13.*FMath::Sin(2.3*Now+I*1.7):0.)+Heft*Bob+Heft*Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce+FlyHeight);
+            FVector(0,0,(Wisp?58.+13.*FMath::Sin(2.3*Now+I*1.7):0.)+Heft*Bob+Heft*Leap*40+Pounce*FMath::Sin(UE_DOUBLE_PI*Impact)+Bounce+FlyHeight+126.*Bank);
         const double Fade=T.Life?1.:1.-FMath::SmoothStep(.13,1.,Finish);
         const FVector Scale=(Art.Sculpt?FVector(1.,1.,1.-Windup*.12):FVector(.94,.76,.86))*Fade*Big;
         FTransform Body(R,P+FVector(0,0,Art.Sculpt?0:41*Big),Scale);

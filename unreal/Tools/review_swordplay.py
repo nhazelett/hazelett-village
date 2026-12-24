@@ -5,6 +5,7 @@ import json
 import math
 import re
 import subprocess
+from statistics import median
 import wave
 
 from play import ROOT, SHIPPING, launch_prefix
@@ -15,6 +16,40 @@ from check_sword_motion import (check_boot_floor, check_finish, check_grips, che
 
 MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
          'light_1', 'light_2', 'pause_thrust', 'heavy', 'dash_cut', 'spinning_leap']
+
+
+def check_retreat(samples):
+    # Resolve the evaluated ankle in world space. A planted boot
+    # points against travel even on a side step with a raised shield.
+    def sole(f,j):
+        theta=math.radians(f.yaw-90)
+        c,s=math.cos(theta),math.sin(theta)
+        x,y,_=f.points[j]
+        X,Y,_=f.points[0]
+        return X+c*x-s*y,Y+s*x+c*y
+
+    assert len(samples)==396
+    for lo,hi in ((44,74),(100,141),(227,242),(252,304)):
+        frames=samples[lo:hi+1]
+        shift=[]
+        for a,b in zip(frames,frames[1:]):
+            assert 5.7<math.dist(a.points[0][:2],b.points[0][:2])<7.4
+            assert math.dist(a.points[12],a.points[16])>16.,a.k
+            for j in (12,16):
+                if a.points[j][2]<12.75:
+                    shift.append(math.dist(sole(a,j),sole(b,j)))
+        assert len(shift)>=6,(lo,len(shift))
+        assert median(shift)<2.25 and max(shift)<7.,(lo,shift)
+        print(f'PASS stride {lo}-{hi}, low boot travel in cm, median {median(shift):.2f}, peak {max(shift):.2f}')
+
+
+def check_framing(text,count):
+    rows=[s.split() for s in re.findall(r'SWORD_BOUNDS ([^\r\n]+)',text)]
+    assert len(rows)==count
+    for k,row in enumerate(rows):
+        assert len(row)==11 and int(row[0])==k
+        assert all(.02<float(v)<.98 for v in row[1:]),row
+    print('PASS head, toes, hand and sword tip inside the camera throughout the chain')
 
 
 def film(args):
@@ -33,7 +68,8 @@ def film(args):
     if args.frames and not args.render:
         raise ValueError('Use --render to export a sequence')
     group = Trail(1, story=False)
-    place=((-3750,-426,0) if args.shot in (26,27) else (-4145,-289,0) if args.shot>=17 else (-3380,-312,0) if args.shot>=13 else (-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
+    place=((-3090,-100,0) if args.shot in (30,31) else
+           (-3380,-312,0) if args.shot in (28,29) else (-3750,-426,0) if args.shot in (26,27,32) else (-4145,-289,0) if args.shot>=17 else (-3380,-312,0) if args.shot>=13 else (-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
            else (-4145,-289,0) if args.shot>=7 else (-3750,-426,0))
     group.seed([place])
     world = json.loads(group.save.read_bytes())
@@ -55,11 +91,11 @@ def film(args):
         assert me['area']=='whisperwood'
         me.update(position=[9.6,.93,7.35],yaw=0,look=look)
         print('Starting Sword',me['skills']['sword']['level'])
-    elif 13<=args.shot<=16:
+    elif 13<=args.shot<=16 or args.shot in (28,29):
         world['whisperwood']=dict(v=1,
             thornling_01=dict(x_cm=-3175,y_cm=-312,health=35,pattern=0,regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820,y_cm=-78,health=0,pattern=0,regrow_seconds=175.))
-    elif args.shot <= 2 or 9<=args.shot<=25:
+    elif args.shot <= 2 or 9<=args.shot<=25 or args.shot in (30,31):
         encounter = dict(v=1)
         for i, p in enumerate([(-3175, -312), (-2820, -78)], 1):
             encounter[f'thornling_0{i}'] = dict(x_cm=p[0], y_cm=p[1], health=0, pattern=0, regrow_seconds=175.)
@@ -157,6 +193,24 @@ def film(args):
         assert any(e['verb']=='boss_rose' for e in rows)
         assert any(e['verb']=='sword_hit' for e in rows) and first<200
         print('PASS played the Old Stump encounter from a fresh copy')
+    elif not args.stop and args.shot==32:
+        assert actions==MOVES[:4]+['spinning_leap'] and hp==80
+        assert first==second==0
+        assert [e['details']['action'] for e in rows if e['verb']=='thornling_defeated']==['light_4','spinning_leap']
+        if args.render:
+            check_leap(samples)
+        print('PASS same four cuts with the earlier hold, first foe down on sweep and second on leap')
+    elif not args.stop and args.shot in (30,31):
+        assert actions==MOVES[:4]*2 and hp==100
+        assert not any(e['verb'] in ('sword_hit','foe_attack') for e in rows)
+        if args.render:
+            check_retreat(samples)
+        print('PASS both four-cut chains, sideways and retreating')
+    elif not args.stop and args.shot in (28,29):
+        assert not actions and hp==100
+        assert [e['details']['result'] for e in rows if e['verb']=='foe_attack']==['dodged']
+        assert sum(e['verb']=='perfect_dodge' for e in rows)==int(args.shot==29)
+        print('PASS one safe roll, counter',args.shot==29)
     elif not args.stop and args.shot in (26,27):
         answers=['riposte']+(['dodge_counter'] if args.shot==27 else [])
         assert actions==answers+['spinning_leap','heavy','light_1'],actions
@@ -193,6 +247,8 @@ def film(args):
         if args.render:
             check_phrase(samples)
             check_stride(samples,chain=True)
+            if not args.detail:
+                check_framing(text,count)
             check_links(samples)
             check_leap(samples,int((args.sword or 1)>=5)+int((args.sword or 1)>=15))
         print('PASS moving chain into twist and plunge, rising cut back into the full chain')
@@ -250,7 +306,7 @@ def film(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('shot',type=int, choices=range(1,28))
+    parser.add_argument('shot',type=int, choices=range(1,33))
     parser.add_argument('--stump',type=int,metavar='TEST_NUMBER')
     parser.add_argument('--sword',type=int,choices=(1,5,15,30))
     parser.add_argument('--body',type=int, choices=[1,2], default=1)
