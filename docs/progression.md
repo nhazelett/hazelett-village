@@ -132,5 +132,5 @@ Host-owned, saved, synced to every player, and it survives a save and reload.
 
 ## Still proposed
 
-1. Advanced sword moves that are already built (the leap, the three-stroke twist, the shield counters) would open through Sword levels instead of all being there on day 4.
+1. Settled by Nick on December 23, 2026: every sword move is open from the first swing, and Sword levels add damage and size. See trades.md.
 2. Stamina from first tastes and health from boss firsts.

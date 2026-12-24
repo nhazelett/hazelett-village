@@ -172,19 +172,21 @@ Bigger gardens, the rain barrel, sprinklers and the greenhouse come from Buildin
 
 1. **The player.** Reading wind-ups, perfect dodges and parries. This is most of it, as in the games it borrows from.
 2. **Gear.** Weapon tier and parts, from the family's smith. The biggest lever a player can pull between fights.
-3. **Moves.** Each weapon type has its own skill. It teaches moves, not damage.
+3. **Skill.** Each weapon type has its own skill. Sword levels add damage and make the same moves wilder (Nick, December 23, 2026).
 4. **Body.** Stamina from first tastes, health from boss firsts.
 5. **Preparation.** Well Fed and Keen before a hard run.
 
-| Sword level | Move | Notes |
-| --- | --- | --- |
-| 1 | Three-hit light chain, heavy, block, roll | Day 4 |
-| 5 | Fourth light hit | Exists |
-| 10 | Shield counter after a parry | Exists |
-| 15 | Running leap strike | Exists |
-| 20 | Weave | One spell slot inside a combo (opens with magic) |
-| 25 | Finisher on a staggered creature | |
-| 30 | Signature flourish: the three-stroke reverse twist | Exists |
+Every sword move is open from the first swing: "it needs to be fun, like, now, and then higher level means higher damage and the attacks get even more absurd" (Nick, December 23, 2026). Each level adds 4% damage up to level 30 and 1% after that.
+
+| Sword level | What gets bigger |
+| --- | --- |
+| 1 | Four light hits, heavy, block, roll, both counters, finisher, spinning leap and its three-stroke twist |
+| 5 | Every cut can hit one more foe |
+| 10 | Heavy hits everyone around you |
+| 15 | The spinning leap reaches much farther |
+| 20 | Every attack reaches farther |
+| 25 | The fourth hit clears a whole crowd |
+| 30 | Every attack hits everyone it reaches |
 
 The hammer gets its own six. Each new weapon type brings six more, so there is always a fresh level 1 to pick up.
 

@@ -15,6 +15,7 @@
     "mentor_seconds": 30,
     "bonus_midpoint": 40
   },
+  "sword_power": {"per_level": 0.04, "until": 30, "after": 0.01},
   "pace": {
     "tier_starts": [1, 20, 34, 48, 62, 76, 90],
     "normal_seconds": 16
@@ -137,15 +138,16 @@
       "name": "Sword",
       "group": "arms",
       "owner": "tobin",
-      "ceiling": "New moves.",
+      "ceiling": "Harder hits and wilder attacks.",
       "unlocks": [
-        {"level": 1, "id": "sword_basics", "name": "Three light hits, heavy, block and roll"},
-        {"level": 5, "id": "fourth_cut", "name": "Fourth light hit"},
-        {"level": 10, "id": "shield_counter", "name": "Shield counter after a parry"},
-        {"level": 15, "id": "leap", "name": "Running leap strike"},
-        {"level": 20, "id": "sword_weave", "name": "Weave a spell into a combo"},
-        {"level": 25, "id": "finisher", "name": "Finisher against a staggered foe"},
-        {"level": 30, "id": "flourish", "name": "Three-stroke reverse twist"}
+        {"level": 1, "id": "sword_basics", "name": "Four light hits, heavy, counters and the spinning leap",
+         "opens": ["fourth_cut", "shield_counter", "leap", "sword_weave", "finisher", "flourish"]},
+        {"level": 5, "id": "sweeping_cuts", "name": "Every cut can hit one more foe"},
+        {"level": 10, "id": "earth_shaker", "name": "Heavy hits everyone around you"},
+        {"level": 15, "id": "storm_leap", "name": "The spinning leap reaches much farther"},
+        {"level": 20, "id": "long_edge", "name": "Every attack reaches farther"},
+        {"level": 25, "id": "whirlwind", "name": "The fourth hit clears a whole crowd"},
+        {"level": 30, "id": "one_against_all", "name": "Every attack hits everyone it reaches"}
       ]
     },
     {

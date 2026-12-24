@@ -45,7 +45,7 @@ const FSkillUnlock* FSkillBook::Unlock(const FString& Key,const FSkillDefinition
 {
     for (const auto& Def:Skills)
         for (const auto& Item:Def.Unlocks)
-            if (Item.Id==Key) { Skill=&Def; return &Item; }
+            if (Item.Id==Key || Item.Opens.Contains(Key)) { Skill=&Def; return &Item; }
     Skill=nullptr;
     return nullptr;
 }

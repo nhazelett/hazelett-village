@@ -23,7 +23,14 @@ def check():
         for r in rows:
             assert r['id'] and r['id'] not in gates and r['name']
             gates.add(r['id'])
+            for key in r.get('opens', ()):
+                assert key and key not in gates
+                gates.add(key)
             assert '{item}' in data['teachers'][skill['owner']]['line']
+    sword = next(s for s in data['skills'] if s['id'] == 'sword')['unlocks'][0]
+    # Nick, Dec 23: every sword move is there from the first swing.
+    assert sword['level'] == 1 and {'fourth_cut', 'shield_counter', 'leap', 'finisher', 'flourish'} <= set(sword['opens'])
+    assert data['sword_power']['per_level'] > 0
     clearing = json.loads(TABLE.with_name('clearing.json').read_bytes())
     assert all(o['requires'] in gates for o in clearing['objects'] if 'requires' in o)
     assert jobs == 7 and 'fence' in gates

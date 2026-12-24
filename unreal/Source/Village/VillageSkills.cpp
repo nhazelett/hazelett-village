@@ -46,6 +46,11 @@ bool FSkillBook::Load()
         !Read(TEXT("fresh"),Fresh) || !Read(TEXT("mentor"),Mentor) || Mentor<1 ||
         !Read(TEXT("mentor_gap"),MentorGap) || !Read(TEXT("mentor_metres"),MentorMetres) ||
         !Read(TEXT("mentor_seconds"),MentorSeconds) || !Read(TEXT("bonus_midpoint"),Midpoint)) return false;
+    const Object* Power=nullptr;
+    if (!Data->TryGetObjectField(TEXT("sword_power"),Power) ||
+        !(*Power)->TryGetNumberField(TEXT("per_level"),PowerPerLevel) || !(PowerPerLevel>=0 && PowerPerLevel<=1) ||
+        !(*Power)->TryGetNumberField(TEXT("until"),PowerUntil) || !(PowerUntil>=1 && PowerUntil<=1000) ||
+        !(*Power)->TryGetNumberField(TEXT("after"),PowerAfter) || !(PowerAfter>=0 && PowerAfter<=1)) return false;
     TSet<FString> Keys;
     for (const auto& Value:*Pages)
     {
@@ -68,6 +73,13 @@ bool FSkillBook::Load()
                 Item.Id.IsEmpty() || Keys.Contains(Item.Id) ||
                 !(*Fields)->TryGetStringField(TEXT("name"),Item.Name) || Item.Name.IsEmpty()) return false;
             Keys.Add(Item.Id);
+            if ((*Fields)->HasField(TEXT("opens")) &&
+                !(*Fields)->TryGetStringArrayField(TEXT("opens"),Item.Opens)) return false;
+            for (const auto& Key:Item.Opens)
+            {
+                if (Key.IsEmpty() || Keys.Contains(Key)) return false;
+                Keys.Add(Key);
+            }
             Previous=Item.Level;
             Skill.Unlocks.Add(MoveTemp(Item));
         }
