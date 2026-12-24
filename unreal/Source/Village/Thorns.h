@@ -47,7 +47,7 @@ struct FBladeClock
     uint8 Defense=0;
     double DefenseUntil=-1;
     float DefenseYaw=0,QueuedYaw=0;
-    bool ReleaseGuard=false;
+    bool ReleaseGuard=false,SlamHit=false;
     float Aim=0;
     FVector RollOrigin=FVector::ZeroVector;
 };
@@ -152,6 +152,7 @@ struct FBladePose
 {
     bool Equipped=false,Down=false,Aid=false,Threat=false;
     bool Twists=true,Archery=false;
+    uint8 ExtraTurns=0;
     float Pitch=0,ReleaseAge=0;
     void DrawBow(struct FCompactPose& Pose,bool Portrait);
     int Move=0;
@@ -161,6 +162,7 @@ struct FBladePose
     double Start=-1,Now=0;
     FTransform World=FTransform::Identity;
     FTransform Sword=FTransform::Identity,Shield=FTransform::Identity;
+    FTransform SwordInHand=FTransform::Identity;
     TSharedPtr<struct FSwordMotion> Motion;
     void Apply(struct FCompactPose& Pose,bool Portrait);
 };

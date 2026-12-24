@@ -64,6 +64,11 @@ def check(text):
     if shot in (3,4,7,8):
         assert any(bark>=8 and leaves>=4 for _,leaves,bark in flakes)
         print('PASS bark and leaves share the 40-piece pool')
+        k,=[int(v[0]) for v in views if v[3]==6 and v[4]==0.]
+        hold=rows[k+1:k+26]
+        assert len(hold)==25 and all(r.strips and r.cuts and r.quads for r in hold),hold
+        assert len({r.quads for r in hold})>=5
+        print('PASS bright edge and changing sparks throughout the heavy hold')
     if shot in (13,14):
         assert not flakes
 

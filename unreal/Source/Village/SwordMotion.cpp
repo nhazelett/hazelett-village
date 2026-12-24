@@ -100,7 +100,7 @@ const FMark Chop[]={
     {-.035,Trace(Backhand,Link(Light2)-.035)},
     {0,Trace(Backhand,Link(Light2))},
     {.058,{{-17,9,191},{-6,139,7},{7,25,-16},{-3,0,7},{1,13,24},{38,26,124},58}},
-    {.105,{{-11,52,174},{-3,70,8},{-25,-16,9},{-2,8,15},{26,-7,23},{44,1,123},91}},
+    {.098,{{-11,52,174},{-3,65,8},{-25,-16,9},{-2,8,15},{26,-7,23},{44,1,123},91}},
     {.138,{{-6,80,125},{-1,-18,3},{-38,-41,33},{-4,10,24},{35,-30,22},{34,-23,114},120}},
     {.187,{{5,79,106},{14,-55,-5},{-46,-67,49},{-6,14,32},{37,-35,22},{27,-42,127},147}},
     {.246,{{19,62,105},{43,-54,-19},{-44,-76,47},{-4,12,31},{35,-33,23},{23,-39,126},149}},
@@ -141,7 +141,7 @@ const FMark Skewer[]={
 // The rising part and the leap are anticipation, there is only one hit.
 // Start unwinding just after the apex. Lead with the shoulder and
 // give the blade room to descend through the last four frames at 60 Hz.
-// The contact, planted stance and follow-through stay on their old beats.
+// PoseTime maps the entry and the planted stance to the host contact.
 const FMark Breaker[]={
     {0,GatherLine},
     {.055,{{-52,16,109},{-62,-54,33},{23,42,34},{-7,-5,27},{-28,23,24},{30,36,137},54}},
@@ -277,7 +277,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
 {
     using namespace BladeRules;
     const int Play=Frame.Move;
-    const double T=Frame.Time;
+    const double T=PoseTime(Frame.Move,Frame.Time);
     const double Dt=LocalNow-Evaluated;
     Delta=FMath::Clamp(Dt,0.,.1);
     const bool Changed=Action!=Play || Started!=Frame.Start;
@@ -338,7 +338,8 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     Stand=First?Weight:FMath::FInterpConstantTo(Stand,Weight,Dt,Play==Ready?7.:15.);
     const bool Cutting=Play>=Light1 && Play<=Light4;
     const bool OwnStep=Cutting && Frame.Travel>.5 && T<ReleaseStep(Play)+.04;
-    const double Travel=(Free || (Cutting && !OwnStep)) ? Jog : 0.;
+    const bool OnLanding=(Play==Heavy && Frame.Time>=SlamContact) || (Play==Leap && Frame.Time>=AirPlant);
+    const double Travel=(Free || OnLanding || (Cutting && !OwnStep)) ? Jog : 0.;
     StrideWeight=First?Travel:FMath::FInterpConstantTo(StrideWeight,Travel,Dt,12.);
     if (Play==Ready)
     {
@@ -398,8 +399,12 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     case Heavy:
     {
         Current=Trace(Breaker,T);
+        // The leg is still tucked when the descending twist links into this gather.
+        const double ClearKnee=Window(.032,.063,.083,.119,T);
+        Current.Hilt.X-=12.*ClearKnee;
+        Current.Edge.X-=9.*ClearKnee;
         WristTurn=-43.*Window(.362,.421,.427,.486,T);
-        Height=Elevation(Play,T);
+        Height=Elevation(Play,Frame.Time);
         InAir=Window(.064,.165,.321,.42,T);
         Lift.X=InAir*(27.+22.*Ease(.125,.237,T));
         Lift.Y=InAir*(14.+11.*Ease(.18,.303,T));
@@ -409,7 +414,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     case Leap:
     {
         Current=Trace(Butterfly,T);
-        Height=Elevation(Play,T);
+        Height=Elevation(Play,Frame.Time);
         InAir=Window(.155,.254,.834,.924,T);
         Bank=Window(.188,.352,.804,.925,T);
         const double Closed=Window(.281,.399,.708,.846,T);
@@ -418,9 +423,9 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Lift.Y=InAir*FMath::Lerp(34.-14.*Lead,6.,Closed);
         // Pass the hilt outside the knee before folding up for the twist.
         Lift.X*=.6+.4*Ease(.236,.333,T);
-        // Three long-axis twists. Accelerate through each downstroke and
+        // Accelerate through the long-axis twists on each downstroke and
         // open the legs again before the ground comes back underneath.
-        const double Count=FMath::Clamp(.5+(T-Moves[Leap].First)/AirBeat,0.,3.);
+        const double Count=AirTurns(Frame.Time,Frame.ExtraTurns);
         const double Revolutions=Frame.Twists?Count:FMath::Min(1.,Count);
         Turn=360.*(Revolutions-.025*FMath::Sin(2.*UE_DOUBLE_PI*Revolutions));
         const double Pulse=FMath::Cos(FMath::DegreesToRadians(Turn));
@@ -556,7 +561,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
 void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
 {
     const auto Step=Steps(Action);
-    const bool Recover=BladeRules::Swing(Action) && Frame.Time>=Step.Recover;
+    const bool Recover=BladeRules::Swing(Action) && BladeRules::PoseTime(Action,Frame.Time)>=Step.Recover;
     if ((!Recover && Action!=BladeRules::Ready && Action!=BladeRules::Guard) || Frame.Down || Frame.Aid ||
         Frame.Speed>14 || Stand<.985)
     {
@@ -634,7 +639,7 @@ FQuat FSwordMotion::Orientation(const FBladePose& Frame) const
                Rotate(FVector::ZAxisVector,-10.*Tuck);
     if (Action==Leap)
     {
-        const double Drift=-11.+19.*Ease(.195,.908,Frame.Time);
+        const double Drift=-11.+19.*Ease(.195,.908,PoseTime(Action,Frame.Time));
         return Rotate(FVector::ZAxisVector,Drift*Bank)*Rotate(FVector::YAxisVector,-89.*Bank)*
                Rotate(FVector::ZAxisVector,Turn-145.*Bank);
     }
@@ -646,7 +651,7 @@ FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Si
     using namespace BladeRules;
     const bool Right=Side<0;
     const int Id=Right?0:1;
-    const double T=Frame.Time;
+    const double T=PoseTime(Frame.Move,Frame.Time);
     const auto Step=[&](const FSwordLine& Form)
     {
         return FVector(Side*Form.Base.Z,Right?Form.Base.X:Form.Base.Y,Sole);

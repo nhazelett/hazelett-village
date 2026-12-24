@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "CampAnimation.h"
+#include "SwordFeedback.h"
 #include "CampJournal.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "CampRules.h"
@@ -43,7 +44,19 @@ struct FImpactView
 // so a second impact or a frame hitch cannot accumulate drift in the aim.
 FImpactView Impact(double T,bool Sword,uint8 Kind,uint8 Action)
 {
-    if (T<0. || T>=.32 || (Sword && Action==Leap)) return {};
+    if (T<0. || (Sword && Action==Leap)) return {};
+    if (Sword && Action==Heavy && T<.70)
+    {
+        // The camera travels across the cut while the two figures hold.
+        // Recoil once on impact and release on the way back to the trail.
+        const double Press=1.-FMath::SmoothStep(0.,.193,T);
+        const double Drift=FMath::SmoothStep(.007,.288,T);
+        const double EaseOut=1.-FMath::SmoothStep(SlamHold,.70,T);
+        const double Kick=FMath::SmoothStep(.024,.12,T)*(1.-FMath::SmoothStep(.12,.268,T));
+        return {(-42.*Press-18.*Drift+24.*Kick)*EaseOut,(6.6-27.*Drift-8.*Kick)*EaseOut,
+            (-7.*Press+14.*Drift)*EaseOut,(-3.85*Press+1.93*Kick-1.3*Drift)*EaseOut};
+    }
+    if (T>=.32) return {};
     if (!Sword && (Kind==Ring || Kind==Catch))
     {
         const bool Turned=Kind==Ring;
@@ -53,19 +66,18 @@ FImpactView Impact(double T,bool Sword,uint8 Kind,uint8 Action)
         if (Turned) return {-23.*Pulse,-10.*Kick-4.*Lift,7.*Lift-5.*Kick,-3.15*Pulse};
         return {14.*Pulse,6.4*Kick,-5.*Lift-4.*Kick,.85*Pulse};
     }
-    if (Sword && (Action==Heavy || Action==Light4 || Action==Riposte))
+    if (Sword && (Action==Light4 || Action==Riposte))
     {
         // One follow-through along the line of the cut, then settle.
-        const bool Slam=Action==Heavy;
-        const double Force=Slam?1.:Action==Light4?.79:.62;
-        const double Duration=Slam?.31:.273;
+        const double Force=Action==Light4?.79:.62;
+        const double Duration=.273;
         const double Fade=Force*(1.-FMath::SmoothStep(.057,Duration,T));
         const double CatchUp=1.-FMath::SmoothStep(.042,.188,T);
         const double Rebound=FMath::SmoothStep(.04,.106,T)*(1.-FMath::SmoothStep(.106,.247,T));
         const double Turn=FMath::SmoothStep(.013,.104,T);
-        const double Across=FMath::Lerp(Slam?6.6:-12.,Slam?-5.:4.,Turn);
+        const double Across=FMath::Lerp(-12.,4.,Turn);
         return {(-29.*CatchUp+13.*Rebound)*Fade,Across*Fade,
-            (Slam?-5.:-3.5)*(1.-Turn)*Fade,(-3.85*CatchUp+1.86*Rebound)*Fade};
+            -3.5*(1.-Turn)*Fade,(-3.85*CatchUp+1.86*Rebound)*Fade};
     }
     const double Pulse=(!Sword && Kind==Skip?1.:.41)*(1.-FMath::SmoothStep(.018,.27,T));
     const double Sign=Sword && (Action==Light2 || Action==ReturnCut)?-1.:1.;
@@ -210,7 +222,7 @@ void ACamper::AimAtTarget(float Dt)
             *Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
             CAMP_LOG(Warning,TEXT("Could not save sword camera choice for player %d."),CameraSeat);
     }
-    double Near=2200.;
+    double Near=2200.,Elder=2200.;
     const bool AimBow=HasBowOut();
     const auto& Story=State->Story;
     const auto& Hunter=Story.Hunt.For(Slot);
@@ -223,7 +235,14 @@ void ACamper::AimAtTarget(float Dt)
     if (BowFrame<.001f) BowFrame=0;
     if (bInWood && !Crossing() && !AimBow)
         for (const auto& T:State->Pack)
-            if (T.Life) Near=FMath::Min(Near,FVector::Dist2D(T.Point,GetActorLocation()));
+            if (T.Life)
+            {
+                const double Gap=FVector::Dist2D(T.Point,GetActorLocation());
+                Near=FMath::Min(Near,Gap);
+                if (T.Boss && T.Met) Elder=FMath::Min(Elder,Gap);
+            }
+    StumpFrame=FMath::FInterpTo(StumpFrame,float(1.-FMath::SmoothStep(780.,1520.,Elder)),Dt,4.f);
+    if (StumpFrame<.001f) StumpFrame=0;
     const float Frame=float(1.-FMath::SmoothStep(500.,1150.,Near));
     BattleFraming=FMath::FInterpTo(BattleFraming,Frame,Dt,5.f);
     if (BattleFraming<.001f) BattleFraming=0;
@@ -236,19 +255,22 @@ void ACamper::AimAtTarget(float Dt)
         const FRotator Held(-9.,Look.Rotation().Yaw+5.,0);
         PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Held,Dt,5.5f));
     }
-    const double Age=State->StageTime()-FMath::Max(CatchAt,ContactAt);
+    const bool FollowHit=SwordFeedback::FollowBlade(ContactMove,ContactAt,CatchKind,CatchAt);
+    const double Age=State->StageTime()-(FollowHit?ContactAt:CatchAt);
     const auto Hit=bInWood && !bSteadyBlade && !Crossing()?
-        Impact(Age,ContactAt>CatchAt,CatchKind,ContactMove):FImpactView{};
+        Impact(Age,FollowHit,CatchKind,ContactMove):FImpactView{};
     const double T=State->StageTime()-Blade.Start;
-    const double Rise=!bInWood?0.:Blade.Action==BladeRules::Heavy?
-        FMath::SmoothStep(.017,.21,T)*(1.-FMath::SmoothStep(.32,.68,T)):
-        Blade.Action==BladeRules::Leap?FMath::SmoothStep(.093,.35,T)*(1.-FMath::SmoothStep(.73,1.095,T)):0.;
+    // Lead the upward slash a little, linger through the plunge. Only
+    // the local fighter steers this view, including with F7 enabled.
+    const double Follow=bInWood?SwordFeedback::AirView(Blade.Action,T):0.;
+    FlightFrame=FMath::FInterpTo(FlightFrame,float(Follow),Dt,19.f);
+    if (FlightFrame<.0001f || !bInWood) FlightFrame=0;
+    const auto FrameView=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame);
     if (auto* Arm=FindComponentByClass<USpringArmComponent>())
     {
-        Arm->TargetArmLength=435+95*BattleFraming+Hit.Distance+64*Rise-146*BowFrame;
-        Arm->SocketOffset.Y=82*BattleFraming+Hit.Side+FHuntRules::Get().Shoulder*BowFrame+124*StudyFrame;
-        const double High=bInWood?52.+16.*BowFrame:68.;
-        Arm->TargetOffset.Z=FMath::Lerp(High,32.,double(BattleFraming))+Hit.Up+42*Rise;
+        Arm->TargetArmLength=FrameView.Length+Hit.Distance-146*BowFrame;
+        Arm->SocketOffset.Y=FrameView.Side+Hit.Side+FHuntRules::Get().Shoulder*BowFrame+124*StudyFrame;
+        Arm->TargetOffset.Z=FrameView.Up+Hit.Up+(bInWood?16.*BowFrame:16.);
     }
     if (auto* Camera=FindComponentByClass<UCameraComponent>())
         Camera->SetFieldOfView(float(74.+Hit.Lens-15.*BowFrame));
@@ -273,7 +295,8 @@ void ACamper::AimAtTarget(float Dt)
         // Keep both silhouettes clear. Movement still aims at the foe, not
         // the offset camera. Bias the view more as the attacker crowds in.
         const double Close=1.-FMath::SmoothStep(88.,345.,Delta.Size2D());
-        const FRotator Desired(-12.-BattleFraming*13.,Delta.Rotation().Yaw-BattleFraming*(28.+24.*Close),0);
+        const FRotator Desired(-12.-BattleFraming*5.+StumpFrame*6.-FlightFrame*5.,
+            Delta.Rotation().Yaw-BattleFraming*(29.+26.*Close)-StumpFrame*9.,0);
         // Ease into lock instead of jumping to full speed. At a half
         // turn keep the orbit direction, favouring the open side of the
         // shoulder camera when rolling through the target.
@@ -341,14 +364,19 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     auto& C=BladeClock;
     if (Held && RequestedPace==2 && !GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero())
         Sprint=true;
-    const double Open=Blade.Attacking()?Blade.Start+Link(Blade.Action):C.Ready;
+    const double Open=Blade.Attacking()?Blade.Start+Link(Blade.Action,C.SlamHit):C.Ready;
     if (Now<Open || (Blade.Attacking() && Moves[Blade.Action].Contact(C.Beat)>=0))
     {
         const bool CounterReady=Blade.Response && Now<=Blade.CounterUntil;
-        if (!C.Queued && !C.Defense && (Open-Now<=Buffer || CounterReady))
+        // A tap during the descent survives a confirmed hit pause.
+        // The host shortens the link on a miss, even without rendering.
+        // A subsequent guard or roll still wins over this queued input.
+        const double Window=Blade.Action==Heavy?.28+(C.SlamHit?SlamHold:0.):Blade.Action==Leap?.46:Buffer;
+        const double Grace=Blade.Action==Heavy && !C.Beat?SlamHold:0.;
+        if (!C.Queued && !C.Defense && (Open-Now<=Window || CounterReady))
         {
             C.Queued=true;
-            C.QueuedUntil=Now+(CounterReady?Counter:Buffer)+.045;
+            C.QueuedUntil=Now+(CounterReady?Counter:Window+Grace)+.045;
             C.QueuedHeavy=Held;
             C.QueuedSprint=Sprint;
             C.QueuedYaw=C.Aim;
@@ -374,6 +402,7 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     Blade.Facing=C.Aim;
     C.Ready=Now+Cut.Duration;
     C.ChainEnd=C.Ready;
+    C.SlamHit=false;
     C.Previous=Action;
     C.Beat=0;
     C.Queued=false;
@@ -661,7 +690,7 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
         C.Defense=0;
         if (Now<=C.DefenseUntil) Defend(Host,Now,Button,C.DefenseYaw,C.ReleaseGuard);
     }
-    const double Next=Blade.Attacking()?Blade.Start+Link(Blade.Action):C.Ready;
+    const double Next=Blade.Attacking()?Blade.Start+Link(Blade.Action,C.SlamHit):C.Ready;
     if (C.Queued && Now>=Next)
     {
         C.Queued=false;

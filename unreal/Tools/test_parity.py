@@ -50,9 +50,9 @@ def check_sword(game):
         actual = list(map(float, line.split(',')))
         assert all(abs(a-b)<1e-6 for a,b in zip(actual, values, strict=True)), (name, actual, values)
     assert 'constexpr Move OriginalCuts[]=' in rules
-    assert [float(numbers[k]) for k in ('GroundBPM','AirBPM','OpeningContact')] == [146.,353.,.066]
+    assert [float(numbers[k]) for k in ('GroundBPM','AirBPM','OpeningContact')] == [146.,187.5,.066]
     print('PASS ten original sword moves and beats, vitals, parry, counters and both Thornling attacks')
-    print('PASS Unreal sword rhythm targets 146 and 353 BPM, first contact at 66 ms')
+    print('PASS Unreal sword rhythm targets 146 and 187.5 BPM, first contact at 66 ms')
 
 
 def check(game):

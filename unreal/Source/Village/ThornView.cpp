@@ -69,6 +69,11 @@ struct FThornView
         Art.Struck=State.StageTime();
         Art.Strike=Style;
         Art.Pause=BladeRules::ContactHold(Style);
+        const auto& Foe=State.Pack[Best];
+        // A boss can finish an attack through a heavy blow. Give the
+        // tell back in time to read and defend the scheduled strike.
+        if (Foe.Boss && (Foe.Phase==BladeRules::Tell || Foe.Phase==BladeRules::Attack))
+            Art.Pause=FMath::Clamp(Foe.At+Foe.Strike().Contact()-Art.Struck-.255,0.,Art.Pause);
         Art.Caught=Art.Body->GetComponentTransform();
         Art.CaughtCrown=Art.Crown;
 #if !UE_BUILD_SHIPPING
@@ -186,7 +191,7 @@ void ACampState::ShowThorns(float Dt)
         }
         // Only play this transition for a defeat the viewer actually saw.
         // A save joined in the middle of regrowth must stay empty.
-        if (Art.Alive && !T.Life && bWoodView) Art.Defeat=Now;
+        if (Art.Alive && !T.Life && bWoodView) Art.Defeat=FMath::Max(Now,Art.Struck+Art.Pause);
         Art.Alive=bWoodView && T.Life;
         const double Finish=FMath::Clamp((Now-Art.Defeat)/.36,0.,1.);
         const bool Visible=bWoodView && (T.Life || Finish<1.);

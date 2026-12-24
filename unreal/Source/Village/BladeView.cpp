@@ -118,7 +118,12 @@ void ACamper::WeaponFrame(const FBladePose& Pose)
     }
     if (!BladeMesh || !WithBlade() || Pose.Down || Pose.Aid ||
         BladeMesh->GetAttachParent()!=GetMesh()) return;
-    BladeMesh->SetRelativeTransform(Pose.Sword);
+    // A component rotating in mesh space loses roll near +/-90 degrees
+    // of pitch. Let the actual wrist drive every cut through that pole.
+    static const FName RightHand(TEXT("HandR"));
+    if (BladeMesh->GetAttachSocketName()!=RightHand)
+        BladeMesh->AttachToComponent(GetMesh(),FAttachmentTransformRules::SnapToTargetIncludingScale,RightHand);
+    BladeMesh->SetRelativeTransform(Pose.SwordInHand);
     ShieldMesh->SetRelativeTransform(Pose.Shield);
     BladeMesh->SetVisibility(true);
     ShieldMesh->SetVisibility(true);

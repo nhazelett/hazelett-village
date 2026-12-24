@@ -33,15 +33,20 @@ def locate(mix, source, frame, radius=HZ//6):
     return (start + best) * 60 / HZ, match[best]
 
 
-def check(directory, pair, parry):
+def check(directory, pair, parry, air=None):
     # Scripted review shots 3 and 5. Compare each *first* use to the frame
     # on which the action issued the cue, including both shield contacts.
     cases = [
         (pair, [('SilkCut', 1.048, 37), ('CrossWind', 1.096, 60),
-                ('FalconDive', 1.048, 105), ('BoughCrack', 1., 114), ('BoughCrack', .83, 169)]),
+                ('FalconDive', 1.048, 105), ('BoughCrack', 1., 114), ('SilkCut', .79, 148),
+                 ('FalconDive', 1., 177), ('BoughCrack', .83, 187)]),
         (parry, [('ShieldStars', 1., 89), ('BoughCrack', 1., 104), ('BoughCrack', 1., 113),
                  ('SilverSlip', 1., 139), ('ShieldStars', 1., 243), ('BoughCrack', 1., 258)]),
     ]
+    if air:
+        cases.append((air, [('SilkCut', .79, 61), ('FalconDive', 1.096, 70), ('FalconDive', 1.096, 89),
+                            ('FalconDive', 1.096, 108), ('SolePlant', .78, 127), ('SilkCut', .79, 137),
+                            ('FalconDive', 1., 166), ('BoughCrack', .83, 175)]))
     misses = []
     for path, cues in cases:
         mix = mono(path)
@@ -61,5 +66,6 @@ if __name__ == '__main__':
     parser.add_argument('directory', type=Path, help='Generated sword WAV directory')
     parser.add_argument('pair', type=Path, help='Shot 3 Swordplay.wav')
     parser.add_argument('parry', type=Path, help='Shot 5 Swordplay.wav')
+    parser.add_argument('--air', type=Path, help='Shot 7 Swordplay.wav')
     options = parser.parse_args()
-    check(options.directory, options.pair, options.parry)
+    check(options.directory, options.pair, options.parry, options.air)

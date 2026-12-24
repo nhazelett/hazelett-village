@@ -5,6 +5,39 @@
 // Presentation only. All decisions and timers still belong to the host.
 namespace SwordFeedback
 {
+    // A lunge can hit on the very same host tick as a slam. Both
+    // effects still play, but give the camera a single direction.
+    constexpr bool FollowBlade(int Move,double Hit,int Response,double Answer)
+    {
+        return Hit>Answer || (Move==BladeRules::Heavy && Response==BladeRules::Bruise &&
+            Hit>=0. && Answer-Hit<BladeRules::SlamHold);
+    }
+
+    struct Framing
+    {
+        double Length,Side,Up;
+    };
+
+    constexpr Framing Lens(double Near,double Elder,double Air)
+    {
+        return {435.+247.*Near+138.*Elder+(354.-175.*Near-76.*Elder)*Air,
+            94.*Near+13.*Elder,52.-6.*Near+44.*Elder+(215.-30.*Near-41.*Elder)*Air};
+    }
+
+    constexpr double AirView(int Act,double T)
+    {
+        auto Phase=[](double X)
+        {
+            X=std::clamp(X,0.,1.);
+            return X*X*(3.-2.*X);
+        };
+        if (Act==BladeRules::Heavy)
+            return Phase((T+.01)/.361)*(1.-Phase((T-.401)/.381));
+        if (Act==BladeRules::Leap)
+            return Phase((T-.097)/.469)*(1.-Phase((T-.755)/.423));
+        return 0.;
+    }
+
     // Only the owning guest prepares a gesture while waiting for the host.
     // Receiving an action consumes the gesture. No reply means easing back
     // to rest, without ever entering an attack, guard or dodge.
@@ -47,7 +80,7 @@ namespace SwordFeedback
         {
             using namespace BladeRules;
             const double Age=Now-Confirmed;
-            if (!Swing(Action) || Confirmed<Start || Age<0. || Age>=.245) return Elapsed;
+            if (!Swing(Action) || Confirmed<Start || Age<0. || Age>=(Action==Heavy?1.:.245)) return Elapsed;
             const auto& Cut=Moves[Action];
             double Beat=Cut.First;
             for (double Next:{Cut.Second,Cut.Third})
@@ -66,6 +99,16 @@ namespace SwordFeedback
             {
                 Stamp=Confirmed;
                 Floor=std::clamp(double(Previous),Beat,double(Elapsed));
+            }
+            if (Action==Heavy)
+            {
+                // A confirmed blow can be held when already in contact,
+                // never by rewinding a delayed guest. Keep the first few
+                // frames out of the hold at full speed for a rising link.
+                if (T<=Pause) return float(Floor);
+                const double Back=std::max(0.,Beat+Pause-Floor);
+                const double U=std::clamp((T-Pause-.12)/(End-Pause-.12),0.,1.);
+                return float(Elapsed-Back*(1.-U*U*(3.-2.*U)));
             }
             const double U=std::clamp((T-Pause)/(End-Pause),0.,1.);
             return float(Floor+(Elapsed-Floor)*(U*U*(3.-2.*U)));

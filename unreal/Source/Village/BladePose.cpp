@@ -360,7 +360,8 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     // moving hips onto the gait, then solve each knee from the resulting
     // thigh and boot. The fourth cut takes both feet off the ground.
     const double Tilt=Line.Load.X*.92+.085*(Line.Spine.Y-Line.Spine.X);
-    const bool GroundCut=Move>=Light1 && Move<=Light4;
+    const bool GroundCut=(Move>=Light1 && Move<=Light4) ||
+        (Move==Heavy && Time>=SlamContact) || (Move==Leap && Time>=AirPlant);
     double Stride=GroundCut?Flow.StrideWeight:0.;
     if (Move==Light4)
         Stride*=1.-FMath::SmoothStep(0.,.083,double(Time))*(1.-FMath::SmoothStep(.25,.345,double(Time)));
@@ -565,7 +566,13 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         Rig.Seat(End,Fist);
         Rig.Seat(Right?TEXT("CuffR"):TEXT("CuffL"),Sleeve);
         const auto Grip=Grasp.Grip;
-        if (Right) Sword=FTransform(Tool,Grip);
+        if (Right)
+        {
+            Sword=FTransform(Tool,Grip);
+            // The grip does not change during a cut. Keep the actor's
+            // weapon in bone space, including when the edge points down.
+            SwordInHand=Sword.GetRelativeTransform(Rig.Rest(Rig.Index(End))*Fist);
+        }
         else Shield=Carry(Tool,SwordGrip::Bar(),Grip);
     }
 

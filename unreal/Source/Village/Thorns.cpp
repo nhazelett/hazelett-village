@@ -347,6 +347,7 @@ bool FThornScene::Harm(ACampState& State,ACampMode& Host,ACamper& Player,int32 I
     const bool Magic=Name.StartsWith(TEXT("spell_"));
     T.Life=FMath::Max(0,T.Life-Damage);
     T.Hurt=Now;
+    if (!Magic && Player.Blade.Action==Heavy) Player.BladeClock.SlamHit=true;
     Host.BattleEvent(Magic?TEXT("spell_hit"):TEXT("sword_hit"),&Player,Id,T.Point,Damage,Name);
     if (!Magic) Host.AwardSkill(Player,TEXT("sword_hit"));
     State.Clash(T.Point+FVector(0,0,65),Contact,Player.Slot,Magic?uint8(Heavy):Player.Blade.Action);

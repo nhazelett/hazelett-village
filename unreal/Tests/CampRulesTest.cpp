@@ -222,14 +222,38 @@ int main()
         for (int I=Light1;I<Light4;++I)
             assert(std::abs(Link(I)+Moves[I+1].First-Moves[I].First-60./146.)<1e-8);
         for (int N=1;N<=2;++N)
-            assert(std::abs(Moves[Leap].Contact(N)-Moves[Leap].Contact(N-1)-60./353.)<1e-8);
-        assert(ContactHold(Heavy)==.05 && ContactHold(Leap)==0.);
-        assert(Elevation(Heavy,.27)>110 && Elevation(Leap,.5)>100);
-        assert(Elevation(Heavy,.421)==0. && Elevation(Leap,.925)==0.);
+            assert(std::abs(Moves[Leap].Contact(N)-Moves[Leap].Contact(N-1)-60./187.5)<1e-8);
+        assert(ContactHold(Heavy)==.44 && ContactHold(Leap)==0.);
+        assert(Link(Heavy,false)>Defense(Heavy) && Link(Heavy,false)<.87);
+        assert(std::abs(Link(Heavy)-Link(Heavy,false)-SlamHold)<1.e-8);
         assert(Elevation(Heavy,.07)==0. && Elevation(Light1,.25)==0.);
+        assert(Elevation(Heavy,.43)>350 && Elevation(Heavy,Moves[Heavy].First)==0.);
+        assert(std::abs(PoseTime(Heavy,Moves[Heavy].First)-.42)<1.e-8);
+        assert(Elevation(Leap,Moves[Leap].Second)>410 && Elevation(Leap,AirPlant)==0.);
+        assert(std::abs(PoseTime(Leap,AirPlant)-.924)<1.e-8);
+        for (int More=0;More<=2;++More)
+        {
+            assert(AirTurns(AirPlant,More)==3+More);
+            for (int N=0;N<3;++N)
+            {
+                const double At=Moves[Leap].Contact(N);
+                assert(std::abs(AirTurns(At,More)-(.5+N+std::min(N,More)))<1.e-8);
+                assert(Elevation(Leap,At)>107.);
+            }
+        }
+        for (int Act:{Heavy,Leap})
+        {
+            assert(Link(Act)>Defense(Act) && Link(Act)<Moves[Act].Duration);
+            for (int K=1;K<=2000;++K)
+            {
+                const double T=K*.001;
+                assert(PoseTime(Act,T)>PoseTime(Act,T-.001));
+                assert(Elevation(Act,T)>=0. && std::abs(Elevation(Act,T)-Elevation(Act,T-.001))<3.);
+            }
+        }
         assert(Defense(Riposte)>.26 && Defense(Heavy)>.48 && Defense(Light1)==Moves[Light1].First);
         assert(Link(Light1)+Link(Light2)+Link(Light3)+LastContact(Light4)<1.3);
-        std::puts("PASS four cuts at 146 BPM, 353 BPM twist, recovery links and defense after the final contact");
+        std::puts("PASS four cuts at 146 BPM, 187.5 BPM twist, recovery links and defense after the final contact");
         std::puts("PASS sword chains, reach, stamina, gold parry, red spin, dodge and saved vitals");
     }
     {

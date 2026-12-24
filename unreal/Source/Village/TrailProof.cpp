@@ -431,7 +431,8 @@ void ACamper::TrailProof(float Dt)
                 It->GetMesh()->IsVisible() && It->GetMesh()->GetSkeletalMeshAsset())
             {
                 const int Parts=int(Sword && Sword->IsVisible())+int(Shield && Shield->IsVisible());
-                const auto Tip=Sword?Sword->GetRelativeTransform().TransformPosition({0,0,81.45}):FVector::ZeroVector;
+                const auto Tip=Sword?It->GetMesh()->GetComponentTransform().InverseTransformPosition(
+                    Sword->GetComponentTransform().TransformPosition({0,0,81.45})):FVector::ZeroVector;
                 UE_LOG(LogTemp,Display,TEXT("BLADE_CARRY %d %d %d %d %d %.1f %.1f %.1f"),
                     Slot,It->Slot,int(It->bInWood),It->RenderedAction,Parts,Tip.Z,
                     Shield?Shield->GetRelativeLocation().Z:0.,It->GetMesh()->GetMorphTarget(
