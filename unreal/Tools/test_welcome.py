@@ -69,12 +69,30 @@ def route(g, seat, start, end, reach):
     stage=next(l for l in PLAN['lots'] if l['id']=='pavilion')['at_cm']
     def rim(a,b):
         # The finished pavilion is a raised floor with steps only at the front.
-        gap=math.dist((a,b),(stage[0],stage[1]+45))
-        return getattr(g,'floor',False) and 325<gap<440 and not (abs(a-stage[0])<=75 and b>stage[1])
+        if not getattr(g,'floor',False):return False
+        x,y=a-stage[0],b-stage[1]
+        # Keep both outside edges solid but allow the level walk between them.
+        front=math.hypot(x,y-45)
+        back=math.hypot((x-70)/2,(y+1220)/1.72)
+        if abs(x)<149 and -740<y<-214:return False
+        if 325<front<440:return not (abs(x)<=75 and y>0)
+        if 340<back<408:return True
+        return -643<y<-247 and 148<abs(x)<259
     # Finished houses are solid. A lot still being worked on is where the walk starts or ends.
     houses=[]
     for lot in PLAN['lots']:
         if lot['id'] in ('kitchen','pavilion','old_shed'):
+            continue
+        # Same entrances. Allow for the new walls behind them.
+        if lot['id']=='town_hall':
+            x,y,_=lot['at_cm']
+            d,w=lot['footprint_cm']
+            houses.append((x-260,y-85,0,1,d*.73+42,w*.82+42))
+            continue
+        if lot['id']=='cottage':
+            x,y=door('cottage')
+            d,w=lot['footprint_cm']
+            houses.append((x-d/2-PLAN['door_clearance_cm'],y,1,0,d/2+42,w/2+42))
             continue
         # The band house turns with its porch, so keep clear of it both ways round.
         for porch in (0,PLAN['post']['porch_degrees']) if lot['id']=='band_house' else (0,):

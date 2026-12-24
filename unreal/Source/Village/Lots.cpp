@@ -1,4 +1,5 @@
 #include "Lots.h"
+#include "VillageSquare.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
@@ -62,6 +63,11 @@ const TCHAR* FVillagePlan::ClearFor(const FVector& P,double HalfX,double HalfY,d
     };
     if (Crowds(FVector::ZeroVector,KeepClear)) return TEXT("Leave the bonfire clearing open.");
     if (Crowds(Border,BorderReach)) return TEXT("Leave the trail open.");
+    // Reserve the rear stage for new work. Existing beds and fences
+    // can still be loaded, moved and reclaimed.
+    if (const auto* Stage=Lots.Find(TEXT("pavilion")); Stage &&
+        Crowds(VillageSquare::Orchestra(*Stage),VillageSquare::Radius*VillageSquare::Across+22.))
+        return TEXT("The village keeps this land for its buildings.");
     const auto D=(Centre-P).GetAbs();
     if (D.X<=Reserve.X+HalfX*Axis.X+HalfY*Axis.Y && D.Y<=Reserve.Y+HalfX*Axis.Y+HalfY*Axis.X)
     {
@@ -170,6 +176,7 @@ bool FVillagePlan::Load()
             }
         }
         Plot.Door=Plot.Local(Plot.Depth*.5+Clearance,0,0);
+        VillageSquare::SetBack(Plot);
         for (double X:{-1.,1.})
             for (double Y:{-1.,1.})
                 if (!Inside(Plot.Local(X*Plot.Depth*.5,Y*Plot.Width*.5,0))) return false;

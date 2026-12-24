@@ -1,4 +1,5 @@
 #include "LotWork.h"
+#include "VillageSquare.h"
 #include "Camp.h"
 #include "CampJournal.h"
 #include "CampScenery.h"
@@ -255,8 +256,19 @@ void LotWork::Frame(ACampState& State,ACamper& Viewer,FMinimalViewInfo& View)
     const double Angle=Cue.Side*(.36-.28*Drift);
     const double H=Cue.Shot==TEXT("kitchen")?165.:W>300.?248.:201.;
     const double Radius=Plot.Depth*.5+FMath::Max(991.,W*4.6)+96.*Drift;
-    const auto Eye=Plot.Local(Radius*FMath::Cos(Angle),Radius*FMath::Sin(Angle),H+68.+133.*Drift);
-    const auto Target=Plot.Local(23,0,H-36.+15.*Drift);
+    auto Eye=Plot.Local(Radius*FMath::Cos(Angle),Radius*FMath::Sin(Angle),H+68.+133.*Drift);
+    auto Target=Plot.Local(23,0,H-36.+15.*Drift);
+    if (Cue.Shot==TEXT("town_hall"))
+    {
+        // Track up the new aisle, between the market and the cottage.
+        Eye=Plot.Local(1690.+120.*Drift,-535.+254.*Drift,548.+286.*Drift);
+        Target=Plot.Local(26,0,313.+21.*Drift);
+    }
+    else if (Cue.Shot==TEXT("pavilion") && VillageSquare::ClearRear(State))
+    {
+        Eye=Plot.Local(1610.+238.*Drift,408.-420.*Drift,532.+587.*Drift);
+        Target=Plot.Local(VillageSquare::Rear*.72,0,377.);
+    }
     View.Location=FMath::Lerp(View.Location,Eye,Mix);
     View.Rotation=FQuat::Slerp(View.Rotation.Quaternion(),(Target-Eye).Rotation().Quaternion(),Mix).Rotator();
     View.FOV=FMath::Lerp(View.FOV,64.5f,float(Mix));

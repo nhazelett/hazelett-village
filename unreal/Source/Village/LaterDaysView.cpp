@@ -1,4 +1,8 @@
 #include "LaterDays.h"
+#include "VillageSquare.h"
+#include "TowerLens.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "ScenePieces.h"
 #include "TrailRules.h"
 #include "Components/PointLightComponent.h"
@@ -9,6 +13,7 @@
 namespace
 {
 using Tint=const TCHAR*;
+const FVector TowerOffset(-54.,-279.,0);
 
 // Simple upright figures. One height each, facing along X.
 struct FFigure
@@ -90,10 +95,10 @@ void Ezgi(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     if (Later.Ox.Body)
     {
         // One very patient ox, still in his traces. From the next morning he
-        // stands loose behind the wagon.
+        // grazes beyond the wagon, out of the practice ring.
         Later.Here.Add(TEXT("ox"));
         const bool Loose=S.Day>7;
-        Later.Ox.Locate(Loose?Van+FVector(-20,-190,0):Van+FRotator(0,Course.Yaw,0).RotateVector({352,0,0}),
+        Later.Ox.Locate(Loose?Van+FVector(1330,389,0):Van+FRotator(0,Course.Yaw,0).RotateVector({352,0,0}),
             Loose?180.f:float(Course.Yaw));
         Later.Ox.Body->SetWorldScale3D(FVector(1.12));
         if (Rolling && Rolling->Moving && Later.OxWalk.Count())
@@ -259,7 +264,13 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
     const TCHAR* Lights[]={TEXT("rope_a"),TEXT("rope_b")};
     // The finished pavilion is a stone stage with a high ceiling.
     const bool Tall=CampScenery::Model(TEXT("NamingPavilion"))!=nullptr;
-    const double Door=Tall?278.:Plot.Depth*.5+22,Lift=Tall?201.:0.;
+    const bool Wide=VillageSquare::ClearRear(View.State);
+    const double Decor=Wide?1.:.5;
+    auto At=[&](double X,double Y,double Z)
+    {
+        return Wide?VillageSquare::Local(Plot,X,Y,Z):Plot.Local(X,Y,Z);
+    };
+    const double Door=Tall?278.:376.,Lift=Tall?201.:182.;
     // Two standing lanterns light the front steps.
     for (int32 I=0;I<2;++I)
     {
@@ -278,14 +289,14 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
     if (S.Done(TEXT("roof_ribbon")))
     {
         // A bow over the steps, small enough to leave the bell in view.
-        const double Tie=Tall?366.:247.;
+        const double Tie=Tall?366.:355.;
         const FRotator Front(0,Plot.Facing,0);
-        View.Shape(TEXT("bowknot"),Plot.Local(Door+3,0,Tie),{11,14,14},TEXT("f1c75d"),Front,TEXT("Sphere"));
+        View.Shape(TEXT("bowknot"),At(Door+3,0,Tie),FVector(22,28,28)*Decor,TEXT("f1c75d"),Front,TEXT("Sphere"));
         for (int32 Side:{-1,1})
         {
             const FString Id=Side<0?TEXT("bowl"):TEXT("bowr");
-            View.Shape(Id+TEXT("loop"),Plot.Local(Door,Side*20,Tie+5),{7,36,20},TEXT("c14f45"),FRotator(0,Plot.Facing,Side*-17.f),TEXT("Sphere"));
-            View.Shape(Id+TEXT("tail"),Plot.Local(Door,Side*9,Tie-17),{2.5,9,31},TEXT("c14f45"),
+            View.Shape(Id+TEXT("loop"),At(Door,Side*20,Tie+5),FVector(14,72,40)*Decor,TEXT("c14f45"),FRotator(0,Plot.Facing,Side*-17.f),TEXT("Sphere"));
+            View.Shape(Id+TEXT("tail"),At(Door,Side*9,Tie-17),FVector(5,18,62)*Decor,TEXT("c14f45"),
                 FRotator(0,Plot.Facing,Side*(16.f+3.f*float(FMath::Sin(T*1.6+Side)))));
         }
     }
@@ -294,16 +305,16 @@ void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Sce
     if (Ring && Scene.RangAt<0)
     {
         Scene.RangAt=T;
-        CampScenery::Play(View.State,TEXT("IronBell"),Plot.Local(0,0,190+Lift),1.f,.5f);
+        CampScenery::Play(View.State,TEXT("IronBell"),At(45,0,190+Lift),1.f,.5f);
     }
     if (!Ring) Scene.RangAt=-1;
     const double Age=Ring?T-Scene.RangAt:99;
     const double Swing=Age<9?FMath::Sin(Age*4.2)*23.*FMath::Exp(-Age*.35):0;
-    const auto Hang=[&](double Z){ return Plot.Local(0,FMath::Sin(FMath::DegreesToRadians(Swing))*(236-Z),Z+Lift); };
-    View.Shape(TEXT("bellrope"),Hang(224),{4,4,29},TEXT("dfbc80"));
-    View.Shape(TEXT("bell"),Hang(191),{49,49,56},TEXT("b38742"),FRotator(0,Plot.Facing,Swing),TEXT("Cone"));
-    View.Shape(TEXT("belllip"),Hang(165),{55,55,9},TEXT("d7a957"),FRotator(0,Plot.Facing,Swing),TEXT("Cylinder"));
-    View.Shape(TEXT("bellclapper"),Hang(158),{13,13,15},TEXT("5c4630"),FRotator::ZeroRotator,TEXT("Sphere"));
+    const auto Hang=[&](double Z){ return At(45,FMath::Sin(FMath::DegreesToRadians(Swing))*(236-Z),Z+Lift); };
+    View.Shape(TEXT("bellrope"),Hang(224),FVector(8,8,58)*Decor,TEXT("dfbc80"));
+    View.Shape(TEXT("bell"),Hang(191),FVector(98,98,112)*Decor,TEXT("b38742"),FRotator(0,Plot.Facing,Swing),TEXT("Cone"));
+    View.Shape(TEXT("belllip"),Hang(165),FVector(110,110,18)*Decor,TEXT("d7a957"),FRotator(0,Plot.Facing,Swing),TEXT("Cylinder"));
+    View.Shape(TEXT("bellclapper"),Hang(158),FVector(26,26,30)*Decor,TEXT("5c4630"),FRotator::ZeroRotator,TEXT("Sphere"));
 }
 
 void Balloon(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
@@ -431,12 +442,17 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     const bool Walking=Beast && Beast->Moving;
     const FVector Home=LaterDays::Tower();
     // Long slow steps. The whole tower leans into each one.
-    const double Tread=Beast?Beast->Travelled/58.:0.;
+    constexpr double SizeUp=2.;
+    const double Tread=Beast?Beast->Travelled/(58.*SizeUp):0.;
     const FVector P=Beast?Beast->At+FVector(0,0,Walking?FMath::Abs(FMath::Sin(Tread))*7.:0.):Home;
     const double Breath=FMath::Sin(T*.6)*3;
+    // The engine pose, tower and smoke scale together. The bench,
+    // the stove and the person at the door still fit a human hand.
+    bool Tower=true;
     auto Part=[&](const TCHAR* Id,FVector At,FVector Size,Tint Hue,Tint Kind=TEXT("Sphere"),FRotator Turn=FRotator::ZeroRotator)
     {
-        View.Shape(FString(TEXT("tortoise-"))+Id,P+At,Size,Hue,Turn,Kind);
+        const auto Scale=Tower?SizeUp:1.;
+        View.Shape(FString(TEXT("tortoise-"))+Id,P+(Tower?TowerOffset:FVector::ZeroVector)+At*Scale,Size*Scale,Hue,Turn,Kind);
     };
     bool Real=false,Moves=false;
     auto& Later=View.State.StoryScene.Later;
@@ -445,13 +461,13 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         Real=Moves=true;
         Later.Here.Add(TEXT("tortoise"));
         // The motion carries its own weight, so the feet stay on the ground.
-        Alive->Locate(Beast?Beast->At:Home,180);
+        Alive->Locate((Beast?Beast->At:Home)+TowerOffset,180);
         // Mirrored, so the tower door opens toward the village.
-        Alive->Body->SetWorldScale3D(FVector(-1,1,1));
+        Alive->Body->SetWorldScale3D(FVector(-SizeUp,SizeUp,SizeUp));
         const double Rest=Beast?T-Beast->ActAt:99.;
-        // One full stride covers 105.6 cm in the 4 second walk.
+        // One full stride now covers 211.2 cm over the four second walk.
         double At=8.+FMath::Fmod(FMath::Max(0.,T-Later.Asleep),6.);
-        if (Beast && !Beast->Down) At=FMath::Fmod(Beast->Travelled/26.4,4.);
+        if (Beast && !Beast->Down) At=FMath::Fmod(Beast->Travelled/(26.4*SizeUp),4.);
         else if (Beast && Beast->Act==TEXT("Lie") && Rest<4.)
         {
             At=4.+Rest;
@@ -464,7 +480,7 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
     {
         Real=true;
         View.Part(TEXT("tortoise"),TEXT("TortoiseTower"),FTransform(FRotator(Walking?FMath::Sin(Tread)*1.6:0.,90.,
-            Walking?FMath::Sin(Tread*2.)*1.1:0.),P,FVector(1,1,1+Breath*.002)));
+            Walking?FMath::Sin(Tread*2.)*1.1:0.),P+TowerOffset,FVector(1,1,1+Breath*.002)*SizeUp));
     }
     if (!Real)
     {
@@ -491,12 +507,60 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
             const double U=FMath::Frac(T*.13+I*.25);
             Part(*FString::Printf(TEXT("smoke%d"),I),Flue+FVector(U*43,FMath::Sin(T+I)*9,U*170),FVector(16+U*39),TEXT("d9d2e6"));
         }
+    Tower=false;
+    if (Moves && (!Beast || (Beast->Down && Beast->Act!=TEXT("Lie"))))
+    {
+        // A narrow boarding step below the higher doorway keeps the
+        // original knock and lean within speaking distance of visitors.
+        Part(TEXT("landing"),{54,56,184},{124,68,12},TEXT("895230"),TEXT("Cube"));
+        Part(TEXT("lip"),{54,89,183},{133,5,16},TEXT("d29948"),TEXT("Cube"));
+        for (int I=0;I<10;++I)
+            Part(*FString::Printf(TEXT("stair%d"),I),{54,13.-I*18.,195.+I*19.},{93,22,9},TEXT("87502c"),TEXT("Cube"));
+        for (double Sign:{-1.,1.})
+        {
+            Part(Sign>0?TEXT("right"):TEXT("left"),{54+44*Sign,-64,271},{7,247,14},TEXT("5b3b29"),TEXT("Cube"),{0,0,46});
+            Part(Sign>0?TEXT("rpost"):TEXT("lpost"),{54+54*Sign,80,207},{9,9,89},TEXT("704226"),TEXT("Cube"));
+        }
+    }
     // The stove and the bench stand on the grass for visitors, once he has
     // stopped and somebody has carried them out.
     if (!Beast)
     {
-        Part(TEXT("stove"),{133,205,42},{56,51,68},TEXT("454c50"),TEXT("Cube"));
-        Part(TEXT("stovedoor"),{133,233,40},{31,5,27},S.Done(TEXT("pick_object"))?TEXT("ff9c4c"):TEXT("272d30"),TEXT("Cube"));
+        const bool Hot=S.Done(TEXT("pick_object"));
+        const auto Iron=TEXT("38414b"),Trim=TEXT("bd8044"),Shadow=TEXT("24272e");
+        auto Round=[&](const TCHAR* Key,FVector Offset,FVector Dimensions,Tint Colour)
+        {
+            Part(Key,FVector(133,205,0)+Offset,Dimensions,Colour,TEXT("Cylinder"));
+        };
+        for (int I=0;I<4;++I)
+            Part(*FString::Printf(TEXT("stove-foot%d"),I),{133+(I%2?20.:-20.),205+(I<2?16.:-16.),10},
+                {8,8,20},Shadow,TEXT("Cube"),{0,0,I<2?-12.:12.});
+        Round(TEXT("tray"),{0,0,20},{67,60,8},Shadow);
+        Round(TEXT("stove"),{0,0,45},{61,55,49},Iron);
+        Round(TEXT("brassfoot"),{0,0,26},{63,57,4},Trim);
+        Round(TEXT("brassrim"),{0,0,65},{63,57,4},Trim);
+        Round(TEXT("stovetop"),{0,0,72},{69,62,9},Shadow);
+        Round(TEXT("elbow"),{22,-11,79},{13,13,10},Trim);
+        Round(TEXT("flue"),{22,-11,109},{10,10,55},Shadow);
+        Round(TEXT("collar"),{22,-11,128},{13,13,7},Trim);
+        Part(TEXT("cowl"),{155,194,142},{25,25,16},Iron,TEXT("Cone"));
+        // The firebox faces the lane. A brass latch and three dark
+        // rails keep the lit coals visible from either side.
+        Part(TEXT("frame"),{133,231,46},{39,9,33},Trim,TEXT("Cube"));
+        Part(TEXT("stovedoor"),{133,236,46},{32,4,25},Hot?TEXT("ff9c4c"):Shadow,TEXT("Cube"));
+        for (int I=0;I<3;++I)
+            Part(*FString::Printf(TEXT("grate%d"),I),{125.+8*I,239,46},{2.5,2,25},Iron,TEXT("Cube"));
+        Part(TEXT("catch"),{112,237,46},{10,7,7},Trim,TEXT("Cube"));
+        // Keep a warm copper kettle and its curved handle at hand.
+        Part(TEXT("kettle"),{125,208,85},{31,26,23},TEXT("b6623b"));
+        Round(TEXT("lid"),{-8,3,96},{21,21,4},Trim);
+        Part(TEXT("spout"),{110,208,91},{7,7,21},Trim,TEXT("Cylinder"),{0,-90,48});
+        for (int I=0;I<5;++I)
+        {
+            const auto A=(I+.5)*PI/5;
+            Part(*FString::Printf(TEXT("bail%d"),I),{125,208+14.*FMath::Cos(A),88+21.*FMath::Sin(A)},
+                {3,3,13},Shadow,TEXT("Cylinder"),{0,0,A*180./PI});
+        }
         Part(TEXT("benchtop"),{-73,191,61},{151,49,8},TEXT("9b6a43"),TEXT("Cube"));
         for (int32 I=0;I<2;++I) Part(I?TEXT("benchr"):TEXT("benchl"),{I?-10.:-136.,191,28},{9,43,57},TEXT("6f4730"),TEXT("Cube"));
         const auto* Pick=S.Find(TEXT("pick_object"));
@@ -513,8 +577,7 @@ void Tortoise(FScenePieces& View,const FFamilyStory& S,double T,float Yaw)
         if (!Object(2,TEXT("whistle"),TEXT("LonelyWhistle"),-90)) Part(TEXT("whistle"),{-90,193,69},{22,7,7},TEXT("eee2c4"),TEXT("Cylinder"),{90,0,0});
         if (!Object(3,TEXT("seed"),TEXT("StubbornSeed"),-55)) Part(TEXT("seed"),{-55,191,69},{9,8,11},TEXT("775239"));
         if (!Object(4,TEXT("candle"),TEXT("SlowCandle"),-21)) Part(TEXT("candle"),{-21,191,74},{9,9,18},TEXT("f3e7c9"),TEXT("Cylinder"));
-        for (int32 I=0;I<3;++I)
-            Part(*FString::Printf(TEXT("cup%d"),I),{119.+I*14,205.-I*4,80.+I*7},{12,12,9},I%2?TEXT("d8b56b"):TEXT("77a4aa"),TEXT("Cylinder"),{0,0,I*9.f});
+
     }
 
     const auto* Scholar=Film.Find(TEXT("Ambrose"));
@@ -706,6 +769,39 @@ void Flash(FScenePieces& View,const FCastMark& Mark,int32 Number,double Age)
 }
 }
 
+bool UTowerLens::ModifyCamera(float DeltaTime,FMinimalViewInfo& View)
+{
+    const auto* Viewer=CameraOwner?Cast<ACamper>(CameraOwner->GetViewTarget()):nullptr;
+    if (!Viewer || Viewer->bInWood || !Viewer->IsLocallyControlled()) return false;
+    const auto* State=Viewer->GetWorld()->GetGameState<ACampState>();
+    if (!State || State->Story.Day!=11) return false;
+    const auto& Film=State->StoryScene.Stage;
+    const auto* Guest=Film.Find(TEXT("tortoise"));
+    if (!Guest) return false;
+    const auto Page=Viewer->LessonWindow(State->Story);
+    if (!Page.Scene || !Page.Speech || Viewer->SceneBeat!=Page.Index) return false;
+
+    // Stay wide enough for the cottage, then come down with the
+    // animal. Cut back to the usual camera for every spoken line.
+    const auto& Line=*Page.Speech;
+    if (!Line.Speaker.IsEmpty()) return false;
+    const double Mix=FMath::SmoothStep(0.,Line.Length(),Film.Age());
+    const auto Base=Guest->At+TowerOffset;
+    if (Line.Moves.Contains(TEXT("tortoise")))
+    {
+        View.Location=Base+FVector(-870.+295.*Mix,1370.-108.*Mix,326.+86.*Mix);
+        View.Rotation=(Base+FVector(-48.,0,398.)-View.Location).Rotation();
+        View.FOV=69.f;
+    }
+    else if (Line.Acts.FindRef(TEXT("tortoise"))==TEXT("Lie"))
+    {
+        View.Location=Base+FVector(-924.+92.*Mix,1248.-138.*Mix,454.-108.*Mix);
+        View.Rotation=(Base+FVector(-99.,0,390.-99.*Mix)-View.Location).Rotation();
+        View.FOV=72.f;
+    }
+    return false;
+}
+
 void FLaterScene::Arrive(ACampState& State)
 {
     if (Tried) return;
@@ -767,6 +863,17 @@ void FLaterScene::Show(ACampState& State,float Dt)
         const FVector At=LaterDays::Spot(Name,S);
         return Viewer && FVector::Dist2D(Viewer->GetActorLocation(),At)<620.?Toward(At,Viewer->GetActorLocation()):90.f;
     };
+    if (S.Day==11 && Viewer)
+    {
+        auto* Local=Cast<APlayerController>(Viewer->GetController());
+        if (auto* Camera=Local?Local->PlayerCameraManager.Get():nullptr)
+        {
+            auto* Lens=Camera->FindCameraModifierByClass(UTowerLens::StaticClass());
+            const bool Filming=State.StoryScene.Stage.Find(TEXT("tortoise"))!=nullptr;
+            if (Filming && !Lens) Camera->AddNewCameraModifier(UTowerLens::StaticClass());
+            if (!Filming && Lens) Camera->RemoveCameraModifier(Lens);
+        }
+    }
     Ezgi(View,S,T,Look(TEXT("Ezgi")));
     if (S.Day>=8) Forge(View,S,T);
     if (S.Day>=9) Pavilion(View,S,T,*this);

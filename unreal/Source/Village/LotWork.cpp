@@ -1,4 +1,5 @@
 #include "LotWork.h"
+#include "VillageSquare.h"
 
 #include "Camp.h"
 #include "CampJournal.h"
@@ -869,6 +870,197 @@ bool LotWork::Draw(ACampState& State,FLotScene& Scene,const FLotState& Lot,const
     Scene.Parts.Add(Model);
     CAMP_LOG(Display,TEXT("LOT work %s stage=%d triangles=%d"),*Lot.Id,Lot.Stage,J.Index.Num()/3);
     return true;
+}
+
+// A landing for the ceremony, with the same stone rim and plank
+// walk whether or not the painted pavilion is installed.
+void LotWork::Stage(ACampState& State,FLotScene& Scene,const FPlot& Plot)
+{
+    namespace V=VillageSquare;
+    FJoinery J;
+    const FFinish Grey(0x737578,Rock),Paver(0x998976,Rock),Gilt(0xd99a4b,Steel);
+    const FFinish Cedar(0x79442b),Blue(0x285061,Fabric),Ruby(0x9f3837,Fabric);
+    const FVector C(V::Front,0,0);
+    const double H=LaterDays::Stage;
+    auto Disk=[&](double Z,double Top,double R,FFinish Paint)
+    {
+        J.Pole(C+Upward*Z,C+Upward*Top,R,Paint,32);
+    };
+    // Chamfered foot, granite courses, coping and concentric brass bands.
+    Disk(-4,25,368,Grey.Shade(.66));
+    Disk(25,92,354,Grey.Shade(.91));
+    Disk(34,41,358,Paver);
+    Disk(89,104,363,Grey.Shade(.68));
+    Disk(103,111,370,Paver);
+    Disk(111,112,341,Gilt);
+    Disk(112,113,335,Grey);
+    Disk(113,113.4,210,Brass);
+    Disk(113.4,114,202,Grey.Shade(.83));
+    // Dress the exposed courses as individual wedges with a bevel
+    // on the top and bottom. The dark core shows through the joints.
+    auto Course=[&](double R0,double R1,double Z0,double Z1,int Count,double Phase,FFinish Paint)
+    {
+        const double Step=360./Count;
+        for (int I=0;I<Count;++I)
+        {
+            const auto Colour=Paint.Shade(.91+.025*((7*I+3)%9));
+            const FVector A=FRotator(0,I*Step+Phase+.11,0).Vector();
+            const FVector B=FRotator(0,(I+1)*Step+Phase-.11,0).Vector();
+            auto U=[&](double R,double Z){ return C+A*R+Upward*Z; };
+            auto Vt=[&](double R,double Z){ return C+B*R+Upward*Z; };
+            const double Bevel=FMath::Min(1.95,(Z1-Z0)*.26);
+            J.Face(U(R1-Bevel,Z0),Vt(R1-Bevel,Z0),Vt(R1,Z0+Bevel),U(R1,Z0+Bevel),Colour.Shade(.87));
+            J.Face(U(R1,Z0+Bevel),Vt(R1,Z0+Bevel),Vt(R1,Z1-Bevel),U(R1,Z1-Bevel),Colour);
+            J.Face(U(R1,Z1-Bevel),Vt(R1,Z1-Bevel),Vt(R1-Bevel,Z1),U(R1-Bevel,Z1),Colour.Shade(1.2));
+            J.Face(U(R0,Z1),U(R1-Bevel,Z1),Vt(R1-Bevel,Z1),Vt(R0,Z1),Colour);
+            J.Face(U(R0,Z0),U(R1,Z0),U(R1,Z1),U(R0,Z1),Colour.Shade(.7));
+            J.Face(Vt(R0,Z0),Vt(R0,Z1),Vt(R1,Z1),Vt(R1,Z0),Colour.Shade(.7));
+        }
+    };
+    Course(335,372,2,26,32,0,Grey);
+    Course(345,361,27,58,32,5.625,Grey.Shade(.82));
+    Course(345,361,59,90,32,0,Grey.Shade(.86));
+    Course(341,367,91,102,32,5.625,Grey);
+    Course(338,373,103,111.5,32,0,Paver);
+    Course(214,330,109,113.25,32,0,Grey.Shade(.88));
+    for (int I=1;I<16;++I)
+    {
+        const auto Turn=FRotator(0,I*22.5,0);
+        const auto N=Turn.Vector(),Across=Turn.RotateVector(AcrossPlot);
+        const auto Base=C+N*361.+Upward*59.;
+        const auto Tip=Base+N*8.;
+        J.Pole(Base-N*2.,Tip,11.,Slate.Shade(.7),8);
+        J.Pole(Tip,Tip+N*1.6,9.,Gilt,8);
+        J.Pole(Tip+N*1.6,Tip+N*3.,6.,Deep,8,.68);
+        for (double S:{-1.,1.})
+        {
+            J.Beam(Base+Across*9.*S,Base+Across*28.*S-Upward*7.,2.6,3.6,Gilt);
+            J.Beam(Base+Across*9.*S,Base+Across*28.*S+Upward*7.,2.6,3.6,Gilt);
+        }
+    }
+    // Turn a hammered star into a mark the whole group can stand on.
+    for (int I=0;I<16;++I)
+    {
+        const auto Angle=FRotator(0,22.5*I,0);
+        const auto U=Angle.Vector(),Vt=Angle.RotateVector(AcrossPlot);
+        const auto Centre=C+Upward*114.4;
+        const auto Tip=Centre+U*(I%2?117.:187.);
+        J.Triangle(Centre,Tip,Centre+U*48.+Vt*9.,Gilt);
+        J.Triangle(Centre,Centre+U*48.-Vt*9.,Tip,Honey.Shade(.8));
+        const auto Band=C+U*260.+Upward*113.3;
+        J.Triangle(Band-U*23.,Band+U*23.,Band+Vt*10.,Gilt);
+        J.Triangle(Band-U*23.,Band-Vt*10.,Band+U*23.,Brass);
+    }
+    Disk(114.55,115,38,Gilt);
+    Disk(115,115.5,29,Deep);
+    // Seven shallow treads laid across the existing continuous ramp.
+    for (int I=0;I<7;++I)
+    {
+        const double X=V::StepX+V::Run*(.5-(I+.5)/7.);
+        const double Rise=H*(I+1)/7.;
+        J.Box({X,0,Rise*.5-2.},{V::Run/7.+2,221,Rise+3},Grey.Shade(.74));
+        J.Box({X+2.,0,Rise-4.},{V::Run/7.+4,223,8},Paver);
+        J.Box({X+14.,0,Rise-5.},{2,215,2},Gilt);
+    }
+    for (double S:{-1.,1.})
+    {
+        J.Beam({V::StepX-80,S*125,114},{V::StepX+90,S*125,2},31,52,Grey);
+        J.Beam({V::StepX-82,S*125,141},{V::StepX+90,S*125,27},35,7,Paver);
+        J.Box({535,S*125,33},{43,44,66},Slate);
+        J.Box({535,S*125,67},{48,48,11},Gilt);
+        J.Box({535,S*125,74},{51,51,10},Grey);
+        // Lantern posts at the bottom of the steps, with a gilt
+        // cornice, panes under the cap and a small amber finial.
+        J.Box({535,S*125,93},{29,29,31},Light);
+        for (double A:{-1.,1.}) for (double B:{-1.,1.})
+            J.Box({535+A*14.,S*125+B*14.,93},{4,4,32},Iron);
+        J.Box({535,S*125,111},{39,39,6},Gilt);
+        J.Pole({535,S*125,114},{535,S*125,136},26.,Deep,8,.27);
+        J.Pole({535,S*125,135},{535,S*125,144},6.,Brass,8,.32);
+        J.Beam({V::StepX-82,S*125,145},{V::StepX+85,S*125,36},14,3.,Gilt);
+        J.Beam({V::StepX-82,S*125,117},{V::StepX+77,S*125,17},28,32.,Slate);
+
+    }
+
+    // The first and last planks are let into the two stone floors.
+    J.Box({-525,0,52},{585,389,104},Cedar.Shade(.64));
+    for (int I=0;I<24;++I)
+    {
+        const auto X=-232.-I*22.;
+        J.Box({X,0,106.},{21.4,V::WalkWidth,17},Cedar.Shade(.98+.1*(I*7%5)));
+        for (const double S:{-1.,1.})
+            J.Pole({X,S*177.,114.6},{X,S*177.,116},2.2,Gilt,6);
+    }
+    for (const double S:{-1.,1.})
+    {
+        const auto Y=S*199.;
+        J.Box({-498,Y,91},{485,13,52},Cedar);
+        J.Box({-498,Y,114},{485,17,6},Honey);
+        FVector EndPost=FVector::ZeroVector;
+        for (int I=0;I<4;++I)
+        {
+            const FVector P(-262.-I*145.,Y,0);
+            J.Box(P+Upward*93.,{19,19,186},Cedar);
+            J.Box(P+Upward*152.,{23,23,9},Gilt);
+            J.Box(P+Upward*190.,{25,25,12},Honey);
+            J.Box(P+Upward*123.,{27,27,17},Brown);
+            J.Box(P+Upward*129.,{29,29,4},Gilt);
+            J.Box(P+Upward*198.,{27,27,4},Brass);
+            J.Pole(P+Upward*200.,P+Upward*213.,7.,Gilt,8,1.65);
+            J.Pole(P+Upward*213.,P+Upward*221.,13.,Brown,8,.84);
+            J.Pole(P+Upward*221.,P+Upward*228.,11.,Gilt,8,.12);
+            if (I) J.Beam(P+Upward*150.,EndPost+Upward*150.,7.,7.,Oak);
+            if (I)
+            {
+                const FVector A=P+Upward*174.,B=EndPost+Upward*174.;
+                J.Cord(A,B,17.,2.1,Twine);
+                for (int L=0;L<5;++L)
+                {
+                    const double U=.16+.17*L;
+                    const auto M=FMath::Lerp(A,B,U)-Upward*(68.*U*(1.-U));
+                    const auto Dye=(L+I)%2?Ruby:Blue;
+                    const auto Tip=M-Upward*(L%2?32.:42.);
+                    J.Triangle(M-Along*10.,M+Along*10.,Tip,Dye);
+                    J.Triangle(M+Along*10.,M-Along*10.,Tip,Dye);
+                }
+            }
+            EndPost=P;
+        }
+    }
+
+    if (CampScenery::Model(TEXT("NamingPavilion")))
+    {
+        // Scale about the floor. The deck stays flush with the walk
+        // and the eaves rise above the smithy.
+        auto* Roof=CampScenery::Piece(State,TEXT("NamingPavilion"),FTransform(FRotator(0,Plot.Facing-90,0),
+            V::Orchestra(Plot)+FVector(0,0,H*(1.-V::High)),FVector(1.75*V::Across,1.75*V::Along,1.35*V::High)));
+        Roof->ComponentTags.Add(FName(*Plot.Id));
+        Scene.Parts.Add(Roof);
+    }
+    else
+    {
+        const auto Rear=FVector(V::Rear,V::Side,0);
+        const FRotator Axis(0,Plot.Facing,0);
+        auto Piece=[&](const TCHAR* Shape,double Z,FVector Size,const TCHAR* Dye)
+        {
+            auto* Part=CampScenery::Shape(State,Shape,Plot.Local(Rear.X,Rear.Y,Z),Size*.01,Dye,Axis);
+            Part->ComponentTags.Add(FName(*Plot.Id));
+            Scene.Parts.Add(Part);
+        };
+        Piece(TEXT("Cylinder"),H*.5,{V::Along*740,V::Across*740,H},TEXT("77706e"));
+        Piece(TEXT("Cone"),803,{V::Along*847,V::Across*847,415},TEXT("984e34"));
+        for (int I=0;I<8;++I)
+        {
+            const auto U=FRotator(0,22.5+I*45.,0).Vector()*FVector(V::Along,V::Across,1.);
+            const auto B=Rear+U*310.;
+            J.Pole(B+Upward*110.,B+Upward*612.,24,Cedar);
+            J.Pole(B+Upward*110.,B+Upward*187.,39,Grey);
+            J.Pole(B+Upward*185.,B+Upward*196.,34,Brass);
+            J.Pole(B+Upward*561.,B+Upward*612.,32,Gilt);
+        }
+    }
+    if (auto* Model=J.Make(State,FTransform(FRotator(0,Plot.Facing,0),Plot.Centre),Plot.Id))
+        Scene.Parts.Add(Model);
 }
 
 void LotWork::Sill(ACampState& State,USceneComponent& Pivot,bool Nailing,TArray<TWeakObjectPtr<USceneComponent>>& Parts)
