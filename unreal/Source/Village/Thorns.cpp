@@ -302,7 +302,20 @@ void FThornScene::Swing(ACampState& State,ACampMode& Host,ACamper& Player,double
 {
     using namespace BladeRules;
     const auto& Blade=Player.Blade;
-    const auto& AttackMove=Moves[Blade.Action];
+    auto AttackMove=Moves[Blade.Action];
+    double Skill=1.;
+    if (State.Story.Campaign())
+    {
+        // Every move is there from the first sword. Levels make them hit
+        // harder, reach farther and catch more of the crowd.
+        auto Open=[&](const TCHAR* Key){ return Player.Skills.Gate(Key).IsEmpty(); };
+        Skill=FSkillBook::Get().SwordPower(Player.Skills.Level(TEXT("sword")));
+        if (Open(TEXT("sweeping_cuts"))) ++AttackMove.Targets;
+        if (Blade.Action==Heavy && Open(TEXT("earth_shaker"))) { AttackMove.Arc=360; AttackMove.Targets=PackSize; }
+        if (Blade.Action==Leap && Open(TEXT("storm_leap"))) { AttackMove.Range=AttackMove.Range*7/5; AttackMove.Targets+=2; }
+        if (Open(TEXT("long_edge"))) AttackMove.Range=AttackMove.Range*23/20;
+        if ((Blade.Action==Light4 && Open(TEXT("whirlwind"))) || Open(TEXT("one_against_all"))) AttackMove.Targets=PackSize;
+    }
     const FVector P=Player.GetActorLocation();
     const FString Name(UTF8_TO_TCHAR(AttackMove.Id));
     State.Clash(P,Slash,Player.Slot,Blade.Action);
@@ -327,7 +340,7 @@ void FThornScene::Swing(ACampState& State,ACampMode& Host,ACamper& Player,double
         const bool Finish=State.Story.Campaign() && T.Phase==Stunned && Blade.Action==Heavy &&
             Player.Skills.Gate(TEXT("finisher")).IsEmpty();
         const bool Keen=State.Story.HasKitchen() && Player.Skills.KeenUntil>State.Story.Kitchen.Time;
-        const double Power=State.Story.HasHunt()?DeepWood::Edge(State.Story.Hunt.For(Player.Slot).Edge):1.;
+        const double Power=Skill*(State.Story.HasHunt()?DeepWood::Edge(State.Story.Hunt.For(Player.Slot).Edge):1.);
         const int Damage=Finish?(T.Boss || T.Kind==DeepWood::Mossback?
             FMath::Min(FMath::RoundToInt32(StumpFinish*Power),int(T.Life)):T.Life):
             FMath::RoundToInt32(AttackMove.Damage*Power*(Keen?KeenGain:1.));

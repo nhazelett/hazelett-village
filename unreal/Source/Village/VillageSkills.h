@@ -9,6 +9,8 @@ struct FSkillUnlock
 {
     int32 Level=0;
     FString Id, Name;
+    // Other rules this row opens at the same level.
+    TArray<FString> Opens;
 };
 
 struct FSkillDefinition
@@ -34,6 +36,13 @@ struct FSkillBook
     const FSkillUnlock* Unlock(const FString& Key,const FSkillDefinition*& Skill) const;
     double First=0, Step=0, Maximum=0, Normal=0, TierGain=0, Specialty=0;
     double FreshBelow=0, Fresh=0, Mentor=0, MentorGap=0, MentorMetres=0, MentorSeconds=0, Midpoint=0;
+    double PowerPerLevel=0, PowerUntil=0, PowerAfter=0;
+    // Sword level 1 is exactly one. Later levels never stop adding damage.
+    double SwordPower(int64 Level) const
+    {
+        const double Early=FMath::Min(double(Level),PowerUntil)-1.,Late=FMath::Max(0.,double(Level)-PowerUntil);
+        return 1.+PowerPerLevel*Early+PowerAfter*Late;
+    }
     double Cost(int64 Level) const { return FMath::Min(Maximum,First+Step*(Level-1)); }
     double Bonus(int64 Level) const { return Level/(Level+Midpoint); }
     const FSkillDefinition* Find(const FString& Id) const;
