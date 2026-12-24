@@ -154,6 +154,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         FParse::Value(FCommandLine::Get(),TEXT("SwordDetail="),S.Detail);
         if (Shot>=3) S.Stop=Shot>=11?505:Shot>=9?696:Shot<=4?224:Shot<=6?337:245;
         if (Shot>=13) S.Stop=Shot>=15?201:166;
+        if (Shot>=17) S.Stop=306;
         int32 Finish=0;
         if (FParse::Value(FCommandLine::Get(),TEXT("SwordStop="),Finish)) S.Stop=FMath::Clamp(Finish,1,955);
         // A worker can finish skinning during the actor tick. Read the
@@ -256,7 +257,19 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==617 || K==639) LowerShield();
         if (K==661) { BeginRun(); EndRun(); }
     }
-    if (K>=0 && Shot>=13)
+    if (K>=0 && Shot>=17)
+    {
+        // Keep forward held through the four cuts. Start holding the
+        // sword on the very same tick as sprint, before acceleration.
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if (K==150) BeginRun();
+        if (K>=21 && K<178) Forward(1.);
+        if (K==44 || K==62 || K==84 || K==104) Click();
+        if (K==150) AttackPress();
+        if (K==179) AttackRelease();
+        if (K==184) EndRun();
+    }
+    if (K>=0 && Shot>=13 && Shot<=16)
     {
         // The same approach and lunge twice. Once already braced and once
         // with a late catch. Give the riposte a readable preparation.
@@ -369,6 +382,12 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
             const FVector Centre=GetActorLocation()+FRotator(0.,Heading,0.).RotateVector(Local);
             Cam->SetActorLocationAndRotation(Centre-Lens.Vector()*(304.+1.04*Rise),Lens);
             Cam->GetCameraComponent()->FieldOfView=Boots?42.f:47.f;
+        }
+        else if (Shot>=17)
+        {
+            const FRotator Lens(-8.,Side?-123.:-63.,0.);
+            Cam->SetActorLocationAndRotation(S.Follow-Lens.Vector()*(478.+Travel*92.+Rise*2.),Lens);
+            Cam->GetCameraComponent()->FieldOfView=63.f;
         }
         else if (Shot>=13)
         {

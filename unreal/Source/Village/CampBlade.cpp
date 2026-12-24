@@ -339,6 +339,8 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
 {
     using namespace BladeRules;
     auto& C=BladeClock;
+    if (Held && RequestedPace==2 && !GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero())
+        Sprint=true;
     const double Open=Blade.Attacking()?Blade.Start+Link(Blade.Action):C.Ready;
     if (Now<Open || (Blade.Attacking() && Moves[Blade.Action].Contact(C.Beat)>=0))
     {
@@ -377,7 +379,13 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     C.Queued=false;
     C.Defense=0;
     C.ParryUntil=-1;
-    double Distance=Cut.Step;
+    // With a direction held the movement component already has the
+    // player's stride, including steering and collision. A planted cut
+    // still takes its own step. Never replace a live jog with a lunge
+    // whose finish velocity is zero.
+    const bool Driving=!GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero() ||
+        !GetPendingMovementInputVector().IsNearlyZero();
+    double Distance=Driving && Action>=Light1 && Action<=Light4 ? 0. : Cut.Step;
     const FVector P=GetActorLocation();
     const int Index=GetTarget(State,*this,false,Blade.Focus?1950.:Cut.Range+Cut.Step,true)-1;
     FString Target=TEXT("whisperwood");
@@ -527,7 +535,9 @@ void ACamper::ServerBlade_Implementation(uint8 Button,float Yaw)
         C.Pressed=Now;
         Blade.Charge=Now;
         ForceNetUpdate();
-        C.FromSprint=GetVelocity().Size2D()>CampRules::WalkCm+70 && GetCharacterMovement()->MaxWalkSpeed>CampRules::WalkCm;
+        // A simultaneous run and sword press precedes the first physics
+        // step. Recheck at the hold threshold as well, using host input.
+        C.FromSprint=RequestedPace==2 && GetVelocity().Size2D()>70.;
         C.Charged=false;
         return;
     }

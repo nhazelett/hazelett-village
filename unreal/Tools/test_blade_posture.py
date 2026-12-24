@@ -35,29 +35,29 @@ def proof(count):
                 result.append((wood,action,parts,tip,boss,curl))
         return result
 
-    def see(action,high=None,after=(0,0)):
+    def see(action,raised=False,after=(0,0)):
         for view,cut in zip((1,2),after,strict=True):
             end=time.monotonic()+10
             while time.monotonic()<end:
                 rows=carries(view)[cut:]
                 if any(wood and a==action and parts==2 and curl>.99 and
-                       (high is None or (tip>146 and boss>90 if high else tip<80))
+                       (not raised or (tip>146 and boss>90))
                        for wood,a,parts,tip,boss,curl in rows):
                     break
                 time.sleep(.05)
             else:
-                raise AssertionError((view,action,high,rows[-5:]))
+                raise AssertionError((view,action,raised,rows[-5:]))
 
     try:
         game.start(flags)
         game.agree(3,True)
         game.consensus(0,0,0)
-        see(0,False)
+        see(0,True)
         for view in (1,2):
             for slot in (3,4):
                 camp=carries(view,slot)
                 assert camp and all(not r[0] and not r[2] for r in camp),camp[-4:]
-        print(f'PASS {count} players, host and guest see the low blade, village hands empty',flush=True)
+        print(f'PASS {count} players, host and guest see the point up, village hands empty',flush=True)
         game.blade(2,lambda s:s.action==11,op='guard')
         see(11,True)
         game.shot(1)
@@ -74,7 +74,7 @@ def proof(count):
         game.blade(2,lambda s:s.action==1,op='tap')
         see(1)
         cut=[len(carries(i)) for i in (1,2)]
-        see(0,False,cut)
+        see(0,True,cut)
         game.blade(2,lambda s:s.action==11,op='guard')
         see(11,True,cut)
         saved=game.checkpoint()['players']['local-2']
@@ -85,11 +85,11 @@ def proof(count):
         game.launch(2,flags)
         game.agree(3)
         assert game.blade(2,op='sample').action==0
-        see(0,False,(first,0))
+        see(0,True,(first,0))
         assert len(game.actors('guard_raised'))==2
         assert len(game.actors('sword_attack'))==len(game.actors('player_dodged'))==1
         assert not game.actors('sword_hit')
-        print('PASS guest saved during guard, rejoined with a low carry and no phantom buttons',flush=True)
+        print('PASS guest saved during guard, rejoined with the sword ready and no phantom buttons',flush=True)
     finally:
         game.stop()
     game.check_logs()
