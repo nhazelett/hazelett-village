@@ -1,5 +1,6 @@
 #include "../Source/Village/CampWardrobe.h"
 #include "../Source/Village/CampRules.h"
+#include "../Source/Village/CampBand.h"
 #include "../Source/Village/CampStride.h"
 #include "../Source/Village/CampDogRules.h"
 #include "../Source/Village/CampOpeningRules.h"
@@ -529,6 +530,42 @@ int main()
     assert(std::abs(Phrase(17.,17.-FirstPhrase)-FirstPhrase)<1e-8);
     assert(std::abs(Phrase(5.+SongLength*3,2.)-3.)<1e-8);
     assert(Phrase(2.,3.)==0.);
+    {
+        namespace B=CampBand;
+        using T=B::Tune;
+        using S=B::Show;
+        const auto Solo=B::SoloLength;
+        const auto Pair=CampRules::SongLength;
+        const auto Second=Pair+B::Pause;
+        const auto Again=Second+Solo+B::Pause;
+        for (int Day=1;Day<=11;++Day)
+        {
+            const auto Set=B::Evening(Day);
+            assert(B::At(Set,-B::Lead).Time==0.);
+            const bool QuietFirst=Day==5 || Day==7 || Day==9;
+            assert(B::At(Set,0.).Song==(QuietFirst?T::Embers:T::Together));
+            assert(B::At(Set,(QuietFirst?Solo:Pair)+.65).Song==T::Break);
+            assert(B::At(Set,(QuietFirst?Solo:Pair)+B::Pause+.23).Song==
+                (QuietFirst || Day==10?T::Together:T::Embers));
+        }
+        assert(B::At(S::Quiet,95.).Song==T::Break);
+        assert(B::At(S::Solo,Solo+B::Pause+.5).Song==T::Embers);
+        assert(B::At(S::Porch,Second+.5).Song==T::Together);
+        assert(B::At(S::Friends,Second+.5).Song==T::Embers);
+        assert(std::abs(B::At(S::Friends,Again*11.+3.).Time-3.)<.0001);
+        assert(B::Fiddle(0.)==0. && B::Fiddle(14.)==1. && B::Fiddle(60.)==0.);
+        assert(B::Fiddle(81.)==1. && B::Fiddle(126.)==1. && B::Fiddle(163.)==0.);
+        for (auto Set:{S::Solo,S::Friends,S::Fireside,S::Festival,S::Porch})
+            for (int I=0;I<48000;++I)
+            {
+                const auto T0=I/60.;
+                const auto Live=B::At(Set,T0),Joined=B::At(Set,(T0+360.)-360.);
+                assert(Live.Song==Joined.Song && std::abs(Live.Time-Joined.Time)<1e-8);
+                assert(Live.Time>=0. && Live.Time<(Live.Song==T::Embers?Solo:Pair));
+                if (Set==S::Festival || Set==S::Porch) assert(Live.Song!=T::Embers);
+            }
+        std::puts("PASS band starts, solo and group rotation, rests and late joins");
+    }
     std::puts("PASS duet entry, save bounds, wrap and preroll");
     assert(PineStrength(.5f)==3 && PineStrength(1.f)==4 && PineStrength(1.5f)==5);
     assert(StrikeSeconds<SwingCooldown && SwingCooldown<SwingInterval);

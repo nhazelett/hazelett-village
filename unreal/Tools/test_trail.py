@@ -23,6 +23,9 @@ Sample = namedtuple('Sample', 'seat request peers woods view loading cards x y z
 
 
 class Trail:
+    frame_limit = 45
+    realtime_guests = False
+
     def __init__(self, count, render=0, script=None, story=True):
         self.count = count
         self.render = render
@@ -78,15 +81,16 @@ class Trail:
         travel,listen = self.destination(seat)
         cmd += [*travel, '-game', '-NoLiveCoding', '-NoSteam', '-NoSplash',
                 '-NoMessaging', '-unattended', '-MULTIHOME=127.0.0.1', f'-CampTest={self.path.name}',
-                '-FORCELOGFLUSH', f'-abslog={log}', '-TrailPeers', '-ExecCmds=t.MaxFPS 45',
+                '-FORCELOGFLUSH', f'-abslog={log}', '-TrailPeers', f'-ExecCmds=t.MaxFPS {self.frame_limit}',
                 *extras]
         if self.story:
             cmd.append('-IntroPeers')
         if seat == 1:
             cmd.append(f'-port={PORT}')
         if seat <= self.render:
-            cmd.extend(['-windowed', '-ResX=1280', '-ResY=720', '-RenderOffscreen', '-AudioMixer',
-                        '-NonRealtimeAudio', '-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0'])
+            cmd.extend(['-windowed', '-ResX=1280', '-ResY=720', '-RenderOffscreen', '-AudioMixer'])
+            if seat == 1 or not self.realtime_guests:
+                cmd.extend(['-NonRealtimeAudio', '-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0'])
         else:
             cmd.extend(['-nullrhi', '-nosound', '-NoZenAutoLaunch', '-DDC=CampTest', '-DDC-ForceMemoryCache'])
         proc = subprocess.Popen(cmd, cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))

@@ -648,6 +648,7 @@ void ACampState::Tick(float Dt)
     UpdateDeep(Dt);
     if (auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>()) Mode->StoryTick(*this,Dt);
     Dog.WithButtons=Story.Day==5 && (Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep);
+    if (HasAuthority()) Concert.Cue(*this);
     if (Story.Day && !Opening.Active()) StoryScene.Stage.Update(*this);
     if (Story.Day && !bWoodView && !Opening.Active()) StoryScene.Refresh(*this);
     if (Story.HasHunt() && !Opening.Active()) StoryScene.Hunting.Show(*this);

@@ -214,6 +214,9 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         {
             Voice=NewObject<UAudioComponent>(&Owner);
             Voice->bAutoActivate=false;
+            // A quiet line of dialogue should not discard the decoder.
+            // Keep only the active voices on their shared clock.
+            Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
             Voice->SetSound(Wave);
             Voice->SetWorldLocation(At+FVector(0,0,99));
             Voice->bOverrideAttenuation=true;
@@ -270,6 +273,19 @@ void FCampConcert::Begin(ACampState& Owner)
         }
         Plank({0,0,18},{1.09,.078,.115},TEXT("714028"));
     }
+    if (Owner.GetWorld()->AllowAudioPlayback() && Players[1].Voice)
+    {
+        if (auto* Song=CampScenery::Sound(TEXT("FirstEmbers")))
+        {
+            SoloVoice=NewObject<UAudioComponent>(&Owner);
+            SoloVoice->bAutoActivate=false;
+            Song->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
+            SoloVoice->SetSound(Song);
+            SoloVoice->bOverrideAttenuation=true;
+            SoloVoice->AttenuationOverrides=Players[1].Voice->AttenuationOverrides;
+            SoloVoice->RegisterComponent();
+        }
+    }
     Seated[0].Read(TEXT("BenchClem"));
     Seated[1].Read(TEXT("BenchBramble"));
     Standing.Read(TEXT("VillageWalk1"));
@@ -301,24 +317,117 @@ void FCampConcert::ReturnToFire()
 
 namespace
 {
-void StartBand(ACampState& Owner,FCampPerformer* Duo,UAudioComponent& Bass,double Sample)
+using CampBand::Show;
+using CampBand::Tune;
+
+// Location is part of the cue. Chopping wood, opening a panel or the
+// listener stepping outside do not set the village clock.
+Show Program(const FFamilyStory& Story)
 {
-    // A same-frame Play() is not a same-sample start. Each spatial voice
-    // decodes its own first buffer, especially after seeking a saved game.
+    if (!Story.Campaign()) return Show::Session;
+    if (Story.WaitingForWagon())
+        return Story.Done(TEXT("first_load")) && !Story.Done(TEXT("road_stone"))?Show::Quiet:Show::Solo;
+    if (Story.Day==4 && Story.Phase==FFamilyStory::Daytime)
+    {
+        const auto* Mark=Story.Current();
+        if (Mark && Mark->Key==TEXT("hear_the_trio")) return Show::Porch;
+    }
+    if (Story.Music() || Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep)
+        return CampBand::Evening(Story.Day);
+    return Show::Quiet;
+}
+
+CampBand::Position Position(const ACampState& State,Show Set)
+{
+    if (Set==Show::Session) return {Tune::Together,State.MusicTime()};
+    return CampBand::At(Set,State.StageTime()-State.DuetEpoch);
+}
+
+void FireSeat(int I,FVector& At,float& Facing)
+{
+    At=I==0?FVector(264,-100,0):FVector(264,48,0);
+    Facing=I==0?164.f:194.f;
+}
+
+void PorchSeat(const FFamilyStory& Story,int I,FVector& At,float& Facing)
+{
+    const auto& Plan=FVillagePlan::Get();
+    auto Hall=Plan.Lots.FindChecked(TEXT("band_house"));
+    Hall.Facing+=Plan.Porch*Story.Town.Porch;
+    const int Side=I==0?1:I==1?0:-1;
+    At=Hall.Local(Hall.Depth*.5+104.-Side*Side*23.,Side*153.,0.);
+    Facing=Hall.Facing-Side*16.f;
+}
+
+void Fiddle(FCampPerformer& Player,const FCampTake& Idle,double Time,double Clock)
+{
+    auto& Body=*Player.Body;
+    const double Lift=CampBand::Fiddle(Time);
+    if (Lift>=1. || !Idle.Count())
+    {
+        Player.Take.Apply(Body,Time);
+        if (Lift<=0.) FCampTake::Stow(Body);
+        return;
+    }
+    Idle.Apply(Body,FMath::Fmod(Clock,Idle.Length()));
+    if (Lift<=0.)
+    {
+        FCampTake::Stow(Body);
+        return;
+    }
+    // Bring bow and fiddle up in her hands. Both takes use absolute
+    // joint deltas, so blend in the model's bind space.
+    const auto& Rig=Body.GetSkinnedAsset()->GetRefSkeleton();
+    const auto& Bind=Rig.GetRefBonePose();
+    const auto Inverse=Bind[0].Inverse();
+    for (int I=0;I<Player.Take.Count();++I)
+    {
+        const auto Name=Player.Take.NameOf(I);
+        const int Bone=Rig.FindBoneIndex(Name);
+        if (Bone<=0 || !Body.BoneSpaceTransforms.IsValidIndex(Bone)) continue;
+        const auto Goal=Bind[Bone]*Bind[0]*Player.Take.At(I,Time)*Inverse;
+        auto& Now=Body.BoneSpaceTransforms[Bone];
+        if (Name==TEXT("Instrument") || Name==TEXT("Bow"))
+        {
+            const auto Travel=1.-Lift;
+            Now=Goal;
+            Now.AddToTranslation(Inverse.TransformVector({0.,-9.*Travel,-36.*Travel}));
+            Now.SetScale3D(Goal.GetScale3D()*CampBand::Ease((Lift-.055)/.34));
+        }
+        else Now.BlendWith(Goal,float(Lift));
+    }
+    Body.MarkRefreshTransformDirty();
+}
+
+void PlaceVoice(UAudioComponent* Voice,FVector Feet,bool Porch,float Level)
+{
+    if (!Voice) return;
+    Voice->SetWorldLocation(Feet+FVector(0,0,99));
+    Voice->SetVolumeMultiplier(Level);
+    // The song on the doorstep leads the player up the lane.
+    Voice->AttenuationOverrides.FalloffDistance=Porch?10100.f:3600.f;
+}
+
+// Queue all the live parts against a single clock. Compensate a seek
+// for the mixer lead, but start a fresh performance on its first sample.
+void StartBand(ACampState& Owner,UAudioComponent* FiddleVoice,UAudioComponent* Banjo,
+    UAudioComponent* Bass,double Sample,bool Fresh)
+{
     UQuartzClockHandle* Clock=nullptr;
-    if (auto* Quartz=UQuartzSubsystem::Get(Owner.GetWorld()); Quartz && Quartz->IsQuartzEnabled())
-        Clock=Quartz->CreateNewClock(&Owner,TEXT("VillageFire"),FQuartzClockSettings{});
+    if (FiddleVoice || Bass)
+        if (auto* Quartz=UQuartzSubsystem::Get(Owner.GetWorld()); Quartz && Quartz->IsQuartzEnabled())
+            Clock=Quartz->CreateNewClock(&Owner,TEXT("VillageFire"),FQuartzClockSettings{});
     FQuartzQuantizationBoundary Beat(EQuartzCommandQuantization::SixteenthNote,1.f,
         EQuarztQuantizationReference::TransportRelative,false);
     if (Clock)
     {
         Clock->StopClock(&Owner,true,Clock);
-        const float Lead=Clock->GetDurationOfQuantizationTypeInSeconds(&Owner,Beat.Quantization);
-        if (Lead>0) Sample=FMath::Fmod(Sample+Lead,CampRules::SongLength);
-        else Clock=nullptr;
+        const double Lead=Clock->GetDurationOfQuantizationTypeInSeconds(&Owner,Beat.Quantization);
+        if (Lead<=0. || Sample+Lead>=CampRules::SongLength) Clock=nullptr;
+        else if (!Fresh) Sample+=Lead;
     }
-    Bass.SetVolumeMultiplier(.4f);
-    for (auto* Voice:{Duo[0].Voice,Duo[1].Voice,&Bass})
+    if (Fresh) Sample=0.;
+    for (auto* Voice:{FiddleVoice,Banjo,Bass})
     {
         if (!Voice) continue;
         if (Clock) Voice->PlayQuantized(&Owner,Clock,Beat,{},float(Sample));
@@ -328,103 +437,221 @@ void StartBand(ACampState& Owner,FCampPerformer* Duo,UAudioComponent& Bass,doubl
 }
 }
 
+void FCampConcert::Cue(ACampState& Owner)
+{
+    if (!Owner.Story.Campaign()) return;
+    const auto Set=Program(Owner.Story);
+    if (Set==LastShow) return;
+    LastShow=Set;
+    if (Set==Show::Quiet) return;
+    // A short count-in lets a connected guest receive the new epoch
+    // before the first note. The host needs neither a renderer nor audio.
+    Owner.DuetEpoch=Owner.StageTime()+CampBand::Lead;
+    Owner.ForceNetUpdate();
+    CAMP_LOG(Display,TEXT("BAND cue day=%d set=%d epoch=%.4f"),Owner.Story.Day,int(Set),Owner.DuetEpoch);
+}
+
+bool FCampConcert::BassTime(const ACampState& Owner,double& Time,FVector& Feet,float& Facing) const
+{
+    const auto Set=Program(Owner.Story);
+    if (Set==Show::Porch) PorchSeat(Owner.Story,2,Feet,Facing);
+    const auto Song=Position(Owner,Set);
+    Time=Song.Time;
+    return Song.Song==Tune::Together;
+}
+
+void FCampConcert::SeatAtHouse(ACampState& Owner,bool Playing)
+{
+    for (int I=0;I<2;++I)
+    {
+        if (!Playing)
+        {
+            if (Chairs[I]) Chairs[I]->SetVisibility(false);
+            continue;
+        }
+        FVector Feet;
+        float Facing;
+        PorchSeat(Owner.Story,I,Feet,Facing);
+        Players[I].Locate(Feet,Facing);
+        if (!Chairs[I])
+        {
+            const bool Real=CampScenery::Model(TEXT("log_bench"))!=nullptr;
+            FTransform Seat=Players[I].Body->GetComponentTransform();
+            if (!Real)
+            {
+                Seat.AddToTranslation({0.,0.,22.});
+                Seat.SetScale3D({1.21,.38,.44});
+            }
+            Chairs[I]=CampScenery::Piece(Owner,Real?TEXT("log_bench"):TEXT(""),Seat);
+        }
+        Chairs[I]->SetVisibility(true);
+    }
+}
+
 void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
 {
     if (!bReady || (Owner.GetNetMode()==NM_Client && !Owner.bHasTime)) return;
-    Elapsed+=Dt;
-    const bool Solo=Scene<0 && Owner.Story.WaitingForWagon();
-    const bool Away=Solo && Owner.Story.Done(TEXT("first_load")) && !Owner.Story.Done(TEXT("road_stone"));
-    if (Scene<0 && Owner.Story.Day==1)
-        Players[1].Locate(Owner.Story.Teacher(TEXT("Bramble")),Away?-142:194);
-    Players[0].Body->SetVisibility(!Solo);
-    const bool Building=Scene<0 && Owner.Story.Posted()==TEXT("kitchen");
-    if (Scene<0) Players[1].Body->SetVisibility(!Building);
-    const auto Stamp=Owner.Story.Town.Flourish;
-    const double Since=Owner.StageTime()-Stamp;
-    const bool Turn=Solo && Stamp>=0 && Since>=0 && Since<1.22;
-    if (Scene<0)
-    {
-        if (Players[0].Voice) Players[0].Voice->SetVolumeMultiplier(Solo?0.f:1.f);
-        if (Players[1].Voice)
-        {
-            Players[1].Voice->SetVolumeMultiplier(Building?0.f:Turn?1.f:Solo?.67f:1.f);
-            Players[1].Voice->SetPitchMultiplier(Turn?1.17f:1.f);
-        }
-        if (Turn!=bFlourish) Started=-1;
-        bFlourish=Turn;
-    }
-    else if (Players[1].Voice) Players[1].Voice->SetPitchMultiplier(1.f);
-    const double Sample=Turn?CampRules::FirstPhrase+Since*1.17:Scene<0 ? Owner.MusicTime() : CampRules::FirstPhrase+Scene-CampOpening::DuetAt;
+    // A long first asset load is not a settled clock sample.
+    Elapsed+=FMath::Min(Dt,.1f);
     const auto& Story=Owner.Story;
     const auto* PC=Owner.GetWorld()->GetFirstPlayerController();
     const auto* Local=PC?Cast<ACamper>(PC->GetPawn()):nullptr;
-    const bool Music=Scene<0 && Story.Music();
-    const bool Talk=Scene<0 && !Music && Local && (!Local->Chat.Brief.IsEmpty() || Story.Busy(Local->Slot));
-    const bool Rest=Talk || Away || (Scene<0 && !Music && Story.Campaign() && Story.Phase!=FFamilyStory::Night &&
-        Story.Phase!=FFamilyStory::Sleep && Story.Phase!=FFamilyStory::Dusk && !Solo);
-    const bool Silent=Rest || Owner.bWoodView || (Scene>=0 && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn));
+    const auto Clock=Owner.StageTime();
+    const bool Film=Scene>=0;
+    const bool Solo=!Film && Story.WaitingForWagon();
+    const bool Away=Solo && Story.Done(TEXT("first_load")) && !Story.Done(TEXT("road_stone"));
+    const bool Building=!Film && Story.Posted()==TEXT("kitchen");
+    const bool Talk=!Film && !Story.Music() && Local && (!Local->Chat.Brief.IsEmpty() || Story.Busy(Local->Slot));
+    const auto Set=Film?Show::Film:Program(Story);
+    const bool Porch=Set==Show::Porch;
+    const bool Campaign=Story.Campaign() && !Film;
+    const bool Interlude=Film && (Scene<CampOpening::DuetAt || Scene>=CampOpening::Dawn);
+    auto Part=Film?CampBand::Position{Tune::Together,CampRules::FirstPhrase+Scene-CampOpening::DuetAt}:
+        Position(Owner,Set);
+    // A missing optional solo must not take the whole band with it.
+    const bool SoloPart=Part.Song==Tune::Embers;
+    if (SoloPart && !SoloVoice && Part.Time>=CampRules::SongLength) Part={};
+    const double Sample=Part.Time;
+    const bool Playing=Part.Song!=Tune::Break && !Interlude;
+    const bool Rest=Talk || !Playing || Away;
+
+    Players[0].Body->SetVisibility(!Solo);
+    if (Solo) FCampTake::Stow(*Players[0].Body);
+    if (!Film) Players[1].Body->SetVisibility(!Building);
+    SeatAtHouse(Owner,Porch);
+    if (!Film)
+    {
+        const auto* Cut=Talk?Story.Window(Local->Slot).Scene:nullptr;
+        for (int I=0;I<2;++I)
+        {
+            const auto* Name=I?TEXT("Bramble"):TEXT("Clem");
+            if ((Cut && Cut->Marks.Contains(Name)) || (I==0 && Solo) || (I==1 && Building)) continue;
+            auto& Musician=Players[I];
+            FVector Feet;
+            float Facing;
+            FireSeat(I,Feet,Facing);
+            if (!Porch)
+            {
+                const auto Here=Campaign && Rest?Story.Teacher(Name):Feet;
+                const bool Working=Away || FVector::DistSquared2D(Here,Feet)>100.*100.;
+                if (Working && Standing.Count())
+                {
+                    // A job at the lanterns is a standing conversation.
+                    // A finished job returns the same person to their bench.
+                    Musician.Locate(Here,Away?-142:Facing);
+                    Standing.Apply(*Musician.Body,FMath::Fmod(Clock,132./60));
+                    if (const auto* Mark=Story.Current(); Away && Mark && Mark->Key==TEXT("first_wall") && !Talk)
+                    {
+                        const auto& Lot=FVillagePlan::Get().Lots[TEXT("cabin")];
+                        const double Up=double(Mark->Score(1))/Mark->Need;
+                        const auto Rail=Lot.WallLift(Up).TransformPosition({11.5,-74,151});
+                        const auto Stance=Rail+FRotator(0,Lot.Facing,0).RotateVector({46.2,0,-Rail.Z});
+                        Musician.Locate(Stance,Lot.Facing+180);
+                        if (Lift.Length()>0.) Lift.Apply(*Musician.Body,Up*Lift.Length());
+                    }
+                    FCampTake::Stow(*Musician.Body);
+                    continue;
+                }
+                Musician.Locate(Here,Facing);
+            }
+            if (Rest || (!I && SoloPart)) Listen(I,Clock);
+            else if (!I) Fiddle(Musician,Seated[I],Sample,Clock);
+            else
+            {
+                // Match the spacing and pickup in the solo with the same wrist
+                // and fretting motion, leaving the sound at its recorded speed.
+                const double Time=SoloPart && SoloVoice?FMath::Max(0.,(Sample-.17)*85./95.+.105):Sample;
+                Musician.Take.Apply(*Musician.Body,Time);
+            }
+        }
+    }
+
     auto& Smith=Owner.StoryScene.Smithy;
     auto* Bass=Smith.Tobin.Voice;
-    const bool Trio=Smith.Playing && Scene<0 && !Silent;
-    if (Bass && !Trio && Bass->IsPlaying()) Bass->Stop();
-    if (Silent)
+    const bool Trio=Smith.Playing && !Film && !SoloPart && Playing;
+    auto Stop=[&]()
     {
-        // Someone standing in an introduction is posed by the scene's camera.
-        // Seating them here as well would be the pose that gets drawn.
-        const auto* Cut=Talk && Standing.Count()?Story.Window(Local->Slot).Scene:nullptr;
-        if (Rest) for (int32 I=0;I<2;++I)
-            if (!Cut || !Cut->Marks.Contains(I?TEXT("Bramble"):TEXT("Clem"))) Listen(I,Owner.StageTime());
-        if (Away && Standing.Count())
-        {
-            Standing.Apply(*Players[1].Body,FMath::Fmod(Owner.StageTime(),132./60));
-            if (const auto* Mark=Story.Current(); Mark && Mark->Key==TEXT("first_wall") && !Talk)
-            {
-                const auto& Lot=FVillagePlan::Get().Lots[TEXT("cabin")];
-                const double Up=double(Mark->Score(1))/Mark->Need;
-                const auto Rail=Lot.WallLift(Up).TransformPosition({11.5,-74,151});
-                const auto Feet=Rail+FRotator(0,Lot.Facing,0).RotateVector({46.2,0,-Rail.Z});
-                Players[1].Locate(Feet,Lot.Facing+180);
-                if (Lift.Length()>0.) Lift.Apply(*Players[1].Body,Up*Lift.Length());
-            }
-            FCampTake::Stow(*Players[1].Body);
-        }
-        if (Started>=0)
-            for (auto& Player:Players) if (Player.Voice) Player.Voice->Stop();
+        for (auto* Source:{Players[0].Voice,Players[1].Voice,SoloVoice,Bass})
+            if (Source) Source->Stop();
         Started=-1;
+        Current=Tune::Break;
+    };
+    if (!Playing || Owner.bWoodView || Building)
+    {
+        if (Started>=0) Stop();
         return;
     }
+
+    const double Age=Clock-Owner.DuetEpoch;
+    const bool Group=Part.Song==Tune::Together;
+    const double Epoch=Film?Owner.Opening.Epoch:Owner.DuetEpoch;
+    if (LastEpoch!=Epoch || Current!=Part.Song || WithBass!=Trio)
+    {
+        if (Started>=0) Stop();
+        WithBass=Trio;
+        LastEpoch=Epoch;
+    }
+    // Count the mixer lead inside the network lead, not on top of it.
+    if (Campaign && Age<(Group?-.125:0.)) return;
+    // Free play resumes a saved position. Let the very first long
+    // frame pass before seeking, or it can require a second audible cue.
+    if (Set==Show::Session && Started<0 && Elapsed<.32f) return;
+    // A late client can receive its first time sample before the models
+    // have finished loading. Allow two more host samples before seeking.
+    if (!Film && Started<0 && Owner.GetNetMode()==NM_Client && Elapsed<1.35f && Age>1.) return;
+
+    auto* Banjo=SoloPart && SoloVoice?SoloVoice:Players[1].Voice;
+    auto* Bow=Group?Players[0].Voice:nullptr;
+    const float Gain=Film?float((.831+.071*FMath::SmoothStep(34.5,36.1,Scene))*
+        FMath::SmoothStep(CampOpening::DuetAt,CampOpening::DuetAt+.14,Scene)*
+        (1.-FMath::SmoothStep(46.,CampOpening::Dawn,Scene))):Talk?0.f:1.f;
+    PlaceVoice(Bow,Players[0].Body->GetComponentLocation(),Porch,Gain);
+    PlaceVoice(Banjo,Players[1].Body->GetComponentLocation(),Porch,Gain*(Solo?.69f:1.f));
+    if (Trio) PlaceVoice(Bass,Smith.Tobin.Body->GetComponentLocation(),Porch,.4f*Gain);
+
     const bool Offline=FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio"))
         || FParse::Param(FCommandLine::Get(),TEXT("NonRealtimeAudio"));
-    const double Now=Offline ? Owner.GetWorld()->GetTimeSeconds() : FPlatformTime::Seconds();
-    const double Drift=Started<0 ? 0. : FMath::UnwindDegrees((Sample-SoundAt-Now+Started)*360./CampRules::SongLength);
-    // Seek every voice together on a late join or a clock correction. Continuous
-    // playback and the animation both wrap at the original PCM sample count.
-    const bool Seek=Started<0 || (Trio && Bass && !Bass->IsPlaying()) || (Now-Started>1. && FMath::Abs(Drift)*CampRules::SongLength/360.>.115);
-    for (auto& Player:Players)
+    const double Now=Offline?Owner.GetWorld()->GetTimeSeconds():FPlatformTime::Seconds();
+    const double Drift=(Sample-SoundAt)-(Now-Started);
+    const bool Missing=!Talk && Banjo && !Banjo->IsPlaying() && Local &&
+        FVector::DistSquared2D(Local->GetActorLocation(),Banjo->GetComponentLocation())<FMath::Square(Porch?9570.:3510.);
+    // Ignore a single late packet. Only a persistent error should
+    // interrupt the mixer. A new set still cues immediately.
+    const bool Out=Missing || FMath::Abs(Drift)>.15;
+    if (!Out || Started<0.) CheckAt=-1.;
+    else if (CheckAt<0.) CheckAt=Now;
+    const bool Correct=Out && CheckAt>=0. && Now-CheckAt>.74 && Now-Started>1.4;
+    if (Started<0. || Correct)
     {
-        if (Scene<0) Player.Take.Apply(*Player.Body,Sample);
-        if (Scene>=0 && Player.Voice)
-        {
-            const double Gain=(.831+.071*FMath::SmoothStep(34.5,36.1,Scene))*
-                FMath::SmoothStep(CampOpening::DuetAt,CampOpening::DuetAt+.14,Scene)*
-                (1.-FMath::SmoothStep(46.,CampOpening::Dawn,Scene));
-            Player.Voice->SetVolumeMultiplier(Gain);
-        }
-        if (Seek && Player.Voice && !(Trio && Bass)) Player.Voice->Play(float(Sample));
-    }
-    if (Seek)
-    {
-        if (Trio && Bass) StartBand(Owner,Players,*Bass,Sample);
+        if (Correct)
+            CAMP_LOG(Display,TEXT("BAND correction day=%d drift=%.3f missing=%d offline=%d"),
+                Story.Day,Drift,int(Missing),int(Offline));
+        const bool Fresh=Campaign && Sample<.095;
+        StartBand(Owner,Bow,Banjo,Trio?Bass:nullptr,Sample,Fresh);
         Started=Now;
-        SoundAt=Sample;
+        SoundAt=Fresh && Group && Age<0.?Age:Sample;
+        Current=Part.Song;
+        CheckAt=-1.;
+        CAMP_LOG(Display,TEXT("BAND start day=%d set=%d tune=%d from=%.4f house=%d bass=%d solo=%d"),
+            Story.Day,int(Set),int(Current),Fresh?0.:Sample,int(Porch),int(Trio),int(Banjo==SoloVoice && Banjo));
     }
     LastSample=Sample;
 #if !UE_BUILD_SHIPPING
     if (FParse::Param(FCommandLine::Get(),TEXT("DuetPeers")) && Elapsed>=Review+1)
     {
-        ++Review;
+        Review=FMath::FloorToInt(Elapsed);
         CAMP_LOG(Display,TEXT("DUET_SYNC epoch=%.4f sample=%.4f timestamp=%.4f"),
             Owner.DuetEpoch,Sample,FPlatformTime::Seconds());
+        const auto& Body=*Players[0].Body;
+        const int I=Body.GetSkinnedAsset()->GetRefSkeleton().FindBoneIndex(TEXT("Instrument"));
+        const double Prop=Body.BoneSpaceTransforms.IsValidIndex(I)?Body.BoneSpaceTransforms[I].GetScale3D().GetMax():-1.;
+        const auto P=Body.GetComponentLocation();
+        const auto Q=Players[1].Body->GetComponentLocation();
+        const auto R=Trio?Smith.Tobin.Body->GetComponentLocation():FVector::ZeroVector;
+        const auto Sound=[](UAudioComponent* Voice){return int(Voice && Voice->IsPlaying());};
+        CAMP_LOG(Display,TEXT("BAND sample=%.3f set=%d voices=%d%d%d prop=%.3f pitch=%.3f clem=%.1f,%.1f bramble=%.1f,%.1f bass=%.1f,%.1f"),
+            Sample,int(Set),Sound(Banjo),Sound(Bow),Sound(Trio?Bass:nullptr),Prop,Banjo?Banjo->PitchMultiplier:0.f,
+            P.X,P.Y,Q.X,Q.Y,R.X,R.Y);
     }
     Inspect(Owner);
 #endif
@@ -438,12 +665,15 @@ void FCampConcert::Inspect(ACampState& Owner)
     if (FParse::Param(FCommandLine::Get(),TEXT("MusicReview")) &&
         FParse::Value(FCommandLine::Get(),TEXT("MusicDir="),Directory) && ACampMode::TestWorld(Id))
     {
+        int32 Length=390;
+        FParse::Value(FCommandLine::Get(),TEXT("MusicFrames="),Length);
+        Length=FMath::Clamp(Length,30,1200);
         const int32 Frame=Review++;
         if (Frame==0 && Owner.GetWorld()->AllowAudioPlayback())
-            UAudioMixerBlueprintLibrary::StartRecordingOutput(&Owner,15.f);
-        if (Frame>=0 && Frame<390)
+            UAudioMixerBlueprintLibrary::StartRecordingOutput(&Owner,Length/30.f+2.f);
+        if (Frame>=0 && Frame<Length)
             FScreenshotRequest::RequestScreenshot(Directory/FString::Printf(TEXT("%06d.png"),Frame),true,false);
-        if (Frame==390)
+        if (Frame==Length)
         {
             if (Owner.GetWorld()->AllowAudioPlayback())
                 UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(&Owner,EAudioRecordingExportType::WavFile,

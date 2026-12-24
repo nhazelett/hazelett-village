@@ -1,6 +1,7 @@
 #include "LaterDays.h"
 #include "VillageSquare.h"
 #include "TowerLens.h"
+#include "CampWardrobe.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "ScenePieces.h"
@@ -417,9 +418,16 @@ void Ring(ACampState& State,FScenePieces& View,double T)
     for (int32 I=0;I<3;++I)
     {
         if (!Dancers[I]->Body) continue;
-        const double A=T*.31+I*.62;
-        Dancers[I]->Locate(FVector(FMath::Cos(A),FMath::Sin(A),0)*330.,float(FMath::RadiansToDegrees(A)+90));
-        Dancers[I]->Take.Apply(*Dancers[I]->Body,140./60+FMath::Fmod(T*1.64+I*.2,59./60));
+        // The trays, supper bench and two lamps reach to 4.42 m from
+        // the fire. Step outside the circle of seats on the clear grass.
+        // The nearest boulder starts at 5.60 m on the other side.
+        constexpr double Radius=514., Turn=.335;
+        const double A=T*Turn+I*.46;
+        auto& Guest=*Dancers[I];
+        Guest.Locate(FVector(FMath::Cos(A),FMath::Sin(A),0)*Radius,float(FMath::RadiansToDegrees(A)+90));
+        const auto Walk=CampWardrobe::Clip(CampWardrobe::Gait::Walk,I!=0);
+        const double Stride=T*Turn*Radius/Walk.Speed+I*.18;
+        Guest.Take.Apply(*Guest.Body,Walk.First/60.+FMath::Fmod(Stride,Walk.Frames/60.));
     }
     for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
         for (int32 I=0;I<9;++I)
