@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "LotWork.h"
 #include "CampJournal.h"
 #include "CampScenery.h"
 #include "Components/PoseableMeshComponent.h"
@@ -62,7 +63,10 @@ void FLotScene::Refresh(ACampState& State)
     const auto& Story=State.Story;
     const auto& Sites=Story.Sites;
     const auto Staff=Story.Posted();
-    FString Key=Staff+FString::FromInt(Story.Town.Porch)+TEXT("/")+FString::FromInt(Story.Town.Crooked);
+    FString Key=Staff+FString::FromInt(Story.Town.Porch)+(Story.Campaign()?TEXT("C"):TEXT("P"));
+    if (Story.Done(TEXT("push_cart"))) Key+=TEXT("+");
+    if (const auto* Vote=Story.Find(TEXT("pick_shingles")))
+        for (int Pick:Vote->Picks) Key+=FString::FromInt(Pick);
     for (const auto& Lot:Sites.Lots)
     {
         Key+=FString::Printf(TEXT("/%s%d%d"),*Lot.Id,Lot.Stage,Lot.Quarters);
@@ -71,19 +75,56 @@ void FLotScene::Refresh(ACampState& State)
     if (Shown!=Key)
     {
         Shown=Key;
-        for (const auto& Part:Parts) if (Part.IsValid()) Part->DestroyComponent();
-        Parts.Reset();
-        Exteriors.Reset();
-        if (Body.IsValid()) Body->DestroyComponent();
-        Body.Reset();
-        for (const auto& Lot:Sites.Lots)
+        // Keep the rest of the street in place while one site changes.
+        TMap<FString,FLotAppearance> Next;
+        TArray<const FLotState*> Rebuild;
+        auto Include=[&](const FLotState& Lot)
         {
-            if (!FVillagePlan::Get().Lots.Contains(Lot.Id)) continue;
+            const auto* Look=Story.Look(Lot.Plot());
             const bool Sign=!Story.Campaign() && &Lot==Sites.Sign();
-            if (Lot.Stage || Lot.Plot().Repair || Sign || Staff==Lot.Id || Story.Look(Lot.Plot()))
-                Build(State,Lot,Sign,Staff==Lot.Id);
+            if (!Story.Campaign() && !Lot.Stage && !Lot.Plot().Repair && !Sign && Staff!=Lot.Id && !Look) return;
+            if (Lot.Id==TEXT("kitchen") && !Story.Done(TEXT("push_cart"))) return;
+            FString Stamp=FString::Printf(TEXT("%d%d%d%d%d"),Lot.Stage,Lot.Quarters,int(Sign),
+                int(Staff==Lot.Id),int(Story.Campaign()));
+            if (Look) Stamp+=Look->Id;
+            if (Lot.Id==TEXT("band_house")) Stamp+=FString::FromInt(Story.Town.Porch);
+            if (Lot.Id==TEXT("cabin"))
+                if (const auto* Vote=Story.Find(TEXT("pick_shingles")))
+                    for (int Pick:Vote->Picks) Stamp+=FString::FromInt(Pick);
+            if (Drawn.FindRef(Lot.Id).Key!=Stamp) Rebuild.Add(&Lot);
+            Next.Add(Lot.Id,FLotAppearance{Stamp,LotWork::Finished(Lot)});
+        };
+        FLotState Old;
+        Old.Id=TEXT("forge");
+        if (Story.Campaign() && !Sites.Find(Old.Id) && FVillagePlan::Get().Lots.Contains(Old.Id)) Include(Old);
+        for (const auto& Lot:Sites.Lots)
+            if (FVillagePlan::Get().Lots.Contains(Lot.Id)) Include(Lot);
+        for (const auto& Pair:Drawn)
+        {
+            if (Next.FindRef(Pair.Key).Key==Pair.Value.Key) continue;
+            const auto* Lot=Sites.Find(Pair.Key);
+            if (Story.Campaign() && Lot && LotWork::Finished(*Lot) && !Pair.Value.Done)
+                Reveal(State,Pair.Key);
+            const FName Id(*Pair.Key);
+            for (int I=Parts.Num()-1;I>=0;--I)
+            {
+                auto* Part=Parts[I].Get();
+                if (Part && !Part->ComponentHasTag(Id)) continue;
+                if (Part && !LotWork::Retain(*this,Pair.Key,*Part)) Part->DestroyComponent();
+                Parts.RemoveAtSwap(I);
+            }
+            Exteriors.Remove(Pair.Key);
+            if (Body.IsValid() && Body->ComponentHasTag(Id))
+            {
+                Body->DestroyComponent();
+                Body.Reset();
+            }
         }
+        Drawn=MoveTemp(Next);
+        for (const auto* Lot:Rebuild)
+            Build(State,*Lot,!Story.Campaign() && Lot==Sites.Sign(),Staff==Lot->Id);
     }
+    LotWork::Update(State,*this);
     // The camera behind a player can fall inside a house or behind one. Clear
     // away any house it lands in and any that stands between them and the lens.
     if (Story.HasHunt())
@@ -207,7 +248,6 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
         return;
     }
     if (Lot.Id==TEXT("band_house")) Plot.Facing+=State.Story.Town.Porch*FVillagePlan::Get().Porch;
-    const double Tilt=Lot.Id==TEXT("cottage")?State.Story.Town.Crooked*.001*FVillagePlan::Get().Lean:0.;
     const double D=Plot.Depth*.5,W=Plot.Width*.5;
     // Batch the stationary timbers by paint. Each batch still belongs to
     // one building, so the camera can hide just that building while aiming.
@@ -226,13 +266,21 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
             Part->RegisterComponent();
             Parts.Add(Part);
         }
-        const auto P=FRotator(0,0,Tilt).RotateVector({X,Y,Z});
-        Part->AddInstance(FTransform(FRotator(0,Plot.Facing,Roll+Tilt),Plot.Local(P.X,P.Y,P.Z),FVector(A,B,C)*.01));
+        Part->AddInstance(FTransform(FRotator(0,Plot.Facing,Roll),Plot.Local(X,Y,Z),FVector(A,B,C)*.01));
     };
     const TCHAR *Oak=TEXT("815033"),*Birch=TEXT("dcaa6d"),*Slate=TEXT("526871"),*Eave=TEXT("703f2b");
     const bool Ruin=Plot.Repair>0;
     const TCHAR* Shingle=TEXT("426467");
     const auto* Design=State.Story.Look(Plot);
+    // Earlier checkpoints and direct chapter previews can have the
+    // finished lot without a vote. Never write a choice into that save.
+    if (State.Story.Campaign() && Lot.Stage==3 && !Design && !Plot.Looks.IsEmpty())
+        Design=&Plot.Looks[0];
+    if (State.Story.Campaign() && LotWork::Draw(State,*this,Lot,Plot,Design))
+    {
+        if (Staff) Worker(State,Plot);
+        return;
+    }
     if (Design)
     {
         Birch=*Design->Wall;
@@ -251,7 +299,7 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
             Exterior->SetGenerateOverlapEvents(false);
             Exterior->SetCanEverAffectNavigation(false);
             Exterior->SetStaticMesh(Model);
-            Exterior->SetWorldTransform(FTransform(FRotator(0,Plot.Facing,Tilt),Plot.Centre));
+            Exterior->SetWorldTransform(FTransform(FRotator(0,Plot.Facing,0),Plot.Centre));
             Exterior->ComponentTags.Add(FName(*Lot.Id));
             Exterior->RegisterComponent();
             Parts.Add(Exterior);
@@ -440,17 +488,25 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     if (!Staff) return;
     Block(D+53,W*.74,38,54,84,76,Oak);
     Block(D+53,W*.74,81,67,104,12,Birch);
+    Worker(State,Plot);
+}
+
+void FLotScene::Worker(ACampState& State,const FPlot& Plot)
+{
+    const TCHAR *Oak=TEXT("815033"),*Slate=TEXT("526871");
+    const double D=Plot.Depth*.5,W=Plot.Width*.5;
     FString MeshName=TEXT("/Game/Firelight/Stride/river1/river1");
     if (!FPackageName::DoesPackageExist(MeshName)) MeshName=TEXT("/Game/Settlers/river1/river1");
     if (!FPackageName::DoesPackageExist(MeshName) || !FPackageName::DoesPackageExist(TEXT("/Game/Settlers/M_Weave"))
         || (!Swing.Count() && !Swing.Read(TEXT("Mine1"))) || Swing.Find(TEXT("Instrument"))==INDEX_NONE) return;
     const FString Bramble=TEXT("/Game/Firelight/Villagers/VillageBramble/VillageBramble");
-    const auto Path=Lot.Id==TEXT("kitchen") && FPackageName::DoesPackageExist(Bramble)?
+    const auto Path=Plot.Id==TEXT("kitchen") && FPackageName::DoesPackageExist(Bramble)?
         Bramble+TEXT(".VillageBramble"):MeshName+TEXT(".river1");
     auto* Model=LoadObject<USkeletalMesh>(nullptr,*Path);
     auto* Mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
     if (!Model || !Mat) return;
     Body=NewObject<UPoseableMeshComponent>(&State);
+    Body->ComponentTags.Add(FName(*Plot.Id));
     Body->SetSkinnedAssetAndUpdate(Model);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Body->SetBoundsScale(2);
@@ -459,9 +515,11 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
     Body->RegisterComponent();
     Handle=CampScenery::Shape(State,TEXT("Cube"),Plot.Centre,{.82,.05,.05},Oak);
     Head=CampScenery::Shape(State,TEXT("Cube"),Plot.Centre,{.14,.17,.33},Slate);
-    Parts.Add(Handle);
-    Parts.Add(Head);
+    Handle->ComponentTags.Add(FName(*Plot.Id));
+    Head->ComponentTags.Add(FName(*Plot.Id));
+    Parts.Add(Handle.Get());
+    Parts.Add(Head.Get());
     Handle->SetMobility(EComponentMobility::Movable);
     Head->SetMobility(EComponentMobility::Movable);
-    CAMP_LOG(Display,TEXT("LOT builder at %s with %d joints"),*Lot.Id,Swing.Count());
+    CAMP_LOG(Display,TEXT("LOT builder at %s with %d joints"),*Plot.Id,Swing.Count());
 }

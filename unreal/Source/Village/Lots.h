@@ -98,11 +98,20 @@ struct FWorkSites
     bool Read(const TSharedPtr<FJsonObject>& Row);
 };
 
+struct FLotAppearance
+{
+    FString Key;
+    bool Done=false;
+};
+
 struct FLotScene
 {
     FString Shown;
     TSet<FString> Exteriors;
-    TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts;
+    TArray<TWeakObjectPtr<class UMeshComponent>> Parts;
+    TSharedPtr<struct FLotReveal> Raising;
+    double LastVisit=-1.;
+    void Reveal(ACampState& State,const FString& Id);
     TWeakObjectPtr<class UPoseableMeshComponent> Body;
     TWeakObjectPtr<class UStaticMeshComponent> Handle, Head;
     FCampTake Swing;
@@ -111,5 +120,7 @@ struct FLotScene
     void Harden(ACampState& State);
 private:
     TMap<FString,TWeakObjectPtr<class UStaticMeshComponent>> Solid;
+    TMap<FString,FLotAppearance> Drawn;
     void Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staff);
+    void Worker(ACampState& State,const FPlot& Plot);
 };
