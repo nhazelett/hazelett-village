@@ -24,13 +24,17 @@ namespace SwordFeedback
             94.*Near+13.*Elder,52.-6.*Near+44.*Elder+(215.-30.*Near-41.*Elder)*Air};
     }
 
-    constexpr double AirView(int Act,double T)
+    constexpr double AirView(int Act,double T,int From=BladeRules::Ready)
     {
         auto Phase=[](double X)
         {
             X=std::clamp(X,0.,1.);
             return X*X*(3.-2.*X);
         };
+        if (Act==BladeRules::Heavy && From==BladeRules::Leap)
+            return (.11+1.28*Phase((T+.029)/.334))*(1.-Phase((T-.391)/.30));
+        if (Act==BladeRules::Light1 && From==BladeRules::Heavy)
+            return .19*Phase((T-.048)/.14)*(1.-Phase((T-.232)/.167));
         if (Act==BladeRules::Heavy)
             return Phase((T+.01)/.361)*(1.-Phase((T-.401)/.381));
         if (Act==BladeRules::Leap)

@@ -6,7 +6,38 @@ from test_thorns import Battle
 from test_skills import ranks, BOOK
 
 
-def check(count, render, lag=0):
+def launch(group,reply):
+    """Press and hold while the guest is still countering."""
+    leap=group.blade(2,lambda s:s.action==8,seconds=2,op='press')
+    group.do(2,'release')
+    group.blade(2,lambda s:s.clock>=leap.clock+.31)
+    group.blade(2,lambda s:s.action==6,seconds=2,op='press')
+    group.do(2,'release')
+    group.blade(2,lambda s:s.action==0,seconds=4)
+    names=[r['details']['action'] for r in group.actors('sword_attack')]
+    assert names[-3:]==[reply,'spinning_leap','heavy'],names
+    for seat,(_,log) in group.children.items():
+        actions=[]
+        links={}
+        for line in log.read_bytes().splitlines():
+            if b'BLADE_LINK ' in line:
+                who,n,prior,act,start=map(float,line.split(b'BLADE_LINK ')[1].split())
+                assert who==seat
+                if n==2:
+                    links[start]=(prior,act)
+            if b'BLADE_OBSERVE ' in line:
+                who,n,act,start,_=map(float,line.split(b'BLADE_OBSERVE ')[1].split())
+                if n==2 and act and (not actions or actions[-1][1]!=start):
+                    assert who==seat
+                    actions.append((int(act),start))
+        assert [m for m,t in actions[-3:]]==[9 if reply=='riposte' else 10,8,6],(seat,actions)
+        assert links[actions[-2][1]]==(actions[-3][0],8)
+        assert links[actions[-1][1]]==(8,6)
+        assert abs(actions[-1][1]-actions[-2][1]-1.156)<.055,(seat,actions)
+    print(f'PASS {len(group.children)} peers saw guest {reply} into twist and rolling dive',flush=True)
+
+
+def check(count, render, lag=0, follow=None):
     group = Battle(count, render, story=False)
     group.seed([(-84,1699,90), (-4585,-115,0), (-4504,132,0), (570,620,90),
                 (-587,317,0), (-532,-330,0), (700,365,0), (-70,-735,0)])
@@ -16,6 +47,8 @@ def check(count, render, lag=0):
     group.save.write_text(json.dumps(world))
     blade = group.blade
     extras=[f'-PktLag={lag}', '-PktLagVariance=4'] if lag else []
+    if follow:
+        extras.append('-BladeFlow')
     try:
         group.start(extras)
         group.agree(6, True)
@@ -30,6 +63,9 @@ def check(count, render, lag=0):
         assert receipt.health==100 and receipt.phase==5, receipt
         group.do(2, 'lower')
         blade(2, lambda s:s.action==9, op='tap')
+        if follow=='parry':
+            launch(group,'riposte')
+            return
         group.shot(2)
         blade(2, lambda s:s.a==0)
         group.consensus(0, 0, 35)
@@ -37,6 +73,10 @@ def check(count, render, lag=0):
         print('PASS guest parry staggered gold and two riposte contacts defeated only the first Thornling',flush=True)
         blade(2, lambda s:s.response==10, op='dodgered')
         blade(2, lambda s:s.action==10, op='tap')
+        if follow=='roll':
+            assert group.actors('perfect_dodge')
+            launch(group,'dodge_counter')
+            return
         assert group.actors('perfect_dodge')
         group.shot(2)
         wounded = blade(2, lambda s: s.b==19)
@@ -77,6 +117,12 @@ def check(count, render, lag=0):
         print(f'PASS two guests shared the encounter across a restart while host stayed at camp, {count} peers agreed',flush=True)
     finally:
         group.stop()
+        if follow:
+            group.check_logs()
+            if lag:
+                for path in group.logs:
+                    text=path.read_text(errors='replace')
+                    assert f'PktLag set to {lag}' in text and 'PktLagVariance set to 4' in text
     group.check_logs()
     if lag:
         for path in group.logs:
@@ -94,5 +140,6 @@ if __name__=='__main__':
     p.add_argument('count',type=int,choices=(4,8))
     p.add_argument('--render',type=int,default=0)
     p.add_argument('--lag-ms',type=int,default=0,choices=(0,15,30,45))
+    p.add_argument('--launch',choices=('parry','roll'))
     args=p.parse_args()
-    check(args.count,args.render,args.lag_ms)
+    check(args.count,args.render,args.lag_ms,args.launch)

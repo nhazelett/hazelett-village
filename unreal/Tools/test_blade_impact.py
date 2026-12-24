@@ -54,6 +54,15 @@ def check(count, attacker, lag):
             cuts=samples(log,'SWORD_CLEAVE ')
             view=samples(log,'SWORD_LOCAL ')
             stop=samples(log,'SWORD_STOP ')
+            lead=samples(log,'SWORD_LEAD ')
+            if n!=attacker or n==1:
+                assert not lead,(n,lead)
+            elif lag>=30:
+                for button in (5,1):
+                    first=next(r for r in lead if r[1]==button)
+                    seat,_,age,dt,strength=first
+                    assert seat==n and 0<=age<=dt+.001 and 0<strength<=1,first
+                print('PASS only the guest prepared the roll and sword within one local animation tick')
             if n>2:
                 assert not cuts and not view and not stop
                 continue

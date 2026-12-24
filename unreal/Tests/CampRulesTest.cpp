@@ -225,6 +225,22 @@ int main()
             assert(std::abs(Moves[Leap].Contact(N)-Moves[Leap].Contact(N-1)-60./187.5)<1e-8);
         assert(ContactHold(Heavy)==.44 && ContactHold(Leap)==0.);
         assert(Link(Heavy,false)>Defense(Heavy) && Link(Heavy,false)<.87);
+        assert(NextStrike(Leap,true,true)>Moves[Leap].Third && NextStrike(Leap,true,true)<AirPlant);
+        assert(NextStrike(Leap,true,false)>AirPlant && NextStrike(Heavy,false,false)>.85);
+        assert(Elevation(Heavy,0.,Leap)>15 && Elevation(Heavy,.4,Leap)>460);
+        assert(Elevation(Heavy,SlamContact,Leap)==0 && Elevation(Light1,.06,Heavy)==0);
+        assert(QueueWindow(Leap,true)>.75 && QueueWindow(Heavy,true)>.7);
+        for (int Id:{int(Light4),int(Riposte),int(ReturnCut)})
+        {
+            assert(HoldSource(Ready,Id,-.021)==Id && HoldSource(Ready,Id,.072)==Id);
+            assert(HoldSource(Ready,Id,.15)==Ready && HoldSource(Heavy,Id,0.)==Heavy);
+            assert(Follow(Id,Id,-.15,true,false,0)==Leap);
+            assert(Follow(Id,Id,-.15,false,false,0)==Light1);
+        }
+        assert(Follow(Leap,Leap,-.4,true,true,0)==Heavy);
+        assert(Follow(Leap,Leap,-.4,false,false,0)==Light1);
+        assert(Follow(Ready,Light4,.2,true,false,0)==Heavy);
+        assert(Follow(Ready,Ready,0.,true,false,Riposte)==Riposte);
         assert(std::abs(Link(Heavy)-Link(Heavy,false)-SlamHold)<1.e-8);
         assert(Elevation(Heavy,.07)==0. && Elevation(Light1,.25)==0.);
         assert(Elevation(Heavy,.43)>350 && Elevation(Heavy,Moves[Heavy].First)==0.);

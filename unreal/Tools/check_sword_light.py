@@ -54,8 +54,8 @@ def check(text):
     flakes=[tuple(map(int,s.split())) for s in re.findall(r'SWORD_FLAKES ([^\r\n]+)',text)]
     assert all(0<=k<count and rows[k].strips for k,_,_ in widths)
     assert all(0<=k<count and rows[k].stones and 0<=bark+leaves<=40 for k,leaves,bark in flakes)
-    if shot in (1,2,17,18):
-        moves=(1,2,3,4,8) if shot>=17 else range(1,9)
+    if shot in (1,2,17,18,21,22,24,25):
+        moves=(1,6,8) if shot>=24 else (1,2,3,4,8,6) if shot>=21 else (1,2,3,4,8) if shot>=17 else range(1,9)
         for action in moves:
             wide=[cm for _,move,cm in widths if move==action and cm>=22.]
             assert len(wide)>=3,(shot,action,len(wide))

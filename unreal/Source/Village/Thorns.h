@@ -24,6 +24,7 @@ struct FBladeState
     UPROPERTY() double ParryStart=-10;
     UPROPERTY() double LastCutAt=-10;
     UPROPERTY() uint8 LastCut=0;
+    UPROPERTY() uint8 LinkedFrom=0;
     UPROPERTY() float Travel=0;
     UPROPERTY() double HelpAt=0;
     UPROPERTY() double CounterUntil=-1;
@@ -152,7 +153,7 @@ struct FBladePose
 {
     bool Equipped=false,Down=false,Aid=false,Threat=false;
     bool Twists=true,Archery=false;
-    uint8 ExtraTurns=0;
+    uint8 ExtraTurns=0,LinkedFrom=0;
     float Pitch=0,ReleaseAge=0;
     void DrawBow(struct FCompactPose& Pose,bool Portrait);
     int Move=0;

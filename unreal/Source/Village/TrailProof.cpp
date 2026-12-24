@@ -423,8 +423,13 @@ void ACamper::TrailProof(float Dt)
         for (TActorIterator<ACamper> It(GetWorld());It;++It)
         {
             if (It->Slot && FParse::Param(FCommandLine::Get(),TEXT("BladeFlow")))
+            {
                 UE_LOG(LogTemp,Display,TEXT("BLADE_OBSERVE %d %d %d %.5f %.1f"),
                     Slot,It->Slot,int(It->Blade.Action),It->Blade.Start,It->Blade.Energy);
+                if (It->Blade.Attacking() && It->Blade.LinkedFrom)
+                    UE_LOG(LogTemp,Display,TEXT("BLADE_LINK %d %d %d %d %.5f"),
+                        Slot,It->Slot,int(It->Blade.LinkedFrom),int(It->Blade.Action),It->Blade.Start);
+            }
             auto* Sword=It->BladeMesh.Get();
             auto* Shield=It->ShieldMesh.Get();
             if (It->Slot && FParse::Param(FCommandLine::Get(),TEXT("BladePosture")) &&

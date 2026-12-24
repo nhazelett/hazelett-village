@@ -232,12 +232,14 @@ def check_power(text,trace,shot,steady):
         # One confirmed slam, including a double hit. Count rendered
         # samples, allowing a frame for where the hit falls within a tick.
         k,=[int(v[0]) for v in contacts if v[3]==6]
-        held=[f for f in trace[k:k+30] if f.action==6 and abs(f.age-.72)<.001]
+        held=[f for f in trace[k:k+30] if f.action==6 and abs(f.age-.72)<.00001]
         assert 26<=len(held)<=27 and held[0].k==k and held[-1].k==k+len(held)-1
         assert max(math.dist(f.points[19],held[0].points[19]) for f in held)<.2
-        assert trace[k+len(held)].age>.721
+        # The first moving frame can be less than a millisecond
+        # past the hold when the plunge starts on a buffered link.
+        assert .72001<trace[k+len(held)].age<.738
         print(f'PASS {len(held)} frames of blade contact and a clean release')
-    if shot<=2 or shot in (17,18):
+    if shot<=2 or shot in (17,18,21,22):
         assert not contacts and all(abs(r[6])<.02 and abs(r[8])<.02 for r in views)
         print('PASS no camera kick on a missed attack or empty landing')
     elif shot<=4:
@@ -342,6 +344,11 @@ def check_links(trace):
     def change(a,b,i,j):
         u=subtract(a.points[i],a.points[j])
         v=subtract(b.points[i],b.points[j])
+        # The two bone samples live in different local spaces on a
+        # target change. Measure the visible angle in a common space.
+        yaw=math.radians(b.yaw-a.yaw)
+        c,s=math.cos(yaw),math.sin(yaw)
+        v=(c*v[0]-s*v[1],s*v[0]+c*v[1],v[2])
         cosine=dot(u,v)/math.sqrt(dot(u,u)*dot(v,v))
         return math.degrees(math.acos(max(-1.,min(1.,cosine))))
     pairs=[(a,b) for a,b in zip(trace,trace[1:]) if 1<=b.action<=10]
@@ -351,12 +358,12 @@ def check_links(trace):
         assert angle<limit,(i,j,k,angle)
         worst.append(round(angle))
     print('PASS arm, palm, shield arm and edge frame changes in degrees',*worst)
-    if any(a.action==6 and b.action==1 for a,b in pairs):
-        rise=[f for f in trace if f.action==1]
+    for start in {b.start for a,b in pairs if a.action==6 and b.action==1}:
+        rise=[f for f in trace if f.action==1 and f.start==start]
         contact=min(rise,key=lambda f:abs(f.age-.066))
         assert contact.points[19][1]>110 and 65<contact.points[19][2]<120
         assert max(f.points[19][2] for f in rise if .12<f.age<.25)>209
-        assert max(change(a,b,18,19) for a,b in pairs if b.action==1)<54
+        assert max(change(a,b,18,19) for a,b in pairs if b.action==1 and b.start==start)<54
         print('PASS Skybreak links into a rising cut from the low finish')
 
 
@@ -468,10 +475,12 @@ def check_finish(text,trace,soles):
     print('PASS planted lead boot, rear heel drive and release on thrust and Skybreak')
 
 
-def check_stride(samples):
+def check_stride(samples,chain=False):
     # Use actual per-frame capsule travel and both evaluated ankles.
     # A moving root with both boots in one fixed pose is still skating.
-    assert len(samples)==306
+    assert len(samples)==(416 if chain else 306)
+    if chain:
+        samples=samples[:next(f.k for f in samples if f.action==8)]
     assert min(f.points[19][2] for f in samples[:20])>145.
     stride=[]
     for move in range(1,5):
@@ -535,8 +544,18 @@ def check_leap(trace,bonus=None,running=False):
     assert all(33.<f.points[19][2]<180. for f in hits[::2])
     assert min(hits[1].points[j][2] for j in (1,12,13,16,17,19))>350.
     land=[f for f in leap if 1.216<f.age<1.278]
-    assert len(land)>=3
-    if running:
+    dive=[f for f in trace if f.action==6 and 1.14<f.start-leap[0].start<1.18]
+    if dive:
+        assert 1.13<leap[-1].age<1.16 and dive[0].k==leap[-1].k+1
+        assert min(f.points[j][2] for f in [leap[-1],dive[0]] for j in (13,17))>7.
+        assert max(f.points[1][2] for f in dive)>524.
+        tucked=[f for f in dive if f.points[3][2]<f.points[1][2]-30.]
+        assert len(tucked)>=3 and min(f.points[3][2] for f in tucked)>248.
+        tip=min(dive,key=lambda f:abs(f.age-.72))
+        assert abs(tip.age-.72)<.017 and tip.points[19][1]>122
+        print(f'PASS {3+bonus} turns into a forward somersault and plunge without touching ground')
+    elif running:
+        assert len(land)>=3
         # Forward held on both sides of the landing, including the
         # transition from a tucked leg to the normal running gait.
         steps=[f for f in leap if 1.17<=f.age<=1.59]
@@ -547,6 +566,7 @@ def check_leap(trace,bonus=None,running=False):
             assert max(boot)-min(boot)>26,boot
         print(f'PASS moving landing, minimum {min(travel):.2f} cm per frame')
     else:
+        assert len(land)>=3
         assert all(f.points[1][2]<68 and max(f.points[j][2] for j in (13,17))<8 for f in land)
         print('PASS two-foot landing')
     print(f'PASS reversed B-twist {rotation:.2f} turns, three beats at 187.5 BPM, passes at',
@@ -569,4 +589,5 @@ if __name__=='__main__':
             check_phrase(rows)
             check_finish(text,rows,soles)
         for start in sorted({f.start for f in rows if f.action==8}):
-            check_leap([f for f in rows if f.start==start],running='-SwordStudy=18 ' in text)
+            current=[f for f in rows if f.start==start or (f.action==6 and 1.14<f.start-start<1.18)]
+            check_leap(current,running='-SwordStudy=18 ' in text)

@@ -34,6 +34,7 @@ struct FSwordStudy
     FString Folder;
     FDelegateHandle Capture,AfterActors;
     int32 Frame=-120,Finished=-1,Stop=733,Last=-1,Detail=0;
+    int32 Answer=-1;
     FVector Follow=FVector::ZeroVector;
     bool Trace=false,Steady=false;
 };
@@ -168,6 +169,10 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         case 17: case 18: S.Stop=306; break;
         case 19: S.Stop=930; break;
         case 20: S.Stop=1200; break;
+        case 21: case 22: S.Stop=416; break;
+        case 23: S.Stop=870; break;
+        case 24: case 25: S.Stop=376; break;
+        case 26: case 27: S.Stop=408; break;
         default: break;
         }
         int32 Finish=0;
@@ -272,17 +277,55 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==617 || K==639) LowerShield();
         if (K==661) { BeginRun(); EndRun(); }
     }
-    if (K>=0 && (Shot==19 || Shot==20))
+    if (K>=0 && (Shot==24 || Shot==25))
+    {
+        // Shift and hold from rest. Catch both recoveries from the
+        // rising attack with a defense while the boots are still up.
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if (K==20) BeginRun();
+        if (K==20 || K==61 || K==202) AttackPress();
+        if (K==46 || K==85 || K==228) AttackRelease();
+        if (K==46) EndRun();
+        if (K==143 || K==256) Click();
+        if (K==167) RaiseShield();
+        if (K==183) LowerShield();
+        if (K==281) { BeginRun(); EndRun(); }
+    }
+    if (K>=0 && (Shot==21 || Shot==22))
+    {
+        // Four cuts, hold through the last sweep, hold again in the
+        // air, tap out of the dive. All inputs use the ordinary path.
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if ((K>=21 && K<132) || (K>=265 && K<340)) Forward(1.);
+        if (K==44 || K==62 || K==84 || K==104 || K==239 || K==270 || K==291 || K==310) Click();
+        if (K==110 || K==156) AttackPress();
+        if (K==137 || K==182) AttackRelease();
+    }
+    if (K>=0 && (Shot==19 || Shot==20 || Shot==23))
     {
         const auto& T=State.Pack[0];
         const FVector Target=T.Point-GetActorLocation();
         if (!K) PC.SetControlRotation(FRotator(-10,Target.Rotation().Yaw,0));
         if (K==12) BeginRun();
         if (S.Last<0 && K>=12 && !T.Met) AddMovementInput(Target.GetSafeNormal2D());
-        if (T.Phase==BladeRules::Rise && Shot==19 && Now-T.At>.76) ServerRiseSkip();
+        if (T.Phase==BladeRules::Rise && Shot!=20 && Now-T.At>.76) ServerRiseSkip();
         if (S.Last<0 && T.Met && T.Phase!=BladeRules::Rise && !Rising())
             S.Last=K;
-        if (S.Last>=0 && T.Life)
+        if (Shot==23 && S.Last>=0)
+        {
+            const int N=K-S.Last;
+            if (N==6) BladeInput(BladeRules::Focus);
+            if (N==14) BeginRun();
+            if (N>=14 && N<51 && Target.Size2D()>395.) AddMovementInput(Target.GetSafeNormal2D());
+            if (N==59) EndRun();
+            if (T.Life)
+            {
+                if (N==31 || N==67 || N==264 || N==314) AttackPress();
+                if (N==154 || N==209 || N==229 || N==248 || N==398 || N==448 || N==467 || N==487) Click();
+            }
+            if (N==57 || N==93 || N==293 || N==341) AttackRelease();
+        }
+        else if (S.Last>=0 && T.Life)
         {
             const int N=K-S.Last;
             if (N==6) BladeInput(BladeRules::Focus);
@@ -364,7 +407,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==66) EndRun();
         if (K==187 || K==229) Click(); // Continue the rising cut even if the slam cleared the pack.
     }
-    if (K>=0 && Shot>2 && Shot<=6)
+    if (K>=0 && ((Shot>2 && Shot<=6) || Shot==26 || Shot==27))
     {
         // The first pair runs its normal encounter. Follow the target we can see.
         const auto& A=State.Pack[0];
@@ -382,7 +425,17 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         else
         {
             const auto& T=A.Life?A:B;
-            if (T.Life && T.Target==Slot && (T.Phase==BladeRules::Tell || T.Phase==BladeRules::Attack))
+            if (S.Answer<0 && (Shot==26 || Shot==27) &&
+                Blade.Action==(Shot==26?BladeRules::Riposte:BladeRules::ReturnCut))
+                S.Answer=K;
+            if (S.Answer>=0)
+            {
+                const int N=K-S.Answer;
+                if (N==2 || N==38) AttackPress();
+                if (N==25 || N==64) AttackRelease();
+                if (N==134) Click();
+            }
+            else if (T.Life && T.Target==Slot && (T.Phase==BladeRules::Tell || T.Phase==BladeRules::Attack))
             {
                 const double Left=T.At+T.Strike().Contact()-Now;
                 if (Left>0 && Left<(T.Spin?.196:.129) && K-S.Last>22)
@@ -405,7 +458,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
             return FMath::SmoothStep(A,B,Age)*(1.-FMath::SmoothStep(C,D,Age));
         };
         const double Rise=Blade.Action==BladeRules::Light3?24.*Lift(-.08,.037,.12,.31):
-            246.*SwordFeedback::AirView(Blade.Action,Age);
+            246.*SwordFeedback::AirView(Blade.Action,Age,Blade.LinkedFrom);
         const FVector Subject=GetActorLocation()+FVector(29,0,16+1.01*Rise);
         S.Follow=FMath::Lerp(S.Follow,Subject,.36);
         const double Travel=FMath::Min(1.,GetVelocity().Size2D()/1020.);

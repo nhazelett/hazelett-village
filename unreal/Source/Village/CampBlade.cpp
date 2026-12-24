@@ -73,11 +73,11 @@ FImpactView Impact(double T,bool Sword,uint8 Kind,uint8 Action)
         const double Duration=.273;
         const double Fade=Force*(1.-FMath::SmoothStep(.057,Duration,T));
         const double CatchUp=1.-FMath::SmoothStep(.042,.188,T);
-        const double Rebound=FMath::SmoothStep(.04,.106,T)*(1.-FMath::SmoothStep(.106,.247,T));
+        const double LensReturn=FMath::SmoothStep(.04,.106,T)*(1.-FMath::SmoothStep(.106,.247,T));
         const double Turn=FMath::SmoothStep(.013,.104,T);
         const double Across=FMath::Lerp(-12.,4.,Turn);
-        return {(-29.*CatchUp+13.*Rebound)*Fade,Across*Fade,
-            -3.5*(1.-Turn)*Fade,(-3.85*CatchUp+1.86*Rebound)*Fade};
+        return {(-29.*CatchUp+13.*LensReturn)*Fade,Across*Fade,
+            -3.5*(1.-Turn)*Fade,(-3.85*CatchUp+1.86*LensReturn)*Fade};
     }
     const double Pulse=(!Sword && Kind==Skip?1.:.41)*(1.-FMath::SmoothStep(.018,.27,T));
     const double Sign=Sword && (Action==Light2 || Action==ReturnCut)?-1.:1.;
@@ -262,7 +262,7 @@ void ACamper::AimAtTarget(float Dt)
     const double T=State->StageTime()-Blade.Start;
     // Lead the upward slash a little, linger through the plunge. Only
     // the local fighter steers this view, including with F7 enabled.
-    const double Follow=bInWood?SwordFeedback::AirView(Blade.Action,T):0.;
+    const double Follow=bInWood?SwordFeedback::AirView(Blade.Action,T,Blade.LinkedFrom):0.;
     FlightFrame=FMath::FInterpTo(FlightFrame,float(Follow),Dt,19.f);
     if (FlightFrame<.0001f || !bInWood) FlightFrame=0;
     const auto FrameView=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame);
@@ -362,16 +362,15 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
 {
     using namespace BladeRules;
     auto& C=BladeClock;
-    if (Held && RequestedPace==2 && !GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero())
-        Sprint=true;
-    const double Open=Blade.Attacking()?Blade.Start+Link(Blade.Action,C.SlamHit):C.Ready;
+    if (Held && RequestedPace==2) Sprint=true;
+    const double Open=Blade.Attacking()?Blade.Start+NextStrike(Blade.Action,C.SlamHit,Held):C.Ready;
     if (Now<Open || (Blade.Attacking() && Moves[Blade.Action].Contact(C.Beat)>=0))
     {
         const bool CounterReady=Blade.Response && Now<=Blade.CounterUntil;
         // A tap during the descent survives a confirmed hit pause.
         // The host shortens the link on a miss, even without rendering.
         // A subsequent guard or roll still wins over this queued input.
-        const double Window=Blade.Action==Heavy?.28+(C.SlamHit?SlamHold:0.):Blade.Action==Leap?.46:Buffer;
+        const double Window=QueueWindow(Blade.Action,C.SlamHit);
         const double Grace=Blade.Action==Heavy && !C.Beat?SlamHold:0.;
         if (!C.Queued && !C.Defense && (Open-Now<=Window || CounterReady))
         {
@@ -384,7 +383,12 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
         return;
     }
     if (!GetCharacterMovement()->IsMovingOnGround()) return;
-    auto Action=Select(C.Previous,Now-C.ChainEnd,Held,Sprint,Now<=Blade.CounterUntil?Blade.Response:0);
+    const int Active=Blade.Attacking()?int(Blade.Action):int(Ready);
+    // Remember a hold started during recovery even if it finishes
+    // after returning to ready. Blend from the actual pose below.
+    const int Source=Held && Blade.Action==Ready && C.Pressed>=0 && C.Pressed>=Blade.Start?
+        HoldSource(Active,C.Previous,C.Pressed-C.ChainEnd):Active;
+    auto Action=Follow(Source,C.Previous,Now-C.ChainEnd,Held,Sprint,Now<=Blade.CounterUntil?Blade.Response:0);
     if (State.Story.Campaign())
     {
         if (Action==Light4 && !Skills.Gate(TEXT("fourth_cut")).IsEmpty()) Action=Light1;
@@ -392,6 +396,11 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     }
     const auto& Cut=Moves[Action];
     if (!Spend(Now,Cut.Cost)) return;
+    // The whole remaining sweep or counter can launch a jump.
+    // The flip and rising step need the immediate link, before
+    // both feet settle. Replicate the source for distant viewers.
+    const bool Launch=Action==Leap && Launcher(Active);
+    Blade.LinkedFrom=Launch || Now<=Open+.068?uint8(Active):0;
     Blade.Action=Action;
     Blade.Start=Now;
     Blade.LastCut=Action;
@@ -690,7 +699,7 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
         C.Defense=0;
         if (Now<=C.DefenseUntil) Defend(Host,Now,Button,C.DefenseYaw,C.ReleaseGuard);
     }
-    const double Next=Blade.Attacking()?Blade.Start+Link(Blade.Action,C.SlamHit):C.Ready;
+    const double Next=Blade.Attacking()?Blade.Start+NextStrike(Blade.Action,C.SlamHit,C.QueuedHeavy):C.Ready;
     if (C.Queued && Now>=Next)
     {
         C.Queued=false;

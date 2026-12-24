@@ -45,8 +45,8 @@ def check(directory, pair, parry, air=None):
     ]
     if air:
         cases.append((air, [('SilkCut', .79, 61), ('FalconDive', 1.096, 70), ('FalconDive', 1.096, 89),
-                            ('FalconDive', 1.096, 108), ('SolePlant', .78, 127), ('SilkCut', .79, 137),
-                            ('FalconDive', 1., 166), ('BoughCrack', .83, 175)]))
+                            ('FalconDive', 1.096, 108), ('SilkCut', .79, 129), ('CrossWind', .86, 138),
+                            ('FalconDive', 1., 159), ('SolePlant', 1.13, 168), ('BoughCrack', .83, 168)]))
     misses = []
     for path, cues in cases:
         mix = mono(path)

@@ -383,7 +383,7 @@ struct FBladeWake
             // Choose one side for a whole spin, even if the chase
             // camera crosses the centre line during the climb.
             Wing=1.;
-            if (Frame.Move==Leap)
+            if (Frame.Move==Leap || (Frame.Move==Heavy && Frame.LinkedFrom==Leap))
                 if (const auto* PC=Player.GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
                     if ((PC->PlayerCameraManager->GetCameraLocation()-Player.GetActorLocation()).Dot(Player.GetActorRightVector())<0.)
                         Wing=-1.;
@@ -396,7 +396,10 @@ struct FBladeWake
             }
         }
         LastStart=Frame.Start;
-        const bool Fast=(Frame.Move==Leap && Frame.Time>.172 && Frame.Time<Moves[Leap].Third+.076) ||
+        const bool Somersault=Frame.Move==Heavy && Frame.LinkedFrom==Leap;
+        const bool RiseAgain=Frame.Move==Light1 && Frame.LinkedFrom==Heavy;
+        const bool Fast=(Somersault && Frame.Time>.147 && Frame.Time<.516) ||
+            (Frame.Move==Leap && Frame.Time>.172 && Frame.Time<Moves[Leap].Third+.076) ||
             (Frame.Move==Dash && Frame.Time<.16);
         // A single impression of the pivot leaves the attacking arm clear.
         const bool Pivot=Frame.Move==ReturnCut && Frame.Time>=.047 && Frame.Time<.132;
@@ -409,7 +412,7 @@ struct FBladeWake
             Stamp=Now;
         }
         const double Separation=FMath::Clamp(double(Frame.Travel)/310.,.0,1.);
-        const double Echo=Frame.Move==Dodge || Frame.Move==ReturnCut?.34:Frame.Move==Leap?.43:.92;
+        const double Echo=Frame.Move==Dodge || Frame.Move==ReturnCut?.34:Frame.Move==Leap?.43:Somersault?.41:.92;
         for (auto& P:Poses) P.Fade(Now,Echo*(.46+.54*Separation)*(Local?1.:.52));
         double Power=0,GlintAge=0;
         // The small sounds are movement cues. Keep the ringing metal and
@@ -461,6 +464,29 @@ struct FBladeWake
                     if (Phase<0.) CampScenery::Play(Player,TEXT("SilkCut"),Origin,.64f,.79f);
                 }
             }
+            if ((Frame.Move==Leap && (Frame.LinkedFrom==Light4 || Frame.LinkedFrom==Riposte ||
+                Frame.LinkedFrom==ReturnCut)) || Somersault)
+            {
+                // Keep a thin thread from the previous swing to the
+                // next windup. It follows the grip through the reversal.
+                const double Carry=1.-FMath::SmoothStep(.092,.175,double(Frame.Time));
+                Power=FMath::Max(Power,.5*Carry);
+            }
+            if (Somersault || RiseAgain)
+            {
+                // Follow the actual blade through the tumbling leap
+                // or the short reverse sweep off the ground.
+                const double T=Frame.Time;
+                const double Swirl=Somersault?
+                    FMath::SmoothStep(.132,.255,T)*(1.-FMath::SmoothStep(.524,.62,T)):
+                    FMath::SmoothStep(.048,.133,T)*(1.-FMath::SmoothStep(.23,.347,T));
+                Power=FMath::Max(Power,.93*Swirl);
+                if (Somersault && !(Cues&64) && T>.224)
+                {
+                    Cues|=64;
+                    if (T<.322) CampScenery::Play(Player,TEXT("CrossWind"),Origin,.53f,.86f);
+                }
+            }
             const double Landing=Frame.Move==Leap?AirPlant:Frame.Move==Light4?.32:Move.First;
             if (Frame.Move==Leap && !(Cues&16) && Frame.Time>=.167)
             {
@@ -509,8 +535,11 @@ struct FBladeWake
         while (History.Num()>2 && History[1].At<Now-Span) History.RemoveAt(0,1,EAllowShrinking::No);
         if (History.Num() && History.Last().At==Now) return;
         if (SweepNow && Power>0.)
-            History.Add({Now,Origin,Sword.GetUnitAxis(EAxis::Z),Power,Tone(Frame.Move),
-                Elevation(Frame.Move,Frame.Time)});
+        {
+            const auto Tint=Somersault || RiseAgain ? FMath::Lerp(Tone(Frame.Move),FLinearColor(.14f,.84f,1.f),.35f):Tone(Frame.Move);
+            History.Add({Now,Origin,Sword.GetUnitAxis(EAxis::Z),Power,Tint,
+                Elevation(Frame.Move,Frame.Time,Frame.LinkedFrom)});
+        }
         if (History.IsEmpty() || Now-History.Last().At>=Span)
         {
             History.Reset();
@@ -524,7 +553,7 @@ struct FBladeWake
         // inner hem toward the camera on an edge-on chop or sweep.
         // Keep the leading edge seated against the sharpened steel.
         const double Mastery=Flourish(Player);
-        const double Reach=(Plunge?51.:WideCut?38.:25.)+Mastery*34.;
+        const double Reach=(Somersault?70.:Plunge?51.:WideCut || RiseAgain?38.:25.)+Mastery*34.;
         const bool Point=Frame.Move==Thrust;
         FVector Feather=FVector::ZeroVector;
         const auto Forward=Player.GetActorForwardVector();
@@ -533,7 +562,13 @@ struct FBladeWake
         {
             const auto Sight=(Player.GetActorLocation()-PC->PlayerCameraManager->GetCameraLocation()).GetSafeNormal();
             const double Face=FMath::Abs(Sight.Dot(Player.GetActorForwardVector()));
-            if (Plunge || Frame.Move==Light3)
+            if (Somersault && Frame.Time<.61)
+            {
+                const double Bank=FMath::SmoothStep(.74,.985,FMath::Abs(Sight.GetSafeNormal2D().Dot(Forward)));
+                SideLight=Player.GetActorRightVector()*(Wing*.7*Bank*(1.-FMath::SmoothStep(.42,.61,double(Frame.Time))));
+                Feather=Player.GetActorRightVector()*(58.*Bank);
+            }
+            else if (Plunge || Frame.Move==Light3)
                 Feather=Player.GetActorRightVector()*((Plunge?66.:47.)*FMath::SmoothStep(.54,.98,Face));
             else if (Frame.Move==Leap)
                 SideLight=Player.GetActorRightVector()*(Wing*.69*FMath::SmoothStep(.76,.989,FMath::Abs(Sight.GetSafeNormal2D().Dot(Forward))));

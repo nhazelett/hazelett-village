@@ -68,7 +68,53 @@ def check():
                         observed[move]=start
             assert abs(observed[1]-observed[6]-.86)<.055,(seat,observed)
         print('PASS missed heavy into a buffered cut in 0.86 s on all four peers',flush=True)
+        # Start a new sequence from a walk. A second hold in the
+        # twist commits the dive, and one tap answers the empty slam.
+        g.do(2,'look -9 180')
+        before=len(g.actors('sword_attack'))
+        for i in range(1,4):
+            act('tap',i)
+        # Press through the sweep instead of waiting a full extra
+        # client round trip for its animation before starting to hold.
+        g.do(2,'tap')
+        leap=act('press',8)
+        g.do(2,'release')
+        g.blade(2,lambda s:s.clock>leap.clock+.29)
+        slam=act('press',6)
+        g.do(2,'release')
+        g.blade(2,lambda s:s.clock>slam.clock+.59)
+        act('tap',1)
+        g.blade(2,lambda s:s.action==0 and s.stamina==100)
+        assert not g.actors('sword_hit')
+        assert [e['details']['action'] for e in g.actors('sword_attack')[before:]]==[
+            'light_1','light_2','light_3','light_4','spinning_leap','heavy','light_1']
+        observed=None
+        for seat,(_,log) in g.children.items():
+            links={}
+            for line in log.read_bytes().splitlines():
+                if b'BLADE_LINK ' not in line:
+                    continue
+                who,actor,prev,move,start=map(float,line.split(b'BLADE_LINK ')[1].split())
+                assert who==seat and actor==2
+                links[prev,move]=start
+            last=[links[p] for p in ((3,4),(4,8),(8,6),(6,1))]
+            for a,b,dt in zip(last,last[1:],(.402,1.156,.86)):
+                assert abs(b-a-dt)<.055,(seat,last)
+            assert observed is None or last==observed,(seat,last,observed)
+            observed=last
+        print('PASS 4 peers saw the same fourth cut, launch, flip and rising cut',flush=True)
+        # Start a hold near the end of the sweep. Its quarter-second
+        # threshold falls after the full animation has finished.
         g.do(2,'look -9 0')
+        for cut in range(1,5):
+            sweep=act('tap',cut)
+        g.blade(2,lambda s:s.clock>=sweep.clock+.36 and s.action==4)
+        late=act('press',8)
+        g.do(2,'release')
+        assert late.clock-sweep.clock>=.59
+        g.blade(2,lambda s:s.action==0 and s.stamina==100)
+        assert not g.actors('sword_hit')
+        print('PASS late hold completed after the sweep and still launched',flush=True)
         for i in range(5):
             action=act('roll',12)
             assert action.stamina>=100-18*(i+1),action
