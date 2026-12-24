@@ -443,6 +443,7 @@ private:
     static constexpr double RollTravelTime=.55;
     UPROPERTY() TObjectPtr<class UCurveFloat> RollStop;
     UPROPERTY() TObjectPtr<class UCurveFloat> RollThrough;
+    UPROPERTY() TObjectPtr<class UCurveFloat> KickOff;
     TSharedPtr<struct FBladeWake> Wake;
     void UpdateWake(const FBladePose& Frame);
     void HideWake();

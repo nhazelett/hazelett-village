@@ -18,6 +18,135 @@ MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
          'light_1', 'light_2', 'pause_thrust', 'heavy', 'dash_cut', 'spinning_leap']
 
 
+def on_trail(f,j):
+    # Feet and tool markers are in the character mesh, with Y forward.
+    # The rehearsal takes run on the same flat trail.
+    x,y,z=f.points[j]
+    phi=math.radians(f.yaw)
+    px,py,_=f.points[0]
+    return px+y*math.cos(phi)+x*math.sin(phi),py+y*math.sin(phi)-x*math.cos(phi),z
+
+
+def check_kick(text,samples,soles,hits,shot):
+    pushes=[list(map(float,s.split())) for s in re.findall(r'SWORD_KICK ([^\r\n]+)',text)]
+    assert len(pushes)==int(bool(hits)),pushes
+    if not pushes:
+        return
+    seat,target,start,gap,yaw,x,y=pushes[0]
+    assert seat==1 and target in (1,2)
+    assert any(h['target']==f'thornling_0{int(target)}' for h in hits)
+    if shot==42:
+        assert len(hits)==2 and target==2
+    run=[s for s in samples if s.action==4]
+    assert .28-1e-5<=start-run[0].start<.30
+    plant=min(run,key=lambda s:abs(s.start+s.age-start))
+    assert abs(plant.start+plant.age-start)<.019
+    dx,dy=math.cos(math.radians(yaw)),math.sin(math.radians(yaw))
+
+    def rear(s):
+        px,py,_=s.points[0]
+        return (x-px)*dx+(y-py)*dy
+
+    def boot(s):
+        # Bone positions are in mesh coordinates. Project the right toe
+        # onto the actual direction of contact, including off-axis hits.
+        a,b,z=s.points[13]
+        phi=math.radians(yaw-s.yaw)
+        return b*math.cos(phi)-a*math.sin(phi),z
+
+    assert abs(rear(plant))<2.
+    following=samples[run[-1].k+1]
+    back=max(rear(f) for f in run if f.k>=plant.k)
+    if shot==40:
+        assert following.action==11 and following.k-plant.k<7
+        assert back<15.,back
+        # Interrupt the extended leg. Measure the visible bones in
+        # the world even when the host turns toward a second target.
+        def travel(j):
+            return max(math.dist(on_trail(a,j),on_trail(b,j))
+                       for a,b in zip(samples[following.k-1:following.k+8],samples[following.k:following.k+9]))
+
+        assert max(travel(12),travel(16))<36.,(travel(12),travel(16))
+        assert travel(19)<113. and travel(20)<64.,(travel(19),travel(20))
+        print(f'PASS guard transition, peak boot {max(travel(12),travel(16)):.1f} cm, '
+              f'tip {travel(19):.1f} cm, rim centre {travel(20):.1f} cm')
+        print('PASS guard stopped return movement')
+        return
+    # The boot follows world time through the short sword hit pause.
+    contact=[f for f in run if 3<=f.k-plant.k<=8]
+    assert len(contact)>=3
+    extent=max(boot(f)[0] for f in contact)
+    sole=max(boot(f)[1] for f in contact)
+    assert extent>39. and sole>37.,(extent,sole)
+    if shot==39:
+        assert following.action==8 and following.k-plant.k<10
+        assert 6.<back<47.,back
+        print('PASS airborne link interrupted the return')
+        return
+    assert 79.<back<89.,back
+    peak=max(f.points[1][2] for f in run if f.k>=plant.k)
+    assert peak-plant.points[1][2]>19.,(peak,plant.points[1])
+    assert min(min(foot) for f in run if f.k>=plant.k+15 for foot in soles[f.k])<4.
+    print(f'PASS one {back:.1f} cm push from target {int(target)}, front toe '
+          f'{extent:.1f} cm forward at a height of {sole:.1f} cm')
+
+
+def check_locked_roll(text,samples,soles,shot):
+    def change(a,b):
+        return (b-a+180.)%360.-180.
+
+    def shoulders(f):
+        x,y,_=(b-a for a,b in zip(f.points[4],f.points[7]))
+        return f.yaw+math.degrees(math.atan2(y,x))
+
+    track=[list(map(float,s.split())) for s in re.findall(r'SWORD_TRACK ([^\r\n]+)',text)]
+    assert len(track)==len(samples)
+    enter=next(f.k for f in samples if f.action==12)-1
+    leave=next(f.k for f in samples[enter+2:] if f.action!=12)
+    assert all(t[1]==1 for t in track[enter:leave+2])
+    dx,dy=(track[leave][j]-track[enter][j] for j in (2,3))
+    run=math.hypot(dx,dy)
+    assert 357.<run<370. and {35:-dy,36:dy,37:-dx}[shot]>353.,(dx,dy)
+    path=samples[enter-1:leave+2]
+    peak=max(abs(change(a.yaw,b.yaw)) for a,b in zip(path,path[1:]))
+    assert peak<31.,peak
+    assert abs(change(samples[leave].yaw,track[leave][4]))<4.
+    # The early and late shoulder line is upright. The direction
+    # of this projection is ill-defined in the middle of the roll.
+    edges=[enter,enter+1,leave-2,leave-1,leave,leave+1]
+    snap=max(abs(change(shoulders(samples[k-1]),shoulders(samples[k]))) for k in edges)
+    assert snap<26.,snap
+
+    def jump(j):
+        return max(math.dist(on_trail(samples[k-1],j),on_trail(samples[k],j)) for k in edges)
+
+    heel=max(jump(12),jump(16))
+    point=jump(19)
+    assert heel<29. and point<54.,(heel,point)
+    print(f'PASS largest ankle and point steps across roll boundaries {heel:.1f} and {point:.1f} cm')
+
+    # Check the ankle in world space while the boot bears weight.
+    # Land on one foot, step out, then settle into the guard.
+    near=12 if shot==35 else 16
+    def slide(j,start,stop):
+        points=[on_trail(f,j)[:2] for f in path if f.action==12 and start<=f.age<=stop]
+        assert len(points)>=2
+        return max(math.dist(a,b) for a in points for b in points)
+
+    first=slide(near,.381,.421)
+    second=slide(28-near,.449,.497)
+    last=slide(near,.531,.584)
+    assert first<5. and second<5. and last<9.,(first,second,last)
+    print(f'PASS ankle travel on the three plants {first:.1f}, {second:.1f}, {last:.1f} cm')
+
+    landing=[f for f in path if f.action==12 and .355<=f.age<=.535]
+    assert any(min(min(side) for side in soles[f.k])<2. for f in landing)
+    split=max(math.dist(f.points[12],f.points[16]) for f in path if f.action==12 and .112<=f.age<=.209)
+    assert split>37.,split
+    print(f'PASS locked roll {run:.1f} cm, {peak:.1f} degrees at most per frame, '
+          f'{snap:.1f} at the shoulders on entry or exit, boots {split:.1f} cm apart')
+
+
 def check_retreat(samples):
     # Resolve the evaluated ankle in world space. A planted boot
     # points against travel even on a side step with a raised shield.
@@ -215,7 +344,8 @@ def film(args):
     if args.frames and not args.render:
         raise ValueError('Use --render to export a sequence')
     group = Trail(1, story=False)
-    place=((-3090,-100,0) if args.shot in (30,31) else
+    place=((-3750,-426,0) if args.shot in (38,39,40,41,43) else
+           (-3380,-312,0) if args.shot in (35,36,37) else (-3090,-100,0) if args.shot in (30,31) else
            (-3380,-312,0) if args.shot in (28,29) else (-3750,-426,0) if args.shot in (26,27,32) else (-4145,-289,0) if args.shot>=17 else (-3380,-312,0) if args.shot>=13 else (-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
            else (-4145,-289,0) if args.shot>=7 else (-3750,-426,0))
     group.seed([place])
@@ -238,11 +368,11 @@ def film(args):
         assert me['area']=='whisperwood'
         me.update(position=[9.6,.93,7.35],yaw=0,look=look)
         print('Starting Sword',me['skills']['sword']['level'])
-    elif 13<=args.shot<=16 or args.shot in (28,29):
+    elif 13<=args.shot<=16 or args.shot in (28,29,35,36,37,43,44):
         world['whisperwood']=dict(v=1,
             thornling_01=dict(x_cm=-3175,y_cm=-312,health=35,pattern=0,regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820,y_cm=-78,health=0,pattern=0,regrow_seconds=175.))
-    elif args.shot <= 2 or 9<=args.shot<=25 or args.shot in (30,31):
+    elif args.shot <= 2 or 9<=args.shot<=25 or args.shot in (30,31,41):
         encounter = dict(v=1)
         for i, p in enumerate([(-3175, -312), (-2820, -78)], 1):
             encounter[f'thornling_0{i}'] = dict(x_cm=p[0], y_cm=p[1], health=0, pattern=0, regrow_seconds=175.)
@@ -302,6 +432,8 @@ def film(args):
     actions = [e['details']['action'] for e in rows if e['verb']=='sword_attack']
     print('Actions', *actions)
     if args.render:
+        if args.shot in (3,4,17,18,21,22,30,31,32):
+            assert 'SWORD_KICK ' not in text
         traces = [s.split('SWORD_FRAME ')[1].split() for s in text.splitlines() if 'SWORD_FRAME ' in s]
         assert len(traces) == count and all(int(s[0])==i for i,s in enumerate(traces)), len(traces)
         assert all(all(math.isfinite(float(v)) for v in s) for s in traces)
@@ -419,6 +551,24 @@ def film(args):
             check_links(samples)
             check_leap(samples,int((args.sword or 1)>=5)+int((args.sword or 1)>=15))
         print('PASS moving chain into twist and plunge, rising cut back into the full chain')
+    elif not args.stop and 38<=args.shot<=44:
+        assert actions==MOVES[:4]+(['spinning_leap'] if args.shot in (39,42,44) else []),actions
+        hits=[e for e in rows if e['verb']=='sword_hit' and e['details']['action']=='light_4']
+        assert bool(hits)==(args.shot!=41),hits
+        if args.shot==40:
+            incoming=[e['details'] for e in rows if e['verb']=='foe_attack' and e['actor']=='thornling_02']
+            assert len(incoming)==1 and incoming[0]['result']=='parried' and incoming[0]['damage']==0
+            print('PASS guard out of the kick parried the second attacker')
+        if args.render:
+            check_kick(text,samples,soles,hits,args.shot)
+        print(f'PASS {len(hits)} targets in the moving sweep')
+    elif not args.stop and args.shot in (35,36,37):
+        assert [e['verb'] for e in rows].count('player_dodged')==1
+        assert not actions and hp==100
+        assert sum(e['verb']=='perfect_dodge' for e in rows)==1
+        if args.render:
+            check_locked_roll(text,samples,soles,args.shot)
+        print('PASS dodge from lock')
     elif not args.stop and args.shot>=17:
         assert actions==MOVES[:4]+['spinning_leap'] and hp==100,actions
         assert not any(e['verb'] in ('sword_hit','player_dodged') for e in rows)
@@ -473,7 +623,7 @@ def film(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('shot',type=int, choices=range(1,35))
+    parser.add_argument('shot',type=int, choices=range(1,45))
     parser.add_argument('--stump',type=int,metavar='TEST_NUMBER')
     parser.add_argument('--forest-score-only',action='store_true',help='Exercise the earlier pack without StumpScore')
     parser.add_argument('--sword',type=int,choices=(1,5,15,30))

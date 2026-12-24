@@ -38,6 +38,7 @@ struct FSwordMotion
     FTransform Takeoff=FTransform::Identity;
     FVector Feet[2]{},Planted[2]{};
     bool First=true,Linked=false;
+    bool Kicked=false,GuardFromKick=false;
     FVector Hold[2]{},Landing=FVector::ZeroVector,Leaving=FVector::ZeroVector;
     double StepAt=0,StepLength=0;
     int Stepping=-1;

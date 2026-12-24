@@ -37,6 +37,7 @@ namespace BladeRules
     // The original move sheet fixes costs, arcs, reach and damage. The
     // performance clock also drives the hit, so a flourish never generates
     // a second, invisible strike at the old time.
+    constexpr double KickDistance=84.,KickTime=.288;
     constexpr double GroundBPM=146., AirBPM=187.5, OpeningContact=.066;
     constexpr double GroundBeat=60./GroundBPM, AirBeat=60./AirBPM;
     constexpr double SlamContact=.72, SlamHold=.44, AirPlant=1.20;

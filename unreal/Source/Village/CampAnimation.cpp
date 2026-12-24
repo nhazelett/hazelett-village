@@ -229,6 +229,7 @@ struct FCampPose final : FAnimInstanceProxy
                     Battle.ExtraTurns=Rank>=15?2:Rank>=5?1:0;
                 }
                 Battle.Move=Owner->Blade.Action;
+                Battle.RollFrom=Owner->Blade.RollFrom;
                 Battle.LinkedFrom=Owner->Blade.Attacking()?Owner->Blade.LinkedFrom:0;
                 Battle.Twists=!Stage->Story.Campaign() || Owner->Skills.Gate(TEXT("flourish")).IsEmpty();
                 Battle.Down=Owner->Blade.Down();
@@ -242,6 +243,9 @@ struct FCampPose final : FAnimInstanceProxy
                         Battle.Threat=true;
                 Battle.Start=Owner->Blade.Start;
                 Battle.Travel=Owner->Blade.Travel;
+                Battle.Kick=Battle.Move==BladeRules::Light4 && Owner->Blade.KickAt>=Battle.Start?
+                    float(Now-Owner->Blade.KickAt):-1.f;
+                Battle.KickTurn=Owner->Blade.KickTurn;
                 Battle.Speed=float(Owner->GetVelocity().Size2D());
                 Battle.Time=float(FMath::Max(0.,Now-Owner->Blade.Start));
                 Battle.Charging=Owner->Blade.Charge<0?0.f:float(FMath::Clamp((Now-Owner->Blade.Charge)/BladeRules::Hold,0.,1.));

@@ -26,11 +26,14 @@ struct FBladeState
     UPROPERTY() uint8 LastCut=0;
     UPROPERTY() uint8 LinkedFrom=0;
     UPROPERTY() float Travel=0;
+    UPROPERTY() double KickAt=-10;
+    UPROPERTY() float KickTurn=0;
     UPROPERTY() double HelpAt=0;
     UPROPERTY() double CounterUntil=-1;
     UPROPERTY() double Hurt=-10;
     UPROPERTY() double Denied=-10;
     UPROPERTY() float Facing=0;
+    UPROPERTY() float RollFrom=0;
     bool Attacking() const { return BladeRules::Swing(Action); }
     bool Down() const { return Life==0; }
     TSharedPtr<FJsonObject> Snapshot() const;
@@ -48,9 +51,11 @@ struct FBladeClock
     uint8 Defense=0;
     double DefenseUntil=-1;
     float DefenseYaw=0,QueuedYaw=0;
-    bool ReleaseGuard=false,SlamHit=false;
+    bool ReleaseGuard=false,SlamHit=false,RunningCut=false;
+    uint8 BootTarget=0;
     float Aim=0;
     FVector RollOrigin=FVector::ZeroVector;
+    double RollStart=-10.,RollTo=0.;
 };
 
 USTRUCT()
@@ -154,10 +159,11 @@ struct FBladePose
     bool Equipped=false,Down=false,Aid=false,Threat=false;
     bool Twists=true,Archery=false;
     uint8 ExtraTurns=0,LinkedFrom=0;
-    float Pitch=0,ReleaseAge=0;
+    float Pitch=0,ReleaseAge=0,RollFrom=0;
     void DrawBow(struct FCompactPose& Pose,bool Portrait);
     int Move=0;
     float Time=0,Recoil=0;
+    float Kick=-1,KickTurn=0;
     float Charging=0,GuardAge=1,CatchAge=1,Travel=0,Speed=0;
     int Reaction=0;
     double Start=-1,Now=0;

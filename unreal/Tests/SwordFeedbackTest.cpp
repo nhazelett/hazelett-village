@@ -8,6 +8,29 @@
 
 using namespace BladeRules;
 
+constexpr bool RollBeats()
+{
+    const auto Start=SwordFeedback::Shoulder(0.);
+    const auto Tuck=SwordFeedback::Shoulder(.21);
+    const auto Finish=SwordFeedback::Shoulder(Moves[Dodge].Duration);
+    if (Start.Turn!=0. || Start.Enter!=1. || Start.Exit!=0.) return false;
+    if (Tuck.Brace!=1. || Tuck.Fold!=1. || Tuck.Push!=0. || Tuck.Plant!=0.) return false;
+    if (Finish.Turn!=1. || Finish.Exit!=1. || Finish.Enter!=0. || Finish.Fold!=0.) return false;
+    for (int Hz:{24,30,40,50,60,75,90,120,144})
+    {
+        auto Last=Start;
+        for (int K=1;K<=int(Hz*Moves[Dodge].Duration)+1;++K)
+        {
+            const auto Next=SwordFeedback::Shoulder(double(K)/Hz);
+            if (Next.Turn<Last.Turn || Next.Enter>Last.Enter || Next.Exit<Last.Exit) return false;
+            if (Next.Enter*Next.Exit!=0. || Next.Push*Next.Plant!=0.) return false;
+            Last=Next;
+        }
+    }
+    return true;
+}
+static_assert(RollBeats());
+
 constexpr bool Breaks()
 {
     StumpMotion::Bark Fight,Rejoin;
