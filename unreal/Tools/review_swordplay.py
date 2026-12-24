@@ -52,6 +52,53 @@ def check_framing(text,count):
     print('PASS head, toes, hand and sword tip inside the camera throughout the chain')
 
 
+def check_fall(text,samples):
+    # In this encounter the fighter can lose. A downed camper puts
+    # both weapons away on the host frame that health reaches zero.
+    before,marker,after=text.partition('Camp player_downed slot=1 ')
+    count=before.count('SWORD_FRAME ')
+    assert marker and 0<count<len(samples)
+    check_pose(samples[:count])
+    check_grips(before,samples[:count])
+    grips=[s.split('SWORD_GRIP ')[1].split() for s in after.splitlines() if 'SWORD_GRIP ' in s]
+    hands=[s.split('SWORD_HAND ')[1].split() for s in after.splitlines() if 'SWORD_HAND ' in s]
+    for f,g,h in zip(samples[count:],grips,hands,strict=True):
+        assert int(g[0])==int(h[0])==f.k and not f.shown and f.action==0
+        assert float(g[9])==float(g[10])==float(h[3])==float(h[4])==0.
+    print(f'PASS downed at frame {count}, both weapons put away through end of take')
+
+
+def check_score(text,won,forest_only):
+    # Count rendered frames between the host's events and the listener.
+    # The component can tick before or after the enemy this frame.
+    k=0
+    bars=[]
+    for row in text.splitlines():
+        if 'SWORD_FRAME ' in row:
+            k+=1
+        for mark in ('Camp boss_rose ','Camp boss_defeated ','STUMP_MUSIC start=',
+                     'STUMP_MUSIC end','TRAIL_MUSIC track='):
+            if mark in row:
+                bars.append((mark.strip(),k,row.partition(mark)[2].split(' ')[0]))
+    cue=[(i,name) for key,i,name in bars if key=='STUMP_MUSIC start=']
+    starts=[i for key,i,name in bars if key=='Camp boss_rose']
+    ends=[i for key,i,name in bars if key=='STUMP_MUSIC end']
+    finish=[i for key,i,name in bars if key=='Camp boss_defeated']
+    assert len(starts)==len(cue)==1 and len(ends)<=1,bars
+    frame,track=cue[0]
+    assert abs(frame-starts[0])<=1,bars
+    assert track in ('WhisperC','StumpScore') and (track=='WhisperC' or not forest_only),bars
+    if won:
+        assert len(finish)==len(ends)==1 and abs(ends[0]-finish[0])<=1,bars
+    stop=ends[0] if ends else k
+    assert not any(frame<=i<stop for key,i,name in bars if key=='TRAIL_MUSIC track='),bars
+    if ends:
+        later=[i-stop for key,i,name in bars if key=='TRAIL_MUSIC track=' and i>=stop]
+        if k-stop>=232:
+            assert len(later)==1 and 226<=later[0]<=230,bars
+    print(f'PASS {track} at rise {frame}, end {ends}, no forest restart over fight')
+
+
 def film(args):
     rate=args.roll_rate or 60
     if args.roll_rate:
@@ -130,6 +177,8 @@ def film(args):
             options.append('-SwordBare')
         if args.steady:
             options.append('-SwordSteady')
+        if args.forest_score_only:
+            options.append('-ForestScoreOnly')
         if args.frames:
             options.append(f'-SwordFrames={args.frames.resolve()}')
     else:
@@ -157,6 +206,8 @@ def film(args):
         assert len(traces) == count and all(int(s[0])==i for i,s in enumerate(traces)), len(traces)
         assert all(all(math.isfinite(float(v)) for v in s) for s in traces)
         print('PASS body, feet, grip and blade sampled on every frame')
+        if args.shot not in (19,20,23):
+            assert 'STUMP_MUSIC' not in text
         samples=poses(text)
         soles=check_boot_floor(text,samples)
         if args.roll_rate:
@@ -165,8 +216,11 @@ def film(args):
             check_pose(samples)
             check_grips(text,samples)
         if not args.stop:
-            check_pose(samples)
-            check_grips(text,samples,9<=args.shot<=10)
+            if hp==0 and args.shot in (19,20,23):
+                check_fall(text,samples)
+            else:
+                check_pose(samples)
+                check_grips(text,samples,9<=args.shot<=10)
             check_power(text,samples,args.shot,args.steady)
             if args.shot<=2:
                 check_phrase(samples)
@@ -192,6 +246,8 @@ def film(args):
     elif not args.stop and args.shot in (19,20,23):
         assert any(e['verb']=='boss_rose' for e in rows)
         assert any(e['verb']=='sword_hit' for e in rows) and first<200
+        if args.render:
+            check_score(text,first==0,args.forest_score_only)
         print('PASS played the Old Stump encounter from a fresh copy')
     elif not args.stop and args.shot==32:
         assert actions==MOVES[:4]+['spinning_leap'] and hp==80
@@ -308,6 +364,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('shot',type=int, choices=range(1,33))
     parser.add_argument('--stump',type=int,metavar='TEST_NUMBER')
+    parser.add_argument('--forest-score-only',action='store_true',help='Exercise the earlier pack without StumpScore')
     parser.add_argument('--sword',type=int,choices=(1,5,15,30))
     parser.add_argument('--body',type=int, choices=[1,2], default=1)
     parser.add_argument('--overalls',action='store_true')

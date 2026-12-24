@@ -234,6 +234,11 @@ void ForestFloor(ACampState& State)
 struct FWhisperView
 {
     UAudioComponent* Music=nullptr;
+    UAudioComponent* Battle=nullptr;
+    TStrongObjectPtr<USoundWave> Theme;
+    bool Checked=false,Fighting=false;
+    float Entry=0;
+    double Replay=0,Grace=0;
     UAudioComponent* Breeze=nullptr;
     TArray<TStrongObjectPtr<USoundWave>> CombatCues;
     TStrongObjectPtr<UMaterialInterface> SwordWake,SwordEcho;
@@ -261,9 +266,73 @@ struct FWhisperView
         CAMP_LOG(Display,TEXT("TRAIL_CUES prepared=%d"),CombatCues.Num());
     }
 
-    void Score(ACampState& State,float Dt)
+    // The host owns the encounter. Leaving the clearing changes only
+    // this listener's mix. A spectator in the village hears nothing.
+    void EndFight()
     {
-        if (!Music || Music->IsPlaying()) return;
+        if (!Fighting) return;
+        Fighting=false;
+        Grace=0;
+        Battle->FadeOut(.76f,0.f);
+        Next=3.8;
+        CAMP_LOG(Display,TEXT("STUMP_MUSIC end"));
+    }
+
+    void Score(ACampState& State,const ACamper& Listener,float Dt)
+    {
+        if (!Music || !Battle) return;
+        const double Range=BladeRules::RiseNear+(Fighting?360.:0.);
+        bool Active=false,Nearby=false;
+        for (const auto& Foe:State.Pack)
+        {
+            if (!Foe.Boss || !Foe.Life) continue;
+            // Prime the first chunk while the stump is still asleep.
+            if (!Checked)
+            {
+                Checked=true;
+                auto* Cue=CampScenery::Sound(TEXT("StumpScore"));
+#if !UE_BUILD_SHIPPING
+                if (FParse::Param(FCommandLine::Get(),TEXT("ForestScoreOnly"))) Cue=nullptr;
+#endif
+                // Older private packs still have the cello entry in
+                // the third forest take. Keep the encounter playable.
+                Entry=Cue?0.f:18.f;
+                if (!Cue) Cue=CampScenery::Sound(TEXT("WhisperC"));
+                if (Cue)
+                {
+                    Theme.Reset(Cue);
+                    UGameplayStatics::PrimeSound(Cue);
+                }
+            }
+            if (!Foe.Met || FVector::DistSquared2D(Listener.GetActorLocation(),Foe.Point)>=FMath::Square(Range)) continue;
+            Nearby=true;
+            if (Foe.Phase!=BladeRules::Retreat && Foe.Phase!=BladeRules::Nest) Active=true;
+        }
+        // A dodge or a step behind a tree can briefly clear the target.
+        // Bridge that gap, but release on the actual defeat frame.
+        if (Active) Grace=.95;
+        else Grace=FMath::Max(0.,Grace-Dt);
+        if (Nearby && Grace>0. && Theme.IsValid())
+        {
+            const double Now=State.GetWorld()->GetTimeSeconds();
+            if (!Fighting || (Now>=Replay && !Battle->IsPlaying()))
+            {
+                if (!Fighting)
+                {
+                    if (Music->IsPlaying()) Music->FadeOut(.39f,0.f);
+                    Battle->Stop();
+                    Battle->SetSound(Theme.Get());
+                    Battle->SetVolumeMultiplier(.93f);
+                    Fighting=true;
+                }
+                Battle->FadeIn(.26f,1.f,Entry);
+                Replay=Now+FMath::Max(2.f,Theme->Duration-Entry-.15f);
+                CAMP_LOG(Display,TEXT("STUMP_MUSIC start=%s slot=%d at=%.3f"),*Theme->GetName(),Listener.Slot,Now);
+            }
+            return;
+        }
+        EndFight();
+        if (Music->IsPlaying()) return;
         Next-=Dt;
         if (Next>0) return;
         if (Bag.IsEmpty())
@@ -313,6 +382,10 @@ void ACampState::PlantTrail()
         Trail->Music->bAutoActivate=false;
         Trail->Music->bAllowSpatialization=false;
         Trail->Music->RegisterComponent();
+        Trail->Battle=NewObject<UAudioComponent>(this);
+        Trail->Battle->bAutoActivate=false;
+        Trail->Battle->bAllowSpatialization=false;
+        Trail->Battle->RegisterComponent();
         Trail->Breeze=Loop(*this,TEXT("leaves"),Forest(420,1800,792),.26f,9200,13000);
     }
 }
@@ -343,11 +416,14 @@ void ACampState::UpdateTrail(float Dt)
             }
             else
             {
+                Trail->EndFight();
+                Trail->Theme.Reset();
+                Trail->Checked=false;
                 Trail->CombatCues.Reset();
                 Trail->Music->FadeOut(2.f,0.f);
             }
         }
         CAMP_LOG(Display,TEXT("TRAIL_VIEW owner=%d wood=%d"),Local?Local->Slot:0,int(Wood));
     }
-    if (Wood && Trail) Trail->Score(*this,Dt);
+    if (Wood && Trail) Trail->Score(*this,*Local,Dt);
 }
