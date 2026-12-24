@@ -189,12 +189,14 @@ void FForgeScene::Show(ACampState& State)
         LastRing=T;
     }
     if (!Tobin.Body) return;
-    const bool Band=Night || Story.Music();
+    auto Feet=Rules.Stage;
+    float Yaw=Rules.Facing;
+    double Song=0.;
+    const bool Band=State.Concert.BassTime(State,Song,Feet,Yaw);
     if (Bass) Bass->SetVisibility(Band);
     if (Band && Bass)
     {
-        const auto Song=State.MusicTime();
-        Tobin.Locate(Rules.Stage,Rules.Facing);
+        Tobin.Locate(Feet,Yaw);
         Trio.Apply(*Tobin.Body,Song);
         Bass->SetWorldTransform(Trio.At(Trio.Find(TEXT("Instrument")),Song)*Tobin.Body->GetComponentTransform());
         Playing=true;
@@ -202,6 +204,13 @@ void FForgeScene::Show(ACampState& State)
     else
     {
         Playing=false;
+        if (Night && Bass)
+        {
+            Tobin.Locate(Rules.Stage,Rules.Facing);
+            Tobin.Take.Apply(*Tobin.Body,FMath::Fmod(T,132./60));
+            FCampTake::Stow(*Tobin.Body);
+            return;
+        }
         const auto P=Plot.Local(Rules.Smith.X,Rules.Smith.Y,Rules.Smith.Z);
         if (Pump && !Pump->Closed && Story.Working(Pump,1) && Bellows.Length()>0.)
         {

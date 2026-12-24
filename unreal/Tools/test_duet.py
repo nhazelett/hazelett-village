@@ -16,9 +16,13 @@ def run(folder, previous=None):
         for slot in range(1, 5):
             url = '/Engine/Maps/Entry?listen' if slot == 1 else f'127.0.0.1:{port}'
             log = folder / f'band-{int(previous is not None)}-{slot}.log'
-            cmd = [*launch_prefix(), url+f'?Slot={slot}', '-game', '-NoSplash', '-NoSteam',
-                   '-NoMessaging', '-NoTrace', '-NoLiveCoding', '-NoZenAutoLaunch', '-DDC=CampTest',
-                   '-DDC-ForceMemoryCache', '-unattended', '-RenderOffscreen', '-windowed',
+            # Editor clients need the normal shared derived data. Otherwise
+            # each join can spend the connection timeout rebuilding animation.
+            prefix = launch_prefix()
+            cache = [] if len(prefix) == 2 else ['-NoZenAutoLaunch', '-DDC=CampTest', '-DDC-ForceMemoryCache']
+            cmd = [*prefix, url+f'?Slot={slot}', '-game', '-NoSplash', '-NoSteam',
+                   '-NoMessaging', '-NoTrace', '-NoLiveCoding', *cache,
+                   '-unattended', '-RenderOffscreen', '-windowed',
                    '-ResX=640', '-ResY=360', '-MULTIHOME=127.0.0.1', '-ExecCmds=t.MaxFPS 30',
                    '-DuetPeers', f'-CampTest={folder.name}', '-FORCELOGFLUSH', f'-abslog={log}']
             if slot == 1:
@@ -36,11 +40,15 @@ def run(folder, previous=None):
                 print(f'PASS start {at:.3f} s, reload={previous is not None}', flush=True)
         for log, process in children:
             wait_for(log, process, r'DUET_SYNC .*timestamp=')
+        wait_for(*children[0], r'CAMP_STATS owner=1 role=host peers=4 slots=0x0f', 30)
         time.sleep(5)
         phases = []
         for log, process in children:
             report = log.read_text(encoding='utf-8-sig', errors='replace')
             assert process.poll() is None and 'Fatal error' not in report
+            assert 'NetworkFailure:' not in report and 'LogNet: Error:' not in report
+            assert re.search(r'BAND sample=[\d.]+ set=6 voices=110', report)
+            assert report.count('BAND start day=0 set=6 ') == 1, log
             for musician in ['Clem', 'Bramble']:
                 assert re.search(f'FIRELIGHT cast={musician} .*voice=1', report), musician
             rows = [tuple(map(float, m)) for m in SYNC.findall(report)]

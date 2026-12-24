@@ -201,6 +201,14 @@ Cook the private Firelight and Settlers folders together. Keep both outside sour
 
 Set CAMP_PACKAGE to the local Windows/Village directory of a private Development build and run `python -B Tools/test_duet.py` for four rendered seats, late arrival and restart. For a title capture provide a fresh numeric `-CampTest` value, `-DuetProof` and a working audio device. This records the game mixer into the isolated test directory. Inspect the recording independently of the playback flags.
 
+### At the fire
+
+The village uses the original solo banjo, fiddle, banjo and bass recordings. For the optional solo, run the editor’s Python commandlet with `Tools/import_campfire.py` and ffmpeg on the path. The commandlet reads the existing performance in the checkout and creates `Content/Firelight/Land/FirstEmbers.uasset` only when absent. Include the asset with the other private Firelight content on every machine. A pack without it uses the original duo's banjo by itself during those slots.
+
+The host gives each performance a short count-in. Bramble opens alone and the campaign evenings alternate full performances and solos. The fourth afternoon starts outside the Band House, the procession goes to the fire and the festival keeps the full group. The scripted wagon film and the free-play save clock retain their original timing.
+
+With the illustrated Development build and audio enabled, run `python -B Tools/test_band.py solo` and `python -B Tools/test_band.py festival`. The first checks the mixer and three trees. The second plays the festival, joins three guests, checks the performance clocks on both visible seats and reloads the world. Use `python -B Tools/test_duet.py` for the free-play clock.
+
 ## Homecoming
 
 Host a camp with the private opening pack installed to see the 129-second wagon ride, the fireside duet and Mayor Hale's welcome with Baxter. Dialogue is captioned. The music, hooves, wagon, snoring and barks play in the game. The story ends in the playable clearing. The mayor's invitation is part of the scene.

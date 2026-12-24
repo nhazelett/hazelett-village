@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "CampBand.h"
 
 class ACampState;
 class UAudioComponent;
@@ -42,6 +43,8 @@ struct FCampConcert
     FCampPerformer Players[2];
     FCampTake Seated[2];
     FCampTake Standing,Lift;
+    void Cue(ACampState& Owner);
+    bool BassTime(const ACampState& Owner,double& Time,FVector& Feet,float& Facing) const;
     void Listen(int32 Index,double Time);
     void Begin(ACampState& Owner);
     void Update(ACampState& Owner, float Dt,double Scene=-1);
@@ -49,7 +52,14 @@ struct FCampConcert
 private:
     double LastSample=-1, Started=-1, SoundAt=0;
     float Elapsed=0;
-    bool bReady=false, bFlourish=false, bStanding=false;
+    bool bReady=false;
+    CampBand::Show LastShow=CampBand::Show::Quiet;
+    CampBand::Tune Current=CampBand::Tune::Break;
+    double LastEpoch=-1.,CheckAt=-1.;
+    bool WithBass=false;
+    UAudioComponent* SoloVoice=nullptr;
+    class UStaticMeshComponent* Chairs[2]={};
+    void SeatAtHouse(ACampState& Owner,bool Playing);
 #if !UE_BUILD_SHIPPING
     int32 Review=0;
     void Inspect(ACampState& Owner);
