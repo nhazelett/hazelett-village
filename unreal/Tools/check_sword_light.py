@@ -49,6 +49,24 @@ def check(text):
         print('PASS no sword light with --bare')
         return
 
+    widths=[(int(k),int(action),float(cm)) for k,action,cm in
+            re.findall(r'SWORD_WIDTH (\d+) (\d+) ([\d.]+)',text)]
+    flakes=[tuple(map(int,s.split())) for s in re.findall(r'SWORD_FLAKES ([^\r\n]+)',text)]
+    assert all(0<=k<count and rows[k].strips for k,_,_ in widths)
+    assert all(0<=k<count and rows[k].stones and 0<=bark+leaves<=40 for k,leaves,bark in flakes)
+    if shot in (1,2,17,18):
+        moves=(1,2,3,4,8) if shot>=17 else range(1,9)
+        for action in moves:
+            wide=[cm for _,move,cm in widths if move==action and cm>=22.]
+            assert len(wide)>=3,(shot,action,len(wide))
+        assert not flakes
+        print('PASS a lit band at least 22 cm wide on every swing, no wood on misses')
+    if shot in (3,4,7,8):
+        assert any(bark>=8 and leaves>=4 for _,leaves,bark in flakes)
+        print('PASS bark and leaves share the 40-piece pool')
+    if shot in (13,14):
+        assert not flakes
+
     def response(label,field,cues):
         # Count each onset once. A wave that outlives its spawning tick
         # is a single response, as is a heavy that hits two targets.
