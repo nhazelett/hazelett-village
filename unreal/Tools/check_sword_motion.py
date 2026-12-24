@@ -167,12 +167,12 @@ def check_grips(text,trace,stances=False):
     if not stances:
         return
     assert len(trace)>=692
-    # The carry, braced block, alert recovery and return to rest.
+    # Keep the point up through both the quiet and alert stances.
     steady=[]
-    for a,b,low in [(15,145,True),(185,213,False),(250,280,False),(665,691,True)]:
+    for a,b in [(15,145),(185,213),(250,280),(665,691)]:
         for f in trace[a:b+1]:
             point=f.points[19][2]
-            assert point<80 if low else point>145, (f.k,point)
+            assert point>145 and point>f.points[18][2]+35., (f.k,point)
             grip=rows[f.k]
             assert max(grip[3],grip[6])<=35.05, grip
             steady.append(max(grip[3],grip[6]))
@@ -229,7 +229,7 @@ def check_power(text,trace,shot,steady):
                    for *_,distance,side,up,lens in views)
         print('PASS F7 input retained normal framing with no impact offsets')
     contacts=[r for r in views if r[4]==0.]
-    if shot<=2:
+    if shot<=2 or shot in (17,18):
         assert not contacts and all(abs(r[6])<.02 and abs(r[8])<.02 for r in views)
         print('PASS no camera kick on a missed attack or empty landing')
     elif shot<=4:
@@ -247,7 +247,7 @@ def check_power(text,trace,shot,steady):
             assert max(r[3] for r in rebound)>.4
             assert all(abs(v)<.02 for r in views[k+20:k+32] for v in r[5:])
             print('PASS distinct sweep and heavy recoil, rebound and return within a third of a second')
-    elif shot<=6 or shot>=15:
+    elif shot<=6 or shot in (15,16):
         answers=[v for v in contacts if v[3]==9]
         assert len(answers)>=2
         check_boss(text,trace,answers,shot)
@@ -459,6 +459,30 @@ def check_finish(text,trace,soles):
     print('PASS planted lead boot, rear heel drive and release on thrust and Skybreak')
 
 
+def check_stride(samples):
+    # Use actual per-frame capsule travel and both evaluated ankles.
+    # A moving root with both boots in one fixed pose is still skating.
+    assert len(samples)==306
+    assert min(f.points[19][2] for f in samples[:20])>145.
+    stride=[]
+    for move in range(1,5):
+        cut=[f for f in samples if f.action==move]
+        assert len(cut)>12
+        pairs=list(zip(cut,cut[1:]))
+        travel=[math.dist(a.points[0],b.points[0]) for a,b in pairs]
+        stride.append(min(travel))
+        assert min(travel)>5.5 and max(travel)<7.5,(move,min(travel),max(travel))
+        locked=0
+        for a,b in pairs:
+            shift=max(math.dist(a.points[j],b.points[j]) for j in (12,16))
+            locked=locked+1 if shift<.35 else 0
+            assert locked<=2,(move,a.k)
+        for j in (12,16):
+            sweep=[f.points[j][1] for f in cut]
+            assert max(sweep)-min(sweep)>25.,(move,j,min(sweep),max(sweep))
+    print('PASS alternating feet and uninterrupted travel, minimum cm per frame',*(round(d,2) for d in stride))
+
+
 def check_phrase(trace):
     # Use the timestamps of the pose actually applied to the visible mesh.
     # The input and targeting clocks can be one simulation tick further on.
@@ -508,7 +532,10 @@ if __name__=='__main__':
         check_grips(text,rows,len(rows)==696 and any(f.action==12 for f in rows))
         if any(f.action==8 for f in rows):
             check_links(rows)
-        if any(f.action==8 for f in rows) and any(f.action==4 for f in rows):
+        if any(f'-SwordStudy={shot} ' in text for shot in (17,18)):
+            check_phrase(rows)
+            check_stride(rows)
+        elif any(f.action==8 for f in rows) and any(f.action==4 for f in rows):
             check_phrase(rows)
             check_finish(text,rows,soles)
         if any(f.action==8 for f in rows):

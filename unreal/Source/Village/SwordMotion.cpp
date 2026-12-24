@@ -5,9 +5,9 @@ namespace
 {
 using namespace BladeRules;
 
-// Guard leads with the left foot. The point clears the outside of the
-// right knee when lowered. The elbow lifts before the weight goes forward.
-const FSwordLine TrailLine={{-36,8,90},{-137,-29,-9},{11,15,3},{-2,-1,3},{-13,9,16},{34,24,105},69};
+// Keep the point above the hand even on a quiet trail. On approach
+// widen the stance and turn the shield into the line of attack.
+const FSwordLine TrailLine={{-36,22,114},{-31,53,4},{16,23,7},{-2,1,6},{-20,14,17},{29,38,117},42};
 const FSwordLine ReadyLine={{-34,18,108},{-23,59,6},{24,32,12},{-3,2,10},{-32,23,18},{22,46,123},27};
 const FSwordLine GatherLine={{-50,-12,106},{-111,-37,-20},{32,59,28},{-7,-8,22},{-28,22,24},{19,50,135},26};
 const FSwordLine Wall={{-37,10,119},{-141,59,-16},{30,45,23},{4,6,20},{-43,30,20},{13,59,132},8,-9};
@@ -330,17 +330,21 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     Current.Guard.Z+=1.02*FMath::Sin(Beat-.47);
     Current.Face+=1.35*FMath::Sin(Beat+.39);
 
-    // Follow the locomotion clip while walking. During a committed movement
-    // the authoritative root step instead carries the keyed ground contacts.
-    const double Weight=(Play==Ready || Play==Guard) && !Frame.Aid && !Frame.Down ?
-        1.-Ease(25.,190.,Frame.Speed)*(1.-Frame.Charging):1.;
+    // Preserve the phase of the actual gait through all the ground cuts.
+    // A committed root step, roll or airborne turn has its own contacts.
+    const double Jog=Ease(25.,190.,Frame.Speed);
+    const bool Free=(Play==Ready || Play==Guard) && !Frame.Aid && !Frame.Down;
+    const double Weight=Free?1.-Jog:1.;
     Stand=First?Weight:FMath::FInterpConstantTo(Stand,Weight,Dt,Play==Ready?7.:15.);
+    const bool Cutting=Play>=Light1 && Play<=Light4;
+    const bool OwnStep=Cutting && Frame.Travel>.5 && T<ReleaseStep(Play)+.04;
+    const double Travel=(Free || (Cutting && !OwnStep)) ? Jog : 0.;
+    StrideWeight=First?Travel:FMath::FInterpConstantTo(StrideWeight,Travel,Dt,12.);
     if (Play==Ready)
     {
         const double Sprint=Ease(188.,520.,Frame.Speed);
-        const FSwordLine Low={{-36,10,94},{-138,-29,-5},{7,18,9},{-1,1,5},{-16,10,19},{36,24,108},64};
-        const FSwordLine Run={{-42,-13,103},{-137,-32,-6},{8,27,19},{-1,1,7},{-22,14,22},{28,37,125},42};
-        auto StepLine=Mix(Mix(Low,ReadyLine,Set*.86),Run,Sprint);
+        const FSwordLine Run={{-42,19,115},{-44,51,4},{8,27,19},{-1,1,7},{-22,14,22},{28,37,125},42};
+        auto StepLine=Mix(Mix(TrailLine,ReadyLine,Set*.86),Run,Sprint);
         Current=Mix(StepLine,Current,Stand);
         Current=Mix(Current,GatherLine,Ease(.08,1.,Frame.Charging));
     }
@@ -548,7 +552,7 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
 
 // The block happens as soon as the input is accepted. The feet can finish
 // their weight transfer afterwards. Keep one sole fixed in the world while
-// the other takes a small step, including on the way back to a low carry.
+// the other takes a small step, including on the way back to ready.
 void FSwordMotion::Settle(const FBladePose& Frame,FSwordLine& Line)
 {
     const auto Step=Steps(Action);

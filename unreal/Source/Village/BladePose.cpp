@@ -356,7 +356,27 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         Line.Hilt.Z-=4.1*Step;
         Line.Edge.Y-=5.*Step;
     }
-    const double Yaw=Line.Spine.X;
+    // Keep the cutting arc and shoulders at full weight. Transfer the
+    // moving hips onto the gait, then solve each knee from the resulting
+    // thigh and boot. The fourth cut takes both feet off the ground.
+    const double Tilt=Line.Load.X*.92+.085*(Line.Spine.Y-Line.Spine.X);
+    const bool GroundCut=Move>=Light1 && Move<=Light4;
+    double Stride=GroundCut?Flow.StrideWeight:0.;
+    if (Move==Light4)
+        Stride*=1.-FMath::SmoothStep(0.,.083,double(Time))*(1.-FMath::SmoothStep(.25,.345,double(Time)));
+    if (Stride>0.)
+    {
+        const FVector Drive=Rig.At(TEXT("Hips"))-Hip;
+        // Translate the grip goals with the shoulders. A change in hip
+        // position must not shorten the reach and flip the wrist.
+        const FVector MoveBy((Drive.X-Line.Load.X)*Stride*.7,(Drive.Y-Line.Load.Y)*Stride*.69,0.);
+        Line.Load+=MoveBy;
+        Line.Hilt+=MoveBy;
+        Line.Guard+=MoveBy;
+        Line.Load.Z=FMath::Lerp(Line.Load.Z,6.-Drive.Z,Stride*.73);
+    }
+    const double LegWeight=Weight*(1.-Stride);
+    const double Yaw=Line.Spine.X*(1.-.62*Stride);
     const auto Pelvis=TurnAxis(Z,Yaw);
     struct FLeg
     {
@@ -387,7 +407,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
             if (!Portrait) Ball.Y+=.68;
             Leg.Target+=TurnAxis(Z,Leg.Heading).RotateVector(Ball-TurnAxis(X,-Leg.Roll).RotateVector(Ball));
         }
-        if (Flow.InAir>.2 || Move==Dodge) continue;
+        if (Flow.InAir>.2 || Move==Dodge || Stride>.5) continue;
         // Lower an overextended pelvis before lifting the back heel. When
         // stepping into a wall, the measured capsule position wins.
         const auto Joint=Pelvis.RotateVector(Thigh-Hip)+Hip+Shift();
@@ -398,7 +418,6 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     }
     const FVector Center=Hip+Shift();
     const double Bow=Line.Spine.Z;
-    const double Tilt=Line.Load.X*.92+.085*(Line.Spine.Y-Line.Spine.X);
     const auto Bend=[&](double Part)
     {
         const double Heading=FMath::Lerp(Yaw,Line.Spine.Y,Part);
@@ -437,16 +456,16 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         const double Heel=FMath::Clamp((Knee.End.Z-Leg.Target.Z)*2.7,0.,34.);
         const double Toe=Leg.Roll+(Heel>.1?FMath::Max(Heel,Leg.Pitch):Leg.Pitch);
         auto Boot=TurnAxis(Z,Leg.Heading)*TurnAxis(X,-Toe);
-        if (Weight<.9999)
+        if (LegWeight<.9999)
         {
             // The stride and the lunge can have opposite knees forward.
             // Blend hip and ankle targets, then solve the knee. Interpolating
             // all three positions independently can halve a thigh mid-step.
             const auto PivotLeg=FMath::Lerp(Rig.At(Leg.High),StartLeg,Weight);
-            auto Foot=FMath::Lerp(Rig.At(Leg.Ankle),Knee.End,Weight);
-            const auto Direction=FMath::Lerp(FVector(Side*.074,1,0),Pole,Weight);
-            Boot=FQuat::Slerp(Rig.Rotation(Leg.Ankle),Boot,Weight);
-            if (Move==Ready || Move==Guard)
+            auto Foot=FMath::Lerp(Rig.At(Leg.Ankle),Knee.End,LegWeight);
+            const auto Direction=FMath::Lerp(FVector(Side*.074,1,0),Pole,LegWeight);
+            Boot=FQuat::Slerp(Rig.Rotation(Leg.Ankle),Boot,LegWeight);
+            if (Move==Ready || Move==Guard || Stride>0.)
                 Foot.Z-=FMath::Min(0.,BootFloor(Carry(Boot,Ankle,Foot),Side,Portrait));
             Knee=Chain(Thigh,Shin,Ankle,PivotLeg,Foot,Direction);
         }
@@ -461,7 +480,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         // follows the pitch of an airborne step and the planted foot's yaw.
         const auto Hinge=Rig.Bind(Leg.Toe);
         Rig.Seat(Leg.Toe,Leg.Roll>0.
-            ? Carry(Boot*TurnAxis(X,Leg.Roll*Weight),Hinge,Sole.TransformPosition(Hinge))
+            ? Carry(Boot*TurnAxis(X,Leg.Roll*LegWeight),Hinge,Sole.TransformPosition(Hinge))
             : Sole);
     }
 

@@ -107,9 +107,9 @@ Run `python -B Tools/test_trail_party.py` to leave during a crossing, send trave
 
 ## First Thornling clearing
 
-The sword and shield come out in the woods. The sword hangs low on a quiet trail. Near a threat the camper widens their stance, brings the point up and leads with the shield. Holding block braces it closer to the centre of the body. Both weapons stay in hand during a roll. Follow the lanterns from the gate. The two Thornlings leave the approach safe. The host runs the encounter even if every attacker is a guest.
+The sword and shield come out in the woods. The camper carries the sword point up. Near a threat they widen their stance and lead with the shield. Holding block braces it closer to the centre of the body. Both weapons stay in hand during a roll. Follow the lanterns from the gate. The two Thornlings leave the approach safe. The host runs the encounter even if every attacker is a guest.
 
-- Tap the left mouse button to chain up to four cuts. Pause after the second for a thrust. Hold for a heavy strike. While running, tap for a dash cut or hold for a spinning leap.
+- Tap the left mouse button to chain up to four cuts. Keep moving to cut in stride. Pause after the second for a thrust. Hold for a heavy strike. While running, tap for a dash cut or hold for a spinning leap.
 - Hold the right mouse button to block gold. Tap just before contact to parry. Tap Shift to roll through red. Hold Shift to run. After a parry or a well-timed dodge, click to counter.
 - Left Ctrl locks on or releases a target. Tab switches. E at the lantern returns you to the village. In the village the existing wardrobe, movement and gathering controls apply.
 - While down, hold R for 1.5 seconds to return to the campfire. A friend within 2.5 m can hold E for two seconds to help you up with half health. Items are kept.
@@ -143,6 +143,8 @@ Run `python -B Tools/review_swordplay.py 1 --render --body 1 --overalls` for a 6
 For a separate check at another simulated rate run `python -B Tools/review_swordplay.py 9 --render --body 2 --overalls --roll-rate 30`. Repeat with `--body 1` and rates from the help text. Shot 9 samples the tuck before the frame-keyed cuts. Shot 11 covers the full roll after a sprint. Both check the head against the support arm, both leg chains against the blade and shield, and boot, pommel and rim heights. The normal movie capture uses a 60 Hz clock for the game and mixer.
 
 Run `python -B Tools/test_blade_posture.py --seats 4` and repeat with 8. The host and a guest each render the other campers. The guest raises the shield, rolls and recovers, then saves while blocking and rejoins. The village campers should remain unarmed. Use the private Development build with both character rigs, the sword and the round shield.
+
+Shots 17 and 18 hold forward through the four cuts, then press sprint and attack together for the spinning leap. They check capsule travel and the motion of both feet throughout the cuts. Use `--hud` to see the normal chase camera.
 
 Shots 13 and 14 show a held block. Shots 15 and 16 show the same lunge followed by a parry and delayed reply. Add `--steady` to press F7 during the lead-in. On shots 1 and 2 try `--detail grip` and `--detail boots` to inspect the swing and the supporting foot.
 

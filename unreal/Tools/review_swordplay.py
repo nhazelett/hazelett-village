@@ -11,7 +11,7 @@ from play import ROOT, SHIPPING, launch_prefix
 from test_trail import Trail
 from check_sword_motion import (check_boot_floor, check_finish, check_grips, check_leap, check_links,
                                 check_phrase, check_pose, check_power, check_return_cut,
-                                check_shield, poses)
+                                check_shield, check_stride, poses)
 
 MOVES = ['light_1', 'light_2', 'light_3', 'light_4',
          'light_1', 'light_2', 'pause_thrust', 'heavy', 'dash_cut', 'spinning_leap']
@@ -33,7 +33,7 @@ def film(args):
     if args.frames and not args.render:
         raise ValueError('Use --render to export a sequence')
     group = Trail(1, story=False)
-    place=((-3380,-312,0) if args.shot>=13 else (-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
+    place=((-4145,-289,0) if args.shot>=17 else (-3380,-312,0) if args.shot>=13 else (-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
            else (-4145,-289,0) if args.shot>=7 else (-3750,-426,0))
     group.seed([place])
     world = json.loads(group.save.read_bytes())
@@ -41,7 +41,7 @@ def film(args):
                 outfit='homespun_04' if args.overalls else 'homespun_01', handkerchief=args.overalls)
     world['players']['local-1'].update(area='whisperwood', look=look)
     # The empty glade uses the same save as a party returning after the fight.
-    if args.shot>=13:
+    if 13<=args.shot<=16:
         world['whisperwood']=dict(v=1,
             thornling_01=dict(x_cm=-3175,y_cm=-312,health=35,pattern=0,regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820,y_cm=-78,health=0,pattern=0,regrow_seconds=175.))
@@ -117,7 +117,7 @@ def film(args):
                 check_finish(text,samples,soles)
             if args.shot in (5,6):
                 check_return_cut(samples)
-            if args.shot<=2 or 7<=args.shot<=8:
+            if args.shot<=2 or 7<=args.shot<=8 or args.shot in (17,18):
                 check_links(samples)
                 check_leap(samples)
     if args.frames:
@@ -132,6 +132,13 @@ def film(args):
         assert not any(e['verb']=='sword_hit' for e in rows)
         assert any(e['verb']=='player_dodged' for e in rows)
         print('PASS light chain, delayed thrust, heavy, dash, leap, no false hits, guard and dodge')
+    elif not args.stop and args.shot>=17:
+        assert actions==MOVES[:4]+['spinning_leap'] and hp==100,actions
+        assert not any(e['verb'] in ('sword_hit','player_dodged') for e in rows)
+        if args.render:
+            check_phrase(samples)
+            check_stride(samples)
+        print('PASS moving four-cut chain, sprint and hold together select the spinning leap')
     elif not args.stop and args.shot>=13:
         block=args.shot<=14
         if args.render:
@@ -177,7 +184,7 @@ def film(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('shot',type=int, choices=range(1,17))
+    parser.add_argument('shot',type=int, choices=range(1,19))
     parser.add_argument('--body',type=int, choices=[1,2], default=1)
     parser.add_argument('--overalls',action='store_true')
     parser.add_argument('--render',action='store_true')
