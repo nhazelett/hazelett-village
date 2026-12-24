@@ -81,6 +81,20 @@ namespace BladeRules
         default: return Moves[Act].Duration;
         }
     }
+    // Banking out of the third turn, the point is still rising and
+    // the lead knee is free. A second hold can rebound straight up.
+    // A tap still gets the full planted landing before the next cut.
+    constexpr double Buffer=.35,Rebound=AirPlant-.044;
+    constexpr double NextStrike(int Act,bool SlamHit,bool Held)
+    {
+        return Act==Leap && Held?Rebound:Link(Act,SlamHit);
+    }
+    constexpr double QueueWindow(int Act,bool SlamHit)
+    {
+        if (Act==Heavy) return .28+(SlamHit?SlamHold:0.);
+        if (Act==Leap) return .83;
+        return Buffer;
+    }
     constexpr double LightCancel=0.,HeavyCancel=.067,DefenseBuffer=.14;
     constexpr double LightStop=.033,HeavyStop=.10,ParryStop=.14;
     constexpr double Defense(int Act)
@@ -100,10 +114,23 @@ namespace BladeRules
     }
     // Match a committed enemy lunge and the camera to the visible arc.
     // The grounded capsule still owns horizontal travel and collision.
-    constexpr double Elevation(int Act,double Elapsed)
+    constexpr double Elevation(int Act,double Elapsed,int From=Ready)
     {
+        if (Act==Light1 && From==Heavy)
+        {
+            const double U=std::clamp((Elapsed-.079)/.272,0.,1.);
+            return 4.*57.*U*(1.-U);
+        }
         if (Act==Heavy)
         {
+            if (From==Leap)
+            {
+                // A rolling plunge pivots just above the ground. No
+                // extra plant, invisible strike or immunity window.
+                const double Rise=std::clamp(Elapsed/.39,0.,1.);
+                const double Dive=std::clamp((Elapsed-.443)/(SlamContact-.443),0.,1.);
+                return (19.+448.*Rise*(2.-Rise))*(1.-Dive*Dive);
+            }
             // Exhale at the top, then drive through the last quarter.
             if (Elapsed<=.084 || Elapsed>=SlamContact) return 0.;
             const double Rise=std::min(1.,(Elapsed-.084)/.331);
@@ -157,7 +184,7 @@ namespace BladeRules
         if (Bonus>=2) U+=std::clamp((Elapsed-Moves[Leap].Second)/AirBeat,0.,1.);
         return U;
     }
-    constexpr double Hold=.25, Buffer=.35, Parry=.20, Stagger=1.40, Counter=.8;
+    constexpr double Hold=.25, Parry=.20, Stagger=1.40, Counter=.8;
     // Protect the tuck, travel and landing. The final recovery frames are exposed.
     constexpr double RefillDelay=.8, Refill=30., RollSafe=.55, RollCooldown=.56;
     constexpr double PerfectRoll=.4;
@@ -178,6 +205,28 @@ namespace BladeRules
         if (Holding) return Heavy;
         if (Last==Light2 && Pause>=.25 && Pause<=.9) return Thrust;
         return Last>=Light1 && Last<Light4 && Pause<=.35 ? Action(Last+1) : Light1;
+    }
+    constexpr bool Launcher(int Act)
+    {
+        return Act==Light4 || Act==Riposte || Act==ReturnCut;
+    }
+    // Judge the start of a hold against the end of the sweep. Leave
+    // the same input margin as a defense for a late delivery.
+    constexpr int HoldSource(int Active,int Last,double PressGap)
+    {
+        return Active==Ready && Launcher(Last) && PressGap<=DefenseBuffer?Last:Active;
+    }
+    // Combine existing moves with one deliberate input per attack.
+    // Charge during the twist to dive, or after a spin or counter to
+    // launch. A perfect defense always gets its own answer first.
+    constexpr Action Follow(int Active,int Last,double Pause,bool Held,bool Sprint,int Response)
+    {
+        if (Held && !Response)
+        {
+            if (Active==Leap) return Heavy;
+            if (Launcher(Active)) return Leap;
+        }
+        return Select(Last,Pause,Held,Sprint,Response);
     }
     constexpr bool Within(const Move& Attack,double Distance,double Angle)
     {

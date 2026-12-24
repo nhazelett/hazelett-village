@@ -129,6 +129,16 @@ void ACampState::Clash_Implementation(FVector Point,uint8 Kind,int32 Slot,int32 
     case Skip: Sound=TEXT("BladeWind"); Pitch=.65f; break;
     case Turn: Sound=TEXT("LeafScatter"); Pitch=.66f; Volume=.42f; break;
     }
+    // An enemy can still tag a sword jump. The trace uses the
+    // capsule, but the impact belongs on the visible body.
+    if (Kind==Bruise)
+        for (TActorIterator<ACamper> It(GetWorld());It;++It)
+            if (It->Slot==Slot && It->bInWood)
+            {
+                const auto& Blade=It->Blade;
+                Point.Z+=Elevation(Blade.Action,StageTime()-Blade.Start,Blade.LinkedFrom);
+                break;
+            }
     if (Sound) CampScenery::Play(*this,Sound,Point,Volume,Pitch);
     if (Glade && Kind==Contact && (Damage==Heavy || Damage==Light4 || Damage==Riposte))
         Glade->Hold(*this,Point,Damage);
@@ -258,7 +268,8 @@ void ACampState::ShowThorns(float Dt)
                 if (It->Slot==T.Target && It->bInWood)
                 {
                     const double At=T.At+Move.Contact()-It->Blade.Start;
-                    Pounce+=Elevation(It->Blade.Action,At)*.68;
+                    const double ReachUp=T.Boss || Boar?.68:.93;
+                    Pounce+=Elevation(It->Blade.Action,At,It->Blade.LinkedFrom)*ReachUp;
                     break;
                 }
         const double Bounce=T.Life?FMath::Sin(Hurt*UE_DOUBLE_PI)*9.:4.*Finish*(1.-Finish)*57.;

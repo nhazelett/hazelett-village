@@ -363,6 +363,8 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     const bool GroundCut=(Move>=Light1 && Move<=Light4) ||
         (Move==Heavy && Time>=SlamContact) || (Move==Leap && Time>=AirPlant);
     double Stride=GroundCut?Flow.StrideWeight:0.;
+    if (Move==Light1 && LinkedFrom==Heavy)
+        Stride*=1.-Flow.InAir;
     if (Move==Light4)
         Stride*=1.-FMath::SmoothStep(0.,.083,double(Time))*(1.-FMath::SmoothStep(.25,.345,double(Time)));
     if (Stride>0.)
@@ -610,7 +612,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         for (int I=0;I<2;++I)
             Height=FMath::Max(Height,-BootFloor(Legs[I].Sole*Roll,I?1:-1,Portrait));
     }
-    const auto Body=Carry(Facing,Pivot,Pivot+FVector(0,0,Height));
+    const auto Body=Carry(Facing,Pivot,Pivot+FVector(0,0,Height+Flow.Drop));
     if (Move==ReturnCut)
         for (int I=0;I<2;++I)
             Flow.Feet[I]=World.TransformPosition(Body.TransformPosition(Rig.At(Legs[I].Ankle)));

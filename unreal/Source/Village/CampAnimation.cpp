@@ -229,6 +229,7 @@ struct FCampPose final : FAnimInstanceProxy
                     Battle.ExtraTurns=Rank>=15?2:Rank>=5?1:0;
                 }
                 Battle.Move=Owner->Blade.Action;
+                Battle.LinkedFrom=Owner->Blade.Attacking()?Owner->Blade.LinkedFrom:0;
                 Battle.Twists=!Stage->Story.Campaign() || Owner->Skills.Gate(TEXT("flourish")).IsEmpty();
                 Battle.Down=Owner->Blade.Down();
                 Battle.Now=Now;
@@ -275,6 +276,12 @@ struct FCampPose final : FAnimInstanceProxy
                     (Owner->Blade.Charge<0. || Anim->PendingBlade.Button==BladeRules::Press);
                 Battle.Motion->Prepare=Anim->PendingBlade.Sample(Battle.Motion->LocalNow,DeltaSeconds,Waiting);
                 Battle.Motion->Request=Anim->PendingBlade.Button;
+#if !UE_BUILD_SHIPPING
+                if (Battle.Motion->Prepare>0. && FParse::Param(FCommandLine::Get(),TEXT("BladeWeight")))
+                    UE_LOG(LogTemp,Display,TEXT("SWORD_LEAD %d %d %.5f %.5f %.5f"),
+                        Owner->Slot,int(Battle.Motion->Request),Battle.Motion->LocalNow-Anim->PendingBlade.At,
+                        double(DeltaSeconds),Battle.Motion->Prepare);
+#endif
             }
             River.Read(*Owner,World,DeltaSeconds,StrokeWeight);
             const float Phase = FMath::Fmod(Owner->GetGameTimeSinceCreation()+.13f*(Owner->GetUniqueID()%23),3.57f);

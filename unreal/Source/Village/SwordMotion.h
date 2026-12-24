@@ -31,6 +31,8 @@ struct FSwordMotion
     double Prepare=0.;
     double Turn=0,Height=0,Bank=0,InAir=0,Tuck=0,WristTurn=0;
     double PreviousYaw=0,CounterYaw=0;
+    double DropAt=-10.,DropFrom=0.,Drop=0.,DropYaw=0.;
+    FVector DropLift=FVector::ZeroVector;
     FVector Lift=FVector::ZeroVector;
     FTransform Takeoff=FTransform::Identity;
     FVector Feet[2]{},Planted[2]{};

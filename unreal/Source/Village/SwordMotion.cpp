@@ -289,17 +289,39 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         // The roll can carry us right past the attacker. The capsule faces
         // the target immediately. Unwind that step in the visible pose,
         // turning shield first when the attacker is directly behind us.
-        CounterYaw=Play==ReturnCut && !First?FMath::UnwindDegrees(PreviousYaw-Yaw):0.;
-        if (CounterYaw<-150.) CounterYaw+=360.;
+        const bool Turning=Play==ReturnCut || (Frame.LinkedFrom &&
+            (Play==Leap || Play==Heavy || (Play==Light1 && Frame.LinkedFrom==Heavy)));
+        CounterYaw=Turning && !First?FMath::UnwindDegrees(PreviousYaw-Yaw):0.;
+        if (Play==ReturnCut && CounterYaw<-150.) CounterYaw+=360.;
         // The chop and spin share curves only on an uninterrupted chain.
         // Keep the backhand's wrist preparation and blend late taps as usual.
         Linked=!First && (Action==Light2 || Action==Light3) && Play==Action+1 &&
             FMath::Abs(Frame.Start-Started-Link(Action))<.001;
+        // Guard and evade are live immediately, even at the peak
+        // of a rising step. Bring the last bit of height and yaw
+        // with us, then catch the weight on the new stance.
+        if (!First && Action==Light1 && Height>1. && (Play==Guard || Play==Dodge))
+        {
+            DropAt=LocalNow;
+            DropFrom=Height;
+            DropYaw=Turn;
+            DropLift=Lift;
+        }
+        if (First || Frame.Down) DropAt=-10.;
         Action=Play;
         Started=Frame.Start;
         Source=Last;
         Takeoff=Frame.World;
         Planted[0]=Feet[0]; Planted[1]=Feet[1];
+        if (CounterYaw!=0. && Play!=ReturnCut)
+        {
+            // The host can acquire the second attacker on the exact
+            // link frame. Let the visible torso and boots finish the
+            // change of heading before the new strike arrives.
+            const FQuat Align(FVector::ZAxisVector,FMath::DegreesToRadians(-CounterYaw));
+            const FVector At=Takeoff.GetLocation();
+            for (auto& P:Planted) P=At+Align.RotateVector(P-At);
+        }
     }
     PreviousYaw=Yaw;
     Turn=Height=Bank=InAir=Tuck=WristTurn=0.;
@@ -377,8 +399,18 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     switch (Play)
     {
     case Light1:
-        Current=Trace(SlashRight,T);
+        Current=Frame.LinkedFrom==Heavy?Trace(Rising,T):Trace(SlashRight,T);
         WristTurn=9.*Window(0.,.055,.1,.245,T);
+        if (Frame.LinkedFrom==Heavy)
+        {
+            // Uncoil out of the landing. Keep the first strike low
+            // and scoop the point up as the rear boot clears.
+            Height=Elevation(Play,Frame.Time,Frame.LinkedFrom);
+            InAir=Window(.078,.17,.232,.352,T);
+            Lift.X=21.*InAir;
+            Lift.Y=43.*InAir;
+            Turn=34.*InAir;
+        }
         break;
     case Light2:
         Current=Trace(Backhand,T);
@@ -404,10 +436,24 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         Current.Hilt.X-=12.*ClearKnee;
         Current.Edge.X-=9.*ClearKnee;
         WristTurn=-43.*Window(.362,.421,.427,.486,T);
-        Height=Elevation(Play,Frame.Time);
+        Height=Elevation(Play,Frame.Time,Frame.LinkedFrom);
         InAir=Window(.064,.165,.321,.42,T);
         Lift.X=InAir*(27.+22.*Ease(.125,.237,T));
         Lift.Y=InAir*(14.+11.*Ease(.18,.303,T));
+        if (Frame.LinkedFrom==Leap)
+        {
+            const double U=Frame.Time;
+            const double Fold=Window(.128,.225,.386,.527,U);
+            // Continue the last part of the bank, then tuck into
+            // the forward roll. Open early for the downward chop.
+            InAir=FMath::Max(InAir,1.-Ease(.06,.21,U));
+            Turn=-360.*Ease(.136,.556,U);
+            Bank=Fold;
+            Current.Load.Z+=12.*Fold;
+            Current.Spine.Z+=21.*Fold;
+            Lift.X+=14.*Fold;
+            Lift.Y+=18.*Fold;
+        }
         break;
     }
     case Dash: Current=Trace(Rush,T); break;
@@ -489,12 +535,14 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
         // Sample the outgoing pose once, including interrupted recoveries.
         // A return to the neutral state keeps the previous attack timestamp.
         if (Changed) SwitchAt=LocalNow;
-        const double Blend=Play==Ready?.204:Play==Guard?.084:Play==Dodge?.055:
+        const bool Cross=Play==Leap && Source.Hilt.X>10.;
+        const bool Jab=Play==Leap && Frame.LinkedFrom==Riposte;
+        const double Blend=Cross?.144:Jab?.122:Play==Ready?.204:Play==Guard?.084:Play==Dodge?.055:
             Play==Light1?.026:Play==Light2?.062:Play==Light3?.059:Play==Riposte?.066:.081;
         const bool Answer=(Frame.Reaction==Ring && Frame.CatchAge<.68) ||
             (Frame.Reaction==Catch && Frame.CatchAge<.48);
         const double Since=Play==Ready?(Answer?1.:LocalNow-SwitchAt):T;
-        if (Play==Light1 && Source.Hilt.X>19. && Source.Edge.X>41.)
+        if (Play==Light1 && (Frame.LinkedFrom==Heavy || (Source.Hilt.X>19. && Source.Edge.X>41.)))
         {
             Current=Trace(Rising,T);
             if (T<OpeningContact) Current=Mix(Source,Current,Ease(0.,OpeningContact,T));
@@ -504,7 +552,23 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
             // Lead with the shield. The sword and weight transfer can
             // finish settling after the rim is already in front.
             const FSwordLine Target=Current;
-            Current=Mix(Source,Target,Ease(0.,Blend,Since));
+            const double U=Ease(0.,Blend,Since);
+            Current=Mix(Source,Target,U);
+            // Fold the extended arm back above the lead thigh.
+            if (Jab)
+                Current.Hilt+=FVector(-14.,3.,14.)*(4.*U*(1.-U));
+            if (Play==Ready && Source.Hilt.X>10. && Source.Edge.X>45.)
+                Current.Hilt+=FVector(-3.,22.,5.)*(4.*U*(1.-U));
+            if (Cross)
+            {
+                // After a full sweep the right hand is on the far
+                // hip. Wind the point back in front of both knees
+                // instead of pulling the hilt straight through us.
+                const double Arc=4.*U*(1.-U);
+                Current.Hilt.Y+=63.*Arc;
+                Current.Hilt.Z+=24.*Arc;
+                Current.Guard.X+=24.*Arc;
+            }
             if (Play==Guard)
             {
                 const double Lead=1.-FMath::Square(1.-FMath::Clamp(Since/.072,0.,1.));
@@ -549,7 +613,17 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
     // the front boot is coming down to catch the weight.
     if (Play==ReturnCut)
         Current.Load.Z-=18.*Ease(38.,112.,FMath::Abs(CounterYaw))*Window(.012,.068,.081,.139,T);
+    const double CatchUp=1.-Ease(.0,.116,LocalNow-DropAt);
+    Drop=DropFrom*CatchUp;
+    if (Drop>0.)
+    {
+        InAir=FMath::Max(InAir,CatchUp);
+        if (Play==Guard || Play==Ready) Turn+=DropYaw*CatchUp;
+    }
     Settle(Frame,Current);
+    // A stance change can start a separate planting step on the
+    // shield side. Keep the airborne heel above that new step.
+    if (Drop>0.) Lift+=DropLift*CatchUp;
     Last=Current;
     Evaluated=LocalNow;
     return Current;
@@ -635,15 +709,25 @@ FQuat FSwordMotion::Orientation(const FBladePose& Frame) const
     const auto Rotate=[](FVector Axis,double Angle){ return FQuat(Axis,FMath::DegreesToRadians(Angle)); };
     if (Frame.Down) return Rotate(FVector::XAxisVector,86.);
     if (Action==Dodge)
-        return Rotate(FVector::ZAxisVector,8.*Tuck)*Rotate(FVector::XAxisVector,Turn)*
+        return Rotate(FVector::ZAxisVector,8.*Tuck+DropYaw*(1.-Ease(0.,.116,LocalNow-DropAt)))*
+            Rotate(FVector::XAxisVector,Turn)*
                Rotate(FVector::ZAxisVector,-10.*Tuck);
+    const double TurnTime=Action==Light1?OpeningContact:.132;
+    const double Aim=Action==ReturnCut?0.:CounterYaw*(1.-Ease(0.,TurnTime,Frame.Time));
+    if (Action==Heavy && Frame.LinkedFrom==Leap)
+    {
+        const double CarryOver=1.-Ease(0.,.072,Frame.Time);
+        return Rotate(FVector::ZAxisVector,Aim+14.*Bank)*
+            Rotate(FVector::YAxisVector,-21.*CarryOver-24.*Bank)*
+            Rotate(FVector::XAxisVector,Turn)*Rotate(FVector::ZAxisVector,-34.*CarryOver-11.*Bank);
+    }
     if (Action==Leap)
     {
         const double Drift=-11.+19.*Ease(.195,.908,PoseTime(Action,Frame.Time));
-        return Rotate(FVector::ZAxisVector,Drift*Bank)*Rotate(FVector::YAxisVector,-89.*Bank)*
+        return Rotate(FVector::ZAxisVector,Aim+Drift*Bank)*Rotate(FVector::YAxisVector,-89.*Bank)*
                Rotate(FVector::ZAxisVector,Turn-145.*Bank);
     }
-    return Rotate(FVector::ZAxisVector,Turn);
+    return Rotate(FVector::ZAxisVector,Aim+Turn);
 }
 
 FVector FSwordMotion::Foot(const FBladePose& Frame,const FSwordLine& Line,int Side,double Sole,double& Pitch,double& Roll)

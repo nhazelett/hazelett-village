@@ -33,7 +33,7 @@ def film(args):
     if args.frames and not args.render:
         raise ValueError('Use --render to export a sequence')
     group = Trail(1, story=False)
-    place=((-4145,-289,0) if args.shot>=17 else (-3380,-312,0) if args.shot>=13 else (-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
+    place=((-3750,-426,0) if args.shot in (26,27) else (-4145,-289,0) if args.shot>=17 else (-3380,-312,0) if args.shot>=13 else (-4010,-426,0) if args.shot>=11 else (-3500,-442,0) if args.shot>=9 else (-3790,-132,-23) if args.shot<=2
            else (-4145,-289,0) if args.shot>=7 else (-3750,-426,0))
     group.seed([place])
     world = json.loads(group.save.read_bytes())
@@ -41,7 +41,7 @@ def film(args):
                 outfit='homespun_04' if args.overalls else 'homespun_01', handkerchief=args.overalls)
     world['players']['local-1'].update(area='whisperwood', look=look)
     # The empty glade uses the same save as a party returning after the fight.
-    if args.shot in (19,20):
+    if args.shot in (19,20,23):
         if not args.stump or not args.hud:
             raise ValueError('Use --hud and --stump with a Day 8 test world')
         # Read only an isolated rehearsal checkpoint. Always play a new copy.
@@ -59,18 +59,18 @@ def film(args):
         world['whisperwood']=dict(v=1,
             thornling_01=dict(x_cm=-3175,y_cm=-312,health=35,pattern=0,regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820,y_cm=-78,health=0,pattern=0,regrow_seconds=175.))
-    elif args.shot <= 2 or args.shot>=9:
+    elif args.shot <= 2 or 9<=args.shot<=25:
         encounter = dict(v=1)
         for i, p in enumerate([(-3175, -312), (-2820, -78)], 1):
             encounter[f'thornling_0{i}'] = dict(x_cm=p[0], y_cm=p[1], health=0, pattern=0, regrow_seconds=175.)
         world['whisperwood'] = encounter
-    elif 5 <= args.shot <= 6:
+    elif args.shot in (5,6,26,27):
         # A lunge followed by a spin, through the normal enemy state machine.
         world['whisperwood'] = dict(v=1,
             thornling_01=dict(x_cm=-3175, y_cm=-312, health=35, pattern=0, regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820, y_cm=-78, health=35, pattern=2, regrow_seconds=0.))
     if args.sword is not None:
-        if args.shot not in (1,2,17,18,19,20):
+        if args.shot not in (1,2,17,18,19,20,21,22,23):
             raise ValueError('Use the empty trail or stump for a rank comparison')
         from test_skills import BASE
         world['players']['local-1']['skills']=dict(world['players']['local-1'].get('skills',BASE),
@@ -153,10 +153,49 @@ def film(args):
         assert not any(e['verb']=='sword_hit' for e in rows)
         assert any(e['verb']=='player_dodged' for e in rows)
         print('PASS light chain, delayed thrust, heavy, dash, leap, no false hits, guard and dodge')
-    elif not args.stop and args.shot in (19,20):
+    elif not args.stop and args.shot in (19,20,23):
         assert any(e['verb']=='boss_rose' for e in rows)
         assert any(e['verb']=='sword_hit' for e in rows) and first<200
         print('PASS played the Old Stump encounter from a fresh copy')
+    elif not args.stop and args.shot in (26,27):
+        answers=['riposte']+(['dodge_counter'] if args.shot==27 else [])
+        assert actions==answers+['spinning_leap','heavy','light_1'],actions
+        verbs=[r['verb'] for r in rows]
+        assert verbs.count('sword_parried')==1 and verbs.count('perfect_dodge')==int(args.shot==27)
+        assert first==0 and second==0 and hp>0
+        if args.render:
+            check_links(samples)
+            check_leap(samples)
+            if args.shot==27:
+                check_return_cut(samples)
+        print('PASS shield or roll counter into an airborne finish and rising cut')
+    elif not args.stop and args.shot in (24,25):
+        assert actions==['spinning_leap','heavy','light_1','heavy','light_1'],actions
+        assert hp==100 and not any(e['verb']=='sword_hit' for e in rows)
+        verbs=[r['verb'] for r in rows]
+        assert verbs.count('guard_raised')==verbs.count('guard_lowered')==verbs.count('player_dodged')==1
+        if args.render:
+            check_links(samples)
+            check_leap(samples)
+            for k,defense in [(167,11),(281,12)]:
+                assert samples[k-1].action==1 and samples[k-1].points[1][2]>115
+                assert samples[k+1].action==defense
+                segment=samples[k-1:k+10]
+                assert max(abs(b.points[1][2]-a.points[1][2]) for a,b in zip(segment,segment[1:]))<24
+                for j in (12,16):
+                    assert max(abs(b.points[j][2]-a.points[j][2]) for a,b in zip(segment,segment[1:]))<23
+                assert min(min(foot) for pair in soles[k+7:k+11] for foot in pair)<4.
+        print('PASS launch from rest, immediate guard and roll from both rising cuts')
+    elif not args.stop and args.shot in (21,22):
+        assert actions==MOVES[:4]+['spinning_leap','heavy']+MOVES[:4],actions
+        assert not any(e['verb'] in ('sword_hit','player_dodged') for e in rows)
+        assert hp==100
+        if args.render:
+            check_phrase(samples)
+            check_stride(samples,chain=True)
+            check_links(samples)
+            check_leap(samples,int((args.sword or 1)>=5)+int((args.sword or 1)>=15))
+        print('PASS moving chain into twist and plunge, rising cut back into the full chain')
     elif not args.stop and args.shot>=17:
         assert actions==MOVES[:4]+['spinning_leap'] and hp==100,actions
         assert not any(e['verb'] in ('sword_hit','player_dodged') for e in rows)
@@ -211,7 +250,7 @@ def film(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('shot',type=int, choices=range(1,21))
+    parser.add_argument('shot',type=int, choices=range(1,28))
     parser.add_argument('--stump',type=int,metavar='TEST_NUMBER')
     parser.add_argument('--sword',type=int,choices=(1,5,15,30))
     parser.add_argument('--body',type=int, choices=[1,2], default=1)
