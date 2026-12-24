@@ -3,6 +3,7 @@
 #include "RiverPose.h"
 #include "Camp.h"
 #include "CampFitting.h"
+#include "Workshop.h"
 #include "CampWardrobe.h"
 #include "CampRules.h"
 #include "CampScenery.h"
@@ -30,6 +31,30 @@ struct FCampPose final : FAnimInstanceProxy
     FRiverPose River;
     FTransform Handle=FTransform::Identity;
     FBladePose Battle;
+    FBenchPose Bench;
+#if !UE_BUILD_SHIPPING
+    double LeftMiss=0, RightMiss=0;
+    void Measure(const FCompactPose& Pose)
+    {
+        if (Bench.Job==FBenchPose::Idle || StrokeWeight<.999f ||
+            !FParse::Param(FCommandLine::Get(),TEXT("WorkshopProof"))) return;
+        const auto& Bones=Pose.GetBoneContainer();
+        const FCompactPoseBoneIndex Root(0);
+        auto Distance=[&](int32 Side,FVector Goal)
+        {
+            const int32 J=Bones.GetPoseBoneIndexForBoneName(Side>0?TEXT("HandL"):TEXT("HandR"));
+            if (J<=0) return -1.;
+            const auto Joint=Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(J));
+            if (!Joint.IsValid()) return -1.;
+            const auto Bind=Bones.GetRefPoseTransform(Joint)*Bones.GetRefPoseTransform(Root);
+            const auto Local=Bind.InverseTransformPosition(CampFitting::ClosedPalm(PortraitRig,Side));
+            return ((Pose[Joint]*Pose[Root]).TransformPosition(Local)-Goal).Size();
+        };
+        RightMiss=Distance(-1,Bench.Right);
+        LeftMiss=Distance(1,Bench.Left);
+    }
+#endif
+
     SwordFeedback::ContactPose ContactPose;
 
     void SeatHandle(const FCompactPose& Pose)
@@ -203,6 +228,7 @@ struct FCampPose final : FAnimInstanceProxy
         FAnimInstanceProxy::PreUpdate(Instance,DeltaSeconds);
         auto* Anim = CastChecked<UCampAnimation>(Instance);
         Sequence = Anim->Motion;
+        Bench=FBenchPose{};
         PortraitRig = Anim->bPortraitRig;
         if (const auto* Owner = Cast<ACamper>(Instance->GetOwningActor()))
         {
@@ -264,6 +290,7 @@ struct FCampPose final : FAnimInstanceProxy
             if (Owner->HelpBlend>0)
             {
                 Work=Owner->HelpPose;
+                if (Owner->Workshop) Bench=Owner->Workshop->Pose;
                 StrokeTime=Owner->HelpFrame;
                 StrokeWeight=FMath::SmoothStep(0.f,1.f,Owner->HelpBlend);
                 Battle.Equipped=Battle.Archery=false;
@@ -313,6 +340,7 @@ struct FCampPose final : FAnimInstanceProxy
             FAnimationRuntime::BlendTwoPosesTogetherInPlace(Current,From,Blend*Blend*(3-2*Blend));
         }
         Labor(Output.Pose);
+        Bench.Apply(Output.Pose,PortraitRig,StrokeWeight);
         const bool Moving=Clip(State,PortraitRig).Speed>0;
         // The forward gait's contact solver would anchor a step in
         // the wrong direction before the combat rig can steer it.
@@ -322,6 +350,9 @@ struct FCampPose final : FAnimInstanceProxy
         CampFitting::KeepContact(Output.Pose,PortraitRig,Feet,World,Elapsed,
             Grounded && Transition>0,Grounded && Moving);
         CampFitting::FinishPose(Output.Pose,PortraitRig,Blend<1.f || StrokeWeight>0.f);
+#if !UE_BUILD_SHIPPING
+        Measure(Output.Pose);
+#endif
         SeatHandle(Output.Pose);
         if (Battle.Equipped) Battle.Apply(Output.Pose,PortraitRig);
         if (Battle.Archery) Battle.DrawBow(Output.Pose,PortraitRig);
@@ -366,6 +397,18 @@ void UCampAnimation::NativePostEvaluateAnimation()
             CampScenery::Step(*Player,Contact,float(Player->GetVelocity().Size2D()),LastStep,Proxy.Touchdown);
         }
     }
+    if (Proxy.Bench.Job!=FBenchPose::Idle)
+        if (auto* Player=Cast<ACamper>(GetOwningActor()); Player && Player->Workshop)
+        {
+            const auto& P=Proxy.Bench;
+            Player->Workshop->Present(*Player,P,Proxy.StrokeWeight);
+#if !UE_BUILD_SHIPPING
+            if (Proxy.StrokeWeight>.999f && FParse::Param(FCommandLine::Get(),TEXT("WorkshopProof")))
+                UE_LOG(LogTemp,Display,TEXT("BENCH %d %d %d %.5f %.3f %.3f %.3f %.3f %.3f"),
+                    Player->Slot,int(P.Job),int(Proxy.PortraitRig),P.Cycle,P.Pressure,
+                    Proxy.RightMiss,Proxy.LeftMiss,P.Contact.Z,Player->GetMesh()->GetMorphTarget(TEXT("CraftGrip")));
+#endif
+        }
     if (Proxy.Work && Proxy.StrokeWeight>0)
         if (auto* Camper=Cast<ACamper>(GetOwningActor()))
             Camper->ToolFrame(*Proxy.Work,Proxy.Handle,Proxy.StrokeWeight);

@@ -51,7 +51,7 @@ private:
     double LastTime=-1,SoundAt=0,Started=-1;
     FCampPerformer Cart,Mayor,Ox;
     FCampTake Stage,Clem,Bramble,Walking;
-    TArray<UStaticMeshComponent*> Set;
+    TArray<UStaticMeshComponent*> Set, Pages;
     TArray<UPointLightComponent*> Lights;
     UPointLightComponent *Key=nullptr,*Glow=nullptr;
     UStaticMeshComponent *Harness=nullptr,*Pen=nullptr,*Book=nullptr;

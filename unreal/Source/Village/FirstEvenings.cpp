@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "Workshop.h"
 #include "LotWork.h"
 #include "CampScenery.h"
 #include "Engine/World.h"
@@ -253,6 +254,7 @@ void FVillageScene::Show(ACampState& State)
     {
         Mayor.Body->SetWorldTransform(Stage.At(Stage.Find(TEXT("Hale")),CampOpening::Dawn));
         Rest.Apply(*Mayor.Body,FMath::Fmod(T,7.));
+        Workshop::Rest(*Mayor.Body,T);
     }
     else if (Nap && Seated.Length()>0)
     {

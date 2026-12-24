@@ -171,6 +171,14 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         WalkCmPerSecond=118.f;
     }
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
+    if (Name==TEXT("Barnaby") && Model==TEXT("VillageHale"))
+    {
+        const FString Grip=TEXT("/Game/Firelight/Villagers/WritingHale/WritingHale");
+        if (FPackageName::DoesPackageExist(Grip))
+            if (auto* Writer=LoadObject<USkeletalMesh>(nullptr,*(Grip+TEXT(".WritingHale")));
+                Writer && Mesh && Writer->GetSkeleton()==Mesh->GetSkeleton() && Writer->FindMorphTarget(TEXT("PenGrip")))
+                Mesh=Writer;
+    }
     const bool Pet=Tortoise || Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
         || Name==TEXT("MeadowDoe") || Name==TEXT("MeadowBoar");
     const bool Painted=Pet || Name==TEXT("Ox") || Name==TEXT("Wagon") || Model==TEXT("Barnaby");
@@ -579,6 +587,10 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     if (!Playing || Owner.bWoodView || Building)
     {
         if (Started>=0) Stop();
+#if !UE_BUILD_SHIPPING
+        // The same fixed-rate capture can review a quiet workplace.
+        if (FParse::Param(FCommandLine::Get(),TEXT("WorkshopProof"))) Inspect(Owner);
+#endif
         return;
     }
 
