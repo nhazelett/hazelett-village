@@ -57,9 +57,9 @@ def check(count, attacker, lag):
             if n>2:
                 assert not cuts and not view and not stop
                 continue
-            assert cuts and all(action==6 and 0<=age<.218 for action,age in cuts)
+            assert cuts and all(action==6 and 0<=age<.507 for action,age in cuts)
             assert len(stop)>=2 and all(r[0]==6 for r in stop),stop
-            assert any(-.051<=r[1]<=0 for r in stop),stop
+            assert min(r[1] for r in stop)<-.32 and any(-.055<=r[1]<=0 for r in stop),stop
             assert all(dist<.01 and crown<.01 for _,t,dist,crown in stop if t<=0),stop
             assert any(t>.035 and dist>5 for _,t,dist,_ in stop),stop
             assert samples(log,'SWORD_PREF ')==[(n,0)]

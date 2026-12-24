@@ -21,6 +21,12 @@ constexpr bool ConfirmedWave()
     return !Guest.Observe(Slash,Heavy,4.) && Guest.Observe(Contact,Heavy,4.05);
 }
 static_assert(ConfirmedWave());
+static_assert(SwordFeedback::FollowBlade(Heavy,1.,Bruise,1.));
+static_assert(SwordFeedback::FollowBlade(Heavy,1.,Bruise,1.05));
+static_assert(!SwordFeedback::FollowBlade(Heavy,1.,Bruise,1.5));
+static_assert(!SwordFeedback::FollowBlade(Heavy,1.,Ring,1.03));
+static_assert(!SwordFeedback::FollowBlade(Heavy,1.,Skip,1.03));
+static_assert(!SwordFeedback::FollowBlade(Light1,1.,Bruise,1.));
 
 constexpr bool ReadyOnly()
 {
@@ -51,10 +57,10 @@ static_assert(ReadyOnly());
 constexpr bool DelayedStrike()
 {
     SwordFeedback::ContactPose Pose;
-    const float First=Pose.Sample(Heavy,.5f,.483f,1.,1.484,1.5);
-    const float Second=Pose.Sample(Heavy,.517f,First,1.,1.484,1.517);
-    return First>=.483f && Second>=First && Second<=.517f &&
-        Pose.Sample(Heavy,.57f,Second,1.,1.484,1.57)==.57f;
+    const float First=Pose.Sample(Heavy,.8f,.783f,1.,1.784,1.8);
+    const float Second=Pose.Sample(Heavy,.817f,First,1.,1.784,1.817);
+    return First>=.783f && Second>=First && Second<=.817f &&
+        Pose.Sample(Heavy,1.73f,Second,1.,1.784,2.73)==1.73f;
 }
 static_assert(DelayedStrike());
 
@@ -98,15 +104,17 @@ int main()
     std::printf("PASS %d contact schedules, 24-144 Hz, four frame offsets, zero to 140 ms late, no steps backward\n",Runs);
     SwordFeedback::ContactPose Pose;
     const double Hit=Start+Moves[Heavy].First;
-    assert(Pose.Sample(Heavy,.5f,.483f,Start,Hit+.064,Start+.5)>=.483f);
+    assert(Pose.Sample(Heavy,.8f,.783f,Start,Hit+.064,Start+.8)>=.783f);
     SwordFeedback::ContactPose OnTime;
-    float Frame=OnTime.Sample(Heavy,.433f,.417f,Start,Hit,Start+.433);
-    assert(std::abs(Frame-.42f)<1.e-6f);
-    Frame=OnTime.Sample(Heavy,.5f,Frame,Start,Hit,Start+.5);
-    assert(std::abs(Frame-.437901f)<.00001f);
+    float Frame=OnTime.Sample(Heavy,.733f,.717f,Start,Hit,Start+.733);
+    assert(std::abs(Frame-.72f)<1.e-6f);
+    Frame=OnTime.Sample(Heavy,1.15f,Frame,Start,Hit,Start+1.15);
+    assert(std::abs(Frame-.72f)<1.e-6f);
+    Frame=OnTime.Sample(Heavy,1.24f,Frame,Start,Hit,Start+1.24);
+    assert(std::abs(Frame-.80f)<1.e-6f);
     assert(Pose.Sample(Guard,.05f,.5f,Start,Hit,Hit)==.05f);
     assert(Pose.Sample(Dodge,.01f,.5f,Start,Hit,Hit)==.01f);
-    assert(Pose.Sample(Heavy,.421f,.417f,Start,Start-.1,Start+.421)==.421f);
+    assert(Pose.Sample(Heavy,.721f,.717f,Start,Start-.1,Start+.721)==.721f);
     assert(Pose.Sample(Ready,.05f,.5f,Start,Hit,Hit)==.05f);
     std::puts("PASS late heavy, on-time hold, immediate defense, old contact and return to ready");
 }

@@ -41,7 +41,21 @@ def film(args):
                 outfit='homespun_04' if args.overalls else 'homespun_01', handkerchief=args.overalls)
     world['players']['local-1'].update(area='whisperwood', look=look)
     # The empty glade uses the same save as a party returning after the fight.
-    if 13<=args.shot<=16:
+    if args.shot in (19,20):
+        if not args.stump or not args.hud:
+            raise ValueError('Use --hud and --stump with a Day 8 test world')
+        # Read only an isolated rehearsal checkpoint. Always play a new copy.
+        base=group.path.parent.resolve()
+        origin=(base/str(args.stump)/'world.json').resolve()
+        if origin.parent.parent!=base or origin.parent.name!=str(args.stump):
+            raise ValueError('Expected a test world')
+        world=json.loads(origin.read_bytes())
+        assert world['story']['day']==8 and world['whisperwood']['thornling_01']['old_stump']
+        me=world['players']['local-1']
+        assert me['area']=='whisperwood'
+        me.update(position=[9.6,.93,7.35],yaw=0,look=look)
+        print('Starting Sword',me['skills']['sword']['level'])
+    elif 13<=args.shot<=16:
         world['whisperwood']=dict(v=1,
             thornling_01=dict(x_cm=-3175,y_cm=-312,health=35,pattern=0,regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820,y_cm=-78,health=0,pattern=0,regrow_seconds=175.))
@@ -55,6 +69,12 @@ def film(args):
         world['whisperwood'] = dict(v=1,
             thornling_01=dict(x_cm=-3175, y_cm=-312, health=35, pattern=0, regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820, y_cm=-78, health=35, pattern=2, regrow_seconds=0.))
+    if args.sword is not None:
+        if args.shot not in (1,2,17,18,19,20):
+            raise ValueError('Use the empty trail or stump for a rank comparison')
+        from test_skills import BASE
+        world['players']['local-1']['skills']=dict(world['players']['local-1'].get('skills',BASE),
+                                                    sword=dict(level=args.sword,xp=0))
     group.save.write_text(json.dumps(world))
     log = group.path/'sword.log'
     options = ['-game','-NoLiveCoding','-NoSteam','-NoSplash','-NoMessaging','-unattended',
@@ -119,7 +139,8 @@ def film(args):
                 check_return_cut(samples)
             if args.shot<=2 or 7<=args.shot<=8 or args.shot in (17,18):
                 check_links(samples)
-                check_leap(samples)
+                rank=args.sword or 1
+                check_leap(samples,int(rank>=5)+int(rank>=15),args.shot==18)
     if args.frames:
         files = sorted(args.frames.iterdir())
         assert len(files)==count and all(p.name==f'{i:06d}.jpg' for i,p in enumerate(files))
@@ -132,6 +153,10 @@ def film(args):
         assert not any(e['verb']=='sword_hit' for e in rows)
         assert any(e['verb']=='player_dodged' for e in rows)
         print('PASS light chain, delayed thrust, heavy, dash, leap, no false hits, guard and dodge')
+    elif not args.stop and args.shot in (19,20):
+        assert any(e['verb']=='boss_rose' for e in rows)
+        assert any(e['verb']=='sword_hit' for e in rows) and first<200
+        print('PASS played the Old Stump encounter from a fresh copy')
     elif not args.stop and args.shot>=17:
         assert actions==MOVES[:4]+['spinning_leap'] and hp==100,actions
         assert not any(e['verb'] in ('sword_hit','player_dodged') for e in rows)
@@ -179,12 +204,16 @@ def film(args):
             assert actions==['spinning_leap','heavy','light_1','light_2'] and hp==80
             hits=[e['target'] for e in rows if e['verb']=='sword_hit' and e['details']['action']=='spinning_leap']
             assert hits.count('thornling_01')==3 and hits.count('thornling_02')==2,hits
-            print('PASS three downstrokes on the lead Thornling and two on the second, both defeated')
+            assert [e['details']['action'] for e in rows if e['verb']=='thornling_defeated']==['heavy']*2
+            assert len([e for e in rows if e['verb']=='sword_hit'])==7
+            print('PASS three downstrokes on the lead, two on the second, both defeated by one slam')
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('shot',type=int, choices=range(1,19))
+    parser.add_argument('shot',type=int, choices=range(1,21))
+    parser.add_argument('--stump',type=int,metavar='TEST_NUMBER')
+    parser.add_argument('--sword',type=int,choices=(1,5,15,30))
     parser.add_argument('--body',type=int, choices=[1,2], default=1)
     parser.add_argument('--overalls',action='store_true')
     parser.add_argument('--render',action='store_true')
@@ -197,5 +226,5 @@ if __name__=='__main__':
                         help='Sample the tuck in shot 9 or the complete moving roll in shot 11')
     parser.add_argument('--bare',action='store_true',help='Check body and blade paths without trails or impressions')
     parser.add_argument('--width',type=int,choices=(640,960,1280,1600,1920),default=1280)
-    parser.add_argument('--stop',type=int,choices=range(1,956),metavar='FRAME')
+    parser.add_argument('--stop',type=int,choices=range(1,1201),metavar='FRAME')
     film(parser.parse_args())

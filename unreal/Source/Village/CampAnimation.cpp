@@ -220,6 +220,14 @@ struct FCampPose final : FAnimInstanceProxy
                 const double Now=Stage->StageTime();
                 const float Previous=Battle.Move==Owner->Blade.Action && Battle.Start==Owner->Blade.Start
                     ? Battle.Time : 0.f;
+                // Do not add a revolution halfway round if the hit itself
+                // earns a new rank. Keep the count for the whole takeoff.
+                if (Owner->Blade.Action==BladeRules::Leap &&
+                    (Battle.Move!=Owner->Blade.Action || Battle.Start!=Owner->Blade.Start))
+                {
+                    const int Rank=Owner->Skills.Level(TEXT("sword"));
+                    Battle.ExtraTurns=Rank>=15?2:Rank>=5?1:0;
+                }
                 Battle.Move=Owner->Blade.Action;
                 Battle.Twists=!Stage->Story.Campaign() || Owner->Skills.Gate(TEXT("flourish")).IsEmpty();
                 Battle.Down=Owner->Blade.Down();

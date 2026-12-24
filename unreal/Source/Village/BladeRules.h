@@ -37,8 +37,9 @@ namespace BladeRules
     // The original move sheet fixes costs, arcs, reach and damage. The
     // performance clock also drives the hit, so a flourish never generates
     // a second, invisible strike at the old time.
-    constexpr double GroundBPM=146., AirBPM=353., OpeningContact=.066;
+    constexpr double GroundBPM=146., AirBPM=187.5, OpeningContact=.066;
     constexpr double GroundBeat=60./GroundBPM, AirBeat=60./AirBPM;
+    constexpr double SlamContact=.72, SlamHold=.44, AirPlant=1.20;
     constexpr auto Moves=[]()
     {
         std::array<Move,Dodge+1> Sheet{};
@@ -48,6 +49,10 @@ namespace BladeRules
         Sheet[Light2].First=.092;
         Sheet[Light2].Duration=.405;
         Sheet[Light3].First=.138;
+        Sheet[Heavy].First=SlamContact;
+        Sheet[Heavy].Duration=1.74;
+        Sheet[Leap].First=.40;
+        Sheet[Leap].Duration=1.69;
         Sheet[Leap].Second=Sheet[Leap].First+AirBeat;
         Sheet[Leap].Third=Sheet[Leap].First+2.*AirBeat;
         return Sheet;
@@ -60,7 +65,7 @@ namespace BladeRules
         const auto& M=Moves[Act];
         return M.Third>0?M.Third:M.Second>0?M.Second:M.First;
     }
-    constexpr double Link(int Act)
+    constexpr double Link(int Act,bool SlamHit=true)
     {
         switch (Act)
         {
@@ -68,9 +73,9 @@ namespace BladeRules
             return GroundBeat+Moves[Act].First-Moves[Act+1].First;
         case Light4: return .402;
         case Thrust: return .331;
-        case Heavy: return .568;
+        case Heavy: return SlamContact+(SlamHit?SlamHold:0.)+.14;
         case Dash: return .238;
-        case Leap: return 1.005;
+        case Leap: return AirPlant+.078;
         case Riposte: return .392;
         case ReturnCut: return .266;
         default: return Moves[Act].Duration;
@@ -80,32 +85,77 @@ namespace BladeRules
     constexpr double LightStop=.033,HeavyStop=.10,ParryStop=.14;
     constexpr double Defense(int Act)
     {
-        if (Act==Leap) return .927; // Plant both feet after the third revolution.
+        if (Act==Leap) return AirPlant+.003; // Plant both feet after the third revolution.
         if (!Swing(Act)) return Moves[Act].Duration;
         return LastContact(Act)+((Act==Heavy || Act==Riposte)?HeavyCancel:LightCancel);
     }
     constexpr double ContactHold(int Act)
     {
         // A long hold in the middle of a B-twist changes its apparent speed.
-        return Act==Leap ? 0. : Act==Heavy ? HeavyStop*.5 : Act==Light4 ? .067 : LightStop;
+        return Act==Leap ? 0. : Act==Heavy ? SlamHold : Act==Light4 ? .067 : LightStop;
     }
     constexpr double ReleaseStep(int Act)
     {
-        return Act==Leap?.82:Act==Heavy?.23:Moves[Act].First;
+        return Act==Leap?.78:Act==Heavy?.30:Moves[Act].First;
     }
-    // Shared visual trajectory. An already committed lunge can meet an
-    // airborne swordsman at the right height without changing damage rules.
-    inline double Elevation(int Act,double Elapsed)
+    // Match a committed enemy lunge and the camera to the visible arc.
+    // The grounded capsule still owns horizontal travel and collision.
+    constexpr double Elevation(int Act,double Elapsed)
     {
         if (Act==Heavy)
         {
-            const double Up=std::clamp((Elapsed-.084)/.193,0.,1.);
-            const double Drop=std::clamp((Elapsed-.287)/.133,0.,1.);
-            return 112.*(Up*(2.-Up)-std::pow(Drop,2.45));
+            // Exhale at the top, then drive through the last quarter.
+            if (Elapsed<=.084 || Elapsed>=SlamContact) return 0.;
+            const double Rise=std::min(1.,(Elapsed-.084)/.331);
+            const double Fall=std::max(0.,(Elapsed-.477)/(SlamContact-.477));
+            return 354.*(Rise*(2.-Rise)-Fall*Fall);
         }
-        if (Act!=Leap) return 0.;
-        const double U=std::clamp((Elapsed-.176)/.748,0.,1.);
-        return 107.*4.*U*(1.-U);
+        if (Act!=Leap || Elapsed<=.176 || Elapsed>=AirPlant) return 0.;
+        const auto& M=Moves[Leap];
+        if (Elapsed<M.First)
+        {
+            const double Up=(Elapsed-.176)/(M.First-.176);
+            return 108.*Up*Up;
+        }
+        if (Elapsed>M.Third)
+        {
+            const double Drop=(AirPlant-Elapsed)/(AirPlant-M.Third);
+            return 108.*Drop*(.59+.41*Drop);
+        }
+        // Downstroke one lifts us above the crown. Turn at full
+        // extension over the second and dive through the third.
+        const double U=std::min(Elapsed-M.First,M.Third-Elapsed)/AirBeat;
+        return 108.+306.*U*(1.+U*(1.-U));
+    }
+
+    // Sample the authored takeoff, bank and landing keys around the
+    // host's beats. Each blade entry has a fixed pose on its own beat.
+    constexpr double PoseTime(int Act,double Elapsed)
+    {
+        if (Act==Heavy)
+        {
+            if (Elapsed<.133) return Elapsed;
+            if (Elapsed<.415) return .133+(.271-.133)*(Elapsed-.133)/(.415-.133);
+            if (Elapsed<.477) return .271+.038*(Elapsed-.415)/.062;
+            if (Elapsed<SlamContact) return .309+.111*(Elapsed-.477)/(SlamContact-.477);
+            return .420+Elapsed-SlamContact;
+        }
+        if (Act!=Leap || Elapsed<.176) return Elapsed;
+        const auto& M=Moves[Leap];
+        if (Elapsed<M.First) return .176+.244*(Elapsed-.176)/(M.First-.176);
+        if (Elapsed<M.Third) return .42+.17*(Elapsed-M.First)/AirBeat;
+        if (Elapsed<AirPlant) return .76+.164*(Elapsed-M.Third)/(AirPlant-M.Third);
+        return .924+Elapsed-AirPlant;
+    }
+
+    // A higher rank adds turns between contacts. It cannot add hits.
+    constexpr double AirTurns(double Elapsed,int Bonus)
+    {
+        const double Key=PoseTime(Leap,Elapsed);
+        double U=std::clamp(.5+(Key-.42)/.17,0.,3.);
+        if (Bonus>=1) U+=std::clamp((Elapsed-Moves[Leap].First)/AirBeat,0.,1.);
+        if (Bonus>=2) U+=std::clamp((Elapsed-Moves[Leap].Second)/AirBeat,0.,1.);
+        return U;
     }
     constexpr double Hold=.25, Buffer=.35, Parry=.20, Stagger=1.40, Counter=.8;
     // Protect the tuck, travel and landing. The final recovery frames are exposed.

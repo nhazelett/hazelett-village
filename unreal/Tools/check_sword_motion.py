@@ -223,12 +223,20 @@ def check_power(text,trace,shot,steady):
     views=view_samples(text,trace)
     assert f'SWORD_CAMERA steady={int(steady)}' in text
     if steady:
-        # Remove the ordinary framing rise on Skybreak and Ember Rush.
-        # A steady camera retains that rise while rejecting impact motion.
-        assert all(abs(side)<.02 and abs(lens)<.02 and abs(up-distance*42/64)<.02
+        # SWORD_VIEW measures offsets from the ordinary framing, including the ascent.
+        assert all(abs(side)<.02 and abs(lens)<.02 and abs(up)<.02 and abs(distance)<.02
                    for *_,distance,side,up,lens in views)
         print('PASS F7 input retained normal framing with no impact offsets')
     contacts=[r for r in views if r[4]==0.]
+    if shot in (3,4,7,8):
+        # One confirmed slam, including a double hit. Count rendered
+        # samples, allowing a frame for where the hit falls within a tick.
+        k,=[int(v[0]) for v in contacts if v[3]==6]
+        held=[f for f in trace[k:k+30] if f.action==6 and abs(f.age-.72)<.001]
+        assert 26<=len(held)<=27 and held[0].k==k and held[-1].k==k+len(held)-1
+        assert max(math.dist(f.points[19],held[0].points[19]) for f in held)<.2
+        assert trace[k+len(held)].age>.721
+        print(f'PASS {len(held)} frames of blade contact and a clean release')
     if shot<=2 or shot in (17,18):
         assert not contacts and all(abs(r[6])<.02 and abs(r[8])<.02 for r in views)
         print('PASS no camera kick on a missed attack or empty landing')
@@ -242,11 +250,12 @@ def check_power(text,trace,shot,steady):
             assert wide[6]<-8. and wide[8]<-2.8 and slam[6]>6 and slam[8]<-3.75
             assert abs(wide[5])<24. and abs(slam[6])<7. and abs(slam[8])<4.
             k=int(slam[0])
-            rebound=[v[5:] for v in views[k:k+20]]
-            assert len(rebound)==20 and min(r[1] for r in rebound)<-3.
-            assert max(r[3] for r in rebound)>.4
-            assert all(abs(v)<.02 for r in views[k+20:k+32] for v in r[5:])
-            print('PASS distinct sweep and heavy recoil, rebound and return within a third of a second')
+            drift=[v[5:] for v in views[k:k+43]]
+            assert len(drift)==43 and min(r[1] for r in drift)<-18.
+            assert max(r[2] for r in drift)>12.
+            assert max(r[3] for r in drift)>.1
+            assert len(views)>k+45 and all(abs(v)<.02 for r in views[k+43:k+48] for v in r[5:])
+            print('PASS distinct sweep, heavy recoil, camera drift during contact and clean release')
     elif shot<=6 or shot in (15,16):
         answers=[v for v in contacts if v[3]==9]
         assert len(answers)>=2
@@ -398,7 +407,7 @@ def check_finish(text,trace,soles):
     cutting=[]
     ends=[]
     for move,when,finish in ((1,.066,.21),(2,.092,.255),(3,.138,.25),(4,.28,.414),
-                             (6,.42,.676),(7,.12,.245)):
+                             (6,.72,.976),(7,.12,.245)):
         rows=[f for f in trace if f.action==move]
         assert rows,move
         first=[f for f in rows if f.start==rows[0].start]
@@ -425,7 +434,7 @@ def check_finish(text,trace,soles):
     # Measure soles only in stationary recoveries. The character can
     # already be moving into another input one tick before it is visible.
     settled=0
-    for move,plant in [(1,.114),(2,.152),(3,.20),(4,.334),(5,.27),(6,.448),(7,.178),(8,.951),(9,.33),(10,.21)]:
+    for move,plant in [(1,.114),(2,.152),(3,.20),(4,.334),(5,.27),(6,.748),(7,.178),(8,1.227),(9,.33),(10,.21)]:
         pairs=[(a,b) for a,b in zip(trace,trace[1:]) if a.action==b.action==move
                and a.age>=plant and a.yaw==b.yaw and math.dist(a.points[0],b.points[0])<.05]
         if not pairs:
@@ -439,7 +448,7 @@ def check_finish(text,trace,soles):
     # Compare the leading ankle, driving ankle and rear toe during
     # extension, then check that the heel comes down before the step.
     supports=[]
-    for move,start,end,down in [(5,.28,.32,.38),(6,.46,.55,.65)]:
+    for move,start,end,down in [(5,.28,.32,.38),(6,.76,.85,.95)]:
         frames=[f for f in trace if f.action==move]
         drive=[f for f in frames if start<=f.age<=end]
         assert len(drive)>=2,move
@@ -499,28 +508,49 @@ def check_phrase(trace):
           ' '.join(f'{t-edge[0]+.066:.3f}' for t in edge))
 
 
-def check_leap(trace):
+def check_leap(trace,bonus=None,running=False):
     leap=[r for r in trace if r.action==8]
-    turns=[f for f in leap if .332<=f.age<=.847]
+    turns=[f for f in leap if .317<=f.age<=1.126]
     angles=[math.atan2(dz,dy) for _,dy,dz in (subtract(f.points[19],f.points[18]) for f in turns)]
-    rotation=sum(math.remainder(b-a,math.tau) for a,b in zip(angles,angles[1:]))/math.tau
-    assert -3.15<rotation<-2.83,rotation
+    rotation=-sum(math.remainder(b-a,math.tau) for a,b in zip(angles,angles[1:]))/math.tau
+    if bonus is None:
+        bonus=round(rotation)-3
+    assert 0<=bonus<=2 and abs(rotation-3-bonus)<.17,rotation
+    # Measure the blade descending past the hips, independently of the
+    # path through the air. The first and last entries are near the trail.
     crosses=[]
     for a,b in zip(turns,turns[1:]):
-        z0,z1=a.points[19][2],b.points[19][2]
-        if z0>=150>z1:
-            crosses.append(a.age+(b.age-a.age)*(z0-150)/(z0-z1))
+        z0,z1=(f.points[19][2]-f.points[1][2]+106. for f in (a,b))
+        if z0>=0>z1:
+            crosses.append(a.age+(b.age-a.age)*z0/(z0-z1))
             axis=subtract(b.points[3],b.points[1])
             assert abs(axis[2])<math.hypot(*axis)*.4,axis
             assert min(b.points[j][2] for j in (12,13,16,17))>72
-    assert len(crosses)==3,crosses
-    assert all(abs(t-(.42+i*60/353))<.023 for i,t in enumerate(crosses)),crosses
-    assert all(abs(b-a-60/353)<.012 for a,b in zip(crosses,crosses[1:])),crosses
-    land=[f for f in leap if .94<f.age<1.005]
+    beats=[.4,.72,1.04]
+    expected=sorted(beats+[.56,.88][:bonus])
+    assert len(crosses)==3+bonus,crosses
+    assert all(abs(t-m)<.023 for t,m in zip(crosses,expected,strict=True)),crosses
+    assert abs(crosses[-1]-crosses[0]-.64)<.014,crosses
+    hits=[min(leap,key=lambda f:abs(f.age-t)) for t in beats]
+    assert all(33.<f.points[19][2]<180. for f in hits[::2])
+    assert min(hits[1].points[j][2] for j in (1,12,13,16,17,19))>350.
+    land=[f for f in leap if 1.216<f.age<1.278]
     assert len(land)>=3
-    assert all(f.points[1][2]<68 and max(f.points[j][2] for j in (13,17))<8 for f in land)
-    print(f'PASS reversed B-twist {abs(rotation):.2f} measured turns, 353 BPM downstrokes',
-          ' '.join(f'{t:.3f}' for t in crosses),'and two-foot landing')
+    if running:
+        # Forward held on both sides of the landing, including the
+        # transition from a tucked leg to the normal running gait.
+        steps=[f for f in leap if 1.17<=f.age<=1.59]
+        travel=[math.dist(a.points[0],b.points[0]) for a,b in zip(steps,steps[1:])]
+        assert len(steps)>=24 and min(travel)>5.5 and max(travel)<7.5,travel
+        for j in (12,16):
+            boot=[f.points[j][1] for f in steps if f.age>1.23]
+            assert max(boot)-min(boot)>26,boot
+        print(f'PASS moving landing, minimum {min(travel):.2f} cm per frame')
+    else:
+        assert all(f.points[1][2]<68 and max(f.points[j][2] for j in (13,17))<8 for f in land)
+        print('PASS two-foot landing')
+    print(f'PASS reversed B-twist {rotation:.2f} turns, three beats at 187.5 BPM, passes at',
+          ' '.join(f'{t:.3f}' for t in crosses))
 
 
 if __name__=='__main__':
@@ -535,8 +565,8 @@ if __name__=='__main__':
         if any(f'-SwordStudy={shot} ' in text for shot in (17,18)):
             check_phrase(rows)
             check_stride(rows)
-        elif any(f.action==8 for f in rows) and any(f.action==4 for f in rows):
+        elif any(f'-SwordStudy={shot} ' in text for shot in (1,2)):
             check_phrase(rows)
             check_finish(text,rows,soles)
-        if any(f.action==8 for f in rows):
-            check_leap(rows)
+        for start in sorted({f.start for f in rows if f.action==8}):
+            check_leap([f for f in rows if f.start==start],running='-SwordStudy=18 ' in text)

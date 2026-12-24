@@ -16,7 +16,7 @@ def check():
                                                      pattern=0, regrow_seconds=175.)
     g.save.write_text(json.dumps(world))
     try:
-        g.start()
+        g.start(['-BladeFlow'])
         g.agree(2, True)
         g.consensus(0,0,0)
         act = lambda cmd, action: g.blade(2,lambda s:s.action==action,seconds=4,op=cmd)
@@ -49,6 +49,25 @@ def check():
         assert all(e['actor']=='local-2' for e in attacks)
         assert not g.actors('sword_hit') and not g.actors('foe_attack')
         print('PASS running tap and hold selected dash cut and spinning leap',flush=True)
+        # Let a guest queue during the descent into an empty clearing.
+        # Every observer must see the next cut on the shorter miss link.
+        act('press',6)
+        g.do(2,'release')
+        time.sleep(.60)
+        act('tap',1)
+        g.blade(2,lambda s:s.action==0 and s.stamina==100)
+        assert not g.actors('sword_hit')
+        assert [e['details']['action'] for e in g.actors('sword_attack')[len(attacks):]]==['heavy','light_1']
+        for seat,(_,log) in g.children.items():
+            observed={}
+            for line in log.read_bytes().splitlines():
+                if b'BLADE_OBSERVE ' in line:
+                    who,actor,move,start,_=map(float,line.split(b'BLADE_OBSERVE ')[1].split())
+                    assert who==seat
+                    if actor==2 and move in (6,1):
+                        observed[move]=start
+            assert abs(observed[1]-observed[6]-.86)<.055,(seat,observed)
+        print('PASS missed heavy into a buffered cut in 0.86 s on all four peers',flush=True)
         g.do(2,'look -9 0')
         for i in range(5):
             action=act('roll',12)

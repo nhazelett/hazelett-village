@@ -128,7 +128,7 @@ In the Development package, run `python -B Tools/test_thorns.py 4` for blocking,
 
 ### Sword timing and review
 
-Tap to start a cut. The first contact comes 66 ms after the tap commits. Queue the next tap to keep the four hits at 146 BPM. Pause after two and use the gold thrust cue for the longer reach. Hold in place for Skybreak or hold while running for Ember Rush. Its three descending cuts land at 353 BPM. Tap again from a low Skybreak finish to cut upward.
+Tap to start a cut. The first contact comes 66 ms after the tap commits. Queue the next tap to keep the four hits at 146 BPM. Pause after two and use the gold thrust cue for the longer reach. Hold in place for Skybreak or hold while running for Ember Rush. Ember Rush climbs 4.14 m through three descending cuts at 187.5 BPM. Sword 5 and 15 each add a turn between hits. Skybreak climbs 3.54 m and lands at 720 ms. A hit holds the attacker and target for up to 440 ms, with the camera and sparks still moving. Tap during the descent to rise into a cut after 860 ms on a miss or 1.30 s on a hit. Guard and roll open at 787 ms.
 
 A held block absorbs a gold lunge. A timed parry sweeps the Thornling aside. Click to answer with the shield and then the point. An immediate reply catches the Thornling in the air. A delayed reply dips toward the ground. F7 switches your own view between impact and steady. Each seat remembers its choice on this computer under `Saved/Preferences`. Both modes keep weapon effects, the normal view of jumps and the brief pause on contact.
 
@@ -144,7 +144,7 @@ For a separate check at another simulated rate run `python -B Tools/review_sword
 
 Run `python -B Tools/test_blade_posture.py --seats 4` and repeat with 8. The host and a guest each render the other campers. The guest raises the shield, rolls and recovers, then saves while blocking and rejoins. The village campers should remain unarmed. Use the private Development build with both character rigs, the sword and the round shield.
 
-Shots 17 and 18 hold forward through the four cuts, then press sprint and attack together for the spinning leap. They check capsule travel and the motion of both feet throughout the cuts. Use `--hud` to see the normal chase camera.
+Shots 17 and 18 hold forward through the four cuts, then press sprint and attack together for the spinning leap. They check capsule travel and the motion of both feet throughout the cuts. Shot 17 releases forward in the air. Shot 18 holds it through the landing. Use `--hud` to see the normal chase camera. On a cleared trail, try `--sword 1`, `--sword 5` and `--sword 15` to check the added turns. Shots 19 and 20 take `--hud --stump <test number>` and play a fresh copy of the isolated Day 8 forest test before the Old Stump wakes. Shot 19 requests a skip and 20 watches the whole entrance.
 
 Shots 13 and 14 show a held block. Shots 15 and 16 show the same lunge followed by a parry and delayed reply. Add `--steady` to press F7 during the lead-in. On shots 1 and 2 try `--detail grip` and `--detail boots` to inspect the swing and the supporting foot.
 
@@ -152,7 +152,7 @@ Run `python -B Tools/test_blade_impact.py --seats 4 --attacker 2` and repeat wit
 
 ### First contact audio
 
-The forest view primes the 14 short combat sounds on entry, including a direct rejoin. It releases its references on exit. Run the two-view trail test with the full private combat pack. For an audible timing check capture shots 3 and 5 in fresh processes at 60 Hz. Run `python -B Tools/check_sword_sounds.py <sword WAV directory> <shot 3 Swordplay.wav> <shot 5 Swordplay.wav>` with NumPy. This compares the actual mixer output against the original sounds at their playback pitches. It checks for a late first hit even if a repeated hit plays on time.
+The forest view primes the 14 short combat sounds on entry, including a direct rejoin. It releases its references on exit. Run the two-view trail test with the full private combat pack. For an audible timing check capture shots 3 and 5 in fresh processes at 60 Hz. Run `python -B Tools/check_sword_sounds.py <sword WAV directory> <shot 3 Swordplay.wav> <shot 5 Swordplay.wav>` with NumPy. Add `--air <shot 7 Swordplay.wav>` for the upward draw, three turns, landing and next slam. This compares the actual mixer output against the original sounds at their playback pitches. It checks for a late first hit even if a repeated hit plays on time.
 
 ## Standalone Windows build
 
