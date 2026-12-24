@@ -154,6 +154,8 @@ Shots 21 and 22 join the moving chain to the twisting leap, rolling plunge and a
 
 Use the same Day 8 test options for shots 33 and 34. Hold the shield against the gold club, parry the next blow, roll under the red root and launch from the return cut. Shot 33 dives into a plunge. Shot 34 raises the shield in the air and tests a late parry after the third cut. The rendered runs compare the moving weapon with the host decision within one frame and check the crown, shoulders, face, base and both roots against the edges of the picture. Repeat with `--steady` for the quieter camera.
 
+On a fresh Day 8 test the trunk sheds a plate at three quarters, half and one quarter health. A late joiner sees the missing bark without a replay of the impacts. The collapse follows the final hit pause. The film checks compare every visible plate count to the corresponding health sample, verify a single burst on collapse and report game thread time for the roots during the fight. The view checks sample the final camera after collision, including a pine near the first warning. The cut from the skippable entrance is excluded.
+
 Shots 3 and 4 let the fourth cut settle before holding for Skybreak. Shot 32 starts the same hold sixteen frames earlier, while the sword is still sweeping. The player finishes the second Thornling with a spinning leap.
 
 Shots 28 and 29 roll through the same incoming attack at different times. Run `python -B Tools/check_sword_light.py <sword.log>` on each recording to verify only the closer escape earns the strokes. Shots 30 and 31 sidestep in opposite directions behind a shield, cut back across the clearing and retreat while attacking.

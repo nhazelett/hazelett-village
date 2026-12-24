@@ -8,95 +8,14 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
+#include "StumpFall.h"
 
 namespace
 {
 using StumpMotion::Ease;
+using namespace OldStump;
 
 const FVector Up=FVector::UpVector;
-
-// Reuse two small meshes for all the roots. The opaque one catches
-// the same light as the tree. Only sap and the moving edge add light.
-struct FRootSurface
-{
-    TWeakObjectPtr<UProceduralMeshComponent> Mesh;
-    TArray<FVector> Vertices,Normals;
-    TArray<FColor> Colors;
-    TArray<FVector2D> UV;
-    TArray<int32> Indices;
-    FVector Center=FVector::ZeroVector;
-    int At=0;
-    bool Ready=false,Checked=false;
-
-    bool Begin(AActor& Owner,FVector Base,UMaterialInterface* Bark=nullptr)
-    {
-        if (!Checked)
-        {
-            Checked=true;
-            auto* Material=Bark?Bark:CampScenery::Shader(TEXT("M_SwordWake"));
-            if (!Material) return false;
-            auto* Part=NewObject<UProceduralMeshComponent>(&Owner);
-            Part->SetCanEverAffectNavigation(false);
-            Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Part->SetGenerateOverlapEvents(false);
-            Part->SetCastShadow(Bark!=nullptr);
-            Part->SetTranslucentSortPriority(2);
-            Part->SetMaterial(0,Material);
-            Center=Base;
-            Part->SetWorldLocation(Center);
-            Part->RegisterComponent();
-            Mesh=Part;
-        }
-        if (Mesh.IsValid() && Bark && Mesh->GetMaterial(0)!=Bark) Mesh->SetMaterial(0,Bark);
-        At=0;
-        return Mesh.IsValid();
-    }
-
-    void Put(FVector Position,FVector Normal,FLinearColor Tint,double Alpha=1.)
-    {
-        Tint.A=float(FMath::Clamp(Alpha,0.,1.));
-        if (!Ready)
-        {
-            Vertices.AddUninitialized();
-            Normals.AddUninitialized();
-            Colors.AddUninitialized();
-        }
-        Vertices[At]=Position-Center;
-        Normals[At]=Normal;
-        Colors[At++]=Tint.ToFColor(false);
-    }
-
-    void Wood(FVector Position,FVector Normal,double U,double V)
-    {
-        if (!Ready) UV.AddUninitialized();
-        UV[At]={U,V};
-        Put(Position,Normal,FLinearColor::White);
-    }
-
-    void Quad(int A,int B,int C,int D)
-    {
-        if (!Ready) Indices.Append({A,B,C,A,C,D});
-    }
-
-    void End()
-    {
-        check(At==Vertices.Num());
-        if (Ready) Mesh->UpdateMeshSection(0,Vertices,Normals,UV,Colors,{});
-        else
-        {
-            Mesh->CreateMeshSection(0,Vertices,Indices,Normals,UV,Colors,{},false);
-            Ready=true;
-            Indices.Empty();
-        }
-        if (!Mesh->IsVisible()) Mesh->SetVisibility(true);
-    }
-
-    void Hide()
-    {
-        if (Mesh.IsValid() && Mesh->IsVisible()) Mesh->SetVisibility(false);
-    }
-};
 
 struct FRootArm
 {
@@ -144,18 +63,19 @@ FRootPose Pose(const FThorn& T,const OldStump::Frame& F,const StumpMotion::Strok
     const double Sweep=T.Spin?A.Pass:0.;
     const double Brace=T.Spin?.29*A.Pull:A.Pull;
     const double Smash=T.Spin?.26*A.Drop:A.Drop;
-    const double Size=1.-Ease(.08,1.,F.Finish);
+    const double Sink=StumpMotion::Collapse(F.Finish),Bloom=StumpMotion::Bloom(F.Finish);
+    const double Size=1.-Ease(.408,.752,F.Finish);
     // Non-uniform growth keeps the face well behind the melee line.
     const double Scale=.61+.39*F.Rise;
     const double Breath=T.Buried()?0.:1.4*Sway;
-    const double Nod=Breath-8.*Bridge-11.*Brace+10.*Smash+6.*A.Land-12.*Parry-
+    const double Nod=Breath-15.*Bloom+38.*Sink-8.*Bridge-11.*Brace+10.*Smash+6.*A.Land-12.*Parry-
         5.2*Wound-5.*Kick-7.*F.Roar+4.5*F.Strain*FMath::Sin(5.*Age);
     const FRotator R(4.*Step-5.*Parry-7.*A.Pull+5.*A.Drop-6.*Sweep,
-        F.Yaw-90.+30.*Sweep+8.*Brace-5.*Smash+4.*Step,Nod);
+        F.Yaw-90.-24.*Sink+30.*Sweep+8.*Brace-5.*Smash+4.*Step,Nod);
     const FVector Shift(3.8*F.Strain*FMath::Sin(43.*Now),3.8*F.Strain*FMath::Sin(37.*Now+1.),
-        -7.+178.*Bridge-119.*(1.-F.Rise)+7.*FMath::Abs(Step)+F.Roar*13.-6.*A.Land);
-    const FVector Base=F.Base-D*(26.+27.*Bridge+19.*Brace+(F.Blow==BladeRules::Heavy?18.:10.)*Kick+10.*Parry)+Shift;
-    const FVector Stretch(2.96,2.77,4.36+.075*Breath-.23*Brace-.4*A.Land+.21*F.Roar);
+        -7.+28.*Bloom-177.*Sink+166.*Bridge-119.*(1.-F.Rise)+7.*FMath::Abs(Step)+F.Roar*13.-6.*A.Land);
+    const FVector Base=F.Base-D*(76.+12.*Bridge+19.*Brace+(F.Blow==BladeRules::Heavy?18.:10.)*Kick+10.*Parry)+Shift;
+    const FVector Stretch(3.47,3.26,5.67+.075*Breath-.23*Brace-.4*A.Land+.21*F.Roar);
     FRootPose P;
     P.Trunk=FTransform(R,Base,Stretch*(Scale*Size));
     P.Spread=Size*Ease(.06,.77,F.Rise);
@@ -171,11 +91,11 @@ FRootPose Pose(const FThorn& T,const OldStump::Frame& F,const StumpMotion::Strok
         // The two roots drag on opposite strides, lifting one at a time.
         const double Lift=FMath::Max(0.,Step*Sign);
         const double Lag=F.Speed*FMath::Cos(.33*F.Stride)*Sign;
-        const double Uncurl=F.Roar*54.+F.Strain*20.;
+        const double Uncurl=F.Roar*54.+F.Strain*20.+142.*Bloom;
         Arm.Shoulder=P.Trunk.TransformPosition({-17.*Sign,3.,36.});
-        Arm.Elbow=At(-31.+17.*Lag,177.,168.+Sway*8.+Uncurl);
-        Arm.Wrist=At((I?24.:83.)+Lag*31.,183.+Sway*6.,52.+Lift*49.+Uncurl);
-        Arm.Tip=At((I?65.:128.)+Lag*37.,142.+Sign*12.,9.+Lift*55.+F.Roar*117.);
+        Arm.Elbow=At(-39.+17.*Lag,216.,215.+Sway*8.+Uncurl);
+        Arm.Wrist=At((I?24.:83.)+Lag*31.,201.+Sway*6.,52.+Lift*49.+Uncurl);
+        Arm.Tip=At((I?65.:128.)+Lag*37.,172.+Sign*12.,9.+Lift*55.+F.Roar*117.+198.*Bloom);
 
         if (!I && T.Spin)
         {
@@ -188,11 +108,11 @@ FRootPose Pose(const FThorn& T,const OldStump::Frame& F,const StumpMotion::Strok
         {
             // A knotted fist hangs over one shoulder, then falls
             // toward the shield. A parry throws it out to the side.
-            FRootArm Club{Arm.Shoulder,At(-63.,184.,265.),At(-4.,233.,378.),At(76.,155.,388.)};
+            FRootArm Club{Arm.Shoulder,At(-70.,200.,332.),At(-17.,238.,425.),At(78.,158.,438.)};
             const double U=FMath::Clamp(A.Drop/FMath::Max(.001,A.Reach),0.,1.);
             const FVector End=F.Base+(Reach+Up*(4.-20.*A.Land))*Size;
             const FVector Bow=Up*(88.*U*(1.-U));
-            Club.Elbow=FMath::Lerp(Club.Elbow,At(70.,184.,185.+.24*Reach.Z),U);
+            Club.Elbow=FMath::Lerp(Club.Elbow,At(70.,210.,195.+.24*Reach.Z),U);
             Club.Wrist=FMath::Lerp(Club.Wrist,End+(Across*45.+Up*82.)*Size,U)+Bow;
             Club.Tip=FMath::Lerp(Club.Tip,End,U)+Bow;
             Club.Tip+=(Across*211.+Up*164.-D*82.)*(Parry*Size);
@@ -272,22 +192,9 @@ void Root(FRootSurface& Bark,FRootSurface& Sap,const FRootArm& Arm,
     }
 }
 
-void Leaf(FRootSurface& Bark,FVector P,FVector D,FVector Across,double Length)
-{
-    const FVector Normal=D.Cross(Across).GetSafeNormal(1.e-6,Up);
-    const int K=Bark.At;
-    const FVector Mid=P+D*(.47*Length),Edge=Across*(.23*Length);
-    Bark.Wood(P,Normal,.232,.448);
-    Bark.Wood(Mid-Edge,Normal,.223,.461);
-    Bark.Wood(P+D*Length,Normal,.241,.484);
-    Bark.Wood(Mid+Edge,Normal,.245,.463);
-    Bark.Wood(Mid+Normal*(.091*Length),Normal,.232,.464);
-    if (!Bark.Ready)
-        for (int I=0;I<4;++I) Bark.Indices.Append({K+4,K+I,K+(I+1)%4});
-}
-
 void Bough(FRootSurface& Bark,FRootSurface& Sap,const FRootArm& Arm,int I,
-    double Scale,double Time,FLinearColor Tint,double Hot)
+    double Scale,double Time,FLinearColor Tint,double Hot,FVector Base,const FStumpFall& Fall,
+    FRootArm* Snapped)
 {
     Root(Bark,Sap,Arm,(I?29.:36.)*Scale,I?.03:.56,I*7+1,Tint,Hot,true);
     const FVector Finger=(Arm.Tip-Arm.Wrist).GetSafeNormal(1.e-5,Up);
@@ -301,9 +208,35 @@ void Bough(FRootSurface& Bark,FRootSurface& Sap,const FRootArm& Arm,int I,
         const double Width=I?29.:42.;
         const FVector Off=(Side*(J*Width)+Back*(J?-8.:30.))*Scale;
         const FVector End=Arm.Tip+Off*.63+Finger*(Scale*(J?Length:Length*.78));
-        const FRootArm Twig{Arm.Along(.52),Arm.Along(.7)+Off,
+        FRootArm Twig{Arm.Along(.52),Arm.Along(.7)+Off,
             Arm.Tip+Off+Finger*(Length*.41*Scale)+Back*(17.*Scale),End};
-        Root(Bark,Sap,Twig,Scale*(I?10.:15.),.14,J+5,Tint,Hot*.67);
+        // The middle knot stays on the attacking hand. Its three
+        // outer tines can split off, each with its own spin and bounce.
+        const int Index=J<0?I:!I && J>0?2:3;
+        double Strength=Scale;
+        if (Index<Fall.Skin.Lost)
+        {
+            const auto& Split=Fall.Chip[Index];
+            const double Age=FMath::Clamp(Time-Split.At,0.,1.32);
+            Strength=1.-Ease(.58,1.32,Age);
+            if (Strength>0.)
+            {
+                if (Time==Split.At) Snapped[Index]=Twig;
+                Twig=Snapped[Index];
+                const FVector Mid=Twig.Along(.54);
+                const FVector Axis=(Mid-Base).GetSafeNormal2D(1.e-5,FVector::ForwardVector);
+                const FVector Out=Axis.RotateAngleAxis(J*37.,Up);
+                const FVector From=OnFloor(Mid,Out*226.+Up*(191.+Index*54.),Base.Z+9.,Age);
+                const FQuat Spin=FQuat(Up,Age*6.9)*FQuat(Out,Age*J*5.85);
+                for (auto* Point:{&Twig.Shoulder,&Twig.Elbow,&Twig.Wrist,&Twig.Tip})
+                {
+                    *Point=From+Spin.RotateVector(*Point-Mid)*Strength;
+                    Point->Z=FMath::Max(Base.Z-2.,Point->Z);
+                }
+            }
+            else Twig={Arm.Shoulder,Arm.Shoulder,Arm.Shoulder,Arm.Shoulder};
+        }
+        Root(Bark,Sap,Twig,Strength*(I?10.:15.),.14,J+5,Tint,Index<Fall.Skin.Lost?0.:Hot*.67);
     }
 
     // Clusters grow on the outside of the elbow. Flex the tips in
@@ -325,18 +258,6 @@ void Bough(FRootSurface& Bark,FRootSurface& Sap,const FRootArm& Arm,int I,
             const FVector LeafDir=(Fan+Up*(.84-.27*K+Bend)+Dir*.27).GetSafeNormal();
             Leaf(Bark,Twig.Along(.66+K*.052),LeafDir,Up.Cross(Fan),(28.+K*1.3)*Scale);
         }
-    }
-}
-
-void Spark(FRootSurface& Sap,FVector Center,FVector X,FVector Z,FLinearColor Color,double Opacity)
-{
-    const int K=Sap.At;
-    Sap.Put(Center,Up,Color,Opacity);
-    for (int J=0;J<10;++J)
-    {
-        const double A=J*(UE_DOUBLE_PI/5.);
-        Sap.Put(Center+X*FMath::Cos(A)+Z*FMath::Sin(A),Up,Color,0.);
-        if (!Sap.Ready) Sap.Indices.Append({K,K+1+J,K+1+(J+1)%10});
     }
 }
 
@@ -419,11 +340,13 @@ struct FBranchPath
 
 struct FStumpRoots
 {
-    FRootSurface Bark,Sap;
+    OldStump::FRootSurface Bark,Sap;
+    OldStump::FStumpFall Fall;
+    FRootArm Snapped[3]{};
     FRootPose Previous,Caught;
     FBranchPath Path;
     FVector Reach=FVector::ZeroVector;
-    double Struck=-10.,SwingAt=-10.,DuckAt=-10.,RunYaw=0.;
+    double Struck=-10.,SwingAt=-10.,DuckAt=-10.,AlignAt=-10.,RunYaw=0.;
     bool Seen=false,Swung=false,Landed=false;
 };
 
@@ -433,6 +356,7 @@ void OldStump::Hide(TSharedPtr<FStumpRoots>& Rig)
     Rig->Bark.Hide();
     Rig->Sap.Hide();
     Rig->Path.Clear();
+    Rig->Fall.Hide();
     Rig->Seen=false;
     Rig->DuckAt=-10.;
     Rig->Swung=Rig->Landed=true;
@@ -442,6 +366,9 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
     UStaticMeshComponent& Model,UPointLightComponent& Lamp,const Frame& F)
 {
     using namespace BladeRules;
+#if !UE_BUILD_SHIPPING
+    const double DrawStart=FPlatformTime::Seconds();
+#endif
     if (!Rig) Rig=MakeShared<FStumpRoots>();
     auto& Tree=*Rig;
     const double Now=F.Now,Time=FMath::Max(0.,Now-T.At);
@@ -482,6 +409,9 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
                 if (Ahead>10. && Ahead<300. && FMath::Abs(To.Dot(Up.Cross(Run)))<105.)
                 {
                     Tree.DuckAt=It->Blade.Start;
+                // The host holds the old bearing through recovery.
+                // Hand the gaze back once it has picked a new one.
+                Tree.AlignAt=FMath::Max(Now+.65,T.At+Move.Length()+.058);
                     Tree.RunYaw=Run.Rotation().Yaw;
                 }
             }
@@ -511,10 +441,10 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
     auto Turning=F;
     // Carry the sweep right around on the planted root. By the time
     // the camper comes out the other side, the face is there to meet it.
-    if (T.Life && Under>=0. && Under<1.4)
+    if (T.Life && Under>=0. && Now<Tree.AlignAt+.24)
     {
-        const double Follow=Tree.RunYaw-180.*(1.-Ease(.166,.544,Under));
-        const double Blend=Ease(.04,.182,Under)*(1.-Ease(1.07,1.4,Under));
+        const double Follow=Tree.RunYaw+180.*(1.-Ease(.128,.57,Under));
+        const double Blend=Ease(.04,.182,Under)*(1.-Ease(Tree.AlignAt,Tree.AlignAt+.24,Now));
         Turning.Yaw+=FMath::UnwindDegrees(Follow-F.Yaw)*Blend;
     }
     // Finish high over the far shoulder. Leave the camper a clean
@@ -532,6 +462,9 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
     Tree.Seen=true;
     const auto& Body=P.Trunk;
     Model.SetWorldTransform(Body);
+    Tree.Fall.Observe(State,T,Body,Now,F.Finish);
+    Tree.Fall.Shower(State,F.Base-Way*72.,Model.GetMaterial(0),F.Finish);
+    const double Bloom=StumpMotion::Bloom(F.Finish);
     const FVector Face=Body.TransformPosition({0.,32.,39.});
     const FLinearColor Gold(1,.43f,.024f),Red(1,.026f,.007f);
     const auto Tint=Main?Red:Gold;
@@ -540,11 +473,11 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
     const FLinearColor Sunlight(1.,.72f,.41f);
     Lamp.SetWorldLocation(Face+Way*125.+Up*35.-Side*38.);
     if (Lamp.AttenuationRadius!=431.f) Lamp.SetAttenuationRadius(431.f);
-    Lamp.SetLightColor(FMath::Lerp(Sunlight,Tint,float(.72*Hot)));
-    Lamp.SetIntensity(float(Wake*(2880.+F.Roar*2500.+Hot*3820.+Hurt*1150.)));
+    Lamp.SetLightColor(FMath::Lerp(FMath::Lerp(Sunlight,Tint,float(.72*Hot)),Gold,float(Bloom)));
+    Lamp.SetIntensity(float(Wake*(2880.+F.Roar*2500.+Hot*3820.+Hurt*1150.+Bloom*6320.)));
     if (auto* Mat=Cast<UMaterialInstanceDynamic>(Model.GetMaterial(0)))
     {
-        const auto Rim=Tint*float(Hot*.39)+FLinearColor(.74f,1.f,1.5f)*float(.45*Hurt+.19*Parried)+
+        const auto Rim=Gold*float(.57*Bloom)+Tint*float(Hot*.39)+FLinearColor(.74f,1.f,1.5f)*float(.45*Hurt+.19*Parried)+
             FLinearColor(.55f,.81f,.24f)*float(.052*Wake+.15*F.Roar);
         Mat->SetVectorParameterValue(TEXT("Edge"),Rim);
     }
@@ -554,7 +487,8 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
     {
         for (int I=0;I<2;++I)
         {
-            Bough(Bark,Sap,P.Arms[I],I,P.Spread,Now,Tint,Hot*(I==Main?.68:.06));
+            Bough(Bark,Sap,P.Arms[I],I,1.16*P.Spread,Now,Tint,Hot*(I==Main?.68:.06),
+                F.Base,Tree.Fall,Tree.Snapped);
             const double Sign=I?1.:-1.;
             const FVector Hip=Body.TransformPosition({-14.*Sign,-16.,34.});
             auto Brace=[&](double Back,double Wide,double High)
@@ -565,8 +499,9 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
             };
             const FRootArm Leg{Hip,Brace(146.,108.,155.+Bridge*137.),
                 Brace(96.,113.,12.),Brace(167.,123.,-4.)};
-            Root(Bark,Sap,Leg,33.*P.Spread,.21,17+I,Tint,.09*Hot);
+            Root(Bark,Sap,Leg,42.*P.Spread,.21,17+I,Tint,.09*Hot);
         }
+        Tree.Fall.Draw(Bark,Sap,Body,F.Base,P.Spread,Now);
         Eyes(Sap,Body,Wake,Hot,T.Spin);
         Tree.Path.Draw(Sap,P.Arms[Main],Main,Side,Now,Beat,Tint,Active && !Answer?1.:0.);
         Bark.End();
@@ -579,10 +514,13 @@ FVector OldStump::Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FTho
         Tree.Path.Clear();
     }
     const FVector Top=Body.TransformPosition({0.,0.,80.});
-    const FVector Crown=Top+Up*43.;
+    const FVector Crown=Top+Up*35.;
 #if !UE_BUILD_SHIPPING
     if (FParse::Param(FCommandLine::Get(),TEXT("SwordTrace")))
     {
+        UE_LOG(LogTemp,Display,TEXT("STUMP_COST %.4f %d %d %.4f %.4f"),
+            (FPlatformTime::Seconds()-DrawStart)*1000.,Tree.Fall.Skin.Lost,
+            F.Finish>0.?Tree.Fall.Dust.At+Tree.Fall.Sun.At:0,F.Finish,Body.GetScale3D().Z);
         // Project the shoulder line, crown and feet independently.
         // A health label can stay on screen and still hide a clipped arm.
         auto* PC=State.GetWorld()->GetFirstPlayerController();

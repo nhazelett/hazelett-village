@@ -8,6 +8,21 @@
 
 using namespace BladeRules;
 
+constexpr bool Breaks()
+{
+    StumpMotion::Bark Fight,Rejoin;
+    if (Fight.Observe(200,200) || Fight.Observe(151,200)) return false;
+    if (Fight.Observe(150,200)!=1 || Fight.Observe(150,200) || Fight.Lost!=1) return false;
+    if (Rejoin.Observe(150,200) || Rejoin.Lost!=1) return false;
+    if (Rejoin.Observe(50,200)!=2 || Rejoin.Lost!=3 || Rejoin.Observe(0,200)) return false;
+    if (Fight.Observe(0,200)!=2 || Fight.Observe(0,200)) return false;
+    if (Fight.Observe(256,256) || Fight.Lost || Fight.Observe(128,256)!=2) return false;
+    if (StumpMotion::Bark{}.Observe(0,200)) return false;
+    return StumpMotion::Bloom(0.)==0. && StumpMotion::Bloom(StumpMotion::Splinter)==1. &&
+        StumpMotion::Collapse(0.)==0. && StumpMotion::Collapse(1.)==1. && StumpMotion::Bloom(1.)==0.;
+}
+static_assert(Breaks());
+
 constexpr bool ClearWarning()
 {
     for (bool Red:{false,true})

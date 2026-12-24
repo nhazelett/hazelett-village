@@ -68,11 +68,69 @@ def check_fall(text,samples):
     print(f'PASS downed at frame {count}, both weapons put away through end of take')
 
 
+def check_stump_damage(text):
+    # These takes begin with an undamaged tree. Compare the health
+    # actually shown with the pieces still attached on that exact tick.
+    def trace(name):
+        return [list(map(float,line.split())) for line in re.findall(name+r' ([^\r\n]+)',text)]
+
+    before=0
+    topology=set()
+    last=0.
+    expected=[]
+    times=[]
+    for pose,row in zip(trace('STUMP_POSE'),trace('STUMP_COST'),strict=True):
+        assert all(map(math.isfinite,row)),row
+        cost,count,vertices,t,size=row
+        assert cost>=0. and size>=0. and 0.<=last<=t<=1.,row
+        life=pose[2]
+        lost=sum(life<=limit for limit in (150,100,50))
+        assert count==lost and count>=before,(life,row)
+        if count!=before:
+            expected.append([life,before,count,pose[0]])
+        if t>0.:
+            assert life==0 and vertices>0.,row
+            topology.add(vertices)
+        else:
+            assert vertices==0.,row
+        if pose[1] in (1,2,3,4,5):
+            times.append(cost)
+        last,before=t,count
+    assert len(topology)<=1 and times,topology
+    assert trace('STUMP_SHED')==expected,expected
+    falls=trace('STUMP_FALL')
+    assert len(falls)==int(last>=.236) and all(.236<=t<=.245 for _,t in falls),falls
+    print(f'PASS {int(before)} plates off in {len(expected)} breaks, {len(falls)} bursts, '
+          f'active roots p95 {sorted(times)[int(.95*len(times))]:.3f} ms')
+
+
+def check_stump_camera(text,active):
+    # Include the actual spring-arm collision correction in the test.
+    # A smooth yaw can still hide a one-frame push through the branches.
+    def samples(label,width):
+        data=[list(map(float,line.split())) for line in re.findall(label+r' ([^\r\n]+)',text)]
+        assert all(len(r)==width and r[0]==k and all(map(math.isfinite,r)) for k,r in enumerate(data))
+        return data
+    eyes=samples('SWORD_EYE',8)
+    body=samples('SWORD_BOUNDS',11)
+    assert len(eyes)==len(body) and max(active)<len(eyes)
+    for k in active:
+        assert all(.01<x<.99 for x in body[k][1:]),(k,body[k])
+    # Allow the cut out of the skippable entrance. Check every
+    # consecutive pair in the fight, including the roll underneath.
+    pairs=[(eyes[a],eyes[b]) for a,b in zip(active[3:],active[4:]) if b==a+1]
+    worst=max((math.dist(a[1:4],b[1:4]),int(b[0])) for a,b in pairs)
+    turn=max(abs((b[4]-a[4]+180.)%360.-180.) for a,b in pairs)
+    assert worst[0]<90. and turn<3.,(worst,turn)
+    print(f'PASS player in frame, largest camera step {worst[0]:.1f} cm, yaw {turn:.2f} degrees')
+
+
 def check_stump(text,count):
     # Require actual screen positions. A health bar alone can stay in
     # frame while a roll sends a whole arm off the bottom of the screen.
     parts=('crown','face','base','club','lash','right shoulder','left shoulder')
     frame=shown=0
+    active=[]
     down=count
     decisions=[]
     strikes=[]
@@ -95,6 +153,7 @@ def check_stump(text,count):
             continue
         shown+=1
         topology.add(vertices)
+        active.append(frame)
         for name,x,y in zip(parts,bounds[::2],bounds[1::2]):
             assert .015<x<.985 and .015<y<.985,(frame,name,x,y)
         if phase==3 and abs(beat)<=.5/60:
@@ -105,6 +164,7 @@ def check_stump(text,count):
             strikes.append(frame)
     assert shown and len(topology)==1 and min(topology)>0, (shown,topology)
     assert decisions and all(any(abs(i-k)<=1 for k in strikes) for i in decisions),(strikes,decisions)
+    check_stump_camera(text,active)
     print(f'PASS seven Old Stump landmarks over {shown} frames and {len(decisions)} contacts')
 
 
@@ -289,6 +349,7 @@ def film(args):
         if args.render:
             check_score(text,first==0,args.forest_score_only)
             check_stump(text,count)
+            check_stump_damage(text)
         if args.shot in (33,34):
             replies=[e['details']['result'] for e in rows if e['verb']=='foe_attack']
             assert replies[:3]==['blocked','parried','dodged'],replies

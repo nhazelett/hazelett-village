@@ -132,10 +132,12 @@ void Pines(ACampState& State)
     const bool Show=Visible(State);
     FRandomStream R(712634);
     FBed* Trees[3]={};
+    bool Fades=false;
     FBed *Bluff=nullptr,*Rock=nullptr,*Shrub=nullptr;
     if (Show)
     {
         auto* Canopy=Shader(TEXT("M_TrailCanopy"));
+        Fades=Canopy!=nullptr;
         Trees[0]=Bed(State,TEXT("forest_spruce"),8300,true,Canopy);
         Trees[1]=Bed(State,TEXT("forest_fir"),7940,true,Canopy);
         Trees[2]=Bed(State,TEXT("forest_young_fir"),6450,true,Canopy);
@@ -166,6 +168,7 @@ void Pines(ACampState& State)
                 auto* Trunk=Block(State,FName(*FString::Printf(TEXT("OldGrove_%d"),++Number)),
                     TEXT("Cylinder"),P+FVector(0,0,Stone?64.:270.),{Width,Width,Stone?1.28:5.4});
                 Trunk->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+                if (Fades && !Stone && Trees[Kind]) Trunk->ComponentTags.Add(TEXT("FadingPine"));
             }
             if (!Show) continue;
             if (Stone || Rim) Put(Bluff,P-FVector(0,0,24),A,Rim?K*1.5:1.3);

@@ -12,6 +12,28 @@ namespace StumpMotion
         return U*U*(3.-2.*U);
     }
 
+    // The first sample may already be mid-fight. A returning
+    // camper sees the scars but never replays the blows that made them.
+    struct Bark
+    {
+        int Lost=-1;
+        constexpr int Observe(int Life,int Maximum)
+        {
+            const int Next=Life*4<=Maximum?3:Life*2<=Maximum?2:Life*4<=Maximum*3?1:0;
+            const int Before=Lost;
+            Lost=Next;
+            return Before<0?0:std::max(0,Next-Before);
+        }
+    };
+
+    constexpr double FallTime=2.36;
+    constexpr double Splinter=.236;
+    constexpr double Collapse(double Finish) { return Ease(.224,.684,Finish); }
+    constexpr double Bloom(double Finish)
+    {
+        return Ease(.029,Splinter,Finish)*(1.-Ease(Splinter,.552,Finish));
+    }
+
     struct Stroke
     {
         double Reach=0,Pull=0,Drop=0,Pass=0,Land=0,Glow=0;

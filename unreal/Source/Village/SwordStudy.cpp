@@ -614,6 +614,14 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         const auto* Arm=FindComponentByClass<USpringArmComponent>();
         const auto* Lens=FindComponentByClass<UCameraComponent>();
         const auto Rest=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame,StumpSide,StumpDuck);
+        if (Shot==19 || Shot==20 || Shot==23 || Shot==33 || Shot==34)
+        {
+            FVector Eye;
+            FRotator Aim;
+            PC.GetPlayerViewPoint(Eye,Aim);
+            UE_LOG(LogTemp,Display,TEXT("SWORD_EYE %d %.3f %.3f %.3f %.4f %.4f %.3f %.3f"),
+                K,Eye.X,Eye.Y,Eye.Z,Aim.Yaw,Aim.Pitch,StumpFrame,StumpSide);
+        }
         if (CatchKind==BladeRules::Skip && FMath::Abs(Now-CatchAt)<.00001)
             UE_LOG(LogTemp,Display,TEXT("SWORD_ROLL %d %d"),K,int(Blade.Response==BladeRules::ReturnCut));
         if (Arm && Lens)
