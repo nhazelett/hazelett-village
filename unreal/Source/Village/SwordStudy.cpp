@@ -35,6 +35,7 @@ struct FSwordStudy
     FDelegateHandle Capture,AfterActors;
     int32 Frame=-120,Finished=-1,Stop=733,Last=-1,Detail=0;
     int32 Answer=-1;
+    double Warned=-1.,Due=-1.;
     FVector Follow=FVector::ZeroVector;
     bool Trace=false,Steady=false;
 };
@@ -191,6 +192,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         case 20: S.Stop=1200; break;
         case 21: case 22: S.Stop=416; break;
         case 23: S.Stop=870; break;
+        case 33: case 34: S.Stop=823; break;
         case 24: case 25: S.Stop=376; break;
         case 26: case 27: S.Stop=408; break;
         case 28: case 29: S.Stop=165; break;
@@ -323,7 +325,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (K==110 || K==156) AttackPress();
         if (K==137 || K==182) AttackRelease();
     }
-    if (K>=0 && (Shot==19 || Shot==20 || Shot==23))
+    if (K>=0 && (Shot==19 || Shot==20 || Shot==23 || Shot==33 || Shot==34))
     {
         const auto& T=State.Pack[0];
         const FVector Target=T.Point-GetActorLocation();
@@ -333,7 +335,41 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         if (T.Phase==BladeRules::Rise && Shot!=20 && Now-T.At>.76) ServerRiseSkip();
         if (S.Last<0 && T.Met && T.Phase!=BladeRules::Rise && !Rising())
             S.Last=K;
-        if (Shot==23 && S.Last>=0)
+        if ((Shot==33 || Shot==34) && S.Last>=0)
+        {
+            // One shield held early, one just in time. Roll into
+            // the long red sweep, cut back and hold for the launch.
+            const int N=K-S.Last;
+            if (N==6) BladeInput(BladeRules::Focus);
+            if (N==13) EndRun();
+            if ((Shot==34 || S.Answer<0) && T.Target==Slot &&
+                (T.Phase==BladeRules::Tell || T.Phase==BladeRules::Attack))
+            {
+                const double Left=T.At+T.Strike().Contact()-Now;
+                if (Left>0. && Left<(T.Spin?.177:T.Pattern==1?.648:.115) && S.Warned!=T.At)
+                {
+                    if (T.Spin) { LowerShield(); BeginRun(); EndRun(); }
+                    else RaiseShield();
+                    S.Warned=T.At;
+                    S.Due=Now+Left;
+                }
+            }
+            if (S.Due>0. && (Blade.Response || Now>S.Due+.124))
+            {
+                LowerShield();
+                if (Blade.Response) Click();
+                S.Due=-1.;
+            }
+            if (S.Answer<0 && Blade.Action==BladeRules::ReturnCut) S.Answer=K;
+            if (S.Answer>=0)
+            {
+                const int M=K-S.Answer;
+                if (M==2 || M==38) AttackPress();
+                if (M==25 || M==64) AttackRelease();
+                if (M==134 || M==187 || M==211 || M==232) Click();
+            }
+        }
+        else if (Shot==23 && S.Last>=0)
         {
             const int N=K-S.Last;
             if (N==6) BladeInput(BladeRules::Focus);
@@ -577,7 +613,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
     {
         const auto* Arm=FindComponentByClass<USpringArmComponent>();
         const auto* Lens=FindComponentByClass<UCameraComponent>();
-        const auto Rest=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame);
+        const auto Rest=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame,StumpSide,StumpDuck);
         if (CatchKind==BladeRules::Skip && FMath::Abs(Now-CatchAt)<.00001)
             UE_LOG(LogTemp,Display,TEXT("SWORD_ROLL %d %d"),K,int(Blade.Response==BladeRules::ReturnCut));
         if (Arm && Lens)

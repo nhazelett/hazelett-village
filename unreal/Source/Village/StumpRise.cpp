@@ -103,17 +103,17 @@ bool ACamper::RiseCamera(const ACampState& State,FMinimalViewInfo& View)
     {
         // Down in the leaves while it comes up.
         const double U=FMath::SmoothStep(RiseUp,RiseStand,Age);
-        Eye=T->Point+Front*(430.-30.*U)+Side*170.+FVector(0,0,44);
-        Target=T->Point+FVector(0,0,FMath::Lerp(58.,150.,U));
+        Eye=T->Point+Front*(453.+327.*U)+Side*(187.-127.*U)+FVector(0,0,44.+43.*U);
+        Target=T->Point+FVector(0,0,FMath::Lerp(68.,181.,U));
         View.FOV=64;
     }
     else
     {
         const double U=FMath::SmoothStep(RiseStand,RiseTime,Age);
-        Eye=T->Point+Front*(560.-70.*U)-Side*120.+FVector(0,0,72);
+        Eye=T->Point+Front*(897.-79.*U)-Side*(116.+96.*U)+FVector(0,0,78.+16.*U);
         // Low enough to stand it above its own name.
-        Target=T->Point+FVector(0,0,112);
-        View.FOV=58;
+        Target=T->Point+FVector(0,0,179.+7.*U);
+        View.FOV=62;
     }
     if (Age>=RiseUp)
     {
@@ -125,7 +125,7 @@ bool ACamper::RiseCamera(const ACampState& State,FMinimalViewInfo& View)
         HideForShot();
     }
     // The ground moves under everyone, hardest as it breaks free.
-    const double Quake=5.2*FMath::SmoothStep(.35,RiseUp+.35,Age)*(1.-FMath::SmoothStep(RiseStand-.2,RiseStand+.75,Age));
+    const double Quake=bSteadyBlade?0.:4.3*FMath::SmoothStep(.35,RiseUp+.35,Age)*(1.-FMath::SmoothStep(RiseStand-.2,RiseStand+.75,Age));
     Eye+=FVector(FMath::Sin(Now*47.),FMath::Sin(Now*39.+1.),FMath::Sin(Now*53.+2.))*Quake;
     View.Location=Eye;
     View.Rotation=(Target-Eye).Rotation();

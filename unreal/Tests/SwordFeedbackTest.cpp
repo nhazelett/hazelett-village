@@ -1,4 +1,5 @@
 #include "../Source/Village/SwordFeedback.h"
+#include "../Source/Village/StumpMotion.h"
 #if defined(NDEBUG)
 #error Enable assertions for the sword feedback tests.
 #endif
@@ -6,6 +7,29 @@
 #include <cstdio>
 
 using namespace BladeRules;
+
+constexpr bool ClearWarning()
+{
+    for (bool Red:{false,true})
+    {
+        const auto Move=Red?StumpSweep:StumpStomp;
+        const auto Early=StumpMotion::Swing(Red,Move.Warning-.2);
+        const auto Contact=StumpMotion::Swing(Red,Move.Contact());
+        const auto Rest=StumpMotion::Swing(Red,Move.Length());
+        if (Early.Pull<.9 || Early.Glow<.7 || Early.Drop!=0. || Early.Pass>-.91) return false;
+        if (Contact.Drop!=1. || Contact.Pull!=0. || Contact.Land<.75 || Contact.Pass!=0.) return false;
+        if (Rest.Reach+Rest.Glow+Rest.Drop!=0. || Rest.Pass!=0.) return false;
+        for (int Hz:{24,30,40,50,60,75,90,120,144})
+        {
+            const double Dt=1./Hz;
+            const auto Lead=StumpMotion::Swing(Red,Move.Contact()-Dt);
+            const auto Past=StumpMotion::Swing(Red,Move.Contact()+Dt);
+            if (Lead.Pass>=0. || Past.Pass<=0. || Lead.Drop>=Contact.Drop || Past.Land<.9) return false;
+        }
+    }
+    return true;
+}
+static_assert(ClearWarning());
 
 constexpr bool ConfirmedWave()
 {

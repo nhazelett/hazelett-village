@@ -170,7 +170,14 @@ void Pines(ACampState& State)
             if (!Show) continue;
             if (Stone || Rim) Put(Bluff,P-FVector(0,0,24),A,Rim?K*1.5:1.3);
             if (Stone && !Rim) continue;
-            if (Trees[Kind]) Put(Trees[Kind],P-FVector(0,0,13),A,K,1.22);
+            if (Trees[Kind])
+            {
+                // Lift the skirts of the pines beside the second clearing.
+                // Keep the trunk, collision and every other tree in place.
+                const double Radius=FVector2D(X-370.,Y-960.).Size();
+                const double Spread=FMath::Lerp(.48,1.,FMath::SmoothStep(1120.,1810.,Radius));
+                Put(Trees[Kind],P-FVector(0,0,13),A,K*Spread,1.22/Spread);
+            }
             else
             {
                 Shape(State,TEXT("Cylinder"),P+FVector(0,0,226),{K*.48,K*.48,4.6},TEXT("574436"));

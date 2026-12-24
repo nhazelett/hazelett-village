@@ -68,6 +68,46 @@ def check_fall(text,samples):
     print(f'PASS downed at frame {count}, both weapons put away through end of take')
 
 
+def check_stump(text,count):
+    # Require actual screen positions. A health bar alone can stay in
+    # frame while a roll sends a whole arm off the bottom of the screen.
+    parts=('crown','face','base','club','lash','right shoulder','left shoulder')
+    frame=shown=0
+    down=count
+    decisions=[]
+    strikes=[]
+    topology=set()
+    for line in text.splitlines():
+        if 'SWORD_FRAME ' in line:
+            frame+=1
+            if frame==count:
+                break
+        if 'Camp player_downed slot=1 ' in line:
+            down=frame
+        if 'Camp foe_attack slot=1' in line:
+            decisions.append(frame)
+        if 'STUMP_POSE ' not in line:
+            continue
+        row=list(map(float,line.partition('STUMP_POSE ')[2].split()))
+        assert len(row)==11+2*len(parts) and all(map(math.isfinite,row)),(frame,row)
+        _,phase,life,red,beat,reach,side,z,goal,height,vertices,*bounds=row
+        if phase not in (1,2,3,4,5) or life<=0 or frame>down:
+            continue
+        shown+=1
+        topology.add(vertices)
+        for name,x,y in zip(parts,bounds[::2],bounds[1::2]):
+            assert .015<x<.985 and .015<y<.985,(frame,name,x,y)
+        if phase==3 and abs(beat)<=.5/60:
+            # A club drops a palm past the blocking line. The end
+            # of the red root passes across the lane at full reach.
+            assert abs(reach-(247 if red else goal))<3 and abs(side)<33,(frame,row[:10])
+            assert abs(z-height)<14,(frame,row[:10])
+            strikes.append(frame)
+    assert shown and len(topology)==1 and min(topology)>0, (shown,topology)
+    assert decisions and all(any(abs(i-k)<=1 for k in strikes) for i in decisions),(strikes,decisions)
+    print(f'PASS seven Old Stump landmarks over {shown} frames and {len(decisions)} contacts')
+
+
 def check_score(text,won,forest_only):
     # Count rendered frames between the host's events and the listener.
     # The component can tick before or after the enemy this frame.
@@ -124,7 +164,7 @@ def film(args):
                 outfit='homespun_04' if args.overalls else 'homespun_01', handkerchief=args.overalls)
     world['players']['local-1'].update(area='whisperwood', look=look)
     # The empty glade uses the same save as a party returning after the fight.
-    if args.shot in (19,20,23):
+    if args.shot in (19,20,23,33,34):
         if not args.stump or not args.hud:
             raise ValueError('Use --hud and --stump with a Day 8 test world')
         # Read only an isolated rehearsal checkpoint. Always play a new copy.
@@ -153,7 +193,7 @@ def film(args):
             thornling_01=dict(x_cm=-3175, y_cm=-312, health=35, pattern=0, regrow_seconds=0.),
             thornling_02=dict(x_cm=-2820, y_cm=-78, health=35, pattern=2, regrow_seconds=0.))
     if args.sword is not None:
-        if args.shot not in (1,2,17,18,19,20,21,22,23):
+        if args.shot not in (1,2,17,18,19,20,21,22,23,33,34):
             raise ValueError('Use the empty trail or stump for a rank comparison')
         from test_skills import BASE
         world['players']['local-1']['skills']=dict(world['players']['local-1'].get('skills',BASE),
@@ -206,7 +246,7 @@ def film(args):
         assert len(traces) == count and all(int(s[0])==i for i,s in enumerate(traces)), len(traces)
         assert all(all(math.isfinite(float(v)) for v in s) for s in traces)
         print('PASS body, feet, grip and blade sampled on every frame')
-        if args.shot not in (19,20,23):
+        if args.shot not in (19,20,23,33,34):
             assert 'STUMP_MUSIC' not in text
         samples=poses(text)
         soles=check_boot_floor(text,samples)
@@ -216,7 +256,7 @@ def film(args):
             check_pose(samples)
             check_grips(text,samples)
         if not args.stop:
-            if hp==0 and args.shot in (19,20,23):
+            if hp==0 and args.shot in (19,20,23,33,34):
                 check_fall(text,samples)
             else:
                 check_pose(samples)
@@ -243,11 +283,21 @@ def film(args):
         assert not any(e['verb']=='sword_hit' for e in rows)
         assert any(e['verb']=='player_dodged' for e in rows)
         print('PASS light chain, delayed thrust, heavy, dash, leap, no false hits, guard and dodge')
-    elif not args.stop and args.shot in (19,20,23):
+    elif not args.stop and args.shot in (19,20,23,33,34):
         assert any(e['verb']=='boss_rose' for e in rows)
         assert any(e['verb']=='sword_hit' for e in rows) and first<200
         if args.render:
             check_score(text,first==0,args.forest_score_only)
+            check_stump(text,count)
+        if args.shot in (33,34):
+            replies=[e['details']['result'] for e in rows if e['verb']=='foe_attack']
+            assert replies[:3]==['blocked','parried','dodged'],replies
+            assert actions[:3]==['riposte','dodge_counter','spinning_leap'],actions
+            if args.shot==33:
+                assert actions[3]=='heavy',actions
+            else:
+                assert replies[3:5]==['blocked','parried'] and 'heavy' not in actions,(actions,replies)
+            print('PASS held guard, deflection, sweep roll and airborne reply to the Old Stump')
         print('PASS played the Old Stump encounter from a fresh copy')
     elif not args.stop and args.shot==32:
         assert actions==MOVES[:4]+['spinning_leap'] and hp==80
@@ -362,7 +412,7 @@ def film(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('shot',type=int, choices=range(1,33))
+    parser.add_argument('shot',type=int, choices=range(1,35))
     parser.add_argument('--stump',type=int,metavar='TEST_NUMBER')
     parser.add_argument('--forest-score-only',action='store_true',help='Exercise the earlier pack without StumpScore')
     parser.add_argument('--sword',type=int,choices=(1,5,15,30))

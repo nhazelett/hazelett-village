@@ -265,7 +265,18 @@ void ACamper::AimAtTarget(float Dt)
     const double Follow=bInWood?SwordFeedback::AirView(Blade.Action,T,Blade.LinkedFrom):0.;
     FlightFrame=FMath::FInterpTo(FlightFrame,float(Follow),Dt,19.f);
     if (FlightFrame<.0001f || !bInWood) FlightFrame=0;
-    const auto FrameView=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame);
+    // Keep the same side of the clearing when a roll passes under
+    // the stump. Let the two fighters trade places in the frame.
+    const auto* Focused=State->Pack.IsValidIndex(int(Blade.Focus)-1)?&State->Pack[Blade.Focus-1]:nullptr;
+    const bool Duel=Focused && Focused->Boss && bInWood && !Crossing();
+    const FVector ToStump=Duel?Focused->Point-GetActorLocation():FVector::ZeroVector;
+    const double Turn=Duel?FMath::UnwindDegrees(ToStump.Rotation().Yaw-PC->GetControlRotation().Yaw):0.;
+    const bool Reverse=Duel && (StumpSide<0.?Turn<36.:Turn<-80.);
+    StumpSide=FMath::FInterpTo(StumpSide,Reverse?-1.f:1.f,Dt,11.f);
+    const bool Under=Duel && Blade.Action==BladeRules::Dodge && ToStump.SizeSquared2D()<FMath::Square(374.);
+    StumpDuck=FMath::FInterpTo(StumpDuck,Under?1.f:0.f,Dt,Under?17.f:7.f);
+    if (StumpDuck<.0001f) StumpDuck=0;
+    const auto FrameView=SwordFeedback::Lens(BattleFraming,StumpFrame,FlightFrame,StumpSide,StumpDuck);
     if (auto* Arm=FindComponentByClass<USpringArmComponent>())
     {
         Arm->TargetArmLength=FrameView.Length+Hit.Distance-146*BowFrame;
@@ -295,8 +306,10 @@ void ACamper::AimAtTarget(float Dt)
         // Keep both silhouettes clear. Movement still aims at the foe, not
         // the offset camera. Bias the view more as the attacker crowds in.
         const double Close=1.-FMath::SmoothStep(88.,345.,Delta.Size2D());
-        const FRotator Desired(-12.-BattleFraming*5.+StumpFrame*6.-FlightFrame*5.,
-            Delta.Rotation().Yaw-BattleFraming*(29.+26.*Close)-StumpFrame*9.,0);
+        const double Offset=BattleFraming*(29.+26.*Close)+StumpFrame*19.;
+        const double AimYaw=Under && Delta.Size2D()<42.?Aim.Yaw:
+            Delta.Rotation().Yaw-(Reverse?-Offset:Offset);
+        const FRotator Desired(-12.-BattleFraming*5.+StumpFrame*6.-FlightFrame*5.,AimYaw,0);
         // Ease into lock instead of jumping to full speed. At a half
         // turn keep the orbit direction, favouring the open side of the
         // shoulder camera when rolling through the target.

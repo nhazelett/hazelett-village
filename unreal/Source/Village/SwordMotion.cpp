@@ -580,6 +580,10 @@ FSwordLine FSwordMotion::Sample(const FBladePose& Frame)
                 Current.Guard=FMath::Lerp(Source.Guard,Target.Guard,Lead);
                 Current.Face=FMath::Lerp(Source.Face,Target.Face,Lead);
                 Current.Pitch=FMath::Lerp(Source.Pitch,Target.Pitch,Lead);
+                // The low third cut ends across the body. Bring
+                // the hilt around the rim as the shield comes up.
+                if (Source.Hilt.X>12. && Source.Edge.X>30.)
+                    Current.Hilt+=FVector(-14.,12.,-3.)*(4.*U*(1.-U));
             }
         }
     }
