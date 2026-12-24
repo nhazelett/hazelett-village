@@ -77,11 +77,10 @@ struct FForgeScene
     FCampTake Trio,Bellows;
     UStaticMeshComponent* Grip=nullptr;
     UStaticMeshComponent *Bass=nullptr, *Pack=nullptr, *Cat=nullptr, *Head=nullptr, *Tail=nullptr, *Stone=nullptr;
-    UStaticMeshComponent *Coal=nullptr, *Arm=nullptr, *Hammer=nullptr, *Shaft=nullptr;
+    UStaticMeshComponent *Coal=nullptr, *Arm=nullptr;
     class UPointLightComponent* Heat=nullptr;
-    TArray<UStaticMeshComponent*> Smoke, Sparks, Chimney;
+    TArray<UStaticMeshComponent*> Smoke, Sparks, Chimney, Pleats, Ferrules;
     TMap<FString,TArray<UStaticMeshComponent*>> Veins;
     bool Ready=false, Playing=false, PaintedOre=false;
-    double LastRing=-1;
     void Show(ACampState& State);
 };

@@ -203,8 +203,9 @@ public:
     FVector PourTarget=FVector::ZeroVector;
     void AnimateTool(float Dt);
     void LendHands(float Dt);
-    bool WorkshopCamera(FMinimalViewInfo& Out) const;
+    bool WorkshopCamera(FMinimalViewInfo& Out);
     TSharedPtr<FCampTake> HelpPose;
+    TSharedPtr<struct FWorkshopHands> Workshop;
     FString HelpClip;
     float HelpBlend=0;
     double HelpFrame=0;

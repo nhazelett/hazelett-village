@@ -1,4 +1,5 @@
 #include "LaterDays.h"
+#include "Workshop.h"
 #include "VillageSquare.h"
 #include "TowerLens.h"
 #include "CampWardrobe.h"
@@ -247,16 +248,38 @@ void Forge(FScenePieces& View,const FFamilyStory& S,double T)
 {
     const FVector P=LaterDays::Grindstone();
     const auto* Step=S.Current();
-    const bool Turning=Step && Step->Key==TEXT("sharpen") && Step->Score(1)>0;
+    const bool Turning=Step && Step->Key==TEXT("sharpen") && S.Hands;
     for (int32 Side:{-1,1})
-        View.Shape(FString::Printf(TEXT("grind%d"),Side),P+FVector(0,Side*18,31),{67,8,62},TEXT("765038"));
-    View.Shape(TEXT("grindwheel"),P+FVector(0,0,66),{71,71,17},TEXT("a4a69d"),FRotator(0,0,90),TEXT("Cylinder"));
-    // One dark notch makes the turn easy to see.
-    const double A=Turning?FMath::Fmod(T*230.,360.):30.;
-    View.Shape(TEXT("grindnotch"),P+FVector(FMath::Cos(FMath::DegreesToRadians(A))*24,10,
-        66+FMath::Sin(FMath::DegreesToRadians(A))*24),{13,4,13},TEXT("66706e"));
-    View.Shape(TEXT("grindcrank"),P+FVector(0,32,66),{8,26,8},TEXT("5b3d2c"));
-    View.Shape(TEXT("grindpail"),P+FVector(59,-6,15),{31,31,30},TEXT("845b3d"),FRotator::ZeroRotator,TEXT("Cylinder"));
+    {
+        View.Shape(FString::Printf(TEXT("grindpost%d"),Side),P+FVector(0,Side*18,36),{14,9,72},TEXT("725039"));
+        View.Shape(FString::Printf(TEXT("grindfoot%d"),Side),P+FVector(0,Side*18,5),{72,13,10},TEXT("5a3527"));
+        for (int32 Brace:{-1,1})
+            View.Shape(FString::Printf(TEXT("grindbrace%d%d"),Side,Brace),P+FVector(Brace*15,Side*18,23),
+                {46,8,8},TEXT("a4633f"),FRotator(-Brace*51,0,0));
+    }
+    const auto Along=FRotator(0,0,90);
+    const FVector Hub=P+FVector(0,0,71);
+    View.Shape(TEXT("grindwheel"),Hub,{61,61,17},TEXT("908d83"),Along,TEXT("Cylinder"));
+    View.Shape(TEXT("grindface"),Hub,{55,55,17.5},TEXT("bdb7a6"),Along,TEXT("Cylinder"));
+    View.Shape(TEXT("grindhub"),Hub,{27,27,19},TEXT("664634"),Along,TEXT("Cylinder"));
+    View.Shape(TEXT("grindaxle"),Hub,{10,10,57},TEXT("4b4c58"),Along,TEXT("Cylinder"));
+    const FVector Pin=Workshop::Pin(Turning?T:0.);
+    const auto Radial=Pin-Hub-FVector(0,58,0);
+    const FRotator Angle(FMath::RadiansToDegrees(FMath::Atan2(Radial.Z,Radial.X)),0,0);
+    for (int32 I=0;I<5;++I)
+    {
+        const FRotator Turn(Angle.Pitch+72.*I,Angle.Yaw,0);
+        const auto Line=Turn.Vector();
+        View.Shape(FString::Printf(TEXT("grindbolt%d"),I),Hub+Line*10.,{3,3,20.5},
+            TEXT("d59649"),Along,TEXT("Cylinder"));
+        View.Shape(FString::Printf(TEXT("grindmark%d"),I),Hub+Line*(19+I),{8,18.2,1.15},
+            TEXT("8d8879"),Turn);
+    }
+    View.Shape(TEXT("grindcrank"),Hub+FVector(0,27,0)+.5*Radial,{16,6,6},TEXT("a46637"),Angle);
+    View.Shape(TEXT("grindhandle"),Pin-FVector(0,12,0),{5.4,5.4,40},TEXT("512a22"),Along,TEXT("Cylinder"));
+    View.Shape(TEXT("grindcap"),Pin+FVector(0,8,0),{6.9,6.9,3},TEXT("ce863c"),Along,TEXT("Cylinder"));
+    View.Shape(TEXT("grindpail"),P+FVector(-49,-8,15),{31,31,30},TEXT("845b3d"),FRotator::ZeroRotator,TEXT("Cylinder"));
+    View.Shape(TEXT("grindwater"),P+FVector(-49,-8,30),{27,27,1},TEXT("65858c"),FRotator::ZeroRotator,TEXT("Cylinder"));
 }
 
 void Pavilion(FScenePieces& View,const FFamilyStory& S,double T,FLaterScene& Scene)

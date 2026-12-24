@@ -46,11 +46,44 @@ def press(g, seats, down=True):
         g.wait(seat)
 
 
-def check(count,render):
+def check_hands(g):
+    """Read the evaluated hands, not the previous frame's component buffer."""
+    rigs=set()
+    for seat in range(1,g.render+1):
+        path=g.children[seat][1]
+        samples=[]
+        for line in path.read_text(errors='replace').splitlines():
+            if 'Display: BENCH ' not in line:
+                continue
+            actor,job,rig,*numbers=line.split('Display: BENCH ')[1].split()
+            if int(actor)!=seat or job!='1':
+                continue
+            rigs.add(int(rig))
+            samples.append(tuple(map(float,numbers)))
+        assert len(samples)>=24,(seat,len(samples))
+        cycles,pressure,right,left,metal,flex=zip(*samples)
+        assert max(pressure)>.99 and min(pressure)<.10 and max(cycles)>3.5,seat
+        assert min(flex)>.99 and 65<min(metal)<=max(metal)<100,seat
+        assert min(right+left)>=0 and max(right+left)<.25,(seat,max(right),max(left))
+        print(f'PASS hammer seat {seat}, {len(samples)} frames, worst hand error {max(right+left)} cm')
+    if g.render>=2:
+        assert rigs=={0,1},rigs
+
+
+def check(count,render,hands=False):
     g=Trail(count,render,story=False)
     guest=min(2,count)
     try:
-        g.start(['-StoryDay=3'])
+        if hands:
+            # A slow first editor boot can span several lines. The host
+            # watches all of them, then the guests join for the full job.
+            assert 1<=render<=count
+            g.launch(1,['-StoryDay=3','-WorkshopProof'])
+            film(g,'chimney')
+            for seat in range(2,count+1):
+                g.launch(seat,['-WorkshopProof'])
+        else:
+            g.start(['-StoryDay=3'])
         agree(g,'soot',day=3,phase='day',wood=0,stone=0)
         g.do(guest,'claim tool_heads')
         g.do(guest,'pet')
@@ -121,7 +154,7 @@ def check(count,render):
         before=forge(g)[3][guest-1]
         assert before[1]==2 and 0<before[2]<2500 and not before[3] and not before[4],before
         g.stop()
-        g.start()
+        g.start(['-WorkshopProof'] if hands else [])
         agree(g,'tool_heads',score=0)
         for seat in g.children:
             reloaded=forge(g,seat)
@@ -133,6 +166,7 @@ def check(count,render):
                 work(g,seat,choice)
             press(g,g.children)
             snap(g,-92,-12)
+            if hands and render>=2:g.shot(2)
             if turn==0:
                 for seat in g.children:
                     until(g,seat,score=1)
@@ -146,6 +180,7 @@ def check(count,render):
                 agree(g,'-',day=3,phase='night')
                 journal(g,1)
                 press(g,g.children,False)
+        if hands:check_hands(g)
         last=forge(g)
         assert last[0]==iron-count*2
         if render:
@@ -189,5 +224,6 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('count',type=int,choices=(1,4,8))
     parser.add_argument('--render',type=int,default=0)
+    parser.add_argument('--hands',action='store_true',help='verify illustrated grips with --render 1 or 2')
     a=parser.parse_args()
-    check(a.count,a.render)
+    check(a.count,a.render,a.hands)

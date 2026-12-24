@@ -1,4 +1,6 @@
 #include "Camp.h"
+#include "Workshop.h"
+#include "LaterDays.h"
 #include "CampScenery.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
@@ -18,9 +20,6 @@ void FForgeScene::Show(ACampState& State)
     const auto& Mail=FVillagePlan::Get().Lots.FindChecked(TEXT("cottage"));
     const auto T=State.StageTime();
     const bool Night=Story.Phase==FFamilyStory::Night || Story.Phase==FFamilyStory::Sleep;
-    // The hammer lies on the anvil, whichever anvil this build has.
-    const auto* Iron=Model(TEXT("Ashgrove"));
-    const FVector Anvil=Plot.Local(278,-93,Iron?Iron->GetBoundingBox().Max.Z-6:82);
     auto Mobile=[](UStaticMeshComponent* M)
     {
         M->SetMobility(EComponentMobility::Movable);
@@ -45,10 +44,26 @@ void FForgeScene::Show(ACampState& State)
         Block(244,164,36,{63,92,72},Slate);
         for (int S:{-1,1}) Block(244,164+44*S,81,{64,10,19},Copper);
         Coal=Block(244,164,78,{54,80,15},TEXT("c94e1d"));
+        for (int32 I=0;I<13;++I)
+        {
+            const double X=228+(I%3)*16.+FMath::Sin(11.*I)*6.;
+            const double Y=137+(I%5)*13.;
+            Shape(State,TEXT("Sphere"),Plot.Local(X,Y,84),{.17,.14,.12},
+                I%3?TEXT("522825"):TEXT("2f2430"),FRotator(16*I,23*I,0));
+        }
         Block(265,78,47,{53,58,10},Oak);
-        Block(264,77,59,{45,43,24},TEXT("a74925"));
+        for (int32 I=0;I<7;++I)
+            Pleats.Add(Mobile(Block(267,75,59,{50,57,2},I%2?TEXT("572c26"):TEXT("9b472d"))));
         Arm=Mobile(Block(267,75,72,{55,69,9},Oak));
-        Grip=Mobile(Block(286,63,87,{9,80,9},TEXT("572f1b")));
+        auto Rod=[&](FVector Size,const TCHAR* Hue)
+        {
+            return Mobile(Shape(State,TEXT("Cylinder"),Plot.Centre,Size*.01,Hue));
+        };
+        Grip=Rod({5.4,5.4,136},TEXT("65321e"));
+        for (int32 I=0;I<6;++I)
+            Ferrules.Add(Rod({6.3,6.3,I<2?4.:2.1},TEXT("d69048")));
+        for (int32 I=0;I<2;++I)
+            Ferrules.Add(Mobile(Block(267,75,80,{7,6,9},Slate)));
         if (Model(TEXT("Ashgrove")))
             Piece(State,TEXT("Ashgrove"),FTransform(FRotator(0,Plot.Facing,0),Plot.Local(278,-93,0)));
         else
@@ -59,8 +74,6 @@ void FForgeScene::Show(ACampState& State)
             Block(278,-93,81,{36,71,13},TEXT("546171"));
             Block(278,-132,82,{23,19,9},TEXT("75808a"));
         }
-        Hammer=Mobile(Block(278,-93,98,{30,13,18},Slate));
-        Shaft=Mobile(Block(278,-93,98,{6,56,6},Oak));
         Heat=NewObject<UPointLightComponent>(&State);
         Heat->SetMobility(EComponentMobility::Movable);
         Heat->SetWorldLocation(Plot.Local(287,154,122));
@@ -150,14 +163,33 @@ void FForgeScene::Show(ACampState& State)
     }
     const auto* Pump=Story.Find(TEXT("bellows"));
     const double Hot=Pump?double(Pump->Score(1))/Pump->Need:0.;
-    const bool Pumping=Pump && !Pump->Closed && Story.Hands;
-    const double Push=Pumping?.5+.5*FMath::Cos(T*7):0;
+    const bool Pumping=Pump && !Pump->Closed && Story.Hands && Story.Current()==Pump;
+    const double Push=Pumping?Workshop::Stroke(T):0.;
     const FTransform Lever(FRotator(0,Plot.Facing,8-15*Push),Plot.Local(267,75,76-15*Push));
     Arm->SetWorldLocationAndRotation(Lever.GetLocation(),Lever.GetRotation());
-    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,-12,11}),Lever.GetRotation());
-    const auto Glow=FLinearColor(1,.065+.87*Hot,.012+.75*Hot);
+    // Both fitted poses and the smith's smaller rig put their four
+    // hands on the same line, from -99 to +15 along this lever.
+    const auto Along=Lever.GetRotation()*FRotator(0,0,90).Quaternion();
+    Grip->SetWorldLocationAndRotation(Lever.TransformPosition({19,-43,11}),Along);
+    const double Bands[]={-109.,23.,-92.,-68.,-8.,8.};
+    for (int32 I=0;I<6;++I)
+        Ferrules[I]->SetWorldLocationAndRotation(Lever.TransformPosition({19,Bands[I],11}),Along);
+    for (int32 I=0;I<2;++I)
+        Ferrules[6+I]->SetWorldLocationAndRotation(Lever.TransformPosition({19,I?21.:-28.,8}),Lever.GetRotation());
+    for (int32 I=0;I<Pleats.Num();++I)
+    {
+        const double Fold=(I+.5)/Pleats.Num();
+        const double Height=Lever.GetLocation().Z-55.;
+        auto* Rib=Pleats[I];
+        Rib->SetWorldLocationAndRotation(Plot.Local(267,75,51+Height*Fold),
+            FRotator(0,Plot.Facing,Lever.Rotator().Roll*Fold));
+        const double Extra=I%2?0.:.054+.062*Push;
+        Rib->SetWorldScale3D({.46+Extra,.52+Extra,(Height/Pleats.Num()+.53)*.01});
+    }
+    const double Breath=Hot+.29*Push;
+    const auto Glow=FLinearColor(1.+.78*Push,.065+.44*Breath,.012+.14*Breath);
     Heat->SetLightColor(Glow);
-    Heat->SetIntensity((210.+Hot*1130.)*(1.+.07*FMath::Sin(T*14.)));
+    Heat->SetIntensity((210.+Breath*1130.)*(1.+.07*FMath::Sin(T*14.)));
     if (auto* Mat=Cast<UMaterialInstanceDynamic>(Coal->GetMaterial(0))) Mat->SetVectorParameterValue(TEXT("Color"),Glow);
     for (int32 I=0;I<Smoke.Num();++I)
     {
@@ -174,19 +206,9 @@ void FForgeScene::Show(ACampState& State)
     for (int32 I=0;I<Sparks.Num();++I)
     {
         const auto V=FMath::Frac(T*1.1+I*.17);
-        Sparks[I]->SetWorldLocation(Plot.Local(244+15*FMath::Cos(I+V*4),164+24*FMath::Sin(I+V*6),87+(60+64*Hot)*V));
+        Sparks[I]->SetWorldLocation(Plot.Local(244+15*FMath::Cos(I+V*4),164+24*FMath::Sin(I+V*6),87+(60+64*Breath)*V));
         const double Size=.004+.013*FMath::Sin(PI*V);
         Sparks[I]->SetWorldScale3D(FVector(Size,Size,Size*2.1));
-    }
-    double Swing=0.;
-    for (const auto& B:Forge.Bags)
-        if (B.Holding) Swing=FMath::Max(Swing,.5-.5*FMath::Cos(.0112*B.Work));
-    Hammer->SetWorldLocation(Anvil+FVector(0,0,10+47*Swing));
-    Shaft->SetWorldLocationAndRotation(Anvil+FVector(-22,0,10+31*Swing),FRotator(0,Plot.Facing,-37*Swing));
-    if ((Forge.Ring>LastRing && T-Forge.Ring<1.) || (Night && T-LastRing>13.))
-    {
-        Play(State,TEXT("ShieldStars"),Anvil,Night?.31f:.63f,.81f);
-        LastRing=T;
     }
     if (!Tobin.Body) return;
     auto Feet=Rules.Stage;
@@ -211,8 +233,16 @@ void FForgeScene::Show(ACampState& State)
             FCampTake::Stow(*Tobin.Body);
             return;
         }
+        const auto* Step=Story.Current();
+        if (Step && Step->Key==TEXT("sharpen") && Story.Hands && Bellows.Length()>0.)
+        {
+            Tobin.Locate(LaterDays::Grindstone()+FVector(-17,80,0),-90);
+            Bellows.Apply(*Tobin.Body,(.79-.21*FMath::Sin(4.68*T))*Bellows.Length());
+            Workshop::Crank(*Tobin.Body,T);
+            return;
+        }
         const auto P=Plot.Local(Rules.Smith.X,Rules.Smith.Y,Rules.Smith.Z);
-        if (Pump && !Pump->Closed && Story.Working(Pump,1) && Bellows.Length()>0.)
+        if (Pump && !Pump->Closed && (Pumping || Story.Working(Pump,1)) && Bellows.Length()>0.)
         {
             Tobin.Locate(Plot.Local(286+48.4*.83,75,0),Plot.Facing+180);
             Bellows.Apply(*Tobin.Body,Push*Bellows.Length());

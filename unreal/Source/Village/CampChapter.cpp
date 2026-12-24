@@ -1,5 +1,7 @@
 #include "Camp.h"
 #include "CampScenery.h"
+#include "Workshop.h"
+#include "Ledger.h"
 #include "CampJournal.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -85,6 +87,7 @@ bool FCampChapter::Begin(ACampState& State)
     if (Stage.Find(TEXT("Turnip"))>=0 && Model(TEXT("LedgerPen")))
         Pen=Add(TEXT("LedgerPen"));
     Book=Add(TEXT("TownBook"));
+    MayorLedger::Stage(State,Pages,Set);
     if (!State.Story.Campaign())
     {
         Add(TEXT("home_townsfolk_log"),{-945,-248,-3},25,1.31);
@@ -182,6 +185,7 @@ void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
     Rise.AddToTranslation(FVector(0,0,Step));
     Mayor.Body->SetWorldTransform(Rise);
     Mayor.Take.Apply(*Mayor.Body,T);
+    if (T<54.32) Workshop::Rest(*Mayor.Body,T,1.-Progress(T,53.84,54.32));
     const float Speaking=Dialogue(State,T);
     if (auto* Eyes=Cast<UMaterialInstanceDynamic>(Mayor.Body->GetMaterial(0)))
     {
@@ -189,14 +193,7 @@ void FCampChapter::Actors(ACampState& State,double T,float Dt,bool Cut)
         Eyes->SetVectorParameterValue(TEXT("Expression"),FLinearColor(Face.X,Face.Y,Face.Z));
         Eyes->SetScalarParameterValue(TEXT("Speaking"),Speaking<0 ? Pose(TEXT("Speech")).GetLocation().X*.01 : Speaking);
     }
-    const bool Writing=T>=92.17 && T<98.1;
-    if (Pen) Pen->SetVisibility(Writing);
-    Book->SetVisibility(Writing);
-    if (Writing)
-    {
-        if (Pen) Pen->SetWorldTransform(Pose(TEXT("Turnip")));
-        Book->SetWorldTransform(Pose(TEXT("Book")));
-    }
+    MayorLedger::Sign(*Mayor.Body,Pen,*Book,Pages,Pose(TEXT("Book")),Pose(TEXT("Turnip")),T);
     const bool DogHere=T>=51.;
     if (DogHere) PlayBaxter(*State.Baxter,T,Dt,Cut);
     State.Baxter->Model.Body->SetVisibility(DogHere);
