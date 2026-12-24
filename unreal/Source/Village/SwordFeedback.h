@@ -13,6 +13,29 @@ namespace SwordFeedback
             Hit>=0. && Answer-Hit<BladeRules::SlamHold);
     }
 
+    // Presentation beats measured from the host's roll start. The
+    // travel curve, protection and counter window have their own clocks.
+    struct RollPose
+    {
+        double Push,Brace,Fold,Plant,Turn,Enter,Exit;
+    };
+    constexpr RollPose Shoulder(double Time)
+    {
+        const auto Ease=[Time](double A,double B)
+        {
+            const double T=std::clamp((Time-A)/(B-A),0.,1.);
+            return T*T*(3.-2.*T);
+        };
+        return {
+            Ease(.0,.066)*(1.-Ease(.087,.169)),
+            Ease(.095,.205)*(1.-Ease(.237,.344)),
+            Ease(.0,.117)*(1.-Ease(.382,.556)),
+            Ease(.293,.417)*(1.-Ease(.441,.572)),
+            Ease(.030,.521),
+            1.-Ease(.0,.164),Ease(.283,.544)
+        };
+    }
+
     struct Framing
     {
         double Length,Side,Up;

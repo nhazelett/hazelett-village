@@ -23,10 +23,12 @@ double BootFloor(const FTransform& Skin,int Side,bool Portrait)
 {
     static const FVector Small[]={
         {13.4,-10.1,-1.8},{16.3,-10.1,-1.8},{15.8,12.8,-1.8},{11.3,14.4,-1.61},
-        {20.1,14.65,-1.61},{13.3,16.55,-1.14},{15.7,17.1,-1.},{17.4,16.96,-1.04}};
+        {20.1,14.65,-1.61},{13.3,16.55,-1.14},{15.7,17.1,-1.},{17.4,16.96,-1.04},
+        {17.75,-9.45,-1.8},{10.16,9.48,-1.8},{10.71,12.31,-1.79},{17.06,16.95,-1.01}};
     static const FVector Large[]={
         {17.1,-12.95,-2.},{20.,-12.95,-2.},{20.5,14.2,-2.},{14.95,16.9,-1.72},
-        {25.35,17.3,-1.61},{17.1,19.24,-1.14},{19.95,19.74,-1.12},{21.2,19.75,-1.05}};
+        {25.35,17.3,-1.61},{17.1,19.24,-1.14},{19.95,19.74,-1.12},{21.2,19.75,-1.05},
+        {22.44,-12.14,-2.},{27.67,9.42,-2.},{13.81,14.09,-1.99},{19.97,19.72,-1.12}};
     static_assert(UE_ARRAY_COUNT(Small)==UE_ARRAY_COUNT(Large));
     auto Up=Skin.InverseTransformVectorNoScale(FVector::ZAxisVector);
     Up.X*=Side;
@@ -366,7 +368,7 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
     if (Move==Light1 && LinkedFrom==Heavy)
         Stride*=1.-Flow.InAir;
     if (Move==Light4)
-        Stride*=1.-FMath::SmoothStep(0.,.083,double(Time))*(1.-FMath::SmoothStep(.25,.345,double(Time)));
+        Stride*=(1.-FMath::SmoothStep(0.,.083,double(Time))*(1.-FMath::SmoothStep(.25,.345,double(Time))))*(1.-Flow.InAir);
     if (Stride>0.)
     {
         const FVector Drive=Rig.At(TEXT("Hips"))-Hip;
@@ -487,6 +489,13 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
                 Walking=FMath::Lerp(Walking,Place,Change);
                 const double Open=-(Side*6.+Lane.X*21.);
                 Heading=FQuat::Slerp(Heading,TurnAxis(Z,Open),Change*.86);
+            }
+            // Do not switch from a lateral stride back to the walk
+            // clip for a frame. The roll target carries its own step.
+            if (Move==Dodge && !Flow.First && Time<.09f)
+            {
+                const FVector Last=World.InverseTransformPosition(Flow.Planted[Id]);
+                if (Last.Size2D()<105.) Walking=Last;
             }
             auto Foot=FMath::Lerp(Walking,Knee.End,LegWeight);
             const auto Direction=FMath::Lerp(FVector(Side*.074,1,0),Pole,LegWeight);
@@ -635,7 +644,65 @@ void FBladePose::Apply(FCompactPose& Pose,bool Portrait)
         for (int I=0;I<2;++I)
             Height=FMath::Max(Height,-BootFloor(Legs[I].Sole*Roll,I?1:-1,Portrait));
     }
+    else if (!Down && !Aid && ((Move==Leap && Time<.14f) || Kick>=0.))
+    {
+        // At the start of the twist, the last step may still be
+        // at an angle to the new stance. Check the whole heel.
+        const auto PlantPose=Carry(Facing,Pivot,Pivot);
+        for (int I=0;I<2;++I)
+            Height=FMath::Max(Height,-BootFloor(Legs[I].Sole*PlantPose,I?1:-1,Portrait));
+    }
     const auto Body=Carry(Facing,Pivot,Pivot+FVector(0,0,Height+Flow.Drop));
+    // The return to lock arcs across the last part of the straight
+    // sweep. Catch the weight on one boot, then the other. Pin only
+    // the bearing part of each step and solve both leg lengths again
+    // after the tumble has determined the height of the pelvis.
+    if (Move==Dodge && !Down && !Aid && FMath::Abs(RollFrom)>32.f && Time>.32f)
+    {
+        for (int I=0;I<2;++I)
+        {
+            auto& Leg=Legs[I];
+            const bool Near=(RollFrom>32.f)==(I==0);
+            const double Plant=Near?.377:.448;
+            const double LetGo=Near?.419:.495;
+            const double Stop=Near?.505:.58;
+            const auto PressInto=[&](double A,double B){return FMath::SmoothStep(A,B,double(Time));};
+            const double Seat=PressInto(Plant-.008,Plant+.009)*(1.-PressInto(LetGo,Stop));
+            const double LiftOff=Near?16.*PressInto(.408,.459)*(1.-PressInto(.465,.519)):
+                10.*PressInto(.356,.401)*(1.-PressInto(.405,.452))+
+                12.*PressInto(.492,.536)*(1.-PressInto(.538,.585));
+            const auto Ankle=Rig.Bind(Leg.Ankle);
+            const auto Raw=Leg.Sole*Body;
+            const FVector BareAnkle=Raw.TransformPosition(Ankle);
+            const FVector Here=World.TransformPosition(BareAnkle);
+            if (Flow.First || Time-Flow.Delta<=Plant || FVector::Dist2D(Flow.Hold[I],Here)>132.)
+                Flow.Hold[I]=Here;
+            // Reach ahead into each plant. Take the heading from
+            // actual travel so the catch also follows a sliding collision.
+            const auto Direction=(World.GetLocation()-Flow.Takeoff.GetLocation()).GetSafeNormal2D();
+            const double Reach=Near?(I?25.:27.)*PressInto(.416,.493)*(1.-PressInto(.497,.585)):
+                (I?19.:29.)*PressInto(.375,Plant)*(1.-PressInto(LetGo,Stop));
+            if (LiftOff+Seat+Reach>.001)
+            {
+                const int Side=I?1:-1;
+                auto To=World.InverseTransformPosition(Flow.Hold[I]);
+                To.Z=BareAnkle.Z-BootFloor(Raw,Side,Portrait);
+                const auto StepOut=World.InverseTransformVectorNoScale(Direction)*Reach;
+                const auto Goal=Body.InverseTransformPosition(FMath::Lerp(BareAnkle,To,Seat)+Z*LiftOff+StepOut);
+                const auto Thigh=Rig.Bind(Leg.High);
+                const auto Shin=Rig.Bind(Leg.Low);
+                const auto Knee=Chain(Thigh,Shin,Ankle,Waist.TransformPosition(Thigh),Goal,{Side*.38,1.,.12});
+                Rig.Seat(Leg.High,Knee.Proximal);
+                Rig.Seat(Leg.Rise,Knee.Proximal);
+                Rig.Seat(Leg.Low,Knee.Distal);
+                Rig.Seat(Leg.Knee,Knee.Distal);
+                Leg.Sole=Carry(Leg.Sole.GetRotation(),Ankle,Knee.End);
+                Rig.Seat(Leg.Ankle,Leg.Sole);
+                Rig.Seat(Leg.Toe,Leg.Sole);
+            }
+            Flow.Feet[I]=World.TransformPosition(Body.TransformPosition(Rig.At(Leg.Ankle)));
+        }
+    }
     if (Move==ReturnCut)
         for (int I=0;I<2;++I)
             Flow.Feet[I]=World.TransformPosition(Body.TransformPosition(Rig.At(Legs[I].Ankle)));

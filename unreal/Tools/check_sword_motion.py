@@ -309,8 +309,8 @@ def check_shield(text,trace,block,steady):
 
 
 def check_return_cut(trace):
-    # Shots 5 and 6 roll past the target. The capsule turns in one tick.
-    # The visible body must keep turning smoothly until the counter lands.
+    # Shots 5, 6 and 27 cross the foe. Turn the visible body back to
+    # face the target during the roll, before planting for the counter.
     begin=next(f.k for f in trace if f.action==10)
     before,first=trace[begin-1:begin+1]
     assert begin>0 and before.action==12 and abs(first.age)<.001
@@ -325,14 +325,18 @@ def check_return_cut(trace):
         x,y,z=frame.points[j]
         a,b,h=frame.points[0]
         return a+c*x-s*y,b+s*x+c*y,h+z
-    assert abs(turn(before.yaw,first.yaw))>170
+    tuck=next(f for f in trace[:begin] if f.action==12 and .21<=f.age<=.26)
+    recovery=trace[tuck.k:begin+1]
+    spin=[turn(a.yaw,b.yaw) for a,b in zip(recovery,recovery[1:])]
+    assert 175.<abs(sum(spin))<185. and sum(map(abs,spin))<186.,spin
+    assert max(map(abs,spin))<20. and abs(spin[-1])<1.,spin
     plant=max(math.dist(boot(before,j),boot(first,j)) for j in (12,16))
     assert plant<.3,plant
     contact=next(f for f in trace[begin:] if f.age>=.13)
     frames=trace[begin-1:contact.k+1]
     change=[turn(facing(a),facing(b)) for a,b in zip(frames,frames[1:])]
     peak=max(map(abs,change))
-    assert abs(change[0])<4. and peak<49. and -275.<sum(change)<-225.,change
+    assert abs(change[0])<4. and peak<26. and -85.<sum(change)<-55.,change
     assert contact.action==10 and contact.points[19][1]>140
     print(f'PASS roll into counter, boot shift {plant:.2f} cm at turn, peak shoulder step {peak:.1f} degrees')
 

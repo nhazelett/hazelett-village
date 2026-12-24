@@ -426,6 +426,13 @@ void ACamper::TrailProof(float Dt)
             {
                 UE_LOG(LogTemp,Display,TEXT("BLADE_OBSERVE %d %d %d %.5f %.1f"),
                     Slot,It->Slot,int(It->Blade.Action),It->Blade.Start,It->Blade.Energy);
+                if (It->Blade.Action==BladeRules::Light4 || It->Blade.Action==BladeRules::Dodge)
+                {
+                    const FVector Q=It->GetActorLocation();
+                    UE_LOG(LogTemp,Display,TEXT("BLADE_FOOT %d %d %d %.5f %.5f %.5f %.3f %.3f %.3f %.3f %.3f"),
+                        Slot,It->Slot,int(It->Blade.Action),Now,It->Blade.Start,It->Blade.KickAt,
+                        Q.X-TrailRules::Offset,Q.Y,It->GetActorRotation().Yaw,It->Blade.Facing,It->Blade.RollFrom);
+                }
                 if (It->Blade.Attacking() && It->Blade.LinkedFrom)
                     UE_LOG(LogTemp,Display,TEXT("BLADE_LINK %d %d %d %d %.5f"),
                         Slot,It->Slot,int(It->Blade.LinkedFrom),int(It->Blade.Action),It->Blade.Start);

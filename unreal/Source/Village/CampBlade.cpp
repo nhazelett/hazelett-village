@@ -35,6 +35,31 @@ FString CameraFile(int32 Seat)
     return Root/TEXT("Preferences")/FString::Printf(TEXT("SwordCamera-%d.txt"),Seat);
 }
 
+// A sideways dodge keeps a straight swept path. Only the visible
+// bearing changes, first off the outside foot and then back to lock.
+// Unwrap the target continuously when crossing directly underneath.
+double Bearing(ACamper& Fighter,const ACampState& State,double Now)
+{
+    const auto& Blade=Fighter.Blade;
+    if (Blade.Action!=Dodge) return Blade.Facing;
+    auto& Clock=Fighter.BladeClock;
+    if (Blade.Start!=Clock.RollStart)
+    {
+        Clock.RollStart=Blade.Start;
+        Clock.RollTo=Blade.RollFrom;
+    }
+    const int I=int(Blade.Focus)-1;
+    if (State.Pack.IsValidIndex(I))
+    {
+        const FVector To=State.Pack[I].Point-Fighter.GetActorLocation();
+        if (To.SizeSquared2D()>16.)
+            Clock.RollTo+=FMath::UnwindDegrees(To.Rotation().Yaw-Blade.Facing-Clock.RollTo);
+    }
+    else Clock.RollTo=0.;
+    const auto Phase=SwordFeedback::Shoulder(Now-Blade.Start);
+    return Blade.Facing+Blade.RollFrom*Phase.Enter+Clock.RollTo*Phase.Exit;
+}
+
 struct FImpactView
 {
     double Distance=0.,Side=0.,Up=0.,Lens=0.;
@@ -328,7 +353,7 @@ void ACamper::AimAtTarget(float Dt)
     }
     if (!WithBlade() || Crossing() || Blade.Down()) return;
     if (Blade.Attacking() || Blade.Action==BladeRules::Dodge || Blade.Focus)
-        SetActorRotation(FRotator(0,Blade.Facing,0));
+        SetActorRotation(FRotator(0,Bearing(*this,*State,State->StageTime()),0));
     if (PC->WasInputKeyJustPressed(EKeys::Tab)) BladeInput(BladeRules::Next);
     if (State->Pack.IsValidIndex(int(Blade.Focus)-1))
     {
@@ -364,7 +389,8 @@ void ACamper::BattleStep(float Yaw,double Length,double Duration)
     if (Length<=.5 || Duration<=0.) return;
     const FVector Direction=FRotator(0,Yaw,0).Vector();
     TSharedPtr<FRootMotionSource> Motion;
-    if (Blade.Action==BladeRules::Dodge)
+    const bool Kicking=Blade.Action==BladeRules::Light4 && Blade.KickAt>=Blade.Start;
+    if (Blade.Action==BladeRules::Dodge || Kicking)
     {
         // Keep the roll collision swept. If a wall blocks it, never
         // accelerate to make up the lost distance on the other side.
@@ -374,9 +400,9 @@ void ACamper::BattleStep(float Yaw,double Length,double Duration)
         Roll->InitialTargetLocation=Roll->TargetLocation=Roll->StartLocation+Direction*Length;
         Roll->bRestrictSpeedToExpected=true;
         const auto* Defaults=GetDefault<ACamper>();
-        Roll->TimeMappingCurve=Moving?Defaults->RollThrough:Defaults->RollStop;
+        Roll->TimeMappingCurve=Kicking?Defaults->KickOff:Moving?Defaults->RollThrough:Defaults->RollStop;
         Roll->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::ClampVelocity;
-        Roll->FinishVelocityParams.ClampVelocity=Moving?float(CampRules::WalkCm):0.f;
+        Roll->FinishVelocityParams.ClampVelocity=Moving && !Kicking?float(CampRules::WalkCm):0.f;
         Motion=Roll;
     }
     else
@@ -386,7 +412,7 @@ void ACamper::BattleStep(float Yaw,double Length,double Duration)
         Step->FinishVelocityParams.Mode=ERootMotionFinishVelocityMode::SetVelocity;
         Motion=Step;
     }
-    Motion->InstanceName=TEXT("ForestStep");
+    Motion->InstanceName=Kicking?TEXT("ForestKick"):TEXT("ForestStep");
     Motion->Priority=900;
     Motion->Duration=float(Duration);
     Motion->AccumulateMode=ERootMotionAccumulateMode::Override;
@@ -445,6 +471,8 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
     }
     const auto& Cut=Moves[Action];
     if (!Spend(Now,Cut.Cost)) return;
+    if (Blade.Action==Light4 && Blade.KickAt>=Blade.Start)
+        GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestKick"));
     // The whole remaining sweep or counter can launch a jump.
     // The flip and rising step need the immediate link, before
     // both feet settle. Replicate the source for distant viewers.
@@ -495,6 +523,8 @@ void ACamper::AdvanceBlade(ACampState& State,ACampMode& Host,double Now,bool Hel
         Distance=FMath::Clamp(To.Size2D()-114.,0.,Distance);
     }
     SetActorRotation(FRotator(0,Blade.Facing,0));
+    C.RunningCut=Action==Light4 && Driving;
+    C.BootTarget=0;
     Blade.Travel=float(Distance);
     BattleStep(Blade.Facing,Distance,ReleaseStep(Action));
     Host.BattleEvent(TEXT("sword_attack"),this,Target,P,Cut.Cost,FString(UTF8_TO_TCHAR(Cut.Id)));
@@ -536,17 +566,18 @@ void ACamper::Defend(ACampMode& Host,double Now,uint8 Button,float Heading,bool 
     {
         const auto& MoveData=Moves[Dodge];
         Blade.Action=Dodge;
+        Blade.RollFrom=float(FMath::UnwindDegrees(GetActorRotation().Yaw-Heading));
         Blade.Facing=Heading;
         Blade.Start=Now;
         C.Ready=Now+MoveData.Duration;
         C.NextRoll=Now+RollCooldown;
         C.RollOrigin=P;
         C.ParryUntil=-1;
-        SetActorRotation(FRotator(0,Blade.Facing,0));
         BattleStep(Blade.Facing,MoveData.Step,RollTravelTime);
         Host.BattleEvent(TEXT("player_dodged"),this,FriendId(Slot),P,MoveData.Cost,TEXT("roll"));
     }
     else return;
+    if (Now-Blade.KickAt<=KickTime) GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestKick"));
     C.Previous=Ready;
     C.Queued=false;
     C.Pressed=-1;
@@ -741,6 +772,28 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
             if (bInWood) State.Thorns.Swing(State,Host,*this,Now);
             else Host.PostHit(*this,Now);
         }
+        // Harm chooses among the foes actually cut. A missed sweep,
+        // a last-second defense or leaving the ground cannot launch us.
+        if (C.BootTarget)
+        {
+            const int I=int(C.BootTarget)-1;
+            C.BootTarget=0;
+            if (Blade.Action==Light4 && !C.Defense && State.Pack.IsValidIndex(I) &&
+                Now-Blade.Start<Moves[Light4].Duration-.15 && GetCharacterMovement()->IsMovingOnGround())
+            {
+                const FVector To=State.Pack[I].Point-GetActorLocation();
+                const double Aim=To.SizeSquared2D()>16.?To.Rotation().Yaw:Blade.Facing;
+                Blade.KickAt=Now;
+                Blade.KickTurn=float(FMath::UnwindDegrees(Aim-Blade.Facing));
+                BattleStep(float(Aim+180.),KickDistance,KickTime);
+                ForceNetUpdate();
+#if !UE_BUILD_SHIPPING
+                if (FParse::Param(FCommandLine::Get(),TEXT("SwordTrace")))
+                    UE_LOG(LogTemp,Display,TEXT("SWORD_KICK %d %d %.6f %.4f %.4f %.4f %.4f"),
+                        Slot,I+1,Now,To.Size2D(),Aim,GetActorLocation().X,GetActorLocation().Y);
+#endif
+            }
+        }
     }
     if (C.Defense && Blade.Attacking() && Now>=Blade.Start+Defense(Blade.Action))
     {
@@ -773,7 +826,7 @@ void ACamper::BattleTick(ACampMode& Host,ACampState& State,double Now,float Dt)
         if (Blade.Focus) Blade.Facing=(State.Pack[Blade.Focus-1].Point-GetActorLocation()).Rotation().Yaw;
         else if (Blade.Action==Guard) Blade.Facing=GetControlRotation().Yaw;
     }
-    if (Blade.Focus || Blade.Action!=Ready) SetActorRotation(FRotator(0,Blade.Facing,0));
+    if (Blade.Focus || Blade.Action!=Ready) SetActorRotation(FRotator(0,Bearing(*this,State,Now),0));
 }
 
 void ACamper::LeaveFight()
@@ -784,7 +837,8 @@ void ACamper::LeaveFight()
     Blade.Response=Blade.Helping=Blade.Focus=0;
     Blade.LastCut=0;
     Blade.Charge=Blade.ParryStart=Blade.LastCutAt=-10;
-    ContactAt=CatchAt=-10;
+    ContactAt=CatchAt=Blade.KickAt=-10;
+    GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestKick"));
     Blade.CounterUntil=-1;
     ShiftAt=-1;
     GetCharacterMovement()->RemoveRootMotionSource(TEXT("ForestStep"));

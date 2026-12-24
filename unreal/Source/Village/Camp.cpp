@@ -67,6 +67,13 @@ ACamper::ACamper(const FObjectInitializer& Initializer)
     RollStop=Travel(TEXT("RollStop"),0.f);
     // Match the exit tangent to the speed of the first ordinary stride.
     RollThrough=Travel(TEXT("RollThrough"),float(CampRules::WalkCm*RollTravelTime/BladeRules::Moves[BladeRules::Dodge].Step));
+    // The boot meets the opponent before it leaves it. Sample the
+    // distance curve on the movement clock, including on network peers.
+    KickOff=CreateDefaultSubobject<UCurveFloat>(TEXT("KickOff"));
+    FRichCurveKey KickTouch(0.f,0.f,0.f,0.f,RCIM_Cubic),KickPush(.235f,0.f,0.f,0.f,RCIM_Cubic),
+        KickAir(.532f,.59f,1.7f,1.7f,RCIM_Cubic),KickLand(1.f,1.f,0.f,0.f,RCIM_Cubic);
+    for (auto* Key:{&KickTouch,&KickPush,&KickAir,&KickLand}) Key->TangentMode=RCTM_User;
+    KickOff->FloatCurve.SetKeys({KickTouch,KickPush,KickAir,KickLand});
     GetCharacterMovement()->JumpZVelocity = CampRules::JumpCm;
     GetCharacterMovement()->GravityScale = static_cast<float>(CampRules::GravityCm/980.);
     GetCharacterMovement()->bOrientRotationToMovement = true;

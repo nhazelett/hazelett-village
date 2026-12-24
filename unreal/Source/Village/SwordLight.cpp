@@ -494,7 +494,22 @@ struct FBladeWake
                 if (auto* Stage=Player.GetWorld()->GetGameState<ACampState>())
                     Stage->GroundWake(Player.GetActorLocation(),Player.GetActorForwardVector(),Now,false);
             }
-            if (!(Cues&8) && Frame.Time>=Landing)
+            if (Frame.Move==Light4 && Frame.Kick>=0.)
+            {
+                // Contact is already audible. Two light steps pick
+                // out the boot against the bark and the return to earth.
+                if (!(Cues&8) && Frame.Kick>=.071)
+                {
+                    Cues|=8;
+                    if (Frame.Kick<.155) CampScenery::Play(Player,TEXT("SolePlant"),Origin,.5f,.71f);
+                }
+                if (!(Cues&128) && Frame.Kick>=.261)
+                {
+                    Cues|=128;
+                    CampScenery::Play(Player,TEXT("SolePlant"),Player.GetActorLocation(),.54f,1.06f);
+                }
+            }
+            else if (!(Cues&8) && Frame.Time>=Landing)
             {
                 Cues|=8;
                 if (Frame.Move==Leap && Frame.Time<AirPlant+.1)
@@ -531,9 +546,13 @@ struct FBladeWake
             FVector::DistSquared(Origin,History.Last().Center)>FMath::Square(190.))) History.Reset();
         const bool Plunge=Frame.Move==Heavy;
         const bool WideCut=Plunge || Frame.Move==Light4 || Frame.Move==Leap;
-        const double Span=Frame.Move==Leap?(Frame.ExtraTurns?.127:.185):Plunge?.184:.163;
+        // Open a clear window around the boot as it reaches the bark.
+        // Keep the full crescent on a miss and on the actual hit frame.
+        const double Return=Frame.Move==Light4?FMath::SmoothStep(.017,.101,double(Frame.Kick)):0.;
+        const double Span=Frame.Move==Leap?(Frame.ExtraTurns?.127:.185):Plunge?.184:.163-.064*Return;
         while (History.Num()>2 && History[1].At<Now-Span) History.RemoveAt(0,1,EAllowShrinking::No);
         if (History.Num() && History.Last().At==Now) return;
+        Power*=1.-.91*Return;
         if (SweepNow && Power>0.)
         {
             const auto Tint=Somersault || RiseAgain ? FMath::Lerp(Tone(Frame.Move),FLinearColor(.14f,.84f,1.f),.35f):Tone(Frame.Move);

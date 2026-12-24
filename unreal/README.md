@@ -160,6 +160,13 @@ Shots 3 and 4 let the fourth cut settle before holding for Skybreak. Shot 32 sta
 
 Shots 28 and 29 roll through the same incoming attack at different times. Run `python -B Tools/check_sword_light.py <sword.log>` on each recording to verify only the closer escape earns the strokes. Shots 30 and 31 sidestep in opposite directions behind a shield, cut back across the clearing and retreat while attacking.
 
+Hold a direction as the fourth cut starts and connect with a foe to plant a boot and spring back. A wide sweep can hit more than one foe but pushes off only once. The return uses swept movement and spends no extra stamina. A miss or a cut from rest gives no return. A queued attack, jump link, roll or guard still has its usual timing. The kick adds no hit or damage.
+
+Shots 35, 36 and 37 in the sword review turn left, right and back under lock. The visible turn eases out of the strafe and settles toward the moving target. The travel curve, protection and perfect window are unchanged. The tests sample the heading, shoulders and boots across the transition. Use `--hud` to see the same inputs from lock. Shots 38 through 44 exercise a moving sweep, the airborne link, guard, a clear trail, two running approaches and a single foe in front or behind.
+
+Use `python -B Tools/test_blade_kick.py --lag-ms 30` for a guest sweep and four-player reload in a fresh test world. Each process reports the same start and contact times. Add `--render 2` to draw both the host and the guest.
+
+
 Shots 13 and 14 show a held block. Shots 15 and 16 show the same lunge followed by a parry and delayed reply. Add `--steady` to press F7 during the lead-in. On shots 1 and 2 try `--detail grip` and `--detail boots` to inspect the swing and the supporting foot.
 
 Run `python -B Tools/test_blade_impact.py --seats 4 --attacker 2` and repeat with `--attacker 1` for the host. Use `--seats 8 --lag-ms 30` to add more campers and simulate network delay. Two views render the same heavy hit. The test compares the target pause, the local camera response, player preferences, stored damage and event count before and after a full restart.

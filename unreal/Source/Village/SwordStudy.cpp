@@ -187,7 +187,7 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         case 11: case 12: S.Stop=505; break;
         case 13: case 14: S.Stop=166; break;
         case 15: case 16: S.Stop=201; break;
-        case 17: case 18: S.Stop=306; break;
+        case 17: case 18: case 42: case 44: S.Stop=306; break;
         case 19: S.Stop=930; break;
         case 20: S.Stop=1200; break;
         case 21: case 22: S.Stop=416; break;
@@ -197,6 +197,9 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
         case 26: case 27: S.Stop=408; break;
         case 28: case 29: S.Stop=165; break;
         case 30: case 31: S.Stop=396; break;
+        case 35: case 36: case 37: S.Stop=145; break;
+        case 38: case 40: case 41: case 43: S.Stop=183; break;
+        case 39: S.Stop=242; break;
         default: break;
         }
         int32 Finish=0;
@@ -398,7 +401,47 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
             if (N==348) { BeginRun(); EndRun(); }
         }
     }
-    if (K>=0 && Shot>=17 && Shot<=18)
+    if (K>=0 && ((Shot>=38 && Shot<=41) || Shot==43))
+    {
+        // Drive through the last two cuts. Repeat with a charged
+        // link, an immediate guard, or on a trail cleared of enemies.
+        const auto& A=State.Pack[0];
+        if (K==12) BeginWalk();
+        if (K>=13 && K<55 && A.Life && FVector::Dist2D(A.Point,GetActorLocation())>144.)
+            AddMovementInput((A.Point-GetActorLocation()).GetSafeNormal2D());
+        if (K>=87 && K<143) Forward(1.);
+        if (K==35 || K==48 || K==68 || K==88) Click();
+        if (Shot==39 && K==99) AttackPress();
+        if (Shot==39 && K==126) AttackRelease();
+        if (Shot==40 && K==118) RaiseShield();
+        if (Shot==40 && K==151) LowerShield();
+    }
+    if (K>=0 && Shot>=35 && Shot<=37)
+    {
+        // Tap the ordinary sprint button while strafing. Keep the
+        // lock through the landing, even when the foe passes behind.
+        if (!K) PC.SetControlRotation(FRotator(-12,0,0));
+        if (K==5) BladeInput(BladeRules::Focus);
+        const auto& Foe=State.Pack[0];
+        if (S.Last<0 && Foe.Target==Slot &&
+            (Foe.Phase==BladeRules::Tell || Foe.Phase==BladeRules::Attack))
+        {
+            const double Left=Foe.At+Foe.Strike().Contact()-Now;
+            if (Left<.316)
+            {
+                if (Shot==37) Forward(-1.f);
+                else Right(Shot==35?-1.f:1.f);
+            }
+            if (Left<.161) { BeginRun(); EndRun(); S.Last=K; }
+        }
+        if (S.Trace)
+        {
+            const FVector P=GetActorLocation(),To=Foe.Point-P;
+            UE_LOG(LogTemp,Display,TEXT("SWORD_TRACK %d %d %.3f %.3f %.3f %.3f %.3f"),
+                K,int(Blade.Focus),P.X,P.Y,To.Rotation().Yaw,Blade.Facing,PC.GetControlRotation().Yaw);
+        }
+    }
+    if (K>=0 && ((Shot>=17 && Shot<=18) || Shot==42 || Shot==44))
     {
         // Keep forward held through the four cuts. Start holding the
         // sword on the very same tick as sprint, before acceleration.
@@ -565,6 +608,13 @@ void ACamper::SwordStudy(ACampState& State,APlayerController& PC,const FString& 
             const FVector Centre=GetActorLocation()+FRotator(0.,Heading,0.).RotateVector(Local);
             Cam->SetActorLocationAndRotation(Centre-Lens.Vector()*(304.+1.04*Rise),Lens);
             Cam->GetCameraComponent()->FieldOfView=Boots?42.f:47.f;
+        }
+        else if (Shot>=35 && Shot<=37)
+        {
+            const FRotator Lens(-8.,Shot==37?-90.:0.,0.);
+            const auto Centre=S.Follow-FVector(27.,0.,24.);
+            Cam->SetActorLocationAndRotation(Centre-Lens.Vector()*434.,Lens);
+            Cam->GetCameraComponent()->FieldOfView=57.f;
         }
         else if (Shot>=17)
         {
