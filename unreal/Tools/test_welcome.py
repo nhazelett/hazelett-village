@@ -188,8 +188,9 @@ def movie(g, run, split, watch):
 def check(count, render, watch, continuing=None):
     g = continuing or Trail(count,render,story=False)
     partner = min(2,count)
+    lights = ['-LaneProof'] if render and not continuing else []
     try:
-        g.start([] if continuing else ['-StoryDay=1'])
+        g.start(lights+([] if continuing else ['-StoryDay=1']))
         agree(g,'meet_bramble',day=1,phase='day',wood=0)
         snap(g,-10)
         assert not g.do(1,'sample').take
@@ -268,7 +269,7 @@ def check(count, render, watch, continuing=None):
         together(g,homes=initial.homes)
         g.stop()
         assert not saved(g)['story']['homes']
-        g.start()
+        g.start(lights)
         agree(g,'band_post',day=2)
         check_words(g,(ROOT/'Homecoming.txt').read_bytes())
         together(g,homes=initial.homes)
@@ -311,7 +312,7 @@ def check(count, render, watch, continuing=None):
         g.stop()
         state=saved(g)['story']
         assert state['day']==2 and state['phase']=='night' and state['lean']==slipped
-        g.start()
+        g.start(lights)
         agree(g,'-',day=2,phase='night')
         together(g,inspected=0,lean=slipped,dye=dye,homes=initial.homes,porch=1)
         for seat in g.children:
@@ -328,6 +329,12 @@ def check(count, render, watch, continuing=None):
         assert not any(e['verb']=='world_loaded' and e['details']['source']!='primary' for e in events)
         print(f'PASS {count} real peers through second night, seven missions, no land claim, lean {slipped}/1000, colours {dye}, reload and event counts')
         if render:
+            if lights:
+                # Host logs span the initial placement and both cold starts.
+                host=''.join(p.read_text(errors='replace') for p in g.logs[::count])
+                raised=[row.split('LANE raise ')[1].split()[0] for row in host.splitlines() if 'LANE raise ' in row]
+                assert raised==['lamp_'+letter for letter in 'abcd'],raised
+                print('PASS each lantern raised once, no replay on either restart')
             logs=''.join(p.read_text(errors='replace') for p in g.logs)
             for token in ('VILLAGER VillageBramble motion=Bramble','VILLAGER VillageHale motion=VillageHale',
                           'VILLAGER VillageHale motion=VillageWalk1','OPENING ready duration=129.0'):

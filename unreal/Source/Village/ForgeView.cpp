@@ -166,6 +166,10 @@ void FForgeScene::Show(ACampState& State)
     const bool Pumping=Pump && !Pump->Closed && Story.Hands && Story.Current()==Pump;
     const double Push=Pumping?Workshop::Stroke(T):0.;
     const FTransform Lever(FRotator(0,Plot.Facing,8-15*Push),Plot.Local(267,75,76-15*Push));
+    // Trigger once on the downstroke. A stopped or lifted handle is quiet.
+    const double Valve=Plot.Local(267,75,73).Z;
+    if (Pumping && Arm->GetComponentLocation().Z>Valve && Lever.GetLocation().Z<=Valve)
+        CampScenery::Play(State,TEXT("BladeWind"),Lever.GetLocation(),.41f,.52f);
     Arm->SetWorldLocationAndRotation(Lever.GetLocation(),Lever.GetRotation());
     // Both fitted poses and the smith's smaller rig put their four
     // hands on the same line, from -99 to +15 along this lever.

@@ -85,10 +85,34 @@ void UCampDrape::MergeGarmentWeights()
 #if WITH_EDITOR
     if (Mesh && Mesh->IsCompiling()) return;
 #endif
+    if (Mesh && !Shapes.Num())
+    {
+        int32 Index=INDEX_NONE;
+        if (auto* Patch=Mesh->FindMorphTargetAndIndex(TEXT("SleeveFit"), Index))
+        {
+            MorphTargetWeights.SetNumZeroed(Mesh->GetMorphTargets().Num());
+            MorphTargetWeights[Index]=1.f;
+            ActiveMorphTargets.Add(Patch, Index);
+        }
+    }
     if (Mesh && Shapes.Num())
     {
         const auto& Targets = Mesh->GetMorphTargets();
         MorphTargetWeights.SetNumZeroed(Targets.Num());
+        // This dress rig has closely spaced lips, teeth and cheek corners.
+        // Keep the extreme speech shapes apart. Caps are idempotent when
+        // a visibility change sends the same pose to the renderer twice.
+        auto Limit=[&](FName Name,float Ceiling)
+        {
+            int32 Channel=INDEX_NONE;
+            if (Mesh->FindMorphTargetAndIndex(Name,Channel) && MorphTargetWeights.IsValidIndex(Channel))
+                MorphTargetWeights[Channel]=FMath::Min(MorphTargetWeights[Channel],Ceiling);
+        };
+        Limit(TEXT("SayWide"),.36f);
+        Limit(TEXT("SaySmile"),.08f);
+        Limit(TEXT("SayJaw"),.56f);
+        Limit(TEXT("SayRound"),.64f);
+        Limit(TEXT("SayPress"),.62f);
         for (int32 I=0; I<Shapes.Num(); ++I)
         {
             const int32 Index = Shapes[I];
