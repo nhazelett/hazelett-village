@@ -1,5 +1,8 @@
 #include "Camp.h"
 #include "VillageSquare.h"
+#include "LaneLights.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 #include "CampScenery.h"
 #include "Algo/AnyOf.h"
 #include "TrailRules.h"
@@ -212,21 +215,13 @@ void Grove(ACampState& Owner)
     for(auto* Part:Planted)if(!Kept.Contains(Part))Owner.TutorialBorder.Add(Part);
 }
 
-struct FRoadLamp
-{
-    FString Step;
-    TArray<UStaticMeshComponent*> Dark,Footing;
-    UStaticMeshComponent* Lit=nullptr;
-    bool Bare=false;
-    UPointLightComponent* Glow=nullptr;
-    TArray<UStaticMeshComponent*> Flies;
-};
 }
 
 struct FCampLandscape
 {
     TArray<UStaticMeshComponent*> Sparks;
     TArray<FRoadLamp> Lamps;
+    FFireflyFlight Festival;
     UPointLightComponent* Fire=nullptr;
     UMaterialInstanceDynamic* Dome=nullptr;
     UStaticMeshComponent* SkyShell=nullptr;
@@ -299,10 +294,14 @@ void ACampState::Plant()
         // The old posts have worked loose. Stone at the foot sets them straight.
         const FQuat Slant=FRotator(0,Lamp.Value,0).Quaternion()*
             (L.Bare?FQuat::Identity:FRotator(-5,0,7).Quaternion());
+        L.Lean=Slant;
+        L.Upright=FTransform(FRotator(0,Lamp.Value,0),P);
         auto Timber=[&](FVector Offset,FVector Size,const TCHAR* Colour,double Pitch=0.)
         {
             auto* M=Shape(*this,TEXT("Cube"),P+Slant.RotateVector(Offset),Size*.01,Colour,
                 (Slant*FRotator(Pitch,0,0).Quaternion()).Rotator());
+            M->SetMobility(EComponentMobility::Movable);
+            L.Timbers.Add(FTransform(FRotator(Pitch,0,0),Offset,Size*.01));
             L.Dark.Add(M);
             Lanterns.Add(M);
         };
@@ -316,6 +315,8 @@ void ACampState::Plant()
             const double Turn=I*UE_TWO_PI/7+Lamp.Value;
             auto* Rock=Shape(*this,TEXT("Sphere"),P+FVector(FMath::Cos(Turn)*24,FMath::Sin(Turn)*24,6.+I%3*2),
                 {.25+.03*(I%3),.21,.19+.03*(I%2)},I%2?TEXT("8a8f92"):TEXT("73797d"),FRotator(8,51*I,0));
+            Rock->SetMobility(EComponentMobility::Movable);
+            L.Stones.Add(Rock->GetComponentLocation());
             L.Footing.Add(Rock);
             Lanterns.Add(Rock);
         }
@@ -324,13 +325,6 @@ void ACampState::Plant()
             Shape(*this,TEXT("Sphere"),Centre,FVector(.38),TEXT("ffab29"));
         Lanterns.Add(L.Lit);
         L.Glow=Light(*this,Centre,FLinearColor(1,.49f,.13f),960,386);
-        for (int I=0;I<9;++I)
-        {
-            auto* Bug=Shape(*this,TEXT("Sphere"),Centre,FVector(.012),TEXT("fff487"),FRotator::ZeroRotator,false);
-            if (auto* Spark=Shader(TEXT("M_Ember"))) Bug->SetMaterial(0,Spark);
-            Bug->SetMobility(EComponentMobility::Movable);
-            L.Flies.Add(Bug);
-        }
     }
     if (Model(TEXT("hearth_pit_2_ring")))
         Piece(*this,TEXT("hearth_pit_2_ring"),FTransform::Identity);
@@ -602,24 +596,12 @@ void ACampState::Weather(float Dt)
     }
     L.Time+=Dt;
     const double T=L.Time;
-    for (auto& Lamp:L.Lamps)
-    {
-        const bool Lit=Story.Day!=1 || Story.Done(*Lamp.Step);
-        Lamp.Glow->SetVisibility(Lit);
-        Lamp.Lit->SetVisibility(Lit);
-        for (auto* Rock:Lamp.Footing) Rock->SetVisibility(Lit);
-        for (auto* Post:Lamp.Dark) Post->SetVisibility(!Lit || Lamp.Bare);
-        const bool Dance=Lit && !Lamp.Lit->bHiddenInGame && Story.Campaign() && !bWoodView;
-        for (int32 I=0;I<Lamp.Flies.Num();++I)
-        {
-            auto* Fly=Lamp.Flies[I];
-            Fly->SetVisibility(Dance);
-            if (!Dance) continue;
-            const double A=T*(.61+I*.053)+I*2.4;
-            Fly->SetWorldLocation(Lamp.Glow->GetComponentLocation()+
-                FVector(71*FMath::Cos(A),95*FMath::Sin(A*1.1),-42+63*FMath::Sin(A*1.72)));
-        }
-    }
+    for (auto& Lamp:L.Lamps) Lamp.Show(*this,T,Dt,Quiet);
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    const auto* Home=PC && PC->IsLocalController()?Cast<ACamper>(PC->GetPawn()):nullptr;
+    const bool Follow=Home && !Quiet && !bWoodView && !Home->bInWood && Story.Day==10 &&
+        Story.Phase==FFamilyStory::Night && !Home->InLesson && Home->TalkBlend<=0.f;
+    L.Festival.Show(*this,Home?Home->GetActorLocation():FVector::ZeroVector,StageTime(),Dt,true,Follow?1.:0.);
     L.Fire->SetIntensity(Story.WaitingForWagon() && !Story.Done(TEXT("feed_fire"))?730:3410+262*FMath::Sin(7.74*T)+133*FMath::Sin(12.42*T)+167*FMath::Cos(T*4.23));
     // A close lens in the column of hot air turns a single spark into a large
     // orange disc. Keep embers in the wide shots and out of the portraits.

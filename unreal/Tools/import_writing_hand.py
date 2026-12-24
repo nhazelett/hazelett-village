@@ -1,8 +1,8 @@
 """UE 5.9 Python. Use a private scratch project with GeometryScripting enabled.
 
-First run exports two bind meshes for prepare_writing_hand.py. Second run
-adds one grip to a new package via Geometry Script, preserving the original
-source mesh, materials, speech shapes, skeleton and all non-hand vertices.
+Export installed bind meshes for prepare_writing_hand.py or prepare_sleeves.py.
+Rerun to add each prepared shape in its own new package via Geometry Script.
+The original mesh, materials, skeleton and speech shapes stay intact.
 """
 import csv
 from pathlib import Path
@@ -12,14 +12,14 @@ study=Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir()))
 study.mkdir(exist_ok=True)
 lib=ue.EditorAssetLibrary
 sources={'VillageHale':'/Game/Firelight/Villagers/VillageHale/VillageHale',
+         'VillageBramble':'/Game/Firelight/Villagers/VillageBramble/VillageBramble',
          'river1':'/Game/Firelight/Stride/river1/river1'}
-target='/Game/Firelight/Villagers/WritingHale/WritingHale'
 
 
 def export():
     for name,key in sources.items():
         path=study/(name+'.fbx')
-        if path.exists():
+        if path.exists() or not lib.does_asset_exist(key):
             continue
         task=ue.AssetExportTask()
         task.object=lib.load_asset(key)
@@ -39,10 +39,14 @@ def shapes(mesh):
     return {item.get_name() for item in mesh.get_editor_property('morph_targets')}
 
 
-def build(data):
-    original=lib.load_asset(sources['VillageHale'])
+def build(file_name,source,package,shape):
+    data=study/file_name
+    target=f'/Game/Firelight/Villagers/{package}/{package}'
+    if not data.is_file() or lib.does_asset_exist(target):
+        return
+    original=lib.load_asset(sources[source])
     names=shapes(original)
-    assert len(names)==6 and 'SayJaw' in names and 'PenGrip' not in names
+    assert len(names)==6 and 'SayJaw' in names and shape not in names
     tool=ue.GeometryScript_AssetUtils
     edit=ue.DynamicMesh()
     options=ue.GeometryScriptCopyMeshFromAssetOptions()
@@ -56,22 +60,26 @@ def build(data):
     # FBX splits at seams. Match in bind space and collapse identical splits.
     def key(x,y,z):
         return round(x*100),round(y*100),round(z*100)
-    hand={}
+    def in_region(x,y,z):
+        if source=='VillageBramble':
+            return 27<abs(x)<31 and -9<y<5 and 121<z<138
+        return x<-33 and 66<z<100
+    deltas={}
     with data.open(encoding='ascii') as f:
         for row in csv.reader(f):
             x,y,z,dx,dy,dz=map(float,row)
-            assert x<-33 and 66<z<100
-            hand[key(x,y,z)]=(x,y,z,dx,dy,dz)
+            assert in_region(x,y,z)
+            deltas[key(x,y,z)]=(x,y,z,dx,dy,dz)
     count=0
     for i,v in enumerate(vertices):
-        if v.x>-33 or not 66<v.z<100:
+        if not in_region(v.x,v.y,v.z):
             continue
         k=key(v.x,v.y,v.z)
-        row=hand.get(k)
+        row=deltas.get(k)
         if not row:
             a,b,c=k
-            row=next((hand[q] for q in ((a+x,b+y,c+z) for x in (-1,0,1)
-                      for y in (-1,0,1) for z in (-1,0,1)) if q in hand),None)
+            row=next((deltas[q] for q in ((a+x,b+y,c+z) for x in (-1,0,1)
+                      for y in (-1,0,1) for z in (-1,0,1)) if q in deltas),None)
         if not row:
             continue
         x,y,z,dx,dy,dz=row
@@ -80,27 +88,25 @@ def build(data):
         _,ok=edit.set_vertex_position(i,ue.Vector(v.x+dx,v.y+dy,v.z+dz),True)
         assert ok
         count+=1
-    ue.log(f'WRITING grip {count} of {len(vertices)} verts, {len(hand)} unique source points, gaps {gaps}')
-    assert .95*len(hand)<=count<=2*len(hand)
-    if lib.does_asset_exist(target):
-        raise FileExistsError(target)
+    ue.log(f'WRITING {shape} {count} of {len(vertices)} verts, {len(deltas)} unique source points, gaps {gaps}')
+    assert .95*len(deltas)<=count<=2*len(deltas)
+    if shape=='SleeveFit':
+        assert count==432
     # Work on a separate package so a failed edit never writes the source.
-    item=ue.AssetToolsHelpers.get_asset_tools().duplicate_asset('WritingHale',target.rsplit('/',1)[0],original)
+    item=ue.AssetToolsHelpers.get_asset_tools().duplicate_asset(package,target.rsplit('/',1)[0],original)
     assert item and item!=original
     opts=ue.GeometryScriptCopyMorphTargetToAssetOptions()
     opts.emit_transaction=False
     opts.overwrite_existing_target=False
     opts.copy_normals=False
-    _,status=tool.copy_morph_target_to_skeletal_mesh(edit,item,'PenGrip',opts,ue.GeometryScriptMeshWriteLOD())
+    _,status=tool.copy_morph_target_to_skeletal_mesh(edit,item,shape,opts,ue.GeometryScriptMeshWriteLOD())
     assert status==ue.GeometryScriptOutcomePins.SUCCESS,status
-    assert shapes(item)==names|{'PenGrip'} and shapes(original)==names
+    assert shapes(item)==names|{shape} and shapes(original)==names
     assert item.get_editor_property('skeleton')==original.get_editor_property('skeleton')
     assert lib.save_loaded_asset(item,only_if_is_dirty=False)
     ue.log('WRITING ready')
 
 
-data_file=study/'WritingHand.csv'
-if data_file.is_file():
-    build(data_file)
-else:
-    export()
+export()
+build('WritingHand.csv','VillageHale','WritingHale','PenGrip')
+build('Sleeves.csv','VillageBramble','TailoredBramble','SleeveFit')

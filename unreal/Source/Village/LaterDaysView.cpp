@@ -452,14 +452,6 @@ void Ring(ACampState& State,FScenePieces& View,double T)
         const double Stride=T*Turn*Radius/Walk.Speed+I*.18;
         Guest.Take.Apply(*Guest.Body,Walk.First/60.+FMath::Fmod(Stride,Walk.Frames/60.));
     }
-    for (TActorIterator<ACamper> It(State.GetWorld());It;++It)
-        for (int32 I=0;I<9;++I)
-        {
-            const double A=T*(.4+.05*I)+I*2.4;
-            View.Shape(FString::Printf(TEXT("fly%d-%d"),It->Slot,I),It->GetActorLocation()+FVector(FMath::Cos(A)*(55+I*7),
-                FMath::Sin(A*1.13)*(55+I*7),-20+13*I+FMath::Sin(T*1.4+I)*13),
-                FVector(3.4+1.2*FMath::Sin(T*3+I)),TEXT("eaff9a"),FRotator::ZeroRotator,TEXT("Sphere"));
-        }
     // One lit window, a long way off, on something that is walking.
     const FVector Far(-1200+FMath::Fmod(T*9.,2600.),-9300,690+FMath::Sin(T*1.1)*9);
     View.Shape(TEXT("farwindow"),Far,{40,12,57},TEXT("ffca70"));

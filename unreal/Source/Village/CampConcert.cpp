@@ -32,6 +32,80 @@ static FString CampTakePath(const FString& Name)
     return FPaths::ProjectContentDir()/TEXT("Firelight/Tracks")/(Name+TEXT(".hvp"));
 }
 
+// These exported joints are independent deltas from the bind mesh. Soften
+// the upper body's heel-strike jolt once at load time. Filter around the
+// loop in both directions so the arm swing stays in phase with the steps.
+static void SoftenStride(const FString& Name,const TArray<FName>& Joints,TArray<FTransform3f>& Samples)
+{
+    const bool March=Name==TEXT("VillageMarch0") || Name==TEXT("VillageMarch1");
+    if (!March && Name!=TEXT("VillageWalk0") && Name!=TEXT("VillageWalk1")) return;
+    constexpr auto Walk=CampWardrobe::Clip(CampWardrobe::Gait::Walk);
+    constexpr int32 Period=Walk.Frames, Radius=7;
+    const int32 Start=March?0:Walk.First, Count=Joints.Num();
+    const int32 End=Start+Period;
+    if (Samples.Num()<(End+1)*Count) return;
+    for (int32 I=0;I<Count;++I)
+        if (!Samples[Start*Count+I].Equals(Samples[End*Count+I],.0001f)) return;
+    static const FName Keep[]={TEXT("ThighL"),TEXT("ThighR"),TEXT("ShinL"),TEXT("ShinR"),
+        TEXT("FootL"),TEXT("FootR"),TEXT("ToeL"),TEXT("ToeR"),TEXT("Instrument"),TEXT("Bow")};
+#if !UE_BUILD_SHIPPING
+    const bool Measure=FParse::Param(FCommandLine::Get(),TEXT("StrideProof"));
+    auto Soles=[&]()
+    {
+        uint32 Stamp=0;
+        for (int32 I=Start;I<=End;++I)
+            for (int32 J=0;J<Count;++J)
+                if (MakeArrayView(Keep).Contains(Joints[J]))
+                    Stamp=FCrc::MemCrc32(&Samples[I*Count+J],sizeof(FTransform3f),Stamp);
+        return Stamp;
+    };
+    const uint32 Footprint=Measure?Soles():0;
+#endif
+    FTransform3f Cycle[Period];
+    for (int32 Joint=0;Joint<Count;++Joint)
+    {
+        if (MakeArrayView(Keep).Contains(Joints[Joint])) continue;
+        auto At=[&](int32 I)->FTransform3f& { return Samples[(Start+I)*Count+Joint]; };
+        for (int32 I=0;I<Period;++I) Cycle[I]=At(I);
+        for (int32 I=0;I<Period;++I)
+        {
+            const auto Centre=Cycle[I].GetRotation();
+            FQuat4f Turn(0.f,0.f,0.f,0.f);
+            FVector3f Shift=FVector3f::ZeroVector;
+            for (int32 J=-Radius;J<=Radius;++J)
+            {
+                const auto& Key=Cycle[(I+Period+J)%Period];
+                const float Weight=float(Radius+1-FMath::Abs(J));
+                const auto Q=Key.GetRotation();
+                Turn+=Q*((Centre|Q)<0.f?-Weight:Weight);
+                Shift+=Key.GetTranslation()*Weight;
+            }
+            At(I)=FTransform3f(Turn.GetNormalized(),Shift/float((Radius+1)*(Radius+1)));
+        }
+        At(Period)=At(0);
+#if !UE_BUILD_SHIPPING
+        if (Measure && Joints[Joint]==TEXT("Head"))
+        {
+            auto Jolt=[](const auto& Key)
+            {
+                float Peak=0;
+                const FVector3f Crown(0,0,159);
+                auto P=[&](int I){ return Key(I%Period).TransformPosition(Crown); };
+                for (int I=0;I<Period;++I)
+                    Peak=FMath::Max(Peak,(P(I)+P(I+2)-2.f*P(I+1)).Size());
+                return Peak;
+            };
+            CAMP_LOG(Display,TEXT("STRIDE %s head %.4f to %.4f loop %d"),*Name,
+                Jolt([&](int I){return Cycle[I];}),Jolt(At),int(At(Period).Equals(At(0))));
+        }
+#endif
+    }
+#if !UE_BUILD_SHIPPING
+    if (Measure)
+        CAMP_LOG(Display,TEXT("STRIDE %s lower body and props unchanged=%d"),*Name,int(Soles()==Footprint));
+#endif
+}
+
 bool FCampTake::Read(const FString& Name)
 {
     const FString Path=CampTakePath(Name);
@@ -62,6 +136,7 @@ bool FCampTake::Read(const FString& Name)
     }
     SourceKey=Rate==60 && Count==33 ? FCrc::MemCrc32(Data.GetData(),Data.Num()) : 0;
     WalkKey=SourceKey;
+    if (Rate==60 && Count==33) SoftenStride(Name,Joints,Samples);
     return true;
 }
 
@@ -171,20 +246,27 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         WalkCmPerSecond=118.f;
     }
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*(Path+TEXT(".")+Model));
-    if (Name==TEXT("Barnaby") && Model==TEXT("VillageHale"))
+    // An optional tailoring copy must use exactly the original rig.
+    auto TryFit=[&](const FString& Asset,FName Shape)
     {
-        const FString Grip=TEXT("/Game/Firelight/Villagers/WritingHale/WritingHale");
-        if (FPackageName::DoesPackageExist(Grip))
-            if (auto* Writer=LoadObject<USkeletalMesh>(nullptr,*(Grip+TEXT(".WritingHale")));
-                Writer && Mesh && Writer->GetSkeleton()==Mesh->GetSkeleton() && Writer->FindMorphTarget(TEXT("PenGrip")))
-                Mesh=Writer;
-    }
-    const bool Pet=Tortoise || Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
+        const FString FitPath=TEXT("/Game/Firelight/Villagers/")+Asset+TEXT("/")+Asset;
+        if (!Mesh || !FPackageName::DoesPackageExist(FitPath)) return false;
+        auto* Extra=LoadObject<USkeletalMesh>(nullptr,*(FitPath+TEXT(".")+Asset));
+        if (!Extra || Extra->GetSkeleton()!=Mesh->GetSkeleton() || !Extra->FindMorphTarget(Shape)) return false;
+        Mesh=Extra;
+        return true;
+    };
+    if (Name==TEXT("Barnaby") && Model==TEXT("VillageHale"))
+        TryFit(TEXT("WritingHale"),TEXT("PenGrip"));
+    const bool Sleeves=Model==TEXT("VillageBramble") && TryFit(TEXT("TailoredBramble"),TEXT("SleeveFit"));    const bool Pet=Tortoise || Name==TEXT("Baxter") || Name==TEXT("ButtonsBilly") || Name==TEXT("SootTabby")
         || Name==TEXT("MeadowDoe") || Name==TEXT("MeadowBoar");
     const bool Painted=Pet || Name==TEXT("Ox") || Name==TEXT("Wagon") || Model==TEXT("Barnaby");
     auto* Mat=Painted ? CampScenery::Shader(Pet?TEXT("M_Friend"):
         Name==TEXT("Barnaby")?TEXT("M_Welcome"):TEXT("M_Pelt")) :
         LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Weave.M_Weave"));
+    if (Name==TEXT("VillageEzgi") && FPackageName::DoesPackageExist(TEXT("/Game/Settlers/M_Lamplight")))
+        if (auto* Portrait=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Settlers/M_Lamplight.M_Lamplight")))
+            Mat=Portrait;
     if (Model==TEXT("Barnaby"))
         if (auto* Speaking=CampScenery::Shader(TEXT("M_Speaker"))) Mat=Speaking;
     if (!Mesh || !Mesh->GetSkeleton() || !Mat) return false;
@@ -197,11 +279,11 @@ bool FCampPerformer::Make(ACampState& Owner,const FString& Name,FVector At,float
         Coat->SetTextureParameterValue(TEXT("Albedo"),Paint);
         Mat=Coat;
     }
-    if (Name==TEXT("VillageEzgi") && Mesh->GetMorphTargets().Num()>6)
+    if (Sleeves || (Name==TEXT("VillageEzgi") && Mesh->GetMorphTargets().Num()>6))
     {
         auto* Cloth=NewObject<UCampDrape>(&Owner);
         Cloth->SetSkinnedAssetAndUpdate(Mesh);
-        Cloth->Fit(FPaths::ProjectContentDir()/TEXT("Firelight/Tracks/VillageEzgiDrape.bin"));
+        if (!Sleeves) Cloth->Fit(FPaths::ProjectContentDir()/TEXT("Firelight/Tracks/VillageEzgiDrape.bin"));
         Body=Cloth;
     }
     else

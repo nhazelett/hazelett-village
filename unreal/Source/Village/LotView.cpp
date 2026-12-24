@@ -347,6 +347,16 @@ void FLotScene::Build(ACampState& State,const FLotState& Lot,bool Sign,bool Staf
         Part->AddInstance(FTransform(FRotator(0,Plot.Facing,Roll),Plot.Local(X,Y,Z),FVector(A,B,C)*.01));
     };
     const TCHAR *Oak=TEXT("815033"),*Birch=TEXT("dcaa6d"),*Slate=TEXT("526871"),*Eave=TEXT("703f2b");
+    // The gable slopes away beneath the owl. Project a short oak
+    // landing from the ridge and brace its outer end on the rafter.
+    if (Lot.Stage==3 && Lot.Id==TEXT("band_house"))
+    {
+        Block(D+19,44,345,47,53,8,Oak);
+        Block(D+32,47,350,13,31,4,Birch);
+        Block(D+23,25,326,13,12,44,Eave);
+        Block(D+23,44,323,11,54,8,Oak, -40.);
+        for (double Side:{33.,61.}) Block(D+32,Side,349,15,3,6,Slate);
+    }
     const bool Ruin=Plot.Repair>0;
     const TCHAR* Shingle=TEXT("426467");
     const auto* Design=State.Story.Look(Plot);
