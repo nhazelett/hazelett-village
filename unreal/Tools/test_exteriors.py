@@ -32,6 +32,22 @@ def check_choice(g,seat,look,stage):
     print('PASS seat',seat,look,'stage',stage,flush=True)
 
 
+def check_reveal(g,seat,expected):
+    if seat>g.render:
+        return
+    end=time.monotonic()+20
+    while True:
+        text=g.children[seat][1].read_text(errors='replace')
+        started=text.count('LOT reveal town_hall ')
+        finished=text.count('LOT settled town_hall ')
+        if finished>=expected:
+            break
+        assert time.monotonic()<end,(seat,started,finished)
+        time.sleep(.1)
+    assert started==finished==expected,(seat,started,finished)
+    print('PASS seat',seat,'saw',expected,'town hall reveals')
+
+
 def check(index,count,render):
     info=book(10)
     mission=next(m for m in info['missions'] if m['id']=='hall_raising')
@@ -46,11 +62,15 @@ def check(index,count,render):
             step(g,info,row)
             check_choice(g,1,look,stage)
         finish(g,mission['id'],card='job_card' in mission)
+        check_reveal(g,1,1)
+        if render:
+            time.sleep(.95)
         g.shot(1)
         for seat in range(2,count+1):
             g.launch(seat,['-nosound'])
             g.wait(seat,lambda s:s.ground,120)
             check_choice(g,seat,look,3)
+            check_reveal(g,seat,0)
         until(g,present=(1<<count)-1,timeout=45)
         before=g.checkpoint()['story']
         def verify(state):
@@ -61,7 +81,9 @@ def check(index,count,render):
         g.count=count
         g.start(['-nosound'])
         until(g,present=(1<<count)-1,timeout=60)
-        for seat in range(1,count+1):check_choice(g,seat,look,3)
+        for seat in range(1,count+1):
+            check_choice(g,seat,look,3)
+            check_reveal(g,seat,0)
         verify(g.checkpoint()['story'])
         g.shot(1)
     finally:
@@ -74,6 +96,6 @@ if __name__=='__main__':
     arg=argparse.ArgumentParser()
     arg.add_argument('--peers',type=int,choices=[1,4],default=4)
     arg.add_argument('--choice',type=int,choices=[1,2,3],default=2)
-    arg.add_argument('--render',type=int,choices=[0,1],default=0)
+    arg.add_argument('--render',type=int,choices=[0,1,2],default=0)
     args=arg.parse_args()
     check(args.choice-1,args.peers,args.render)

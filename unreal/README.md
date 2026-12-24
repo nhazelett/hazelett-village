@@ -57,6 +57,10 @@ With Pillow installed and a Development package selected, run `python -B Tools/t
 
 ## Building practice
 
+The campaign renders each site from the host’s lot stage. On an observed finish, a local view keeps the old roof through the first dust, then shows the chosen exterior. The reveal waits for the player’s current conversation. Walking, turning the camera or starting a different activity gives the view back. A new or rejoining player sees the completed building immediately. The optional call `State.StoryScene.Village.Reveal(State, Id)` uses the same transition as the automatic stage listener. It needs no network event and has no save fields.
+
+Use `python -B Tools/test_exteriors.py --peers 4 --render 2 --choice 2` with the illustrated Development setup. The host completes the hall, the second visible player joins late and all four reload. Check that the hall appears only after the vote and work, that only the witness sees a reveal and that the choice survives a cold restart.
+
 To check the story change in a Development package, run `python -B Tools/test_lessons.py 2 --render 1` to restart during the conversation and the Band House choice. `Tools/test_claim_upgrade.py` takes paths to older format 2 snapshots from an isolated Day 2 run under `Saved/Tests/<id>`. It opens a copy twice and checks the choice, stockpile, buildings and any saved mailboxes. Use `Tools/test_story_upgrade.py` for format 1 campaigns.
 
 Open `Try-Building.cmd` in a Development package. It keeps its own two-day save. Gather wood with E if the stockpile is empty. Use F at the pile, carry the bundle to the gold flag and press F again. Brace the frame, vote on the roof and sleep by the fire. The second day has four shed repairs and the cabin door.

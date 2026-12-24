@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "LotWork.h"
 #include "CampAnimation.h"
 #include "SwordFeedback.h"
 #include "StumpRoots.h"
@@ -203,7 +204,14 @@ void ACamper::EaseBladeCamera(float Dt,FMinimalViewInfo& View)
 {
     const auto* Arm=bInWood && WithBlade() && !Crossing() && !FitView?
         FindComponentByClass<USpringArmComponent>():nullptr;
-    if (!Arm) { BladeFov=0; return; }
+    if (!Arm)
+    {
+        BladeFov=0;
+        if (!bInWood && !FitView && !Crossing())
+            if (auto* State=GetWorld()->GetGameState<ACampState>(); State && State->StoryScene.Village.Raising)
+                LotWork::Frame(*State,*this,View);
+        return;
+    }
     const FVector Pivot=Arm->GetComponentLocation();
     // The canopy material hides nearby pine branches and trunks in the
     // middle of this view. Let the long Stump boom use those last metres

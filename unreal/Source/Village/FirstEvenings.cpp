@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "LotWork.h"
 #include "CampScenery.h"
 #include "Engine/World.h"
 #include "Components/PoseableMeshComponent.h"
@@ -97,8 +98,14 @@ void FVillageScene::Show(ACampState& State)
             }
         }
         if (Step==TEXT("first_wall") || Nailing)
-            Wall=Mobile({14,233,196},TEXT("b87344"));
-        if (Step==TEXT("first_wall") || Nailing) Rail=Mobile({9,222,9},TEXT("65371e"));
+        {
+            Wall=NewObject<UStaticMeshComponent>(&State);
+            Wall->SetMobility(EComponentMobility::Movable);
+            Wall->SetCollisionProfileName(TEXT("NoCollision"));
+            Wall->RegisterComponent();
+            Parts.Add(Wall.Get());
+            LotWork::Sill(State,*Wall.Get(),Nailing,Parts);
+        }
         if (Nailing)
         {
             Handle=Mobile({82,5,5},TEXT("8b543b"));
@@ -232,8 +239,6 @@ void FVillageScene::Show(ACampState& State)
         auto Hinge=Lot.WallLift(Up);
         if (Nailing) Hinge.SetRotation(FRotator(0,Lot.Facing,Angle).Quaternion());
         Wall->SetWorldLocationAndRotation(Hinge.TransformPosition({0,0,99}),Hinge.GetRotation());
-        if (Rail.IsValid())
-            Rail->SetWorldLocationAndRotation(Hinge.TransformPosition({11.5,0,Nailing?121.:151.}),Hinge.GetRotation());
     }
     if (Ox.Body && Ox.Take.Length()>0) Ox.Take.Apply(*Ox.Body,FMath::Fmod(T,Ox.Take.Length()));
     if (!Mayor.Body) return;
