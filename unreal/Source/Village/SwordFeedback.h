@@ -18,10 +18,10 @@ namespace SwordFeedback
         double Length,Side,Up;
     };
 
-    constexpr Framing Lens(double Near,double Elder,double Air)
+    constexpr Framing Lens(double Near,double Elder,double Air,double Shoulder=1.,double Duck=0.)
     {
-        return {435.+247.*Near+138.*Elder+(354.-175.*Near-76.*Elder)*Air,
-            94.*Near+13.*Elder,52.-6.*Near+44.*Elder+(215.-30.*Near-41.*Elder)*Air};
+        return {435.+247.*Near+210.*Elder+114.*Duck+(354.-175.*Near-56.*Elder)*Air,
+            94.*Near+(125.*Shoulder-94.)*Elder,52.-6.*Near+68.*Elder+46.*Duck+(215.-30.*Near-65.*Elder)*Air};
     }
 
     constexpr double AirView(int Act,double T,int From=BladeRules::Ready)

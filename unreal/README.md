@@ -152,6 +152,8 @@ Run `Tools/import_stump_score.py` as an Unreal Python commandlet with FFmpeg on 
 
 Shots 21 and 22 join the moving chain to the twisting leap, rolling plunge and a second chain. Shot 23 plays that combination against the Old Stump using the same options as 19. Shots 24 and 25 start from rest and interrupt the rising step with a guard and a roll. Shots 26 and 27 launch from a riposte or dodge counter. Use `python -B Tools/test_blade_moves.py` to check the transition times on four seats. For guest launches run `python -B Tools/test_counters.py 4 --lag-ms 30 --launch parry` and repeat with `--launch roll`. Omit the launch option to check ordinary counters and restart.
 
+Use the same Day 8 test options for shots 33 and 34. Hold the shield against the gold club, parry the next blow, roll under the red root and launch from the return cut. Shot 33 dives into a plunge. Shot 34 raises the shield in the air and tests a late parry after the third cut. The rendered runs compare the moving weapon with the host decision within one frame and check the crown, shoulders, face, base and both roots against the edges of the picture. Repeat with `--steady` for the quieter camera.
+
 Shots 3 and 4 let the fourth cut settle before holding for Skybreak. Shot 32 starts the same hold sixteen frames earlier, while the sword is still sweeping. The player finishes the second Thornling with a spinning leap.
 
 Shots 28 and 29 roll through the same incoming attack at different times. Run `python -B Tools/check_sword_light.py <sword.log>` on each recording to verify only the closer escape earns the strokes. Shots 30 and 31 sidestep in opposite directions behind a shield, cut back across the clearing and retreat while attacking.

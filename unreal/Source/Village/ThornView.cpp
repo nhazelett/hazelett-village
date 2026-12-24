@@ -1,5 +1,6 @@
 #include "Camp.h"
 #include "CampScenery.h"
+#include "StumpRoots.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -14,6 +15,7 @@ struct Briar
     TWeakObjectPtr<UPointLightComponent> Glow;
     FVector Last=FVector::ZeroVector;
     FVector Crown=FVector::ZeroVector;
+    TSharedPtr<FStumpRoots> Stump;
     FTransform Caught=FTransform::Identity;
     FVector CaughtCrown=FVector::ZeroVector;
     double Struck=-10,Pause=0.;
@@ -221,6 +223,7 @@ void ACampState::ShowThorns(float Dt)
             Art.Look=Look;
             Art.Elder=Look==TEXT("ThornElder");
             CampScenery::Dress(*Model,Look);
+            Glow->SetAttenuationRadius(262);
         }
         // Only play this transition for a defeat the viewer actually saw.
         // A save joined in the middle of regrowth must stay empty.
@@ -230,6 +233,7 @@ void ACampState::ShowThorns(float Dt)
         const bool Visible=bWoodView && (T.Life || Finish<1.);
         Model->SetVisibility(Visible);
         Glow->SetVisibility(Visible);
+        if ((!Visible || !T.Boss || !Art.Elder) && Art.Stump) OldStump::Hide(Art.Stump);
         if (!Visible) { Art.Last=T.Point; Art.Overhead=Art.Missed=Art.Parried=Art.Struck=-10; continue; }
         const double Time=FMath::Max(0.,Now-T.At);
         const auto& Move=T.Strike();
@@ -270,8 +274,19 @@ void ACampState::ShowThorns(float Dt)
             }
             Art.Risen=Time;
         }
-        else Art.Risen=-1;
+        else
+        {
+            if (T.Boss && Art.Risen>=0. && Art.Risen<RiseUp) Art.Yaw=T.Yaw;
+            Art.Risen=-1;
+        }
         Art.Yaw+=FMath::UnwindDegrees(T.Yaw-Art.Yaw)*FMath::Min(1.,(T.Buried()?0.:Climbing?(Time<RiseUp?0.:3.2):14.)*Dt);
+        if (T.Boss && Art.Elder)
+        {
+            const auto Base=FMath::Lerp(Art.Last,T.Point,Flash);
+            Art.Crown=OldStump::Draw(Art.Stump,*this,T,*Model,*Glow,
+                {Base,Now,Art.Yaw,Art.Step,Speed,Out,Strain,Roar,Art.Struck,Art.Pause,T.Life?0.:Finish,Art.Strike});
+            continue;
+        }
         const double Twirl=T.Spin && !Boar?360.*Impact-36.*Windup:0.;
         // A sword interruption also stuns, but it sets Hurt on the very
         // same tick. Only a deflected lunge carries through the shield.

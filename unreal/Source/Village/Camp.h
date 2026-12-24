@@ -431,6 +431,7 @@ private:
     FRotator LockRate=FRotator::ZeroRotator;
     float MoveHeading() const;
     float BattleFraming=0,StumpFrame=0,FlightFrame=0;
+    float StumpSide=1,StumpDuck=0;
     float BowFrame=0,StudyFrame=0;
     int32 CameraSeat=0;
     bool bSteadyBlade=false;
