@@ -22,5 +22,6 @@ namespace OldStump
 
     FVector Draw(TSharedPtr<FStumpRoots>& Rig,ACampState& State,const FThorn& Enemy,
         UStaticMeshComponent& Body,UPointLightComponent& Glow,const Frame& F);
+    double ClosingDistance(const ACampState& State,FVector Here,double Now);
     void Hide(TSharedPtr<FStumpRoots>& Rig);
 }

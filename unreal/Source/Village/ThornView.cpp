@@ -1,6 +1,7 @@
 #include "Camp.h"
 #include "CampScenery.h"
 #include "StumpRoots.h"
+#include "StumpMotion.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -109,6 +110,21 @@ struct FThornView
         }
     }
 };
+
+double OldStump::ClosingDistance(const ACampState& State,FVector Here,double Now)
+{
+    if (!State.Glade || !State.bWoodView) return 2200.;
+    double Result=2200.;
+    for (const auto& Art:State.Glade->Cast)
+    {
+        if (!Art.Elder || Art.Alive || !Art.Body.IsValid()) continue;
+        const double Age=Now-Art.Defeat;
+        if (Age>=StumpMotion::FallTime) continue;
+        const double Out=StumpMotion::Ease(1.32,StumpMotion::FallTime,Age);
+        Result=FMath::Min(Result,FVector::Dist2D(Here,Art.Last)+Out*1510.);
+    }
+    return Result;
+}
 
 void ACampState::Clash_Implementation(FVector Point,uint8 Kind,int32 Slot,int32 Damage)
 {
@@ -229,7 +245,9 @@ void ACampState::ShowThorns(float Dt)
         // A save joined in the middle of regrowth must stay empty.
         if (Art.Alive && !T.Life && bWoodView) Art.Defeat=FMath::Max(Now,Art.Struck+Art.Pause);
         Art.Alive=bWoodView && T.Life;
-        const double Finish=FMath::Clamp((Now-Art.Defeat)/.36,0.,1.);
+        if (Art.Alive || !bWoodView) Art.Defeat=-10.;
+        const double Duration=T.Boss && Art.Elder?StumpMotion::FallTime:.36;
+        const double Finish=FMath::Clamp((Now-Art.Defeat)/Duration,0.,1.);
         const bool Visible=bWoodView && (T.Life || Finish<1.);
         Model->SetVisibility(Visible);
         Glow->SetVisibility(Visible);

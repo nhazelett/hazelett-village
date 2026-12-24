@@ -206,11 +206,34 @@ void Claws(FScenePieces& View,const FFamilyStory& S)
         if (!Step) continue;
         const FVector P=Step->Place.Point+FVector(0,112,0);
         const FString Id=FString::Printf(TEXT("claw%d"),I);
-        View.Shape(Id+TEXT("trunk"),P+FVector(0,0,205),{62,62,410},TEXT("65493a"),FRotator(0,40*I,0),TEXT("Cylinder"));
-        View.Shape(Id+TEXT("crown"),P+FVector(0,0,449),{312,312,214},TEXT("4b6d49"),FRotator::ZeroRotator,TEXT("Sphere"));
+        // Use the same split conifers as the trail. Bend the three
+        // scratches around each trunk at the original clue height.
+        const FString Kind=FString::FromInt(I);
+        const FString Foot=TEXT("Roots")+Kind,Top=TEXT("Crown")+Kind;
+        const FRotator Turn(0,40*I,0);
+        if (CampScenery::Model(Foot) && CampScenery::Model(Top))
+        {
+            const double K=1.10+.05*I;
+            View.Part(Id+TEXT("roots"),Foot,FTransform(Turn,P,FVector(K,K,1.28)));
+            View.Part(Id+TEXT("boughs"),Top,FTransform(Turn,P+FVector(0,0,73.*1.28),FVector(K,K,1.15)));
+        }
+        else
+        {
+            View.Shape(Id+TEXT("trunk"),P+FVector(0,0,205),{62,62,410},TEXT("65493a"),Turn,TEXT("Cylinder"));
+            for (int H=0;H<3;++H)
+                View.Shape(Id+TEXT("needle")+FString::FromInt(H),P+FVector(0,0,422.+112.*H),
+                    {338.-63.*H,338.-63.*H,327.},TEXT("244f39"),Turn,TEXT("Cone"));
+        }
         for (int32 J=-1;J<=1;++J)
-            View.Shape(Id+FString::FromInt(J),P+FVector(J*13,-30,Heights[I]+J*5),{5,7,I==2?72.:41.},
-                TEXT("e8b47b"),FRotator(17,0,0));
+        {
+            const FString Mark=Id+FString::FromInt(J);
+            const FVector Out=FRotator(0,J*25.-90.,0).Vector();
+            const FVector At=P+Out*(I==0?31.:27.)+FVector(0,0,Heights[I]+J*5);
+            const FRotator R(15.+J*4.,J*25.,0);
+            const double H=(I==2?74.:46.)-FMath::Abs(J)*5.;
+            View.Shape(Mark+TEXT("cut"),At,{10.3,17.,H+5.},TEXT("60341e"),R,TEXT("Sphere"));
+            View.Shape(Mark,At+Out*3.,{6.6,14.,H},TEXT("ffcd82"),R,TEXT("Sphere"));
+        }
     }
 }
 

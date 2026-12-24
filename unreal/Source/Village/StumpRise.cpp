@@ -95,7 +95,11 @@ bool ACamper::RiseCamera(const ACampState& State,FMinimalViewInfo& View)
     {
         // Over the shoulder: a quiet clearing with a stump in the middle.
         const FVector Way=(T->Point-Mine).GetSafeNormal2D(),Off(-Way.Y,Way.X,0);
-        Eye=Mine-Way*(238.-34.*Age)+Off*84.+FVector(0,0,176);
+        // A companion still on the trail can have a whole grove
+        // between their shoulder and the Stump. Start that view
+        // at the edge of the clearing, on their own line of sight.
+        const double Excess=FMath::Max(0.,FVector::Dist2D(T->Point,Mine)-740.);
+        Eye=Mine+Way*(Excess-238.+34.*Age)+Off*84.+FVector(0,0,176);
         Target=T->Point+FVector(0,0,62);
         View.FOV=float(56.-4.*Age);
     }
@@ -103,16 +107,16 @@ bool ACamper::RiseCamera(const ACampState& State,FMinimalViewInfo& View)
     {
         // Down in the leaves while it comes up.
         const double U=FMath::SmoothStep(RiseUp,RiseStand,Age);
-        Eye=T->Point+Front*(453.+327.*U)+Side*(187.-127.*U)+FVector(0,0,44.+43.*U);
-        Target=T->Point+FVector(0,0,FMath::Lerp(68.,181.,U));
+        Eye=T->Point+Front*(527.+388.*U)+Side*(187.-127.*U)+FVector(0,0,44.+43.*U);
+        Target=T->Point+FVector(0,0,FMath::Lerp(79.,217.,U));
         View.FOV=64;
     }
     else
     {
         const double U=FMath::SmoothStep(RiseStand,RiseTime,Age);
-        Eye=T->Point+Front*(897.-79.*U)-Side*(116.+96.*U)+FVector(0,0,78.+16.*U);
+        Eye=T->Point+Front*(1060.-61.*U)-Side*(116.+96.*U)+FVector(0,0,78.+16.*U);
         // Low enough to stand it above its own name.
-        Target=T->Point+FVector(0,0,179.+7.*U);
+        Target=T->Point+FVector(0,0,221.+8.*U);
         View.FOV=62;
     }
     if (Age>=RiseUp)

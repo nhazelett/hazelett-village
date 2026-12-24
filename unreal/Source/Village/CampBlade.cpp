@@ -1,6 +1,7 @@
 #include "Camp.h"
 #include "CampAnimation.h"
 #include "SwordFeedback.h"
+#include "StumpRoots.h"
 #include "CampJournal.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "CampRules.h"
@@ -175,10 +176,32 @@ void ACamper::BladeImpact(uint8 Effect,uint8 Move,double Now)
 // immediately. A new hit changes the target without teleporting the eye.
 void ACamper::EaseBladeCamera(float Dt,FMinimalViewInfo& View)
 {
-    const auto* Arm=bInWood && WithBlade() && !bSteadyBlade && !Crossing() && !FitView?
+    const auto* Arm=bInWood && WithBlade() && !Crossing() && !FitView?
         FindComponentByClass<USpringArmComponent>():nullptr;
     if (!Arm) { BladeFov=0; return; }
     const FVector Pivot=Arm->GetComponentLocation();
+    // The canopy material hides nearby pine branches and trunks in the
+    // middle of this view. Let the long Stump boom use those last metres
+    // instead of jumping forward when it grazes a trunk. A second sweep
+    // still stops the camera at rocks, walls and any other obstruction.
+    if (StumpFrame>.001f && Arm->IsCollisionFixApplied())
+    {
+        const FVector Start=Pivot+Arm->TargetOffset;
+        const FVector Full=Arm->GetUnfixedCameraPosition();
+        FCollisionQueryParams Query(TEXT("GroveCamera"),false,this);
+        const auto Probe=FCollisionShape::MakeSphere(Arm->ProbeSize);
+        FHitResult Hit;
+        if (GetWorld()->SweepSingleByChannel(Hit,Start,Full,FQuat::Identity,Arm->ProbeChannel,Probe,Query)
+            && !Hit.bStartPenetrating && Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(TEXT("FadingPine")))
+        {
+            const FVector From=Hit.Location;
+            const FVector End=From+(Full-From).GetClampedToMaxSize(299.*StumpFrame);
+            Query.AddIgnoredComponent(Hit.GetComponent());
+            View.Location=GetWorld()->SweepSingleByChannel(Hit,Start,End,FQuat::Identity,Arm->ProbeChannel,Probe,Query)?
+                FVector(Hit.Location):End;
+        }
+    }
+    if (bSteadyBlade) { BladeFov=0; return; }
     const FVector Target=View.Rotation.UnrotateVector(View.Location-Pivot);
     const float Weight=BladeFov>0.f && Dt<.12f?1.f-FMath::Exp(-21.f*Dt):1.f;
     BladeFov=FMath::Lerp(BladeFov,View.FOV,Weight);
@@ -241,6 +264,14 @@ void ACamper::AimAtTarget(float Dt)
                 Near=FMath::Min(Near,Gap);
                 if (T.Boss && T.Met) Elder=FMath::Min(Elder,Gap);
             }
+    if (bInWood && !Crossing() && !AimBow)
+    {
+        // Keep room for the last shower of leaves. Hand aim and
+        // movement straight back to the player on the killing blow.
+        const double Gap=OldStump::ClosingDistance(*State,GetActorLocation(),State->StageTime());
+        Near=FMath::Min(Near,Gap);
+        Elder=FMath::Min(Elder,Gap);
+    }
     StumpFrame=FMath::FInterpTo(StumpFrame,float(1.-FMath::SmoothStep(780.,1520.,Elder)),Dt,4.f);
     if (StumpFrame<.001f) StumpFrame=0;
     const float Frame=float(1.-FMath::SmoothStep(500.,1150.,Near));
@@ -271,8 +302,8 @@ void ACamper::AimAtTarget(float Dt)
     const bool Duel=Focused && Focused->Boss && bInWood && !Crossing();
     const FVector ToStump=Duel?Focused->Point-GetActorLocation():FVector::ZeroVector;
     const double Turn=Duel?FMath::UnwindDegrees(ToStump.Rotation().Yaw-PC->GetControlRotation().Yaw):0.;
-    const bool Reverse=Duel && (StumpSide<0.?Turn<36.:Turn<-80.);
-    StumpSide=FMath::FInterpTo(StumpSide,Reverse?-1.f:1.f,Dt,11.f);
+    const bool Reverse=Duel?(StumpSide<0.?Turn<36.:Turn<-80.):StumpSide<0. && StumpFrame>.003f;
+    StumpSide=FMath::FInterpTo(StumpSide,Reverse?-1.f:1.f,Dt,7.8f);
     const bool Under=Duel && Blade.Action==BladeRules::Dodge && ToStump.SizeSquared2D()<FMath::Square(374.);
     StumpDuck=FMath::FInterpTo(StumpDuck,Under?1.f:0.f,Dt,Under?17.f:7.f);
     if (StumpDuck<.0001f) StumpDuck=0;
@@ -306,10 +337,13 @@ void ACamper::AimAtTarget(float Dt)
         // Keep both silhouettes clear. Movement still aims at the foe, not
         // the offset camera. Bias the view more as the attacker crowds in.
         const double Close=1.-FMath::SmoothStep(88.,345.,Delta.Size2D());
-        const double Offset=BattleFraming*(29.+26.*Close)+StumpFrame*19.;
+        // Hold a three-quarter view through the short back-and-forth
+        // of a duel. Shift behind the shoulder only on a long approach.
+        const double Profile=FMath::Lerp(65.,31.,FMath::SmoothStep(203.,664.,Delta.Size2D()));
+        const double Offset=FMath::Lerp(BattleFraming*(29.+26.*Close),Profile,double(StumpFrame));
         const double AimYaw=Under && Delta.Size2D()<42.?Aim.Yaw:
             Delta.Rotation().Yaw-(Reverse?-Offset:Offset);
-        const FRotator Desired(-12.-BattleFraming*5.+StumpFrame*6.-FlightFrame*5.,AimYaw,0);
+        const FRotator Desired(-12.-BattleFraming*5.+StumpFrame*1.6-FlightFrame*(5.-2.8*StumpFrame),AimYaw,0);
         // Ease into lock instead of jumping to full speed. At a half
         // turn keep the orbit direction, favouring the open side of the
         // shoulder camera when rolling through the target.
@@ -317,7 +351,9 @@ void ACamper::AimAtTarget(float Dt)
         auto Gap=(Desired-Aim).GetNormalized();
         const double Side=Blade.Action==BladeRules::Dodge?1.:FMath::Sign(LockRate.Yaw);
         if (FMath::Abs(Gap.Yaw)>155. && Gap.Yaw*Side<0.) Gap.Yaw+=Side*360.;
-        LockRate.Yaw=FMath::FInterpConstantTo(LockRate.Yaw,FMath::Clamp(Gap.Yaw*7.,-360.,360.),Step,3900.);
+        const double Limit=Duel?168.:360.;
+        const double Speed=FMath::Clamp(Gap.Yaw*(Duel?5.7:7.),-Limit,Limit);
+        LockRate.Yaw=FMath::FInterpConstantTo(LockRate.Yaw,Speed,Step,Duel?1420.:3900.);
         LockRate.Pitch=FMath::FInterpConstantTo(LockRate.Pitch,FMath::Clamp(Gap.Pitch*6.5,-120.,120.),Step,1500.);
         PC->SetControlRotation((Aim+LockRate*Step).GetNormalized());
     }
