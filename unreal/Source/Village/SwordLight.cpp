@@ -19,19 +19,28 @@
 namespace
 {
 using namespace BladeRules;
-constexpr int Columns=37,Rows=11,Capacity=192;
+constexpr int Columns=37,Rows=15,Capacity=192;
+
+// Sword 1 already has the whole stroke. Higher levels stretch its light
+// past the point and scatter more embers within the same fixed pools.
+double Flourish(const ACamper& Player)
+{
+    static const FString Sword(TEXT("sword"));
+    const double Extra=FMath::Max(0.,double(Player.Skills.Level(Sword))-1.);
+    return Extra/(18.+Extra);
+}
 
 struct FLitStrip
 {
     TWeakObjectPtr<UProceduralMeshComponent> Component;
-    TArray<FVector> Positions;
+    TArray<FVector> Positions,Normals;
     TArray<FColor> Colors;
     bool Checked=false;
-    bool Create(AActor& Owner,FVector Center,int N)
+    bool Create(AActor& Owner,FVector Center,int N,const TCHAR* Surface=nullptr)
     {
         if (Checked) return Component.IsValid();
         Checked=true;
-        auto* Silk=CampScenery::Shader(TEXT("M_SwordWake"));
+        auto* Silk=CampScenery::Shader(Surface?Surface:TEXT("M_SwordWake"));
         if (!Silk) return false;
         auto* Model=NewObject<UProceduralMeshComponent>(&Owner);
         Model->SetCanEverAffectNavigation(false);
@@ -44,12 +53,13 @@ struct FLitStrip
         Model->RegisterComponent();
         Component=Model;
         Positions.SetNumZeroed(N);
+        if (Surface) Normals.Init(FVector::UpVector,N);
         Colors.SetNumZeroed(N);
         return true;
     }
     void Begin(const TArray<int32>& Faces)
     {
-        Component->CreateMeshSection(0,Positions,Faces,{},{},Colors,{},false);
+        Component->CreateMeshSection(0,Positions,Faces,Normals,{},Colors,{},false);
     }
     void Put(int I,FVector P,FLinearColor Tint,double Opacity)
     {
@@ -59,12 +69,107 @@ struct FLitStrip
     }
     void Push()
     {
-        Component->UpdateMeshSection(0,Positions,{},{},Colors,{});
+        Component->UpdateMeshSection(0,Positions,Normals,{},Colors,{});
         Component->SetVisibility(true);
     }
     void Hide()
     {
         if (Component.IsValid() && Component->IsVisible()) Component->SetVisibility(false);
+    }
+};
+
+// Split the bark on the light side of the cut. Each flake has two
+// tapered ends, a raised strip of fresh wood and a darker outer rind.
+// All fragments share one unshadowed section with a fixed vertex count.
+struct FWoodFlight
+{
+    struct FChip
+    {
+        FVector From=FVector::ZeroVector,Speed=FVector::ZeroVector;
+        double At=-10.,Life=0.,Length=0.,Roll=0.;
+        bool Leaf=false;
+    };
+    static constexpr int Count=40, Corners=6;
+    FChip Chips[Count];
+    int Next=0;
+    FLitStrip Mesh;
+    double End=-1.;
+
+    void Break(FVector P,FVector Direction,double Now,int Number)
+    {
+        FRandomStream Wind(int32(Now*1613.)+Next);
+        for (int I=0;I<Number;++I)
+        {
+            auto& C=Chips[Next];
+            Next=(Next+1)%Count;
+            C.Leaf=I%3==0;
+            const auto Out=(Wind.VRand()+Direction*.48).GetSafeNormal2D();
+            C.From=P+Out*Wind.FRandRange(8.,32.);
+            C.At=Now;
+            C.Length=Wind.FRandRange(4.8,12.7)*(I%5==1?1.32:1.);
+            C.Roll=Wind.FRandRange(-180.,180.);
+            C.Speed=Out*Wind.FRandRange(108.,443.)+FVector(0,0,Wind.FRandRange(169.,418.));
+            C.Life=C.Leaf?Wind.FRandRange(.56,.79):Wind.FRandRange(.36,.68);
+            End=FMath::Max(End,Now+C.Life);
+        }
+    }
+
+    void Update(ACampState& State,double Now,bool Visible)
+    {
+        if (!Visible || Now>End || End<0.)
+        {
+            Mesh.Hide();
+            if (!Visible)
+            {
+                End=-1.;
+                for (auto& C:Chips) C.Life=0.;
+            }
+            return;
+        }
+        if (!Mesh.Create(State,Chips[0].From,Count*Corners,TEXT("M_Field"))) return;
+        for (int I=0;I<Count;++I)
+        {
+            const auto& C=Chips[I];
+            const double T=Now-C.At;
+            const int J=I*Corners;
+            if (T<0. || T>=C.Life)
+            {
+                for (int K=0;K<Corners;++K) Mesh.Positions[J+K]=FVector::ZeroVector;
+                continue;
+            }
+            const double Age=T/C.Life;
+            const double Flutter=C.Leaf?FMath::Sin(T*21.+C.Roll):0.;
+            const auto Air=C.Speed*(T*(1.-(C.Leaf?.55:.2)*Age));
+            auto P=C.From+Air-FVector(0,0,T*T*(C.Leaf?226.:510.));
+            P.Z=FMath::Max(P.Z,C.From.Z-61.);
+            P+=Air.GetSafeNormal2D().Cross(FVector::UpVector)*(Flutter*Age*32.);
+            const auto Tumble=FRotator(C.Roll+T*539.,C.Speed.Rotation().Yaw+156.*T,Flutter*46.+T*590.).Quaternion();
+            const double L=C.Length*(1.-FMath::SmoothStep(.57,1.,Age));
+            const FVector X=Tumble.GetForwardVector()*L,Y=Tumble.GetRightVector()*(L*(C.Leaf?.43:.214));
+            const FVector Z=Tumble.GetUpVector()*(L*(C.Leaf?.062:.13));
+            const FLinearColor Skin=C.Leaf?FLinearColor(.105f,.29f,.023f):FLinearColor(.18f,.056f,.014f);
+            const FLinearColor Cut=C.Leaf?FLinearColor(.64f,.97f,.08f):FLinearColor(.99f,.62f,.205f);
+            Mesh.Put(J,P-X,Skin,0.);
+            Mesh.Put(J+1,P+X,Cut,0.);
+            Mesh.Put(J+2,P+Y-X*.21,Skin,0.);
+            Mesh.Put(J+3,P+Z,Cut,0.);
+            Mesh.Put(J+4,P-Y+X*.13,Skin,0.);
+            Mesh.Put(J+5,P-Z,Skin,0.);
+            for (int K=0;K<Corners;++K)
+                Mesh.Normals[J+K]=(Mesh.Positions[J+K]+Mesh.Component->GetComponentLocation()-P).GetSafeNormal();
+        }
+        if (!Mesh.Component->GetNumSections())
+        {
+            TArray<int32> Faces;
+            for (int I=0;I<Count;++I)
+                for (int K=0;K<4;++K)
+                {
+                    const int A=I*Corners,B=A+2+K,C=A+2+(K+1)%4;
+                    Faces.Append({A,B,C,A+1,C,B});
+                }
+            Mesh.Begin(Faces);
+        }
+        Mesh.Push();
     }
 };
 
@@ -82,16 +187,17 @@ struct FShard
     FVector Start=FVector::ZeroVector,Velocity=FVector::ZeroVector;
     FLinearColor Hue=FLinearColor::White;
     uint8 Wisp=0;
+    double Streak=.026;
 };
 
 FLinearColor Tone(int Action)
 {
     switch (Action)
     {
-    case Light4: case Heavy: case Riposte: return {1,.54f,.14f};
-    case Leap: case ReturnCut: return {.12f,.94f,.82f};
-    case Thrust: case Dash: return {.65f,.81f,1};
-    default: return {.34f,.79f,.88f};
+    case Light4: case Heavy: case Riposte: return {.072f,.26f,1.f};
+    case Leap: case ReturnCut: return {.036f,.36f,1.f};
+    case Thrust: case Dash: return {.099f,.43f,1.f};
+    default: return {.046f,.29f,1.f};
     }
 }
 
@@ -350,7 +456,9 @@ struct FBladeWake
         Glint(Player,Sword,Tone(Frame.Move),Power*(Local?1.:.72),GlintAge);
         if (History.Num() && (Now<History.Last().At || Now-History.Last().At>.16 ||
             FVector::DistSquared(Origin,History.Last().Center)>FMath::Square(190.))) History.Reset();
-        const double Span=Frame.Move==Leap?.101:Frame.Move==Heavy?.151:.123;
+        const bool Plunge=Frame.Move==Heavy;
+        const bool WideCut=Plunge || Frame.Move==Light4 || Frame.Move==Leap;
+        const double Span=Frame.Move==Leap?.127:Plunge?.184:.163;
         while (History.Num()>2 && History[1].At<Now-Span) History.RemoveAt(0,1,EAllowShrinking::No);
         if (History.Num() && History.Last().At==Now) return;
         if (SweepNow && Power>0.)
@@ -364,18 +472,22 @@ struct FBladeWake
         if (History.Num()<2 || !Mesh.Create(Player,Origin,Rows*Columns)) return;
         const double First=FMath::Max(History[0].At,Now-Span);
         const double Last=History.Last().At;
-        // Sample in seconds so the wake keeps the same length at 30, 60 and 120 Hz.
-        // From directly behind, the descending wake is almost edge-on.
-        // Give only the older light some breadth, leaving the live edge and
-        // the entire path of the tip exactly on the sword.
+        // The silk is lofted between actual hand samples. Open its
+        // inner hem toward the camera on an edge-on chop or sweep.
+        // Keep the leading edge seated against the sharpened steel.
+        const double Mastery=Flourish(Player);
+        const double Reach=(WideCut?38.:25.)+Mastery*34.;
+        const bool Point=Frame.Move==Thrust;
         FVector Feather=FVector::ZeroVector;
-        if (Local && Frame.Move==Heavy)
-            if (const auto* PC=Player.GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
-            {
-                const auto Sight=(Player.GetActorLocation()-PC->PlayerCameraManager->GetCameraLocation()).GetSafeNormal2D();
-                const double Face=Sight.Dot(Player.GetActorForwardVector());
-                Feather=Player.GetActorRightVector()*(23.0*FMath::SmoothStep(.88,.997,Face));
-            }
+        if (const auto* PC=Player.GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+        {
+            const auto Sight=(Player.GetActorLocation()-PC->PlayerCameraManager->GetCameraLocation()).GetSafeNormal();
+            const double Face=FMath::Abs(Sight.Dot(Player.GetActorForwardVector()));
+            if (Plunge || Frame.Move==Light3)
+                Feather=Player.GetActorRightVector()*((Plunge?66.:47.)*FMath::SmoothStep(.54,.98,Face));
+            else if (Frame.Move!=Leap)
+                Feather=FVector::UpVector*((Frame.Move==Light4?41.:29.)*(1.-FMath::SmoothStep(.12,.68,FMath::Abs(Sight.Z))));
+        }
         int B=1;
         for (int X=0;X<Columns;++X)
         {
@@ -393,20 +505,36 @@ struct FBladeWake
                 Q.Center,(Ahead.Center-P.Center)*(Delta/(Ahead.At-P.At)),Mix);
             const auto Rotation=FQuat::FindBetweenNormals(P.Direction,Q.Direction);
             const auto Axis=FQuat::Slerp(FQuat::Identity,Rotation,Mix).RotateVector(P.Direction);
-            const double Life=1.-FMath::SmoothStep(.0,Span,Now-T);
-            const double Fade=Life*FMath::Lerp(P.Power,Q.Power,Mix)*FMath::SmoothStep(0.,.028,T-First)*(Local?1.:.62);
+            const double Life=1.-FMath::SmoothStep(.027,Span,Now-T);
+            const double Weight=FMath::Lerp(P.Power,Q.Power,Mix);
+            const double Fade=Life*Weight*FMath::SmoothStep(0.,.019,T-First)*(Local?1.:.61);
             const auto Tint=FMath::Lerp(P.Color,Q.Color,float(Mix));
-            // Taper the tail to the blade's point. A narrow glint stays on
-            // the steel while a softer, split thread follows the bevel.
-            const double Breadth=(.12+.88*Life*Life)*(.54+.46*FMath::SmoothStep(0.,.032,Last-T));
-            const auto Spread=Feather*(Breadth*FMath::SmoothStep(0.,.031,Last-T));
-            constexpr double Along[]={.166,.36,.56,.638,.668,.785,.836,.893,.961,.987,1.};
-            constexpr double Value[]={0.,.014,.036,.013,.126,.034,.107,.038,.18,.77,0.};
+            // A soft wash, two fine filaments and a sharp white rim.
+            // Change their separation rather than drawing parallel bands.
+            const double Age=Last-T;
+            const double Open=FMath::SmoothStep(0.,.046,Age);
+            const double Breadth=(.06+.94*Life)*(.65+.35*Open);
+            auto Spread=Feather*(Breadth*Open);
+            // An end-on thrust travels along its own blade. Fan one
+            // coiling thread away from it to show the full extension.
+            if (Point)
+            {
+                const double Angle=.64+Age*24.;
+                const auto Ray=Player.GetActorRightVector()*FMath::Sin(Angle)+FVector::UpVector*FMath::Cos(Angle);
+                Spread=Ray*((57.+Mastery*18.)*FMath::SmoothStep(.0,.065,Age));
+            }
+            const double Arch=Frame.Move==Light1?34.*FMath::Sin(UE_DOUBLE_PI*Age/Span):0.;
+            const double Edge=81.45+Reach*FMath::SmoothStep(.0,.045,Age)*(.72+.28*Weight);
+            constexpr double Along[Rows]={.18,.33,.49,.54,.565,.61,.715,.758,.78,.87,.928,.959,.982,1.,1.042};
+            constexpr double Value[Rows]={0.,.036,.103,.085,.228,.119,.176,.359,.212,.248,.293,.58,.97,.34,0.};
             for (int Y=0;Y<Rows;++Y)
             {
-                const double D=81.45*(1.-(1.-Along[Y])*Breadth);
-                const auto Color=FMath::Lerp(Tint,FLinearColor::White,Y==9?.64f:Y==6?.21f:.0f);
-                Mesh.Put(X*Rows+Y,Hand+Axis*D+Spread*(1.-Along[Y]),Color,Fade*Value[Y]);
+                const double Qs=Along[Y];
+                const double D=Edge*(1.-(1.-Qs)*Breadth);
+                const float White=Y==12?.89f:Y==11?.44f:Y==7?.29f:Y==4?.14f:.0f;
+                const auto Color=FMath::Lerp(Tint,FLinearColor::White,White);
+                const auto Offset=Spread*(Point?Qs:1.-Qs)-FVector::UpVector*(Arch*Qs);
+                Mesh.Put(X*Rows+Y,Hand+Axis*D+Offset,Color,Fade*Value[Y]);
             }
         }
         if (!Mesh.Component->GetNumSections())
@@ -430,7 +558,7 @@ void ACamper::UpdateWake(const FBladePose& Frame)
     if (FParse::Param(FCommandLine::Get(),TEXT("SwordBare"))) { HideWake(); return; }
 #endif
     auto* Stage=GetWorld()->GetGameState<ACampState>();
-    if (!Stage || !Stage->bWoodView) { HideWake(); return; }
+    if (!Stage || (!Stage->bWoodView && !UsingPost())) { HideWake(); return; }
     if (!Wake) Wake=MakeShared<FBladeWake>();
     Wake->Sweep(*this,Frame,Frame.Sword*GetMesh()->GetComponentTransform(),GetWorld()->GetTimeSeconds());
 }
@@ -763,6 +891,7 @@ struct FBladeSparks
 {
     FLitStrip Mesh;
     FStone Stones[34];
+    FWoodFlight Chips;
     FPressure Waves[3];
     FRimFlash Rims[3];
     FCleave Cuts[6];
@@ -771,7 +900,7 @@ struct FBladeSparks
     SwordFeedback::HeavySwing Swings[CampRules::Capacity+1];
     int Next=0;
     double End=-1;
-    void Throw(FVector Position,FVector Forward,double Now,int Count,FLinearColor Hue,bool Slip,bool Directed=false)
+    void Throw(FVector Position,FVector Forward,double Now,int Count,FLinearColor Hue,bool Slip,bool Directed=false,bool Shatter=false)
     {
         FRandomStream R(int32(Now*1000)+Count*13);
         for (int I=0;I<Count;++I)
@@ -780,6 +909,7 @@ struct FBladeSparks
             Next=(Next+1)%Capacity;
             P.Birth=Now;
             P.Start=Position;
+            P.Streak=.026;
             P.Hue=FMath::Lerp(Hue,FLinearColor::White,R.FRandRange(0.f,.74f));
             P.Wisp=Slip && I<22?uint8(I+1):0;
             if (P.Wisp)
@@ -794,6 +924,25 @@ struct FBladeSparks
                 P.Size=R.FRandRange(.76,1.52);
                 P.Velocity=(R.VRand()-Forward*.72+FVector::UpVector*.49).GetSafeNormal()*R.FRandRange(210.,640.);
             }
+            else if (Shatter && I%4==0)
+            {
+                // A few hot needles break the silhouette on the first
+                // frames. The slower embers continue to arc below them.
+                const auto Ray=(R.VRand()+Forward*.34+FVector::UpVector*.41).GetSafeNormal();
+                P.Life=R.FRandRange(.105,.196);
+                P.Streak=R.FRandRange(.039,.076);
+                P.Velocity=Ray*R.FRandRange(929.,1540.);
+                P.Size=R.FRandRange(1.8,3.05);
+                P.Hue=FLinearColor(1.f,R.FRandRange(.23f,.61f),.024f);
+            }
+            else if (Shatter && I%3==1)
+            {
+                const auto Ray=(R.VRand()+Forward*.5+FVector::UpVector*.64).GetSafeNormal();
+                P.Hue=FMath::Lerp(Hue,FLinearColor::White,R.FRandRange(.02f,.24f));
+                P.Life=R.FRandRange(.38,.64);
+                P.Size=R.FRandRange(1.62,2.89);
+                P.Velocity=Ray*R.FRandRange(372.,784.);
+            }
             else if (Directed)
             {
                 // A brief bright fan follows the cut. A few smaller embers
@@ -802,7 +951,7 @@ struct FBladeSparks
                 const auto Ray=(R.VRand()*(Ember?.87:.54)+Forward*(Ember?.38:1.)+
                     FVector::UpVector*(Ember?.91:.15)).GetSafeNormal();
                 P.Life=Ember?R.FRandRange(.235,.365):R.FRandRange(.078,.166);
-                P.Size=Ember?R.FRandRange(.53,.98):R.FRandRange(.87,1.55);
+                P.Size=Ember?R.FRandRange(.84,1.51):R.FRandRange(1.21,2.48);
                 P.Velocity=Ray*(Ember?R.FRandRange(135.,323.):R.FRandRange(431.,925.));
             }
             else
@@ -872,12 +1021,14 @@ void ACampState::Burst(FVector At,uint8 Kind,int32 OwnerSlot,int32 Style)
     UStaticMeshComponent* Block=nullptr;
     const bool Strong=Kind==Contact && (Style==Heavy || Style==Light4 || Style==Riposte);
     bool Jab=false,Local=false;
+    double Mastery=0.;
     FVector Spray=FVector::XAxisVector;
     const bool Shield=Kind==Ring || Kind==Catch;
     for (TActorIterator<ACamper> It(GetWorld());It;++It)
     {
         if (It->Slot!=OwnerSlot || !It->bInWood) continue;
         Local=It->IsLocallyControlled();
+        if (Kind==Contact && It->Blade.Attacking()) Mastery=Flourish(**It);
         Push=FRotator(0,It->Blade.Facing,0).Vector();
         if (Strong)
         {
@@ -947,9 +1098,15 @@ void ACampState::Burst(FVector At,uint8 Kind,int32 OwnerSlot,int32 Style)
         Sparks->Cut=(Sparks->Cut+1)%UE_ARRAY_COUNT(Sparks->Cuts);
     }
     const auto Hue=Kind==Skip?FLinearColor(.11f,.99f,.84f):Kind==Bruise?FLinearColor(.94f,.19f,.09f):
-        Kind==Contact && !Strong?Tone(Style):FLinearColor(1.f,.55f,.069f);
-    const int Count=Kind==Skip?(Local?30:26):Strong?(Local?32:19):(Local?17:11);
-    Sparks->Throw(At,Spray,Now,Count,Hue,Kind==Skip,Kind==Contact);
+        FLinearColor(1.f,Strong?.42f:.59f,.068f);
+    const int Extra=FMath::RoundToInt32(Mastery*(Local?19.:8.));
+    const int Count=Kind==Skip?(Local?30:26):Strong?(Local?40:22)+Extra:(Local?21:13)+Extra;
+    Sparks->Throw(At,Spray,Now,Count,Hue,Kind==Skip,Kind==Contact,Strong);
+    if (Strong && !Jab)
+    {
+        Sparks->Chips.Break(At,Spray,Now,Local?18:10);
+        Sparks->End=FMath::Max(Sparks->End,Sparks->Chips.End);
+    }
 }
 
 void ACampState::UpdateSparks(double Now)
@@ -968,6 +1125,7 @@ void ACampState::UpdateSparks(double Now)
         for (auto& Cut:Light.Cuts) Cut.Birth=-10.;
         for (auto& Wave:Light.Waves) Wave.At=-10.;
     }
+    Light.Chips.Update(*this,Now,bWoodView);
     for (auto& P:Light.Stones) P.Update(Now,bWoodView);
     for (auto& Flash:Light.Rims) Flash.Update(*this,Now,bWoodView);
     for (auto& Cut:Light.Cuts) Cut.Update(*this,Now,bWoodView);
@@ -1017,7 +1175,7 @@ void ACampState::UpdateSparks(double Now)
             continue;
         }
         const auto Mid=P.Start+P.Velocity*T-FVector(0,0,740.*T*T);
-        const auto Length=(P.Velocity-FVector(0,0,1480.*T))*(.026*Fade);
+        const auto Length=(P.Velocity-FVector(0,0,1480.*T))*(P.Streak*Fade);
         const auto Width=FVector::CrossProduct(F,Length).GetSafeNormal()*(P.Size*Fade);
         Light.Mesh.Put(K,Mid-Length,P.Hue,0.);
         Light.Mesh.Put(K+1,Mid+Width,P.Hue,Fade*Fade);
@@ -1041,6 +1199,20 @@ void TrackSwordLight(int32 Frame,const FBladeWake* Trail,const FBladeSparks* Eff
 {
     const auto Shown=[](const auto& Part) { return Part.IsValid() && Part->IsVisible(); };
     int32 Strips=0,Echoes=0,Sheet=0,Quads=0,Wisps=0,Stones=0,Guards=0,Parries=0,Cuts=0,Waves=0,Slams=0,Lamps=0;
+    if (Trail && Shown(Trail->Mesh.Component))
+    {
+        // Width of the rendered wash, measured from a blue thread to
+        // the white rim in the same column. Ignore its transparent tail.
+        const auto& SheetMesh=Trail->Mesh;
+        double Width=0.;
+        for (int X=0;X<Columns;++X)
+        {
+            const int Inner=X*Rows+4,Outer=X*Rows+12;
+            if (SheetMesh.Colors[Inner].A<16 || SheetMesh.Colors[Outer].A<68) continue;
+            Width=FMath::Max(Width,FVector::Dist(SheetMesh.Positions[Inner],SheetMesh.Positions[Outer]));
+        }
+        UE_LOG(LogTemp,Display,TEXT("SWORD_WIDTH %d %d %.3f"),Frame,Trail->LastMove,Width);
+    }
     if (Trail)
     {
         Strips=Shown(Trail->Mesh.Component)+Shown(Trail->Bevel.Component);
@@ -1059,6 +1231,20 @@ void TrackSwordLight(int32 Frame,const FBladeWake* Trail,const FBladeSparks* Eff
                     ++Quads;
                     if (Effects->Pieces[I/4].Wisp) ++Wisps;
                 }
+        }
+        if (Shown(Effects->Chips.Mesh.Component))
+        {
+            ++Stones;
+            int Leaves=0,Bark=0;
+            const auto& Flight=Effects->Chips;
+            for (int I=0;I<FWoodFlight::Count;++I)
+            {
+                const int J=I*FWoodFlight::Corners;
+                if (FVector::DistSquared(Flight.Mesh.Positions[J],Flight.Mesh.Positions[J+1])<1.) continue;
+                if (Flight.Chips[I].Leaf) ++Leaves;
+                else ++Bark;
+            }
+            UE_LOG(LogTemp,Display,TEXT("SWORD_FLAKES %d %d %d"),Frame,Leaves,Bark);
         }
         for (const auto& P:Effects->Stones) Stones+=Shown(P.Piece);
         for (const auto& P:Effects->Rims)
