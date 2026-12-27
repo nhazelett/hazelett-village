@@ -12,13 +12,14 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Campfire Solo - Clem | Clem's Road Home | draft | 9658e40a-1f31-45e3-acce-e815b0634e10, ae5cc260-82f7-400c-bfc2-02d8f466d3bb |
 | Run - Whisperwood Explore | Into the Whisperwood | draft | ddae638b-3b34-4798-9c4b-21f1dad7082b, 9b658b91-d32e-44e8-9002-a706c3ecee4f |
 | Campfire - Warm (duet, night 2: Bramble + Clem) | Two Old Friends | PICKED take 2 (539fc753), banjo+fiddle stems in game | a4cedf68-f337-4048-a796-d0010f9f897c, 539fc753-e386-4c05-bab2-f16ea0c3c324 |
+| Campfire - Trio (Bramble, Clem, Tobin on bass) | Tobin Sits In | takes made 2026-12-27, waiting for Nick | d6dd7fd4-ea92-47d9-bee6-28500826ca83, e828bfae-23af-4600-b0ab-4765f08beffc |
 | Village - Day | Morning in Hazelett | draft | 1958cec0-34f4-4399-91b5-f3c36f34390c, 7880ec1b-60b9-4a22-9de1-2b857a12c50a |
 | Run - Whisperwood Fight (small groups) | Thorns in the Dark | PICKED take 2 | b353608f-8ab8-4331-b8b8-dfd129c085ad, d07967bc-ab1e-4803-8de8-6147576df722 |
 | Run - Whisperwood Fight (crowds, Mossbacks) | Bramble and Blade | PICKED take 2 | df842895-143a-4969-98ba-0916b5898f4d, bcc58c8f-234c-4ead-a70a-4c6cf27592f9 |
 | Run - Rest fire | One More Log | PICKED take 2 | 006353a7-0cd1-43bd-9c8a-d2a62e395c14, a68c8dde-58d6-4301-b587-220545f2be66 |
 | Run - Whisperwood Boss | The Old Stump Wakes | draft | 3e14f8d3-6b55-40d5-8af2-0cf8206235ad, 28fe467c-58c7-4bb9-963f-834640c67d42 |
 | Moment - Ceremony (Mayor's welcome, homestead) | A Place to Call Your Own | draft | 75f62ae7-1fea-42a5-9eb5-ba6a397bdb26, a587fee0-f895-414d-8a22-b2d1eac6c963 |
-| Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | draft | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
+| Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | PICKED take 2 (051e2914) | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
 | Village - Adventure (homestead by day, livelier) | Open Country | PICKED take A (041aaf83), in game | 041aaf83-aac0-4eea-8694-49137d07a03c, 5e1c7b18-84d8-4bdf-8593-b4ed25f58842 |
 | Village - Adventure (building on the homestead) | Timber and Stone | PICKED both takes, in game | 25374400-e5a9-4d6c-a0a1-461e2b5ca057, 4cb85f89-80d8-43f7-b503-2776fe5a3d35 |
 | Village - Adventure (long walks, lilting 6/8) | Barley Wind | KEPT BOTH (2026-12-27), Unreal day music only | bbead810-6897-44b4-94db-00124f7b86d8, 95b04f57-55c5-4273-838a-557fc4c66bae |

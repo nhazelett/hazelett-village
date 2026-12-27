@@ -30,6 +30,8 @@ SONGS=(
     ('FightBramble','bramble_and_blade.ogg'),
     # The lit campfire on a Deep Wood trip (Whisperwood.cpp).
     ('RestFire','one_more_log.ogg'),
+    # Story nights away from the band (DayMusic.cpp).
+    ('NightMoon','under_the_ringed_moon.ogg'),
 )
 
 

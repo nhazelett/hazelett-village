@@ -44,7 +44,8 @@ FDayMusic::FDayMusic(ACampState& Owner)
 {
     Load(Calm,CalmSongs,UE_ARRAY_COUNT(CalmSongs));
     Load(Wide,WideSongs,UE_ARRAY_COUNT(WideSongs));
-    if (Calm.IsEmpty() && Wide.IsEmpty())
+    Moon.Reset(CampScenery::Sound(TEXT("NightMoon")));
+    if (Calm.IsEmpty() && Wide.IsEmpty() && !Moon)
     {
         CAMP_LOG(Display,TEXT("DAY_MUSIC none"));
         return;
@@ -54,7 +55,7 @@ FDayMusic::FDayMusic(ACampState& Owner)
     Voice->bAllowSpatialization=false;
     Voice->bIsUISound=false;
     Voice->RegisterComponent();
-    CAMP_LOG(Display,TEXT("DAY_MUSIC prepared calm=%d homestead=%d"),Calm.Num(),Wide.Num());
+    CAMP_LOG(Display,TEXT("DAY_MUSIC prepared calm=%d homestead=%d night=%d"),Calm.Num(),Wide.Num(),int(Moon.IsValid()));
 }
 
 bool FDayMusic::Permitted(const ACampState& Owner,const ACamper& Local,float& Distance) const
@@ -74,6 +75,17 @@ bool FDayMusic::Permitted(const ACampState& Owner,const ACamper& Local,float& Di
     return Distance>BandQuiet;
 }
 
+// Night in the story, out of the band's earshot. The edge is wider on the way
+// in than on the way out, so standing on it does not start and stop the song.
+bool FDayMusic::Stargazing(const ACampState& Owner,const ACamper& Local,float& Distance) const
+{
+    const auto& Story=Owner.Story;
+    Distance=FVector::Dist2D(Local.GetActorLocation(),Fire);
+    if (!Moon || Owner.bWoodView || Local.bInWood || Owner.Opening.Active()) return false;
+    if (!Story.Campaign() || Story.Phase!=FFamilyStory::Night || Story.Music()) return false;
+    return Distance>(Starry?BandQuiet:BandFar);
+}
+
 USoundWave* FDayMusic::Pick(bool Homestead)
 {
     const bool UseWide=Homestead ? !Wide.IsEmpty() : Calm.IsEmpty();
@@ -86,7 +98,14 @@ void FDayMusic::Update(ACampState& Owner,const ACamper* Local,float Dt)
 {
     if (!Voice) return;
     float Distance=0;
-    const bool Now=Local && Permitted(Owner,*Local,Distance);
+    const bool Night=Local && Stargazing(Owner,*Local,Distance);
+    const bool Now=Night || (Local && Permitted(Owner,*Local,Distance));
+    if (Night!=Starry)
+    {
+        Starry=Night;
+        // Let the crickets have the first moments of the dark.
+        if (Night) Rest=8;
+    }
     if (Now!=Allowed)
     {
         Allowed=Now;
@@ -109,19 +128,20 @@ void FDayMusic::Update(ACampState& Owner,const ACamper* Local,float Dt)
     if (Talking) Target*=TalkDip;
     if (Ducked) Target*=.2f;
     Level=FMath::FInterpTo(Level,Target,Dt,1.5f);
+    const float Loud=Night?NightVolume:Volume;
 
     if (Voice->IsPlaying())
     {
-        Voice->SetVolumeMultiplier(FMath::Max(Volume*Level,.001f));
+        Voice->SetVolumeMultiplier(FMath::Max(Loud*Level,.001f));
         return;
     }
     Rest-=Dt;
     if (Rest>0) return;
-    Rest=FMath::RandRange(20.f,45.f);
-    if (auto* Song=Pick(Distance>Homestead))
+    Rest=Night?FMath::RandRange(45.f,90.f):FMath::RandRange(20.f,45.f);
+    if (auto* Song=Night?Moon.Get():Pick(Distance>Homestead))
     {
         Voice->SetSound(Song);
-        Voice->SetVolumeMultiplier(FMath::Max(Volume*Level,.001f));
+        Voice->SetVolumeMultiplier(FMath::Max(Loud*Level,.001f));
         Voice->FadeIn(3.f,1.f);
         FTitleMusic::Heard(Song->GetName());
         CAMP_LOG(Display,TEXT("DAY_MUSIC track=%s duration=%.2f homestead=%d"),*Song->GetName(),Song->Duration,int(Distance>Homestead));
