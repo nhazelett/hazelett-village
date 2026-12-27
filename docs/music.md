@@ -29,3 +29,7 @@ Suno workspace for all game songs and stems: "It Takes a Village" (Nick, 2026-12
 Nick spends most of his time building on the homestead, so four livelier daytime songs come before more Whisperwood music: Open Country (done), Timber and Stone (done, both takes), Over the Next Hill (done) and Barley Wind. They join the valley day rotation with the calm songs. Same instrument family: guitar, fiddle, tin whistle, mandolin, banjo, upright bass, light hand percussion. Instrumental, about 3 minutes, gentle solo-instrument ending so the quiet gap after them feels natural.
 
 The Unreal port has no valley day music yet. When it does, it should play this rotation (shuffled, quiet gaps, fade at dusk) the way `game/world/sky/day_music.gd` does.
+
+## Music map (2026-12-27)
+
+The full plan of what plays where, the rules and the make order is the Claude Doc "Game music map: what plays where". Step one puts the music we own into Unreal: `unreal/Source/Village/DayMusic.cpp` (village daytime songs) and `unreal/Tools/import_day_music.py`. Next: the short moments on their triggers, then the title theme. Four story pieces were downloaded on 2026-12-27 and kept private until their scenes exist: The Last Light of the Ladder (A Tully's goodbye 5a79a12a, B memorial 04873fcb) and The Hearth Tree (A finale 45e99143, B end credits a317601c).

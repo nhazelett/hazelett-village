@@ -95,6 +95,7 @@ public:
     void ForestLight(bool Wood);
     bool bWoodView=false;
     TSharedPtr<struct FWhisperView> Trail;
+    TSharedPtr<struct FDayMusic> DayTunes;
     UPROPERTY(Replicated) TArray<FThorn> Pack;
     FThornScene Thorns;
     UPROPERTY(Replicated) FDeepRun Deep;
