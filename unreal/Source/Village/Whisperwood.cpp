@@ -252,6 +252,13 @@ struct FWhisperView
     bool Checked=false,Fighting=false;
     float Entry=0;
     double Replay=0,Grace=0;
+    // Ordinary fights: a quick song for small groups, a heavy one for a
+    // crowd or a Mossback (Nick's picks, 2026-12-27).
+    UAudioComponent* Skirmish=nullptr;
+    TStrongObjectPtr<USoundWave> Quick,Heavy;
+    bool Scrapping=false;
+    double Lull=0;
+    int32 LastEntry=-1;
     UAudioComponent* Breeze=nullptr;
     TArray<TStrongObjectPtr<USoundWave>> CombatCues;
     TStrongObjectPtr<UMaterialInterface> SwordWake,SwordEcho;
@@ -291,6 +298,63 @@ struct FWhisperView
         CAMP_LOG(Display,TEXT("STUMP_MUSIC end"));
     }
 
+    void EndSkirmish(float Fade)
+    {
+        if (!Scrapping) return;
+        Scrapping=false;
+        Lull=0;
+        Skirmish->FadeOut(Fade,0.f);
+        Next=Fade+3.;
+        CAMP_LOG(Display,TEXT("FIGHT_MUSIC end"));
+    }
+
+    // Returns true while an ordinary fight holds the music. The song is
+    // chosen once per fight. The exploring songs are in other keys, so
+    // they leave before the fight song is up, never blended under it.
+    bool Scrap(const ACampState& State,const ACamper& Listener,float Dt)
+    {
+        if (!Skirmish || (!Quick && !Heavy)) return false;
+        constexpr double Near=1300.,Far=1900.;
+        int32 Foes=0;
+        bool Moss=false;
+        for (const auto& Foe:State.Pack)
+        {
+            if (Foe.Boss || Foe.Life<=0) continue;
+            if (Foe.Phase==BladeRules::Nest || Foe.Phase==BladeRules::Retreat || Foe.Phase==BladeRules::Gone) continue;
+            if (FVector::DistSquared2D(Listener.GetActorLocation(),Foe.Point)>FMath::Square(Scrapping?Far:Near)) continue;
+            ++Foes;
+            Moss|=Foe.Kind==DeepWood::Mossback;
+        }
+        // Hold through a short gap between foes instead of stopping and starting.
+        Lull=Foes?3.:FMath::Max(0.,Lull-Dt);
+        if (Lull<=0.)
+        {
+            EndSkirmish(2.5f);
+            return false;
+        }
+        if (Scrapping)
+        {
+            if (!Skirmish->IsPlaying()) Skirmish->Play(0.f);
+            return true;
+        }
+        const bool Crowd=(Moss || Foes>=4)?Heavy.IsValid():!Quick.IsValid();
+        auto* Song=(Crowd?Heavy:Quick).Get();
+        // Each fight may open on a different section, all on a downbeat.
+        static const float Openings[2][3]={{0.f,22.1f,93.3f},{0.f,26.91f,89.59f}};
+        int32 Entry=FMath::RandRange(0,2);
+        if (Entry==LastEntry) Entry=(Entry+1)%3;
+        LastEntry=Entry;
+        if (Music->IsPlaying()) Music->FadeOut(.35f,0.f);
+        Skirmish->Stop();
+        Skirmish->SetSound(Song);
+        Skirmish->SetVolumeMultiplier(.7f);
+        Skirmish->FadeIn(.06f,1.f,Openings[Crowd][Entry]);
+        Scrapping=true;
+        FTitleMusic::Heard(Song->GetName());
+        CAMP_LOG(Display,TEXT("FIGHT_MUSIC start=%s foes=%d entry=%d slot=%d"),*Song->GetName(),Foes,Entry,Listener.Slot);
+        return true;
+    }
+
     void Score(ACampState& State,const ACamper& Listener,float Dt)
     {
         if (!Music || !Battle) return;
@@ -327,6 +391,7 @@ struct FWhisperView
         else Grace=FMath::Max(0.,Grace-Dt);
         if (Nearby && Grace>0. && Theme.IsValid())
         {
+            EndSkirmish(.4f);
             const double Now=State.GetWorld()->GetTimeSeconds();
             if (!Fighting || (Now>=Replay && !Battle->IsPlaying()))
             {
@@ -346,6 +411,7 @@ struct FWhisperView
             return;
         }
         EndFight();
+        if (Scrap(State,Listener,Dt)) return;
         if (Music->IsPlaying()) return;
         Next-=Dt;
         if (Next>0) return;
@@ -401,6 +467,10 @@ void ACampState::PlantTrail()
         Trail->Battle->bAutoActivate=false;
         Trail->Battle->bAllowSpatialization=false;
         Trail->Battle->RegisterComponent();
+        Trail->Skirmish=NewObject<UAudioComponent>(this);
+        Trail->Skirmish->bAutoActivate=false;
+        Trail->Skirmish->bAllowSpatialization=false;
+        Trail->Skirmish->RegisterComponent();
         Trail->Breeze=Loop(*this,TEXT("leaves"),Forest(420,1800,792),.26f,9200,13000);
     }
 }
@@ -427,11 +497,16 @@ void ACampState::UpdateTrail(float Dt)
             if (Wood)
             {
                 Trail->PrepareCombat();
+                Trail->Quick.Reset(Sound(TEXT("FightThorns")));
+                Trail->Heavy.Reset(Sound(TEXT("FightBramble")));
+                for (auto* Song:{Trail->Quick.Get(),Trail->Heavy.Get()})
+                    if (Song) UGameplayStatics::PrimeSound(Song);
                 Trail->Next=0;
             }
             else
             {
                 Trail->EndFight();
+                Trail->EndSkirmish(2.f);
                 Trail->Theme.Reset();
                 Trail->Checked=false;
                 Trail->CombatCues.Reset();

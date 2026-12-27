@@ -25,6 +25,9 @@ SONGS=(
     # Title screen theme, both takes (TitleMusic.cpp).
     ('TitleHearthA','hearth_of_hazelett.ogg'),
     ('TitleHearthB','hearth_of_hazelett_b.ogg'),
+    # Ordinary Whisperwood fights (Whisperwood.cpp).
+    ('FightThorns','thorns_in_the_dark.ogg'),
+    ('FightBramble','bramble_and_blade.ogg'),
 )
 
 

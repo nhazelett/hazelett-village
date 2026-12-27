@@ -12,7 +12,8 @@ namespace
 const TCHAR* const Names[]={
     TEXT("DayMorningA"),TEXT("DayMorningB"),TEXT("DayAfternoonA"),TEXT("DayAfternoonB"),
     TEXT("DayBarleyA"),TEXT("DayBarleyB"),TEXT("DayOpenCountry"),TEXT("DayTimberA"),TEXT("DayTimberB"),
-    TEXT("WhisperA"),TEXT("WhisperB"),TEXT("WhisperC"),TEXT("WhisperD"),TEXT("StumpScore")
+    TEXT("WhisperA"),TEXT("WhisperB"),TEXT("WhisperC"),TEXT("WhisperD"),TEXT("StumpScore"),
+    TEXT("FightThorns"),TEXT("FightBramble")
 };
 const TCHAR* const Section=TEXT("Hazelett.Music");
 const TCHAR* const Heard=TEXT("HeardTitleTheme");

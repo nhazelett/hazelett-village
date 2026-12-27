@@ -13,6 +13,8 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Run - Whisperwood Explore | Into the Whisperwood | draft | ddae638b-3b34-4798-9c4b-21f1dad7082b, 9b658b91-d32e-44e8-9002-a706c3ecee4f |
 | Campfire - Warm (duet, night 2: Bramble + Clem) | Two Old Friends | PICKED take 2 (539fc753), banjo+fiddle stems in game | a4cedf68-f337-4048-a796-d0010f9f897c, 539fc753-e386-4c05-bab2-f16ea0c3c324 |
 | Village - Day | Morning in Hazelett | draft | 1958cec0-34f4-4399-91b5-f3c36f34390c, 7880ec1b-60b9-4a22-9de1-2b857a12c50a |
+| Run - Whisperwood Fight (small groups) | Thorns in the Dark | PICKED take 2 | b353608f-8ab8-4331-b8b8-dfd129c085ad, d07967bc-ab1e-4803-8de8-6147576df722 |
+| Run - Whisperwood Fight (crowds, Mossbacks) | Bramble and Blade | PICKED take 2 | df842895-143a-4969-98ba-0916b5898f4d, bcc58c8f-234c-4ead-a70a-4c6cf27592f9 |
 | Run - Whisperwood Boss | The Old Stump Wakes | draft | 3e14f8d3-6b55-40d5-8af2-0cf8206235ad, 28fe467c-58c7-4bb9-963f-834640c67d42 |
 | Moment - Ceremony (Mayor's welcome, homestead) | A Place to Call Your Own | draft | 75f62ae7-1fea-42a5-9eb5-ba6a397bdb26, a587fee0-f895-414d-8a22-b2d1eac6c963 |
 | Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | draft | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
