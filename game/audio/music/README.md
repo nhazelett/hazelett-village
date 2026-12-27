@@ -33,5 +33,7 @@ Whisperwood shuffles these (`whisperwood.json` music.streams): every track once 
 | timber_and_stone.ogg | [Village - Adventure] Timber and Stone, take A (Nick picked both 2026-12-20) | 25374400-e5a9-4d6c-a0a1-461e2b5ca057 |
 | timber_and_stone_b.ogg | [Village - Adventure] Timber and Stone, take B | 4cb85f89-80d8-43f7-b503-2776fe5a3d35 |
 | over_the_next_hill.ogg | [Village - Adventure] Over the Next Hill, take B (Nick picked 2026-12-20) | 49c1a9dc-1b07-4aa7-9bc3-f6ca3b2ada90 |
+| barley_wind.ogg | [Village - Adventure] Barley Wind, take 1 (Nick kept both 2026-12-27) | bbead810-6897-44b4-94db-00124f7b86d8 |
+| barley_wind_b.ogg | [Village - Adventure] Barley Wind, take 2 | 95b04f57-55c5-4273-838a-557fc4c66bae |
 
 `game/world/sky/day_music.gd` + `game/world/data/valley_music.json`: plays only by day after the Mayor's morning, softly (-9 dB under the band, -20 LUFS files), shuffled with 20-45 s quiet gaps, no new song late in the day, 7 s fade out at dusk before the band gathers, first song a few seconds after dawn, dips 10 dB while someone talks or a scene plays, silent inside Whisperwood.

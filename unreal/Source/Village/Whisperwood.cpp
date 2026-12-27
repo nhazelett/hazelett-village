@@ -3,6 +3,7 @@
 #include "CampScenery.h"
 #include "DayMusic.h"
 #include "MomentMusic.h"
+#include "TitleMusic.h"
 #include "TrailRules.h"
 #include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -438,6 +439,13 @@ void ACampState::UpdateTrail(float Dt)
         CAMP_LOG(Display,TEXT("TRAIL_VIEW owner=%d wood=%d"),Local?Local->Slot:0,int(Wood));
     }
     if (Wood && Trail) Trail->Score(*this,*Local,Dt);
+    // The title screen shuffles the songs and nothing else plays there.
+    if (const auto* Mode=GetWorld()->GetAuthGameMode<ACampMode>(); Mode && Mode->bTitle)
+    {
+        if (!TitleTunes && Visible(*this) && GetWorld()->AllowAudioPlayback()) TitleTunes=MakeShared<FTitleMusic>(*this);
+        if (TitleTunes) TitleTunes->Update(Dt);
+        return;
+    }
     // Village daytime songs sit beside the trail's music and never overlap it.
     if (!DayTunes && Visible(*this) && GetWorld()->AllowAudioPlayback()) DayTunes=MakeShared<FDayMusic>(*this);
     if (!Moments && Visible(*this) && GetWorld()->AllowAudioPlayback()) Moments=MakeShared<FMomentMusic>(*this);

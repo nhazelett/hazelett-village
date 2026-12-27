@@ -18,6 +18,7 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Night - Stargazing (away from the fire, under the sky) | Under the Ringed Moon | draft | 4ffb14c3-32f4-412b-99ae-b570c19a920c, 051e2914-6bdf-49d6-aa33-45977f2149ac |
 | Village - Adventure (homestead by day, livelier) | Open Country | PICKED take A (041aaf83), in game | 041aaf83-aac0-4eea-8694-49137d07a03c, 5e1c7b18-84d8-4bdf-8593-b4ed25f58842 |
 | Village - Adventure (building on the homestead) | Timber and Stone | PICKED both takes, in game | 25374400-e5a9-4d6c-a0a1-461e2b5ca057, 4cb85f89-80d8-43f7-b503-2776fe5a3d35 |
+| Village - Adventure (long walks, lilting 6/8) | Barley Wind | KEPT BOTH (2026-12-27), Unreal day music only | bbead810-6897-44b4-94db-00124f7b86d8, 95b04f57-55c5-4273-838a-557fc4c66bae |
 | Village - Adventure (homestead, most adventurous) | Over the Next Hill | PICKED take B (49c1a9dc), in game | 3c48fbb5-b8bb-4086-aa8a-9a89fe5e9149, 49c1a9dc-1b07-4aa7-9bc3-f6ca3b2ada90 |
 
 Music layers: village day (mostly ambience + occasional soft cues), village night (campfire band, positional, ~150 m), exploring (sparse, swells on discovery), runs (adaptive explore/combat + boss themes), moments (ceremonies, wagon, magic moments, run complete). Same instrument family everywhere; quote "Hearth of Hazelett" melodies.
@@ -33,3 +34,5 @@ The Unreal port has no valley day music yet. When it does, it should play this r
 ## Music map (2026-12-27)
 
 The full plan of what plays where, the rules and the make order is the Claude Doc "Game music map: what plays where". Step one puts the music we own into Unreal: `unreal/Source/Village/DayMusic.cpp` (village daytime songs) and `unreal/Tools/import_day_music.py`. Next: the short moments on their triggers, then the title theme. Four story pieces were downloaded on 2026-12-27 and kept private until their scenes exist: The Last Light of the Ladder (A Tully's goodbye 5a79a12a, B memorial 04873fcb) and The Hearth Tree (A finale 45e99143, B end credits a317601c).
+
+Title screen (Nick, 2026-12-27): shuffle all our full songs instead of one theme. The first launch opens with Hearth of Hazelett (once a take is downloaded); the story pieces, short moments and anything from the level 4 run stay out.

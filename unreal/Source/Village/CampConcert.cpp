@@ -1,4 +1,5 @@
 #include "CampConcert.h"
+#include "TitleMusic.h"
 #include "CampWardrobe.h"
 #include "CampDrape.h"
 #include "Misc/Crc.h"
@@ -698,7 +699,9 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
     auto* Bow=Group?Players[0].Voice:nullptr;
     const float Gain=Film?float((.831+.071*FMath::SmoothStep(34.5,36.1,Scene))*
         FMath::SmoothStep(CampOpening::DuetAt,CampOpening::DuetAt+.14,Scene)*
-        (1.-FMath::SmoothStep(46.,CampOpening::Dawn,Scene))):Talk?0.f:1.f;
+        (1.-FMath::SmoothStep(46.,CampOpening::Dawn,Scene))):
+        // The title shuffle replaces the duet preview (Nick, 2026-12-27).
+        (Talk || (Owner.TitleTunes && Owner.TitleTunes->Active()))?0.f:1.f;
     PlaceVoice(Bow,Players[0].Body->GetComponentLocation(),Porch,Gain);
     PlaceVoice(Banjo,Players[1].Body->GetComponentLocation(),Porch,Gain*(Solo?.69f:1.f));
     if (Trio) PlaceVoice(Bass,Smith.Tobin.Body->GetComponentLocation(),Porch,.4f*Gain);

@@ -9,7 +9,8 @@ namespace
 {
 // Imported by Tools/import_day_music.py into the private Firelight pack.
 const TCHAR* const CalmSongs[]={
-    TEXT("DayMorningA"),TEXT("DayMorningB"),TEXT("DayAfternoonA"),TEXT("DayAfternoonB"),TEXT("DayBarley")
+    TEXT("DayMorningA"),TEXT("DayMorningB"),TEXT("DayAfternoonA"),TEXT("DayAfternoonB"),
+    TEXT("DayBarleyA"),TEXT("DayBarleyB")
 };
 // Over the Next Hill stays out so the Old Stump's music keeps its weight.
 const TCHAR* const WideSongs[]={

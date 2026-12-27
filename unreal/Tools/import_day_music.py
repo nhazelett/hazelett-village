@@ -3,8 +3,7 @@
 Run as an Unreal Python commandlet with ffmpeg on PATH. It reads the approved
 recordings in game/audio/music (see its README) and creates each missing
 /Game/Firelight/Land/Day* sound once. Existing assets are only checked.
-Songs not in the checkout yet (Barley Wind until Nick picks a take) are
-skipped; the game plays whatever is present.
+Songs not in the checkout are skipped; the game plays whatever is present.
 """
 from pathlib import Path
 import subprocess
@@ -18,7 +17,8 @@ SONGS=(
     ('DayMorningB','morning_over_hazelett_b.ogg'),
     ('DayAfternoonA','long_afternoon.ogg'),
     ('DayAfternoonB','long_afternoon_b.ogg'),
-    ('DayBarley','barley_wind.ogg'),
+    ('DayBarleyA','barley_wind.ogg'),
+    ('DayBarleyB','barley_wind_b.ogg'),
     ('DayOpenCountry','open_country.ogg'),
     ('DayTimberA','timber_and_stone.ogg'),
     ('DayTimberB','timber_and_stone_b.ogg'),

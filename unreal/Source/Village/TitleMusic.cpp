@@ -1,0 +1,75 @@
+#include "TitleMusic.h"
+#include "Camp.h"
+#include "CampScenery.h"
+#include "Components/AudioComponent.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Sound/SoundWave.h"
+
+namespace
+{
+// Full songs only, from the packs the day, trail and fight music already use.
+// Never the story pieces (Act V goodbye, the finale) or the short moments.
+const TCHAR* const Names[]={
+    TEXT("DayMorningA"),TEXT("DayMorningB"),TEXT("DayAfternoonA"),TEXT("DayAfternoonB"),
+    TEXT("DayBarleyA"),TEXT("DayBarleyB"),TEXT("DayOpenCountry"),TEXT("DayTimberA"),TEXT("DayTimberB"),
+    TEXT("WhisperA"),TEXT("WhisperB"),TEXT("WhisperC"),TEXT("WhisperD"),TEXT("StumpScore")
+};
+const TCHAR* const Section=TEXT("Hazelett.Music");
+const TCHAR* const Heard=TEXT("HeardTitleTheme");
+}
+
+FTitleMusic::FTitleMusic(ACampState& Owner)
+{
+    for (const auto* Name:Names)
+        if (auto* Wave=CampScenery::Sound(Name)) Songs.Emplace(Wave);
+    // Hearth of Hazelett, imported as TitleHearth once Nick's take is downloaded.
+    if (auto* Wave=CampScenery::Sound(TEXT("TitleHearth")))
+    {
+        Theme.Reset(Wave);
+        Songs.Emplace(Wave);
+        bool bHeard=false;
+        GConfig->GetBool(Section,Heard,bHeard,GGameUserSettingsIni);
+        bFirst=!bHeard;
+    }
+    if (Songs.IsEmpty())
+    {
+        CAMP_LOG(Display,TEXT("TITLE_MUSIC none"));
+        return;
+    }
+    Voice=NewObject<UAudioComponent>(&Owner);
+    Voice->bAutoActivate=false;
+    Voice->bAllowSpatialization=false;
+    Voice->RegisterComponent();
+    CAMP_LOG(Display,TEXT("TITLE_MUSIC prepared=%d first_theme=%d"),Songs.Num(),int(bFirst));
+}
+
+void FTitleMusic::Update(float Dt)
+{
+    if (!Voice || Voice->IsPlaying()) return;
+    Rest-=Dt;
+    if (Rest>0) return;
+    Rest=4;
+    USoundWave* Song=nullptr;
+    if (bFirst && Theme)
+    {
+        Song=Theme.Get();
+        bFirst=false;
+        GConfig->SetBool(Section,Heard,true,GGameUserSettingsIni);
+        GConfig->Flush(false,GGameUserSettingsIni);
+    }
+    else
+    {
+        if (Bag.IsEmpty())
+        {
+            for (int32 I=0;I<Songs.Num();++I) Bag.Add(I);
+            for (int32 I=Songs.Num()-1;I>0;--I) Bag.Swap(I,FMath::RandRange(0,I));
+            if (Songs.Num()>1 && Bag.Last()==Last) Bag.Swap(0,Songs.Num()-1);
+        }
+        Last=Bag.Pop();
+        Song=Songs[Last].Get();
+    }
+    Voice->SetSound(Song);
+    Voice->SetVolumeMultiplier(Volume);
+    Voice->FadeIn(2.f,1.f);
+    CAMP_LOG(Display,TEXT("TITLE_MUSIC track=%s duration=%.2f"),*Song->GetName(),Song->Duration);
+}

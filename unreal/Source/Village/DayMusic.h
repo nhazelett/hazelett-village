@@ -12,7 +12,7 @@ class USoundWave;
 // Each listener hears their own mix. Nothing here is replicated: the story
 // phase, the wood flag and the listener's position already are.
 //
-// Near the fire it plays the calm set; out on the homestead the livelier set.
+// Near the fire it plays the calm set (with both Barley Wind takes); out on the homestead the livelier set.
 // One song, then a quiet rest of birds and wind. It never starts while the
 // band can be heard, fades out when the day ends or the player enters the
 // wood, and dips while someone talks.
