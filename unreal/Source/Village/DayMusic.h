@@ -37,6 +37,8 @@ struct FDayMusic
     bool Allowed=false, Starry=false;
     // Set while a short moment plays over the place music.
     bool Ducked=false;
+    // Set while the walking song after a won trip is still playing.
+    bool Held=false;
 
     explicit FDayMusic(ACampState& Owner);
     void Update(ACampState& Owner,const ACamper* Local,float Dt);

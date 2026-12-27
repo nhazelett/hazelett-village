@@ -32,6 +32,8 @@ SONGS=(
     ('RestFire','one_more_log.ogg'),
     # Story nights away from the band (DayMusic.cpp).
     ('NightMoon','under_the_ringed_moon.ogg'),
+    # The way back from a won Deep Wood trip (Whisperwood.cpp).
+    ('RoadHome','the_long_way_home.ogg'),
 )
 
 

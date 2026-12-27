@@ -17,6 +17,7 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Village - Day | Morning in Hazelett | draft | 1958cec0-34f4-4399-91b5-f3c36f34390c, 7880ec1b-60b9-4a22-9de1-2b857a12c50a |
 | Run - Whisperwood Fight (small groups) | Thorns in the Dark | PICKED take 2 | b353608f-8ab8-4331-b8b8-dfd129c085ad, d07967bc-ab1e-4803-8de8-6147576df722 |
 | Run - Whisperwood Fight (crowds, Mossbacks) | Bramble and Blade | PICKED take 2 | df842895-143a-4969-98ba-0916b5898f4d, bcc58c8f-234c-4ead-a70a-4c6cf27592f9 |
+| Run - Walk Home | The Long Way Home | PICKED take 2 | dedc87a3-3483-4144-9b22-b4e57311d315, a98cc171-ebb3-4432-983b-ede9dea4ad43 |
 | Run - Rest fire | One More Log | PICKED take 2 | 006353a7-0cd1-43bd-9c8a-d2a62e395c14, a68c8dde-58d6-4301-b587-220545f2be66 |
 | Run - Whisperwood Boss | The Old Stump Wakes | draft | 3e14f8d3-6b55-40d5-8af2-0cf8206235ad, 28fe467c-58c7-4bb9-963f-834640c67d42 |
 | Moment - Ceremony (Mayor's welcome, homestead) | A Place to Call Your Own | draft | 75f62ae7-1fea-42a5-9eb5-ba6a397bdb26, a587fee0-f895-414d-8a22-b2d1eac6c963 |

@@ -265,6 +265,13 @@ struct FWhisperView
     TStrongObjectPtr<USoundWave> Log;
     bool Resting=false;
     double Kindle=0;
+    // A finished Deep Wood trip has a walking song, "The Long Way Home"
+    // (Nick's pick, 2026-12-27). Once a trip, and it carries on into the
+    // village until the listener is back in earshot of the band.
+    UAudioComponent* Stroll=nullptr;
+    TStrongObjectPtr<USoundWave> Road;
+    bool Finished=false,Strolled=false;
+    double Homeward=0;
     UAudioComponent* Breeze=nullptr;
     TArray<TStrongObjectPtr<USoundWave>> CombatCues;
     TStrongObjectPtr<UMaterialInterface> SwordWake,SwordEcho;
@@ -352,6 +359,7 @@ struct FWhisperView
         LastEntry=Entry;
         if (Music->IsPlaying()) Music->FadeOut(.35f,0.f);
         EndRest(.35f);
+        EndWalk(.35f);
         Skirmish->Stop();
         Skirmish->SetSound(Song);
         Skirmish->SetVolumeMultiplier(.7f);
@@ -389,6 +397,7 @@ struct FWhisperView
         }
         if (!Resting)
         {
+            EndWalk(1.5f);
             // Let the exploring or fight song leave before this one enters.
             if (Music->IsPlaying()) Music->FadeOut(1.5f,0.f);
             Resting=true;
@@ -405,6 +414,44 @@ struct FWhisperView
         FTitleMusic::Heard(Log->GetName());
         CAMP_LOG(Display,TEXT("REST_MUSIC start=%s slot=%d"),*Log->GetName(),Listener.Slot);
         return true;
+    }
+
+    void EndWalk(float Fade)
+    {
+        if (!Stroll || !Stroll->IsPlaying()) return;
+        Stroll->FadeOut(Fade,0.f);
+        Next=Fade+3.;
+        CAMP_LOG(Display,TEXT("ROAD_MUSIC end"));
+    }
+
+    void StartWalk()
+    {
+        Strolled=true;
+        if (!Stroll || !Road) return;
+        if (Music->IsPlaying()) Music->FadeOut(1.5f,0.f);
+        Stroll->Stop();
+        Stroll->SetSound(Road.Get());
+        Stroll->SetVolumeMultiplier(.6f);
+        Stroll->FadeIn(1.5f,1.f);
+        FTitleMusic::Heard(Road->GetName());
+        CAMP_LOG(Display,TEXT("ROAD_MUSIC start=%s"),*Road->GetName());
+    }
+
+    // Returns true while the walking song holds the music in the wood.
+    bool Walk(const ACampState& State,const ACamper& Listener)
+    {
+        const bool Won=State.Deep.Level && Listener.InDeep() && State.Deep.Won(DeepWood::Stops-1);
+        const double Now=State.GetWorld()->GetTimeSeconds();
+        if (!Won)
+        {
+            // Another trip, or still on this one.
+            if (State.Deep.Level && Listener.InDeep()) Finished=Strolled=false;
+            return Stroll && Stroll->IsPlaying();
+        }
+        // Leave the win its own short moment before the walk begins.
+        if (!Finished) { Finished=true; Homeward=Now+20.; }
+        if (!Strolled && Now>=Homeward) StartWalk();
+        return !Strolled || (Stroll && Stroll->IsPlaying());
     }
 
     void Score(ACampState& State,const ACamper& Listener,float Dt)
@@ -445,6 +492,7 @@ struct FWhisperView
         {
             EndSkirmish(.4f);
             EndRest(.4f);
+            EndWalk(.4f);
             const double Now=State.GetWorld()->GetTimeSeconds();
             if (!Fighting || (Now>=Replay && !Battle->IsPlaying()))
             {
@@ -466,6 +514,7 @@ struct FWhisperView
         EndFight();
         if (Scrap(State,Listener,Dt)) return;
         if (Rest(State,Listener)) return;
+        if (Walk(State,Listener)) return;
         if (Music->IsPlaying()) return;
         Next-=Dt;
         if (Next>0) return;
@@ -529,6 +578,10 @@ void ACampState::PlantTrail()
         Trail->Hearth->bAutoActivate=false;
         Trail->Hearth->bAllowSpatialization=false;
         Trail->Hearth->RegisterComponent();
+        Trail->Stroll=NewObject<UAudioComponent>(this);
+        Trail->Stroll->bAutoActivate=false;
+        Trail->Stroll->bAllowSpatialization=false;
+        Trail->Stroll->RegisterComponent();
         Trail->Breeze=Loop(*this,TEXT("leaves"),Forest(420,1800,792),.26f,9200,13000);
     }
 }
@@ -558,7 +611,8 @@ void ACampState::UpdateTrail(float Dt)
                 Trail->Quick.Reset(Sound(TEXT("FightThorns")));
                 Trail->Heavy.Reset(Sound(TEXT("FightBramble")));
                 Trail->Log.Reset(Sound(TEXT("RestFire")));
-                for (auto* Song:{Trail->Quick.Get(),Trail->Heavy.Get(),Trail->Log.Get()})
+                Trail->Road.Reset(Sound(TEXT("RoadHome")));
+                for (auto* Song:{Trail->Quick.Get(),Trail->Heavy.Get(),Trail->Log.Get(),Trail->Road.Get()})
                     if (Song) UGameplayStatics::PrimeSound(Song);
                 Trail->Next=0;
             }
@@ -567,6 +621,9 @@ void ACampState::UpdateTrail(float Dt)
                 Trail->EndFight();
                 Trail->EndSkirmish(2.f);
                 Trail->EndRest(2.f);
+                // Leaving quickly after a win still gets the walking song.
+                if (Local && Trail->Finished && !Trail->Strolled) Trail->StartWalk();
+                Trail->Finished=false;
                 Trail->Theme.Reset();
                 Trail->Checked=false;
                 Trail->CombatCues.Reset();
@@ -587,8 +644,13 @@ void ACampState::UpdateTrail(float Dt)
     if (!DayTunes && Visible(*this) && GetWorld()->AllowAudioPlayback()) DayTunes=MakeShared<FDayMusic>(*this);
     if (!Moments && Visible(*this) && GetWorld()->AllowAudioPlayback()) Moments=MakeShared<FMomentMusic>(*this);
     if (Moments) Moments->Update(*this,Dt);
+    // The walking song has the way back to itself, then gives way to the fire.
+    const bool Walking=Trail && Trail->Stroll && Trail->Stroll->IsPlaying();
+    if (Walking && !Wood && (!Local || Opening.Active() ||
+        FVector::Dist2D(Local->GetActorLocation(),FVector(264,-26,0))<FDayMusic::BandQuiet)) Trail->EndWalk(4.f);
     if (DayTunes)
     {
+        DayTunes->Held=Walking;
         DayTunes->Ducked=Moments && Moments->Playing();
         DayTunes->Update(*this,Local,Dt);
     }

@@ -22,6 +22,7 @@ Night one (Bramble alone): first_embers_banjo loops. After the wagon: two_old_fr
 | bramble_and_blade.ogg | Bramble and Blade, take 2 (Nick picked 2026-12-27) | bcc58c8f-234c-4ead-a70a-4c6cf27592f9 | big fights and Mossbacks, about 146 bpm, Unreal only |
 | one_more_log.ogg | One More Log, take 2 (Nick picked 2026-12-27) | a68c8dde-58d6-4301-b587-220545f2be66 | the lit campfire on a Deep Wood trip, -20 LUFS, Unreal only |
 | under_the_ringed_moon.ogg | Under the Ringed Moon, take 2 (Nick picked 2026-12-27) | 051e2914-6bdf-49d6-aa33-45977f2149ac | village nights away from the fire, -20 LUFS, Unreal only |
+| the_long_way_home.ogg | The Long Way Home, take 2 (Nick picked 2026-12-27) | a98cc171-ebb3-4432-983b-ede9dea4ad43 | the way back from a won Deep Wood trip, -20 LUFS, Unreal only |
 
 Whisperwood shuffles these (`whisperwood.json` music.streams): every track once per round, never the same twice in a row, a 6-16 s quiet rest between, 2 s fade when you leave. Nick approved all four (2026-12-12). Converted from WAV with a 1.5 s fade in, 4 s fade out, loudness -18 LUFS, Vorbis q5. Add a track = drop the .ogg here and list it.
 

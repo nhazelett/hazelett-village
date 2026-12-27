@@ -98,8 +98,8 @@ void FDayMusic::Update(ACampState& Owner,const ACamper* Local,float Dt)
 {
     if (!Voice) return;
     float Distance=0;
-    const bool Night=Local && Stargazing(Owner,*Local,Distance);
-    const bool Now=Night || (Local && Permitted(Owner,*Local,Distance));
+    const bool Night=Local && !Held && Stargazing(Owner,*Local,Distance);
+    const bool Now=Night || (Local && !Held && Permitted(Owner,*Local,Distance));
     if (Night!=Starry)
     {
         Starry=Night;
