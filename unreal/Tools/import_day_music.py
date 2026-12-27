@@ -28,6 +28,8 @@ SONGS=(
     # Ordinary Whisperwood fights (Whisperwood.cpp).
     ('FightThorns','thorns_in_the_dark.ogg'),
     ('FightBramble','bramble_and_blade.ogg'),
+    # The lit campfire on a Deep Wood trip (Whisperwood.cpp).
+    ('RestFire','one_more_log.ogg'),
 )
 
 

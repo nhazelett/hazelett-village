@@ -259,6 +259,12 @@ struct FWhisperView
     bool Scrapping=false;
     double Lull=0;
     int32 LastEntry=-1;
+    // The lit campfire on a Deep Wood trip has its own song, "One More Log"
+    // (Nick's pick, 2026-12-27). It only ever means that you are safe.
+    UAudioComponent* Hearth=nullptr;
+    TStrongObjectPtr<USoundWave> Log;
+    bool Resting=false;
+    double Kindle=0;
     UAudioComponent* Breeze=nullptr;
     TArray<TStrongObjectPtr<USoundWave>> CombatCues;
     TStrongObjectPtr<UMaterialInterface> SwordWake,SwordEcho;
@@ -345,6 +351,7 @@ struct FWhisperView
         if (Entry==LastEntry) Entry=(Entry+1)%3;
         LastEntry=Entry;
         if (Music->IsPlaying()) Music->FadeOut(.35f,0.f);
+        EndRest(.35f);
         Skirmish->Stop();
         Skirmish->SetSound(Song);
         Skirmish->SetVolumeMultiplier(.7f);
@@ -352,6 +359,51 @@ struct FWhisperView
         Scrapping=true;
         FTitleMusic::Heard(Song->GetName());
         CAMP_LOG(Display,TEXT("FIGHT_MUSIC start=%s foes=%d entry=%d slot=%d"),*Song->GetName(),Foes,Entry,Listener.Slot);
+        return true;
+    }
+
+    void EndRest(float Fade)
+    {
+        if (!Resting) return;
+        Resting=false;
+        Hearth->FadeOut(Fade,0.f);
+        Next=Fade+3.;
+        CAMP_LOG(Display,TEXT("REST_MUSIC end"));
+    }
+
+    // Returns true while this listener is by the lit campfire. Lighting it
+    // is replicated, so everyone at the fire hears the song.
+    bool Rest(const ACampState& State,const ACamper& Listener)
+    {
+        if (!Hearth || !Log) return false;
+        constexpr double Near=700.,Far=1000.;
+        bool Close=false;
+        if (State.Deep.Level && State.Deep.Lit && Listener.InDeep())
+            for (const auto& G:State.Deep.Map().Glades)
+                if (G.Kind==DeepWood::Fire)
+                    Close|=FVector::DistSquared2D(Listener.GetActorLocation(),FDeepRun::Point(G.At))<FMath::Square(Resting?Far:Near);
+        if (!Close)
+        {
+            EndRest(3.f);
+            return false;
+        }
+        if (!Resting)
+        {
+            // Let the exploring or fight song leave before this one enters.
+            if (Music->IsPlaying()) Music->FadeOut(1.5f,0.f);
+            Resting=true;
+            Kindle=State.GetWorld()->GetTimeSeconds()+1.8;
+        }
+        const double Now=State.GetWorld()->GetTimeSeconds();
+        if (Now<Kindle) return true;
+        Hearth->Stop();
+        Hearth->SetSound(Log.Get());
+        Hearth->SetVolumeMultiplier(.6f);
+        Hearth->FadeIn(1.f,1.f);
+        // After the song, only the fire for a while before it comes round again.
+        Kindle=Now+Log->Duration+FMath::RandRange(20.f,35.f);
+        FTitleMusic::Heard(Log->GetName());
+        CAMP_LOG(Display,TEXT("REST_MUSIC start=%s slot=%d"),*Log->GetName(),Listener.Slot);
         return true;
     }
 
@@ -392,6 +444,7 @@ struct FWhisperView
         if (Nearby && Grace>0. && Theme.IsValid())
         {
             EndSkirmish(.4f);
+            EndRest(.4f);
             const double Now=State.GetWorld()->GetTimeSeconds();
             if (!Fighting || (Now>=Replay && !Battle->IsPlaying()))
             {
@@ -412,6 +465,7 @@ struct FWhisperView
         }
         EndFight();
         if (Scrap(State,Listener,Dt)) return;
+        if (Rest(State,Listener)) return;
         if (Music->IsPlaying()) return;
         Next-=Dt;
         if (Next>0) return;
@@ -471,6 +525,10 @@ void ACampState::PlantTrail()
         Trail->Skirmish->bAutoActivate=false;
         Trail->Skirmish->bAllowSpatialization=false;
         Trail->Skirmish->RegisterComponent();
+        Trail->Hearth=NewObject<UAudioComponent>(this);
+        Trail->Hearth->bAutoActivate=false;
+        Trail->Hearth->bAllowSpatialization=false;
+        Trail->Hearth->RegisterComponent();
         Trail->Breeze=Loop(*this,TEXT("leaves"),Forest(420,1800,792),.26f,9200,13000);
     }
 }
@@ -499,7 +557,8 @@ void ACampState::UpdateTrail(float Dt)
                 Trail->PrepareCombat();
                 Trail->Quick.Reset(Sound(TEXT("FightThorns")));
                 Trail->Heavy.Reset(Sound(TEXT("FightBramble")));
-                for (auto* Song:{Trail->Quick.Get(),Trail->Heavy.Get()})
+                Trail->Log.Reset(Sound(TEXT("RestFire")));
+                for (auto* Song:{Trail->Quick.Get(),Trail->Heavy.Get(),Trail->Log.Get()})
                     if (Song) UGameplayStatics::PrimeSound(Song);
                 Trail->Next=0;
             }
@@ -507,6 +566,7 @@ void ACampState::UpdateTrail(float Dt)
             {
                 Trail->EndFight();
                 Trail->EndSkirmish(2.f);
+                Trail->EndRest(2.f);
                 Trail->Theme.Reset();
                 Trail->Checked=false;
                 Trail->CombatCues.Reset();
