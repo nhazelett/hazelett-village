@@ -1,4 +1,4 @@
-"""Import the village daytime songs into the local Firelight pack.
+"""Import the village daytime songs and the title theme into the local Firelight pack.
 
 Run as an Unreal Python commandlet with ffmpeg on PATH. It reads the approved
 recordings in game/audio/music (see its README) and creates each missing
@@ -22,6 +22,9 @@ SONGS=(
     ('DayOpenCountry','open_country.ogg'),
     ('DayTimberA','timber_and_stone.ogg'),
     ('DayTimberB','timber_and_stone_b.ogg'),
+    # Title screen theme, both takes (TitleMusic.cpp).
+    ('TitleHearthA','hearth_of_hazelett.ogg'),
+    ('TitleHearthB','hearth_of_hazelett_b.ogg'),
 )
 
 

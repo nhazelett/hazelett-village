@@ -46,11 +46,15 @@ FTitleMusic::FTitleMusic(ACampState& Owner)
     for (const auto* Name:Names)
         if (Known.Contains(Name))
             if (auto* Wave=CampScenery::Sound(Name)) Songs.Emplace(Wave);
-    // Hearth of Hazelett, imported as TitleHearth once Nick's take is downloaded.
-    if (auto* Wave=CampScenery::Sound(TEXT("TitleHearth")))
+    // Hearth of Hazelett, both takes (Nick, 2026-12-27): always in the shuffle.
+    for (const auto* Name:{TEXT("TitleHearthA"),TEXT("TitleHearthB")})
+        if (auto* Wave=CampScenery::Sound(Name))
+        {
+            Themes.Emplace(Wave);
+            Songs.Emplace(Wave);
+        }
+    if (!Themes.IsEmpty())
     {
-        Theme.Reset(Wave);
-        Songs.Emplace(Wave);
         bool bHeard=false;
         GConfig->GetBool(Section,Heard,bHeard,GGameUserSettingsIni);
         bFirst=!bHeard;
@@ -77,9 +81,9 @@ void FTitleMusic::Update(float Dt)
     if (Rest>0) return;
     Rest=4;
     USoundWave* Song=nullptr;
-    if (bFirst && Theme)
+    if (bFirst && !Themes.IsEmpty())
     {
-        Song=Theme.Get();
+        Song=Themes[FMath::RandRange(0,Themes.Num()-1)].Get();
         bFirst=false;
         GConfig->SetBool(Section,Heard,true,GGameUserSettingsIni);
         GConfig->Flush(false,GGameUserSettingsIni);

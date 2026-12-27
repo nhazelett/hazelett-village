@@ -17,7 +17,7 @@ struct FTitleMusic
     static constexpr float Volume=.6f;
     UAudioComponent* Voice=nullptr;
     TArray<TStrongObjectPtr<USoundWave>> Songs;
-    TStrongObjectPtr<USoundWave> Theme;
+    TArray<TStrongObjectPtr<USoundWave>> Themes;
     TArray<int32> Bag;
     int32 Last=-1;
     double Rest=1.5;
