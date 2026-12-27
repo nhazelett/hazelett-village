@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "RestStop.h"
 #include "VillageCanvas.h"
 #include "GameFramework/PlayerController.h"
 
@@ -121,14 +122,20 @@ void ACampHUD::DrawKitchen(const ACampState& State,const ACamper& Camper)
         DrawRect(Ink,16,Y,228*Z,27*Z);
         DrawText(FString::Printf(TEXT("Keen edge   %d:%02d"),Edge/60,Edge%60),Mint,16+10*Z,Y+5*Z,GEngine->GetSmallFont(),Z);
     }
-    if (Camper.bInWood || !S.Done(TEXT("stall_3"))) return;
+    const bool Trail=RestStop::AtPot(Camper),Stone=RestStop::CanSharpen(Camper,S);
+    if ((Camper.bInWood && !Trail && !Stone) || !S.Done(TEXT("stall_3"))) return;
     const auto& Lot=FVillagePlan::Get().Lots[TEXT("kitchen")];
     const auto& R=FKitchenRules::Get();
     const auto Use=Camper.CookUse(S);
-    const bool Pot=FStoryBook::Get().Task(TEXT("first_pot"))->Place.Near(Here);
-    const bool Counter=FVector::Dist2D(Here,Lot.Local(173,0,0))<235;
+    const bool Pot=Trail || (!Camper.bInWood && FStoryBook::Get().Task(TEXT("first_pot"))->Place.Near(Here));
+    const bool Counter=!Camper.bInWood && FVector::Dist2D(Here,Lot.Local(173,0,0))<235;
     TArray<FString> Lines;
-    if (!Use.Hint.IsEmpty())
+    if (Stone)
+    {
+        Lines.Add(TEXT("THE WHETSTONE"));
+        Lines.Add(TEXT("F   Sharpen your blade"));
+    }
+    else if (!Use.Hint.IsEmpty())
     {
         if (Pot)
         {
@@ -149,15 +156,17 @@ void ACampHUD::DrawKitchen(const ACampState& State,const ACamper& Camper)
             if (const auto* B=R.Patch(Pie.Fruit)) Lines.Add(B->Pie+TEXT("    /    ")+Pie.Maker);
     }
     if (Lines.IsEmpty()) return;
-    Lines.Add(TEXT("P   Recipes and packed meals"));
+    if (!Stone) Lines.Add(TEXT("P   Recipes and packed meals"));
     const float X=W-16-348*Z;
-    DrawRect(Ink,X,109,348*Z,(16+23*Lines.Num())*Z);
-    DrawRect(Honey,X,109,3*Z,(16+23*Lines.Num())*Z);
+    // The trip panel already has the corner out in the wood.
+    const float Top=Camper.bInWood?136:109;
+    DrawRect(Ink,X,Top,348*Z,(16+23*Lines.Num())*Z);
+    DrawRect(Honey,X,Top,3*Z,(16+23*Lines.Num())*Z);
     for (int J=0;J<Lines.Num();++J)
     {
         float A,B;
         GetTextSize(Lines[J],A,B,GEngine->GetSmallFont(),1);
-        DrawText(Lines[J],J==0?Honey:J+1==Lines.Num()?Mint:Milk,X+13*Z,118+J*23*Z,
+        DrawText(Lines[J],J==0?Honey:J+1==Lines.Num()?Mint:Milk,X+13*Z,Top+9+J*23*Z,
             GEngine->GetSmallFont(),Z*FMath::Min(1.08f,318.f/FMath::Max(1.f,A)));
     }
 }
