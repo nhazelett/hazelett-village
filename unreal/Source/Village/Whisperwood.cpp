@@ -341,6 +341,7 @@ struct FWhisperView
                 Battle->FadeIn(.26f,1.f,Entry);
                 Replay=Now+FMath::Max(2.f,Theme->Duration-Entry-.15f);
                 CAMP_LOG(Display,TEXT("STUMP_MUSIC start=%s slot=%d at=%.3f"),*Theme->GetName(),Listener.Slot,Now);
+                FTitleMusic::Heard(Theme->GetName());
             }
             return;
         }
@@ -363,6 +364,7 @@ struct FWhisperView
             Music->SetVolumeMultiplier(.64f);
             Music->Play();
             CAMP_LOG(Display,TEXT("TRAIL_MUSIC track=%s duration=%.2f"),*Name,Wave->Duration);
+            FTitleMusic::Heard(Name);
         }
     }
 };

@@ -16,12 +16,36 @@ const TCHAR* const Names[]={
 };
 const TCHAR* const Section=TEXT("Hazelett.Music");
 const TCHAR* const Heard=TEXT("HeardTitleTheme");
+const TCHAR* const Unlocked=TEXT("HeardSongs");
+
+TArray<FString> HeardSongs()
+{
+    TArray<FString> List;
+    GConfig->GetArray(Section,Unlocked,List,GGameUserSettingsIni);
+    return List;
+}
+}
+
+void FTitleMusic::Heard(const FString& Song)
+{
+    // Only songs the title screen may play are worth remembering.
+    bool bListed=false;
+    for (const auto* Name:Names) bListed|=Song==Name;
+    if (!bListed) return;
+    auto List=HeardSongs();
+    if (List.Contains(Song)) return;
+    List.Add(Song);
+    GConfig->SetArray(Section,Unlocked,List,GGameUserSettingsIni);
+    GConfig->Flush(false,GGameUserSettingsIni);
+    CAMP_LOG(Display,TEXT("TITLE_MUSIC unlocked=%s total=%d"),*Song,List.Num());
 }
 
 FTitleMusic::FTitleMusic(ACampState& Owner)
 {
+    const auto Known=HeardSongs();
     for (const auto* Name:Names)
-        if (auto* Wave=CampScenery::Sound(Name)) Songs.Emplace(Wave);
+        if (Known.Contains(Name))
+            if (auto* Wave=CampScenery::Sound(Name)) Songs.Emplace(Wave);
     // Hearth of Hazelett, imported as TitleHearth once Nick's take is downloaded.
     if (auto* Wave=CampScenery::Sound(TEXT("TitleHearth")))
     {
@@ -31,6 +55,9 @@ FTitleMusic::FTitleMusic(ACampState& Owner)
         GConfig->GetBool(Section,Heard,bHeard,GGameUserSettingsIni);
         bFirst=!bHeard;
     }
+    // Nothing heard yet and no theme in the pack: the first village song.
+    if (Songs.IsEmpty())
+        if (auto* Wave=CampScenery::Sound(TEXT("DayMorningA"))) Songs.Emplace(Wave);
     if (Songs.IsEmpty())
     {
         CAMP_LOG(Display,TEXT("TITLE_MUSIC none"));

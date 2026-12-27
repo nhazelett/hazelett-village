@@ -8,9 +8,10 @@ class UAudioComponent;
 class USoundWave;
 
 // The title screen shuffles the game's songs (Nick, 2026-12-27: "they're all
-// bangers"). The first launch ever opens with Hearth of Hazelett when the
-// pack has it. Story pieces and short moments never play here, so nothing is
-// spoiled. While it runs, the fireside duet preview stays silent.
+// bangers"). A song joins the shuffle only once this machine has heard it in
+// play, unannounced, so nothing is spoiled (Nick, same day). Hearth of
+// Hazelett is always there and opens the first launch ever. Story pieces and
+// short moments never play here. While it runs, the duet preview is silent.
 struct FTitleMusic
 {
     static constexpr float Volume=.6f;
@@ -23,6 +24,8 @@ struct FTitleMusic
     bool bFirst=false;
 
     explicit FTitleMusic(ACampState& Owner);
+    // Call when a song starts in play; remembered on this machine.
+    static void Heard(const FString& Song);
     bool Active() const { return Voice!=nullptr; }
     void Update(float Dt);
 };

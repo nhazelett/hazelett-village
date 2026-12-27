@@ -1,6 +1,7 @@
 #include "DayMusic.h"
 #include "Camp.h"
 #include "CampScenery.h"
+#include "TitleMusic.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "Sound/SoundWave.h"
@@ -122,6 +123,7 @@ void FDayMusic::Update(ACampState& Owner,const ACamper* Local,float Dt)
         Voice->SetSound(Song);
         Voice->SetVolumeMultiplier(FMath::Max(Volume*Level,.001f));
         Voice->FadeIn(3.f,1.f);
+        FTitleMusic::Heard(Song->GetName());
         CAMP_LOG(Display,TEXT("DAY_MUSIC track=%s duration=%.2f homestead=%d"),*Song->GetName(),Song->Duration,int(Distance>Homestead));
     }
 }
