@@ -14,6 +14,7 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Campfire - Warm (duet, night 2: Bramble + Clem) | Two Old Friends | PICKED take 2 (539fc753), banjo+fiddle stems in game | a4cedf68-f337-4048-a796-d0010f9f897c, 539fc753-e386-4c05-bab2-f16ea0c3c324 |
 | Campfire - Trio (Bramble, Clem, Tobin on bass) | Tobin Sits In | PICKED bass lead take 1, not in game (needs playing animation) | 81ad9f75-3227-4bb2-ae5c-88f5961baed2 |
 | Campfire - Full Band (day 8, whole village) | Full Band Night | PICKED groove take 2, not in game (needs its scene) | 5e9689bf-3510-4d84-8c5a-449de6fbf7ec |
+| Campfire - Dance (lively nights) | Spinning Reel | PICKED take 2, not in game (needs playing and dancing animation) | b7194290-f058-4b83-a905-34091cf00916, 848271b3-68c2-4517-8801-f62974bec802 |
 | Village - Day | Morning in Hazelett | draft | 1958cec0-34f4-4399-91b5-f3c36f34390c, 7880ec1b-60b9-4a22-9de1-2b857a12c50a |
 | Run - Whisperwood Fight (small groups) | Thorns in the Dark | PICKED take 2 | b353608f-8ab8-4331-b8b8-dfd129c085ad, d07967bc-ab1e-4803-8de8-6147576df722 |
 | Run - Whisperwood Fight (crowds, Mossbacks) | Bramble and Blade | PICKED take 2 | df842895-143a-4969-98ba-0916b5898f4d, bcc58c8f-234c-4ead-a70a-4c6cf27592f9 |
