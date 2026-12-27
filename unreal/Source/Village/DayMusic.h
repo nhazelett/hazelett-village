@@ -32,6 +32,8 @@ struct FDayMusic
     double Rest=4;
     float Level=0;
     bool Allowed=false;
+    // Set while a short moment plays over the place music.
+    bool Ducked=false;
 
     explicit FDayMusic(ACampState& Owner);
     void Update(ACampState& Owner,const ACamper* Local,float Dt);

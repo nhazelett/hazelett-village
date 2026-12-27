@@ -105,6 +105,7 @@ void FDayMusic::Update(ACampState& Owner,const ACamper* Local,float Dt)
         Target=FMath::Clamp(float((Distance-BandQuiet)/(BandFar-BandQuiet)),0.f,1.f);
     const bool Talking=!Local->Chat.Brief.IsEmpty() || Owner.Story.Busy(Local->Slot);
     if (Talking) Target*=TalkDip;
+    if (Ducked) Target*=.2f;
     Level=FMath::FInterpTo(Level,Target,Dt,1.5f);
 
     if (Voice->IsPlaying())

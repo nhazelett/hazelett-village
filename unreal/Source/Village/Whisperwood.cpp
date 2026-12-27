@@ -2,6 +2,7 @@
 #include "CampJournal.h"
 #include "CampScenery.h"
 #include "DayMusic.h"
+#include "MomentMusic.h"
 #include "TrailRules.h"
 #include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -439,5 +440,11 @@ void ACampState::UpdateTrail(float Dt)
     if (Wood && Trail) Trail->Score(*this,*Local,Dt);
     // Village daytime songs sit beside the trail's music and never overlap it.
     if (!DayTunes && Visible(*this) && GetWorld()->AllowAudioPlayback()) DayTunes=MakeShared<FDayMusic>(*this);
-    if (DayTunes) DayTunes->Update(*this,Local,Dt);
+    if (!Moments && Visible(*this) && GetWorld()->AllowAudioPlayback()) Moments=MakeShared<FMomentMusic>(*this);
+    if (Moments) Moments->Update(*this,Dt);
+    if (DayTunes)
+    {
+        DayTunes->Ducked=Moments && Moments->Playing();
+        DayTunes->Update(*this,Local,Dt);
+    }
 }
