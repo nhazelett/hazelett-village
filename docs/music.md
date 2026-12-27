@@ -12,7 +12,8 @@ Title tag format: `[Area - Use] Title`, e.g. `[Campfire - Quiet]`, `[Campfire - 
 | Campfire Solo - Clem | Clem's Road Home | draft | 9658e40a-1f31-45e3-acce-e815b0634e10, ae5cc260-82f7-400c-bfc2-02d8f466d3bb |
 | Run - Whisperwood Explore | Into the Whisperwood | draft | ddae638b-3b34-4798-9c4b-21f1dad7082b, 9b658b91-d32e-44e8-9002-a706c3ecee4f |
 | Campfire - Warm (duet, night 2: Bramble + Clem) | Two Old Friends | PICKED take 2 (539fc753), banjo+fiddle stems in game | a4cedf68-f337-4048-a796-d0010f9f897c, 539fc753-e386-4c05-bab2-f16ea0c3c324 |
-| Campfire - Trio (Bramble, Clem, Tobin on bass) | Tobin Sits In | takes made 2026-12-27, waiting for Nick | d6dd7fd4-ea92-47d9-bee6-28500826ca83, e828bfae-23af-4600-b0ab-4765f08beffc |
+| Campfire - Trio (Bramble, Clem, Tobin on bass) | Tobin Sits In | PICKED bass lead take 1, not in game (needs playing animation) | 81ad9f75-3227-4bb2-ae5c-88f5961baed2 |
+| Campfire - Full Band (day 8, whole village) | Full Band Night | PICKED groove take 2, not in game (needs its scene) | 5e9689bf-3510-4d84-8c5a-449de6fbf7ec |
 | Village - Day | Morning in Hazelett | draft | 1958cec0-34f4-4399-91b5-f3c36f34390c, 7880ec1b-60b9-4a22-9de1-2b857a12c50a |
 | Run - Whisperwood Fight (small groups) | Thorns in the Dark | PICKED take 2 | b353608f-8ab8-4331-b8b8-dfd129c085ad, d07967bc-ab1e-4803-8de8-6147576df722 |
 | Run - Whisperwood Fight (crowds, Mossbacks) | Bramble and Blade | PICKED take 2 | df842895-143a-4969-98ba-0916b5898f4d, bcc58c8f-234c-4ead-a70a-4c6cf27592f9 |

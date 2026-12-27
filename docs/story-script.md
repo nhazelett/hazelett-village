@@ -118,7 +118,7 @@ Nine chapters, nine days. People find the fire and decide to stay. Ends with the
 
 - Morning: follow the smell to a cart-kitchen stuck in the mud and a huge, horned, gentle giant apologizing to it. Everyone pushes.
 - Missions: her food stand goes up as the first shop on the street, Hazel's vegetables go in the pot, and the first pie goes on the shelf with its maker's name on it.
-- Night: Mags feeds the whole village stew while the trio plays. She plays no instrument (Nick, Dec 21). Meals now give the Well Fed glow, which matters in the Whisperwood tomorrow.
+- Night: Mags feeds the whole village stew while the trio plays. She plays no instrument (Nick, Dec 21), except spoons on the full band night (Dec 27). Meals now give the Well Fed glow, which matters in the Whisperwood tomorrow.
 - Hint: the Mayor, counting on his fingers: "One tent, one cart, one forge floor and one roof. I am writing to a friend."
 
 **Chapter 7: Forever homes** (Ezgi, and Tully slips in)
@@ -135,7 +135,7 @@ Nine chapters, nine days. People find the fire and decide to stay. Ends with the
 
 - Morning: Wren shows the family claw marks on the trail marker.
 - Missions: find its tracks, get ready the village way (Mags' stew, Tobin's whetstone), then the first real run and the first boss.
-- Night, the biggest moment in the game: the family walks home from the Whisperwood at dusk. The band is playing as four. Wren climbs down from the roof, sits, and lifts a tin whistle. All five play the full song. No speech.
+- Night, the biggest moment in the game: the family walks home from the Whisperwood at dusk. The band is playing as four. Wren climbs down from the roof, sits, and lifts a tin whistle. The whole village joins in (Nick, Dec 27): Bramble, Clem, Tobin and Wren play, Mags slaps spoons on the table for drums (an exception for this night), the Mayor claps and stomps, Ezgi and Hazel dance around the fire, Buttons and Baxter play in circles, and fireflies surround them all. No speech.
 - Hint: the Mayor is seen practicing a speech to Baxter.
 
 **Chapter 9: The Naming Ceremony**
