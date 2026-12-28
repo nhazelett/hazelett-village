@@ -165,7 +165,7 @@ Players build their own beds after this, out in their own build area. The job ca
 | 8.2 | The village way | Eat something from Mags. Sharpen your blade at Tobin's grindstone. | Every job the family learned this week points at one fight. Hazel hands over a turnip "for luck". It does nothing. |
 | 8.3 | The Old Stump | The first real run and the first boss. | Beating it gives every player in the party +5 health for good, and each sword gets its first etched line. |
 
-**Night:** the walk home. All five play. No speech. **Hint:** the Mayor rehearsing to Baxter.
+**Night:** the walk home. The whole village plays and dances ([story script](story-script.md), chapter 8). No speech. **Hint:** the Mayor rehearsing to Baxter.
 
 ## Day 9: The Mayor. Choosing Day
 

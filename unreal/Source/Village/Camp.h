@@ -92,9 +92,13 @@ public:
     TSharedPtr<struct FCampLandscape> Landscape;
     void PlantTrail();
     void UpdateTrail(float Dt);
+    // This listener's band volume: down while the walking song plays at home.
+    float BandLevel=1.f;
     void ForestLight(bool Wood);
     bool bWoodView=false;
     TSharedPtr<struct FWhisperView> Trail;
+    TSharedPtr<struct FDayMusic> DayTunes;
+    TSharedPtr<struct FTitleMusic> TitleTunes;
     UPROPERTY(Replicated) TArray<FThorn> Pack;
     FThornScene Thorns;
     UPROPERTY(Replicated) FDeepRun Deep;
