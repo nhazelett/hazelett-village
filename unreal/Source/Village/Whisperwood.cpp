@@ -270,7 +270,7 @@ struct FWhisperView
     // on into the village, and the band waits for it.
     UAudioComponent* Stroll=nullptr;
     TStrongObjectPtr<USoundWave> Road;
-    bool Underway=false,Finished=false,Strolled=false,Strolling=false;
+    bool Underway=false,Finished=false,Strolled=false,Strolling=false,Owed=false;
     double Homeward=0,Home=0;
     float Hush=1.f;
     UAudioComponent* Breeze=nullptr;
@@ -430,6 +430,7 @@ struct FWhisperView
     void StartWalk()
     {
         Strolled=true;
+        Owed=false;
         if (!Stroll || !Road) return;
         if (Music->IsPlaying()) Music->FadeOut(1.5f,0.f);
         Stroll->Stop();
@@ -469,8 +470,19 @@ struct FWhisperView
     // three quarters of a minute. It dips while someone talks.
     void WalkHome(const ACamper* Listener,bool Away,bool Cut,bool Talking,float Dt)
     {
-        if (!Strolling) return;
         constexpr double Seat=1200.,Longest=45.;
+        // Left before the win had its moment: the song waits for it at home.
+        // Anyone already by the fire then gets the band instead.
+        if (Owed)
+        {
+            if (Away || !Listener || Cut) Owed=false;
+            else if (Listener->GetWorld()->GetTimeSeconds()>=Homeward)
+            {
+                Owed=false;
+                if (FVector::Dist2D(Listener->GetActorLocation(),FVector(264,-26,0))>=Seat) StartWalk();
+            }
+        }
+        if (!Strolling) return;
         if (!Away) Home+=Dt;
         if (!Stroll->IsPlaying() || !Listener || Cut || (!Away && (Home>Longest ||
             FVector::Dist2D(Listener->GetActorLocation(),FVector(264,-26,0))<Seat)))
@@ -651,7 +663,7 @@ void ACampState::UpdateTrail(float Dt)
                 Trail->EndSkirmish(2.f);
                 Trail->EndRest(2.f);
                 // Leaving quickly after a win still gets the walking song.
-                if (Local && Trail->Finished && !Trail->Strolled) Trail->StartWalk();
+                Trail->Owed=Local && Trail->Finished && !Trail->Strolled;
                 Trail->Finished=false;
                 Trail->Theme.Reset();
                 Trail->Checked=false;
@@ -675,8 +687,8 @@ void ACampState::UpdateTrail(float Dt)
     // listener until it ends, then rises as the song fades.
     if (Trail) Trail->WalkHome(Local,Wood,Opening.Active(),
         Local && (!Local->Chat.Brief.IsEmpty() || Story.Busy(Local->Slot)),Dt);
-    const bool Walking=Trail && Trail->Stroll && Trail->Stroll->IsPlaying();
-    BandLevel=Trail && Trail->Strolling?0.f:FMath::FInterpConstantTo(BandLevel,1.f,Dt,.25f);
+    const bool Walking=Trail && (Trail->Owed || (Trail->Stroll && Trail->Stroll->IsPlaying()));
+    BandLevel=Trail && (Trail->Owed || Trail->Strolling)?0.f:FMath::FInterpConstantTo(BandLevel,1.f,Dt,.25f);
     if (DayTunes)
     {
         DayTunes->Held=Walking;
