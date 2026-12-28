@@ -701,7 +701,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
         FMath::SmoothStep(CampOpening::DuetAt,CampOpening::DuetAt+.14,Scene)*
         (1.-FMath::SmoothStep(46.,CampOpening::Dawn,Scene))):
         // The title shuffle replaces the duet preview (Nick, 2026-12-27).
-        (Talk || (Owner.TitleTunes && Owner.TitleTunes->Active()))?0.f:1.f;
+        (Talk || (Owner.TitleTunes && Owner.TitleTunes->Active()))?0.f:Owner.BandLevel;
     PlaceVoice(Bow,Players[0].Body->GetComponentLocation(),Porch,Gain);
     PlaceVoice(Banjo,Players[1].Body->GetComponentLocation(),Porch,Gain*(Solo?.69f:1.f));
     if (Trio) PlaceVoice(Bass,Smith.Tobin.Body->GetComponentLocation(),Porch,.4f*Gain);
@@ -710,7 +710,7 @@ void FCampConcert::Update(ACampState& Owner,float Dt,double Scene)
         || FParse::Param(FCommandLine::Get(),TEXT("NonRealtimeAudio"));
     const double Now=Offline?Owner.GetWorld()->GetTimeSeconds():FPlatformTime::Seconds();
     const double Drift=(Sample-SoundAt)-(Now-Started);
-    const bool Missing=!Talk && Banjo && !Banjo->IsPlaying() && Local &&
+    const bool Missing=!Talk && (Film || Owner.BandLevel>.05f) && Banjo && !Banjo->IsPlaying() && Local &&
         FVector::DistSquared2D(Local->GetActorLocation(),Banjo->GetComponentLocation())<FMath::Square(Porch?9570.:3510.);
     // Ignore a single late packet. Only a persistent error should
     // interrupt the mixer. A new set still cues immediately.

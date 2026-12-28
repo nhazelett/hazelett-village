@@ -265,12 +265,14 @@ struct FWhisperView
     bool Resting=false;
     double Kindle=0;
     // A finished Deep Wood trip has a walking song, "The Long Way Home"
-    // (Nick's pick, 2026-12-27). Once a trip, and it carries on into the
-    // village until the listener is back in earshot of the band.
+    // (Nick's pick, 2026-12-27). Once a trip, for listeners who were there
+    // before it was won, so reopening a won trip does not start it. It carries
+    // on into the village, and the band waits for it.
     UAudioComponent* Stroll=nullptr;
     TStrongObjectPtr<USoundWave> Road;
-    bool Finished=false,Strolled=false;
-    double Homeward=0;
+    bool Underway=false,Finished=false,Strolled=false,Strolling=false;
+    double Homeward=0,Home=0;
+    float Hush=1.f;
     UAudioComponent* Breeze=nullptr;
     TArray<TStrongObjectPtr<USoundWave>> CombatCues;
     TStrongObjectPtr<UMaterialInterface> SwordWake,SwordEcho;
@@ -417,8 +419,10 @@ struct FWhisperView
 
     void EndWalk(float Fade)
     {
-        if (!Stroll || !Stroll->IsPlaying()) return;
-        Stroll->FadeOut(Fade,0.f);
+        // The voice still counts as playing while it fades: end it only once.
+        if (!Strolling) return;
+        Strolling=false;
+        if (Stroll->IsPlaying()) Stroll->FadeOut(Fade,0.f);
         Next=Fade+3.;
         CAMP_LOG(Display,TEXT("ROAD_MUSIC end"));
     }
@@ -432,6 +436,9 @@ struct FWhisperView
         Stroll->SetSound(Road.Get());
         Stroll->SetVolumeMultiplier(.6f);
         Stroll->FadeIn(1.5f,1.f);
+        Strolling=true;
+        Home=0;
+        Hush=1.f;
         FTitleMusic::Heard(Road->GetName());
         CAMP_LOG(Display,TEXT("ROAD_MUSIC start=%s"),*Road->GetName());
     }
@@ -444,13 +451,35 @@ struct FWhisperView
         if (!Won)
         {
             // Another trip, or still on this one.
-            if (State.Deep.Level && Listener.InDeep()) Finished=Strolled=false;
+            if (State.Deep.Level && Listener.InDeep())
+            {
+                Underway=true;
+                Finished=Strolled=false;
+            }
             return Stroll && Stroll->IsPlaying();
         }
+        if (!Underway) return false;
         // Leave the win its own short moment before the walk begins.
         if (!Finished) { Finished=true; Homeward=Now+20.; }
         if (!Strolled && Now>=Homeward) StartWalk();
         return !Strolled || (Stroll && Stroll->IsPlaying());
+    }
+
+    // At home the song plays on until the listener reaches the fire, or for
+    // three quarters of a minute. It dips while someone talks.
+    void WalkHome(const ACamper* Listener,bool Away,bool Cut,bool Talking,float Dt)
+    {
+        if (!Strolling) return;
+        constexpr double Seat=1200.,Longest=45.;
+        if (!Away) Home+=Dt;
+        if (!Stroll->IsPlaying() || !Listener || Cut || (!Away && (Home>Longest ||
+            FVector::Dist2D(Listener->GetActorLocation(),FVector(264,-26,0))<Seat)))
+        {
+            EndWalk(4.f);
+            return;
+        }
+        Hush=FMath::FInterpTo(Hush,Talking?FDayMusic::TalkDip:1.f,Dt,1.5f);
+        Stroll->SetVolumeMultiplier(.6f*Hush);
     }
 
     void Score(ACampState& State,const ACamper& Listener,float Dt)
@@ -613,6 +642,7 @@ void ACampState::UpdateTrail(float Dt)
                 Trail->Road.Reset(Sound(TEXT("RoadHome")));
                 for (auto* Song:{Trail->Quick.Get(),Trail->Heavy.Get(),Trail->Log.Get(),Trail->Road.Get()})
                     if (Song) UGameplayStatics::PrimeSound(Song);
+                Trail->EndWalk(1.5f);
                 Trail->Next=0;
             }
             else
@@ -641,10 +671,12 @@ void ACampState::UpdateTrail(float Dt)
     }
     // Village daytime songs sit beside the trail's music and never overlap it.
     if (!DayTunes && Visible(*this) && GetWorld()->AllowAudioPlayback()) DayTunes=MakeShared<FDayMusic>(*this);
-    // The walking song has the way back to itself, then gives way to the fire.
+    // The walking song has the way back to itself. The band is down for this
+    // listener until it ends, then rises as the song fades.
+    if (Trail) Trail->WalkHome(Local,Wood,Opening.Active(),
+        Local && (!Local->Chat.Brief.IsEmpty() || Story.Busy(Local->Slot)),Dt);
     const bool Walking=Trail && Trail->Stroll && Trail->Stroll->IsPlaying();
-    if (Walking && !Wood && (!Local || Opening.Active() ||
-        FVector::Dist2D(Local->GetActorLocation(),FVector(264,-26,0))<FDayMusic::BandQuiet)) Trail->EndWalk(4.f);
+    BandLevel=Trail && Trail->Strolling?0.f:FMath::FInterpConstantTo(BandLevel,1.f,Dt,.25f);
     if (DayTunes)
     {
         DayTunes->Held=Walking;
