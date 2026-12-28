@@ -2,7 +2,6 @@
 #include "CampJournal.h"
 #include "CampScenery.h"
 #include "DayMusic.h"
-#include "MomentMusic.h"
 #include "TitleMusic.h"
 #include "TrailRules.h"
 #include "Components/AudioComponent.h"
@@ -354,19 +353,19 @@ struct FWhisperView
         auto* Song=(Crowd?Heavy:Quick).Get();
         // Each fight may open on a different section, all on a downbeat.
         static const float Openings[2][3]={{0.f,22.1f,93.3f},{0.f,26.91f,89.59f}};
-        int32 Entry=FMath::RandRange(0,2);
-        if (Entry==LastEntry) Entry=(Entry+1)%3;
-        LastEntry=Entry;
+        int32 Part=FMath::RandRange(0,2);
+        if (Part==LastEntry) Part=(Part+1)%3;
+        LastEntry=Part;
         if (Music->IsPlaying()) Music->FadeOut(.35f,0.f);
         EndRest(.35f);
         EndWalk(.35f);
         Skirmish->Stop();
         Skirmish->SetSound(Song);
         Skirmish->SetVolumeMultiplier(.7f);
-        Skirmish->FadeIn(.06f,1.f,Openings[Crowd][Entry]);
+        Skirmish->FadeIn(.06f,1.f,Openings[Crowd][Part]);
         Scrapping=true;
         FTitleMusic::Heard(Song->GetName());
-        CAMP_LOG(Display,TEXT("FIGHT_MUSIC start=%s foes=%d entry=%d slot=%d"),*Song->GetName(),Foes,Entry,Listener.Slot);
+        CAMP_LOG(Display,TEXT("FIGHT_MUSIC start=%s foes=%d entry=%d slot=%d"),*Song->GetName(),Foes,Part,Listener.Slot);
         return true;
     }
 
@@ -642,8 +641,6 @@ void ACampState::UpdateTrail(float Dt)
     }
     // Village daytime songs sit beside the trail's music and never overlap it.
     if (!DayTunes && Visible(*this) && GetWorld()->AllowAudioPlayback()) DayTunes=MakeShared<FDayMusic>(*this);
-    if (!Moments && Visible(*this) && GetWorld()->AllowAudioPlayback()) Moments=MakeShared<FMomentMusic>(*this);
-    if (Moments) Moments->Update(*this,Dt);
     // The walking song has the way back to itself, then gives way to the fire.
     const bool Walking=Trail && Trail->Stroll && Trail->Stroll->IsPlaying();
     if (Walking && !Wood && (!Local || Opening.Active() ||
@@ -651,7 +648,6 @@ void ACampState::UpdateTrail(float Dt)
     if (DayTunes)
     {
         DayTunes->Held=Walking;
-        DayTunes->Ducked=Moments && Moments->Playing();
         DayTunes->Update(*this,Local,Dt);
     }
 }

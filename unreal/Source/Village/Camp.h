@@ -96,7 +96,6 @@ public:
     bool bWoodView=false;
     TSharedPtr<struct FWhisperView> Trail;
     TSharedPtr<struct FDayMusic> DayTunes;
-    TSharedPtr<struct FMomentMusic> Moments;
     TSharedPtr<struct FTitleMusic> TitleTunes;
     UPROPERTY(Replicated) TArray<FThorn> Pack;
     FThornScene Thorns;

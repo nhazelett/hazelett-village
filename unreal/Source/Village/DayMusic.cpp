@@ -1,5 +1,6 @@
 #include "DayMusic.h"
 #include "Camp.h"
+#include "CampJournal.h"
 #include "CampScenery.h"
 #include "TitleMusic.h"
 #include "Components/AudioComponent.h"
@@ -86,9 +87,9 @@ bool FDayMusic::Stargazing(const ACampState& Owner,const ACamper& Local,float& D
     return Distance>(Starry?BandQuiet:BandFar);
 }
 
-USoundWave* FDayMusic::Pick(bool Homestead)
+USoundWave* FDayMusic::Pick(bool Far)
 {
-    const bool UseWide=Homestead ? !Wide.IsEmpty() : Calm.IsEmpty();
+    const bool UseWide=Far ? !Wide.IsEmpty() : Calm.IsEmpty();
     const int32 I=UseWide?Draw(WideBag,Wide.Num(),LastWide):Draw(CalmBag,Calm.Num(),LastCalm);
     if (I<0) return nullptr;
     return UseWide?Wide[I].Get():Calm[I].Get();
@@ -126,7 +127,6 @@ void FDayMusic::Update(ACampState& Owner,const ACamper* Local,float Dt)
         Target=FMath::Clamp(float((Distance-BandQuiet)/(BandFar-BandQuiet)),0.f,1.f);
     const bool Talking=!Local->Chat.Brief.IsEmpty() || Owner.Story.Busy(Local->Slot);
     if (Talking) Target*=TalkDip;
-    if (Ducked) Target*=.2f;
     Level=FMath::FInterpTo(Level,Target,Dt,1.5f);
     const float Loud=Night?NightVolume:Volume;
 

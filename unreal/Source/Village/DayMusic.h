@@ -35,8 +35,6 @@ struct FDayMusic
     double Rest=4;
     float Level=0;
     bool Allowed=false, Starry=false;
-    // Set while a short moment plays over the place music.
-    bool Ducked=false;
     // Set while the walking song after a won trip is still playing.
     bool Held=false;
 
@@ -46,5 +44,5 @@ struct FDayMusic
 private:
     bool Permitted(const ACampState& Owner,const ACamper& Local,float& Distance) const;
     bool Stargazing(const ACampState& Owner,const ACamper& Local,float& Distance) const;
-    USoundWave* Pick(bool Homestead);
+    USoundWave* Pick(bool Far);
 };

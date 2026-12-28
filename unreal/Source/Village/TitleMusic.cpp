@@ -1,5 +1,6 @@
 #include "TitleMusic.h"
 #include "Camp.h"
+#include "CampJournal.h"
 #include "CampScenery.h"
 #include "Components/AudioComponent.h"
 #include "Misc/ConfigCacheIni.h"
@@ -16,7 +17,7 @@ const TCHAR* const Names[]={
     TEXT("FightThorns"),TEXT("FightBramble"),TEXT("RestFire"),TEXT("NightMoon"),TEXT("RoadHome")
 };
 const TCHAR* const Section=TEXT("Hazelett.Music");
-const TCHAR* const Heard=TEXT("HeardTitleTheme");
+const TCHAR* const HeardTheme=TEXT("HeardTitleTheme");
 const TCHAR* const Unlocked=TEXT("HeardSongs");
 
 TArray<FString> HeardSongs()
@@ -57,7 +58,7 @@ FTitleMusic::FTitleMusic(ACampState& Owner)
     if (!Themes.IsEmpty())
     {
         bool bHeard=false;
-        GConfig->GetBool(Section,Heard,bHeard,GGameUserSettingsIni);
+        GConfig->GetBool(Section,HeardTheme,bHeard,GGameUserSettingsIni);
         bFirst=!bHeard;
     }
     // Nothing heard yet and no theme in the pack: the first village song.
@@ -86,7 +87,7 @@ void FTitleMusic::Update(float Dt)
     {
         Song=Themes[FMath::RandRange(0,Themes.Num()-1)].Get();
         bFirst=false;
-        GConfig->SetBool(Section,Heard,true,GGameUserSettingsIni);
+        GConfig->SetBool(Section,HeardTheme,true,GGameUserSettingsIni);
         GConfig->Flush(false,GGameUserSettingsIni);
     }
     else
