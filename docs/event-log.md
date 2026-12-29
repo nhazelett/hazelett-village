@@ -177,6 +177,7 @@ The Deep Wood lies past the marker at the end of the Whisperwood path. One trip 
 | `deep_entered`, `deep_left` | `deep_wood` | One player went in or out. `amount` is the level. Leaving records `gate` or `home`. |
 | `deep_clearing_won` | `clearing_` and its number, from 0 | The last creature in a clearing fell and its brambles opened. Once per clearing per trip. |
 | `deep_fire_lit`, `deep_fire_rest` | `deep_campfire` | A player lit the campfire, or rested at a lit one. |
+| `blade_sharpened` | `trail_whetstone` | A player sharpened their sword at the campfire. At home the target is `grindstone`. `amount` is the seconds it lasts. |
 | `deep_forage` | `Wild berries` | A player picked a side patch. `amount` is 3. |
 | `deep_loot` | The fallen creature's ID | The plain goods it left for the village stock, such as meat. `details.goods` maps each item name to its count. Before December 23, 2026 it held everything the creature dropped. |
 | `loot_gained` | The fallen creature's ID | What one player got in their own pouch. `actor` is that player. `details` holds `v` (1), `creature`, `level` and `goods`, which maps each permanent item ID from `World/items.json` to its count. Once per player per creature per trip. |

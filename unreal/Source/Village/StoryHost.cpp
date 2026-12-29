@@ -296,6 +296,11 @@ void ACamper::StoryInput(int32 Choice,bool Press)
     if (Press && !Choice && GardenPress(true)) return;
     const auto* Forge=FStoryBook::Get().Task(TEXT("tool_heads"));
     const auto& S=State->Story;
+    if (Press && !Choice && RestStop::CanSharpen(*this,S))
+    {
+        ServerStory(TEXT("sharpen"),0,true);
+        return;
+    }
     // The grindstone stays open once Tobin has shown it, unless a lesson is
     // already waiting on this spot.
     if (Press && !Choice && !bInWood && S.Done(TEXT("sharpen")) && LaterDays::AtStone(GetActorLocation()) &&
@@ -361,7 +366,8 @@ void ACampMode::StoryInput(ACamper& Player,const FString& Key,int32 Choice,bool 
     }
     if (Key==TEXT("sharpen") && Story.Done(TEXT("sharpen")))
     {
-        if (!LaterDays::AtStone(Player.GetActorLocation()) || Clock()<StoryNext.FindRef(Seat)) return;
+        const bool Home=!Player.bInWood && LaterDays::AtStone(Player.GetActorLocation());
+        if ((!Home && !RestStop::CanSharpen(Player,Story)) || Clock()<StoryNext.FindRef(Seat)) return;
         StoryNext.Add(Seat,Clock()+1.);
         Sharpen(Player);
         StorySync(TEXT("sharpen"));

@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "RestStop.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
@@ -138,6 +139,9 @@ void ACamper::GardenChoice()
         return;
     }
     const auto* S=Available(*this);
+    // The pot at a rest stop picks its food with the same key.
+    if (!S && RestStop::AtPot(*this) && !Crossing() && !InOpening())
+        if (const auto* State=GetWorld()->GetGameState<ACampState>(); State && State->Story.HasKitchen()) S=&State->Story;
     if (!S || FitView) return;
     const auto* M=S->Focus(Slot);
     const auto Key=M && M->Owed(Slot)?M->Key:FString();

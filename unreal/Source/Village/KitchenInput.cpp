@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "RestStop.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
@@ -33,16 +34,19 @@ FKitchenUse ACamper::CookUse(const FFamilyStory& S,int32 Key) const
         return P.Meals.Count(Entry.Id)?FKitchenUse{Eat,0,Entry.Id,TEXT("F   Eat ")+Entry.Title}:FKitchenUse{};
     };
     if (bJournal) return TradePage==RecipePage && !Key?EatFrom(RecipeRow):FKitchenUse{};
-    if (bInWood) return {};
+    // Out on a trip, a lit fire has a pot of its own.
+    const bool Trail=bInWood && RestStop::AtPot(*this);
+    if (bInWood && !Trail) return {};
     const auto& Book=FStoryBook::Get();
     // After day 6 a mission can use the pot too. Its step gets the key first.
-    if (!Step.IsEmpty())
+    if (!Trail && !Step.IsEmpty())
         if (const auto* Task=Book.Task(Step); Task && Task->Day>=7 && Task->Place.Near(Here)) return {};
-    const bool Pot=Book.Task(TEXT("first_pot"))->Place.Near(Here);
-    const bool Oven=Book.Task(TEXT("bake_pie"))->Place.Near(Here);
+    const bool Pot=Trail || Book.Task(TEXT("first_pot"))->Place.Near(Here);
+    const bool Oven=!Trail && Book.Task(TEXT("bake_pie"))->Place.Near(Here);
     const auto* Baked=S.Find(TEXT("bake_pie"));
     const bool Free=S.Finished || (Baked && Baked->Score(Slot));
-    const int32 I=BushAt(Here);
+    if (Trail && !Free) return {};
+    const int32 I=Trail?INDEX_NONE:BushAt(Here);
     if (P.Ready)
     {
         if ((Pot && P.Baking.IsEmpty()) || (Oven && !P.Baking.IsEmpty()))
@@ -77,8 +81,9 @@ FKitchenUse ACamper::CookUse(const FFamilyStory& S,int32 Key) const
     if (Mix && Key==2 && P.Pot.Num()) return {Undo,0,{},TEXT("2   Undo")};
     if (Key) return {};
     if (P.Pot.Num()>=3) return {None,0,{},TEXT("1   Simmer       2   Undo")};
-    const auto Items=K.Choices(S.Hunt,Slot);
-    if (Items.IsEmpty()) return {};
+    const auto Items=Trail?RestStop::Carried(S,Slot):K.Choices(S.Hunt,Slot);
+    if (Items.IsEmpty())
+        return Trail?FKitchenUse{None,0,{},P.Pot.Num()?TEXT("That's all the food in your bag."):TEXT("Nothing in your bag to cook.")}:FKitchenUse{};
     const auto& Pick=Items[Picked%Items.Num()];
     return {Mix?Add:Contribute,Pick.Source,Pick.Food,TEXT("T   Choose      F   Add ")+Pick.Label()};
 }

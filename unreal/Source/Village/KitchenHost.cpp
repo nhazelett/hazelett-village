@@ -1,4 +1,5 @@
 #include "Camp.h"
+#include "RestStop.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
@@ -116,6 +117,9 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
     const auto Key=Mark && Mark->Owed(Seat)?Mark->Key:FString();
     const auto Here=Player.GetActorLocation();
     const auto& Pot=Lesson(TEXT("first_pot")).Place;
+    const bool Trail=Player.bInWood && RestStop::AtPot(Player);
+    const bool Stove=Trail || (!Player.bInWood && Pot.Near(Here));
+    const FVector Where=Trail?Here-FVector(TrailRules::Offset,0,0):Pot.Point;
     const auto& Oven=Lesson(TEXT("bake_pie")).Place;
     const bool BakingLesson=Key==TEXT("bake_pie");
     const auto* Pie=Story.Find(TEXT("bake_pie"));
@@ -129,13 +133,13 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
         if (!Entry || !Take(P.Meals,Food)) return;
         EatDish(Player,*Entry);
     }
-    else if (Player.bInWood || P.Ready || !Player.GetPlayerState()) return;
+    else if ((Player.bInWood && (!Trail || !Learned)) || P.Ready || !Player.GetPlayerState()) return;
     else if (Action==Cooking::Contribute || Action==Cooking::Add)
     {
         const bool Shared=Action==Cooking::Contribute;
-        if (!Pot.Near(Here) || (Shared ? Key!=TEXT("first_pot") : !Mix || P.Pot.Num()>=3)) return;
+        if (!Stove || (Trail && Shared) || (Shared ? Key!=TEXT("first_pot") : !Mix || P.Pot.Num()>=3)) return;
         const FPotItem Pick{Food,Option};
-        if (!K.Choices(Story.Hunt,Seat).Contains(Pick)) return;
+        if (!(Trail?RestStop::Carried(Story,Seat):K.Choices(Story.Hunt,Seat)).Contains(Pick)) return;
         if (Shared)
         {
             if (!P.FirstItem.IsEmpty() || !Pay(Story,Seat,{Pick})) return;
@@ -149,7 +153,7 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
         else
         {
             P.Pot.Add(Pick);
-            CookEvent(TEXT("ingredient_chosen"),Seat,Food,Pot.Point,Pick.Label(),P.Pot.Num());
+            CookEvent(TEXT("ingredient_chosen"),Seat,Food,Where,Pick.Label(),P.Pot.Num());
         }
     }
     else if (Action==Cooking::Taste)
@@ -184,20 +188,26 @@ void ACampMode::CookInput(ACamper& Player,uint8 Action,int32 Option,const FStrin
         P.Ready=K.Time+R.Bake;
         CookEvent(TEXT("pie_started"),Seat,Food,Oven.Point);
     }
-    else if (Action==Cooking::Undo && Mix && Pot.Near(Here) && P.Pot.Num())
+    else if (Action==Cooking::Undo && Mix && Stove && P.Pot.Num())
     {
-        CookEvent(TEXT("ingredient_removed"),Seat,P.Pot.Last().Food,Pot.Point);
+        CookEvent(TEXT("ingredient_removed"),Seat,P.Pot.Last().Food,Where);
         P.Pot.Pop();
     }
-    else if (Action==Cooking::Simmer && Mix && Pot.Near(Here) && P.Pot.Num())
+    else if (Action==Cooking::Simmer && Mix && Stove && P.Pot.Num())
     {
+        // An order started at Mags' pot can hold food that never left home.
+        if (Trail && !RestStop::Packed(P.Pot))
+        {
+            Player.ClientNote(TEXT("Some of that is still at home. Press 2 to take it out."));
+            return;
+        }
         if (!Pay(Story,Seat,P.Pot))
         {
             Player.ClientNote(TEXT("Someone used the last one. Press 2 to change ingredients."));
             return;
         }
         P.Ready=K.Time+R.Simmer;
-        CookEvent(TEXT("pot_started"),Seat,TEXT("pot"),Pot.Point,FString::Join(K.Contents(Seat),TEXT(", ")),P.Pot.Num());
+        CookEvent(TEXT("pot_started"),Seat,TEXT("pot"),Where,FString::Join(K.Contents(Seat),TEXT(", ")),P.Pot.Num());
     }
     else return;
     StorySync(TEXT("kitchen"));
@@ -274,7 +284,8 @@ void ACampMode::KitchenTick(float Dt)
             const auto* Match=R.Match(Items);
             const FString Id=Match?Match->Id:Cooking::Unknown();
             const FString Title=Match?Match->Name:R.Mystery;
-            const auto& At=Lesson(TEXT("first_pot")).Place.Point;
+            const FVector At=Player->bInWood?Player->GetActorLocation()-FVector(TrailRules::Offset,0,0):
+                Lesson(TEXT("first_pot")).Place.Point;
             const bool Fresh=!K.Recipe(Id);
             if (Fresh)
             {
@@ -290,7 +301,7 @@ void ACampMode::KitchenTick(float Dt)
             const auto* LessonMark=Story.Focus(Seat);
             const bool Teaching=LessonMark && LessonMark->Key==TEXT("new_dishes");
             if (Teaching && !Fresh) Player->ClientNote(TEXT("Already in the book. Try a different mix."));
-            else Player->ClientNote(Match?Title+TEXT("    /    P   Recipe book"):TEXT("Mags    ")+R.Comment);
+            else Player->ClientNote(Match || Player->bInWood?Title+TEXT("    /    P   Recipe book"):TEXT("Mags    ")+R.Comment);
             P.Pot.Reset();
             P.Ready=0;
             AwardSkill(*Player,TEXT("dish_cooked"));

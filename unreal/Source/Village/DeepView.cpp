@@ -1,6 +1,7 @@
 #include "Camp.h"
 #include "CampJournal.h"
 #include "CampScenery.h"
+#include "RestStop.h"
 #include "TrailRules.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -271,6 +272,9 @@ void FDeepView::Grow(ACampState& State,const DeepWood::Map& M)
         {
             const FVector P=There(G.At.X,G.At.Y);
             Rocks.Add(FTransform(FRotator::ZeroRotator,P+FVector(0,0,45),{1.8,1.8,.9}));
+            CAMP_LOG(Display,TEXT("REST_STOP %.0f %.0f"),P.X,P.Y);
+            // The cooking pot is solid too.
+            Rocks.Add(FTransform(FRotator::ZeroRotator,RestStop::Pot(P)+FVector(0,0,45),{.6,.6,.9}));
             for (double Turn:Benches)
                 Posts.Add(FTransform(FRotator(0,Turn+90,0),P+FRotator(0,Turn,0).Vector()*265+FVector(0,0,23),{1.4,.44,.46}));
         }
@@ -411,6 +415,7 @@ void FDeepView::Decorate(ACampState& State,const DeepWood::Map& M)
         }
         if (Model(TEXT("firewood_stack")))
             Props.Add(Piece(State,TEXT("firewood_stack"),FTransform(FRotator(0,200,0),Hearth+FVector(-85,392,0))));
+        RestStop::Furnish(State,Hearth,Props);
         auto* Blaze=Shader(TEXT("M_Ember"));
         for (int32 I=0;I<17;++I)
         {

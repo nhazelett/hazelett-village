@@ -97,7 +97,7 @@ void ACampMode::Sharpen(ACamper& Player)
 {
     Player.Skills.KeenUntil=Story.Kitchen.Time+BladeRules::KeenSeconds;
     Player.ForceNetUpdate();
-    BattleEvent(TEXT("blade_sharpened"),&Player,TEXT("grindstone"),Player.GetActorLocation(),int32(BladeRules::KeenSeconds));
+    BattleEvent(TEXT("blade_sharpened"),&Player,Player.bInWood?TEXT("trail_whetstone"):TEXT("grindstone"),Player.GetActorLocation(),int32(BladeRules::KeenSeconds));
     Player.ClientNote(FString::Printf(TEXT("Keen edge    Hits harder for %d minutes"),int32(BladeRules::KeenSeconds/60)));
 }
 
